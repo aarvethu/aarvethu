@@ -6,8 +6,9 @@
  // Reviews/questions/documents reuse the shared panels (features/admin/
  // shared-panels.tsx) — single source, no duplication (§6.3a).
  'use client';
- import { useState } from 'react';
- import { useAuth } from '@/lib/auth-context';
+import { useState } from 'react';
+import { useAuth } from '@/lib/auth-context';
+import { useTabParam } from '@/lib/use-tab-param';
  import {
    useAdminOverview, useAdminFunnel, useAdminRecentApps, useAdminColleges,
    useAdminStudents, useAdminApplications, useAdminPayments, useAdminRefunds,
@@ -26,10 +27,12 @@
  const TAB_LABEL: Record<string, string> = { auditlogs: 'Audit Logs' };
  const FUNNEL_STAGES = ['submitted', 'under_review', 'document_verification', 'shortlisted', 'offer', 'confirmed'];
  
- export function AdminArea() {
-   const { user } = useAuth();
-   const [tab, setTab] = useState<(typeof TABS)[number]>('overview');
-   const [globalQ, setGlobalQ] = useState('');
+export function AdminArea() {
+  const { user } = useAuth();
+  // ?tab= is the single source of truth — the role-shell sidebar (navMode
+  // 'tab') pushes ?tab=<id>, and the in-page tab bar writes the same param.
+  const { active: tab, setTab } = useTabParam(TABS, 'overview');
+  const [globalQ, setGlobalQ] = useState('');
  
    // Modals
    const [suspendTarget, setSuspendTarget] = useState<{ type: string; email?: string; id?: string } | null>(null);

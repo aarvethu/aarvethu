@@ -130,7 +130,7 @@ export function RoleShell({
         className={`flex fixed inset-y-0 left-0 flex-col transition-[width,transform] duration-300 ease-in-out overflow-hidden z-50 md:z-30 ${mounted ? '' : 'hidden md:flex'} ${isMobile && !mobileNavOpen ? 'pointer-events-none' : ''}`}
         style={{
           width: sidebarWidth,
-          transform: isMobile ? (mobileNavOpen ? 'translate-x-0' : '-translate-x-full') : 'translate-x-0',
+          transform: isMobile ? (mobileNavOpen ? 'translateX(0)' : 'translateX(-100%)') : 'translateX(0)',
         }}
       >
         {/* Brand header + collapse/close toggle */}

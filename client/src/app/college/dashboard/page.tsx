@@ -1,15 +1,15 @@
- // College dashboard — home route for college partners (top-bar homeMap:
- // college → /college/dashboard). college-dashboard maps to the CollegeArea
- // "overview" tab (reference L1231) — same view as /college/onboarding.
- // College-role only; renders the real GET /college/portal payload.
- 'use client';
- import { RoleGate } from '@/components/need-login';
- import { CollegeOverview } from '@/features/catalog/college-overview';
- 
- export default function CollegeDashboardPage() {
-   return (
-     <RoleGate role="college">
-       <CollegeOverview />
-     </RoleGate>
-   );
- }
+// College dashboard — home route for college partners (top-bar homeMap:
+// college → /college/dashboard). The 16-tab college portal: thin orchestrator
+// CollegeArea renders the tab matching ?tab= (default: overview — reference
+// L1231). College-role only; real GET /college/portal payload.
+'use client';
+import { RoleGate } from '@/components/need-login';
+import { CollegeArea } from '@/features/college/college-area';
+
+export default function CollegeDashboardPage() {
+  return (
+    <RoleGate role="college">
+      <CollegeArea />
+    </RoleGate>
+  );
+}

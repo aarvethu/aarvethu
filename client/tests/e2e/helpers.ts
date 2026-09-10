@@ -8,23 +8,21 @@
    superadmin: { email: 'superadmin@aarvethu.com', password: 'SuperAdmin@123' },
  };
  
- /**
-  * Log in via the TopBar "Log in" button → LoginModal.
-  * Opens the modal, fills the email/password inputs directly, submits,
-  * then waits for the session to resolve (TopBar "Log in" disappears).
-  */
- export async function login(page: Page, email: string, password: string) {
-   await page.getByRole('button', { name: 'Log in', exact: true }).first().click();
-   const modal = page.locator('div.fixed.inset-0.z-50');
-   await expect(modal).toBeVisible();
-   await modal.getByPlaceholder('Email').fill(email);
-   await modal.getByPlaceholder('Password').fill(password);
-   await modal.getByRole('button', { name: 'Log in', exact: true }).click();
-   // Wait for the TopBar login button to disappear (session resolved).
-   await expect(page.getByRole('button', { name: 'Log in', exact: true })).toHaveCount(0, {
-     timeout: 15000,
-   });
- }
+/**
+ * Log in via the dedicated /login page (user-directed migration of the old
+ * LoginModal overlay — see src/app/login/page.tsx header).
+ * Fill email/password, submit, then wait for the session to resolve and the
+ * post-login role redirect to happen (away from /login).
+ */
+export async function login(page: Page, email: string, password: string) {
+  await page.goto('/login');
+  await page.waitForLoadState('domcontentloaded');
+  await page.getByPlaceholder('you@example.com').fill(email);
+  await page.getByPlaceholder('••••••••').fill(password);
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  // Session resolves → the login page redirects to the role home.
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 20000 });
+}
  
  /** Navigate to the landing page and wait for it to load. */
  export async function gotoLogin(page: Page) {

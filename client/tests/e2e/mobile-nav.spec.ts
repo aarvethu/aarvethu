@@ -10,11 +10,13 @@
    await gotoLogin(page);
    const menuBtn = page.getByRole('button', { name: 'Open menu' });
    await expect(menuBtn).toBeVisible();
-   await menuBtn.click();
-   // Drawer contains logged-out nav links (About / Partner With Us).
-   await expect(page.getByRole('button', { name: 'About' })).toBeVisible();
-   await page.keyboard.press('Escape');
-   await expect(page.getByRole('button', { name: 'About' })).toBeHidden();
+  await menuBtn.click();
+  // Drawer contains logged-out nav links (About / Partner With Us).
+  const drawerAbout = page.getByRole('navigation').getByRole('button', { name: 'About' });
+  await expect(drawerAbout).toBeVisible();
+  await page.keyboard.press('Escape');
+  // MobileNav unmounts on close — the About button disappears entirely.
+  await expect(drawerAbout).toHaveCount(0);
  });
  
  test('student opens the full sidebar drawer (hamburger → sidebar, not a bottom nav) on mobile', async ({ page }) => {
@@ -28,15 +30,23 @@
    // No bottom nav anymore.
    await expect(page.locator('nav.md\\:hidden.fixed.bottom-0')).toHaveCount(0);
  
-   // Open the drawer — it is the SAME sidebar, with an item the old bottom nav
-   // never had ("Cutoff Predictor") and the footer Logout.
-   await menuBtn.click();
-   await expect(page.getByRole('button', { name: 'Cutoff Predictor' })).toBeVisible();
-   await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
- 
-   // Escape closes the drawer.
-   await page.keyboard.press('Escape');
-   await expect(page.getByRole('button', { name: 'Cutoff Predictor' })).toBeHidden();
+  // Open the drawer — it is the SAME sidebar, with an item the old bottom nav
+  // never had ("Cutoff Predictor") and the footer Logout.
+  await menuBtn.click();
+  await expect(page.getByRole('button', { name: 'Cutoff Predictor' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
+
+  // Escape closes the drawer: the single aside slides off-screen (transform
+  // drawer — the element stays mounted, so assert its position instead of
+  // Playwright visibility) and the backdrop disappears.
+  const asideBox = () =>
+    page.getByRole('button', { name: 'Cutoff Predictor' }).evaluate((el) => {
+      const aside = el.closest('aside');
+      return aside ? aside.getBoundingClientRect().left : 0;
+    });
+  await page.keyboard.press('Escape');
+  await expect.poll(asideBox).toBeLessThan(0);
+  await expect(page.getByRole('button', { name: 'Close navigation drawer' })).toHaveCount(0);
  
    // Search page filter sheet.
    await page.goto('/search');

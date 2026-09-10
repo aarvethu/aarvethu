@@ -30,7 +30,7 @@
  test('logout returns to the landing page', async ({ page }) => {
    await gotoLogin(page);
    await login(page, DEMO.student.email, DEMO.student.password);
-   await page.getByTitle('Log out').click();
+   await page.getByRole('button', { name: 'Logout' }).click();
    await expect(page).toHaveURL('/');
    await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
  });

@@ -52,10 +52,11 @@ test('admin console renders the purple shell and ?tab= navigation', async ({ pag
   // Purple continuous backdrop (#F5F3FF → #EDE9FE).
   await expect.poll(() => shellBackdrop(page)).toContain('rgb(245, 243, 255)');
 
-  // The active item uses the purple theme primary (#7C3AED).
+  // The active item uses the purple theme activeText (contrast-safe darker
+  // label on the soft background — #5B21B6; the icon carries the primary).
   await expect.poll(() => activeNav(page)).toMatchObject({
     label: 'Overview',
-    color: 'rgb(124, 58, 237)',
+    color: 'rgb(91, 33, 182)',
   });
 
   await page.getByRole('button', { name: 'Colleges', exact: true }).click();

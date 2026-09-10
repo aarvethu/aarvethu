@@ -3,16 +3,18 @@
  // panels in features/shared/shared-panels.tsx. P7.
  // Support-role only (reference dispatch: role === "support" → SupportArea).
  'use client';
- import { useState } from 'react';
  import { useAuth } from '@/lib/auth-context';
+ import { useTabParam } from '@/lib/use-tab-param';
  import { TicketsPanel, ReviewModerationPanel, DocumentsList } from '@/features/shared/shared-panels';
  import { T, C } from '@/lib/tokens';
- 
+
  const TABS = ['questions', 'reviews', 'documents'] as const;
- 
+
  export function SupportArea() {
    const { user } = useAuth();
-   const [tab, setTab] = useState<(typeof TABS)[number]>('questions');
+   // ?tab= is the single source of truth — the role-shell sidebar (navMode
+   // 'tab') pushes ?tab=<id>, and the in-page tab bar writes the same param.
+   const { active: tab, setTab } = useTabParam(TABS, 'questions');
  
    return (
      <div className="max-w-6xl mx-auto px-5 py-8">
