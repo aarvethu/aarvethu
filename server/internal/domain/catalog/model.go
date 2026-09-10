@@ -269,5 +269,3 @@
  	CollegeResponse   string `json:"college_response,omitempty"`
  	Date              string `json:"date"`
  }
-
-(End of file - total 271 lines)

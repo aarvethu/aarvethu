@@ -40,5 +40,3 @@
  
  ALTER FUNCTION platform.fn_create_student_profile(UUID, TEXT, TEXT, TEXT) OWNER TO aarvethu;
  GRANT EXECUTE ON FUNCTION platform.fn_create_student_profile(UUID, TEXT, TEXT, TEXT) TO aarvethu_app;
-
-(End of file - total 42 lines)

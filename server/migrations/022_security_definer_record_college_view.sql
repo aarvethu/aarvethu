@@ -28,5 +28,3 @@
  
  ALTER FUNCTION platform.fn_record_college_view(UUID, TEXT) OWNER TO aarvethu;
  GRANT EXECUTE ON FUNCTION platform.fn_record_college_view(UUID, TEXT) TO aarvethu_app;
-
-(End of file - total 30 lines)

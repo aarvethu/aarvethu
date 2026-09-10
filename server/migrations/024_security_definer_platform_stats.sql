@@ -25,5 +25,3 @@
  
  ALTER FUNCTION platform.fn_platform_stats() OWNER TO aarvethu;
  GRANT EXECUTE ON FUNCTION platform.fn_platform_stats() TO aarvethu_app;
-
-(End of file - total 27 lines)

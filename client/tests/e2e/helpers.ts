@@ -31,5 +31,3 @@
    await page.goto('/');
    await page.waitForLoadState('domcontentloaded');
  }
-
-(End of file - total 33 lines)

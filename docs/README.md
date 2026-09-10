@@ -85,5 +85,3 @@
  3. **Cite file paths.** Every claim in these docs cites the file path it was verified from. If you add a new file, update the docs with the same citation discipline.
  4. **Flag discrepancies, don't hide them.** If you find a code-vs-doc mismatch, add it to the "Known discrepancies" section above rather than silently "fixing" the doc to match code or vice versa — unless you are also changing the code in the same session.
  5. **Update the date.** When you edit any doc file, update its `Last verified:` line to the current date.
-
-(End of file - total 87 lines)

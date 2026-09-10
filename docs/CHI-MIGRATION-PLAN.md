@@ -439,5 +439,3 @@
  7. `fix: RLS middleware rollback on 4xx/5xx (ISS-6)`
  8. `chore: remove empty dirs and stray binaries (ISS-7, ISS-8)`
  9. `docs: mark ISS-3 resolved (chi migration complete)`
-
-(End of file - total 441 lines)

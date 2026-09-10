@@ -438,5 +438,3 @@
  All steps have been executed. ISS-1, ISS-2, ISS-3, ISS-5, ISS-6, ISS-7, ISS-8
  are resolved. ISS-4 (R2 stub — deferred to P7) and ISS-9 (tests — deferred to
  P8) remain as documented deferrals.
-
-(End of file - total 440 lines)

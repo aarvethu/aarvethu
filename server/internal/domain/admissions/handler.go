@@ -640,5 +640,3 @@ func (h *Handler) GetTimeline(w http.ResponseWriter, r *http.Request) {
  		"count":        len(items),
  	})
  }
-
-(End of file - total 593 lines)

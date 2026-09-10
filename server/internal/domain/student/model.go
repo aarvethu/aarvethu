@@ -42,5 +42,3 @@
  	StudyMode       string   `json:"study_mode,omitempty"`
  	CareerInterests string   `json:"career_interests,omitempty"`
  }
-
-(End of file - total 44 lines)

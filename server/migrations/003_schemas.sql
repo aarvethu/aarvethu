@@ -6,5 +6,3 @@
  CREATE SCHEMA IF NOT EXISTS admissions;
  CREATE SCHEMA IF NOT EXISTS engagement;
  CREATE SCHEMA IF NOT EXISTS system;
-
-(End of file - total 8 lines)

@@ -101,5 +101,3 @@
  	// TODO P4: HMAC-SHA256 verification with webhookSecret
  	return true
  }
-
-(End of file - total 103 lines)

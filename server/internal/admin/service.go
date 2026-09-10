@@ -97,5 +97,3 @@
  	}
  	return s.repo.InsertAuditLog(ctx, tx, adminEmail, "admin", "Suspend/restore: student", "user:"+userID)
  }
-
-(End of file - total 99 lines)

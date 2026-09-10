@@ -302,5 +302,3 @@
  	}
  	phttp.JSON(w, http.StatusOK, map[string]interface{}{"audit_log": entries})
  }
-
-(End of file - total 304 lines)

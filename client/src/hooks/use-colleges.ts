@@ -72,5 +72,3 @@
      queryFn: () => api<CollegesResponse>(`/colleges${params}`),
    });
  }
-
-(End of file - total 74 lines)

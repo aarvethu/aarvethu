@@ -19,5 +19,3 @@
  CREATE POLICY bank_college_manage ON catalog.college_bank_details
    FOR ALL USING (college_id = current_setting('app.current_college_id', true)::uuid)
    WITH CHECK (college_id = current_setting('app.current_college_id', true)::uuid);
-
-(End of file - total 21 lines)

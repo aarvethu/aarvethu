@@ -322,5 +322,3 @@
      mutationFn: () => api<DigiLockerConnectResult>(`/digilocker/connect`, { method: 'POST' }),
    });
  }
-
-(End of file - total 324 lines)

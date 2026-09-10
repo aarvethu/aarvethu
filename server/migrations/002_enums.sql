@@ -33,5 +33,3 @@
  -- ═══ system ═══
  CREATE TYPE audit_result AS ENUM ('success', 'failure');
  CREATE TYPE legal_doc_type AS ENUM ('terms', 'refund_policy');
-
-(End of file - total 35 lines)

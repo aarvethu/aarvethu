@@ -101,5 +101,3 @@
  // PARTNER_OWNERSHIP_TYPES — reference partner form ownership options
  // (aarvethu-app-v8.html:60).
  export const PARTNER_OWNERSHIP_TYPES = ['Government', 'Government Aided', 'Private', 'Deemed', 'Autonomous', 'Public', 'Other'];
-
-(End of file - total 103 lines)

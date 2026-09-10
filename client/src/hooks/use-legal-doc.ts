@@ -17,5 +17,3 @@
      queryFn: () => api<LegalDoc>(`/legal/terms?type=${docType}`),
    });
  }
-
-(End of file - total 19 lines)

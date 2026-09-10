@@ -30,5 +30,3 @@
  	VerifiedColleges  int64 `json:"verified_colleges"`
  	ApplicationsTotal int64 `json:"applications_total"`
  }
-
-(End of file - total 32 lines)

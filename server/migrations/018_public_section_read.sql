@@ -49,5 +49,3 @@
  CREATE POLICY rep_public_read ON catalog.college_representative
    FOR SELECT USING (EXISTS (SELECT 1 FROM catalog.colleges c
      WHERE c.id = college_representative.college_id AND c.partner_status = 'verified'));
-
-(End of file - total 51 lines)

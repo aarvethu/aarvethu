@@ -84,5 +84,3 @@
  echo "  Docker containers will keep running (stop with: docker compose down)"
  echo ""
  wait $SERVER_PID $CLIENT_PID
-
-(End of file - total 86 lines)

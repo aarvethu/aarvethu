@@ -178,5 +178,3 @@
  	}
  	return fallback
  }
-
-(End of file - total 180 lines)

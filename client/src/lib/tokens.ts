@@ -55,5 +55,3 @@
    shellActiveSoft: 'rgba(0, 82, 204, 0.14)',  // active pill bg — HiCore .accent-soft ditto
    shellActiveBorder: 'rgba(0, 82, 204, 0.28)',// active pill border — HiCore 28% ditto
  } as const;
-
-(End of file - total 57 lines)

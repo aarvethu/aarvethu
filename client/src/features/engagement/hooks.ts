@@ -90,5 +90,3 @@
      onSuccess: () => qc.invalidateQueries({ queryKey: ['chats'] }),
    });
  }
-
-(End of file - total 92 lines)

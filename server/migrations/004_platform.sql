@@ -38,5 +38,3 @@
      revoked_at  TIMESTAMPTZ,
      CONSTRAINT ck_sessions_expiry CHECK (expires_at > created_at)
  );
-
-(End of file - total 40 lines)

@@ -352,5 +352,3 @@
  		ConfirmedApps:   confirmed,
  	}, nil
  }
-
-(End of file - total 354 lines)

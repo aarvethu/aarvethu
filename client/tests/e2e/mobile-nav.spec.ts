@@ -55,5 +55,3 @@
    const pillBg = await pill.evaluate((el) => getComputedStyle(el).backgroundColor);
    expect(pillBg).not.toBe('rgb(236, 239, 244)'); // old #ECEFF4 page bg — inputs must differ
  });
-
-(End of file - total 57 lines)

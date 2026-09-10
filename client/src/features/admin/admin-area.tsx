@@ -499,5 +499,3 @@
      </Modal>
    );
  }
-
-(End of file - total 501 lines)

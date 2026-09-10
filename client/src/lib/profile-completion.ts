@@ -13,5 +13,3 @@
    ];
    return Math.round((checks.filter(Boolean).length / checks.length) * 100);
  }
-
-(End of file - total 15 lines)

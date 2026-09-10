@@ -307,5 +307,3 @@
  ALTER TABLE system.app_config ENABLE ROW LEVEL SECURITY;
  CREATE POLICY config_admin ON system.app_config
    FOR ALL USING (current_setting('app.current_user_role', true) IN ('admin', 'support'));
-
-(End of file - total 309 lines)

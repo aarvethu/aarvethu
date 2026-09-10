@@ -69,5 +69,3 @@
  	}
  	return s.repo.InsertReview(ctx, tx, studentEmail, collegeID, ratings, text)
  }
-
-(End of file - total 71 lines)

@@ -120,5 +120,3 @@
  	}
  	return ""
  }
-
-(End of file - total 122 lines)

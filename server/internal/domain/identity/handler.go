@@ -177,5 +177,3 @@
  		r.Get("/me", h.Me)
  	})
  }
-
-(End of file - total 179 lines)

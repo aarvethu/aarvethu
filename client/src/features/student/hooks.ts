@@ -122,5 +122,3 @@
      onSuccess: () => qc.invalidateQueries({ queryKey: ['student-profile'] }),
    });
  }
-
-(End of file - total 124 lines)

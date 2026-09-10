@@ -509,5 +509,3 @@
      </RoleGate>
    );
  }
-
-(End of file - total 511 lines)

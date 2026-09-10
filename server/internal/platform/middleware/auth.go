@@ -82,5 +82,3 @@
  		SameSite: http.SameSiteLaxMode,
  	})
  }
-
-(End of file - total 84 lines)

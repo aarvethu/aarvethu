@@ -34,5 +34,3 @@
    await expect(page).toHaveURL('/');
    await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
  });
-
-(End of file - total 36 lines)

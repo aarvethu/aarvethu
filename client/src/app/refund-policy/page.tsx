@@ -40,5 +40,3 @@
      </div>
    );
  }
-
-(End of file - total 42 lines)

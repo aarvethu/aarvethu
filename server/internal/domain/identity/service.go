@@ -454,5 +454,3 @@
  	CollegeID string `json:"college_id"`
  	jwt.RegisteredClaims
  }
-
-(End of file - total 456 lines)

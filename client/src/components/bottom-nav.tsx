@@ -44,5 +44,3 @@
      </nav>
    );
  };
-
-(End of file - total 46 lines)

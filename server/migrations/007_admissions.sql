@@ -104,5 +104,3 @@
  );
  CREATE INDEX idx_drafts_student ON admissions.application_drafts(student_email);
  CREATE INDEX idx_drafts_college ON admissions.application_drafts(college_id);
-
-(End of file - total 106 lines)

@@ -939,5 +939,3 @@ func (r *Repository) EligibilityCheckStudent(ctx context.Context, tx pgx.Tx, use
  	}
  	return apps, rows.Err()
  }
-
-(End of file - total 903 lines)

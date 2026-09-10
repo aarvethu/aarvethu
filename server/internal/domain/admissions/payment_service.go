@@ -275,5 +275,3 @@
  	}
  	return s.repo.SetOfferAccepted(ctx, tx, applicationID, studentEmail)
  }
-
-(End of file - total 277 lines)

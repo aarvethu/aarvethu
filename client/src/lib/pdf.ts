@@ -61,5 +61,3 @@
    window.open(url, '_blank');
    setTimeout(() => URL.revokeObjectURL(url), 60000);
  }
-
-(End of file - total 63 lines)

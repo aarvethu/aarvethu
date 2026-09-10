@@ -31,5 +31,3 @@
  
  ALTER FUNCTION platform.fn_decrement_seat(UUID) OWNER TO aarvethu;
  GRANT EXECUTE ON FUNCTION platform.fn_decrement_seat(UUID) TO aarvethu_app;
-
-(End of file - total 33 lines)

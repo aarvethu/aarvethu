@@ -76,5 +76,3 @@
  	}
  	phttp.JSON(w, http.StatusOK, stats)
  }
-
-(End of file - total 78 lines)

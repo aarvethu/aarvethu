@@ -188,5 +188,3 @@
      queryFn: () => api(`/colleges/cutoffs`),
    });
  }
-
-(End of file - total 190 lines)

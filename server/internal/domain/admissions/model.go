@@ -117,5 +117,3 @@
  	CreatedAt     string `json:"created_at"`
  }
  
-
-(End of file - total 119 lines)

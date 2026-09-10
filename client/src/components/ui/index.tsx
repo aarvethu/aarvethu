@@ -334,5 +334,3 @@
      </div>
    );
  };
-
-(End of file - total 336 lines)

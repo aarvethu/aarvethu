@@ -142,5 +142,3 @@
    if (!ctx) throw new Error('useAuth must be used within an AuthProvider');
    return ctx;
  }
-
-(End of file - total 144 lines)

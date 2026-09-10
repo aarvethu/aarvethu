@@ -74,5 +74,3 @@
  GRANT EXECUTE ON FUNCTION platform.fn_create_college(
      TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, INT, TEXT, TEXT, TEXT, TEXT
  ) TO aarvethu_app;
-
-(End of file - total 76 lines)

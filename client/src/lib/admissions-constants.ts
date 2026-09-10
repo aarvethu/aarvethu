@@ -97,5 +97,3 @@
    const n = Number(v);
    return v !== '' && !isNaN(n) && n >= 0 && n <= 100;
  }
-
-(End of file - total 99 lines)

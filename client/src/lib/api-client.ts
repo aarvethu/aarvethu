@@ -74,5 +74,3 @@
    if (res.status === 204) return undefined as T;
    return res.json() as Promise<T>;
  }
-
-(End of file - total 76 lines)

@@ -74,5 +74,3 @@
  ALTER FUNCTION platform.fn_public_college_metric(UUID) OWNER TO aarvethu;
  GRANT EXECUTE ON FUNCTION platform.fn_public_college_metrics(UUID[]) TO aarvethu_app;
  GRANT EXECUTE ON FUNCTION platform.fn_public_college_metric(UUID) TO aarvethu_app;
-
-(End of file - total 76 lines)

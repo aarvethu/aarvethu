@@ -316,5 +316,3 @@
  ) WHERE id IN (
      SELECT DISTINCT co.college_id FROM catalog.courses co WHERE co.archived = false
  );
-
-(End of file - total 318 lines)

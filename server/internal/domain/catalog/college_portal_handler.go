@@ -333,5 +333,3 @@ func (h *PortalHandler) GetMotivation(w http.ResponseWriter, r *http.Request) {
  	}
  	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Reply posted."})
  }
-
-(End of file - total 319 lines)

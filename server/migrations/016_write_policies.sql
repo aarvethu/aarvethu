@@ -162,5 +162,3 @@
      EXISTS (SELECT 1 FROM catalog.colleges c
              WHERE c.id = college_id AND c.partner_status = 'verified')
    );
-
-(End of file - total 164 lines)

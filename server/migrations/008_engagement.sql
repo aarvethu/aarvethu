@@ -72,5 +72,3 @@
      created_at  TIMESTAMPTZ     NOT NULL DEFAULT now()
  );
  CREATE INDEX idx_qresponses_question ON engagement.question_responses(question_id);
-
-(End of file - total 74 lines)

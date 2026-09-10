@@ -31,5 +31,3 @@
      </html>
    );
  }
-
-(End of file - total 33 lines)

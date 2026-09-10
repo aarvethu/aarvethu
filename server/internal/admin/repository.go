@@ -370,5 +370,3 @@
  	}
  	return s
  }
-
-(End of file - total 372 lines)

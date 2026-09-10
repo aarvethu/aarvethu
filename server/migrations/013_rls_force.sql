@@ -60,5 +60,3 @@
  ALTER TABLE system.audit_log FORCE ROW LEVEL SECURITY;
  ALTER TABLE system.terms_documents FORCE ROW LEVEL SECURITY;
  ALTER TABLE system.app_config FORCE ROW LEVEL SECURITY;
-
-(End of file - total 62 lines)

@@ -18,5 +18,3 @@
    );
    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
  }
-
-(End of file - total 20 lines)

@@ -267,5 +267,3 @@
  	kService := hmacSHA256(kRegion, []byte(service))
  	return hmacSHA256(kService, []byte("aws4_request"))
  }
-
-(End of file - total 269 lines)

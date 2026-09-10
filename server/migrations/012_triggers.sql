@@ -126,5 +126,3 @@
  
  CREATE TRIGGER tr_compare_max5 BEFORE INSERT ON student.compare_list
      FOR EACH ROW EXECUTE FUNCTION fn_compare_max5();
-
-(End of file - total 128 lines)

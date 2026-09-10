@@ -244,5 +244,3 @@
  	City   string
  	Course string
  }
-
-(End of file - total 246 lines)

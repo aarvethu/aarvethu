@@ -25,5 +25,3 @@
  	RevokedAt    *string `json:"revoked_at,omitempty"`
  	CreatedAt    string `json:"created_at"`
  }
-
-(End of file - total 27 lines)

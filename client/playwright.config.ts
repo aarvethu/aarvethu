@@ -27,5 +27,3 @@
      },
    ],
  });
-
-(End of file - total 29 lines)

@@ -76,5 +76,3 @@
  	}
  	return &s, nil
  }
-
-(End of file - total 78 lines)

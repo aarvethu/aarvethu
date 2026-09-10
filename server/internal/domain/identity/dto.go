@@ -44,5 +44,3 @@
  type AuthResponse struct {
  	User User `json:"user"`
  }
-
-(End of file - total 46 lines)

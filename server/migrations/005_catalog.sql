@@ -245,5 +245,3 @@
  -- Add FK from platform.users.college_id now that catalog.colleges exists
  ALTER TABLE platform.users ADD CONSTRAINT fk_users_college_id
      FOREIGN KEY (college_id) REFERENCES catalog.colleges(id);
-
-(End of file - total 247 lines)
