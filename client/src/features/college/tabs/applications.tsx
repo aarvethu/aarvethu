@@ -38,7 +38,7 @@ export function ApplicationsTab() {
               </div>
               <div className="flex items-center gap-2">
                 {sla && (
-                  <Pill color={sla.overdue ? '#E11D48' : T.copper}>
+                  <Pill color={sla.overdue ? '#E11D48' : T.action}>
                     {sla.overdue
                       ? `⚠ SLA overdue (${sla.hours_elapsed}h)`
                       : `${Math.max(0, sla.hours_remaining)}h left to review`}

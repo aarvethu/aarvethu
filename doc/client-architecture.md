@@ -1,82 +1,140 @@
- │       └── admin/dashboard/page.tsx   # 10 tabs
- ├── components/
- │   ├── ui/                        # Shared primitives (§3.3) — domain-agnostic
- │   ├── icons.tsx                  # All SVGs (§3.4)
- │   ├── TopBar.tsx
- │   ├── StudentShell.tsx           # Sidebar + content card for the student area
- │   ├── NotificationBell.tsx       # Bell pill — shared student-shell + TopBar
- │   ├── SiteFooter.tsx             # Minimal public-route footer
- │   ├── ChatWidget.tsx
- │   ├── RegisterModal.tsx         # Student registration (mounted on /login)
- │   ├── PaymentModal.tsx
- │   ├── OfferReviewModal.tsx
- │   ├── SuspendModal.tsx
- │   ├── QuestionModal.tsx
- │   ├── ErrorBoundary.tsx
- │   ├── catalog/                   # Catalog-domain components
- │   │   ├── CollegeCard.tsx        # Reused in search/landing/saved
- │   │   ├── CollegeProfileTabs.tsx
- │   │   └── CourseCard.tsx
- │   ├── admissions/                # Admissions-domain components
- │   │   ├── ApplicationCard.tsx    # Student view
- │   │   ├── ApplyFlowSteps.tsx
- │   │   └── DocumentUploader.tsx
- │   └── engagement/                # Engagement-domain components
- │       ├── ChatMessage.tsx
- │       └── NotificationBell.tsx
- ├── features/                      # Domain-aligned feature modules
- │   ├── auth/                      # ← identity domain
- │   │   ├── api.ts                 # /auth endpoints
- │   │   ├── types.ts               # User, Session, AuthRequest
- │   │   └── useAuth.ts             # useQuery/useMutation
- │   ├── catalog/                   # ← catalog domain
- │   │   ├── api.ts                 # /colleges, /courses, /reviews
- │   │   ├── types.ts               # College, Course, Review
- │   │   ├── useColleges.ts         # search + profile queries
- │   │   ├── useCourses.ts
- │   │   └── useReviews.ts
- │   ├── student/                   # ← student domain
- │   │   ├── api.ts                 # /student/profile, saved, compare
- │   │   ├── types.ts               # StudentProfile, Preferences
- │   │   └── useStudentProfile.ts
- │   ├── admissions/                # ← admissions domain
- │   │   ├── api.ts                 # /applications, /payments, /refunds, /documents
- │   │   ├── types.ts               # Application, Payment, Refund, Document
- │   │   ├── useApplications.ts     # CRUD + status transitions
- │   │   ├── usePayments.ts
- │   │   └── useDocuments.ts
- │   ├── engagement/                # ← engagement domain
- │   │   ├── api.ts                 # /chats, /notifications, /support, /admin/questions
- │   │   ├── types.ts               # Chat, Message, Notification, Ticket, Question
- │   │   ├── useChats.ts
- │   │   ├── useNotifications.ts
- │   │   └── useLongPoll.ts         # Generic long-poll hook
-   │   ├── system/                    # ← system domain
-   │   │   ├── api.ts                 # /legal, /digilocker/status
-   │   │   ├── types.ts               # TermsDoc, AppConfig
-   │   │   └── useTerms.ts
-   │   ├── support/                   # ← support console (separate from admin)
-   │   │   ├── hooks.ts               # /support/tickets, /support/documents
-   │   │   └── support-area.tsx       # 3-tab console: questions/reviews/documents
-   │   └── admin/                     # ← admin console (separate area, same frontend)
-   │       ├── hooks.ts               # /admin/* (incl. /admin/reviews moderation, applications, payments, refunds, college detail, raise question)
-   │       ├── admin-area.tsx         # 10-tab console + global search + suspend/question/detail modals
-   │       └── shared-panels.tsx      # TicketsPanel, ReviewModerationPanel, DocumentsList
-   │                                   # — imported by BOTH support-area and admin-area
- ├── lib/
- │   ├── api-client.ts              # Fetch wrapper: base URL, auth header, error handling
- │   ├── tokens.ts                  # T object (§3.1)
- │   ├── utils.ts                   # fmtMoney, maskMobile, genCode, todayStr, validPct
- │   └── query-client.ts            # TanStack QueryClient config + cache key conventions
- └── styles/
-     └── globals.css
- ```
- 
- ### 6.3 Why domain-aligned (not flat)
- 
- - **Flat `hooks/` + `lib/types.ts`** couples every feature to a single type file. Splitting the backend later means splitting the frontend too, and a flat structure has no seams.
- - **`features/<domain>/`** mirrors `internal/domain/<name>/` on the server. When `admissions` becomes a microservice, `client/src/features/admissions/` becomes the frontend module that talks to it — its own API base URL, its own types, its own hooks. No cross-feature type imports to untangle.
- - **Route groups `(public)`, `(catalog)`, `(student)`, etc.** are Next.js organizational folders that don't affect the URL. They make the domain alignment visible in the file tree without breaking the reference's routes (§4).
- - **Shared components stay in `components/`** (domain-agnostic primitives like `Card`, `Btn`, `Modal`) while domain-specific components live in `components/<domain>/`. This prevents `CollegeCard` from being imported by the admin feature module — it lives in `catalog`.
+# Client Architecture
 
-(Showing lines 352-431 of 489. Use offset=432 to continue.)
+## §1 Scope
+This document describes the Next.js (App Router) client for AARVETHU. It is the
+reference for how the client is organized (tree, §2/§6), how role shells and
+route/role dispatch work (§6.1a), and the trust/fidelity rules that govern it
+(§3, §6.3). Every file traces to a requirement here or in `ARCHITECTURE.md` /
+`db-schema.md` (AGENTS.md §3.6).
+
+## §2 File tree (current, role-aligned)
+
+```
+client/src/
+├── app/                          # Thin pages only: RoleGate → area
+│   ├── layout.tsx                # Renders <AppShell> around every route
+│   ├── page.tsx                  # Landing
+│   ├── login/                    # Bare login (no shell chrome)
+│   ├── dashboard|search|compare|applications|apply|profile|saved-colleges|
+│   │   cutoff-predictor|guidelines/   # Student-domain pages
+│   ├── colleges/[id]/            # Public college profile (student view)
+│   ├── college/dashboard|onboarding/  # College partner portal
+│   ├── admin/dashboard/          # Super Admin console
+│   ├── support/dashboard/        # Support / Admin console
+│   └── about|partner|terms|refund-policy/  # Public marketing routes
+├── components/
+│   ├── app-shell.tsx             # Route+role dispatch → RoleShell / TopBar
+│   ├── role-shell.tsx            # ONE themable sidebar+card shell (all roles)
+│   ├── nav-config.ts             # Per-role shell configs (theme, nav, homePath)
+│   ├── top-bar.tsx               # Public + logged-out-console strap TopBar
+│   ├── mobile-nav.tsx            # Public-route hamburger drawer
+│   ├── notification-bell.tsx     # Bell pill/dropdown — shell + TopBar (accent)
+│   ├── need-login.tsx            # RoleGate + login-capture/denial card
+│   ├── site-footer.tsx           # Public-route footer
+│   ├── auth-modals.tsx           # Login/register forms (mounted on /login)
+│   ├── payment-modal.tsx         # Razorpay sandbox payment flow
+│   ├── college-card.tsx          # Reused in search/landing/saved
+│   ├── application-card.tsx      # Student application + doc view
+│   ├── filter-sheet.tsx          # Mobile search filter drawer
+│   └── ui/                       # Shared primitives (§3.3) — domain-agnostic
+│       ├── index.tsx             # Card, Btn, Pill, TInput, Modal, StatCard…
+│       └── icons.tsx             # All SVGs (§3.4)
+├── features/                     # Role-aligned feature modules
+│   ├── catalog/                  # ← public catalog domain (student-facing)
+│   │   └── hooks.ts              # usePostReview, useCollegeCutoffs
+│   ├── college/                  # ← college partner portal (moved out of catalog)
+│   │   ├── college-area.tsx      # Thin orchestrator: status banner + tab switch
+│   │   ├── hooks.ts              # Portal hooks + college-side admissions re-exports
+│   │   └── tabs/                 # 16 modules: overview, profile, courses, …
+│   ├── admin/                    # ← Super Admin console
+│   │   ├── admin-area.tsx        # 10 tabs + global search + modals
+│   │   └── hooks.ts              # /admin/* endpoints
+│   ├── support/                  # ← Support / Admin console
+│   │   ├── support-area.tsx      # 3 tabs: questions/reviews/documents
+│   │   └── hooks.ts              # /support/tickets, /support/documents
+│   ├── shared/                   # Shared across role consoles (§6.3a)
+│   │   └── shared-panels.tsx     # TicketsPanel, ReviewModerationPanel, DocumentsList
+│   ├── student/                  # ← student domain hooks
+│   │   └── hooks.ts
+│   ├── admissions/               # ← admissions domain hooks
+│   │   └── hooks.ts
+│   └── engagement/               # ← engagement domain hooks (chats)
+│       └── hooks.ts
+├── hooks/                        # Shared domain-agnostic queries
+│   ├── use-college-detail.ts     # CollegeDetail types + public profile query
+│   ├── use-colleges.ts
+│   └── use-legal-doc.ts
+├── lib/
+│   ├── tokens.ts                 # Design tokens (§3.1) + SHELL_THEMES (§6.1a)
+│   ├── use-tab-param.ts          # useTabParam — console ?tab= state (§6.1a)
+│   ├── auth-context.tsx          # /auth/me session provider
+│   ├── api-client.ts             # Fetch wrapper: base URL, auth header
+│   ├── admissions-constants.ts   # Status labels/colors, fmtMoney, college constants
+│   ├── query-provider.tsx        # TanStack QueryClient provider
+│   ├── toast-context.tsx         # Toast notifications
+│   ├── ui-context.tsx            # UIContext (openLogin/openRegister)
+│   ├── india.ts                  # States/districts
+│   ├── profile-completion.ts
+│   ├── pdf.ts                    # Document/PDF helpers
+│   └── auth-redirect.ts          # Post-login role home map (roleHome)
+└── styles/
+    └── globals.css               # Design system + .aur-shell-backdrop + .aur-input
+```
+
+## §3 Design tokens
+
+### §3.1 Color roles (user-directed amendment over Phase 0 §0.10)
+Single source of truth: `lib/tokens.ts` → `T` (design roles) and `C` (extended).
+New roles: `trust` #0052CC, `action` #FF6600, `growth` #10B981, `bg` #F9FAFB,
+`surface` #FFFFFF, `ink` #0F172A, `body` #475569, `muted` #94A3B8, `border` #E2E8F0.
+Old names (`midnight/copper/jade/sand/charcoal`) are deprecated aliases pointing at
+the new values; the role folders (college/admin/support/shared) use the real names.
+
+### §6.1a Role shells (user-directed deviation)
+All four roles render through ONE themable shell, `components/role-shell.tsx`
+(generalized from the original student shell — same geometry/logic, parameterized
+colors + nav). Config lives in `components/nav-config.ts`; themes in
+`SHELL_THEMES` (`lib/tokens.ts`).
+
+- **One `<aside>`** serves both the ≥md sidebar AND the <md overlay drawer
+  (pure-CSS transform slide, sticky Menu hamburger, backdrop/X/Escape close).
+  Collapse (224px↔72px) applies on desktop only and persists per-role in
+  `localStorage['sidebar-collapsed:<role>']`.
+- **Continuous backdrop**: the shell paints `SHELL_THEMES[theme].backdrop`
+  inline; the sidebar is transparent so the gradient shows through with zero seam.
+- **Themes**: `blue` (student) #F3F8FF→#E9F2FF · `orange` (college) #FFF7ED→#FFEDD5
+  · `purple` (admin + support) #F5F3FF→#EDE9FE. Active labels use contrast-safe
+  `activeText`; active pills use 14% `soft` bg + 28%-style `border`.
+- **navMode**: `route` (student: active by pathname, pushes routes) vs `tab`
+  (consoles: active by `?tab=` search param, pushes `?tab=<id>` with scroll:false —
+  deep-linkable). `lib/use-tab-param.ts` reads/pushes the same param.
+- **Dispatch** (`app-shell.tsx`): if the logged-in user's role matches a console
+  prefix (`/college`, `/admin`, `/support`) or the student area, render that role's
+  shell; the area renders inside. Logged-out / wrong-role console visitors keep the
+  TopBar strap so RoleGate's login-capture + denial flow still works. Public routes
+  keep the glass TopBar + SiteFooter; `/login` stays bare.
+- **Bell**: `notification-bell.tsx` accepts an `accent` prop (theme primary) so the
+  floating pill matches each role; defaults to `T.trust` in the TopBar.
+- **Honest deferral**: sidebar count badges are not implemented; the same live
+  pending-verification banner on the Overview tab remains the signal.
+
+### §6.3a Shared panels live once
+`features/shared/shared-panels.tsx` holds `TicketsPanel`, `ReviewModerationPanel`,
+`DocumentsList` — imported by BOTH `features/admin` and `features/support`
+(§6.3a mandate: single source, no duplication). It lives under `features/shared/`,
+not inside a role folder, because two roles consume it.
+
+## §6.3 Why domain/role-aligned (not flat)
+
+- **Flat `hooks/` + `lib/types.ts`** couples every feature to a single type file.
+  Splitting the backend later means splitting the frontend too, and a flat structure
+  has no seams.
+- **`features/<role>/`** mirrors `internal/domain/<name>/` on the server and the
+  role areas. College code is a first-class `features/college` module (not hidden in
+  `catalog`); admin/support/student are self-describing.
+- **Shared components stay in `components/`** (domain-agnostic primitives like
+  `Card`, `Btn`, `Modal`) while role-specific components live in their feature
+  module. This prevents `CollegeCard` from being imported by the admin feature
+  module — it lives in `catalog`.
+- **`§6.4` cross-feature imports**: a role module imports only its own folder +
+  `lib/` + `components/ui/` + *exported* hooks of other features — never internals.

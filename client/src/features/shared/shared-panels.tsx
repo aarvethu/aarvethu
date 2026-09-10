@@ -32,7 +32,7 @@ import { T, C } from '@/lib/tokens';
              <p className="font-semibold text-sm">
                {t.subject} ({t.category})
              </p>
-             <Pill color={t.status === 'open' ? T.copper : '#10B981'}>{t.status}</Pill>
+             <Pill color={t.status === 'open' ? T.action : '#10B981'}>{t.status}</Pill>
            </div>
            <p className="text-xs mt-1" style={{ color: C.body }}>
              {t.message}
@@ -73,7 +73,7 @@ import { T, C } from '@/lib/tokens';
              <p className="font-semibold text-sm">{r.college}</p>
              <Pill
                color={
-                 r.status === 'approved' ? T.jade : r.status === 'hidden' ? '#94A3B8' : '#E11D48'
+                 r.status === 'approved' ? T.growth : r.status === 'hidden' ? '#94A3B8' : '#E11D48'
                }
              >
                {r.status}
@@ -117,7 +117,7 @@ import { T, C } from '@/lib/tokens';
            <span className="text-xs">
              {d.name} — {d.college_name}
            </span>
-           <Pill color={d.status === 'verified' ? T.jade : T.copper}>{d.status}</Pill>
+           <Pill color={d.status === 'verified' ? T.growth : T.action}>{d.status}</Pill>
          </Card>
        ))}
      </div>

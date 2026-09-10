@@ -25,7 +25,7 @@ export function QuestionsTab() {
             <>
               <div className="space-y-1 mb-2">
                 {messages.map((m, i) => (
-                  <p key={i} className="text-xs" style={{ color: m.sender === 'college' ? T.jade : T.charcoal }}>
+                  <p key={i} className="text-xs" style={{ color: m.sender === 'college' ? T.growth : T.ink }}>
                     <b>{m.sender === 'college' ? 'You: ' : `${ch.student_name}: `}</b>{m.text}
                   </p>
                 ))}

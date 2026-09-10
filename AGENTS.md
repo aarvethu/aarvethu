@@ -5,6 +5,7 @@
  - Every `className` string and every `style` object from the reference must be preserved verbatim.
  - The 5 design tokens (`T = { midnight, copper, jade, sand, charcoal }`) and the 14 raw hex colors must match exactly.
  - Fonts: system-ui (no Inter) to match the reference's actual rendering behavior.
+ - The token aliases map to the real names (midnight→trust, jade→growth, copper→action, sand→bg, charcoal→ink) and the role folders (`features/college|admin|support|shared`) use the real names — value-identical, zero visual change.
  
  ### 3.4 Trust rules
  - The 10 trust rules in `ARCHITECTURE.md` §12 must be enforced server-side, not just in the UI.
@@ -21,7 +22,21 @@
  - Every API endpoint should trace to a workflow in `ARCHITECTURE.md` §14.
  - Every table should trace to a data entity in `ARCHITECTURE.md` §3.
  - If you can't answer "why does this exist?", don't write it.
- 
+
+ ### 3.7 Role shells (user-directed deviation)
+ - All four roles (student/college/admin/support) render through ONE themable
+   `components/role-shell.tsx` (themes in `lib/tokens.ts` `SHELL_THEMES`, config in
+   `components/nav-config.ts`); `app-shell.tsx` dispatches by logged-in role +
+   route. Console areas use `?tab=` deep links via `lib/use-tab-param.ts`.
+ - See `doc/client-architecture.md` §6.1a for the full deviation record.
+
  ---
 
-(Showing lines 50-74 of 148. Use offset=75 to continue.)
+ ### 5. Client folder structure (role-aligned, user-directed)
+ - `client/src/features/<role>/` holds each role's console + hooks. College code
+   is `features/college` (NOT hidden in `catalog`); `catalog` keeps only public
+   student-facing hooks.
+ - `client/src/features/shared/` holds panels shared across roles
+   (`shared-panels.tsx` — Tickets/Reviews/Documents, consumed by admin + support).
+ - A role module imports only its own folder + `lib/` + `components/ui/` +
+   exported hooks of other features — never cross-feature internals (§6.4).

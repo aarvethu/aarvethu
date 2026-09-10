@@ -41,7 +41,7 @@ export function PlacementTab({ c }: { c: CollegeDetail }) {
           onChange={(e) => setP({ ...p, recruiters: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })}
         />
       </Field>
-      <p className="text-xs font-semibold pt-2" style={{ color: T.midnight }}>Placement training offered</p>
+      <p className="text-xs font-semibold pt-2" style={{ color: T.trust }}>Placement training offered</p>
       <div className="flex flex-wrap gap-3">
         {training.map(([k, l]) => (
           <label key={k} className="flex items-center gap-1.5 text-xs">

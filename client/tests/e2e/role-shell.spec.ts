@@ -78,3 +78,14 @@ test('support console renders the purple shell with 3 nav items', async ({ page 
   await expect(page.getByRole('button', { name: 'Reviews', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Documents', exact: true })).toBeVisible();
 });
+
+test('student shell keeps the pastel blue backdrop (regression lock)', async ({ page }) => {
+  await login(page, DEMO.student.email, DEMO.student.password);
+  await expect(page).toHaveURL(/\/dashboard/);
+
+  // Pastel trust-blue #F3F8FF → #E9F2FF — NOT the vivid #2E40FF that slipped
+  // in during recovery (byte-identical student shell rule, §6.1a).
+  const backdrop = await shellBackdrop(page);
+  expect(backdrop).toContain('rgb(243, 248, 255)');
+  expect(backdrop).toContain('rgb(233, 242, 255)');
+});

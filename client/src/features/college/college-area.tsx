@@ -64,7 +64,7 @@ export function CollegeArea() {
     return (
       <div className="max-w-6xl mx-auto px-5 py-8">
         <Card className="p-6">
-          <p className="font-bold mb-2" style={{ color: T.midnight }}>Unable to load your college portal</p>
+          <p className="font-bold mb-2" style={{ color: T.trust }}>Unable to load your college portal</p>
           <p className="text-sm mb-4" style={{ color: C.body }}>
             {error instanceof Error ? error.message : 'Please try again.'}
           </p>
@@ -91,14 +91,14 @@ export function CollegeArea() {
   return (
     <div className="max-w-6xl mx-auto px-5 py-8">
       <div className="flex items-center justify-between flex-wrap gap-3 mb-1">
-        <h1 className="text-2xl font-bold" style={{ color: T.midnight }}>
+        <h1 className="text-2xl font-bold" style={{ color: T.trust }}>
           {c.name} — College Portal
         </h1>
         <Pill color={COLLEGE_STATUS_COLOR[status]}>{COLLEGE_STATUS_LABEL[status] || status}</Pill>
       </div>
       <p className="text-sm mb-5" style={{ color: '#475569' }}>
         Logged in as {user?.name} · College ID:{' '}
-        <span className="font-mono font-semibold" style={{ color: T.midnight }}>
+        <span className="font-mono font-semibold" style={{ color: T.trust }}>
           {c.college_code || '—'}
         </span>
       </p>
@@ -106,7 +106,7 @@ export function CollegeArea() {
       {notVerified && (
         <Card
           className="p-4 mb-5 flex items-center justify-between flex-wrap gap-3"
-          style={{ background: `${T.copper}14`, borderColor: T.copper }}
+          style={{ background: `${T.action}14`, borderColor: T.action }}
         >
           <div>
             <p className="text-sm font-medium">Profile completion: {data.completion.percent}%</p>

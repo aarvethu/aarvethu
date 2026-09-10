@@ -18,7 +18,7 @@
  
    return (
      <div className="max-w-6xl mx-auto px-5 py-8">
-       <h1 className="text-2xl font-bold mb-1" style={{ color: T.midnight }}>
+       <h1 className="text-2xl font-bold mb-1" style={{ color: T.trust }}>
          Support / Admin
        </h1>
        <p className="text-sm mb-5" style={{ color: C.body }}>
@@ -31,8 +31,8 @@
              onClick={() => setTab(t)}
              className="px-3 py-2 text-sm font-semibold capitalize whitespace-nowrap"
              style={{
-               color: tab === t ? T.jade : C.faint,
-               borderBottom: tab === t ? `2px solid ${T.jade}` : '2px solid transparent',
+               color: tab === t ? T.growth : C.faint,
+               borderBottom: tab === t ? `2px solid ${T.growth}` : '2px solid transparent',
              }}
            >
              {t}

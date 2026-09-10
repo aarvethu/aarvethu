@@ -44,14 +44,17 @@
  | `client/src/app/apply/page.tsx` (step 1/3) | Check Eligibility action + DigiLocker trust zone | UI refactor Phase E |
  | `client/src/app/colleges/[id]/page.tsx` | Hero card + real metric tiles + ExpandableDescription + rating-bar review cards | UI refactor Phase E |
  | `client/src/features/college/tabs/analytics.tsx` | StatCards + funnel + free-insights reciprocity card + honest motivation banner + Sponsor upsell | UI refactor Phase F |
- | `client/src/lib/tokens.ts` | 5 design tokens + `C.shellHairline`/`C.shellActiveSoft`/`C.shellActiveBorder` blue shell tokens | `reference/aarvethu-app-v8.html` line 22 |
+ | `client/src/lib/tokens.ts` | 5 design tokens + extended `C` roles (the former `C.shellHairline`/`C.shellActiveSoft`/`C.shellActiveBorder` blue-shell tokens were superseded by `SHELL_THEMES` — the active-pill ratios now live per-theme in the role-shell theme record) | `reference/aarvethu-app-v8.html` line 22 → role-shell amendment |
  | `client/src/features/<domain>/use*.ts` | TanStack Query hooks (per-domain) | Replaces `db` object (§1.2) |
  | `client/src/components/role-shell.tsx` | **Generalized HiCore shell** for all 4 roles (was `student-shell.tsx`): themable sidebar + glass content card; notification bell as pill; sidebar logout; **per-role continuous shell backdrop** (painted inline from `SHELL_THEMES`); brand logo + name in a white pill; glass content `<main>` (`bg-white/90` + blur); **single-aside mobile pattern** (one `<aside>` = sidebar + overlay drawer, sticky Menu hamburger, backdrop/X/Escape close, <md `<main>` full-bleed 100dvh); `navMode` `route` (student) or `tab` (consoles, `?tab=` deep link) | User-directed deviation (role shells), `client-architecture.md` §6.1a |
 | `client/src/components/nav-config.ts` | Per-role shell configs (`STUDENT_SHELL`/`COLLEGE_SHELL`/`ADMIN_SHELL`/`SUPPORT_SHELL`): theme, nav items (grouped for college), roleLabel, homePath, storageKey | User-directed deviation (role shells), `client-architecture.md` §6.1a |
 | `client/src/components/app-shell.tsx` | Route+role dispatch → matching `RoleShell` (student area / console prefixes `/college` `/admin` `/support`) or TopBar for public/logged-out/wrong-role | User-directed deviation (role shells), `client-architecture.md` §6.1a #1 |
 | `client/src/lib/tokens.ts` `SHELL_THEMES` | `ShellTheme` record (blue/orange/purple) — one painter for all role shells, contrast decided once | User-directed deviation (role shells), `client-architecture.md` §3.1 |
 | `client/src/lib/use-tab-param.ts` | `useTabParam` — reads/pushes the `?tab=` search param (single source of truth for console tab state) | User-directed deviation (role shells), `client-architecture.md` §6.1a #4 |
-| `client/src/features/college/` + `tabs/` | College console moved out of `features/catalog` (was `college-area.tsx`, 1138 lines) into a role module split into 16 tab files; `college-overview.tsx`, `hooks.ts` (portal hooks + college-side admissions re-exports) | User-directed deviation (role-aligned tree), `client-architecture.md` §6.2 |
+ | `client/src/features/college/` + `tabs/` | College console moved out of `features/catalog` (was `college-area.tsx`, 1138 lines) into a role module split into 16 tab files; `college-overview.tsx`, `hooks.ts` (portal hooks + college-side admissions re-exports) | User-directed deviation (role-aligned tree), `client-architecture.md` §6.2 |
+ | `client/src/features/catalog/hooks.ts` | Trimmed to PUBLIC catalog hooks only (`usePostReview`, `useCollegeCutoffs`); the college-role portal hooks it used to carry now live in `features/college/hooks.ts` (single source — §6.3a) | User-directed deviation (role-aligned tree), `client-architecture.md` §6.2 |
+ | `client/src/components/student-shell.tsx` | **Deleted** — superseded by the generalized `role-shell.tsx` (app-shell's only consumer now renders `RoleShell`) | User-directed deviation (role shells), `client-architecture.md` §6.1a |
+ | `client/tests/e2e/role-shell.spec.ts` | Role-shell verification: college → orange backdrop + `?tab=` nav; admin → purple backdrop + theme activeText; support → purple + 3 nav items | User-directed deviation (role shells), `client-architecture.md` §6.1a |
  | `client/src/styles/globals.css` | `aur-shell-backdrop` pastel blue ditto gradient (#F3F8FF→#E9F2FF) | User-directed deviation (student shell) #12 |
  | `client/src/components/notification-bell.tsx` | Extracted bell + dropdown (real notifications), shared role-shell + TopBar (`accent` prop for theme) | User-directed deviation (student shell) #3 → generalized in role shells |
  | `client/src/components/site-footer.tsx` | Minimal public-route footer | User-directed deviation (student shell) #9 |
@@ -60,8 +63,5 @@
  | `client/src/app/guidelines/page.tsx` | Support guidelines content + legal-doc links | Student shell sidebar item, `ARCHITECTURE.md` §14.3 S-10 |
  | `server/internal/domain/catalog/cutoff_repository.go` + `ListCutoffs` (service/handler) + `migrations/027_security_definer_public_college_cutoffs.sql` | `GET /colleges/cutoffs` — real college-published admission text | Student shell Cutoff Predictor, `client-architecture.md` §6.1 #7 |
  | `client/tailwind.config.js` | Tailwind config matching v2 | Phase 0.1 decision |
- 
- ---
- 
 
-(Showing lines 1180-1239 of 1240. Use offset=1240 to continue.)
+ ---

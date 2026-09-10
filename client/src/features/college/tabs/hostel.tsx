@@ -66,7 +66,7 @@ export function HostelTab({ c }: { c: CollegeDetail }) {
 
       <div className="grid md:grid-cols-2 gap-3">
         <div>
-          <p className="text-xs font-semibold mb-2" style={{ color: T.midnight }}>Boys room types</p>
+          <p className="text-xs font-semibold mb-2" style={{ color: T.trust }}>Boys room types</p>
           <div className="flex flex-wrap gap-3">
             {ROOM_TYPES.map((t) => (
               <label key={t} className="flex items-center gap-1.5 text-xs">
@@ -76,7 +76,7 @@ export function HostelTab({ c }: { c: CollegeDetail }) {
           </div>
         </div>
         <div>
-          <p className="text-xs font-semibold mb-2" style={{ color: T.midnight }}>Girls room types</p>
+          <p className="text-xs font-semibold mb-2" style={{ color: T.trust }}>Girls room types</p>
           <div className="flex flex-wrap gap-3">
             {ROOM_TYPES.map((t) => (
               <label key={t} className="flex items-center gap-1.5 text-xs">
@@ -87,7 +87,7 @@ export function HostelTab({ c }: { c: CollegeDetail }) {
         </div>
       </div>
 
-      <p className="text-xs font-semibold" style={{ color: T.midnight }}>Amenities</p>
+      <p className="text-xs font-semibold" style={{ color: T.trust }}>Amenities</p>
       <div className="flex flex-wrap gap-3">
         {HOSTEL_AMENITIES.map((a) => (
           <label key={a} className="flex items-center gap-1.5 text-xs">

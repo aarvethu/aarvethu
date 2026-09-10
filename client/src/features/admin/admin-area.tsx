@@ -82,7 +82,7 @@ export function AdminArea() {
  
    return (
      <div className="max-w-6xl mx-auto px-5 py-8">
-       <h1 className="text-2xl font-bold mb-1" style={{ color: T.midnight }}>
+       <h1 className="text-2xl font-bold mb-1" style={{ color: T.trust }}>
          AARVETHU Super Admin
        </h1>
        <p className="text-sm mb-4" style={{ color: C.body }}>
@@ -126,8 +126,8 @@ export function AdminArea() {
              onClick={() => setTab(t)}
              className="px-3 py-2 text-sm font-semibold capitalize whitespace-nowrap flex items-center gap-1.5"
              style={{
-               color: tab === t ? T.jade : C.faint,
-               borderBottom: tab === t ? `2px solid ${T.jade}` : '2px solid transparent',
+               color: tab === t ? T.growth : C.faint,
+               borderBottom: tab === t ? `2px solid ${T.growth}` : '2px solid transparent',
              }}
            >
              {tabTitle(t)}
@@ -183,7 +183,7 @@ export function AdminArea() {
              <div className="flex gap-2 overflow-x-auto">
                {FUNNEL_STAGES.map((s) => (
                  <div key={s} className="text-center shrink-0" style={{ minWidth: 90 }}>
-                   <p className="text-lg font-bold" style={{ color: T.jade }}>{funnel?.[s] ?? 0}</p>
+                   <p className="text-lg font-bold" style={{ color: T.growth }}>{funnel?.[s] ?? 0}</p>
                    <p className="text-[10px]" style={{ color: C.faint }}>{STATUS_LABEL[s]}</p>
                  </div>
                ))}
@@ -320,7 +320,7 @@ export function AdminArea() {
                            {r.refund_percent ? ` (${r.refund_percent}%)` : ''} · {r.reason}
                          </p>
                        </div>
-                       <Pill color={r.status === 'approved' ? T.jade : r.status === 'rejected' ? '#E11D48' : T.copper}>{r.status}</Pill>
+                       <Pill color={r.status === 'approved' ? T.growth : r.status === 'rejected' ? '#E11D48' : T.action}>{r.status}</Pill>
                      </div>
                      {r.status === 'requested' && (
                        <div className="flex gap-2 mt-2">
@@ -467,7 +467,7 @@ export function AdminArea() {
          <div className="space-y-4 text-sm">
            <div className="flex items-center gap-2 flex-wrap">
              <Pill color={COLLEGE_STATUS_COLOR[c.partner_status]}>{COLLEGE_STATUS_LABEL[c.partner_status]}</Pill>
-             <Pill color={T.jade}>{data.arv.level} · ARV {data.arv.score}/100</Pill>
+             <Pill color={T.growth}>{data.arv.level} · ARV {data.arv.score}/100</Pill>
              <Pill color="#94A3B8">{data.completion.percent}% profile complete</Pill>
            </div>
            <div className="grid md:grid-cols-2 gap-3 text-xs">
@@ -481,7 +481,7 @@ export function AdminArea() {
            <div className="pt-3 border-t" style={{ borderColor: C.border }}>
              <div className="flex items-center justify-between">
                <p className="font-semibold text-xs">Bank details (confidential — Super Admin only)</p>
-               <button onClick={() => setShowBank(!showBank)} className="text-xs underline font-medium" style={{ color: T.jade }}>
+               <button onClick={() => setShowBank(!showBank)} className="text-xs underline font-medium" style={{ color: T.growth }}>
                  {showBank ? 'Hide' : 'Reveal'}
                </button>
              </div>

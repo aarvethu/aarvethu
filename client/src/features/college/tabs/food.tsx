@@ -43,7 +43,7 @@ export function FoodTab({ c }: { c: CollegeDetail }) {
           </Field>
         ))}
       </div>
-      <p className="text-xs font-semibold" style={{ color: T.midnight }}>Food options</p>
+      <p className="text-xs font-semibold" style={{ color: T.trust }}>Food options</p>
       <div className="flex flex-wrap gap-3">
         {FOOD_OPTIONS.map((o) => (
           <label key={o} className="flex items-center gap-1.5 text-xs">

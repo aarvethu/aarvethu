@@ -44,33 +44,28 @@
    border: '#E2E8F0',
    bubble: '#F1F5F9',
    scrollbar: '#CBD5E1',
-   // Absolute / status colors
-   danger: '#E11D48',
-   success: '#10B981',
-   faint: '#94A3B8',
-   footerdark: '#CBD5E1',
-   navdark: '#CBD5E1',
-   // C (extended): blue shell hairlines + active-pill ratios (HiCore ditto)
-   shellHairline: 'rgba(0, 82, 204, 0.14)',    // light hairline dividers
-   shellActiveSoft: 'rgba(0, 82, 204, 0.14)',  // active pill bg — HiCore .accent-soft ditto
-   shellActiveBorder: 'rgba(0, 82, 204, 0.28)',// active pill border — HiCore 28% ditto
- } as const;
+  // Absolute / status colors
+  danger: '#E11D48',
+  success: '#10B981',
+  faint: '#94A3B8',
+  footerdark: '#CBD5E1',
+  navdark: '#CBD5E1',
+} as const;
 
 // ─── Role-shell themes (role-shell.tsx / nav-config.ts) ─────────────────────
 // One theme per role shell: student (trust blue), college (action orange),
 // admin/support (deep violet). Fields:
-//   primary    — sidebar identity color (logo gradient, active nav)
-//   active     — active nav text color
+//   primary    — sidebar identity color (logo gradient, active nav icon)
 //   activeText — active nav label color (kept for contrast on soft bg)
 //   soft       — active pill background (14% of primary)
-//   backdrop   — app background behind the shell
-//   border     — sidebar outer border
+//   border     — active pill border (28% of primary)
+//   backdrop   — continuous app background behind the shell (sidebar shows it
+//                through — zero seam)
 //   hairline   — sidebar hairline dividers
 export type ShellTheme = 'blue' | 'orange' | 'purple';
 
 export interface ShellThemeColors {
   primary: string;
-  active: string;
   activeText: string;
   soft: string;
   backdrop: string;
@@ -81,16 +76,14 @@ export interface ShellThemeColors {
 export const SHELL_THEMES: Record<ShellTheme, ShellThemeColors> = {
   blue: {
     primary: '#0052CC',
-    active: '#0052CC',
     activeText: '#0052CC',
     soft: 'rgba(0, 82, 204, 0.14)',
-    backdrop: 'linear-gradient(180deg, #F3F8FF 0%, #2E40FF 100%)',
-    border: '#E2E8F0',
+    backdrop: 'linear-gradient(180deg, #F3F8FF 0%, #E9F2FF 100%)',
+    border: 'rgba(0, 82, 204, 0.28)',
     hairline: 'rgba(0, 82, 204, 0.14)',
   },
   orange: {
     primary: '#FF6600',
-    active: '#C2410C',
     activeText: '#9A3412',
     soft: 'rgba(255, 102, 0, 0.14)',
     backdrop: 'linear-gradient(180deg, #FFF7ED 0%, #FFEDD5 100%)',
@@ -99,7 +92,6 @@ export const SHELL_THEMES: Record<ShellTheme, ShellThemeColors> = {
   },
   purple: {
     primary: '#7C3AED',
-    active: '#6D28D9',
     activeText: '#5B21B6',
     soft: 'rgba(124, 58, 237, 0.12)',
     backdrop: 'linear-gradient(180deg, #F5F3FF 0%, #EDE9FE 100%)',

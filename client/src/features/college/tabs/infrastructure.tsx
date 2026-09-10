@@ -37,7 +37,7 @@ export function InfraTab({ c }: { c: CollegeDetail }) {
         <Field label="Classrooms"><TInput value={String(form.classrooms ?? '')} onChange={(e) => setForm({ ...form, classrooms: e.target.value })} /></Field>
         <Field label="Labs"><TInput value={String(form.labs ?? '')} onChange={(e) => setForm({ ...form, labs: e.target.value })} /></Field>
       </div>
-      <p className="text-xs font-semibold" style={{ color: T.midnight }}>Facilities available</p>
+      <p className="text-xs font-semibold" style={{ color: T.trust }}>Facilities available</p>
       <div className="flex flex-wrap gap-3">
         {INFRA_KEYS.map(([k, l]) => (
           <label key={k} className="flex items-center gap-1.5 text-xs">

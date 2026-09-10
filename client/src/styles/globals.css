@@ -1,28 +1,47 @@
- /* globals.css — AARVETHU design system (user-directed amendment over Phase 0 §0.10) */
- @tailwind base;
- @tailwind components;
- @tailwind utilities;
- 
- body {
-   margin: 0;
-   font-family: system-ui, sans-serif;
-   background: #F9FAFB;
-   color: #0F172A;
- }
- 
- /* Blue shell (user-directed HiCore-match amendment) — ONE painter, ONE gradient.
-    Sidebar is intentionally transparent so this shows through it: zero seam.
-    Stops = HiCore violet balance (#F5F3FF→#EDE9FE = hsl 251° 100% 97.6%→95.7%)
-    hue-swapped to aarvethu trust-blue #0052CC (hue 216°). */
- .aur-shell-backdrop {
-   background: linear-gradient(180deg, #F3F8FF 0%, #2E40FF 100%);
- }
- 
- ::-webkit-scrollbar {
-   height: 6px;
-   width: 6px;
- }
- ::-webkit-scrollbar-thumb {
-   background: #CBD5E1;
-   border-radius: 4px;
- }
+/* globals.css — AARVETHU design system (user-directed amendment over Phase 0 §0.10) */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #F9FAFB;
+  color: #0F172A;
+}
+
+/* Blue shell (user-directed HiCore-match amendment) — ONE painter, ONE gradient.
+   Sidebar is intentionally transparent so this shows through it: zero seam.
+   Stops = HiCore violet balance (#F5F3FF→#EDE9FE = hsl 251° 100% 97.6%→95.7%)
+   hue-swapped to aarvethu trust-blue #0052CC (hue 216°): #F3F8FF→#E9F2FF.
+   This class is the pastel blue default; the role shells (RoleShell) paint the
+   same continuous backdrop inline from SHELL_THEMES[theme].backdrop, so this
+   rule only styles the blue (student) default and any pre-hydration paint. */
+.aur-shell-backdrop {
+  background: linear-gradient(180deg, #F3F8FF 0%, #E9F2FF 100%);
+}
+
+/* .aur-input — shared input affordance (UI-refactor Phase A, the reported
+   search-bar bug): white surface on the #F9FAFB page bg + trust-blue focus
+   ring. The base bg/border live HERE (not inline) so the :focus rule below
+   can override them — inline styles always beat class rules. */
+.aur-input {
+  background: #FFFFFF;
+  color: #0F172A;
+  border: 1px solid #E2E8F0;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.aur-input:focus {
+  border-color: #0052CC;
+  box-shadow: 0 0 0 3px rgba(0, 82, 204, 0.18);
+  outline: none;
+}
+
+::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 4px;
+}

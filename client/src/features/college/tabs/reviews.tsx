@@ -15,7 +15,7 @@ export function ReviewsTab({ c, notify }: { c: CollegeDetail; notify: (m: string
     <div className="space-y-3">
       {c.reviews.map((r) => (
         <Card key={r.id} className="p-4">
-          <Pill color={r.status === 'approved' ? T.jade : r.status === 'hidden' ? '#94A3B8' : '#E11D48'}>{r.status}</Pill>
+          <Pill color={r.status === 'approved' ? T.growth : r.status === 'hidden' ? '#94A3B8' : '#E11D48'}>{r.status}</Pill>
           <p className="text-sm mt-2">{r.text}</p>
           {r.college_response && (
             <p className="text-xs mt-2 pt-2 border-t" style={{ borderColor: C.border, color: '#475569' }}>

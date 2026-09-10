@@ -55,7 +55,7 @@ export function OverviewTab({ c, analytics }: { c: CollegeDetail; analytics: Por
       <Card className="p-4">
         <p className="font-semibold text-sm mb-2 flex items-center gap-1.5">
           AARVETHU Value Insight
-          <Pill color={T.copper}>Not a ranking</Pill>
+          <Pill color={T.action}>Not a ranking</Pill>
         </p>
         {c.placement?.avg_package ? (
           <p className="text-xs" style={{ color: '#475569' }}>

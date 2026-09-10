@@ -74,7 +74,7 @@ export function CoursesTab({ c, notify }: { c: CollegeDetail; notify: (m: string
                 <div className="flex items-center gap-2">
                   <Btn variant="ghost" className="!text-xs" onClick={() => startEdit(co)}>Edit</Btn>
                   {co.archived ? (
-                    <button onClick={() => restoreCourse(co)} className="text-xs underline font-medium" style={{ color: T.jade }}>Restore</button>
+                    <button onClick={() => restoreCourse(co)} className="text-xs underline font-medium" style={{ color: T.growth }}>Restore</button>
                   ) : (
                     <button onClick={() => removeCourse(co)} className="text-xs underline font-medium" style={{ color: '#E11D48' }}>Delete</button>
                   )}
