@@ -127,26 +127,28 @@
  	return err
  }
  
- // CollegeSeed is the partner-registration payload for a new draft college.
- type CollegeSeed struct {
- 	Name            string
- 	ShortName       string
- 	InstitutionType string
- 	Ownership       string
- 	State           string
- 	City            string
- 	District        string
- 	Pin             string
- 	Address         string
- 	Website         string
- 	OfficialEmail   string
- 	OfficialPhone   string
- 	EstablishedYear *int
- 	RepName         string
- 	RepDesignation  string
- 	RepEmail        string
- 	RepMobile       string
- }
+// CollegeSeed is the partner-registration payload for a new draft college.
+type CollegeSeed struct {
+	Name            string
+	ShortName       string
+	InstitutionType string
+	Ownership       string
+	State           string
+	City            string
+	District        string
+	Locality        string
+	Pin             string
+	Address         string
+	Website         string
+	OfficialEmail   string
+	OfficialPhone   string
+	AltPhone        string
+	EstablishedYear *int
+	RepName         string
+	RepDesignation  string
+	RepEmail        string
+	RepMobile       string
+}
  
  // CreateCollege registers a partner's draft college + representative row.
  // Partner registration is UNAUTHENTICATED, so the FORCE-RLS catalog.colleges
@@ -155,18 +157,18 @@
  // platform.fn_create_college (020) — the same pattern as fn_create_student_profile
  // (019). Returns the new college id and generated college_code.
  func (r *Repository) CreateCollege(ctx context.Context, tx pgx.Tx, c *CollegeSeed) (string, string, error) {
- 	var id, code string
- 	err := tx.QueryRow(ctx,
- 		`SELECT college_id, college_code
- 		 FROM platform.fn_create_college(
- 		   $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
- 		c.Name, nullIfEmpty(c.ShortName), c.InstitutionType, c.Ownership,
- 		c.State, c.City, nullIfEmpty(c.District), nullIfEmpty(c.Pin),
- 		nullIfEmpty(c.Address), nullIfEmpty(c.Website),
- 		nullIfEmpty(c.OfficialEmail), nullIfEmpty(c.OfficialPhone),
- 		c.EstablishedYear, c.RepName,
- 		nullIfEmpty(c.RepDesignation), nullIfEmpty(c.RepEmail), nullIfEmpty(c.RepMobile),
- 	).Scan(&id, &code)
+	var id, code string
+	err := tx.QueryRow(ctx,
+		`SELECT college_id, college_code
+		 FROM platform.fn_create_college(
+		   $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+		c.Name, nullIfEmpty(c.ShortName), c.InstitutionType, c.Ownership,
+		c.State, c.City, nullIfEmpty(c.District), nullIfEmpty(c.Locality), nullIfEmpty(c.Pin),
+		nullIfEmpty(c.Address), nullIfEmpty(c.Website),
+		nullIfEmpty(c.OfficialEmail), nullIfEmpty(c.OfficialPhone), nullIfEmpty(c.AltPhone),
+		c.EstablishedYear, c.RepName,
+		nullIfEmpty(c.RepDesignation), nullIfEmpty(c.RepEmail), nullIfEmpty(c.RepMobile),
+	).Scan(&id, &code)
  	if err != nil {
  		return "", "", err
  	}

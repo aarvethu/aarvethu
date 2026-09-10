@@ -254,7 +254,14 @@
  	}
  }
  
- // SubmitForVerification applies the reference status rule (L1249–1252):
+ // GetMotivation returns the honest loss-aversion banner aggregates (Phase F):
+// the college's own 30-day views vs its total applications, plus the
+// platform-wide weekly application count.
+func (s *PortalService) GetMotivation(ctx context.Context, tx pgx.Tx, collegeID string) (*MotivationBanner, error) {
+	return s.repo.PortalMotivation(ctx, tx, collegeID)
+}
+
+// SubmitForVerification applies the reference status rule (L1249–1252):
  // correction_required → under_verification; otherwise → submitted.
  // Reference guard (L1254): the submit button only renders when the college is
  // NOT already verified — enforce the same server-side.

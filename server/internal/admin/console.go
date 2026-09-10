@@ -1,0 +1,117 @@
+// admin console — the Super Admin read/query side (M5).
+//
+// Reference logic (aarvethu-app-v8.html AdminArea L1476–1497):
+//
+//   Applications tab (L1471–1478): rows of student.name → college.name with the
+//     course name and a status pill.
+//   Payments tab (L1479): flat payments txnId · college · method + amount.
+//     (Refund decisions are already handled by admissions LifecycleService —
+//     GET/PATCH /admin/refunds — and are NOT duplicated here.)
+//   College detail modal (L1491–1497): status pill + ARV level/score + %
+//     profile complete, an identity/legal/contact summary, course count, and
+//     confidential bank details (Super Admin only). Completion/ARV come from
+//     the PortalProvider, which delegates to the catalog PortalService — the
+//     single source of truth for the reference formulas (no duplication).
+//   Raise question (L1436–1445): subject "AARVETHU Admin question", a
+//     notification to the target student with the exact reference text, and an
+//     audit-log entry (trust rule §12.7).
+//
+// Scope decision (documented): GET /questions/{id} + POST /questions/{id}/responses
+// are DEFERRED — the reference UI and this client have no consumer for them
+// (AGENTS.md §3.6 traceability: "if you can't answer why, don't write it").
+package admin
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+
+	phttp "github.com/aarvethu/server/internal/platform/http"
+)
+
+// PortalProvider supplies the admin college-detail view (completion + ARV +
+// flattened college profile). It is implemented by the router's portalAdapter,
+// which delegates to catalog.PortalService.ComputeCompletion/ComputeARV so the
+// reference formulas live in one place.
+type PortalProvider interface {
+	CollegeDetail(ctx context.Context, tx pgx.Tx, collegeID string) (*CollegeDetailView, error)
+}
+
+// ARVView is the admin-facing ARV summary (reference L1492 pill).
+type ARVView struct {
+	Score int    `json:"score"`
+	Level string `json:"level"`
+}
+
+// CompletionView is the admin-facing profile-completion summary.
+type CompletionView struct {
+	Percent int `json:"percent"`
+}
+
+// CollegeDetailView is the full college-detail modal payload (L1491–1497).
+// College is a flattened map with the exact field names admin-area.tsx renders.
+type CollegeDetailView struct {
+	College    map[string]interface{} `json:"college"`
+	ARV        ARVView                `json:"arv"`
+	Completion CompletionView         `json:"completion"`
+}
+
+// ConsoleService implements the Super Admin console query side.
+type ConsoleService struct {
+	repo   *Repository
+	portal PortalProvider
+}
+
+// NewConsoleService wires the console service to its repository and the
+// portal provider (composition root — server-architecture.md §3.5).
+func NewConsoleService(repo *Repository, portal PortalProvider) *ConsoleService {
+	return &ConsoleService{repo: repo, portal: portal}
+}
+
+// ListApplications returns every application as student → college → course rows.
+func (s *ConsoleService) ListApplications(ctx context.Context, tx pgx.Tx) ([]map[string]interface{}, error) {
+	return s.repo.ListApplicationsForAdmin(ctx, tx)
+}
+
+// ListPayments returns every payment as txnId · college · method rows.
+func (s *ConsoleService) ListPayments(ctx context.Context, tx pgx.Tx) ([]map[string]interface{}, error) {
+	return s.repo.ListPaymentsForAdmin(ctx, tx)
+}
+
+// CollegeDetail returns the college-detail modal payload via the portal provider.
+func (s *ConsoleService) CollegeDetail(ctx context.Context, tx pgx.Tx, collegeID string) (*CollegeDetailView, error) {
+	return s.portal.CollegeDetail(ctx, tx, collegeID)
+}
+
+// RaiseQuestionRequest is the raise-question payload (reference L1436–1445).
+type RaiseQuestionRequest struct {
+	ToUserEmail string `json:"to_user_email"`
+	Message     string `json:"message"`
+}
+
+// RaiseQuestion inserts an admin question addressed to a student, notifies the
+// student with the reference text, and records an audit entry.
+func (s *ConsoleService) RaiseQuestion(ctx context.Context, tx pgx.Tx, adminEmail string, req RaiseQuestionRequest) error {
+	if req.ToUserEmail == "" {
+		return phttp.NewBadRequest("to_user_email is required")
+	}
+	if req.Message == "" {
+		return phttp.NewBadRequest("message is required")
+	}
+
+	if err := s.repo.InsertQuestion(ctx, tx, adminEmail, req.ToUserEmail, "AARVETHU Admin question", req.Message); err != nil {
+		return err
+	}
+	// Reference L1440 — exact template.
+	notifText := fmt.Sprintf("AARVETHU Admin has a question for you: %s", req.Message)
+	if err := s.repo.InsertNotification(ctx, tx, req.ToUserEmail, notifText); err != nil {
+		return err
+	}
+	return s.repo.InsertAuditLog(ctx, tx, adminEmail, "admin", "Raise question", "user:"+req.ToUserEmail)
+}
+
+// ListQuestions returns all admin/support questions, newest first.
+func (s *ConsoleService) ListQuestions(ctx context.Context, tx pgx.Tx) ([]map[string]interface{}, error) {
+	return s.repo.ListQuestions(ctx, tx)
+}

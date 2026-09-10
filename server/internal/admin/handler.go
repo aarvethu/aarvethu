@@ -12,48 +12,59 @@
  //	GET  /admin/students         all students
  //	POST /admin/students/{id}/suspend      suspend/restore student
  //	GET  /admin/search?q=        global search
- //	GET  /admin/reviews          review moderation list
- //	PATCH /admin/reviews/{id}    approve/hide/report
- //	GET  /admin/audit-log        append-only audit log
- package admin
- 
- import (
- 	"net/http"
- 
- 	"github.com/go-chi/chi/v5"
- 
- 	phttp "github.com/aarvethu/server/internal/platform/http"
- 	pmw "github.com/aarvethu/server/internal/platform/middleware"
- )
- 
- // Handler holds the admin HTTP handler dependencies.
- type Handler struct {
- 	svc *Service
- 	repo *Repository
- }
- 
- func NewHandler(svc *Service, repo *Repository) *Handler {
- 	return &Handler{svc: svc, repo: repo}
- }
- 
- // Routes registers the admin routes (mounted under /api).
- func (h *Handler) Routes(r chi.Router) {
- 	r.Route("/admin", func(r chi.Router) {
- 		r.Get("/overview", h.Overview)
- 		r.Get("/funnel", h.Funnel)
- 		r.Get("/applications/recent", h.Recent)
- 		r.Get("/colleges", h.Colleges)
- 		r.Post("/colleges/{id}/verify", h.VerifyCollege)
- 		r.Post("/colleges/{id}/correct", h.CorrectCollege)
- 		r.Post("/colleges/{id}/suspend", h.SuspendCollege)
- 		r.Get("/students", h.Students)
- 		r.Post("/students/{id}/suspend", h.SuspendStudent)
- 		r.Get("/search", h.Search)
- 		r.Get("/reviews", h.Reviews)
- 		r.Patch("/reviews/{id}", h.ModReview)
- 		r.Get("/audit-log", h.AuditLog)
- 	})
- }
+//	GET  /admin/reviews          review moderation list
+//	PATCH /admin/reviews/{id}    approve/hide/report
+//	GET  /admin/audit-log        append-only audit log
+//	GET  /admin/applications     all applications (student → college → course)
+//	GET  /admin/payments         all payments (txnId · college · method)
+//	GET  /admin/colleges/{id}    college detail + ARV + completion (Super Admin)
+//	GET  /admin/questions        all admin/support questions
+//	POST /admin/questions        raise a question to a student + notify
+package admin
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+
+	phttp "github.com/aarvethu/server/internal/platform/http"
+	pmw "github.com/aarvethu/server/internal/platform/middleware"
+)
+
+// Handler holds the admin HTTP handler dependencies.
+type Handler struct {
+	svc     *Service
+	repo    *Repository
+	console *ConsoleService
+}
+
+func NewHandler(svc *Service, repo *Repository, console *ConsoleService) *Handler {
+	return &Handler{svc: svc, repo: repo, console: console}
+}
+
+// Routes registers the admin routes (mounted under /api).
+func (h *Handler) Routes(r chi.Router) {
+	r.Route("/admin", func(r chi.Router) {
+		r.Get("/overview", h.Overview)
+		r.Get("/funnel", h.Funnel)
+		r.Get("/applications/recent", h.Recent)
+		r.Get("/colleges", h.Colleges)
+		r.Post("/colleges/{id}/verify", h.VerifyCollege)
+		r.Post("/colleges/{id}/correct", h.CorrectCollege)
+		r.Post("/colleges/{id}/suspend", h.SuspendCollege)
+		r.Get("/students", h.Students)
+		r.Post("/students/{id}/suspend", h.SuspendStudent)
+		r.Get("/search", h.Search)
+		r.Get("/reviews", h.Reviews)
+		r.Patch("/reviews/{id}", h.ModReview)
+		r.Get("/audit-log", h.AuditLog)
+		r.Get("/applications", h.Applications)
+		r.Get("/payments", h.Payments)
+		r.Get("/colleges/{id}", h.CollegeDetail)
+		r.Get("/questions", h.ListQuestions)
+		r.Post("/questions", h.RaiseQuestion)
+	})
+}
  
  // requireAdmin verifies the caller is admin or support and returns their email.
  func (h *Handler) requireAdmin(w http.ResponseWriter, r *http.Request) (string, bool) {
@@ -290,15 +301,109 @@
  	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Review " + body.Status + "."})
  }
  
- func (h *Handler) AuditLog(w http.ResponseWriter, r *http.Request) {
- 	if _, ok := h.requireAdmin(w, r); !ok {
- 		return
- 	}
- 	tx := pmw.GetTx(r.Context())
- 	entries, err := h.repo.ListAuditLog(r.Context(), tx, 100)
- 	if err != nil {
- 		phttp.WriteError(w, err)
- 		return
- 	}
- 	phttp.JSON(w, http.StatusOK, map[string]interface{}{"audit_log": entries})
- }
+func (h *Handler) AuditLog(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireAdmin(w, r); !ok {
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+	entries, err := h.repo.ListAuditLog(r.Context(), tx, 100)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"audit_log": entries})
+}
+
+// Applications handles GET /admin/applications — all applications (reference
+// AdminArea applications tab L1471–1478).
+func (h *Handler) Applications(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireAdmin(w, r); !ok {
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+	apps, err := h.console.ListApplications(r.Context(), tx)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"applications": apps})
+}
+
+// Payments handles GET /admin/payments — all payments (reference AdminArea
+// payments tab L1479).
+func (h *Handler) Payments(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireAdmin(w, r); !ok {
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+	pays, err := h.console.ListPayments(r.Context(), tx)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"payments": pays})
+}
+
+// CollegeDetail handles GET /admin/colleges/{id} — college detail + ARV +
+// completion (reference AdminArea college detail modal L1491–1497).
+func (h *Handler) CollegeDetail(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireAdmin(w, r); !ok {
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+	id := chi.URLParam(r, "id")
+	if !phttp.ValidUUID(id) {
+		phttp.Error(w, http.StatusBadRequest, "invalid college id")
+		return
+	}
+	detail, err := h.console.CollegeDetail(r.Context(), tx, id)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, detail)
+}
+
+// RaiseQuestion handles POST /admin/questions {to_user_email, message}
+// (reference L1436–1445).
+func (h *Handler) RaiseQuestion(w http.ResponseWriter, r *http.Request) {
+	email, ok := h.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+	var body ConsoleServiceRequest
+	if err := phttp.Decode(r, &body); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if err := h.console.RaiseQuestion(r.Context(), tx, email, RaiseQuestionRequest{
+		ToUserEmail: body.ToUserEmail,
+		Message:     body.Message,
+	}); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Question sent."})
+}
+
+// ListQuestions handles GET /admin/questions — all admin/support questions.
+func (h *Handler) ListQuestions(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireAdmin(w, r); !ok {
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+	qs, err := h.console.ListQuestions(r.Context(), tx)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"questions": qs})
+}
+
+// ConsoleServiceRequest is the wire body for admin console mutations. Kept
+// inline (not in console.go) so the handler and service stay decoupled.
+type ConsoleServiceRequest struct {
+	ToUserEmail string `json:"to_user_email"`
+	Message     string `json:"message"`
+}

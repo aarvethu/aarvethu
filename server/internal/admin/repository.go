@@ -364,9 +364,115 @@
  	return res, nil
  }
  
- func nullIfEmpty(s string) interface{} {
- 	if s == "" {
- 		return nil
- 	}
- 	return s
- }
+func nullIfEmpty(s string) interface{} {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+// ─── Admin console (Super Admin read/query side, M5) ────────────────────────
+
+// ListApplicationsForAdmin returns every application as student → college →
+// course rows (reference AdminArea applications tab L1471–1478).
+func (r *Repository) ListApplicationsForAdmin(ctx context.Context, tx pgx.Tx) ([]map[string]interface{}, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT a.id::text, COALESCE(u.name,''), COALESCE(c.name,''),
+		       COALESCE(co.name,''), a.status::text
+		FROM admissions.applications a
+		LEFT JOIN platform.users u ON u.email = a.student_email
+		LEFT JOIN catalog.colleges c ON c.id = a.college_id
+		LEFT JOIN catalog.courses co ON co.id = a.course_id
+		ORDER BY a.created_at DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []map[string]interface{}
+	for rows.Next() {
+		var id, student, college, course, status string
+		if err := rows.Scan(&id, &student, &college, &course, &status); err != nil {
+			return nil, err
+		}
+		out = append(out, map[string]interface{}{
+			"id": id, "student": student, "college": college,
+			"course": course, "status": status,
+		})
+	}
+	return out, rows.Err()
+}
+
+// ListPaymentsForAdmin returns every payment as txnId · college · method rows
+// (reference AdminArea payments tab L1479).
+func (r *Repository) ListPaymentsForAdmin(ctx context.Context, tx pgx.Tx) ([]map[string]interface{}, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT p.id::text, p.txn_id, COALESCE(c.name,''), p.method::text,
+		       p.amount, p.status::text
+		FROM admissions.payments p
+		JOIN admissions.applications a ON a.id = p.application_id
+		LEFT JOIN catalog.colleges c ON c.id = a.college_id
+		ORDER BY p.created_at DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []map[string]interface{}
+	for rows.Next() {
+		var id, txn, college, method, status string
+		var amount float64
+		if err := rows.Scan(&id, &txn, &college, &method, &amount, &status); err != nil {
+			return nil, err
+		}
+		out = append(out, map[string]interface{}{
+			"id": id, "txn_id": txn, "college": college,
+			"method": method, "amount": amount, "status": status,
+		})
+	}
+	return out, rows.Err()
+}
+
+// InsertQuestion inserts an admin/support question (reference L1438). Runs
+// under the questions_admin RLS policy (admin|support FOR ALL).
+func (r *Repository) InsertQuestion(ctx context.Context, tx pgx.Tx, fromEmail, toUserEmail, subject, message string) error {
+	_, err := tx.Exec(ctx, `
+		INSERT INTO engagement.questions (from_email, to_user_email, subject, message)
+		VALUES ($1, $2, $3, $4)`,
+		nullIfEmpty(fromEmail), nullIfEmpty(toUserEmail), subject, message)
+	return err
+}
+
+// InsertNotification creates a student notification (reference L1440, exact
+// template). Same pattern as the existing admissions refund decision flow.
+func (r *Repository) InsertNotification(ctx context.Context, tx pgx.Tx, userEmail, text string) error {
+	_, err := tx.Exec(ctx, `
+		INSERT INTO engagement.notifications (user_email, text) VALUES ($1, $2)`,
+		userEmail, text)
+	return err
+}
+
+// ListQuestions returns all admin/support questions, newest first.
+func (r *Repository) ListQuestions(ctx context.Context, tx pgx.Tx) ([]map[string]interface{}, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT q.id::text, q.from_email, COALESCE(q.to_user_email,''),
+		       COALESCE(q.to_college_id::text,''), q.subject, q.message,
+		       q.status::text, q.created_at::text
+		FROM engagement.questions q
+		ORDER BY q.created_at DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []map[string]interface{}
+	for rows.Next() {
+		var id, from, toUser, toCollege, subject, message, status, created string
+		if err := rows.Scan(&id, &from, &toUser, &toCollege, &subject, &message, &status, &created); err != nil {
+			return nil, err
+		}
+		out = append(out, map[string]interface{}{
+			"id": id, "from_email": from, "to_user_email": toUser,
+			"to_college_id": toCollege, "subject": subject, "message": message,
+			"status": status, "created_at": created,
+		})
+	}
+	return out, rows.Err()
+}

@@ -4,12 +4,16 @@
  // Single mutation path: handler → service (validate) → repository (persist).
  package admissions
  
- import (
- 	"context"
- 
- 	phttp "github.com/aarvethu/server/internal/platform/http"
- 	"github.com/jackc/pgx/v5"
- )
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+
+	phttp "github.com/aarvethu/server/internal/platform/http"
+	"github.com/jackc/pgx/v5"
+)
  
  // Service holds the business logic for the admissions domain.
  type Service struct {
@@ -115,17 +119,108 @@
  	return s.repo.DeleteDraft(ctx, tx, studentEmail, collegeID, courseID)
  }
  
- // GetTimeline returns the timeline for an application owned by the current student.
- func (s *Service) GetTimeline(ctx context.Context, tx pgx.Tx, applicationID, studentEmail string) ([]TimelineEntry, error) {
- 	if applicationID == "" {
- 		return nil, phttp.NewBadRequest("application id is required")
- 	}
- 	owned, err := s.repo.ApplicationOwnedBy(ctx, tx, applicationID, studentEmail)
- 	if err != nil {
- 		return nil, err
- 	}
- 	if !owned {
- 		return nil, phttp.NewNotFound("application not found")
- 	}
- 	return s.repo.ListTimeline(ctx, tx, applicationID)
- }
+// GetTimeline returns the timeline for an application owned by the current student.
+func (s *Service) GetTimeline(ctx context.Context, tx pgx.Tx, applicationID, studentEmail string) ([]TimelineEntry, error) {
+	if applicationID == "" {
+		return nil, phttp.NewBadRequest("application id is required")
+	}
+	owned, err := s.repo.ApplicationOwnedBy(ctx, tx, applicationID, studentEmail)
+	if err != nil {
+		return nil, err
+	}
+	if !owned {
+		return nil, phttp.NewNotFound("application not found")
+	}
+	return s.repo.ListTimeline(ctx, tx, applicationID)
+}
+
+// EligibilityCheckResult is the POST /applications/eligibility-check response:
+// eligible plus blocking reasons and non-blocking notes. Apply-flow step 1
+// (micro-commitment) — a real student-vs-course evaluation, never a checkbox
+// decoration (doc/implementation-plan.md line 41).
+type EligibilityCheckResult struct {
+	Eligible bool     `json:"eligible"`
+	Reasons  []string `json:"reasons"`
+	Notes    []string `json:"notes"`
+}
+
+// CheckEligibility evaluates the student's real academic record against the
+// course's published criteria. The reference stores criteria as free text
+// ("10+2 PCM, min 60%", seed L162–168); the server parses the minimum-12th
+// percentage from it and compares against the student's 12th percentage on
+// file. Course availability (open + not archived) is enforced. Subject-stream
+// requirements (e.g. PCM) are not tracked per-student, so they surface as
+// non-blocking notes rather than hard failures.
+func (s *Service) CheckEligibility(ctx context.Context, tx pgx.Tx, userID, collegeID, courseID string) (*EligibilityCheckResult, error) {
+	if collegeID == "" || courseID == "" {
+		return nil, phttp.NewBadRequest("college_id and course_id are required")
+	}
+
+	course, err := s.repo.EligibilityCheckCourse(ctx, tx, collegeID, courseID)
+	if err != nil {
+		return nil, err
+	}
+	if course == nil {
+		return nil, phttp.NewNotFound("course not found")
+	}
+
+	res := &EligibilityCheckResult{Eligible: true, Reasons: []string{}, Notes: []string{}}
+
+	if course.Archived {
+		res.Eligible = false
+		res.Reasons = append(res.Reasons, "This course is archived and no longer accepting applications.")
+	}
+	if !course.AdmissionOpen {
+		res.Eligible = false
+		res.Reasons = append(res.Reasons, "Admissions are currently closed for "+course.Name+".")
+	}
+
+	student, err := s.repo.EligibilityCheckStudent(ctx, tx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if student == nil {
+		res.Notes = append(res.Notes,
+			"Your 10th/12th marks are not in your profile yet — add them in My Profile so colleges can verify your eligibility.")
+	} else {
+		if minPct, ok := parseMinPct(course.Eligibility); ok {
+			twelfth, pctErr := strconv.ParseFloat(student.TwelfthPct, 64)
+			if pctErr != nil {
+				res.Notes = append(res.Notes,
+					"This course requires at least "+strconv.Itoa(minPct)+"% in 12th — your profile has no 12th percentage on file.")
+			} else if twelfth < float64(minPct) {
+				res.Eligible = false
+				res.Reasons = append(res.Reasons, fmt.Sprintf(
+					"This course requires at least %d%% in 12th; your profile has %.0f%%.", minPct, twelfth))
+			}
+		}
+		upper := strings.ToUpper(course.Eligibility)
+		if strings.Contains(upper, "PCM") {
+			res.Notes = append(res.Notes,
+				"This course requires the PCM subject group — confirm your 12th subjects include Physics, Chemistry and Mathematics.")
+		}
+		if course.Exam != "" && course.Exam != "None" && student.EntranceExam == "" {
+			res.Notes = append(res.Notes,
+				"This course accepts "+course.Exam+" scores — your profile has no entrance exam recorded yet.")
+		}
+	}
+
+	return res, nil
+}
+
+// parseMinPct extracts a "min NN%" threshold from the free-text eligibility
+// (seed format: "10+2 PCM, min 60%"). Returns ok=false when no threshold is
+// stated.
+func parseMinPct(text string) (int, bool) {
+	m := minPctRe.FindStringSubmatch(text)
+	if m == nil {
+		return 0, false
+	}
+	n, err := strconv.Atoi(m[1])
+	if err != nil || n <= 0 || n > 100 {
+		return 0, false
+	}
+	return n, true
+}
+
+var minPctRe = regexp.MustCompile(`(?i)min\s*(\d{1,3})\s*%`)

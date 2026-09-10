@@ -447,6 +447,23 @@ func (r *Repository) EligibilityCheckStudent(ctx context.Context, tx pgx.Tx, use
 	return &st, nil
 }
 
+// EligibilityCourse is the course side of the eligibility check.
+type EligibilityCourse struct {
+	ID            string
+	Name          string
+	Eligibility   string
+	Exam          string
+	AdmissionOpen bool
+	Archived      bool
+}
+
+// EligibilityStudent is the student's academic record used by the check.
+type EligibilityStudent struct {
+	TenthPct     string
+	TwelfthPct   string
+	EntranceExam string
+}
+
 // ─── Documents (M1) ──────────────────────────────────────────────────────────
  
  // CourseExam returns the course's entrance exam ("None" or empty when none).

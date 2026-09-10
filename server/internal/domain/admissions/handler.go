@@ -55,8 +55,9 @@
  		r.Get("/draft", h.GetDraft)
  		r.Post("/draft", h.UpsertDraft)
  		r.Delete("/draft", h.DeleteDraft)
- 		r.Get("/drafts", h.ListDrafts)
- 		r.Get("/{id}", h.GetApplication)
+		r.Get("/drafts", h.ListDrafts)
+		r.Post("/eligibility-check", h.CheckEligibility)
+		r.Get("/{id}", h.GetApplication)
  		r.Get("/{id}/timeline", h.GetTimeline)
  		r.Get("/{id}/payments", h.GetPayments)
  		if h.status != nil {
@@ -273,30 +274,8 @@ func (h *Handler) GetTimeline(w http.ResponseWriter, r *http.Request) {
 		"count":         len(entries),
 	})
 }
- func (h *Handler) GetTimeline(w http.ResponseWriter, r *http.Request) {
- 	_, email, ok := h.requireStudent(w, r)
- 	if !ok {
- 		return
- 	}
- 	tx := pmw.GetTx(r.Context())
- 	id := chi.URLParam(r, "id")
- 	if !phttp.ValidUUID(id) {
- 		phttp.Error(w, http.StatusBadRequest, "invalid application id")
- 		return
- 	}
- 	entries, err := h.svc.GetTimeline(r.Context(), tx, id, email)
- 	if err != nil {
- 		phttp.WriteError(w, err)
- 		return
- 	}
- 	phttp.JSON(w, http.StatusOK, map[string]interface{}{
- 		"application_id": id,
- 		"timeline":       entries,
- 		"count":          len(entries),
- 	})
- }
- 
- // GetApplication handles GET /applications/{id}.
+
+// GetApplication handles GET /applications/{id}.
  // RLS scopes visibility: students see their own, colleges see their
  // applications, admin/support see all.
  func (h *Handler) GetApplication(w http.ResponseWriter, r *http.Request) {

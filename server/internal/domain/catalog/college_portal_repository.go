@@ -5,12 +5,15 @@
  import (
  	"context"
  	"crypto/rand"
+ 	"encoding/json"
  	"errors"
  	"fmt"
  	"strings"
  	"time"
- 
+
  	"github.com/jackc/pgx/v5"
+
+ 	phttp "github.com/aarvethu/server/internal/platform/http"
  )
  
  // GetPartnerStatus returns the college's current partner_status.
@@ -331,7 +334,7 @@
  // L1264: conversion = ROUND(100 * confirmed / total); views/shortlists are
  // demo constants supplied by the service layer).
  func (r *Repository) PortalAnalytics(ctx context.Context, tx pgx.Tx, collegeID string) (*PortalAnalytics, error) {
- 	var total, confirmed int
+ 	var total, confirmed, shortlists int
  	err := tx.QueryRow(ctx, `
  		SELECT count(*),
  		       count(*) FILTER (WHERE status = 'confirmed')
@@ -344,11 +347,103 @@
  	if total > 0 {
  		conversion = (confirmed * 100) / total
  	}
+
+ 	// Real counters (implementation decision — replaces the reference's
+ 	// hardcoded demo constants): views from catalog.college_profile_views
+ 	// (migration 021), shortlists from the applications timeline.
+ 	var views int
+ 	if err := tx.QueryRow(ctx, `
+ 		SELECT count(*) FROM catalog.college_profile_views
+ 		WHERE college_id = $1::uuid AND viewed_on >= CURRENT_DATE - INTERVAL '30 days'`,
+ 		collegeID).Scan(&views); err != nil {
+ 		return nil, err
+ 	}
+ 	if err := tx.QueryRow(ctx, `
+ 		SELECT count(DISTINCT t.application_id)
+ 		FROM admissions.application_timeline t
+ 		JOIN admissions.applications a ON a.id = t.application_id
+ 		WHERE a.college_id = $1::uuid AND t.status = 'shortlisted'`,
+ 		collegeID).Scan(&shortlists); err != nil {
+ 		return nil, err
+ 	}
+
  	return &PortalAnalytics{
- 		ProfileViews30d: demoProfileViews,
- 		Shortlists:      demoShortlists,
+ 		ProfileViews30d: views,
+ 		Shortlists:      shortlists,
  		ConversionRate:  conversion,
  		TotalApps:       total,
  		ConfirmedApps:   confirmed,
  	}, nil
  }
+
+// UpdateFlags merges whitelisted fields into a JSONB flag column
+// (startup_flags / career_flags). The column is chosen from a fixed map —
+// never interpolated from input.
+func (r *Repository) UpdateFlags(ctx context.Context, tx pgx.Tx, collegeID, column string, fields map[string]interface{}, allowed map[string]bool) error {
+	flagCols := map[string]bool{"startup_flags": true, "career_flags": true}
+	if !flagCols[column] {
+		return phttp.NewBadRequest("unknown flag column")
+	}
+	filtered := map[string]interface{}{}
+	for k, v := range fields {
+		if allowed[k] {
+			filtered[k] = v
+		}
+	}
+	if len(filtered) == 0 {
+		return nil
+	}
+	payload, err := json.Marshal(filtered)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, fmt.Sprintf(
+		`UPDATE catalog.colleges SET %s = %s || $2::jsonb WHERE id = $1::uuid`, column, column),
+		collegeID, string(payload))
+	return err
+}
+
+// RecordCollegeView records one profile view via the SECURITY DEFINER helper
+// (migration 021). A viewer counts once per college per UTC day. Anonymous
+// visitors pass an empty viewer email.
+func (r *Repository) RecordCollegeView(ctx context.Context, tx pgx.Tx, collegeID, viewerEmail string) error {
+	_, err := tx.Exec(ctx,
+		`SELECT platform.fn_record_college_view($1::uuid, $2)`, collegeID, viewerEmail)
+	return err
+}
+
+// MotivationBanner is the honest loss-aversion aggregate (Phase F): the
+// college's own 30-day views vs its total applications, plus the platform-wide
+// weekly application count.
+type MotivationBanner struct {
+	Views30d           int `json:"views_30d"`
+	ApplicationsTotal  int `json:"applications_total"`
+	PlatformWeeklyApps int `json:"platform_weekly_apps"`
+}
+
+// PortalMotivation returns the banner aggregates for the college's own
+// analytics tab.
+func (r *Repository) PortalMotivation(ctx context.Context, tx pgx.Tx, collegeID string) (*MotivationBanner, error) {
+	var views, apps, weekly int
+	if err := tx.QueryRow(ctx, `
+		SELECT count(*) FROM catalog.college_profile_views
+		WHERE college_id = $1::uuid AND viewed_on >= CURRENT_DATE - INTERVAL '30 days'`,
+		collegeID).Scan(&views); err != nil {
+		return nil, err
+	}
+	if err := tx.QueryRow(ctx, `
+		SELECT count(*) FROM admissions.applications WHERE college_id = $1::uuid`,
+		collegeID).Scan(&apps); err != nil {
+		return nil, err
+	}
+	if err := tx.QueryRow(ctx, `
+		SELECT count(*) FROM admissions.applications
+		WHERE created_at >= now() - INTERVAL '7 days'`).Scan(&weekly); err != nil {
+		return nil, err
+	}
+	return &MotivationBanner{
+		Views30d:           views,
+		ApplicationsTotal:  apps,
+		PlatformWeeklyApps: weekly,
+	}, nil
+}

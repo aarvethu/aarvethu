@@ -110,7 +110,7 @@
  		// refunds, college detail, raise question). M5.
  		adminRepo := admin.NewRepository()
  		adminSvc := admin.NewService(adminRepo)
- 		adminConsole := admin.NewConsoleService(adminRepo, portalAdapter{repo: catalogRepo, portal: portalSvc})
+ 		adminConsole := admin.NewConsoleService(adminRepo, &portalAdapter{repo: catalogRepo, portal: portalSvc})
  		adminHandler := admin.NewHandler(adminSvc, adminRepo, adminConsole)
  		adminHandler.Routes(r)
  
