@@ -67,23 +67,9 @@
  export function useColleges(filters?: SearchFilters) {
    const limit = filters?.limit ?? 4;
    const params = buildQueryParams({ ...filters, limit });
-   return useQuery<CollegesResponse>({
-     queryKey: ['colleges', filters ?? { limit }],
-     queryFn: () => api<CollegesResponse>(`/colleges${params}`),
-   });
- }
-
-// PlatformStats — public trust-strip numbers for the landing page
-// (GET /platform/stats, migration 024 fn): verified college count +
-// applications processed. Real aggregates, never row data.
-export interface PlatformStats {
-  verified_colleges: number;
-  applications_total: number;
-}
-
-export function usePlatformStats() {
-  return useQuery<PlatformStats>({
-    queryKey: ['platform-stats'],
-    queryFn: () => api<PlatformStats>(`/platform/stats`),
+  return useQuery<CollegesResponse>({
+    queryKey: ['colleges', filters ?? { limit }],
+    queryFn: () => api<CollegesResponse>(`/colleges${params}`),
   });
 }
+

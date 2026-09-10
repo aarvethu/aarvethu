@@ -63,16 +63,3 @@
  	}
  	return terms, refundPolicy, rows.Err()
  }
- 
- // PlatformStats returns platform-wide trust-strip numbers from the SECURITY
- // DEFINER aggregate platform.fn_platform_stats() (migration 024). Real data,
- // never fabricated — verified colleges and total applications processed.
- func (r *Repository) PlatformStats(ctx context.Context, tx pgx.Tx) (*PlatformStats, error) {
- 	var s PlatformStats
- 	err := tx.QueryRow(ctx, `SELECT verified_colleges, applications_total
- 		FROM platform.fn_platform_stats()`).Scan(&s.VerifiedColleges, &s.ApplicationsTotal)
- 	if err != nil {
- 		return nil, err
- 	}
- 	return &s, nil
- }

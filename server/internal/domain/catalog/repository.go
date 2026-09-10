@@ -287,26 +287,6 @@ func (r *Repository) hydrateDetailMetrics(ctx context.Context, tx pgx.Tx, d *Col
 	return nil
 }
 
-// PlatformStats is the public trust-strip aggregate for the landing page
-// (Phase C, migration 024): verified college count + applications processed.
-type PlatformStats struct {
-	VerifiedColleges  int64 `json:"verified_colleges"`
-	ApplicationsTotal int64 `json:"applications_total"`
-}
-
-// GetPlatformStats reads the public aggregates from the SECURITY DEFINER
-// function platform.fn_platform_stats (migration 024). Platform-wide counts
-// are public aggregates, never row data.
-func (r *Repository) GetPlatformStats(ctx context.Context, tx pgx.Tx) (*PlatformStats, error) {
-	var s PlatformStats
-	if err := tx.QueryRow(ctx,
-		`SELECT verified_colleges, applications_total FROM platform.fn_platform_stats()`).
-		Scan(&s.VerifiedColleges, &s.ApplicationsTotal); err != nil {
-		return nil, err
-	}
-	return &s, nil
-}
-
 // GetCollegeByIDAnyStatus returns the full profile of a single college without
  // the partner_status='verified' filter. Used ONLY by the college's own portal
  // (college-role, RLS-scoped to app.current_college_id), so a draft/under-review

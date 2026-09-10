@@ -24,9 +24,3 @@
  	IsCurrent     bool   `json:"is_current"`
  	CreatedAt     string `json:"created_at"`
  }
- 
- // PlatformStats mirrors platform.fn_platform_stats() (Phase C landing trust strip).
- type PlatformStats struct {
- 	VerifiedColleges  int64 `json:"verified_colleges"`
- 	ApplicationsTotal int64 `json:"applications_total"`
- }

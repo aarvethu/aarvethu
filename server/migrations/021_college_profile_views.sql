@@ -50,20 +50,5 @@ CREATE POLICY views_college ON catalog.college_profile_views
 CREATE POLICY views_admin ON catalog.college_profile_views
     FOR SELECT USING (current_setting('app.current_user_role', true) IN ('admin', 'support'));
 
--- ─── SECURITY DEFINER helper to record a view (anonymous-safe) ─────────────
-CREATE OR REPLACE FUNCTION platform.fn_record_college_view(
-    p_college_id UUID,
-    p_viewer_email TEXT
-) RETURNS VOID
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = catalog, pg_temp
-AS $$
-BEGIN
-    INSERT INTO catalog.college_profile_views (college_id, viewer_email, viewed_on)
-    VALUES (p_college_id, NULLIF(p_viewer_email, ''), CURRENT_DATE)
-    ON CONFLICT (college_id, viewer_email, viewed_on) DO NOTHING;
-END $$;
-
-ALTER FUNCTION platform.fn_record_college_view(UUID, TEXT) OWNER TO aarvethu;
-GRANT EXECUTE ON FUNCTION platform.fn_record_college_view(UUID, TEXT) TO aarvethu_app;
+-- fn_record_college_view lives in 022_security_definer_record_college_view.sql
+-- (it needs the superuser pool for OWNER TO; this file runs as the app role).

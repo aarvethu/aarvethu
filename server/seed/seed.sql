@@ -301,13 +301,70 @@
  
  -- ═══ Terms & Refund Policy ═══
  INSERT INTO system.terms_documents (doc_type, version, effective_date, last_updated, content, published_by, is_current) VALUES
-     ('terms', '1.0', '2026-07-01', NULL,
-      'AARVETHU is operated by Garden Greens Private Limited ("Company", "we", "us"). By using AARVETHU you agree to these Terms.\n\n1. Platform usage: AARVETHU helps students discover, compare, verify and apply to colleges across India. All seat, fee and placement figures are provided by colleges or clearly marked as demo/sandbox data and are not guaranteed.\n\n2. Student responsibilities: Provide accurate personal, academic and contact information. Applications submitted with false information may be rejected.\n\n3. College responsibilities: Colleges are responsible for the accuracy of data they submit and for timely review of applications.\n\n4. Document verification: Document and DigiLocker verification in this build may run in sandbox/demo mode and does not constitute official government verification unless explicitly stated otherwise.\n\n5. Payments: Demo/sandbox payments involve no real money. Production payments, where enabled, are processed by a licensed payment gateway; AARVETHU does not store raw card details.\n\n6. Privacy & data usage: Student mobile numbers are never shared in full with colleges. Documents are private and access-controlled.\n\n7. Third-party integrations: Maps, DigiLocker and payment integrations are provided by third parties under their own terms.\n\n8. Account security & suspension: Accounts may be suspended for violations of these Terms, with reasons recorded.\n\n9. Limitation of liability: AARVETHU is provided "as is"; the Company is not liable for admission outcomes or decisions made by colleges.\n\n10. Updates: These Terms may be updated from time to time; the effective date above reflects the latest version.\n\nThis is a general-purpose Terms template for demonstration and has not been reviewed by a lawyer — it should not be treated as legal advice.',
-      'superadmin@aarvethu.com', true),
-     ('refund_policy', '1.0', '2026-04-01', '2026-08-18',
-      'AARVETHU Refund & Cancellation Policy\n\nEffective Date: 01/04/2026\nLast Updated: 18/08/2026\nVersion: 1.0\nOperated by: Garden Greens Private Limited\nAddress: Ramanathapuram, Tamil Nadu\nPhone: 8825454486\n\nThis policy covers payments made through AARVETHU, including College Admission Fees, Application Fees, Tuition Fees, Hostel Fees, Food/Mess Fees, Examination/Institutional Charges, AARVETHU Platform/Service Fees, applicable taxes, and payment processing charges.\n\nApplication Fee Refunds:\n• If a student secures admission at another college and their remaining applications are no longer proceeding, the eligible Application Fee refund on those applications is 70% of the amount paid.\n• If a student voluntarily cancels an eligible application before any offer has been made, the eligible refund is 50% of the amount paid.\n• Application fees are non-refundable once an offer has been issued and accepted, except where a duplicate payment or a technical payment error is confirmed.\n\nAdmission Fee Refunds:\n• Each college configures its own Admission Cancellation Window (for example 3, 7, or 14 days from the date of payment). The applicable window for a given college is shown to the student before admission payment.\n• Cancellation requests made within the college''s cancellation window are reviewed against that college''s refund terms; the eligible refund percentage and any deductions are determined by the college''s stated policy at the time of request.\n• Requests made after the cancellation window has closed are generally not eligible for a refund, except where required by applicable law or where the college''s own policy provides otherwise.\n\nFailed & duplicate transactions: payments that fail or are charged more than once for the same fee are eligible for a full reversal once confirmed by the payment gateway; contact support if a failed payment is not reversed within 3 working days.\n\nNon-refundable components: AARVETHU platform/service fees and payme... (line truncated to 2000 chars)
-      'superadmin@aarvethu.com', true);
- 
+    ('terms', '1.0', '2026-07-01', NULL,
+     'AARVETHU is operated by Garden Greens Private Limited ("Company", "we", "us"). By using AARVETHU you agree to these Terms.
+
+1. Platform usage: AARVETHU helps students discover, compare, verify and apply to colleges across India. All seat, fee and placement figures are provided by colleges or clearly marked as demo/sandbox data and are not guaranteed.
+
+2. Student responsibilities: Provide accurate personal, academic and contact information. Applications submitted with false information may be rejected.
+
+3. College responsibilities: Colleges are responsible for the accuracy of data they submit and for timely review of applications.
+
+4. Document verification: Document and DigiLocker verification in this build may run in sandbox/demo mode and does not constitute official government verification unless explicitly stated otherwise.
+
+5. Payments: Demo/sandbox payments involve no real money. Production payments, where enabled, are processed by a licensed payment gateway; AARVETHU does not store raw card details.
+
+6. Privacy & data usage: Student mobile numbers are never shared in full with colleges. Documents are private and access-controlled.
+
+7. Third-party integrations: Maps, DigiLocker and payment integrations are provided by third parties under their own terms.
+
+8. Account security & suspension: Accounts may be suspended for violations of these Terms, with reasons recorded.
+
+9. Limitation of liability: AARVETHU is provided "as is"; the Company is not liable for admission outcomes or decisions made by colleges.
+
+10. Updates: These Terms may be updated from time to time; the effective date above reflects the latest version.
+
+This is a general-purpose Terms template for demonstration and has not been reviewed by a lawyer — it should not be treated as legal advice.',
+     'superadmin@aarvethu.com', true),
+    ('refund_policy', '1.0', '2026-04-01', '2026-08-18',
+     'AARVETHU Refund & Cancellation Policy
+
+Effective Date: 01/04/2026
+Last Updated: 18/08/2026
+Version: 1.0
+Operated by: Garden Greens Private Limited
+Address: Ramanathapuram, Tamil Nadu
+Phone: 8825454486
+
+This policy covers payments made through AARVETHU, including College Admission Fees, Application Fees, Tuition Fees, Hostel Fees, Food/Mess Fees, Examination/Institutional Charges, AARVETHU Platform/Service Fees, applicable taxes, and payment processing charges.
+
+Application Fee Refunds:
+• If a student secures admission at another college and their remaining applications are no longer proceeding, the eligible Application Fee refund on those applications is 70% of the amount paid.
+• If a student voluntarily cancels an eligible application before any offer has been made, the eligible refund is 50% of the amount paid.
+• Application fees are non-refundable once an offer has been issued and accepted, except where a duplicate payment or a technical payment error is confirmed.
+
+Admission Fee Refunds:
+• Each college configures its own Admission Cancellation Window (for example 3, 7, or 14 days from the date of payment). The applicable window for a given college is shown to the student before admission payment.
+• Cancellation requests made within the college''s cancellation window are reviewed against that college''s refund terms; the eligible refund percentage and any deductions are determined by the college''s stated policy at the time of request.
+• Requests made after the cancellation window has closed are generally not eligible for a refund, except where required by applicable law or where the college''s own policy provides otherwise.
+
+Failed & duplicate transactions: payments that fail or are charged more than once for the same fee are eligible for a full reversal once confirmed by the payment gateway; contact support if a failed payment is not reversed within 3 working days.
+
+Non-refundable components: AARVETHU platform/service fees and payment gateway processing charges, where separately itemized, are generally non-refundable once a transaction has been successfully processed, except in cases of confirmed technical error or duplicate charge.
+
+No cash refunds: all eligible refunds are credited back to the original payment method used for the transaction.
+
+Chargebacks & disputes: transactions disputed directly with a bank or card issuer (chargebacks) will be investigated, and any funds already refunded through AARVETHU will be accounted for accordingly; fraudulent transaction claims are investigated before any refund is issued.
+
+Processing timeline: eligible refunds are typically processed within 7–14 working days of approval, in this sandbox build this timeline is illustrative only.
+
+How to request a refund or cancellation: Student Portal → My Applications → Payments → Refund/Cancellation Request.
+
+Support: 8825454486 · refund@aarvethu.com
+Grievance: grievance@aarvethu.com
+
+Important note: this policy is a platform-level template provided for this build. It has not been independently benchmarked against a specific current UGC circular or other regulatory requirement, and does not constitute legal advice. Production use should have this policy reviewed by qualified counsel and aligned with applicable regulations in force at that time, alongside each partner college''s own refund terms.',
+     'superadmin@aarvethu.com', true); 
  -- ═══ Update min_tuition for each college ═══
  UPDATE catalog.colleges SET min_tuition = (
      SELECT MIN(cf.tuition) FROM catalog.course_fees cf

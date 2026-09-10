@@ -30,27 +30,8 @@ func (h *Handler) Routes(r chi.Router) {
 	// Student review submission (reference ReviewForm L1072–1078: eligibility =
 	// has an application at the college; sandbox auto-approves).
 	r.Post("/colleges/{id}/reviews", h.PostReview)
-	// Public trust-strip numbers for the landing page (Phase C, migration 024).
-	r.Get("/platform/stats", h.PlatformStats)
 }
 
-// PlatformStats handles GET /platform/stats — public verified-college and
-// application counts (landing-page trust strip). Real aggregates via the
-// SECURITY DEFINER fn (migration 024); never row data.
-func (h *Handler) PlatformStats(w http.ResponseWriter, r *http.Request) {
-	tx := pmw.GetTx(r.Context())
-	if tx == nil {
-		phttp.Error(w, http.StatusInternalServerError, "no transaction")
-		return
-	}
-	stats, err := h.svc.GetPlatformStats(r.Context(), tx)
-	if err != nil {
-		phttp.WriteError(w, err)
-		return
-	}
-	phttp.JSON(w, http.StatusOK, stats)
-}
- 
  // GetCollegeDetail handles GET /colleges/{id}.
  // Public endpoint — no auth required. RLS policy colleges_public_read (§11.2)
  // plus the repository's verified filter ensure only verified colleges resolve

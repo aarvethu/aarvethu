@@ -8,14 +8,13 @@
  import { T, C } from '@/lib/tokens';
  import { Btn, Card, SectionHeader, CardRail, Skeleton, EmptyState } from '@/components/ui';
  import { I } from '@/components/ui/icons';
- import { useColleges, usePlatformStats } from '@/hooks/use-colleges';
+ import { useColleges } from '@/hooks/use-colleges';
  
  export default function LandingPage() {
    const router = useRouter();
    const [q, setQ] = useState('');
    const { data, isLoading, error } = useColleges();
-   const colleges = data?.colleges ?? [];
-   const { data: stats } = usePlatformStats();
+    const colleges = data?.colleges ?? [];
  
    const goSearch = () => {
      router.push(q.trim() ? `/search?query=${encodeURIComponent(q.trim())}` : '/search');
@@ -65,31 +64,9 @@
              </Btn>
            </div>
          </div>
-       </section>
- 
-       {/* Trust strip — real platform numbers (Phase C) */}
-       <div className="border-b" style={{ background: T.surface, borderColor: T.border }}>
-         <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6 py-5 flex flex-wrap items-center justify-center gap-x-10 gap-y-3">
-           <div className="flex items-center gap-2 text-sm" style={{ color: T.body }}>
-             <I.ShieldCheck size={16} color={T.trust} />
-             <span>
-               <b style={{ color: T.ink }}>{stats?.verified_colleges ?? '—'}</b> verified colleges
-             </span>
-           </div>
-           <div className="flex items-center gap-2 text-sm" style={{ color: T.body }}>
-             <I.File size={16} color={T.trust} />
-             <span>
-               <b style={{ color: T.ink }}>{stats?.applications_total ?? '—'}</b> applications processed
-             </span>
-           </div>
-           <div className="flex items-center gap-2 text-sm" style={{ color: T.body }}>
-             <I.Lock size={16} color={T.trust} />
-             <span>Documents secured by DigiLocker · API Setu</span>
-           </div>
-         </div>
-       </div>
- 
-       {/* Popular colleges section — responsive grid */}
+      </section>
+
+      {/* Popular colleges section — responsive grid */}
        <section className="py-10">
          <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6">
            <SectionHeader title="Popular colleges" onViewAll={() => router.push('/search')} />

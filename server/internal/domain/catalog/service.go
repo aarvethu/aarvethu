@@ -47,12 +47,6 @@
 func (s *Service) RecordCollegeView(ctx context.Context, tx pgx.Tx, collegeID, viewerEmail string) {
 	_ = s.repo.RecordCollegeView(ctx, tx, collegeID, viewerEmail)
 }
-
-// GetPlatformStats returns the public trust-strip aggregates for the landing
-// page (Phase C, migration 024 fn — SECURITY DEFINER aggregate).
-func (s *Service) GetPlatformStats(ctx context.Context, tx pgx.Tx) (*PlatformStats, error) {
-	return s.repo.GetPlatformStats(ctx, tx)
-}
  
  // PostReview creates a student review of a college (reference ReviewForm
  // L1072–1078). Eligibility: the student must hold at least one application at

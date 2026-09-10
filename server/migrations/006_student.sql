@@ -56,5 +56,23 @@
  );
  
  -- ═══ student.saved_colleges ═══
+-- db-schema.md §6.5: N:M junction, PK(user_id, college_id).
+CREATE TABLE student.saved_colleges (
+    user_id     UUID        NOT NULL REFERENCES platform.users(id) ON DELETE CASCADE,
+    college_id  UUID        NOT NULL REFERENCES catalog.colleges(id) ON DELETE CASCADE,
+    saved_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT pk_saved_colleges PRIMARY KEY (user_id, college_id)
+);
+CREATE INDEX idx_saved_user ON student.saved_colleges(user_id);
+CREATE INDEX idx_saved_college ON student.saved_colleges(college_id);
 
-(Showing lines 1-58 of 72. Use offset=59 to continue.)
+-- ═══ student.compare_list ═══
+-- db-schema.md §6.6: N:M junction, max 5 colleges per user (enforced by the
+-- tr_compare_max5 trigger in 012_triggers.sql).
+CREATE TABLE student.compare_list (
+    user_id     UUID        NOT NULL REFERENCES platform.users(id) ON DELETE CASCADE,
+    college_id  UUID        NOT NULL REFERENCES catalog.colleges(id) ON DELETE CASCADE,
+    position    SMALLINT    NOT NULL DEFAULT 0,
+    CONSTRAINT pk_compare_list PRIMARY KEY (user_id, college_id)
+);
+CREATE INDEX idx_compare_user ON student.compare_list(user_id);
