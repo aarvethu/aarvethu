@@ -1,0 +1,126 @@
+ // features/student/hooks.ts — TanStack Query hooks for the student profile domain
+ // (profile sections, saved colleges, compare list). Exact backend json tags.
+ 'use client';
+ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+ import { api } from '@/lib/api-client';
+ 
+ export interface PersonalInfo {
+   dob?: string;
+   gender?: string;
+   address?: string;
+   state?: string;
+   district?: string;
+   city?: string;
+   pin?: string;
+ }
+ 
+ export interface AcademicInfo {
+   tenth?: string;
+   twelfth?: string;
+   tenth_year?: string;
+   twelfth_year?: string;
+   diploma?: string;
+   degree?: string;
+   entrance_exam?: string;
+   marks?: string;
+ }
+ 
+ export interface PreferenceInfo {
+   college_id?: string;
+   course?: string;
+   stream?: string;
+   degree?: string;
+   interest_course?: string;
+   states?: string[];
+   cities?: string[];
+   budget?: string;
+   hostel?: string;
+   placement?: string;
+   study_mode?: string;
+   career_interests?: string;
+ }
+ 
+ export interface StudentProfile {
+   user_id: string;
+   personal: PersonalInfo;
+   academic: AcademicInfo;
+   preferences: PreferenceInfo;
+ }
+ 
+ export interface ProfileResponse {
+   profile: StudentProfile;
+   saved_colleges: string[];
+   compare_list: string[];
+ }
+ 
+ export function useStudentProfile() {
+   return useQuery<ProfileResponse>({
+     queryKey: ['student-profile'],
+     queryFn: () => api(`/student/profile`),
+   });
+ }
+ 
+ function useProfileMutation<T>(section: 'personal' | 'academic' | 'preferences') {
+   const qc = useQueryClient();
+   return useMutation({
+     mutationFn: (data: T) =>
+       api<{ status: string }>(`/student/profile/${section}`, { method: 'PATCH', body: JSON.stringify(data) }),
+     onSuccess: () => qc.invalidateQueries({ queryKey: ['student-profile'] }),
+   });
+ }
+ 
+ export function useSavePersonal() {
+   return useProfileMutation<PersonalInfo>('personal');
+ }
+ export function useSaveAcademic() {
+   return useProfileMutation<AcademicInfo>('academic');
+ }
+ export function useSavePreferences() {
+   return useProfileMutation<PreferenceInfo>('preferences');
+ }
+ 
+ // ─── Saved colleges ──────────────────────────────────────────────────────────
+ 
+ export function useToggleSave() {
+   const qc = useQueryClient();
+   return useMutation({
+     mutationFn: async (collegeId: string) => {
+       const profile = qc.getQueryData<ProfileResponse>(['student-profile']);
+       const saved = profile?.saved_colleges || [];
+       if (saved.includes(collegeId)) {
+         await api<void>(`/student/saved-colleges/${collegeId}`, { method: 'DELETE' });
+       } else {
+         await api<{ status: string }>(`/student/saved-colleges`, {
+           method: 'POST',
+           body: JSON.stringify({ college_id: collegeId }),
+         });
+       }
+     },
+     onSuccess: () => qc.invalidateQueries({ queryKey: ['student-profile'] }),
+   });
+ }
+ 
+ // ─── Compare list ────────────────────────────────────────────────────────────
+ 
+ export function useToggleCompare() {
+   const qc = useQueryClient();
+   return useMutation({
+     mutationFn: async (collegeId: string) => {
+       const profile = qc.getQueryData<ProfileResponse>(['student-profile']);
+       const list = profile?.compare_list || [];
+       if (list.includes(collegeId)) {
+         await api<void>(`/student/compare-list/${collegeId}`, { method: 'DELETE' });
+         return { removed: true };
+       }
+       if (list.length >= 5) return { full: true };
+       await api<{ status: string }>(`/student/compare-list`, {
+         method: 'POST',
+         body: JSON.stringify({ college_id: collegeId }),
+       });
+       return { added: true };
+     },
+     onSuccess: () => qc.invalidateQueries({ queryKey: ['student-profile'] }),
+   });
+ }
+
+(End of file - total 124 lines)

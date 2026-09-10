@@ -1,0 +1,971 @@
+ # AARVETHU Database Schema — Enterprise Design
+ 
+ > **Status:** Design / Planning phase — no implementation yet.
+ > **Source of truth:** `reference/aarvethu-app-v8.html` (seed data, §3 of `ARCHITECTURE.md`).
+ > **Bindings:** This file is referenced by `AGENTS.md`, `doc/client-architecture.md`, `doc/server-architecture.md`, and `doc/implementation-plan.md`.
+ 
+ ---
+ 
+ ## 1. Design Philosophy & Key Decisions
+ 
+ ### 1.1 Multi-tenant vs Shared-Schema — The Honest Answer
+ 
+ AARVETHU is **not a classic multi-tenant SaaS**. It is a **marketplace/platform model**:
+ 
+ - Students search and compare **across all colleges** — data must be queryable together, not isolated per-tenant.
+ - Colleges see only **their own** applications, reviews, chats, documents — row-level scoping, not schema isolation.
+ - Admin/support see **everything**.
+ 
+ **Decision: Schema-based modular separation (not tenant isolation) + Row-Level Security.**
+ 
+ Six logical schemas partition by **domain concern**, not by tenant:
+ 
+ | Schema | Concern | Who reads | Who writes |
+ |---|---|---|---|
+ | `platform` | Auth, identity, sessions | All roles | All roles |
+ | `catalog` | College directory, courses, fees, reviews | Public (search), students, colleges, admin | Colleges (own), admin |
+ | `student` | Student profiles, preferences, saved/compare | Students (own), admin | Students (own) |
+ | `admissions` | Applications, documents, payments, refunds | Students (own), colleges (own), admin | Students, colleges, admin |
+ | `engagement` | Chats, notifications, questions, tickets | Students, colleges, support, admin | All roles |
+ | `system` | Audit log, legal docs, reference data, config | Admin, support | Admin, system |
+ 
+ RLS policies enforce college-level isolation within shared tables (e.g., `admissions.applications` rows are visible to the college that owns them or the student who created them).
+ 
+ ### 1.2 ID Strategy
+ 
+ - **Primary keys:** `UUID` (v4 via `gen_random_uuid()`) — globally unique, no collision across schemas, safe for distributed ID generation, no sequential enumeration attack surface.
+ - **Business codes:** `TEXT` with `UNIQUE` constraint — `ARV-CLG-00000001` (college), `ARV-STU-A1B2C3D4` (student), `ARV-APP-00000001` (application), `ARV-ADM-XXXXXXXX` (admission number), `TXN-DEMO-NNNNNN` (transaction). These are display-layer codes, not PKs.
+ - **Foreign keys:** `UUID` referencing the parent table's PK.
+ 
+ ### 1.3 Money Type
+ 
+ Indian rupees. Tuition reaches lakhs (₹1,40,000), placement packages reach crores (₹18,00,000). Use `NUMERIC(12,2)` for all monetary columns — exact arithmetic, no float drift, range up to ₹99,99,99,99,999.99.
+ 
+ ### 1.4 Timestamps
+ 
+ - `TIMESTAMPTZ` for all `created_at`, `updated_at`, `expires_at` — stored UTC, displayed in IST.
+ - `DATE` for calendar fields (DOB, deadlines, app start/end).
+ - Audit columns on every table: `created_at`, `updated_at`. Soft-delete `deleted_at TIMESTAMPTZ NULL` on user-mutable tables.
+ 
+ ### 1.5 Audit Trail
+ 
+ Every state-changing write records who, when, what, and result. The `system.audit_log` table is **append-only** (no UPDATE/DELETE — enforced by trigger revoking both). This mirrors trust rule §12.8.
+ 
+ ### 1.6 What Changed From the Demo
+ 
+ | Demo (localStorage) | Production (PostgreSQL) | Why |
+ |---|---|---|
+ | `password` plaintext | `password_hash TEXT NOT NULL` | Security — never store plaintext |
+ | `id: number` (Date.now()) | `id UUID PK` | No enumeration, no collision |
+ | Nested objects in one JSON blob | Normalized tables + JSONB for flag groups | Queryability, constraints, indexes |
+ | `studentProfiles` keyed by email | `student.student_profiles` 1:1 with `platform.users` | Relational integrity |
+ | `db.refundRequests` embedded in application | `admissions.refund_requests` table (1:N) | Queryable, admin panel needs flat list |
+ | `db.drafts` keyed by `email::collegeId::courseId` | `admissions.application_drafts` table | Queryable, expiry, cleanup |
+ | `uploadedFileStore` in-memory (not persisted) | Cloudflare R2 object keys | Persistence, signed URLs, access control |
+ | No audit on document views | `system.audit_log` entry per view | Trust rule §12.5 |
+ 
+ ---
+ 
+ ## 2. Schema Organization
+ 
+ ```
+ aarvethu_db
+ ├── platform       — users, sessions
+ ├── catalog         — colleges, courses, fees, reviews, profiles
+ ├── student         — student profiles, preferences, saved/compare
+ ├── admissions      — applications, documents, payments, refunds, drafts, timeline
+ ├── engagement      — chats, messages, notifications, questions, tickets
+ └── system          — audit_log, terms_documents, reference data, config
+ ```
+ 
+ ```sql
+ CREATE SCHEMA IF NOT EXISTS platform;
+ CREATE SCHEMA IF NOT EXISTS catalog;
+ CREATE SCHEMA IF NOT EXISTS student;
+ CREATE SCHEMA IF NOT EXISTS admissions;
+ CREATE SCHEMA IF NOT EXISTS engagement;
+ CREATE SCHEMA IF NOT EXISTS system;
+ 
+ SET search_path TO platform, catalog, student, admissions, engagement, system, public;
+ ```
+ 
+ ---
+ 
+ ## 3. Enumerations (CREATE TYPE)
+ 
+ ```sql
+ -- ═══ platform ═══
+ CREATE TYPE user_role AS ENUM ('student', 'college', 'support', 'admin');
+ 
+ -- ═══ catalog ═══
+ CREATE TYPE college_status AS ENUM ('draft', 'submitted', 'under_verification', 'correction_required', 'verified', 'suspended', 'rejected');
+ CREATE TYPE ownership_type AS ENUM ('Government', 'Government Aided', 'Private', 'Deemed', 'Autonomous', 'Public', 'Other');
+ CREATE TYPE seat_status AS ENUM ('live_verified', 'recently_verified', 'information_only');
+ CREATE TYPE startup_availability AS ENUM ('available', 'not_available', 'not_provided');
+ CREATE TYPE review_status AS ENUM ('approved', 'hidden', 'reported');
+ 
+ -- ═══ admissions ═══
+ CREATE TYPE application_status AS ENUM (
+   'submitted', 'under_review', 'document_verification', 'correction_required',
+   'shortlisted', 'offer', 'fee_pending', 'confirmed',
+   'rejected', 'withdrawn', 'offer_unavailable'
+ );
+ CREATE TYPE payment_type AS ENUM ('application_fee', 'admission_fee');
+ CREATE TYPE payment_method AS ENUM ('UPI', 'Card', 'Net Banking');
+ CREATE TYPE payment_status AS ENUM ('pending', 'paid', 'failed');
+ CREATE TYPE document_status AS ENUM ('uploaded', 'verified', 'rejected');
+ CREATE TYPE refund_status AS ENUM ('requested', 'approved', 'rejected');
+ CREATE TYPE refund_type AS ENUM ('application_fee', 'admission_fee');
+ 
+ -- ═══ engagement ═══
+ CREATE TYPE chat_sender AS ENUM ('student', 'college');
+ CREATE TYPE ticket_status AS ENUM ('open', 'closed');
+ CREATE TYPE question_status AS ENUM ('open', 'closed');
+ 
+ -- ═══ system ═══
+ CREATE TYPE audit_result AS ENUM ('success', 'failure');
+ CREATE TYPE legal_doc_type AS ENUM ('terms', 'refund_policy');
+ ```
+ 
+ ---
+ 
+ ## 4. Schema: `platform`
+ 
+ ### 4.1 `platform.users`
+ 
+ **Purpose:** Core identity table. One row per human account — student, college partner, support staff, or super admin. Email is the login key (case-insensitive).
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | Surrogate primary key |
+ | 2 | `email` | CITEXT | NO | | | **UQ** `uk_users_email` | Login key, case-insensitive (requires `citext` extension) |
+ | 3 | `password_hash` | TEXT | NO | | | | Argon2id or bcrypt hash — never plaintext |
+ | 4 | `role` | `user_role` | NO | | | | `student` / `college` / `support` / `admin` |
+ | 5 | `name` | TEXT | NO | | | | Display name |
+ | 6 | `mobile` | TEXT | YES | | | **CK** `ck_users_mobile` `~ '^[6-9]\d{9}$'` | 10-digit Indian mobile, null for non-students |
+ | 7 | `student_id` | TEXT | YES | | | **UQ** `uk_users_student_id` | `ARV-STU-XXXXXXXX`, students only |
+ | 8 | `college_id` | UUID | YES | | **FK** → `catalog.colleges(id)` | | College scope, college role only |
+ | 9 | `suspended` | BOOLEAN | NO | `false` | | | Account suspension flag |
+ | 10 | `suspend_reason` | TEXT | YES | | | | Reason recorded on suspension |
+ | 11 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ | 12 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ | 13 | `deleted_at` | TIMESTAMPTZ | YES | | | | Soft delete (preserves audit trail) |
+ 
+ **Constraints:**
+ - `ck_users_role_college`: `role = 'college' AND college_id IS NOT NULL` OR `role != 'college'`
+ - `ck_users_role_student_id`: `role = 'student' AND student_id IS NOT NULL` OR `role != 'student'`
+ - `ck_users_email`: `email ~ '^[^@]+@[^@]+\.[^@]+$'`
+ 
+ **Sample rows (5):**
+ 
+ | # | id | email | role | name | mobile | student_id | college_id | suspended |
+ |---|---|---|---|---|---|---|---|---|
+ | 1 | `a1b2…` | student@demo.aarvethu.com | student | Aditi Sharma | 9876543210 | ARV-STU-A1B2C3D4 | — | false |
+ | 2 | `c3d4…` | admin@demo.college.com | college | Priya Menon | — | — | *(Meridian UUID)* | false |
+ | 3 | `e5f6…` | support@aarvethu.com | support | Support Team | — | — | — | false |
+ | 4 | `g7h8…` | admin@aarvethu.com | support | AARVETHU Admin | — | — | — | false |
+ | 5 | `i9j0…` | superadmin@aarvethu.com | admin | AARVETHU Super Admin | — | — | — | false |
+ 
+ > Rows 1–5 are from `seed()` lines 126–131. `password` is `Demo@123`/`Admin@123`/`SuperAdmin@123` in the demo; stored as `password_hash` in production.
+ 
+ ---
+ 
+ ### 4.2 `platform.sessions`
+ 
+ **Purpose:** Tracks active user sessions for JWT refresh-token rotation and revocation. Enables HTTP long-polling to check session validity without WebSocket state.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | |
+ | 2 | `user_id` | UUID | NO | | **FK** → `platform.users(id)` ON DELETE CASCADE | | |
+ | 3 | `token_hash` | TEXT | NO | | | **UQ** | SHA-256 of the session/refresh token |
+ | 4 | `ip_address` | INET | YES | | | | Client IP at login |
+ | 5 | `user_agent` | TEXT | YES | | | | Browser UA string |
+ | 6 | `expires_at` | TIMESTAMPTZ | NO | | | | Token expiry |
+ | 7 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ | 8 | `revoked_at` | TIMESTAMPTZ | YES | | | | Set when logged out or rotated |
+ 
+ **Constraints:**
+ - `ck_sessions_expiry`: `expires_at > created_at`
+ 
+ **Sample rows (5):**
+ 
+ | # | user_id | token_hash | ip_address | expires_at | revoked_at |
+ |---|---|---|---|---|---|
+ | 1 | *(student UUID)* | sha256:abc123… | 192.168.1.10 | 2026-09-25 12:00:00+00 | NULL |
+ | 2 | *(student UUID)* | sha256:def456… | 192.168.1.10 | 2026-08-26 12:00:00+00 | 2026-08-25 10:30:00+00 |
+ | 3 | *(college UUID)* | sha256:ghi789… | 10.0.0.5 | 2026-09-25 14:00:00+00 | NULL |
+ | 4 | *(support UUID)* | sha256:jkl012… | 172.16.0.3 | 2026-09-25 09:00:00+00 | NULL |
+ | 5 | *(admin UUID)* | sha256:mno345… | 172.16.0.1 | 2026-09-25 18:00:00+00 | NULL |
+ 
+ > Rows 1–5 are illustrative — the demo stores a single session object in localStorage; production tracks per-session rows for revocation.
+ 
+ ---
+ 
+ ## 5. Schema: `catalog`
+ 
+ ### 5.1 `catalog.colleges`
+ 
+ **Purpose:** The richest entity. Core college directory record with location, contact, partner status, and computed score. Extension tables (5.2–5.10) hold the nested sub-objects. JSONB columns hold boolean flag groups that are display-only and don't need individual querying.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | |
+ | 2 | `name` | TEXT | NO | | | | Full institution name |
+ | 3 | `short_name` | TEXT | YES | | | | Abbreviation (MIT-C, GCE Salem) |
+ | 4 | `college_code` | TEXT | NO | | | **UQ** `uk_colleges_code` | `ARV-CLG-XXXXXXXX`, generated |
+ | 5 | `institution_type` | TEXT | NO | | | | From `INSTITUTION_TYPES` (25 types) |
+ | 6 | `ownership` | `ownership_type` | NO | | | | Government/Private/Deemed/etc. |
+ | 7 | `state` | TEXT | NO | | | | Indian state/UT |
+ | 8 | `city` | TEXT | NO | | | | |
+ | 9 | `district` | TEXT | YES | | | | |
+ | 10 | `locality` | TEXT | YES | | | | |
+ | 11 | `pin` | TEXT | YES | | | **CK** `ck_colleges_pin` `~ '^\d{6}$'` | 6-digit PIN code |
+ | 12 | `address` | TEXT | YES | | | | Full street address |
+ | 13 | `website` | TEXT | YES | | | | |
+ | 14 | `official_email` | TEXT | YES | | | | |
+ | 15 | `official_phone` | TEXT | YES | | | | |
+ | 16 | `alt_phone` | TEXT | YES | | | | |
+ | 17 | `established_year` | SMALLINT | YES | | | **CK** `ck_colleges_year` `BETWEEN 1800 AND 2026` | |
+ | 18 | `partner_status` | `college_status` | NO | `'draft'` | | | See §7.2 status flow |
+ | 19 | `rating` | NUMERIC(2,1) | NO | `0` | | **CK** `ck_colleges_rating` `BETWEEN 0 AND 5` | Average rating |
+ | 20 | `reviews_count` | INT | NO | `0` | | **CK** `>= 0` | |
+ | 21 | `score` | SMALLINT | NO | `0` | | **CK** `BETWEEN 0 AND 100` | ARV Performance Score (§8.1) |
+ | 22 | `sponsored` | BOOLEAN | NO | `false` | | | Disclosure flag — never affects sort |
+ | 23 | `startup_flags` | JSONB | NO | `'{}'::jsonb` | | | `{incubation,lab,eCell,mentorship,funding,hackathons,programs,collaboration}` booleans + `available` enum |
+ | 24 | `career_flags` | JSONB | NO | `'{}'::jsonb` | | | `{counselling,higherStudies,examSupport,internshipAssistance,industryProjects,alumniNetwork}` booleans |
+ | 25 | `industry_flags` | JSONB | NO | `'{}'::jsonb` | | | `{partnerships,corporateVisits,guestLectures,projects,internshipTieups,mous,recruiterNetwork}` booleans |
+ | 26 | `panorama_scenes` | TEXT[] | YES | | | | 360° tour scene names, nullable |
+ | 27 | `scholarships` | TEXT | YES | | | | Free-text scholarship description |
+ | 28 | `min_tuition` | NUMERIC(12,2) | YES | | | **IDX** | Materialized `MIN(course_fees.tuition)` across active courses — maintained by trigger on `course_fees` INSERT/UPDATE/DELETE. Powers the `maxFee` search filter without an aggregation join. NULL if no courses. |
+ | 29 | `correction_note` | TEXT | YES | | | | Admin's correction request text shown to college (`c.correctionNote`, ref line 1471) |
+ | 30 | `suspend_reason` | TEXT | YES | | | | Reason recorded on college suspension (`c.suspendReason`, ref line 1428) |
+ | 31 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ | 32 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ | 33 | `deleted_at` | TIMESTAMPTZ | YES | | | | Soft delete |
+ 
+ **Sample rows (5):**
+ 
+ | # | name | short_name | college_code | type | ownership | state | city | status | rating | score | sponsored |
+ |---|---|---|---|---|---|---|---|---|---|---|---|
+ | 1 | Meridian Institute of Technology | MIT-C | ARV-CLG-00000001 | Engineering College | Private | Tamil Nadu | Coimbatore | verified | 4.3 | 84 | true |
+ | 2 | Government College of Engineering | GCE Salem | ARV-CLG-00000002 | Engineering College | Government | Tamil Nadu | Salem | verified | 4.6 | 91 | false |
+ | 3 | Sundaram Arts & Science College | SASC | ARV-CLG-00000003 | Arts & Science College | Private | Tamil Nadu | Madurai | verified | 4.0 | 76 | false |
+ | 4 | Coastal University of Sciences | CUS | ARV-CLG-00000004 | University | Private | Andhra Pradesh | Visakhapatnam | verified | 4.1 | 79 | false |
+ | 5 | New Horizon College of Arts | NHCA | ARV-CLG-00000005 | Design College | Private | Karnataka | Bengaluru | submitted | 0.0 | 0 | false |
+ 
+ > Rows 1–5 from `seed()` lines 142–247. JSONB columns omitted from this view for brevity — see column spec above.
+ 
+ ---
+ 
+ ### 5.2 `catalog.college_legal`
+ 
+ **Purpose:** Legal & recognition accreditations (AISHE, UGC, AICTE, NAAC, NBA, NIRF). Queried by admin for verification and by students for trust indicators.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `college_id` | UUID | NO | | **PK**, **FK** → `catalog.colleges(id)` ON DELETE CASCADE | | 1:1 with college |
+ | 2 | `aishe` | TEXT | YES | | | | AISHE code |
+ | 3 | `ugc` | TEXT | YES | | | | UGC status |
+ | 4 | `aicte` | TEXT | YES | | | | AICTE status |
+ | 5 | `naac` | TEXT | YES | | | | NAAC grade |
+ | 6 | `nba` | TEXT | YES | | | | NBA accreditation |
+ | 7 | `nirf` | TEXT | YES | | | | NIRF ranking band |
+ | 8 | `affiliation_number` | TEXT | YES | | | | |
+ | 9 | `validity` | TEXT | YES | | | | Accreditation validity year |
+ | 10 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Sample rows (5):**
+ 
+ | # | college_id | aishe | ugc | naac | nirf | affiliation_number | validity |
+ |---|---|---|---|---|---|---|---|
+ | 1 | *(Meridian)* | C-41562 | Recognized | A+ | Band 151-200 | AN-11234 | 2027 |
+ | 2 | *(GCE Salem)* | C-19004 | Recognized | A | Band 101-150 | AN-04521 | 2028 |
+ | 3 | *(SASC)* | | Recognized | B++ | | | |
+ | 4 | *(CUS)* | | Recognized | A | | | |
+ | 5 | *(NHCA)* | | Pending | | | | |
+ 
+ > From `seed()` `legal` objects (lines 146, 173, 198, 216, 235).
+ 
+ ---
+ 
+ ### 5.3 `catalog.college_representative`
+ 
+ **Purpose:** Official point-of-contact for the college. Displayed on profile; used in communications.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `college_id` | UUID | NO | | **PK**, **FK** → `catalog.colleges(id)` ON DELETE CASCADE | | 1:1 |
+ | 2 | `name` | TEXT | YES | | | | |
+ | 3 | `designation` | TEXT | YES | | | | |
+ | 4 | `email` | TEXT | YES | | | | |
+ | 5 | `mobile` | TEXT | YES | | | | |
+ | 6 | `department` | TEXT | YES | | | | |
+ | 7 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Sample rows (5):**
+ 
+ | # | college_id | name | designation | email | mobile | department |
+ |---|---|---|---|---|---|---|
+ | 1 | *(Meridian)* | Dr. R. Kumaran | Dean of Admissions | admissions@meridianit.demo | 9840011223 | Admissions Office |
+ | 2 | *(GCE Salem)* | Dr. S. Meenakshi | Principal | principal@gcesalem.demo | 9865512340 | Administration |
+ | 3 | *(SASC)* | | | | | |
+ | 4 | *(CUS)* | | | | | |
+ | 5 | *(NHCA)* | Arjun Rao | Founder | arjun@newhorizonarts.demo | 9900011122 | Founder's Office |
+ 
+ > From `seed()` `representative` objects.
+ 
+ ---
+ 
+ ### 5.4 `catalog.college_bank_details`
+ 
+ **Purpose:** Confidential bank account details. **RLS: only `admin` role can read.** Never exposed to students or colleges. Trust rule §12.6.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `college_id` | UUID | NO | | **PK**, **FK** → `catalog.colleges(id)` ON DELETE CASCADE | | 1:1 |
+ | 2 | `account_name` | TEXT | YES | | | | |
+ | 3 | `account_number` | TEXT | YES | | | | Encrypted at rest |
+ | 4 | `ifsc` | TEXT | YES | | | | |
+ | 5 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Sample rows (5):**
+ 
+ | # | college_id | account_name | account_number | ifsc |
+ |---|---|---|---|---|
+ | 1 | *(Meridian)* | Meridian Institute of Technology Trust | 04561234567890 | HDFC0000456 |
+ | 2 | *(GCE Salem)* | | | |
+ | 3 | *(SASC)* | | | |
+ | 4 | *(CUS)* | | | |
+ | 5 | *(NHCA)* | | | |
+ 
+ > From `seed()` `bankDetails` objects. Only Meridian has data; others are empty strings in demo.
+ 
+ **Encryption specification (account_number):**
+ - **Mechanism:** Application-level encryption in the Go service layer using AES-256-GCM. The `catalog` service encrypts the plaintext account number before INSERT and decrypts after SELECT. The DB column stores the base64-encoded ciphertext.
+ - **Key management:** The encryption key is loaded from the `BANK_ENCRYPTION_KEY` environment variable (32-byte key, base64-encoded). Never hardcoded, never logged, never sent to the client. Key rotation is handled by re-encrypting all rows with the new key (offline migration script).
+ - **Why not pgcrypto column encryption:** `pgp_sym_encrypt`/`pgp_sym_decrypt` would require the key in the SQL query, exposing it in query logs and `pg_stat_statements`. Application-level encryption keeps the key in Go memory only.
+ - **What is encrypted:** Only `account_number`. `account_name` and `ifsc` are not sensitive enough to warrant encryption (IFSC is public bank-branch identifier; account_name is the college's legal name already visible on the profile).
+ 
+ ---
+ 
+ ### 5.5 `catalog.college_infra`
+ 
+ **Purpose:** Infrastructure amenities. 11 boolean flags + numeric counts. Used in completion check §8.2.5 and profile display.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `college_id` | UUID | NO | | **PK**, **FK** → `catalog.colleges(id)` ON DELETE CASCADE | | 1:1 |
+ | 2 | `campus_area` | TEXT | YES | | | | e.g. "42 acres" |
+ | 3 | `buildings` | SMALLINT | YES | | | | |
+ | 4 | `classrooms` | SMALLINT | YES | | | | |
+ | 5 | `labs` | SMALLINT | YES | | | | |
+ | 6 | `library` | BOOLEAN | NO | `false` | | | |
+ | 7 | `hostel_boys` | BOOLEAN | NO | `false` | | | |
+ | 8 | `hostel_girls` | BOOLEAN | NO | `false` | | | |
+ | 9 | `cafeteria` | BOOLEAN | NO | `false` | | | |
+ | 10 | `sports` | BOOLEAN | NO | `false` | | | |
+ | 11 | `gym` | BOOLEAN | NO | `false` | | | |
+ | 12 | `auditorium` | BOOLEAN | NO | `false` | | | |
+ | 13 | `medical` | BOOLEAN | NO | `false` | | | |
+ | 14 | `transport` | BOOLEAN | NO | `false` | | | |
+ | 15 | `wifi` | BOOLEAN | NO | `false` | | | |
+ | 16 | `accessibility` | BOOLEAN | NO | `false` | | | |
+ | 17 | `parking` | BOOLEAN | NO | `false` | | | |
+ | 18 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Sample rows (5):**
+ 
+ | # | campus_area | buildings | classrooms | labs | library | hostel_boys | hostel_girls | wifi | gym |
+ |---|---|---|---|---|---|---|---|---|---|
+ | 1 | 42 acres | 8 | 120 | 35 | true | true | true | true | true |
+ | 2 | 65 acres | 12 | 160 | 48 | true | true | true | true | false |
+ | 3 | | NULL | NULL | NULL | true | false | false | true | false |
+ | 4 | | NULL | NULL | NULL | true | true | true | true | false |
+ | 5 | 3 acres | 1 | 12 | 2 | true | false | false | true | false |
+ 
+ > From `seed()` `infra` objects (lines 149, 176, 201, 219, 238).
+ 
+ ---
+ 
+ ### 5.6 `catalog.courses`
+ 
+ **Purpose:** Courses offered by a college. 1:N per college. Contains seat info, admission window, and links to fees (1:1).
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | |
+ | 2 | `college_id` | UUID | NO | | **FK** → `catalog.colleges(id)` ON DELETE CASCADE | **IDX** | |
+ | 3 | `course_code` | TEXT | NO | | | | Internal code `c1`, `c2`… (seed) or generated |
+ | 4 | `name` | TEXT | NO | | | | e.g. "B.Tech CSE" |
+ | 5 | `degree` | TEXT | NO | | | | e.g. "B.Tech", "B.Com" |
+ | 6 | `department` | TEXT | YES | | | | |
+ | 7 | `specialization` | TEXT | YES | | | | |
+ | 8 | `duration` | TEXT | NO | | | | e.g. "4 years" |
+ | 9 | `study_mode` | TEXT | NO | | | | "Full-time" etc. |
+ | 10 | `eligibility` | TEXT | YES | | | | |
+ | 11 | `exam` | TEXT | YES | | | | Entrance exam name |
+ | 12 | `admission_route` | TEXT | YES | | | | "Entrance + Merit" etc. |
+ | 13 | `seats_total` | INT | NO | | | **CK** `>= 0` | |
+ | 14 | `seats_remaining` | INT | NO | | | **CK** `>= 0` | Decremented on admission fee payment |
+ | 15 | `seat_status` | `seat_status` | NO | `'information_only'` | | | Trust rule §12.2 — never unlabeled |
+ | 16 | `admission_open` | BOOLEAN | NO | `false` | | | |
+ | 17 | `app_start` | DATE | YES | | | | |
+ | 18 | `app_deadline` | DATE | YES | | | | |
+ | 19 | `course_start` | DATE | YES | | | | |
+ | 20 | `archived` | BOOLEAN | NO | `false` | | | Soft-archive (activeCourses filter) |
+ | 21 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ | 22 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Constraints:**
+ - `ck_courses_seats`: `seats_remaining <= seats_total`
+ 
+ **Sample rows (5):**
+ 
+ | # | college_id | code | name | degree | seats_total | seats_remaining | seat_status | admission_open |
+ |---|---|---|---|---|---|---|---|---|
+ | 1 | *(Meridian)* | c1 | B.Tech CSE | B.Tech | 120 | 18 | recently_verified | true |
+ | 2 | *(Meridian)* | c2 | B.Tech ECE | B.Tech | 60 | 9 | recently_verified | true |
+ | 3 | *(GCE Salem)* | c3 | B.Tech CSE | B.Tech | 180 | 32 | live_verified | true |
+ | 4 | *(SASC)* | c4 | B.Com | B.Com | 80 | 80 | information_only | true |
+ | 5 | *(NHCA)* | c6 | BA Journalism | BA | 40 | 40 | information_only | false |
+ 
+ > From `seed()` course objects. Course `c5` (B.Tech ECE at CUS) omitted to show 5 distinct.
+ 
+ ---
+ 
+ ### 5.7 `catalog.course_fees`
+ 
+ **Purpose:** Fee structure per course. 1:1 with `catalog.courses`. All monetary fields in INR.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `course_id` | UUID | NO | | **PK**, **FK** → `catalog.courses(id)` ON DELETE CASCADE | | 1:1 |
+ | 2 | `tuition` | NUMERIC(12,2) | NO | `0` | | | |
+ | 3 | `admission` | NUMERIC(12,2) | NO | `0` | | | Admission fee component |
+ | 4 | `exam` | NUMERIC(12,2) | NO | `0` | | | |
+ | 5 | `hostel` | NUMERIC(12,2) | NO | `0` | | | |
+ | 6 | `mess` | NUMERIC(12,2) | NO | `0` | | | |
+ | 7 | `other` | NUMERIC(12,2) | NO | `0` | | | |
+ | 8 | `total` | NUMERIC(12,2) | NO | `0` | | | Sum of above |
+ | 9 | `installments` | TEXT | YES | | | | e.g. "2 per year" |
+ | 10 | `refund_policy` | TEXT | YES | | | | |
+ | 11 | `scholarship` | TEXT | YES | | | | |
+ | 12 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Sample rows (5):**
+ 
+ | # | course_id | tuition | admission | exam | hostel | mess | total | installments |
+ |---|---|---|---|---|---|---|---|---|
+ | 1 | *(c1 Meridian CSE)* | 140000 | 15000 | 1500 | 60000 | 36000 | 257500 | 2 per year |
+ | 2 | *(c2 Meridian ECE)* | 120000 | 15000 | 1500 | 60000 | 36000 | 232500 | 2 per year |
+ | 3 | *(c3 GCE CSE)* | 42000 | 5000 | 1000 | 22000 | 28000 | 100000 | Annual |
+ | 4 | *(c4 SASC B.Com)* | 65000 | 0 | 0 | 0 | 0 | 65000 | |
+ | 5 | *(c6 NHCA BA)* | 55000 | 5000 | 0 | 0 | 0 | 60000 | |
+ 
+ > From `seed()` `fees` objects. `c5` (CUS ECE) omitted for 5-row brevity.
+ 
+ ---
+ 
+ ### 5.8 `catalog.college_admission`
+ 
+ **Purpose:** College-level admission process details. 1:1 with college. Nullable (SASC has minimal data).
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `college_id` | UUID | NO | | **PK**, **FK** → `catalog.colleges(id)` ON DELETE CASCADE | | 1:1 |
+ | 2 | `eligibility` | TEXT | YES | | | | |
+ | 3 | `entrance_exam` | TEXT | YES | | | | |
+ | 4 | `merit_criteria` | TEXT | YES | | | | |
+ | 5 | `cutoff` | TEXT | YES | | | | |
+ | 6 | `counselling` | TEXT | YES | | | | |
+ | 7 | `required_documents` | TEXT | YES | | | | |
+ | 8 | `application_fee` | NUMERIC(10,2) | YES | | | | |
+ | 9 | `selection_process` | TEXT | YES | | | | |
+ | 10 | `interview` | TEXT | YES | | | | |
+ | 11 | `deadline` | DATE | YES | | | | |
+ | 12 | `refund_cancellation` | TEXT | YES | | | | |
+ | 13 | `admission_cancellation_days` | SMALLINT | YES | | | **CK** `BETWEEN 0 AND 365` | Cancellation window for admission fee refunds |
+ | 14 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Sample rows (5):**
+ 
+ | # | college_id | entrance_exam | application_fee | deadline | admission_cancellation_days |
+ |---|---|---|---|---|---|
+ | 1 | *(Meridian)* | JEE Main | 750 | 2026-08-30 | 7 |
+ | 2 | *(GCE Salem)* | TNEA | 500 | 2026-08-15 | 14 |
+ | 3 | *(SASC)* | None | 300 | | |
+ | 4 | *(CUS)* | EAMCET | 600 | | |
+ | 5 | *(NHCA)* | None | 0 | | |
+ 
+ > From `seed()` `admission` objects. `admission_cancellation_days` is the critical field for SLA §8.3.
+ 
+ ---
+ 
+ ### 5.9 `catalog.college_placement`
+ 
+ **Purpose:** Placement statistics and training programs. 1:1 with college. Nullable entirely (SASC has empty placement).
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `college_id` | UUID | NO | | **PK**, **FK** → `catalog.colleges(id)` ON DELETE CASCADE | | 1:1 |
+ | 2 | `percentage` | NUMERIC(5,2) | YES | | | **CK** `BETWEEN 0 AND 100` | |
+ | 3 | `avg_package` | NUMERIC(12,2) | YES | | | | |
+ | 4 | `median_package` | NUMERIC(12,2) | YES | | | | |
+ | 5 | `highest_package` | NUMERIC(12,2) | YES | | | | |
+ | 6 | `lowest_package` | NUMERIC(12,2) | YES | | | | |
+ | 7 | `students_placed` | INT | YES | | | | |
+ | 8 | `recruiters` | TEXT[] | NO | `'{}'` | | | Array of recruiter names |
+ | 9 | `year` | TEXT | YES | | | | e.g. "2025-26" |
+ | 10 | `training_mock_interviews` | BOOLEAN | NO | `false` | | | |
+ | 11 | `training_resume_support` | BOOLEAN | NO | `false` | | | |
+ | 12 | `training_aptitude` | BOOLEAN | NO | `false` | | | |
+ | 13 | `training_soft_skills` | BOOLEAN | NO | `false` | | | |
+ | 14 | `training_industry_interaction` | BOOLEAN | NO | `false` | | | |
+ | 15 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Sample rows (5):**
+ 
+ | # | college_id | percentage | avg_package | highest_package | students_placed | recruiters | year |
+ |---|---|---|---|---|---|---|---|
+ | 1 | *(Meridian)* | 85.00 | 620000 | 2400000 | 96 | {TCS, Infosys, Wipro, Zoho} | 2025-26 |
+ | 2 | *(GCE Salem)* | 81.00 | 480000 | 1800000 | 210 | {TCS, HCL, Ashok Leyland, L&T} | 2025-26 |
+ | 3 | *(SASC)* | NULL | NULL | NULL | NULL | {} | |
+ | 4 | *(CUS)* | 74.00 | 410000 | 1200000 | NULL | {Tech Mahindra, Genpact} | 2025-26 |
+ | 5 | *(NHCA)* | NULL | NULL | NULL | NULL | {} | |
+ 
+ > From `seed()` `placement` objects. Row 1 (Meridian) values are reconstructed from profile display; seed placement object for Meridian was truncated in the read.
+ 
+ ---
+ 
+ ### 5.10 `catalog.college_hostel`
+ 
+ **Purpose:** Hostel details. 1:1 with college, **nullable** (SASC and NHCA have `hostel: null`).
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `college_id` | UUID | NO | | **PK**, **FK** → `catalog.colleges(id)` ON DELETE CASCADE | | 1:1 |
+ | 2 | `boys_available` | BOOLEAN | NO | `false` | | | |
+ | 3 | `boys_capacity` | INT | YES | | | | |
+ | 4 | `boys_room_types` | TEXT[] | NO | `'{}'` | | | e.g. {Double, Triple} |
+ | 5 | `girls_available` | BOOLEAN | NO | `false` | | | |
+ | 6 | `girls_capacity` | INT | YES | | | | |
+ | 7 | `girls_room_types` | TEXT[] | NO | `'{}'` | | | |
+ | 8 | `fee` | NUMERIC(12,2) | YES | | | | |
+ | 9 | `deposit` | NUMERIC(12,2) | YES | | | | |
+ | 10 | `mess_fee` | NUMERIC(12,2) | YES | | | | |
+ | 11 | `electricity` | TEXT | YES | | | | |
+ | 12 | `laundry` | BOOLEAN | NO | `false` | | | |
+ | 13 | `amenities` | TEXT[] | NO | `'{}'` | | | |
+ | 14 | `visitor_rules` | TEXT | YES | | | | |
+ | 15 | `curfew` | TEXT | YES | | | | |
+ | 16 | `distance_from_academic` | TEXT | YES | | | | |
+ | 17 | `last_updated` | DATE | YES | | | | |
+ | 18 | `verification_status` | TEXT | YES | | | | "Recently Updated", "College Provided" |
+ | 19 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Sample rows (5):**
+ 
+ | # | college_id | boys_avail | boys_cap | girls_avail | girls_cap | fee | mess_fee | curfew | verification_status |
+ |---|---|---|---|---|---|---|---|---|---|
+ | 1 | *(Meridian)* | true | 600 | true | 400 | 60000 | 36000 | 10:00 PM | Recently Updated |
+ | 2 | *(GCE Salem)* | true | 800 | true | 500 | 22000 | 28000 | 9:30 PM | College Provided |
+ | 3 | *(SASC)* | — | — | — | — | — | — | — | *(no row — nullable)* |
+ | 4 | *(CUS)* | true | 300 | true | 200 | 50000 | 30000 | | College Provided |
+ | 5 | *(NHCA)* | — | — | — | — | — | — | — | *(no row — nullable)* |
+ 
+ > From `seed()` `hostel` objects. SASC and NHCA have `hostel: null` → no row inserted.
+ 
+ ---
+ 
+ ### 5.11 `catalog.college_food`
+ 
+ **Purpose:** Food/mess details and weekly menu. 1:1 with college for the options + metadata; 1:N via `college_food_menu` for the day×meal grid. **Nullable** (SASC, CUS, NHCA have `food: null`).
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `college_id` | UUID | NO | | **PK**, **FK** → `catalog.colleges(id)` ON DELETE CASCADE | | 1:1 |
+ | 2 | `options` | TEXT[] | NO | `'{}'` | | | {Vegetarian, Non-Vegetarian, Egg} |
+ | 3 | `last_updated` | DATE | YES | | | | |
+ | 4 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Sample rows (5):**
+ 
+ | # | college_id | options | last_updated |
+ |---|---|---|---|
+ | 1 | *(Meridian)* | {Vegetarian, Non-Vegetarian, Egg} | 2026-07-01 |
+ | 2 | *(GCE Salem)* | {Vegetarian, Non-Vegetarian} | 2026-06-20 |
+ | 3 | *(SASC)* | — | — *(no row)* |
+ | 4 | *(CUS)* | — | — *(no row)* |
+ | 5 | *(NHCA)* | — | — *(no row)* |
+ 
+ ---
+ 
+ ### 5.12 `catalog.college_food_menu`
+ 
+ **Purpose:** Weekly mess menu. 7 rows per college (Mon–Sun), 4 meal columns. Linked to `college_food` via `college_id`.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | |
+ | 2 | `college_id` | UUID | NO | | **FK** → `catalog.colleges(id)` ON DELETE CASCADE, **IDX** | | |
+ | 3 | `day` | TEXT | NO | | | **CK** `IN ('Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday')` | |
+ | 4 | `breakfast` | TEXT | YES | | | | |
+ | 5 | `lunch` | TEXT | YES | | | | |
+ | 6 | `snacks` | TEXT | YES | | | | |
+ | 7 | `dinner` | TEXT | YES | | | | |
+ 
+ **Constraints:**
+ - `uk_food_menu_college_day`: `UNIQUE(college_id, day)`
+ 
+ **Sample rows (5):**
+ 
+ | # | college_id | day | breakfast | lunch | snacks | dinner |
+ |---|---|---|---|---|---|---|
+ | 1 | *(Meridian)* | Monday | Idli, Sambar, Chutney | Rice, Sambar, Poriyal, Curd | Tea, Bonda | Chapati, Kurma, Rice |
+ | 2 | *(Meridian)* | Wednesday | Pongal, Chutney | Rice, Rasam, Poriyal, Papad | Coffee, Vada | Fried Rice, Gobi Manchurian |
+ | 3 | *(GCE Salem)* | Tuesday | Dosa, Chutney | Rice, Sambar, Kootu, Curd | Tea | Chapati, Dal, Rice |
+ | 4 | *(Meridian)* | Thursday | | | | *(blank — not in seed)* |
+ | 5 | *(Meridian)* | Friday | | | | *(blank — not in seed)* |
+ 
+ > From `seed()` `food.menu` objects. Meridian has Monday + Wednesday; GCE Salem has Tuesday. Other days are `blankFood()` (empty strings) in the demo.
+ 
+ ---
+ 
+ ### 5.13 `catalog.reviews`
+ 
+ **Purpose:** Student reviews of colleges. 1:N per college. Status-moderated by admin/support. College can reply. Eligibility: student must have an application to the college.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | |
+ | 2 | `college_id` | UUID | NO | | **FK** → `catalog.colleges(id)` ON DELETE CASCADE, **IDX** | | |
+ | 3 | `student_email` | CITEXT | NO | | **FK** → `platform.users(email)`, **IDX** | | Author |
+ | 4 | `rating_academics` | SMALLINT | NO | | | **CK** `BETWEEN 1 AND 5` | |
+ | 5 | `rating_faculty` | SMALLINT | NO | | | **CK** `BETWEEN 1 AND 5` | |
+ | 6 | `rating_infrastructure` | SMALLINT | NO | | | **CK** `BETWEEN 1 AND 5` | |
+ | 7 | `rating_hostel` | SMALLINT | NO | | | **CK** `BETWEEN 1 AND 5` | |
+ | 8 | `rating_food` | SMALLINT | NO | | | **CK** `BETWEEN 1 AND 5` | |
+ | 9 | `rating_placement` | SMALLINT | NO | | | **CK** `BETWEEN 1 AND 5` | |
+ | 10 | `rating_campus_life` | SMALLINT | NO | | | **CK** `BETWEEN 1 AND 5` | |
+ | 11 | `rating_value` | SMALLINT | NO | | | **CK** `BETWEEN 1 AND 5` | |
+ | 12 | `text` | TEXT | YES | | | | Review body |
+ | 13 | `status` | `review_status` | NO | `'hidden'` | | | `approved` / `hidden` / `reported` |
+ | 14 | `college_response` | TEXT | YES | | | | College's reply |
+ | 15 | `date` | DATE | NO | `CURRENT_DATE` | | | |
+ | 16 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Sample rows (5):**
+ 
+ | # | college_id | student_email | acad | fac | infra | hostel | food | place | campus | value | status | date |
+ |---|---|---|---|---|---|---|---|---|---|---|---|---|
+ | 1 | *(Meridian)* | student@demo… | 4 | 4 | 5 | 4 | 3 | 4 | 5 | 4 | approved | 2026-06-10 |
+ | 2 | *(GCE Salem)* | *(anonymous)* | 5 | 5 | 4 | 3 | 3 | 4 | 4 | 5 | approved | 2026-05-22 |
+ | 3 | *(Meridian)* | student@demo… | 5 | 4 | 4 | 5 | 4 | 5 | 4 | 4 | hidden | 2026-07-01 |
+ | 4 | *(CUS)* | student@demo… | 3 | 3 | 4 | NULL | NULL | 3 | 4 | 3 | reported | 2026-07-15 |
+ | 5 | *(GCE Salem)* | *(new student)* | 4 | 5 | 5 | 4 | 4 | 5 | 5 | 4 | hidden | 2026-07-20 |
+ 
+ > Rows 1–2 from `seed()` `reviews` arrays (lines 164–165, 189–190). Rows 3–5 illustrative to show all statuses. `student_email` for row 2 is empty string in seed (`""`) — maps to anonymous/verified-pending.
+ 
+ ---
+ 
+ ## 6. Schema: `student`
+ 
+ ### 6.1 `student.student_profiles`
+ 
+ **Purpose:** Student profile container. 1:1 with `platform.users` (where `role = 'student'`). Holds the personal/academic/preferences sub-objects in extension tables and saved/compare lists.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `user_id` | UUID | NO | | **PK**, **FK** → `platform.users(id)` ON DELETE CASCADE | | 1:1 with user |
+ | 2 | `profile_completion_pct` | SMALLINT | NO | `0` | | **CK** `BETWEEN 0 AND 100` | `round(done/5 * 100)` across 5 checks (§3.2) |
+ | 3 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ | 4 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Sample rows (5):**
+ 
+ | # | user_id | profile_completion_pct |
+ |---|---|---|
+ | 1 | *(Aditi Sharma)* | 60 |
+ | 2 | *(new student 2)* | 20 |
+ | 3 | *(new student 3)* | 100 |
+ | 4 | *(new student 4)* | 40 |
+ | 5 | *(new student 5)* | 80 |
+ 
+ > Row 1 from `seed()` `studentProfiles` (lines 133–139). Completion 60% because personal.dob and academic.tenth/twelfth are empty strings (3/5 done: personal.address, personal.state, preferences.course). Rows 2–5 illustrative.
+ 
+ ---
+ 
+ ### 6.2 `student.student_personal`
+ 
+ **Purpose:** Personal details sub-object. 1:1 with `student_profiles`.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `user_id` | UUID | NO | | **PK**, **FK** → `student.student_profiles(user_id)` ON DELETE CASCADE | | 1:1 |
+ | 2 | `dob` | DATE | YES | | | | Date of birth |
+ | 3 | `gender` | TEXT | YES | | | | |
+ | 4 | `address` | TEXT | YES | | | | |
+ | 5 | `state` | TEXT | YES | | | | |
+ | 6 | `district` | TEXT | YES | | | | Cascades from state (SearchSelect) |
+ | 7 | `city` | TEXT | YES | | | | |
+ | 8 | `pin` | TEXT | YES | | | **CK** `~ '^\d{6}$'` | |
+ | 9 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Sample rows (5):**
+ 
+ | # | user_id | dob | gender | state | district | city | pin |
+ |---|---|---|---|---|---|---|---|
+ | 1 | *(Aditi)* | | | Tamil Nadu | | Coimbatore | |
+ | 2 | *(student 2)* | 2005-03-15 | Female | Karnataka | Bengaluru Urban | Bengaluru | 560001 |
+ | 3 | *(student 3)* | 2004-08-20 | Male | Kerala | Ernakulam | Kochi | 682001 |
+ | 4 | *(student 4)* | 2005-11-05 | Female | Tamil Nadu | Chennai | Chennai | 600001 |
+ | 5 | *(student 5)* | 2004-06-10 | Male | Andhra Pradesh | Visakhapatnam | Visakhapatnam | 530001 |
+ 
+ > Row 1 from `seed()` `personal` (line 136). Rows 2–5 illustrative.
+ 
+ ---
+ 
+ ### 6.3 `student.student_academic`
+ 
+ **Purpose:** Academic record sub-object. 1:1 with `student_profiles`.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `user_id` | UUID | NO | | **PK**, **FK** → `student.student_profiles(user_id)` ON DELETE CASCADE | | 1:1 |
+ | 2 | `tenth_pct` | NUMERIC(5,2) | YES | | | **CK** `BETWEEN 0 AND 100` | |
+ | 3 | `tenth_year` | SMALLINT | YES | | | | |
+ | 4 | `twelfth_pct` | NUMERIC(5,2) | YES | | | **CK** `BETWEEN 0 AND 100` | |
+ | 5 | `twelfth_year` | SMALLINT | YES | | | | |
+ | 6 | `diploma` | TEXT | YES | | | | |
+ | 7 | `degree` | TEXT | YES | | | | |
+ | 8 | `entrance_exam` | TEXT | YES | | | | |
+ | 9 | `marks` | TEXT | YES | | | | |
+ | 10 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Sample rows (5):**
+ 
+ | # | user_id | tenth_pct | tenth_year | twelfth_pct | twelfth_year | entrance_exam | marks |
+ |---|---|---|---|---|---|---|---|
+ | 1 | *(Aditi)* | NULL | NULL | NULL | NULL | | |
+ | 2 | *(student 2)* | 92.50 | 2021 | 88.00 | 2023 | JEE Main | 95.4 percentile |
+ | 3 | *(student 3)* | 85.00 | 2020 | 82.00 | 2022 | KEAM | 320 |
+ | 4 | *(student 4)* | 78.00 | 2021 | 75.00 | 2023 | TNEA | 178 cutoff |
+ | 5 | *(student 5)* | 90.00 | 2020 | 88.50 | 2022 | EAMCET | 4500 rank |
+ 
+ > Row 1 from `seed()` `academic` (line 137) — all empty strings map to NULL. Rows 2–5 illustrative.
+ 
+ ---
+ 
+ ### 6.4 `student.student_preferences`
+ 
+ **Purpose:** College/course preferences sub-object. 1:1 with `student_profiles`.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `user_id` | UUID | NO | | **PK**, **FK** → `student.student_profiles(user_id)` ON DELETE CASCADE | | 1:1 |
+ | 2 | `preferred_college_id` | UUID | YES | | **FK** → `catalog.colleges(id)` | | |
+ | 3 | `course` | TEXT | YES | | | | |
+ | 4 | `stream` | TEXT | YES | | | | |
+ | 5 | `degree` | TEXT | YES | | | | |
+ | 6 | `interest_course` | TEXT | YES | | | | |
+ | 7 | `preferred_states` | TEXT[] | NO | `'{}'` | | | |
+ | 8 | `preferred_cities` | TEXT[] | NO | `'{}'` | | | |
+ | 9 | `budget` | TEXT | YES | | | | Free text |
+ | 10 | `hostel` | TEXT | YES | | | | |
+ | 11 | `placement` | TEXT | YES | | | | |
+ | 12 | `study_mode` | TEXT | YES | `'Full-time'` | | | |
+ | 13 | `career_interests` | TEXT | YES | | | | |
+ | 14 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Sample rows (5):**
+ 
+ | # | user_id | course | stream | degree | study_mode | preferred_states |
+ |---|---|---|---|---|---|---|
+ | 1 | *(Aditi)* | B.Tech CSE | Engineering & Technology | BTech | Full-time | {} |
+ | 2 | *(student 2)* | B.Tech ECE | Engineering & Technology | BTech | Full-time | {Karnataka} |
+ | 3 | *(student 3)* | B.Com | Commerce & Management | BCom | Full-time | {Kerala} |
+ | 4 | *(student 4)* | B.Tech CSE | Engineering & Technology | BTech | Full-time | {Tamil Nadu} |
+ | 5 | *(student 5)* | BA Journalism | Humanities & Arts | BA | Full-time | {Andhra Pradesh} |
+ 
+ > Row 1 from `seed()` `preferences` (line 138). Rows 2–5 illustrative.
+ 
+ ---
+ 
+ ### 6.5 `student.saved_colleges`
+ 
+ **Purpose:** Student's saved/bookmarked colleges. N:M junction.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `user_id` | UUID | NO | | **PK** (composite), **FK** → `platform.users(id)` ON DELETE CASCADE | | |
+ | 2 | `college_id` | UUID | NO | | **PK** (composite), **FK** → `catalog.colleges(id)` ON DELETE CASCADE | | |
+ | 3 | `saved_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Constraints:**
+ - `pk_saved_colleges`: `PRIMARY KEY(user_id, college_id)`
+ 
+ **Sample rows (5):**
+ 
+ | # | user_id | college_id | saved_at |
+ |---|---|---|---|
+ | 1 | *(Aditi)* | *(Meridian)* | 2026-07-05 10:00:00+00 |
+ | 2 | *(Aditi)* | *(GCE Salem)* | 2026-07-06 14:30:00+00 |
+ | 3 | *(student 2)* | *(CUS)* | 2026-07-10 09:15:00+00 |
+ | 4 | *(student 3)* | *(Meridian)* | 2026-07-12 16:45:00+00 |
+ | 5 | *(student 4)* | *(GCE Salem)* | 2026-07-15 11:20:00+00 |
+ 
+ > Row 1–2: Aditi's `savedColleges: []` in seed is empty — these are illustrative. Rows 3–5 illustrative.
+ 
+ ---
+ 
+ ### 6.6 `student.compare_list`
+ 
+ **Purpose:** Student's compare list. N:M junction, **max 5 colleges** (enforced at application layer; DB constraint optional via trigger).
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `user_id` | UUID | NO | | **PK** (composite), **FK** → `platform.users(id)` ON DELETE CASCADE | | |
+ | 2 | `college_id` | UUID | NO | | **PK** (composite), **FK** → `catalog.colleges(id)` ON DELETE CASCADE | | |
+ | 3 | `position` | SMALLINT | NO | | | | Sort order (0–4) |
+ 
+ **Constraints:**
+ - `pk_compare_list`: `PRIMARY KEY(user_id, college_id)`
+ - Trigger `tr_compare_max5`: `BEFORE INSERT` — reject if count >= 5 for the user
+ 
+ **Sample rows (5):**
+ 
+ | # | user_id | college_id | position |
+ |---|---|---|---|
+ | 1 | *(Aditi)* | *(Meridian)* | 0 |
+ | 2 | *(Aditi)* | *(GCE Salem)* | 1 |
+ | 3 | *(Aditi)* | *(CUS)* | 2 |
+ | 4 | *(student 2)* | *(Meridian)* | 0 |
+ | 5 | *(student 2)* | *(GCE Salem)* | 1 |
+ 
+ > Aditi's `compareList: []` in seed is empty — illustrative rows.
+ 
+ ---
+ 
+ ## 7. Schema: `admissions`
+ 
+ ### 7.1 `admissions.applications`
+ 
+ **Purpose:** The central admissions entity. One per student-college-course combination. Status machine §7.1 drives the lifecycle.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | |
+ | 2 | `app_number` | TEXT | NO | | | **UQ** `uk_apps_number` | `ARV-APP-XXXXXXXX` |
+ | 3 | `student_id` | UUID | NO | | **FK** → `platform.users(id)`, **IDX** | | Student who owns this application (canonical FK — see note below) |
+ | 4 | `student_email` | CITEXT | NO | | | **IDX** | Denormalized display field (copied from `platform.users.email` at submit for fast rendering; not a FK) |
+ | 5 | `college_id` | UUID | NO | | **FK** → `catalog.colleges(id)`, **IDX** | | |
+ | 6 | `course_id` | UUID | NO | | **FK** → `catalog.courses(id)` | | |
+ | 7 | `status` | `application_status` | NO | `'submitted'` | | **IDX** | See §7.1 status flow |
+ | 8 | `admission_number` | TEXT | YES | | | **UQ** | `ARV-ADM-XXXXXXXX`, set on confirmation |
+ | 9 | `offer_accepted_at` | TIMESTAMPTZ | YES | | | | When student accepted the offer |
+ | 10 | `offer_accepted_by` | CITEXT | YES | | | | Email of acceptor |
+ | 11 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ | 12 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Constraints:**
+ - `uk_apps_student_college_course`: `UNIQUE(student_id, college_id, course_id)` — prevents duplicate active applications
+ 
+ **Sample rows (5):**
+ 
+ | # | app_number | student_id | student_email | college_id | course_id | status | admission_number |
+ |---|---|---|---|---|---|---|---|
+ | 1 | ARV-APP-00000001 | *(student UUID)* | student@demo… | *(GCE Salem)* | *(c3 CSE)* | offer | NULL |
+ | 2 | ARV-APP-00000002 | *(student UUID)* | student@demo… | *(Meridian)* | *(c1 CSE)* | under_review | NULL |
+ | 3 | ARV-APP-00000003 | *(student2 UUID)* | student2@demo… | *(Meridian)* | *(c2 ECE)* | submitted | NULL |
+ | 4 | ARV-APP-00000004 | *(student3 UUID)* | student3@demo… | *(CUS)* | *(c5 ECE)* | confirmed | ARV-ADM-X3Y4Z5W6 |
+ | 5 | ARV-APP-00000005 | *(student4 UUID)* | student4@demo… | *(GCE Salem)* | *(c3 CSE)* | withdrawn | NULL |
+ 
+ > Rows 1–2 from `seed()` applications (lines 250–266). Rows 3–5 illustrative, showing different statuses.
+ >
+ > **FK strategy — UUID `student_id` (canonical) + CITEXT `student_email` (denormalized display):**
+ > The canonical foreign key is `student_id UUID → platform.users(id)` — a 128-bit integer comparison, immune to email changes, and the join key for all queries. `student_email` is a denormalized column copied at submit time for fast rendering (the applications list and cards show the student's email without a JOIN). It is **not** a foreign key — if the user's email changes, `student_email` is updated by the service layer (not via CASCADE). This applies to all admissions, engagement, and reviews tables that previously used `student_email` as a FK. See §11 (RLS policies) which use `current_setting('app.current_user_email')` for convenience but could equally use `current_setting('app.current_user_id')`.
+ 
+ ---
+ 
+ ### 7.2 `admissions.application_documents`
+ 
+ **Purpose:** Documents attached to an application. 1:N per application. Status tracks verification.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | |
+ | 2 | `application_id` | UUID | NO | | **FK** → `admissions.applications(id)` ON DELETE CASCADE, **IDX** | | |
+ | 3 | `name` | TEXT | NO | | | | "Passport photo", "10th Marksheet" etc. |
+ | 4 | `status` | `document_status` | NO | `'uploaded'` | | | `uploaded` / `verified` / `rejected` |
+ | 5 | `r2_object_key` | TEXT | YES | | | | Cloudflare R2 object key (replaces in-memory blob store) |
+ | 6 | `r2_bucket` | TEXT | YES | | | | R2 bucket name |
+ | 7 | `digilocker_ref` | TEXT | YES | | | | DigiLocker document reference (if pulled via DigiLocker) |
+ | 8 | `content_type` | TEXT | YES | | | | MIME type |
+ | 9 | `size_bytes` | BIGINT | YES | | | | File size |
+ | 10 | `verified_at` | TIMESTAMPTZ | YES | | | | |
+ | 11 | `verified_by` | CITEXT | YES | | | | College user email who verified |
+ | 12 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ | 13 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ 
+ **Sample rows (5):**
+ 
+ | # | application_id | name | status | r2_object_key | digilocker_ref |
+ |---|---|---|---|---|---|
+ | 1 | *(app1)* | Passport photo | verified | docs/app1/d1-photo.jpg | |
+ | 2 | *(app1)* | Government ID | verified | docs/app1/d2-govid.pdf | |
+ | 3 | *(app1)* | 10th Marksheet | verified | docs/app1/d3-10th.pdf | digilocker:10th/ABCDE |
+ | 4 | *(app1)* | 12th Marksheet | verified | docs/app1/d4-12th.pdf | digilocker:12th/FGHIJ |
+ | 5 | *(app2)* | 12th Marksheet | uploaded | docs/app2/d8-12th.pdf | |
+ 
+ > Rows 1–4 from `seed()` app1 documents (line 251). Row 5 from app2 (line 261 — `d8` status `uploaded`).
+ 
+ ---
+ 
+ ### 7.3 `admissions.application_timeline`
+ 
+ **Purpose:** Append-only audit of application status changes. 1:N per application. Each college/student transition appends a row.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | |
+ | 2 | `application_id` | UUID | NO | | **FK** → `admissions.applications(id)` ON DELETE CASCADE, **IDX** | | |
+ | 3 | `status` | `application_status` | NO | | | | The status transitioned TO |
+ | 4 | `note` | TEXT | YES | | | | Human-readable note |
+ | 5 | `actor_email` | CITEXT | YES | | | | Who made the change |
+ | 6 | `actor_role` | `user_role` | YES | | | | Role of the actor |
+ | 7 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | Replaces `date` field |
+ 
+ **Constraints:**
+ - `ck_timeline_no_update`: Trigger `BEFORE UPDATE` → RAISE EXCEPTION (append-only)
+ 
+ **Sample rows (5):**
+ 
+ | # | application_id | status | note | actor_email | actor_role | created_at |
+ |---|---|---|---|---|---|---|
+ | 1 | *(app1)* | submitted | Application submitted | student@demo… | student | 2026-07-01 |
+ | 2 | *(app1)* | under_review | Under admissions review | admin@demo.college.com | college | 2026-07-03 |
+ | 3 | *(app1)* | document_verification | Documents verified | admin@demo.college.com | college | 2026-07-05 |
+ | 4 | *(app1)* | shortlisted | Shortlisted for CSE | admin@demo.college.com | college | 2026-07-10 |
+ | 5 | *(app1)* | offer | Offer issued — awaiting admission fee | admin@demo.college.com | college | 2026-07-15 |
+ 
+ > Rows 1–5 from `seed()` app1 `timeline` array (lines 253–258).
+ 
+ ---
+ 
+ ### 7.4 `admissions.payments`
+ 
+ **Purpose:** Payment records. 1:N per application (application_fee + admission_fee). Demo uses sandbox; production uses a payment gateway.
+ 
+ | # | Column | Type | Null | Default | Key | Constraints | Description |
+ |---|---|---|---|---|---|---|---|
+ | 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | |
+ | 2 | `application_id` | UUID | NO | | **FK** → `admissions.applications(id)` ON DELETE CASCADE, **IDX** | | |
+ | 3 | `type` | `payment_type` | NO | | | | `application_fee` / `admission_fee` |
+ | 4 | `amount` | NUMERIC(12,2) | NO | | | **CK** `> 0` | |
+ | 5 | `method` | `payment_method` | NO | | | | UPI / Card / NetBanking |
+ | 6 | `status` | `payment_status` | NO | `'pending'` | | | |
+ | 7 | `txn_id` | TEXT | NO | | | **UQ** | `TXN-DEMO-NNNNNN` or gateway txn ref |
+ | 8 | `consent_terms_version` | TEXT | YES | | | | Terms version at payment time (admission fee) |
+
+(Output capped at 50 KB. Showing lines 1-969. Use offset=970 to continue.)

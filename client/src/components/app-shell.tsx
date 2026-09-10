@@ -1,0 +1,152 @@
+// app-shell.tsx — the shared layout shell. Renders once in root layout.tsx.
+// Route/role-aware:
+//   /login            → bare (no TopBar/app chrome) per the login-page migration.
+//   student area      → RoleShell (blue sidebar, route mode) when the logged-in
+//                       user is a student (user-directed deviation).
+//   console routes    → the matching role's RoleShell (orange college, purple
+//                       admin + support, tab mode) when the logged-in user's
+//                       role matches the route prefix. Logged-out / wrong-role
+//                       console visitors keep the TopBar strap so RoleGate's
+//                       login-capture + denial flow still works inside the page.
+//   public routes     → glass TopBar + SiteFooter (/, /about, /terms,
+//                       /refund-policy, /partner).
+'use client';
+import { Suspense, useState } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
+import { useAuth } from '@/lib/auth-context';
+import { TopBar } from '@/components/top-bar';
+import { RoleShell } from '@/components/role-shell';
+import { SiteFooter } from '@/components/site-footer';
+import { MobileNav } from '@/components/mobile-nav';
+import { UIContext } from '@/lib/ui-context';
+import { I } from '@/components/ui/icons';
+import { STUDENT_SHELL, ROLE_SHELLS } from '@/components/nav-config';
+
+// Student-domain routes that render inside the student shell (when the user is
+// a student). College/Admin/Support have their own shells (separate areas).
+const STUDENT_ROUTES = [
+  '/dashboard',
+  '/search',
+  '/compare',
+  '/applications',
+  '/apply',
+  '/profile',
+  '/colleges/',
+  '/saved-colleges',
+  '/cutoff-predictor',
+  '/guidelines',
+];
+
+const PUBLIC_ROUTES = ['/', '/about', '/terms', '/refund-policy', '/partner'];
+
+// Console route prefixes → the role whose shell owns the area.
+const CONSOLE_ROUTES: { prefix: string; role: 'college' | 'admin' | 'support' }[] = [
+  { prefix: '/college', role: 'college' },
+  { prefix: '/admin', role: 'admin' },
+  { prefix: '/support', role: 'support' },
+];
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const { user, logout } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const handleLogout = async () => {
+    await logout();
+    router.push('/');
+  };
+
+  // The login page renders bare — no TopBar, nav, modals, or footer.
+  if (pathname === '/login') {
+    return <>{children}</>;
+  }
+
+  const isStudent = user?.role === 'student';
+  const isStudentRoute = STUDENT_ROUTES.some((p) => pathname === p || pathname.startsWith(p));
+
+  // Student area → RoleShell (blue sidebar, route mode), no TopBar.
+  if (isStudent && isStudentRoute) {
+    return (
+      <UIContext.Provider
+        value={{
+          openLogin: () => router.push('/login'),
+          openRegister: () => router.push('/login'),
+        }}
+      >
+        <RoleShell {...STUDENT_SHELL} navMode="route" user={user} onLogout={handleLogout}>
+          {children}
+        </RoleShell>
+      </UIContext.Provider>
+    );
+  }
+
+  // Console routes: when the logged-in user's role matches the route prefix,
+  // render that role's shell (tab mode). Wrong-role / logged-out console
+  // visitors fall through to the TopBar strap so RoleGate handles the page.
+  const consoleMatch = CONSOLE_ROUTES.find(
+    (r) => pathname === r.prefix || pathname.startsWith(r.prefix + '/')
+  );
+  if (consoleMatch && user && user.role === consoleMatch.role) {
+    const cfg = ROLE_SHELLS[consoleMatch.role];
+    return (
+      <UIContext.Provider
+        value={{
+          openLogin: () => router.push('/login'),
+          openRegister: () => router.push('/login'),
+        }}
+      >
+        <Suspense fallback={null}>
+          <RoleShell {...cfg} navMode="tab" user={user} onLogout={handleLogout}>
+            {children}
+          </RoleShell>
+        </Suspense>
+      </UIContext.Provider>
+    );
+  }
+
+  // Everything else (public + logged-out/wrong-role consoles) keeps TopBar.
+  const isRoleConsole = !!consoleMatch;
+  const isPublic = PUBLIC_ROUTES.includes(pathname);
+
+  const mobileLinks =
+    user?.role === 'student'
+      ? [
+          { label: 'Home', path: '/dashboard', icon: <I.Home size={18} />, onClick: () => router.push('/dashboard') },
+          { label: 'Search', path: '/search', icon: <I.Search size={18} />, onClick: () => router.push('/search') },
+          { label: 'Applications', path: '/applications', icon: <I.File size={18} />, onClick: () => router.push('/applications') },
+          { label: 'Compare', path: '/compare', icon: <I.Columns size={18} />, onClick: () => router.push('/compare') },
+          { label: 'Profile', path: '/profile?tab=personal', icon: <I.Users size={18} />, onClick: () => router.push('/profile?tab=personal') },
+        ]
+      : [
+          { label: 'Home', path: '/', icon: <I.Home size={18} />, onClick: () => router.push('/') },
+          { label: 'About', path: '/about', icon: <I.Info size={18} />, onClick: () => router.push('/about') },
+          { label: 'Terms', path: '/terms', icon: <I.File size={18} />, onClick: () => router.push('/terms') },
+          { label: 'Partner With Us', path: '/partner', icon: <I.Briefcase size={18} />, onClick: () => router.push('/partner') },
+        ];
+
+  return (
+    <UIContext.Provider
+      value={{
+        openLogin: () => router.push('/login'),
+        openRegister: () => router.push('/login'),
+      }}
+    >
+      <TopBar
+        session={user}
+        variant={isRoleConsole ? 'strap' : 'glass'}
+        onLogin={() => router.push('/login')}
+        onLogout={handleLogout}
+        onOpenMobileNav={() => setMobileNavOpen(true)}
+      />
+      <main>{children}</main>
+      {isPublic && <SiteFooter />}
+      <MobileNav
+        open={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
+        brand="AARVETHU"
+        links={mobileLinks}
+      />
+    </UIContext.Provider>
+  );
+}

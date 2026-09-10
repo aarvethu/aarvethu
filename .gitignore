@@ -1,0 +1,16 @@
+ # =============================================================================
+ # AARVETHU root .gitignore
+ # =============================================================================
+ 
+ # ---- Node / Next.js (client/) ----
+ client/node_modules/
+ client/.next/
+ client/out/
+ client/build/
+ client/.env.local
+ client/.env.*.local
+ npm-debug.log*
+ yarn-debug.log*
+ yarn-error.log*
+
+(Showing lines 1-14 of 62. Use offset=15 to continue.)

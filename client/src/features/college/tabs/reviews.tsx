@@ -1,0 +1,35 @@
+// features/college/tabs/reviews.tsx — the college portal Reviews tab (reply to
+// student reviews).
+'use client';
+import { useState } from 'react';
+import { Card, Btn, Pill, TInput } from '@/components/ui';
+import { useReviewReply } from '@/features/college/hooks';
+import { T, C } from '@/lib/tokens';
+import type { CollegeDetail } from '@/hooks/use-college-detail';
+
+export function ReviewsTab({ c, notify }: { c: CollegeDetail; notify: (m: string) => void }) {
+  const reply = useReviewReply();
+  const [texts, setTexts] = useState<Record<string, string>>({});
+  if (c.reviews.length === 0) return <p className="text-sm" style={{ color: '#94A3B8' }}>No reviews yet.</p>;
+  return (
+    <div className="space-y-3">
+      {c.reviews.map((r) => (
+        <Card key={r.id} className="p-4">
+          <Pill color={r.status === 'approved' ? T.jade : r.status === 'hidden' ? '#94A3B8' : '#E11D48'}>{r.status}</Pill>
+          <p className="text-sm mt-2">{r.text}</p>
+          {r.college_response && (
+            <p className="text-xs mt-2 pt-2 border-t" style={{ borderColor: C.border, color: '#475569' }}>
+              <span className="font-semibold">College response: </span>{r.college_response}
+            </p>
+          )}
+          {!r.college_response && (
+            <div className="flex gap-2 mt-2">
+              <TInput value={texts[r.id] || ''} onChange={(e) => setTexts({ ...texts, [r.id]: e.target.value })} placeholder="Respond to this review…" className="!text-xs" />
+              <Btn className="!text-xs !py-1.5" onClick={() => { const t = (texts[r.id] || '').trim(); if (t) reply.mutate({ id: r.id, response: t }, { onSuccess: () => { notify('Reply posted.'); setTexts({ ...texts, [r.id]: '' }); } }); }}>Reply</Btn>
+            </div>
+          )}
+        </Card>
+      ))}
+    </div>
+  );
+}

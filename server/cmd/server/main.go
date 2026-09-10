@@ -1,0 +1,86 @@
+ // Package main is the AARVETHU API server entry point.
+ // server-architecture.md §3.2: config → pool → router → listen.
+ package main
+ 
+ import (
+ 	"context"
+ 	"log/slog"
+ 	"net/http"
+ 	"os"
+ 	"os/signal"
+ 	"syscall"
+ 	"time"
+ 
+ 	"github.com/aarvethu/server/internal/platform/config"
+ 	"github.com/aarvethu/server/internal/platform/db"
+ 	"github.com/aarvethu/server/internal/router"
+ )
+ 
+ func main() {
+ 	slog.Info("starting aarvethu server")
+ 
+ 	// Load server/.env before config — env vars already set take precedence.
+ 	if err := config.LoadEnvFile(".env"); err != nil {
+ 		slog.Error("env file load failed", "error", err)
+ 		os.Exit(1)
+ 	}
+ 
+ 	cfg, err := config.Load()
+ 	if err != nil {
+ 		slog.Error("config load failed", "error", err)
+ 		os.Exit(1)
+ 	}
+ 	slog.Info("config loaded", "env", cfg.Env, "port", cfg.Port)
+ 
+ 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+ 	defer cancel()
+ 
+ 	pool, err := db.NewPostgres(ctx, cfg.DB)
+ 	if err != nil {
+ 		slog.Error("postgres init failed", "error", err)
+ 		os.Exit(1)
+ 	}
+ 	defer pool.Close()
+ 	slog.Info("postgres connected")
+ 
+ 	vclient, err := db.NewValkey(ctx, cfg.Valkey)
+ 	if err != nil {
+ 		slog.Error("valkey init failed", "error", err)
+ 		os.Exit(1)
+ 	}
+ 	defer vclient.Close()
+ 	slog.Info("valkey connected")
+ 
+ 	handler := router.New(cfg, pool, vclient)
+ 
+ 	srv := &http.Server{
+ 		Addr:         ":" + cfg.Port,
+ 		Handler:      handler,
+ 		ReadTimeout:  15 * time.Second,
+ 		WriteTimeout: 60 * time.Second, // long for long-polling
+ 		IdleTimeout:  120 * time.Second,
+ 	}
+ 
+ 	// Graceful shutdown
+ 	go func() {
+ 		slog.Info("listening", "port", cfg.Port)
+ 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+ 			slog.Error("server error", "error", err)
+ 			os.Exit(1)
+ 		}
+ 	}()
+ 
+ 	quit := make(chan os.Signal, 1)
+ 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+ 	<-quit
+ 	slog.Info("shutdown signal received")
+ 
+ 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
+ 	defer shutdownCancel()
+ 	if err := srv.Shutdown(shutdownCtx); err != nil {
+ 		slog.Error("forced shutdown", "error", err)
+ 	}
+ 	slog.Info("server stopped")
+ }
+
+(End of file - total 84 lines)

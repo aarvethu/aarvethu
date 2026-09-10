@@ -1,0 +1,30 @@
+ /* globals.css — AARVETHU design system (user-directed amendment over Phase 0 §0.10) */
+ @tailwind base;
+ @tailwind components;
+ @tailwind utilities;
+ 
+ body {
+   margin: 0;
+   font-family: system-ui, sans-serif;
+   background: #F9FAFB;
+   color: #0F172A;
+ }
+ 
+ /* Blue shell (user-directed HiCore-match amendment) — ONE painter, ONE gradient.
+    Sidebar is intentionally transparent so this shows through it: zero seam.
+    Stops = HiCore violet balance (#F5F3FF→#EDE9FE = hsl 251° 100% 97.6%→95.7%)
+    hue-swapped to aarvethu trust-blue #0052CC (hue 216°). */
+ .aur-shell-backdrop {
+   background: linear-gradient(180deg, #F3F8FF 0%, #2E40FF 100%);
+ }
+ 
+ ::-webkit-scrollbar {
+   height: 6px;
+   width: 6px;
+ }
+ ::-webkit-scrollbar-thumb {
+   background: #CBD5E1;
+   border-radius: 4px;
+ }
+
+(End of file - total 28 lines)

@@ -1,0 +1,86 @@
+ package middleware
+ 
+ import (
+ 	"context"
+ 	"net/http"
+ 	"strings"
+ 
+ 	"github.com/aarvethu/server/internal/platform/config"
+ 
+ 	"github.com/golang-jwt/jwt/v5"
+ )
+ 
+ // Auth validates the JWT from the aarvethu_at httpOnly cookie.
+ // Falls back to the Authorization: Bearer header for non-browser clients.
+ // Sets user_id, email, role, college_id in context for downstream handlers.
+ // server-architecture.md §4.1.
+ func Auth(cfg config.JWTConfig) func(http.Handler) http.Handler {
+ 	return func(next http.Handler) http.Handler {
+ 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+ 			token := extractToken(r)
+ 			if token == "" {
+ 				next.ServeHTTP(w, r) // public route — no token, pass through
+ 				return
+ 			}
+ 
+ 			claims, err := parseJWT(token, cfg.Secret)
+ 			if err != nil {
+ 				clearAuthCookie(w, cfg)
+ 				http.Error(w, `{"error":"invalid token"}`, http.StatusUnauthorized)
+ 				return
+ 			}
+ 
+ 			ctx := r.Context()
+ 			ctx = context.WithValue(ctx, CtxKey.UserID, claims.UserID)
+ 			ctx = context.WithValue(ctx, CtxKey.UserEmail, claims.Email)
+ 			ctx = context.WithValue(ctx, CtxKey.Role, claims.Role)
+ 			ctx = context.WithValue(ctx, CtxKey.CollegeID, claims.CollegeID)
+ 			next.ServeHTTP(w, r.WithContext(ctx))
+ 		})
+ 	}
+ }
+ 
+ func extractToken(r *http.Request) string {
+ 	// 1. Cookie (browser client)
+ 	if cookie, err := r.Cookie("aarvethu_at"); err == nil && cookie.Value != "" {
+ 		return cookie.Value
+ 	}
+ 	// 2. Authorization header (non-browser client)
+ 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
+ 		return strings.TrimPrefix(h, "Bearer ")
+ 	}
+ 	return ""
+ }
+ 
+ type jwtClaims struct {
+ 	UserID    string `json:"user_id"`
+ 	Email     string `json:"email"`
+ 	Role      string `json:"role"`
+ 	CollegeID string `json:"college_id"`
+ 	jwt.RegisteredClaims
+ }
+ 
+ func parseJWT(tokenStr, secret string) (*jwtClaims, error) {
+ 	claims := &jwtClaims{}
+ 	_, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (interface{}, error) {
+ 		return []byte(secret), nil
+ 	})
+ 	if err != nil {
+ 		return nil, err
+ 	}
+ 	return claims, nil
+ }
+ 
+ func clearAuthCookie(w http.ResponseWriter, cfg config.JWTConfig) {
+ 	http.SetCookie(w, &http.Cookie{
+ 		Name:     "aarvethu_at",
+ 		Value:    "",
+ 		Path:     "/",
+ 		MaxAge:   -1,
+ 		HttpOnly: true,
+ 		Secure:   false, // matches the cookie's Secure flag
+ 		SameSite: http.SameSiteLaxMode,
+ 	})
+ }
+
+(End of file - total 84 lines)

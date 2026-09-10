@@ -1,0 +1,19 @@
+# Binaries and build output
+bin/
+*.exe
+*.test
+*.out
+
+# Environment
+.env
+.env.local
+
+# Vendor
+vendor/
+
+# OS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/

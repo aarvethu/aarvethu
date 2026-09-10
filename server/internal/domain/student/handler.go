@@ -1,0 +1,224 @@
+ // Package student — HTTP handler.
+ // Routes:
+ //
+ //	GET    /student/profile
+ //	PATCH  /student/profile/personal
+ //	PATCH  /student/profile/academic
+ //	PATCH  /student/profile/preferences
+ //	POST   /student/saved-colleges
+ //	DELETE /student/saved-colleges/{id}
+ //	POST   /student/compare-list
+ //	DELETE /student/compare-list/{id}
+ //
+ // All routes require an authenticated student (RLS middleware scopes every
+ // row to the current user). server-architecture.md §5.11.
+ package student
+ 
+ import (
+ 	"net/http"
+ 
+ 	"github.com/go-chi/chi/v5"
+ 
+ 	phttp "github.com/aarvethu/server/internal/platform/http"
+ 	pmw "github.com/aarvethu/server/internal/platform/middleware"
+ )
+ 
+ // Handler holds the student HTTP handler dependencies.
+ type Handler struct {
+ 	svc *Service
+ }
+ 
+ func NewHandler(svc *Service) *Handler {
+ 	return &Handler{svc: svc}
+ }
+ 
+ // Routes registers the student routes on the chi router (mounted under /api).
+ func (h *Handler) Routes(r chi.Router) {
+ 	r.Route("/student", func(r chi.Router) {
+ 		r.Get("/profile", h.GetProfile)
+ 		r.Patch("/profile/personal", h.UpdatePersonal)
+ 		r.Patch("/profile/academic", h.UpdateAcademic)
+ 		r.Patch("/profile/preferences", h.UpdatePreferences)
+ 		r.Post("/saved-colleges", h.SaveCollege)
+ 		r.Delete("/saved-colleges/{id}", h.UnsaveCollege)
+ 		r.Post("/compare-list", h.AddCompare)
+ 		r.Delete("/compare-list/{id}", h.RemoveCompare)
+ 	})
+ }
+ 
+ func (h *Handler) requireStudent(w http.ResponseWriter, r *http.Request) (string, bool) {
+ 	tx := pmw.GetTx(r.Context())
+ 	if tx == nil {
+ 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+ 		return "", false
+ 	}
+ 	userID := pmw.GetUserID(r.Context())
+ 	if userID == "" {
+ 		phttp.Error(w, http.StatusUnauthorized, "unauthorized")
+ 		return "", false
+ 	}
+ 	if pmw.GetRole(r.Context()) != "student" {
+ 		phttp.Error(w, http.StatusForbidden, "student role required")
+ 		return "", false
+ 	}
+ 	return userID, true
+ }
+ 
+ // GetProfile handles GET /student/profile.
+ func (h *Handler) GetProfile(w http.ResponseWriter, r *http.Request) {
+ 	userID, ok := h.requireStudent(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 
+ 	prof, saved, compare, err := h.svc.GetProfile(r.Context(), tx, userID)
+ 	if err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 
+ 	phttp.JSON(w, http.StatusOK, map[string]interface{}{
+ 		"profile":         prof,
+ 		"saved_colleges":  saved,
+ 		"compare_list":    compare,
+ 	})
+ }
+ 
+ // UpdatePersonal handles PATCH /student/profile/personal.
+ func (h *Handler) UpdatePersonal(w http.ResponseWriter, r *http.Request) {
+ 	userID, ok := h.requireStudent(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 
+ 	var body PersonalInfo
+ 	if err := phttp.Decode(r, &body); err != nil {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+ 		return
+ 	}
+ 	if err := h.svc.UpdatePersonal(r.Context(), tx, userID, body); err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.JSON(w, http.StatusOK, map[string]interface{}{"status": "ok"})
+ }
+ 
+ // UpdateAcademic handles PATCH /student/profile/academic.
+ func (h *Handler) UpdateAcademic(w http.ResponseWriter, r *http.Request) {
+ 	userID, ok := h.requireStudent(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 
+ 	var body AcademicInfo
+ 	if err := phttp.Decode(r, &body); err != nil {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+ 		return
+ 	}
+ 	if err := h.svc.UpdateAcademic(r.Context(), tx, userID, body); err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.JSON(w, http.StatusOK, map[string]interface{}{"status": "ok"})
+ }
+ 
+ // UpdatePreferences handles PATCH /student/profile/preferences.
+ func (h *Handler) UpdatePreferences(w http.ResponseWriter, r *http.Request) {
+ 	userID, ok := h.requireStudent(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 
+ 	var body PreferenceInfo
+ 	if err := phttp.Decode(r, &body); err != nil {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+ 		return
+ 	}
+ 	if err := h.svc.UpdatePreferences(r.Context(), tx, userID, body); err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.JSON(w, http.StatusOK, map[string]interface{}{"status": "ok"})
+ }
+ 
+ // SaveCollege handles POST /student/saved-colleges {college_id}.
+ func (h *Handler) SaveCollege(w http.ResponseWriter, r *http.Request) {
+ 	userID, ok := h.requireStudent(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 
+ 	var body struct {
+ 		CollegeID string `json:"college_id"`
+ 	}
+ 	if err := phttp.Decode(r, &body); err != nil {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+ 		return
+ 	}
+ 	if err := h.svc.SaveCollege(r.Context(), tx, userID, body.CollegeID); err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.JSON(w, http.StatusOK, map[string]interface{}{"status": "ok"})
+ }
+ 
+ // UnsaveCollege handles DELETE /student/saved-colleges/{id}.
+ func (h *Handler) UnsaveCollege(w http.ResponseWriter, r *http.Request) {
+ 	userID, ok := h.requireStudent(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 
+ 	collegeID := chi.URLParam(r, "id")
+ 	if err := h.svc.UnsaveCollege(r.Context(), tx, userID, collegeID); err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.NoContent(w)
+ }
+ 
+ // AddCompare handles POST /student/compare-list {college_id}.
+ func (h *Handler) AddCompare(w http.ResponseWriter, r *http.Request) {
+ 	userID, ok := h.requireStudent(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 
+ 	var body struct {
+ 		CollegeID string `json:"college_id"`
+ 	}
+ 	if err := phttp.Decode(r, &body); err != nil {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+ 		return
+ 	}
+ 	if err := h.svc.AddCompare(r.Context(), tx, userID, body.CollegeID); err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.JSON(w, http.StatusOK, map[string]interface{}{"status": "ok"})
+ }
+ 
+ // RemoveCompare handles DELETE /student/compare-list/{id}.
+ func (h *Handler) RemoveCompare(w http.ResponseWriter, r *http.Request) {
+ 	userID, ok := h.requireStudent(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 
+ 	collegeID := chi.URLParam(r, "id")
+ 	if err := h.svc.RemoveCompare(r.Context(), tx, userID, collegeID); err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.NoContent(w)
+ }
+
+(End of file - total 222 lines)

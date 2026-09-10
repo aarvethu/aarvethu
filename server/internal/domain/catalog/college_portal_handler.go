@@ -1,0 +1,337 @@
+ // college_portal_handler.go — HTTP handlers for the college portal (M3).
+ //
+ // Routes (all college-role only, RLS-scoped to the caller's college):
+ //
+ //	GET    /college/portal                    full portal payload (detail +
+ //	                                           completion + ARV + analytics)
+ //	PATCH  /college/profile                   basic-details editor
+ //	PATCH  /college/{section}                 section editors: legal,
+ //	                                           representative, bank, infra,
+ //	                                           admission, placement, hostel, food
+ //	PUT    /college/food-menu/{day}           weekly menu editor
+ //	POST   /college/submit-verification       submit for AARVETHU verification
+ //	POST   /college/courses                   add course
+ //	PATCH  /college/courses/{id}              edit course
+ //	DELETE /college/courses/{id}             archive-or-delete (linked apps → archive)
+ //	POST   /college/courses/{id}/restore      un-archive
+ //	PATCH  /college/courses/{id}/seats        seats editor
+ //	POST   /college/reviews/{id}/reply        reply to a review
+ package catalog
+ 
+ import (
+ 	"net/http"
+ 
+ 	"github.com/go-chi/chi/v5"
+ 
+ 	phttp "github.com/aarvethu/server/internal/platform/http"
+ 	pmw "github.com/aarvethu/server/internal/platform/middleware"
+ )
+ 
+ // PortalHandler holds the college portal HTTP handler dependencies.
+ type PortalHandler struct {
+ 	svc *PortalService
+ }
+ 
+ // NewPortalHandler creates the portal handler.
+ func NewPortalHandler(svc *PortalService) *PortalHandler {
+ 	return &PortalHandler{svc: svc}
+ }
+ 
+ // Routes registers the college portal routes (mounted under /api).
+ func (h *PortalHandler) Routes(r chi.Router) {
+ 	r.Route("/college", func(r chi.Router) {
+ 		r.Get("/portal", h.GetPortal)
+ 		r.Patch("/profile", h.UpdateProfile)
+ 		r.Post("/submit-verification", h.SubmitVerification)
+ 
+ 		for _, section := range []string{"legal", "representative", "bank", "infra", "admission", "placement", "hostel", "food", "startup", "career"} {
+ 			r.Patch("/"+section, h.UpdateSection(section))
+ 		}
+ 		r.Put("/food-menu/{day}", h.UpdateFoodMenu)
+ 
+ 		r.Post("/courses", h.AddCourse)
+ 		r.Patch("/courses/{id}", h.UpdateCourse)
+ 		r.Delete("/courses/{id}", h.RemoveCourse)
+ 		r.Post("/courses/{id}/restore", h.RestoreCourse)
+ 		r.Patch("/courses/{id}/seats", h.UpdateSeats)
+ 		r.Post("/reviews/{id}/reply", h.ReplyReview)
+ 	})
+ }
+ 
+ // requireCollege resolves the RLS transaction + college identity.
+ func (h *PortalHandler) requireCollege(w http.ResponseWriter, r *http.Request) (string, bool) {
+ 	tx := pmw.GetTx(r.Context())
+ 	if tx == nil {
+ 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+ 		return "", false
+ 	}
+ 	email := pmw.GetEmail(r.Context())
+ 	if email == "" {
+ 		phttp.Error(w, http.StatusUnauthorized, "unauthorized")
+ 		return "", false
+ 	}
+ 	collegeID := pmw.GetCollegeID(r.Context())
+ 	if pmw.GetRole(r.Context()) != "college" || collegeID == "" {
+ 		phttp.Error(w, http.StatusForbidden, "college role required")
+ 		return "", false
+ 	}
+ 	return collegeID, true
+ }
+ 
+ // GetPortal handles GET /college/portal.
+ func (h *PortalHandler) GetPortal(w http.ResponseWriter, r *http.Request) {
+ 	collegeID, ok := h.requireCollege(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 	payload, err := h.svc.GetPortal(r.Context(), tx, collegeID)
+ 	if err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.JSON(w, http.StatusOK, payload)
+ }
+ 
+ // GetMotivation handles GET /college/portal/motivation — the honest
+// loss-aversion banner aggregates (Phase F). College role only.
+func (h *PortalHandler) GetMotivation(w http.ResponseWriter, r *http.Request) {
+	collegeID, ok := h.requireCollege(w, r)
+	if !ok {
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+	m, err := h.svc.GetMotivation(r.Context(), tx, collegeID)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, m)
+}
+
+// UpdateProfile handles PATCH /college/profile (basic details).
+ func (h *PortalHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
+ 	collegeID, ok := h.requireCollege(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 	var fields map[string]interface{}
+ 	if err := phttp.Decode(r, &fields); err != nil {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+ 		return
+ 	}
+ 	if err := h.svc.UpdateBasicDetails(r.Context(), tx, collegeID, fields); err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Profile saved."})
+ }
+ 
+ // UpdateSection returns a handler for PATCH /college/{section}.
+ func (h *PortalHandler) UpdateSection(section string) http.HandlerFunc {
+ 	return func(w http.ResponseWriter, r *http.Request) {
+ 		collegeID, ok := h.requireCollege(w, r)
+ 		if !ok {
+ 			return
+ 		}
+ 		tx := pmw.GetTx(r.Context())
+ 		var fields map[string]interface{}
+ 		if err := phttp.Decode(r, &fields); err != nil {
+ 			phttp.Error(w, http.StatusBadRequest, "invalid request body")
+ 			return
+ 		}
+ 		if err := h.svc.UpdateSection(r.Context(), tx, collegeID, section, fields); err != nil {
+ 			phttp.WriteError(w, err)
+ 			return
+ 		}
+ 		phttp.JSON(w, http.StatusOK, map[string]string{"message": "Saved."})
+ 	}
+ }
+ 
+ // UpdateFoodMenu handles PUT /college/food-menu/{day}.
+ func (h *PortalHandler) UpdateFoodMenu(w http.ResponseWriter, r *http.Request) {
+ 	collegeID, ok := h.requireCollege(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 	day := chi.URLParam(r, "day")
+ 	var meals map[string]interface{}
+ 	if err := phttp.Decode(r, &meals); err != nil {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+ 		return
+ 	}
+ 	if err := h.svc.UpdateFoodMenu(r.Context(), tx, collegeID, day, meals); err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Save " + day + " menu."})
+ }
+ 
+ // SubmitVerification handles POST /college/submit-verification (reference
+ // L1249–1252: correction_required → under_verification, else → submitted).
+ func (h *PortalHandler) SubmitVerification(w http.ResponseWriter, r *http.Request) {
+ 	collegeID, ok := h.requireCollege(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 	status, err := h.svc.SubmitForVerification(r.Context(), tx, collegeID)
+ 	if err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.JSON(w, http.StatusOK, map[string]string{
+ 		"status":  status,
+ 		"message": "Submitted for AARVETHU verification.",
+ 	})
+ }
+ 
+ // AddCourse handles POST /college/courses.
+ func (h *PortalHandler) AddCourse(w http.ResponseWriter, r *http.Request) {
+ 	collegeID, ok := h.requireCollege(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 	var req AddCourseRequest
+ 	if err := phttp.Decode(r, &req); err != nil {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+ 		return
+ 	}
+ 	course, err := h.svc.AddCourse(r.Context(), tx, collegeID, req)
+ 	if err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.JSON(w, http.StatusCreated, map[string]interface{}{
+ 		"course":  course,
+ 		"message": "Course added.",
+ 	})
+ }
+ 
+ // UpdateCourse handles PATCH /college/courses/{id}.
+ func (h *PortalHandler) UpdateCourse(w http.ResponseWriter, r *http.Request) {
+ 	collegeID, ok := h.requireCollege(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 	if id := chi.URLParam(r, "id"); !phttp.ValidUUID(id) {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid course id")
+ 		return
+ 	}
+ 	var req UpdateCourseRequest
+ 	if err := phttp.Decode(r, &req); err != nil {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+ 		return
+ 	}
+ 	id := chi.URLParam(r, "id")
+ 	if err := h.svc.UpdateCourse(r.Context(), tx, collegeID, id, req); err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Course updated."})
+ }
+ 
+ // RemoveCourse handles DELETE /college/courses/{id} (archive-or-delete,
+ // reference L1314–1328).
+ func (h *PortalHandler) RemoveCourse(w http.ResponseWriter, r *http.Request) {
+ 	collegeID, ok := h.requireCollege(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 	id := chi.URLParam(r, "id")
+ 	if !phttp.ValidUUID(id) {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid course id")
+ 		return
+ 	}
+ 	outcome, err := h.svc.RemoveCourse(r.Context(), tx, collegeID, id)
+ 	if err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	msg := "Course deleted."
+ 	if outcome == "archived" {
+ 		msg = "Course archived."
+ 	}
+ 	phttp.JSON(w, http.StatusOK, map[string]string{"outcome": outcome, "message": msg})
+ }
+ 
+ // RestoreCourse handles POST /college/courses/{id}/restore.
+ func (h *PortalHandler) RestoreCourse(w http.ResponseWriter, r *http.Request) {
+ 	collegeID, ok := h.requireCollege(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 	id := chi.URLParam(r, "id")
+ 	if !phttp.ValidUUID(id) {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid course id")
+ 		return
+ 	}
+ 	if err := h.svc.RestoreCourse(r.Context(), tx, collegeID, id); err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Course restored."})
+ }
+ 
+ // UpdateSeats handles PATCH /college/courses/{id}/seats
+ // {seats_total?, seats_remaining?, seat_status?}.
+ func (h *PortalHandler) UpdateSeats(w http.ResponseWriter, r *http.Request) {
+ 	collegeID, ok := h.requireCollege(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 	if id := chi.URLParam(r, "id"); !phttp.ValidUUID(id) {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid course id")
+ 		return
+ 	}
+ 	var body struct {
+ 		SeatsTotal     *int    `json:"seats_total"`
+ 		SeatsRemaining *int    `json:"seats_remaining"`
+ 		SeatStatus     *string `json:"seat_status"`
+ 	}
+ 	if err := phttp.Decode(r, &body); err != nil {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+ 		return
+ 	}
+ 	id := chi.URLParam(r, "id")
+ 	if err := h.svc.UpdateSeats(r.Context(), tx, collegeID, id, body.SeatsTotal, body.SeatsRemaining, body.SeatStatus); err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Seats updated."})
+ }
+ 
+ // ReplyReview handles POST /college/reviews/{id}/reply.
+ func (h *PortalHandler) ReplyReview(w http.ResponseWriter, r *http.Request) {
+ 	collegeID, ok := h.requireCollege(w, r)
+ 	if !ok {
+ 		return
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 	var body struct {
+ 		Response string `json:"response"`
+ 	}
+ 	if err := phttp.Decode(r, &body); err != nil {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+ 		return
+ 	}
+ 	id := chi.URLParam(r, "id")
+ 	if !phttp.ValidUUID(id) {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid review id")
+ 		return
+ 	}
+ 	if err := h.svc.ReplyReview(r.Context(), tx, collegeID, id, body.Response); err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Reply posted."})
+ }
+
+(End of file - total 319 lines)

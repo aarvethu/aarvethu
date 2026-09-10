@@ -1,0 +1,322 @@
+         })) : React.createElement("p", { className: "text-sm", style: { color: "#948f7d" } }, "No applications yet — ", React.createElement("button", { className: "underline", onClick: () => nav("search") }, "start exploring colleges"), "."), savedColleges.length > 0 && React.createElement(React.Fragment, null, React.createElement("h2", { className: "text-lg font-bold mt-8 mb-3", style: { color: T.midnight } }, "Saved colleges"), React.createElement("div", { className: "flex gap-4 overflow-x-auto pb-2" }, savedColleges.map((c) => React.createElement(CollegeCard, { key: c.id, c, nav, onSave: toggleSave, saved: true, onCompare: toggleCompare, inCompare: profile.compareList.includes(c.id) })))));
+     }
+     if (view.name === "student-profile") {
+         return React.createElement(StudentProfile, { db, update, session, view, nav, notify });
+     }
+     if (view.name === "student-applications") {
+         return React.createElement("div", { className: "max-w-4xl mx-auto px-5 py-8" }, React.createElement("h1", { className: "text-2xl font-bold mb-5", style: { color: T.midnight } }, "My applications"), myApps.length === 0 && React.createElement("p", { className: "text-sm", style: { color: "#948f7d" } }, "No applications yet."), React.createElement("div", { className: "space-y-4" }, myApps.map((a) => React.createElement(ApplicationCard, { key: a.id, app: a, db, update, session, notify, focused: view.params.focus === a.id }))));
+     }
+     return null;
+ }
+ function profileCompletionPct(profile) {
+     var _a, _b, _c, _d, _e;
+     const checks = [!!((_a = profile.personal) === null || _a === void 0 ? void 0 : _a.dob), !!((_b = profile.personal) === null || _b === void 0 ? void 0 : _b.address), !!((_c = profile.academic) === null || _c === void 0 ? void 0 : _c.tenth), !!((_d = profile.academic) === null || _d === void 0 ? void 0 : _d.twelfth), !!((_e = profile.preferences) === null || _e === void 0 ? void 0 : _e.course)];
+     return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+ }
+ function StudentProfile({ db, update, session, view, nav, notify }) {
+     var _a, _b, _c;
+     const profile = db.studentProfiles[session.email];
+     const [tab, setTab] = useState(view.params.tab || "personal");
+     const [personal, setPersonal] = useState(profile.personal);
+     const [academic, setAcademic] = useState(profile.academic);
+     const [prefs, setPrefs] = useState(profile.preferences);
+     function save(section, data) {
+         update((d) => { d.studentProfiles[session.email][section] = data; return d; });
+         notify("Profile saved.");
+     }
+     const inputCls = "w-full rounded-xl px-3 py-2.5 text-sm outline-none";
+     const style = { background: T.sand };
+     return React.createElement("div", { className: "max-w-3xl mx-auto px-5 py-8" }, view.params.firstTime && React.createElement(Card, { className: "p-4 mb-5", style: { background: `${T.jade}14`, borderColor: T.jade } }, React.createElement("p", { className: "text-sm font-medium", style: { color: T.midnight } }, "Welcome to AARVETHU! Let's complete your profile so colleges and applications go smoothly.")), React.createElement("h1", { className: "text-2xl font-bold mb-1", style: { color: T.midnight } }, "My Profile"), React.createElement("p", { className: "text-sm mb-5", style: { color: "#75705f" } }, session.name, " · ", session.email, " · Student ID: ", React.createElement("span", { className: "font-mono font-semibold", style: { color: T.midnight } }, session.studentId || "—")), React.createElement("div", { className: "flex gap-2 mb-6 border-b overflow-x-auto", style: { borderColor: "#ece5d6" } }, ["personal", "academic", "preferences", "documents", "applications"].map(t => React.createElement("button", { key: t, onClick: () => setTab(t), className: "px-3 py-2 text-sm font-semibold capitalize whitespace-nowrap", style: { color: tab === t ? T.jade : "#948f7d", borderBottom: tab === t ? `2px solid ${T.jade}` : "2px solid transparent" } }, t))), tab === "personal" && React.createElement(Card, { className: "p-5 space-y-3" }, React.createElement(GeoLocateButton, { onResolve: (loc) => setPersonal({ ...personal, ...loc }) }), React.createElement("div", { className: "grid md:grid-cols-2 gap-3" }, React.createElement(Field, { label: "Date of birth" }, React.createElement(TInput, { type: "date", value: personal.dob, onChange: (e) => setPersonal({ ...personal, dob: e.target.value }) })), React.createElement(Field, { label: "Gender (optional)" }, React.createElement(TSelect, { value: personal.gender, onChange: (e) => setPersonal({ ...personal, gender: e.target.value }) }, ["", "Male", "Female", "Other", "Prefer not to say"].map(g => React.createElement("option", { key: g, valu... (line truncated to 2000 chars)
+         options: INDIA_STATES.map(s => ({ value: s, label: s })), value: personal.state,
+         onChange: (v) => setPersonal({ ...personal, state: v, district: "", city: "" }),
+         placeholder: "Search state…"
+     })), React.createElement(Field, { label: "District" }, DISTRICTS_BY_STATE[personal.state]
+         ? React.createElement(SearchSelect, {
+             options: DISTRICTS_BY_STATE[personal.state].map((d) => ({ value: d, label: d })), value: personal.district,
+             onChange: (v) => setPersonal({ ...personal, district: v, city: "" }),
+             placeholder: "Search district…", disabled: !personal.state, emptyText: "No districts available yet."
+         })
+         : React.createElement(TInput, { value: personal.district, disabled: !personal.state, onChange: (e) => setPersonal({ ...personal, district: e.target.value }), placeholder: personal.state ? "Type your district" : "Select a state first" })), React.createElement(Field, { label: "City / Town" }, React.createElement(TInput, { value: personal.city, onChange: (e) => setPersonal({ ...personal, city: e.target.value }) })), React.createElement(Field, { label: "PIN code" }, React.createElement(TInput, { value: personal.pin, onChange: (e) => setPersonal({ ...personal, pin: e.target.value.replace(/\D/g, "").slice(0, 6) }) }))), React.createElement(Btn, { onClick: () => save("personal", personal) }, "Save personal details")), tab === "academic" && React.createElement(Card, { className: "p-5 space-y-3" }, React.createElement("div", { className: "grid md:grid-cols-2 gap-3" }, React.createElement(Field, { label: "10th percentage (%)" }, React.createElement(TInput, { type: "number", min: 0, max: 100, value: academic.tenth, onChange: (e) => setAcademic({ ...academic, tenth: e.target.value }) })), React.createElement(Field, { label: "10th passing year" }, React.createElement(TInput, { value: academic.tenthYear, onChange: (e) => setAcademic({ ...academic, tenthYear: e.target.value.replace(/\D/g, "").slice(0, 4) }) })), React.createElement(Field, { label: "12th percentage (%)" }, React.createElement(TInput, { type: "number", min: 0, max: 100, value: academic.twelfth, onChange: (e) => setAcademic({ ...academic, twelfth: e.target.value }) })), React.createElement(Field, { label: "12th passing year" }, React.createElement(TInput, { value: academic.twelfthYear, onChange: (e) => setAcademic({ ...academic, twelfthYear: e.target.value.replace(/\D/g, "").slice(0, 4) }) })), React.createElement(Field, { label: "Diploma (if any)" }, React.createElement(TInput, { value: academic.diploma, onChange: (e) => setAcademic({ ...academic, diploma: e.target.value }) })), React.createElement(Field, { ... (line truncated to 2000 chars)
+         options: Object.keys(STREAM_DEGREE_COURSE).map(s => ({ value: s, label: s })), value: prefs.stream,
+         onChange: (v) => setPrefs({ ...prefs, stream: v, degree: "", interestCourse: "" }), placeholder: "Search stream…"
+     })), React.createElement(Field, { label: "Preferred degree" }, prefs.stream ? React.createElement(SearchSelect, {
+         options: (((_a = STREAM_DEGREE_COURSE[prefs.stream]) === null || _a === void 0 ? void 0 : _a.degrees) || []).map((d) => ({ value: d, label: d })), value: prefs.degree,
+         onChange: (v) => setPrefs({ ...prefs, degree: v, interestCourse: "" }), placeholder: "Search degree…"
+     }) : React.createElement("p", { className: "text-xs italic py-2.5", style: { color: "#948f7d" } }, "Select a stream first.")), React.createElement(Field, { label: "Preferred course/specialization" }, prefs.stream ? React.createElement(SearchSelect, {
+         options: (((_b = STREAM_DEGREE_COURSE[prefs.stream]) === null || _b === void 0 ? void 0 : _b.courses) || []).map((c) => ({ value: c, label: c })), value: prefs.interestCourse,
+         onChange: (v) => setPrefs({ ...prefs, interestCourse: v }), placeholder: "Search course…"
+     }) : React.createElement("p", { className: "text-xs italic py-2.5", style: { color: "#948f7d" } }, "Select a stream first.")))), React.createElement("div", null, React.createElement("p", { className: "text-xs font-semibold mb-2 pt-2 border-t", style: { color: T.midnight, borderColor: "#ece5d6" } }, "A specific college you're eyeing (optional)"), React.createElement("div", { className: "grid md:grid-cols-2 gap-3" }, React.createElement(Field, { label: "Preferred college" }, React.createElement(SearchSelect, {
+         options: db.colleges.filter((c) => c.partnerStatus === "verified").map((c) => ({ value: c.id, label: `${c.name} — ${c.city}, ${c.state}` })),
+         value: prefs.collegeId, onChange: (v) => setPrefs({ ...prefs, collegeId: v, course: "" }),
+         placeholder: "Search college…", emptyText: "No colleges available yet."
+     })), React.createElement(Field, { label: "Preferred course at that college" }, prefs.collegeId
+         ? React.createElement(SearchSelect, {
+             options: (((_c = db.colleges.find((c) => c.id === prefs.collegeId)) === null || _c === void 0 ? void 0 : _c.courses) || []).map((co) => ({ value: co.name, label: co.name })),
+             value: prefs.course, onChange: (v) => setPrefs({ ...prefs, course: v }),
+             placeholder: "Search course…", emptyText: "No courses available for this college yet."
+         })
+         : React.createElement("p", { className: "text-xs italic py-2.5", style: { color: "#948f7d" } }, "Select a college to see available courses.")))), React.createElement("div", { className: "grid md:grid-cols-2 gap-3 pt-2 border-t", style: { borderColor: "#ece5d6" } }, React.createElement(Field, { label: "Budget (per year)" }, React.createElement(TInput, { value: prefs.budget, onChange: (e) => setPrefs({ ...prefs, budget: e.target.value }) })), React.createElement(Field, { label: "Hostel preference" }, React.createElement(TSelect, { value: prefs.hostel, onChange: (e) => setPrefs({ ...prefs, hostel: e.target.value }) }, ["", "Required", "Not required", "No preference"].map(o => React.createElement("option", { key: o, value: o }, o || "Select")))), React.createElement(Field, { label: "Placement priority" }, React.createElement(TSelect, { value: prefs.placement, onChange: (e) => setPrefs({ ...prefs, placement: e.target.value }) }, ["", "Very important", "Somewhat important", "Not a priority"].map(o => React.createElement("option", { key: o, value: o }, o || "Select")))), React.createElement(Field, { label: "Study mode" }, React.createElement(TSelect, { value: prefs.studyMode, onChange: (e) => setPrefs({ ...prefs, studyMode: e.target.value }) }, ["Full-time", "Part-time", "Distance"].map(o => React.createElement("option", { key: o, value: o }, o)))), React.createElement(Field, { label: "Career interests" }, React.createElement(TInput, { value: prefs.careerInterests, onChange: (e) => setPrefs({ ...prefs, careerInterests: e.target.value }) }))), React.createElement(Btn, { onClick: () => save("preferences", prefs) }, "Save preferences")), tab === "documents" && React.createElement(StudentDocsTab, { db, session }), tab === "applications" && React.createElement("div", { className: "space-y-2" }, db.applications.filter((a) => a.studentEmail === session.email).map((a) => {
+         const c = db.colleges.find((x) => x.id === a.collegeId);
+         if (!c)
+             return React.createElement(Card, { key: a.id, className: "p-4" }, React.createElement("p", { className: "text-xs", style: { color: "#948f7d" } }, "Application ", a.appNumber || a.id, " references a missing college record."));
+         return React.createElement(Card, { key: a.id, className: "p-4 flex items-center justify-between cursor-pointer", onClick: () => nav("student-applications", { focus: a.id }) }, React.createElement("p", { className: "font-semibold text-sm" }, c.name), React.createElement(Pill, { color: STATUS_COLOR[a.status] }, STATUS_LABEL[a.status]));
+     })));
+ }
+ function StudentDocsTab({ db, session }) {
+     const myApps = db.applications.filter((a) => a.studentEmail === session.email);
+     const allDocs = myApps.flatMap((a) => a.documents.map((d) => ({ ...d, college: db.colleges.find((c) => c.id === a.collegeId).name })));
+     return React.createElement("div", { className: "space-y-2" }, allDocs.length === 0 && React.createElement("p", { className: "text-sm", style: { color: "#948f7d" } }, "No documents uploaded yet — upload during an application."), allDocs.map((d, i) => React.createElement(Card, { key: d.id + i, className: "p-4 flex items-center justify-between" }, React.createElement("div", { className: "flex items-center gap-3" }, React.createElement(I.File, { size: 18, color: T.jade }), React.createElement("div", null, React.createElement("p", { className: "text-sm font-medium" }, d.name), React.createElement("p", { className: "text-xs", style: { color: "#948f7d" } }, d.college))), React.createElement("div", { className: "flex items-center gap-3" }, React.createElement("button", { onClick: () => viewDoc(d.id, d.name), className: "text-xs underline font-medium", style: { color: T.jade } }, "View"), React.createElement(Pill, { color: d.status === "verified" ? T.jade : d.status === "rejected" ? "#c0553f" : T.copper }, d.status)))));
+ }
+ function ApplicationCard({ app, db, update, session, notify, focused }) {
+     var _a, _b, _c;
+     const [payOpen, setPayOpen] = useState(false);
+     const [offerModalOpen, setOfferModalOpen] = useState(false);
+     const [docOpen, setDocOpen] = useState(false);
+     const [chatOpen, setChatOpen] = useState(false);
+     const c = db.colleges.find((x) => x.id === app.collegeId);
+     const course = c && c.courses.find((x) => x.id === app.courseId);
+     if (!c || !course) {
+         return React.createElement(Card, { className: "p-4" }, React.createElement("p", { className: "text-sm", style: { color: "#948f7d" } }, "This application (", app.appNumber || app.id, ") references a college or course that's no longer available."));
+     }
+     const hasConfirmedElsewhere = db.applications.some((x) => x.studentEmail === session.email && x.status === "confirmed" && x.id !== app.id);
+     function completePayment(type, amount, method, outcome, consent) {
+         if (outcome === "failure") {
+             notify("Payment failed (Demo). You can retry.");
+             return;
+         }
+         if (type === "admission_fee" && db.applications.some((x) => x.studentEmail === session.email && x.status === "confirmed")) {
+             notify("You already have a confirmed admission elsewhere — only one active admission is allowed at a time.");
+             setPayOpen(false);
+             return;
+         }
+         update((d) => {
+             const a = d.applications.find((x) => x.id === app.id);
+             const txn = "TXN-DEMO-" + Math.floor(100000 + Math.random() * 900000);
+             a.payments.push({ id: "pay" + Date.now(), type, amount, method, status: "paid", txnId: txn, date: todayStr(), consent });
+             if (type === "admission_fee") {
+                 a.status = "confirmed";
+                 a.admissionNumber = genCode("ADM");
+                 a.timeline.push({ status: "confirmed", date: todayStr(), note: "Admission fee paid — admission confirmed" });
+                 const col = d.colleges.find((x) => x.id === app.collegeId);
+                 const co = col.courses.find((x) => x.id === app.courseId);
+                 co.seatsRemaining = Math.max(0, co.seatsRemaining - 1);
+                 d.applications.forEach((other) => {
+                     if (other.studentEmail === session.email && other.id !== app.id && other.status === "offer") {
+                         other.status = "offer_unavailable";
+                         other.timeline.push({ status: "offer_unavailable", date: todayStr(), note: "Admission Not Available — Another Admission Secured" });
+                         const appFeePay = other.payments.find((p) => p.type === "application_fee");
+                         if (appFeePay && !other.refundRequests) {
+                             other.refundRequests = [{ id: "rr" + Date.now() + Math.random().toString(36).slice(2, 5), type: "application_fee", pct: 70, amount: Math.round(appFeePay.amount * 0.7), reason: "Another admission secured — application no longer proceeding", status: "requested", date: todayStr() }];
+                         }
+                     }
+                 });
+             }
+             return d;
+         });
+         setPayOpen(false);
+         notify("Payment successful (Demo/Sandbox). Receipt ready to download.");
+     }
+     function receiptLines(p) {
+         return ["Demo / Sandbox — not a real financial document", "", `Transaction ID: ${p.txnId}`, `Date: ${p.date}`, `Student: ${session.name}`, `College: ${c.name}`, `Course: ${course.name}`, `Payment type: ${p.type}`, `Method: ${p.method || "—"}`, `Amount paid: ${fmtMoney(p.amount)}`, `Status: ${p.status.toUpperCase()}`, "", "Payment Sandbox — No Real Money."];
+     }
+     function downloadReceipt(p) { downloadPDF(`AARVETHU_Receipt_${p.txnId}.pdf`, "AARVETHU — Payment Receipt", receiptLines(p)); }
+     function viewReceipt(p) { viewPDF("AARVETHU — Payment Receipt", receiptLines(p)); }
+     function admissionLetterLines() {
+         return ["Demo / Sandbox — not an official admission document", "", `Student: ${session.name} (${session.studentId || "—"})`, `College: ${c.name} (${c.collegeCode || "—"})`, `Course: ${course.name}`, `Application: ${app.appNumber || app.id}`, `Admission Number: ${app.admissionNumber || "—"}`, `Admission confirmed: ${todayStr()}`, "", "This letter confirms your seat is reserved pending any final college formalities.", "", "AARVETHU Sandbox Admission Letter."];
+     }
+     function verifyDoc(docId) {
+         notify("Running sandbox document verification…");
+         setTimeout(() => { update((d) => { const a = d.applications.find((x) => x.id === app.id); const doc = a.documents.find((x) => x.id === docId); doc.status = "verified"; return d; }); notify("Document verified (Demo/Sandbox)."); }, 1000);
+     }
+     function sendChat(text) {
+         update((d) => {
+             let chat = d.chats.find((ch) => ch.collegeId === app.collegeId && ch.studentEmail === session.email);
+             if (!chat) {
+                 chat = { id: "chat" + Date.now(), collegeId: app.collegeId, studentEmail: session.email, messages: [] };
+                 d.chats.push(chat);
+             }
+             chat.messages.push({ from: "student", text, date: todayStr() });
+             return d;
+         });
+     }
+     const chat = db.chats.find((ch) => ch.collegeId === app.collegeId && ch.studentEmail === session.email);
+     return React.createElement(Card, { className: "p-5 " + (focused ? "ring-2" : ""), style: focused ? { borderColor: T.jade } : {} }, React.createElement("div", { className: "flex items-center justify-between flex-wrap gap-2" }, React.createElement("div", null, React.createElement("p", { className: "font-bold text-sm" }, c.name), React.createElement("p", { className: "text-xs", style: { color: "#75705f" } }, course.name, " · ", app.appNumber || app.id, app.admissionNumber && ` · Admission No: ${app.admissionNumber}`)), React.createElement(Pill, { color: STATUS_COLOR[app.status] }, STATUS_LABEL[app.status])), React.createElement("div", { className: "mt-4 flex gap-1 overflow-x-auto pb-1" }, STATUS_FLOW.map((s, i) => { const idx = STATUS_FLOW.indexOf(app.status); const done = i <= idx && !["rejected", "withdrawn", "offer_unavailable"].includes(app.status); return React.createElement("div", { key: s, className: "h-1.5 rounded-full flex-1 min-w-[24px]", style: { background: done ? T.jade : "#ece5d6" } }); })), app.status === "offer" && React.createElement("p", { className: "text-[11px] mt-2 flex items-start gap-1", style: { color: "#948f7d" } }, React.createElement(I.Info, { size: 11, className: "shrink-0 mt-0.5" }), "Application Fee can be paid to multiple colleges. Admission Fee can only be paid to one college at a time — paying it here will make admission unavailable at any other college where you hold an offer."), React.createElement("div", { className: "mt-4 flex flex-wrap gap-2" }, React.createElement(Btn, { variant: "ghost", className: "!text-xs !py-1.5", onClick: () => setDocOpen(!docOpen) }, "Documents (", app.documents.length, ")"), React.createElement(Btn, { variant: "ghost", className: "!text-xs !py-1.5", onClick: () => setChatOpen(!chatOpen) }, "Contact college"), app.status === "offer" && React.createElement(Btn, { className: "!text-xs !py-1.5", disabled: hasConfirmedElsewhere, onClick: () => app.offerAcceptedAt ? setPayOpen({ type: "admission_fee", amount... (line truncated to 2000 chars)
+             if (!confirm("Withdraw this application and request a refund of the application fee (50% per AARVETHU policy)? This cannot be undone."))
+                 return;
+             update((d) => {
+                 const a = d.applications.find((x) => x.id === app.id);
+                 a.status = "withdrawn";
+                 a.timeline.push({ status: "withdrawn", date: todayStr(), note: "Withdrawn by student" });
+                 const appFeePay = a.payments.find((p) => p.type === "application_fee");
+                 if (appFeePay) {
+                     a.refundRequests = a.refundRequests || [];
+                     a.refundRequests.push({ id: "rr" + Date.now(), type: "application_fee", pct: 50, amount: Math.round(appFeePay.amount * 0.5), reason: "Voluntary cancellation by student", status: "requested", date: todayStr() });
+                 }
+                 return d;
+             });
+         } }, "Withdraw & request refund"), app.status === "confirmed" && slaCancelWindow(app, c) && React.createElement(Btn, { variant: "outline", tone: "copper", className: "!text-xs !py-1.5", onClick: () => {
+             if (!confirm(`Request admission cancellation? You are within ${c.admission.admissionCancellationDays}-day cancellation window for ${c.name}.`))
+                 return;
+             update((d) => {
+                 const a = d.applications.find((x) => x.id === app.id);
+                 a.refundRequests = a.refundRequests || [];
+                 const admPay = a.payments.find((p) => p.type === "admission_fee");
+                 a.refundRequests.push({ id: "rr" + Date.now(), type: "admission_fee", pct: null, amount: admPay ? admPay.amount : 0, reason: "Admission cancellation within window — subject to college refund policy review", status: "requested", date: todayStr() });
+                 return d;
+             });
+             notify("Cancellation & refund request submitted.");
+         } }, "Request admission cancellation"), app.payments.map((p) => React.createElement(React.Fragment, { key: p.id }, React.createElement(Btn, { variant: "outline", tone: "jade", className: "!text-xs !py-1.5", onClick: () => viewReceipt(p) }, "View receipt (", p.type === "application_fee" ? "app fee" : "admission fee", ")"), React.createElement(Btn, { variant: "ghost", className: "!text-xs !py-1.5", onClick: () => downloadReceipt(p) }, React.createElement(I.Download, { size: 12, className: "inline mr-1" }), "Download"))), app.status === "confirmed" && React.createElement(React.Fragment, null, React.createElement(Btn, { variant: "outline", tone: "jade", className: "!text-xs !py-1.5", onClick: () => viewPDF("AARVETHU — Admission Letter", admissionLetterLines()) }, "View admission letter"), React.createElement(Btn, { variant: "ghost", className: "!text-xs !py-1.5", onClick: () => downloadPDF("AARVETHU_Admission_Letter.pdf", "AARVETHU — Admission Letter", admissionLetterLines()) }, React.createElement(I.Download, { size: 12, className: "inline mr-1" }), "Download letter"))), (app.refundRequests || []).length > 0 && React.createElement("div", { className: "mt-2 flex flex-wrap gap-1.5" }, app.refundRequests.map((r) => React.createElement(Pill, { key: r.id, color: r.status === "approved" ? T.jade : r.status === "rejected" ? "#c0553f" : T.copper }, r.type === "admission_fee" ? "Admission cancellation" : "Refund", " ", r.pct ? `(${r.pct}%)` : "", " — ", r.status))), docOpen && React.createElement("div", { className: "mt-4 pt-4 border-t space-y-2", style: { borderColor: "#ece5d6" } }, app.documents.map((d) => React.createElement("div", { key: d.id, className: "flex items-center justify-between text-xs" }, React.createElement("span", { className: "flex items-center gap-2" }, React.createElement(I.File, { size: 13, color: "#948f7d" }), d.name), React.createElement("div", { className: "flex items-center gap-2" }, React.createElement("button", { onClick: () => viewDoc(d.id, ... (line truncated to 2000 chars)
+             update((d) => { const a = d.applications.find((x) => x.id === app.id); a.offerAcceptedAt = new Date().toISOString(); a.offerAcceptedBy = session.email; return d; });
+             setOfferModalOpen(false);
+             setPayOpen({ type: "admission_fee", amount: Math.round(course.fees.tuition * 0.1) });
+         } }, "Accept Offer & Continue"))));
+ }
+ function PaymentModal({ payOpen, onClose, onComplete, db, meta }) {
+     const [method, setMethod] = useState("UPI");
+     const [outcome, setOutcome] = useState("success");
+     const [processing, setProcessing] = useState(false);
+     const [c1, setC1] = useState(false);
+     const [c2, setC2] = useState(false);
+     const [c3, setC3] = useState(false);
+     const [showPolicy, setShowPolicy] = useState(false);
+     if (!payOpen)
+         return null;
+     const isAdmission = payOpen.type === "admission_fee";
+     const allConsent = isAdmission ? (c1 && c2 && c3) : c1;
+     return React.createElement(Modal, { open: !!payOpen, onClose, title: isAdmission ? "Review Offer & Pay Admission Fee" : "Pay Now", wide: isAdmission }, React.createElement(DemoTag, null), React.createElement("p", { className: "text-xs font-semibold mt-2", style: { color: "#c0553f" } }, "Payment Sandbox — No Real Money"), isAdmission && meta && React.createElement("div", { className: "rounded-xl p-3 my-3 text-xs space-y-1", style: { background: T.sand } }, React.createElement("p", null, React.createElement("b", null, "College: "), meta.collegeName), React.createElement("p", null, React.createElement("b", null, "Course: "), meta.courseName), React.createElement("p", null, React.createElement("b", null, "Application: "), meta.appNumber), React.createElement("p", null, React.createElement("b", null, "Cancellation window: "), meta.cancellationDays ? `${meta.cancellationDays} days from payment date, subject to college refund policy` : "Not specified by this college — check Refund Policy for default terms."), React.createElement("p", null, React.createElement("b", null, "Payment deadline: "), meta.deadline || "Not specified")), React.createElement("p", { className: "text-sm mt-3 mb-4" }, "Amount due: ", React.createElement("span", { className: "font-bold" }, fmtMoney(payOpen.amount)), React.createElement("span", { className: "text-xs", style: { color: "#948f7d" } }, " (no AARVETHU service fee or taxes applied in this sandbox)")), React.createElement("div", { className: "flex gap-2 mb-3" }, ["UPI", "Card", "Net Banking"].map(m => React.createElement("button", { key: m, onClick: () => setMethod(m), className: "flex-1 rounded-xl py-2 text-xs font-semibold", style: { background: method === m ? T.jade : "#f1ede1", color: method === m ? "#fff" : T.charcoal } }, m))), method === "UPI" && React.createElement(TInput, { placeholder: "yourname@upi", className: "mb-2" }), method === "Card" && React.createElement("div", { className: "space-y-2 mb-2" }, React.createElement(TInput, {... (line truncated to 2000 chars)
+ }
+ function ChatInput({ onSend }) {
+     const [v, setV] = useState("");
+     return React.createElement("div", { className: "flex gap-2" }, React.createElement(TInput, { value: v, onChange: (e) => setV(e.target.value), placeholder: "Type a message…", className: "flex-1 !py-2 !text-xs", onKeyDown: (e) => { if (e.key === "Enter" && v.trim()) {
+             onSend(v);
+             setV("");
+         } } }), React.createElement("button", { onClick: () => { if (v.trim()) {
+             onSend(v);
+             setV("");
+         } }, className: "rounded-xl px-3", style: { background: T.jade } }, React.createElement(I.Send, { size: 14, color: "#fff" })));
+ }
+ /* ============================== SEARCH ============================== */
+ function SearchPage({ db, update, session, nav, notify }) {
+     const profile = db.studentProfiles[session.email];
+     const [query, setQuery] = useState("");
+     const [state, setState] = useState("");
+     const [ownership, setOwnership] = useState("");
+     const [type, setType] = useState("");
+     const [hostel, setHostel] = useState(false);
+     const [openOnly, setOpenOnly] = useState(false);
+     const [availOnly, setAvailOnly] = useState(false);
+     const [maxFee, setMaxFee] = useState(300000);
+     const [sort, setSort] = useState("relevance");
+     const states = [...new Set(db.colleges.map((c) => c.state))];
+     const types = [...new Set(db.colleges.map((c) => c.institutionType))];
+     const results = useMemo(() => {
+         let list = db.colleges.filter((c) => c.partnerStatus === "verified");
+         if (query.trim()) {
+             const q = query.toLowerCase();
+             list = list.filter((c) => c.name.toLowerCase().includes(q) || c.city.toLowerCase().includes(q) || c.state.toLowerCase().includes(q) || c.courses.some((x) => x.name.toLowerCase().includes(q)));
+         }
+         if (state)
+             list = list.filter((c) => c.state === state);
+         if (ownership)
+             list = list.filter((c) => c.ownership === ownership);
+         if (type)
+             list = list.filter((c) => c.institutionType === type);
+         if (hostel)
+             list = list.filter((c) => { var _a, _b; return ((_a = c.infra) === null || _a === void 0 ? void 0 : _a.hostelBoys) || ((_b = c.infra) === null || _b === void 0 ? void 0 : _b.hostelGirls); });
+         if (openOnly)
+             list = list.filter((c) => c.courses.some((x) => x.admissionOpen));
+         if (availOnly)
+             list = list.filter((c) => c.courses.some((x) => x.seatsRemaining > 0));
+         list = list.filter((c) => { const ac = activeCourses(c); return ac.length === 0 || Math.min(...ac.map((x) => x.fees.tuition)) <= maxFee; });
+         if (sort === "rating")
+             list = [...list].sort((a, b) => b.rating - a.rating);
+         if (sort === "fees_low")
+             list = [...list].sort((a, b) => Math.min(...a.courses.map((x) => x.fees.tuition)) - Math.min(...b.courses.map((x) => x.fees.tuition)));
+         if (sort === "fees_high")
+             list = [...list].sort((a, b) => Math.min(...b.courses.map((x) => x.fees.tuition)) - Math.min(...a.courses.map((x) => x.fees.tuition)));
+         if (sort === "placement")
+             list = [...list].sort((a, b) => { var _a, _b; return (((_a = b.placement) === null || _a === void 0 ? void 0 : _a.percentage) || 0) - (((_b = a.placement) === null || _b === void 0 ? void 0 : _b.percentage) || 0); });
+         if (sort === "score")
+             list = [...list].sort((a, b) => b.score - a.score);
+         return list;
+     }, [db, query, state, ownership, type, hostel, openOnly, availOnly, maxFee, sort]);
+     function toggleSave(id) { update((d) => { const p = d.studentProfiles[session.email]; const i = p.savedColleges.indexOf(id); i > -1 ? p.savedColleges.splice(i, 1) : p.savedColleges.push(id); return d; }); }
+     function toggleCompare(id) { update((d) => { const p = d.studentProfiles[session.email]; const i = p.compareList.indexOf(id); if (i > -1)
+         p.compareList.splice(i, 1);
+     else {
+         if (p.compareList.length >= 5) {
+             notify("You can compare up to 5 colleges.");
+             return d;
+         }
+         p.compareList.push(id);
+     } return d; }); }
+     return React.createElement("div", { className: "max-w-6xl mx-auto px-5 py-8" }, React.createElement("h1", { className: "text-2xl font-bold mb-4", style: { color: T.midnight } }, "Search colleges"), React.createElement("div", { className: "grid md:grid-cols-6 gap-2 mb-3" }, React.createElement(TInput, { value: query, onChange: (e) => setQuery(e.target.value), placeholder: "Name, city, course…", className: "md:col-span-2" }), React.createElement(TSelect, { value: state, onChange: (e) => setState(e.target.value) }, React.createElement("option", { value: "" }, "All states"), states.map(s => React.createElement("option", { key: s, value: s }, s))), React.createElement(TSelect, { value: ownership, onChange: (e) => setOwnership(e.target.value) }, React.createElement("option", { value: "" }, "Ownership"), OWNERSHIP_TYPES.map(s => React.createElement("option", { key: s, value: s }, s))), React.createElement(TSelect, { value: type, onChange: (e) => setType(e.target.value) }, React.createElement("option", { value: "" }, "Institution type"), types.map(s => React.createElement("option", { key: s, value: s }, s))), React.createElement(TSelect, { value: sort, onChange: (e) => setSort(e.target.value) }, React.createElement("option", { value: "relevance" }, "Sort: Relevance"), React.createElement("option", { value: "rating" }, "Sort: Rating"), React.createElement("option", { value: "fees_low" }, "Sort: Fees low→high"), React.createElement("option", { value: "fees_high" }, "Sort: Fees high→low"), React.createElement("option", { value: "placement" }, "Sort: Placement %"), React.createElement("option", { value: "score" }, "Sort: AARVETHU Score"))), React.createElement("div", { className: "flex items-center gap-4 mb-6 flex-wrap text-sm" }, React.createElement("label", { className: "flex items-center gap-2" }, React.createElement("input", { type: "checkbox", checked: hostel, onChange: (e) => setHostel(e.target.checked) }), "Hostel available"), React.createElement("label", { className... (line truncated to 2000 chars)
+ }
+ /* ============================== COMPARE ============================== */
+ function ComparePage({ db, update, session, nav }) {
+     const profile = db.studentProfiles[session.email];
+     const list = db.colleges.filter((c) => profile.compareList.includes(c.id));
+     function remove(id) { update((d) => { const p = d.studentProfiles[session.email]; p.compareList = p.compareList.filter((x) => x !== id); return d; }); }
+     if (list.length === 0)
+         return React.createElement("div", { className: "max-w-md mx-auto text-center py-20 px-5" }, React.createElement("p", { className: "font-bold mb-2", style: { color: T.midnight } }, "Nothing to compare yet"), React.createElement("p", { className: "text-sm mb-4", style: { color: "#75705f" } }, "Add up to 5 colleges from search to compare them side by side."), React.createElement(Btn, { onClick: () => nav("search") }, "Search colleges"));
+     const na = (v) => (v === undefined || v === null || v === "") ? "Information not available yet." : v;
+     const rows = [
+         ["Institution type", c => na(c.institutionType)], ["Ownership", c => na(c.ownership)],
+         ["Fees (from)", c => fmtMoney(Math.min(...c.courses.map((x) => x.fees.tuition))) + "/yr"],
+         ["Rating", c => c.rating ? `${c.rating} ★ (${c.reviewsCount})` : "Information not available yet."],
+         ["AARVETHU Score", c => `${c.score}/100`],
+         ["Accreditation", c => { var _a; return na((_a = c.legal) === null || _a === void 0 ? void 0 : _a.naac); }], ["Hostel", c => { var _a, _b; return (((_a = c.infra) === null || _a === void 0 ? void 0 : _a.hostelBoys) || ((_b = c.infra) === null || _b === void 0 ? void 0 : _b.hostelGirls)) ? "Available" : "Not available"; }],
+         ["Placement %", c => { var _a; return ((_a = c.placement) === null || _a === void 0 ? void 0 : _a.percentage) ? c.placement.percentage + "%" : "Information not available yet."; }],
+         ["Average package", c => { var _a; return ((_a = c.placement) === null || _a === void 0 ? void 0 : _a.avgPackage) ? fmtMoney(c.placement.avgPackage) : "Information not available yet."; }],
+         ["Startup support", c => { var _a, _b; return ((_a = c.startup) === null || _a === void 0 ? void 0 : _a.available) === "available" ? "Available" : ((_b = c.startup) === null || _b === void 0 ? void 0 : _b.available) === "not_available" ? "Not available" : "Information not available yet."; }],
+         ["Career support", c => c.career && Object.values(c.career).some((v) => v) ? "Available" : "Information not available yet."],
+         ["Location", c => `${c.city}, ${c.state}`],
+         ["Established", c => c.establishedYear],
+     ];
+     function downloadReport() {
+         const lines = ["AARVETHU — College Comparison Report (Demo/Sandbox)", ""];
+         list.forEach((c) => {
+             lines.push(c.name + " (" + c.city + ", " + c.state + ")");
+             rows.forEach(([label, fn]) => { lines.push("  " + label + ": " + fn(c)); });
+             lines.push("");
+         });
+         downloadPDF("AARVETHU_Comparison_Report.pdf", "AARVETHU — Comparison Report", lines);
+     }
+     return React.createElement("div", { className: "max-w-6xl mx-auto px-5 py-8 overflow-x-auto" }, React.createElement("div", { className: "flex items-center justify-between flex-wrap gap-2 mb-5" }, React.createElement("h1", { className: "text-2xl font-bold", style: { color: T.midnight } }, "Compare colleges"), React.createElement(Btn, { variant: "outline", tone: "jade", className: "!text-xs", onClick: downloadReport }, React.createElement(I.Download, { size: 12, className: "inline mr-1" }), "Download comparison report")), React.createElement("table", { className: "w-full text-sm border-separate", style: { borderSpacing: 0 } }, React.createElement("thead", null, React.createElement("tr", null, React.createElement("th", { className: "text-left p-2" }), list.map((c) => React.createElement("th", { key: c.id, className: "p-3 text-left align-top" }, React.createElement("p", { className: "font-bold text-sm" }, c.name), React.createElement("button", { onClick: () => remove(c.id), className: "text-[11px] mt-1 underline", style: { color: "#c0553f" } }, "Remove"))))), React.createElement("tbody", null, rows.map(([label, fn], i) => React.createElement("tr", { key: label, style: { background: i % 2 ? "#fff" : "transparent" } }, React.createElement("td", { className: "p-3 text-xs font-semibold", style: { color: "#75705f" } }, label), list.map((c) => React.createElement("td", { key: c.id, className: "p-3 text-xs" }, fn(c))))), React.createElement("tr", null, React.createElement("td", null), list.map((c) => React.createElement("td", { key: c.id, className: "p-3" }, React.createElement(Btn, { className: "!text-xs !py-1.5", onClick: () => nav("college-profile", { id: c.id }) }, "View profile")))))));
+ }
+ /* ============================== COLLEGE PROFILE (student-facing) ============================== */
+ function CollegeProfile({ db, update, session, view, nav, notify }) {
+     var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
+     const c = db.colleges.find((x) => x.id === view.params.id);
+     const [tab, setTab] = useState("overview");
+     const [viewer360, setViewer360] = useState(false);
+     const [rotation, setRotation] = useState(0);
+     const profile = db.studentProfiles[session.email];
+     if (!c)
+         return React.createElement("p", { className: "text-center py-20" }, "College not found.");
+     function toggleSave() { update((d) => { const p = d.studentProfiles[session.email]; const i = p.savedColleges.indexOf(c.id); i > -1 ? p.savedColleges.splice(i, 1) : p.savedColleges.push(c.id); return d; }); }
+     function toggleCompare() { update((d) => { const p = d.studentProfiles[session.email]; const i = p.compareList.indexOf(c.id); if (i > -1)
+         p.compareList.splice(i, 1);
+     else {
+         if (p.compareList.length >= 5) {
+             notify("Up to 5 colleges can be compared.");
+             return d;
+         }
+         p.compareList.push(c.id);
+     } return d; }); }
+     const tabs = ["overview", "courses", "fees", "seats", "admission", "placement", "career", "startup", "hostel", "food", "infrastructure", "360", "reviews", "scholarships", "location"];
+     const mapsUrl = c.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address + ", " + c.city + ", " + c.state)}` : null;
+     return React.createElement("div", { className: "max-w-4xl mx-auto px-5 py-8" }, React.createElement("button", { onClick: () => nav("search"), className: "flex items-center gap-1 text-xs font-medium mb-4", style: { color: "#75705f" } }, React.createElement(I.ArrowL, { size: 13 }), "Back to search"), React.createElement("div", { className: "flex items-start justify-between flex-wrap gap-3" }, React.createElement("div", null, React.createElement("div", { className: "flex items-center gap-2 flex-wrap" }, React.createElement("h1", { className: "text-2xl font-bold", style: { color: T.midnight } }, c.name), c.partnerStatus === "verified" && React.createElement(Pill, { color: T.jade }, "Verified Institution"), React.createElement(Pill, { color: "#8a8578" }, c.ownership), c.sponsored && React.createElement(Pill, { color: T.copper }, "Sponsored")), React.createElement("p", { className: "text-sm mt-1 flex items-center gap-1", style: { color: "#75705f" } }, React.createElement(I.MapPin, { size: 13 }), c.city, ", ", c.state, " · Est. ", c.establishedYear)), React.createElement("div", { className: "flex gap-2" }, React.createElement(Btn, { variant: "outline", tone: "copper", onClick: toggleSave }, profile.savedColleges.includes(c.id) ? "★ Saved" : "☆ Save"), React.createElement(Btn, { variant: "outline", tone: "jade", onClick: toggleCompare }, profile.compareList.includes(c.id) ? "✓ Comparing" : "+ Compare"), React.createElement(Btn, { onClick: () => nav("apply", { collegeId: c.id }) }, "Apply Now"))), React.createElement("div", { className: "flex gap-2 mt-6 border-b overflow-x-auto", style: { borderColor: "#ece5d6" } }, tabs.map(t => React.createElement("button", { key: t, onClick: () => setTab(t), className: "px-3 py-2 text-sm font-semibold capitalize whitespace-nowrap", style: { color: tab === t ? T.jade : "#948f7d", borderBottom: tab === t ? `2px solid ${T.jade}` : "2px solid transparent" } }, t === "360" ? "360° Campus" : t))), React.createElement("div", { className: "py... (line truncated to 2000 chars)
+         React.createElement("p", { className: "text-xs", style: { color: "#75705f" } }, "Estimated total course cost of ", fmtMoney(c.courses[0].fees.total), " against a verified average placement package of ", fmtMoney(c.placement.avgPackage), ". This does not guarantee employment or return on investment.")
+         : React.createElement(Unavailable, { label: "Not enough verified cost and outcome data yet to compute a Value Insight." })), React.createElement(Card, { className: "p-4" }, React.createElement("p", { className: "font-semibold text-sm mb-2" }, "Explore campus"), React.createElement("button", { onClick: () => setViewer360(true), className: "rounded-xl h-32 w-full flex flex-col items-center justify-center gap-1", style: { background: T.midnight } }, React.createElement(I.Rotate, { size: 20, color: T.jade }), React.createElement("span", { className: "text-xs font-medium text-white" }, "View 360° campus"), React.createElement(DemoTag, null))), React.createElement(Card, { className: "p-4 flex items-center justify-between flex-wrap gap-2" }, React.createElement("div", null, React.createElement("p", { className: "font-semibold text-sm" }, "Prospectus"), React.createElement("p", { className: "text-xs", style: { color: "#948f7d" } }, "Demo/sandbox summary compiled from listed college data.")), React.createElement(Btn, { variant: "outline", tone: "jade", className: "!text-xs", onClick: () => downloadPDF(`${c.name.replace(/\s+/g, '_')}_Prospectus.pdf`, `${c.name} — Prospectus (Demo/Sandbox)`, [`Institution type: ${c.institutionType}`, `Ownership: ${c.ownership}`, `Established: ${c.establishedYear}`, `Location: ${c.city}, ${c.state}`, "", "Courses:", ...c.courses.map((co) => `  • ${co.name} — ${fmtMoney(co.fees.tuition)}/yr`), "", "This prospectus is generated from AARVETHU sandbox data for demonstration purposes."]) }, React.createElement(I.Download, { size: 12, className: "inline mr-1" }), "Download prospectus"))), tab === "courses" && React.createElement("div", { className: "space-y-3" }, activeCourses(c).map((co) => React.createElement(Card, { key: co.id, className: "p-4" }, React.createElement("div", { className: "flex justify-between items-start flex-wrap gap-2" }, React.createElement("div", null, React.createElement("p", { className: "font-semibold text-sm" }, co.... (line truncated to 2000 chars)
+         const feeLines = [`${c.name} — ${co.name}`, "", `Tuition: ${fmtMoney(co.fees.tuition)}`, `Admission: ${fmtMoney(co.fees.admission)}`, `Examination: ${fmtMoney(co.fees.exam)}`, `Hostel: ${fmtMoney(co.fees.hostel)}`, `Mess: ${fmtMoney(co.fees.mess)}`, `Other: ${fmtMoney(co.fees.other)}`, `Total: ${fmtMoney(co.fees.total)}`, `Scholarship: ${co.fees.scholarship || "None listed"}`, "", "Source: College-submitted, sandbox demo data."];
+         return React.createElement(Card, { key: co.id, className: "p-4" }, React.createElement("div", { className: "flex items-center justify-between mb-2 flex-wrap gap-2" }, React.createElement("p", { className: "font-semibold text-sm" }, co.name), React.createElement("div", { className: "flex gap-2" }, React.createElement(Btn, { variant: "outline", tone: "jade", className: "!text-xs", onClick: () => viewPDF(`${c.name} — Fee Structure`, feeLines) }, "View"), React.createElement(Btn, { variant: "ghost", className: "!text-xs", onClick: () => downloadPDF(`${c.name.replace(/\s+/g, '_')}_Fee_Structure.pdf`, `${c.name} — Fee Structure`, feeLines) }, React.createElement(I.Download, { size: 12, className: "inline mr-1" }), "Download"))), React.createElement("div", { className: "grid grid-cols-2 md:grid-cols-3 gap-2 text-xs" }, [["Tuition", co.fees.tuition], ["Admission", co.fees.admission], ["Examination", co.fees.exam], ["Hostel", co.fees.hostel], ["Mess", co.fees.mess], ["Other", co.fees.other]].map(([l, v]) => React.createElement("div", { key: l }, React.createElement("p", { style: { color: "#948f7d" } }, l), React.createElement("p", { className: "font-medium" }, fmtMoney(v))))), React.createElement("p", { className: "text-xs mt-2 pt-2 border-t", style: { borderColor: "#ece5d6", color: "#75705f" } }, "Scholarship: ", co.fees.scholarship || "Information not available yet."));
+     })), tab === "seats" && React.createElement("div", { className: "space-y-3" }, c.courses.map((co) => {
+         const seat = SEAT_LABEL[co.seatStatus];
+         return React.createElement(Card, { key: co.id, className: "p-4" }, React.createElement("div", { className: "flex items-center justify-between" }, React.createElement("p", { className: "font-semibold text-sm" }, co.name), React.createElement(Pill, { color: seat.tone }, seat.text)), React.createElement("p", { className: "text-xs mt-2", style: { color: "#75705f" } }, co.seatStatus === "information_only" ? `Sanctioned intake: ${co.seatsTotal} seats (live availability not yet verified)` : `${co.seatsRemaining} of ${co.seatsTotal} seats remaining`));
+     })), tab === "admission" && (((_e = c.admission) === null || _e === void 0 ? void 0 : _e.eligibility) ? React.createElement(Card, { className: "p-4 space-y-2 text-xs" }, [["Eligibility", c.admission.eligibility], ["Entrance exam", c.admission.entranceExam], ["Merit criteria", c.admission.meritCriteria], ["Cutoff", c.admission.cutoff], ["Counselling", c.admission.counselling], ["Required documents", c.admission.requiredDocuments], ["Application fee", fmtMoney(c.admission.applicationFee)], ["Selection process", c.admission.selectionProcess], ["Deadline", c.admission.deadline], ["Refund/cancellation", c.admission.refundCancellation]].map(([l, v]) => v ? React.createElement("p", { key: l }, React.createElement("span", { className: "font-semibold" }, l, ": "), v) : null)) : React.createElement(Unavailable, null)), tab === "placement" && (((_f = c.placement) === null || _f === void 0 ? void 0 : _f.avgPackage) ? React.createElement("div", { className: "space-y-3" }, React.createElement("div", { className: "grid grid-cols-2 md:grid-cols-4 gap-3" }, [["Placement %", c.placement.percentage + "%"], ["Average package", fmtMoney(c.placement.avgPackage)], ["Highest package", fmtMoney(c.placement.highestPackage)], ["Students placed", c.placement.studentsPlaced || "—"]].map(([l, v]) => React.createElement(Card, { key: l, className: "p-3" }, React.createElement("p", { className: "text-xs", style: { color: "#75705f" } }, l), React.createElement("p", { className: "font-semibold text-sm" }, v)))), React.createElement(Card, { className: "p-4" }, React.createElement("p", { className: "text-xs font-semibold mb-2" }, "Recruiters"), React.createElement("p", { className: "text-xs", style: { color: "#75705f" } }, (c.placement.recruiters || []).join(", ") || "Information not available yet.")), React.createElement(Card, { className: "p-4" }, React.createElement("p", { className: "text-xs font-semibold mb-2" }, "Placement training"), React.createElement("div", { className: "flex flex-wrap ga... (line truncated to 2000 chars)
+         const m = c.food.menu[day];
+         const has = m && (m.breakfast || m.lunch || m.snacks || m.dinner);
+         return React.createElement("div", { key: day, className: "text-xs py-1.5 border-b", style: { borderColor: "#f1ede1" } }, React.createElement("span", { className: "font-semibold" }, day, ": "), has ? `Breakfast — ${m.breakfast || "—"}; Lunch — ${m.lunch || "—"}; Snacks — ${m.snacks || "—"}; Dinner — ${m.dinner || "—"}` : React.createElement("span", { style: { color: "#948f7d" } }, "Information not available yet."));
+
+(Output capped at 50 KB. Showing lines 750-1069. Use offset=1070 to continue.)

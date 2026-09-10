@@ -1,0 +1,182 @@
+ // Package config loads all server configuration from environment variables.
+ // The only env file is server/.env (Phase 0 §0.11). No .env.example or .env.local.
+ package config
+ 
+ import (
+ 	"fmt"
+ 	"os"
+ 	"strconv"
+ 	"strings"
+ 	"time"
+ )
+ 
+ // Config holds all server configuration loaded from env vars.
+ type Config struct {
+ 	Port   string
+ 	Env    string
+ 	DB     DBConfig
+ 	Valkey ValkeyConfig
+ 	R2     R2Config
+ 	JWT    JWTConfig
+ 	CORS   CORSConfig
+ 	DigiLocker DigiLockerConfig
+ 	Payment PaymentConfig
+ 	BankEncryptionKey string
+ 	CleanupRunInterval time.Duration
+ }
+ 
+ type DBConfig struct {
+ 	DSN        string
+ 	MaintDSN   string // superuser DSN used ONLY by the migrate tool for seeding (RLS bypass)
+ 	MaxConns   int
+ 	MinConns   int
+ }
+ 
+ type ValkeyConfig struct {
+ 	Addr     string
+ 	Password string
+ 	DB       int
+ }
+ 
+ type R2Config struct {
+ 	AccountID string
+ 	AccessKey string
+ 	SecretKey string
+ 	Bucket    string
+ 	Endpoint  string
+ }
+ 
+ type JWTConfig struct {
+ 	Secret     string
+ 	AccessTTL  time.Duration
+ 	RefreshTTL time.Duration
+ }
+ 
+ type CORSConfig struct {
+ 	Origins []string
+ }
+ 
+ type DigiLockerConfig struct {
+ 	ClientID     string
+ 	ClientSecret string
+ 	Mode         string
+ }
+ 
+ type PaymentConfig struct {
+ 	Mode           string
+ 	RazorpayKeyID  string
+ 	RazorpaySecret string
+ 	WebhookSecret  string
+ }
+ 
+ // Load reads all configuration from environment variables.
+ // It validates that required fields are present and panics if any are missing.
+ func Load() (*Config, error) {
+ 	cfg := &Config{
+ 		Port: getEnv("PORT", "8080"),
+ 		Env:  getEnv("ENV", "development"),
+ 		DB: DBConfig{
+ 			DSN:      getEnv("DB_DSN", ""),
+ 			MaintDSN: getEnv("DB_MAINT_DSN", ""),
+ 			MaxConns: getEnvInt("PGPOOL_MAX_CONNS", 25),
+ 			MinConns: getEnvInt("PGPOOL_MIN_CONNS", 5),
+ 		},
+ 		Valkey: ValkeyConfig{
+ 			Addr:     getEnv("VALKEY_ADDR", "localhost:6379"),
+ 			Password: getEnv("VALKEY_PASSWORD", ""),
+ 			DB:       getEnvInt("VALKEY_DB", 0),
+ 		},
+ 		R2: R2Config{
+ 			AccountID: getEnv("R2_ACCOUNT_ID", ""),
+ 			AccessKey: getEnv("R2_ACCESS_KEY", ""),
+ 			SecretKey: getEnv("R2_SECRET_KEY", ""),
+ 			Bucket:    getEnv("R2_BUCKET", "aarvethu-documents"),
+ 			Endpoint:  getEnv("R2_ENDPOINT", ""),
+ 		},
+ 		JWT: JWTConfig{
+ 			Secret:     getEnv("JWT_SECRET", ""),
+ 			AccessTTL:  getEnvDuration("JWT_ACCESS_TTL", 15*time.Minute),
+ 			RefreshTTL: getEnvDuration("JWT_REFRESH_TTL", 720*time.Hour),
+ 		},
+ 		CORS: CORSConfig{
+ 			Origins: strings.Split(getEnv("CORS_ORIGINS", "http://localhost:3000"), ","),
+ 		},
+ 		DigiLocker: DigiLockerConfig{
+ 			ClientID:     getEnv("DIGILOCKER_CLIENT_ID", ""),
+ 			ClientSecret: getEnv("DIGILOCKER_CLIENT_SECRET", ""),
+ 			Mode:         getEnv("DIGILOCKER_MODE", "sandbox"),
+ 		},
+ 		Payment: PaymentConfig{
+ 			Mode:           getEnv("PAYMENT_MODE", "sandbox"),
+ 			RazorpayKeyID:  getEnv("RAZORPAY_KEY_ID", ""),
+ 			RazorpaySecret: getEnv("RAZORPAY_KEY_SECRET", ""),
+ 			WebhookSecret:  getEnv("RAZORPAY_WEBHOOK_SECRET", ""),
+ 		},
+ 		BankEncryptionKey:   getEnv("BANK_ENCRYPTION_KEY", ""),
+ 		CleanupRunInterval:  getEnvDuration("CLEANUP_RUN_INTERVAL", 24*time.Hour),
+ 	}
+ 
+ 	if err := cfg.validate(); err != nil {
+ 		return nil, err
+ 	}
+ 	return cfg, nil
+ }
+ 
+ func (c *Config) validate() error {
+ 	if c.DB.DSN == "" {
+ 		return fmt.Errorf("DB_DSN is required")
+ 	}
+ 	if c.JWT.Secret == "" {
+ 		return fmt.Errorf("JWT_SECRET is required")
+ 	}
+ 	if len(c.JWT.Secret) < 32 {
+ 		return fmt.Errorf("JWT_SECRET must be at least 32 bytes")
+ 	}
+ 	// In development, external integration keys (R2, DigiLocker, Razorpay,
+ 	// bank encryption) are optional — their services fall back to mock mode.
+ 	// In production, all keys are required.
+ 	if c.IsProduction() {
+ 		if c.BankEncryptionKey == "" {
+ 			return fmt.Errorf("BANK_ENCRYPTION_KEY is required in production")
+ 		}
+ 		if c.R2.AccessKey == "" || c.R2.SecretKey == "" {
+ 			return fmt.Errorf("R2 credentials are required in production")
+ 		}
+ 		if c.DigiLocker.ClientID == "" {
+ 			return fmt.Errorf("DIGILOCKER_CLIENT_ID is required in production")
+ 		}
+ 		if c.Payment.RazorpayKeyID == "" {
+ 			return fmt.Errorf("RAZORPAY_KEY_ID is required in production")
+ 		}
+ 	}
+ 	return nil
+ }
+ 
+ func (c *Config) IsProduction() bool { return c.Env == "production" }
+ 
+ func getEnv(key, fallback string) string {
+ 	if v := os.Getenv(key); v != "" {
+ 		return v
+ 	}
+ 	return fallback
+ }
+ 
+ func getEnvInt(key string, fallback int) int {
+ 	if v := os.Getenv(key); v != "" {
+ 		if n, err := strconv.Atoi(v); err == nil {
+ 			return n
+ 		}
+ 	}
+ 	return fallback
+ }
+ 
+ func getEnvDuration(key string, fallback time.Duration) time.Duration {
+ 	if v := os.Getenv(key); v != "" {
+ 		if d, err := time.ParseDuration(v); err == nil {
+ 			return d
+ 		}
+ 	}
+ 	return fallback
+ }
+
+(End of file - total 180 lines)

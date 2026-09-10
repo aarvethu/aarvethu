@@ -1,0 +1,165 @@
+ // Package catalog — HTTP handler.
+ // Routes: GET /colleges (public read of verified colleges, with filters).
+ // server-architecture.md §5.2, implementation-plan.md §4.4.2.
+ package catalog
+ 
+ import (
+ 	"errors"
+ 	"net/http"
+ 	"strconv"
+ 
+ 	"github.com/go-chi/chi/v5"
+ 
+ 	pmw "github.com/aarvethu/server/internal/platform/middleware"
+ 	phttp "github.com/aarvethu/server/internal/platform/http"
+ )
+ 
+ // Handler holds the catalog HTTP handler dependencies.
+ type Handler struct {
+ 	svc *Service
+ }
+ 
+ func NewHandler(svc *Service) *Handler {
+ 	return &Handler{svc: svc}
+ }
+ 
+ // Routes registers the catalog routes on the chi router.
+ func (h *Handler) Routes(r chi.Router) {
+ 	r.Get("/colleges", h.SearchColleges)
+ 	r.Get("/colleges/{id}", h.GetCollegeDetail)
+ 	// Student review submission (reference ReviewForm L1072–1078: eligibility =
+ 	// has an application at the college; sandbox auto-approves).
+ 	r.Post("/colleges/{id}/reviews", h.PostReview)
+ }
+ 
+ // GetCollegeDetail handles GET /colleges/{id}.
+ // Public endpoint — no auth required. RLS policy colleges_public_read (§11.2)
+ // plus the repository's verified filter ensure only verified colleges resolve
+ // (trust rule §12.2). Returns 404 when no verified college has that id.
+ func (h *Handler) GetCollegeDetail(w http.ResponseWriter, r *http.Request) {
+ 	tx := pmw.GetTx(r.Context())
+ 	if tx == nil {
+ 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+ 		return
+ 	}
+ 
+ 	id := chi.URLParam(r, "id")
+ 	detail, err := h.svc.GetCollegeByID(r.Context(), tx, id)
+ 	if err != nil {
+ 		if errors.Is(err, ErrNotFound) {
+ 			phttp.Error(w, http.StatusNotFound, "college not found")
+ 			return
+ 		}
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 
+ 	// Record a real profile view for the analytics counter (anonymous-safe).
+ 	// Never blocks the render on a tracking failure.
+ 	h.svc.RecordCollegeView(r.Context(), tx, id, pmw.GetEmail(r.Context()))
+ 
+ 	phttp.JSON(w, http.StatusOK, map[string]interface{}{
+ 		"college": detail,
+ 	})
+ }
+ 
+ // SearchColleges handles GET /colleges with query params.
+ // Public endpoint — no auth required. RLS policy colleges_public_read (§11.2)
+ // ensures only verified colleges are returned (trust rule §12.2).
+ // Query params (implementation-plan.md §4.4.2 #5):
+ //
+ //	query, state, ownership, institutionType, sort, hostel, openOnly, availOnly, maxFee, limit
+ func (h *Handler) SearchColleges(w http.ResponseWriter, r *http.Request) {
+ 	tx := pmw.GetTx(r.Context())
+ 	if tx == nil {
+ 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+ 		return
+ 	}
+ 
+ 	q := r.URL.Query()
+ 	f := SearchFilters{
+ 		Query:     q.Get("query"),
+ 		State:     q.Get("state"),
+ 		Ownership: q.Get("ownership"),
+ 		Type:      q.Get("institutionType"),
+ 		Sort:      q.Get("sort"),
+ 	}
+ 	// Reference search checkboxes (L1002): hostel / admission open / seats available.
+ 	f.Hostel = q.Get("hostel") == "1" || q.Get("hostel") == "true"
+ 	f.OpenOnly = q.Get("openOnly") == "1" || q.Get("openOnly") == "true"
+ 	f.AvailOnly = q.Get("availOnly") == "1" || q.Get("availOnly") == "true"
+ 
+ 	if v := q.Get("maxFee"); v != "" {
+ 		if n, err := strconv.Atoi(v); err == nil {
+ 			f.MaxFee = n
+ 		}
+ 	}
+ 	if v := q.Get("limit"); v != "" {
+ 		if n, err := strconv.Atoi(v); err == nil {
+ 			f.Limit = n
+ 		}
+ 	}
+ 	// If no limit specified, default to 100 (search page shows all verified colleges).
+ 	if f.Limit == 0 {
+ 		f.Limit = 100
+ 	}
+ 
+ 	cards, err := h.svc.SearchColleges(r.Context(), tx, f)
+ 	if err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 
+ 	if cards == nil {
+ 		cards = []CollegeCard{}
+ 	}
+ 	phttp.JSON(w, http.StatusOK, map[string]interface{}{
+ 		"colleges": cards,
+ 		"count":    len(cards),
+ 	})
+ }
+ 
+ // PostReview handles POST /colleges/{id}/reviews — a student's review of a
+ // college (reference ReviewForm L1072–1078). Eligibility: the student must
+ // hold an application at the college. Sandbox parity: auto-approved.
+ func (h *Handler) PostReview(w http.ResponseWriter, r *http.Request) {
+ 	tx := pmw.GetTx(r.Context())
+ 	if tx == nil {
+ 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+ 		return
+ 	}
+ 	email := pmw.GetEmail(r.Context())
+ 	role := pmw.GetRole(r.Context())
+ 	if email == "" {
+ 		phttp.Error(w, http.StatusUnauthorized, "unauthorized")
+ 		return
+ 	}
+ 	if role != "student" {
+ 		phttp.Error(w, http.StatusForbidden, "student role required")
+ 		return
+ 	}
+ 
+ 	id := chi.URLParam(r, "id")
+ 	if !phttp.ValidUUID(id) {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid college id")
+ 		return
+ 	}
+ 
+ 	var body struct {
+ 		Ratings map[string]int `json:"ratings"`
+ 		Text    string         `json:"text"`
+ 	}
+ 	if err := phttp.Decode(r, &body); err != nil {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+ 		return
+ 	}
+ 
+ 	review, err := h.svc.PostReview(r.Context(), tx, email, id, body.Ratings, body.Text)
+ 	if err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.JSON(w, http.StatusCreated, review)
+ }
+
+(End of file - total 163 lines)

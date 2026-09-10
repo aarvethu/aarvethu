@@ -1,0 +1,181 @@
+ // Package identity — HTTP handler.
+ // Routes: POST /auth/register, /login, /refresh, /logout, GET /auth/me.
+ package identity
+ 
+ import (
+ 	"net"
+ 	"net/http"
+ 
+ 	"github.com/go-chi/chi/v5"
+ 
+ 	pmw "github.com/aarvethu/server/internal/platform/middleware"
+ 	phttp "github.com/aarvethu/server/internal/platform/http"
+ )
+ 
+ // clientIP extracts the bare IP address from an http.Request's RemoteAddr.
+ // RemoteAddr is "host:port"; the sessions.ip_address column is inet, so the
+ // port must be stripped before it can be stored.
+ func clientIP(r *http.Request) string {
+ 	host, _, err := net.SplitHostPort(r.RemoteAddr)
+ 	if err != nil {
+ 		return r.RemoteAddr
+ 	}
+ 	return host
+ }
+ 
+ // Handler holds the identity HTTP handler dependencies.
+ type Handler struct {
+ 	svc          *Service
+ 	isProduction bool
+ }
+ 
+ func NewHandler(svc *Service, isProduction bool) *Handler {
+ 	return &Handler{svc: svc, isProduction: isProduction}
+ }
+ 
+ // Register handles POST /auth/register.
+ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
+ 	tx := pmw.GetTx(r.Context())
+ 	if tx == nil {
+ 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+ 		return
+ 	}
+ 
+ 	var req RegisterRequest
+ 	if err := phttp.Decode(r, &req); err != nil {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+ 		return
+ 	}
+ 
+ 	ip := clientIP(r)
+ 	ua := r.UserAgent()
+ 
+ 	user, access, refresh, err := h.svc.Register(r.Context(), tx, req, ip, ua)
+ 	if err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 
+ 	// Issue CSRF token for the new session
+ 	pmw.IssueCSRFToken(w, h.isProduction)
+ 
+ 	// Set auth cookies
+ 	h.svc.SetAuthCookies(w, access, refresh, h.isProduction)
+ 
+ 	phttp.JSON(w, http.StatusCreated, AuthResponse{User: *user})
+ }
+ 
+ // Login handles POST /auth/login.
+ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
+ 	tx := pmw.GetTx(r.Context())
+ 	if tx == nil {
+ 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+ 		return
+ 	}
+ 
+ 	var req LoginRequest
+ 	if err := phttp.Decode(r, &req); err != nil {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+ 		return
+ 	}
+ 
+ 	ip := clientIP(r)
+ 	ua := r.UserAgent()
+ 
+ 	user, access, refresh, err := h.svc.Login(r.Context(), tx, req, ip, ua)
+ 	if err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 
+ 	// Issue CSRF token
+ 	pmw.IssueCSRFToken(w, h.isProduction)
+ 
+ 	// Set auth cookies
+ 	h.svc.SetAuthCookies(w, access, refresh, h.isProduction)
+ 
+ 	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
+ }
+ 
+ // Refresh handles POST /auth/refresh.
+ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
+ 	tx := pmw.GetTx(r.Context())
+ 	if tx == nil {
+ 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+ 		return
+ 	}
+ 
+ 	// Read refresh token from cookie
+ 	cookie, err := r.Cookie("aarvethu_rt")
+ 	if err != nil || cookie.Value == "" {
+ 		phttp.Error(w, http.StatusUnauthorized, "no refresh token")
+ 		return
+ 	}
+ 
+ 	ip := clientIP(r)
+ 	ua := r.UserAgent()
+ 
+ 	user, access, refresh, err := h.svc.Refresh(r.Context(), tx, cookie.Value, ip, ua)
+ 	if err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 
+ 	// Set rotated cookies
+ 	h.svc.SetAuthCookies(w, access, refresh, h.isProduction)
+ 
+ 	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
+ }
+ 
+ // Logout handles POST /auth/logout.
+ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
+ 	tx := pmw.GetTx(r.Context())
+ 	if tx == nil {
+ 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+ 		return
+ 	}
+ 
+ 	cookie, err := r.Cookie("aarvethu_rt")
+ 	if err == nil && cookie.Value != "" {
+ 		_ = h.svc.Logout(r.Context(), tx, cookie.Value)
+ 	}
+ 
+ 	ClearAuthCookies(w)
+ 	phttp.NoContent(w)
+ }
+ 
+ // Me handles GET /auth/me — returns the authenticated user's profile.
+ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
+ 	tx := pmw.GetTx(r.Context())
+ 	if tx == nil {
+ 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+ 		return
+ 	}
+ 
+ 	userID := pmw.GetUserID(r.Context())
+ 	if userID == "" {
+ 		phttp.Error(w, http.StatusUnauthorized, "not authenticated")
+ 		return
+ 	}
+ 
+ 	user, err := h.svc.repo.GetUserByID(r.Context(), tx, userID)
+ 	if err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 
+ 	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
+ }
+ 
+ // Routes registers the identity routes on the chi router.
+ func (h *Handler) Routes(r chi.Router) {
+ 	r.Route("/auth", func(r chi.Router) {
+ 		r.Post("/register", h.Register)
+ 		r.Post("/login", h.Login)
+ 		r.Post("/refresh", h.Refresh)
+ 		r.Post("/logout", h.Logout)
+ 		r.Get("/me", h.Me)
+ 	})
+ }
+
+(End of file - total 179 lines)
