@@ -55,3 +55,55 @@
    shellActiveSoft: 'rgba(0, 82, 204, 0.14)',  // active pill bg — HiCore .accent-soft ditto
    shellActiveBorder: 'rgba(0, 82, 204, 0.28)',// active pill border — HiCore 28% ditto
  } as const;
+
+// ─── Role-shell themes (role-shell.tsx / nav-config.ts) ─────────────────────
+// One theme per role shell: student (trust blue), college (action orange),
+// admin/support (deep violet). Fields:
+//   primary    — sidebar identity color (logo gradient, active nav)
+//   active     — active nav text color
+//   activeText — active nav label color (kept for contrast on soft bg)
+//   soft       — active pill background (14% of primary)
+//   backdrop   — app background behind the shell
+//   border     — sidebar outer border
+//   hairline   — sidebar hairline dividers
+export type ShellTheme = 'blue' | 'orange' | 'purple';
+
+export interface ShellThemeColors {
+  primary: string;
+  active: string;
+  activeText: string;
+  soft: string;
+  backdrop: string;
+  border: string;
+  hairline: string;
+}
+
+export const SHELL_THEMES: Record<ShellTheme, ShellThemeColors> = {
+  blue: {
+    primary: '#0052CC',
+    active: '#0052CC',
+    activeText: '#0052CC',
+    soft: 'rgba(0, 82, 204, 0.14)',
+    backdrop: '#F9FAFB',
+    border: '#E2E8F0',
+    hairline: 'rgba(0, 82, 204, 0.14)',
+  },
+  orange: {
+    primary: '#FF6600',
+    active: '#C2410C',
+    activeText: '#9A3412',
+    soft: 'rgba(255, 102, 0, 0.14)',
+    backdrop: '#FFF7F0',
+    border: '#FED7AA',
+    hairline: 'rgba(255, 102, 0, 0.16)',
+  },
+  purple: {
+    primary: '#7C3AED',
+    active: '#6D28D9',
+    activeText: '#5B21B6',
+    soft: 'rgba(124, 58, 237, 0.12)',
+    backdrop: '#FAF5FF',
+    border: '#E9D5FF',
+    hairline: 'rgba(124, 58, 237, 0.14)',
+  },
+} as const;

@@ -322,3 +322,36 @@
      mutationFn: () => api<DigiLockerConnectResult>(`/digilocker/connect`, { method: 'POST' }),
    });
  }
+
+// GET /digilocker/status — the active integration mode + label so the client
+// renders the honest Demo Sandbox tag or the full trust badge.
+export interface DigiLockerStatus {
+  mode: string;
+  label: string;
+}
+
+export function useDigiLockerStatus() {
+  return useQuery<DigiLockerStatus>({
+    queryKey: ['digilocker-status'],
+    queryFn: () => api(`/digilocker/status`),
+  });
+}
+
+// POST /applications/eligibility-check {college_id, course_id} — apply-flow
+// step 1 (micro-commitment): the server evaluates the student's real academic
+// record against the course's criteria. Never a checkbox decoration.
+export interface EligibilityCheckResult {
+  eligible: boolean;
+  reasons?: string[];
+  notes?: string[];
+}
+
+export function useEligibilityCheck() {
+  return useMutation({
+    mutationFn: ({ college_id, course_id }: { college_id: string; course_id: string }) =>
+      api<EligibilityCheckResult>(`/applications/eligibility-check`, {
+        method: 'POST',
+        body: JSON.stringify({ college_id, course_id }),
+      }),
+  });
+}

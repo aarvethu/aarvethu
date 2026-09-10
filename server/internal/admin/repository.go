@@ -34,17 +34,18 @@
  
  func NewRepository() *Repository { return &Repository{} }
  
- // CollegeRow is a college list item for the admin colleges tab.
- type CollegeRow struct {
- 	ID          string `json:"id"`
- 	Name        string `json:"name"`
- 	City        string `json:"city"`
- 	State       string `json:"state"`
- 	Status      string `json:"partner_status"`
- 	CorrectionNote string `json:"correction_note,omitempty"`
- 	Rating      float64 `json:"rating"`
- 	Score       int     `json:"score"`
- }
+// CollegeRow is a college list item for the admin colleges tab.
+type CollegeRow struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	City        string `json:"city"`
+	State       string `json:"state"`
+	Status      string `json:"partner_status"`
+	CorrectionNote string `json:"correction_note,omitempty"`
+	Rating      float64 `json:"rating"`
+	Score       int     `json:"score"`
+	Completion  int     `json:"completion"`
+}
  
  // StudentRow is a user row for the admin students tab.
  type StudentRow struct {
@@ -372,6 +373,29 @@ func nullIfEmpty(s string) interface{} {
 }
 
 // ─── Admin console (Super Admin read/query side, M5) ────────────────────────
+
+// ListVerifiedCollegeSummaries returns the id+name of every verified college
+// (for the data-quality overview panel — completion is computed via the
+// portal provider, single source of truth).
+func (r *Repository) ListVerifiedCollegeSummaries(ctx context.Context, tx pgx.Tx) ([]VerifiedCollegeSummary, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT id::text, name FROM catalog.colleges
+		WHERE deleted_at IS NULL AND partner_status = 'verified'
+		ORDER BY name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []VerifiedCollegeSummary
+	for rows.Next() {
+		var s VerifiedCollegeSummary
+		if err := rows.Scan(&s.ID, &s.Name); err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
 
 // ListApplicationsForAdmin returns every application as student → college →
 // course rows (reference AdminArea applications tab L1471–1478).

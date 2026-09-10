@@ -19,22 +19,29 @@
  
  func NewRepository() *Repository { return &Repository{} }
  
- // CollegeCard is the lightweight DTO returned by the search/list endpoint.
- // Mirrors the CollegeCard DTO in implementation-plan.md §4.4.2 #5.
- type CollegeCard struct {
- 	ID              string   `json:"id"`
- 	Name            string   `json:"name"`
- 	ShortName       string   `json:"short_name"`
- 	City            string   `json:"city"`
- 	State           string   `json:"state"`
- 	Ownership       string   `json:"ownership"`
- 	InstitutionType string   `json:"institution_type"`
- 	Rating          float64  `json:"rating"`
- 	ReviewsCount    int      `json:"reviews_count"`
- 	Score           int      `json:"score"`
- 	Sponsored       bool     `json:"sponsored"`
- 	MinTuition      *float64 `json:"min_tuition,omitempty"`
- }
+// CollegeCard is the lightweight DTO returned by the search/list endpoint.
+// Mirrors the CollegeCard DTO in implementation-plan.md §4.4.2 #5.
+// The Phase C social-proof metrics (applications_30d, views_30d,
+// courses_count, has_open_drive) are hydrated from the SECURITY DEFINER
+// aggregate platform.fn_public_college_metrics (migration 023).
+type CollegeCard struct {
+	ID              string   `json:"id"`
+	Name            string   `json:"name"`
+	ShortName       string   `json:"short_name"`
+	City            string   `json:"city"`
+	State           string   `json:"state"`
+	Ownership       string   `json:"ownership"`
+	InstitutionType string   `json:"institution_type"`
+	Rating          float64  `json:"rating"`
+	ReviewsCount    int      `json:"reviews_count"`
+	Score           int      `json:"score"`
+	Sponsored       bool     `json:"sponsored"`
+	MinTuition      *float64 `json:"min_tuition,omitempty"`
+	Applications30d int      `json:"applications_30d"`
+	Views30d        int      `json:"views_30d"`
+	CoursesCount    int      `json:"courses_count"`
+	HasOpenDrive    bool     `json:"has_open_drive"`
+}
  
  // SearchFilters holds the query parameters for college search.
  // Mirrors the reference SearchPage filters (lines 948–991).
@@ -143,18 +150,65 @@
  	}
  	defer rows.Close()
  
- 	var cards []CollegeCard
- 	for rows.Next() {
- 		var c CollegeCard
- 		if err := rows.Scan(&c.ID, &c.Name, &c.ShortName, &c.City, &c.State,
- 			&c.Ownership, &c.InstitutionType, &c.Rating, &c.ReviewsCount,
- 			&c.Score, &c.Sponsored, &c.MinTuition); err != nil {
- 			return nil, err
- 		}
- 		cards = append(cards, c)
- 	}
- 	return cards, rows.Err()
- }
+	var cards []CollegeCard
+	for rows.Next() {
+		var c CollegeCard
+		if err := rows.Scan(&c.ID, &c.Name, &c.ShortName, &c.City, &c.State,
+			&c.Ownership, &c.InstitutionType, &c.Rating, &c.ReviewsCount,
+			&c.Score, &c.Sponsored, &c.MinTuition); err != nil {
+			return nil, err
+		}
+		cards = append(cards, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := r.hydrateCardMetrics(ctx, tx, cards); err != nil {
+		return nil, err
+	}
+	return cards, nil
+}
+
+// hydrateCardMetrics fills the Phase C social-proof aggregates
+// (applications_30d, views_30d, courses_count, has_open_drive) from the
+// SECURITY DEFINER function platform.fn_public_college_metrics (migration 023).
+// The fn bypasses FORCE-RLS on purpose: these are public aggregate counts, not
+// row data (db-schema.md §11.2 / AGENTS.md §3.4).
+func (r *Repository) hydrateCardMetrics(ctx context.Context, tx pgx.Tx, cards []CollegeCard) error {
+	if len(cards) == 0 {
+		return nil
+	}
+	ids := make([]string, len(cards))
+	for i, c := range cards {
+		ids[i] = c.ID
+	}
+	rows, err := tx.Query(ctx, `
+		SELECT college_id::text, applications_30d, views_30d, courses_count, has_open_drive
+		FROM platform.fn_public_college_metrics($1::uuid[])`, ids)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	byID := make(map[string]*CollegeCard, len(cards))
+	for i := range cards {
+		byID[cards[i].ID] = &cards[i]
+	}
+	for rows.Next() {
+		var id string
+		var apps, views, courses int64
+		var openDrive bool
+		if err := rows.Scan(&id, &apps, &views, &courses, &openDrive); err != nil {
+			return err
+		}
+		if c, ok := byID[id]; ok {
+			c.Applications30d = int(apps)
+			c.Views30d = int(views)
+			c.CoursesCount = int(courses)
+			c.HasOpenDrive = openDrive
+		}
+	}
+	return rows.Err()
+}
  
  // ListColleges returns verified colleges for the landing page "Popular colleges" section.
  // Mirrors the reference's featured = db.colleges.filter(c => c.partnerStatus === "verified").slice(0, 4).
@@ -201,11 +255,59 @@
  	if err := r.loadCollegeExtensions(ctx, tx, id, &d); err != nil {
  		return nil, err
  	}
- 
- 	return &d, nil
- }
- 
- // GetCollegeByIDAnyStatus returns the full profile of a single college without
+ 	if err := r.hydrateDetailMetrics(ctx, tx, &d); err != nil {
+		return nil, err
+	}
+
+	return &d, nil
+}
+
+// hydrateDetailMetrics fills the Phase C public social-proof aggregates on a
+// CollegeDetail from platform.fn_public_college_metric (migration 023). The
+// fn only returns rows for verified colleges — a non-verified college's own
+// portal view simply gets zeros here (its real numbers live in the portal
+// analytics endpoint).
+func (r *Repository) hydrateDetailMetrics(ctx context.Context, tx pgx.Tx, d *CollegeDetail) error {
+	var apps, views, courses int64
+	var openDrive bool
+	err := tx.QueryRow(ctx, `
+		SELECT applications_30d, views_30d, courses_count, has_open_drive
+		FROM platform.fn_public_college_metric($1::uuid)`, d.ID).
+		Scan(&apps, &views, &courses, &openDrive)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil // not verified — leave zeros
+		}
+		return err
+	}
+	d.Applications30d = int(apps)
+	d.Views30d = int(views)
+	d.CoursesCount = int(courses)
+	d.HasOpenDrive = openDrive
+	return nil
+}
+
+// PlatformStats is the public trust-strip aggregate for the landing page
+// (Phase C, migration 024): verified college count + applications processed.
+type PlatformStats struct {
+	VerifiedColleges  int64 `json:"verified_colleges"`
+	ApplicationsTotal int64 `json:"applications_total"`
+}
+
+// GetPlatformStats reads the public aggregates from the SECURITY DEFINER
+// function platform.fn_platform_stats (migration 024). Platform-wide counts
+// are public aggregates, never row data.
+func (r *Repository) GetPlatformStats(ctx context.Context, tx pgx.Tx) (*PlatformStats, error) {
+	var s PlatformStats
+	if err := tx.QueryRow(ctx,
+		`SELECT verified_colleges, applications_total FROM platform.fn_platform_stats()`).
+		Scan(&s.VerifiedColleges, &s.ApplicationsTotal); err != nil {
+		return nil, err
+	}
+	return &s, nil
+}
+
+// GetCollegeByIDAnyStatus returns the full profile of a single college without
  // the partner_status='verified' filter. Used ONLY by the college's own portal
  // (college-role, RLS-scoped to app.current_college_id), so a draft/under-review
  // college can render its own portal while still being hidden from public search.
@@ -242,7 +344,10 @@
  	if err := r.loadCollegeExtensions(ctx, tx, id, &d); err != nil {
  		return nil, err
  	}
- 
+ 	if err := r.hydrateDetailMetrics(ctx, tx, &d); err != nil {
+		return nil, err
+	}
+
  	return &d, nil
  }
  

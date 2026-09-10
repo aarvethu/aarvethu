@@ -8,7 +8,7 @@
  import { T, C } from '@/lib/tokens';
  import { Btn, Card, SectionHeader, CardRail, Skeleton, EmptyState } from '@/components/ui';
  import { I } from '@/components/ui/icons';
- import { useColleges } from '@/hooks/use-colleges';
+ import { useColleges, usePlatformStats } from '@/hooks/use-colleges';
  
  export default function LandingPage() {
    const router = useRouter();

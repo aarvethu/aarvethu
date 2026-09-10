@@ -30,12 +30,23 @@ import (
 	phttp "github.com/aarvethu/server/internal/platform/http"
 )
 
-// PortalProvider supplies the admin college-detail view (completion + ARV +
-// flattened college profile). It is implemented by the router's portalAdapter,
-// which delegates to catalog.PortalService.ComputeCompletion/ComputeARV so the
-// reference formulas live in one place.
+// CompletionSummary is the admin-facing profile-completion summary: the
+// percent plus the reference missing-section labels.
+type CompletionSummary struct {
+	Percent int      `json:"percent"`
+	Missing []string `json:"missing"`
+}
+
+// PortalProvider supplies the admin console's portal-derived views
+// (completion + ARV + flattened college profile). It is implemented by the
+// router's portalAdapter, which delegates to catalog.PortalService.
+// ComputeCompletion/ComputeARV so the reference formulas live in one place.
 type PortalProvider interface {
 	CollegeDetail(ctx context.Context, tx pgx.Tx, collegeID string) (*CollegeDetailView, error)
+	// CollegeCompletion returns the completion percent + missing-section
+	// labels for one college (any status) — used by the admin colleges tab
+	// (reference L1469 "% complete") and the data-quality overview panel.
+	CollegeCompletion(ctx context.Context, tx pgx.Tx, collegeID string) (*CompletionSummary, error)
 }
 
 // ARVView is the admin-facing ARV summary (reference L1492 pill).
@@ -114,4 +125,45 @@ func (s *ConsoleService) RaiseQuestion(ctx context.Context, tx pgx.Tx, adminEmai
 // ListQuestions returns all admin/support questions, newest first.
 func (s *ConsoleService) ListQuestions(ctx context.Context, tx pgx.Tx) ([]map[string]interface{}, error) {
 	return s.repo.ListQuestions(ctx, tx)
+}
+
+// DataQualityCollege is one verified college with its missing profile
+// sections (reference AdminArea overview panel L1460/L1465).
+type DataQualityCollege struct {
+	ID      string   `json:"id"`
+	Name    string   `json:"name"`
+	Missing []string `json:"missing"`
+}
+
+// DataQuality returns every verified college that still has missing profile
+// sections, with the reference section labels (via the portal provider — the
+// single source of truth for the 12 completion checks).
+func (s *ConsoleService) DataQuality(ctx context.Context, tx pgx.Tx) ([]DataQualityCollege, error) {
+	summaries, err := s.repo.ListVerifiedCollegeSummaries(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	out := []DataQualityCollege{}
+	for _, cs := range summaries {
+		completion, err := s.portal.CollegeCompletion(ctx, tx, cs.ID)
+		if err != nil {
+			return nil, err
+		}
+		if len(completion.Missing) > 0 {
+			out = append(out, DataQualityCollege{ID: cs.ID, Name: cs.Name, Missing: completion.Missing})
+		}
+	}
+	return out, nil
+}
+
+// CollegeCompletion returns the completion summary for one college (admin
+// colleges tab "% complete", reference L1469).
+func (s *ConsoleService) CollegeCompletion(ctx context.Context, tx pgx.Tx, collegeID string) (*CompletionSummary, error) {
+	return s.portal.CollegeCompletion(ctx, tx, collegeID)
+}
+
+// VerifiedCollegeSummary is a {id, name} pair of a verified college.
+type VerifiedCollegeSummary struct {
+	ID   string
+	Name string
 }

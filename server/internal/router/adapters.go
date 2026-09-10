@@ -91,3 +91,21 @@ func (a *portalAdapter) CollegeDetail(ctx context.Context, tx pgx.Tx, collegeID 
 		},
 	}, nil
 }
+
+// CollegeCompletion implements admin.PortalProvider — the completion percent
+// plus the reference missing-section labels, computed by the catalog
+// PortalService (single source of truth for the 12 checks).
+func (a *portalAdapter) CollegeCompletion(ctx context.Context, tx pgx.Tx, collegeID string) (*admin.CompletionSummary, error) {
+	detail, err := a.repo.GetCollegeByIDAnyStatus(ctx, tx, collegeID)
+	if err != nil {
+		return nil, err
+	}
+	if detail == nil {
+		return nil, phttp.NewNotFound("college not found")
+	}
+	completion := a.portal.ComputeCompletion(detail)
+	return &admin.CompletionSummary{
+		Percent: completion.Percent,
+		Missing: completion.MissingSections,
+	}, nil
+}

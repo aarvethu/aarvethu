@@ -9,10 +9,14 @@
  import { useNotifications, useReadAll } from '@/features/engagement/hooks';
  
  // variant: 'pill' (student-shell floating pill) | 'topbar' (inline in TopBar).
+ // accent: the role-shell theme's primary color for the pill icon (defaults
+ // to trust blue).
  export function NotificationBell({
    variant = 'topbar',
+   accent,
  }: {
    variant?: 'pill' | 'topbar';
+   accent?: string;
  }) {
    const [open, setOpen] = useState(false);
    const { data } = useNotifications();
@@ -37,7 +41,7 @@
            className="flex items-center gap-1.5 rounded-full pl-3 pr-2.5 py-1.5 border shadow-sm"
            style={{ background: T.surface, borderColor: T.border, color: T.ink }}
          >
-           <I.Bell size={16} color={T.trust} />
+           <I.Bell size={16} color={accent || T.trust} />
            <span className="text-xs font-bold" style={{ color: T.body }}>
              {unread > 0 ? unread : '0'}
            </span>

@@ -1,13 +1,14 @@
- // features/admin/shared-panels.tsx — panels shared by the Support and Admin
- // consoles (reference SupportArea L1376–1383 / AdminArea L1479). The reference
- // uses the exact same TicketsPanel, ReviewModerationPanel and documents flat
- // list in BOTH areas, so they live here once and both areas import them —
- // single source of truth (§3.5), no duplicated UI.
- 'use client';
- import { useAdminReviews, useModerateReview, ReviewRow } from './hooks';
- import { useSupportTickets, useCloseTicket, useSupportDocuments, SupportTicket, SupportDoc } from '../support/hooks';
- import { Card, Pill, Btn } from '@/components/ui';
- import { T, C } from '@/lib/tokens';
+// features/shared/shared-panels.tsx — panels shared by the Support and Admin
+// consoles (reference SupportArea L1376–1383 / AdminArea L1479). The reference
+// uses the exact same TicketsPanel, ReviewModerationPanel and documents flat
+// list in BOTH areas, so they live here once and both areas import them —
+// single source of truth (§3.5), no duplicated UI.
+// Moved from features/admin/ (doc/implementation-plan.md line 25).
+'use client';
+import { useAdminReviews, useModerateReview, ReviewRow } from '@/features/admin/hooks';
+import { useSupportTickets, useCloseTicket, useSupportDocuments, SupportTicket, SupportDoc } from '@/features/support/hooks';
+import { Card, Pill, Btn } from '@/components/ui';
+import { T, C } from '@/lib/tokens';
  
  // ─── Questions tab: support tickets (reference L1381 TicketsPanel) ───────────
  export function TicketsPanel() {

@@ -86,18 +86,26 @@ func (h *Handler) Routes(r chi.Router) {
  	return email, true
  }
  
- func (h *Handler) Overview(w http.ResponseWriter, r *http.Request) {
- 	if _, ok := h.requireAdmin(w, r); !ok {
- 		return
- 	}
- 	tx := pmw.GetTx(r.Context())
- 	stats, err := h.repo.OverviewStats(r.Context(), tx)
- 	if err != nil {
- 		phttp.WriteError(w, err)
- 		return
- 	}
- 	phttp.JSON(w, http.StatusOK, stats)
- }
+func (h *Handler) Overview(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireAdmin(w, r); !ok {
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+	stats, err := h.repo.OverviewStats(r.Context(), tx)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	// Data-quality panel (reference L1460/L1465): verified colleges with
+	// missing profile sections.
+	dq, err := h.console.DataQuality(r.Context(), tx)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	stats["data_quality"] = dq
+	phttp.JSON(w, http.StatusOK, stats)
+}
  
  func (h *Handler) Funnel(w http.ResponseWriter, r *http.Request) {
  	if _, ok := h.requireAdmin(w, r); !ok {
@@ -125,18 +133,29 @@ func (h *Handler) Routes(r chi.Router) {
  	phttp.JSON(w, http.StatusOK, map[string]interface{}{"applications": apps})
  }
  
- func (h *Handler) Colleges(w http.ResponseWriter, r *http.Request) {
- 	if _, ok := h.requireAdmin(w, r); !ok {
- 		return
- 	}
- 	tx := pmw.GetTx(r.Context())
- 	cols, err := h.repo.ListColleges(r.Context(), tx)
- 	if err != nil {
- 		phttp.WriteError(w, err)
- 		return
- 	}
- 	phttp.JSON(w, http.StatusOK, map[string]interface{}{"colleges": cols})
- }
+func (h *Handler) Colleges(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireAdmin(w, r); !ok {
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+	cols, err := h.repo.ListColleges(r.Context(), tx)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	// Decorate each row with the profile-completion percent (reference L1469
+	// "% complete") via the portal provider — the reference formula's single
+	// source of truth.
+	for i := range cols {
+		completion, err := h.console.CollegeCompletion(r.Context(), tx, cols[i].ID)
+		if err != nil {
+			phttp.WriteError(w, err)
+			return
+		}
+		cols[i].Completion = completion.Percent
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"colleges": cols})
+}
  
  func (h *Handler) VerifyCollege(w http.ResponseWriter, r *http.Request) {
  	email, ok := h.requireAdmin(w, r)

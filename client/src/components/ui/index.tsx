@@ -22,56 +22,69 @@
    </span>
  );
  
- // Card — the base container. Reference: background #fff, border #ece5d6.
- // Phase 0 §0.10: border shifted from #ece5d6 to #E5E7EB (cool gray on white).
- export const Card: React.FC<{
-   className?: string;
-   style?: React.CSSProperties;
-   onClick?: () => void;
-   children: React.ReactNode;
- }> = ({ className = '', style, onClick, children }) => (
-   <div className={`rounded-2xl ${className}`} style={{ background: '#fff', border: `1px solid ${C.border}`, ...style }} onClick={onClick}>
-     {children}
-   </div>
- );
- 
- // Btn — primary CTA. Reference tones: jade, copper, midnight, danger.
- type Tone = 'jade' | 'copper' | 'midnight' | 'danger';
- type Variant = 'solid' | 'outline' | 'ghost';
- 
- const toneMap: Record<Tone, string> = {
-   jade: T.jade,
-   copper: T.copper,
-   midnight: T.midnight,
-   danger: C.danger,
- };
- 
- export const Btn: React.FC<{
-   tone?: Tone;
-   variant?: Variant;
-   className?: string;
-   onClick?: () => void;
-   disabled?: boolean;
-   children: React.ReactNode;
- }> = ({ tone = 'jade', variant = 'solid', className = '', onClick, disabled, children }) => {
-   const bg = toneMap[tone] || '#fff';
-   const style: React.CSSProperties =
-     variant === 'solid'
-       ? { background: bg, color: '#fff' }
-       : variant === 'outline'
-         ? { background: 'transparent', color: bg, border: `1px solid ${bg}` }
-         : { background: C.bubble, color: T.charcoal };
-   return (
-     <button
-       className={`text-sm font-semibold rounded-xl px-4 py-2 transition-opacity hover:opacity-90 disabled:opacity-40 ${className}`}
-       style={style}
-       onClick={onClick}
-       disabled={disabled}
-     >
-       {children}
-     </button>
-   );
- };
+// Card — the base container. Reference: background #fff, border #ece5d6.
+// Phase 0 §0.10: border shifted from #ece5d6 to #E5E7EB (cool gray on white).
+// hover (Phase C): lifts with a soft shadow for clickable cards (college
+// cards on the landing rail / search grid).
+export const Card: React.FC<{
+  className?: string;
+  style?: React.CSSProperties;
+  onClick?: () => void;
+  hover?: boolean;
+  children: React.ReactNode;
+}> = ({ className = '', style, onClick, hover = false, children }) => (
+  <div
+    className={`rounded-2xl ${hover ? 'transition-shadow hover:shadow-lg hover:-translate-y-0.5' : ''} ${className}`}
+    style={{ background: '#fff', border: `1px solid ${C.border}`, ...style }}
+    onClick={onClick}
+  >
+    {children}
+  </div>
+);
+
+// Btn — primary CTA. Reference tones: jade, copper, midnight, danger.
+// New roles (tokens.ts): trust (primary, non-conversion), growth (success),
+// action (high-value CTAs only — Apply Now / Check Eligibility / Log in).
+type Tone = 'jade' | 'copper' | 'midnight' | 'danger' | 'trust' | 'growth' | 'action';
+type Variant = 'solid' | 'outline' | 'ghost';
+
+const toneMap: Record<Tone, string> = {
+  jade: T.jade,
+  copper: T.copper,
+  midnight: T.midnight,
+  danger: C.danger,
+  trust: T.trust,
+  growth: T.growth,
+  action: T.action,
+};
+
+export const Btn: React.FC<{
+  tone?: Tone;
+  variant?: Variant;
+  full?: boolean;
+  className?: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  children: React.ReactNode;
+}> = ({ tone = 'jade', variant = 'solid', full = false, className = '', onClick, disabled, children }) => {
+  const bg = toneMap[tone] || '#fff';
+  const style: React.CSSProperties =
+    variant === 'solid'
+      ? { background: bg, color: '#fff' }
+      : variant === 'outline'
+        ? { background: 'transparent', color: bg, border: `1px solid ${bg}` }
+        : { background: C.bubble, color: T.charcoal };
+  return (
+    <button
+      className={`text-sm font-semibold rounded-xl px-4 py-2 transition-opacity hover:opacity-90 disabled:opacity-40 ${full ? 'w-full' : ''} ${className}`}
+      style={style}
+      onClick={onClick}
+      disabled={disabled}
+    >
+      {children}
+    </button>
+  );
+};
  
  // Modal — overlay dialog. Reference lines 497–501.
  export const Modal: React.FC<{
@@ -334,3 +347,144 @@
      </div>
    );
  };
+
+// ─── Phase C additions (landing/search/cutoff/analytics pages) ───────────────
+
+// Skeleton — loading placeholder shimmer.
+export const Skeleton: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <div
+    className={`animate-pulse rounded-xl ${className}`}
+    style={{ background: C.bubble }}
+  />
+);
+
+// EmptyState — friendly empty/error placeholder with optional icon + action.
+export const EmptyState: React.FC<{
+  title: string;
+  description?: string;
+  icon?: React.ReactNode;
+  action?: React.ReactNode;
+}> = ({ title, description, icon, action }) => (
+  <Card className="p-10 text-center">
+    <div className="flex justify-center mb-3" style={{ color: T.trust }}>
+      {icon}
+    </div>
+    <p className="font-bold" style={{ color: T.ink }}>{title}</p>
+    {description && (
+      <p className="text-sm mt-1.5 max-w-sm mx-auto" style={{ color: C.body }}>{description}</p>
+    )}
+    {action && <div className="mt-5 flex justify-center">{action}</div>}
+  </Card>
+);
+
+// SectionHeader — section title with an optional "View all" link (landing page).
+export const SectionHeader: React.FC<{
+  title: string;
+  onViewAll?: () => void;
+}> = ({ title, onViewAll }) => (
+  <div className="flex items-center justify-between mb-4">
+    <h2 className="text-xl font-extrabold tracking-tight" style={{ color: T.ink }}>{title}</h2>
+    {onViewAll && (
+      <button
+        onClick={onViewAll}
+        className="text-sm font-semibold hover:opacity-80"
+        style={{ color: T.trust }}
+      >
+        View all →
+      </button>
+    )}
+  </div>
+);
+
+// CardRail — horizontal snap-scroll rail of cards (landing page).
+export const CardRail: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-6xl mx-auto pb-3 snap-x">
+    {children}
+  </div>
+);
+
+// StatCard — analytics stat tile with an accent-colored icon.
+export const StatCard: React.FC<{
+  label: string;
+  value: React.ReactNode;
+  icon?: React.ReactNode;
+  accent?: string;
+  hint?: string;
+}> = ({ label, value, icon, accent, hint }) => (
+  <Card className="p-4">
+    <div className="flex items-start justify-between">
+      <div>
+        <p className="text-xs font-medium" style={{ color: C.body }}>{label}</p>
+        <p className="text-2xl font-extrabold mt-1" style={{ color: T.ink }}>{value}</p>
+        {hint && <p className="text-[11px] mt-1" style={{ color: C.muted }}>{hint}</p>}
+      </div>
+      {icon && (
+        <div
+          className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+          style={{ background: accent ? `${accent}14` : `${T.trust}14`, color: accent || T.trust }}
+        >
+          {icon}
+        </div>
+      )}
+    </div>
+  </Card>
+);
+
+// TrustBadge — DigiLocker integration badge (apply-flow documents step).
+// mode 'live' renders the full trust badge; 'sandbox' renders the honest
+// Demo/Sandbox tag (AGENTS.md mock-mode disclosure).
+export const TrustBadge: React.FC<{
+  mode?: 'live' | 'sandbox';
+  label?: string;
+}> = ({ mode = 'sandbox', label }) => {
+  if (mode === 'live') {
+    return (
+      <span
+        className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full"
+        style={{ background: `${T.trust}14`, color: T.trust }}
+      >
+        <I.ShieldCheck size={13} />
+        {label || 'Secured by DigiLocker · API Setu'}
+      </span>
+    );
+  }
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full"
+      style={{ background: `${C.danger}22`, color: C.danger }}
+    >
+      <I.Info size={13} />
+      {label || 'Demo DigiLocker Sandbox'}
+    </span>
+  );
+};
+
+// ExpandableDescription — clamps long text to N lines with a show more/less
+// toggle (college detail eligibility + review cards).
+export const ExpandableDescription: React.FC<{
+  text: string;
+  lines?: number;
+  className?: string;
+}> = ({ text, lines = 2, className = '' }) => {
+  const [expanded, setExpanded] = useState(false);
+  const clampStyle: React.CSSProperties = {
+    display: '-webkit-box',
+    WebkitLineClamp: lines,
+    WebkitBoxOrient: 'vertical',
+    overflow: 'hidden',
+  };
+  return (
+    <div className={className}>
+      <p className="text-xs leading-relaxed" style={{ ...clampStyle, ...(expanded ? {} : clampStyle) }}>
+        {text}
+      </p>
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="text-[11px] font-semibold mt-1 hover:opacity-80"
+        style={{ color: T.trust }}
+      >
+        {expanded ? 'Show less' : 'Show more'}
+      </button>
+    </div>
+  );
+};

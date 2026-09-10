@@ -74,12 +74,18 @@
  	Score           int            `json:"score"`
  	Sponsored       bool           `json:"sponsored"`
  	MinTuition      *float64       `json:"min_tuition,omitempty"`
- 	StartupFlags    map[string]any `json:"startup_flags"`
- 	CareerFlags     map[string]any `json:"career_flags"`
- 	IndustryFlags   map[string]any `json:"industry_flags"`
- 	PanoramaScenes  []string       `json:"panorama_scenes"`
- 	Scholarships    string         `json:"scholarships"`
- 	CorrectionNote  string         `json:"correction_note"`
+	StartupFlags    map[string]any `json:"startup_flags"`
+	CareerFlags    map[string]any `json:"career_flags"`
+	IndustryFlags   map[string]any `json:"industry_flags"`
+	PanoramaScenes  []string       `json:"panorama_scenes"`
+	Scholarships    string         `json:"scholarships"`
+	CorrectionNote  string         `json:"correction_note"`
+
+	// Phase C public social-proof aggregates (migration 023 fn).
+	Applications30d int  `json:"applications_30d"`
+	Views30d        int  `json:"views_30d"`
+	CoursesCount    int  `json:"courses_count"`
+	HasOpenDrive    bool `json:"has_open_drive"`
  
  	Legal          *CollegeLegal        `json:"legal,omitempty"`
  	Representative *CollegeRepresentative `json:"representative,omitempty"`

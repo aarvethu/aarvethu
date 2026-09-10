@@ -195,9 +195,14 @@
    startup_flags: Record<string, unknown>;
    career_flags: Record<string, unknown>;
    industry_flags: Record<string, unknown>;
-   panorama_scenes: string[];
-   scholarships: string;
-   correction_note?: string;
+  panorama_scenes: string[];
+  scholarships: string;
+  correction_note?: string;
+  // Phase C public social-proof aggregates (migration 023 fn).
+  applications_30d?: number;
+  views_30d?: number;
+  courses_count?: number;
+  has_open_drive?: boolean;
  
    legal?: CollegeLegal;
    representative?: CollegeRepresentative;

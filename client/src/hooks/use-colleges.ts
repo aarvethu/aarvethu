@@ -72,3 +72,18 @@
      queryFn: () => api<CollegesResponse>(`/colleges${params}`),
    });
  }
+
+// PlatformStats — public trust-strip numbers for the landing page
+// (GET /platform/stats, migration 024 fn): verified college count +
+// applications processed. Real aggregates, never row data.
+export interface PlatformStats {
+  verified_colleges: number;
+  applications_total: number;
+}
+
+export function usePlatformStats() {
+  return useQuery<PlatformStats>({
+    queryKey: ['platform-stats'],
+    queryFn: () => api<PlatformStats>(`/platform/stats`),
+  });
+}

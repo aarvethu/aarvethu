@@ -4,23 +4,31 @@
  import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
  import { api } from '@/lib/api-client';
  
- export interface AdminOverview {
-   total_colleges: number;
-   verified_colleges: number;
-   total_applications: number;
-   revenue: number;
- }
- 
- export interface CollegeRow {
-   id: string;
-   name: string;
-   city: string;
-   state: string;
-   partner_status: string;
-   correction_note?: string;
-   rating: number;
-   score: number;
- }
+export interface DataQualityCollege {
+  id: string;
+  name: string;
+  missing: string[];
+}
+
+export interface AdminOverview {
+  total_colleges: number;
+  verified_colleges: number;
+  total_applications: number;
+  revenue: number;
+  data_quality?: DataQualityCollege[];
+}
+
+export interface CollegeRow {
+  id: string;
+  name: string;
+  city: string;
+  state: string;
+  partner_status: string;
+  correction_note?: string;
+  rating: number;
+  score: number;
+  completion: number;
+}
  
  export interface StudentRow {
    id: string;
@@ -155,14 +163,117 @@
    });
  }
  
- export function useDecideRefund() {
-   const qc = useQueryClient();
-   return useMutation({
-     mutationFn: ({ id, decision, note }: { id: string; decision: string; note?: string }) =>
-       api<{ message: string }>(`/admin/refunds/${id}`, {
-         method: 'PATCH',
-         body: JSON.stringify({ decision, note: note || '' }),
-       }),
-     onSuccess: () => qc.invalidateQueries({ queryKey: ['refunds'] }),
-   });
- }
+export function useDecideRefund() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, decision, note }: { id: string; decision: string; note?: string }) =>
+      api<{ message: string }>(`/admin/refunds/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ decision, note: note || '' }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['refunds'] }),
+  });
+}
+
+// ─── Admin console (reference AdminArea L1471–1497) ─────────────────────────
+
+export interface AdminAppRow {
+  id: string;
+  student: string;
+  college: string;
+  course: string;
+  status: string;
+}
+
+export interface AdminPaymentRow {
+  id: string;
+  txn_id: string;
+  college: string;
+  method: string;
+  amount: number;
+  status?: string;
+}
+
+export interface AdminRefundRow {
+  id: string;
+  application_id?: string;
+  app_number?: string;
+  student_email?: string;
+  college_name?: string;
+  type: string;
+  refund_percent?: number;
+  reason: string;
+  amount: number;
+  status: string;
+  decision_note?: string;
+  decided_by?: string;
+  decided_at?: string;
+  created_at?: string;
+}
+
+export interface AdminCollegeDetail {
+  college: {
+    id?: string;
+    name?: string;
+    partner_status: string;
+    institution_type?: string;
+    ownership?: string;
+    city?: string;
+    state?: string;
+    official_email?: string;
+    official_phone?: string;
+    course_count?: number;
+    rep_name?: string;
+    rep_designation?: string;
+    legal_naac?: string;
+    legal_aishe?: string;
+    legal_aicte?: string;
+    bank_account_name?: string;
+    bank_account_number?: string;
+    bank_ifsc?: string;
+  };
+  arv: { score: number; level: string };
+  completion: { percent: number };
+}
+
+export function useAdminApplications() {
+  return useQuery<{ applications: AdminAppRow[] }>({
+    queryKey: ['admin-applications'],
+    queryFn: () => api(`/admin/applications`),
+  });
+}
+
+export function useAdminPayments() {
+  return useQuery<{ payments: AdminPaymentRow[] }>({
+    queryKey: ['admin-payments'],
+    queryFn: () => api(`/admin/payments`),
+  });
+}
+
+// GET /admin/refunds — the admissions admin refund panel (query key matches
+// useDecideRefund's invalidation).
+export function useAdminRefunds() {
+  return useQuery<{ refund_requests: AdminRefundRow[] }>({
+    queryKey: ['refunds'],
+    queryFn: () => api(`/admin/refunds`),
+  });
+}
+
+export function useAdminCollegeDetail(id: string) {
+  return useQuery<AdminCollegeDetail>({
+    queryKey: ['admin-college-detail', id],
+    queryFn: () => api(`/admin/colleges/${id}`),
+    enabled: id.length > 0,
+  });
+}
+
+// POST /admin/questions {to_user_email, message} — reference L1436–1445.
+export function useRaiseQuestion() {
+  return useMutation({
+    mutationFn: ({ to_user_email, message }: { to_user_email: string; message: string }) =>
+      api<{ message: string }>(`/admin/questions`, {
+        method: 'POST',
+        body: JSON.stringify({ to_user_email, message }),
+      }),
+  });
+}

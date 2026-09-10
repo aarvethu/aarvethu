@@ -34,21 +34,25 @@
    date: string;
  };
  
- export function TopBar({
-   session,
-   notifs = [],
-   onLogin,
-   onLogout,
-   markRead,
-   onOpenMobileNav,
- }: {
-   session?: TopBarSession | null;
-   notifs?: TopBarNotif[];
-   onLogin?: () => void;
-   onLogout?: () => void;
-   markRead?: () => void;
-   onOpenMobileNav?: () => void;
- } = {}) {
+export function TopBar({
+  session,
+  notifs = [],
+  onLogin,
+  onLogout,
+  markRead,
+  onOpenMobileNav,
+  variant = 'glass',
+}: {
+  session?: TopBarSession | null;
+  notifs?: TopBarNotif[];
+  onLogin?: () => void;
+  onLogout?: () => void;
+  markRead?: () => void;
+  onOpenMobileNav?: () => void;
+  /** Visual treatment: 'glass' (public pages, translucent over the hero) or
+   *  'strap' (role consoles, solid on the page background). */
+  variant?: 'glass' | 'strap';
+} = {}) {
    const router = useRouter();
    const [notifOpen, setNotifOpen] = useState(false);
  
@@ -72,8 +76,11 @@
      else router.push('/');
    };
  
-   return (
-     <header className="sticky top-0 z-30" style={{ background: T.trust }}>
+  return (
+    <header
+      className="sticky top-0 z-30"
+      style={{ background: variant === 'glass' ? 'rgba(0, 82, 204, 0.92)' : T.trust }}
+    >
        <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6 py-3.5 flex items-center justify-between">
          {/* Logo — gradient "A" box + AARVETHU */}
          <button className="flex items-center gap-2" onClick={goHome}>

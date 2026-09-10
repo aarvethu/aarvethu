@@ -3,7 +3,7 @@
  'use client';
  import React, { useState } from 'react';
  import { useRouter } from 'next/navigation';
- import { C } from '@/lib/tokens';
+ import { T, C } from '@/lib/tokens';
  import { Modal, Btn, Field, TInput } from '@/components/ui';
  import { useAuth } from '@/lib/auth-context';
  
