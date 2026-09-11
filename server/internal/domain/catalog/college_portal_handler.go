@@ -39,9 +39,10 @@
  
  // Routes registers the college portal routes (mounted under /api).
  func (h *PortalHandler) Routes(r chi.Router) {
- 	r.Route("/college", func(r chi.Router) {
- 		r.Get("/portal", h.GetPortal)
- 		r.Patch("/profile", h.UpdateProfile)
+	r.Route("/college", func(r chi.Router) {
+		r.Get("/portal", h.GetPortal)
+		r.Get("/portal/motivation", h.GetMotivation)
+		r.Patch("/profile", h.UpdateProfile)
  		r.Post("/submit-verification", h.SubmitVerification)
  
  		for _, section := range []string{"legal", "representative", "bank", "infra", "admission", "placement", "hostel", "food", "startup", "career"} {

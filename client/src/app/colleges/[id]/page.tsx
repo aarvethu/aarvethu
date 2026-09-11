@@ -934,8 +934,8 @@
          value={text}
          onChange={(e) => setText(e.target.value)}
          placeholder="Share your experience…"
-         className="w-full rounded-xl px-3 py-2.5 text-sm outline-none mt-2"
-         style={{ background: T.sand, minHeight: 80 }}
+         className="aur-input w-full rounded-xl px-3 py-2.5 text-sm outline-none mt-2"
+         style={{ minHeight: 80 }}
        />
        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3">
          {Object.entries(ratings).map(([k, v]) => (
@@ -944,8 +944,7 @@
              <select
                value={v}
                onChange={(e) => setRatings({ ...ratings, [k]: Number(e.target.value) })}
-               className="rounded-lg px-2 py-1 text-xs"
-               style={{ background: T.sand, color: T.charcoal }}
+               className="aur-input rounded-lg px-2 py-1 text-xs"
              >
                {[1, 2, 3, 4, 5].map((n) => (
                  <option key={n} value={n}>{n}</option>

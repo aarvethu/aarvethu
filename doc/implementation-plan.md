@@ -62,6 +62,11 @@
  | `client/src/app/cutoff-predictor/page.tsx` | Honest cutoff page vs published cutoffs | Student shell sidebar item, no fabricated data |
  | `client/src/app/guidelines/page.tsx` | Support guidelines content + legal-doc links | Student shell sidebar item, `ARCHITECTURE.md` §14.3 S-10 |
  | `server/internal/domain/catalog/cutoff_repository.go` + `ListCutoffs` (service/handler) + `migrations/027_security_definer_public_college_cutoffs.sql` | `GET /colleges/cutoffs` — real college-published admission text | Student shell Cutoff Predictor, `client-architecture.md` §6.1 #7 |
- | `client/tailwind.config.js` | Tailwind config matching v2 | Phase 0.1 decision |
+  | `client/tailwind.config.js` | Tailwind config matching v2 | Phase 0.1 decision |
+  | `client/src/lib/auth-redirect.ts` | Internal post-login redirect intent (sessionStorage + `sanitizeRedirectPath`, 15-min expiry) — never a URL param | User-directed login-page migration, `client-architecture.md` §6.1 |
+  | `client/src/app/login/page.tsx` | `/login` — password-only login page (bare shell, email+password+remember-me → `POST /auth/login`, pending-redirect return, authed bounce, `RegisterModal` mount) | User-directed login-page migration, `client-architecture.md` §6.1 |
+  | `client/src/components/auth-modals.tsx` | `RegisterModal` only (`LoginModal` + demo chips removed — login is now the `/login` page) | User-directed login-page migration, `client-architecture.md` §6.1 |
+  | `client/src/lib/auth-context.tsx` `login` | Forwards `rememberMe` to `POST /auth/login` | User-directed login-page migration, `client-architecture.md` §6.1 |
+  | `server/internal/domain/identity/{dto,service,handler}.go` | `LoginRequest.RememberMe` → session + refresh-cookie TTL (24h unchecked, 720h/30d checked) | User-directed login-page migration, `server-architecture.md` §14.6 X-1 |
 
  ---

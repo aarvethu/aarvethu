@@ -95,14 +95,17 @@
      };
    }, []);
  
-   const login = useCallback(async (email: string, password: string) => {
-     const res = await api<AuthResponse>('/auth/login', {
-       method: 'POST',
-       body: JSON.stringify({ email, password }),
-     });
-     setUser(res.user);
-     return res.user;
-   }, []);
+    const login = useCallback(
+      async (email: string, password: string, rememberMe?: boolean) => {
+        const res = await api<AuthResponse>('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email, password, rememberMe: !!rememberMe }),
+        });
+        setUser(res.user);
+        return res.user;
+      },
+      []
+    );
  
    const register = useCallback(async (input: RegisterInput) => {
      const { role, ...rest } = input;

@@ -34,8 +34,8 @@ export const Card: React.FC<{
   children: React.ReactNode;
 }> = ({ className = '', style, onClick, hover = false, children }) => (
   <div
-    className={`rounded-2xl ${hover ? 'transition-shadow hover:shadow-lg hover:-translate-y-0.5' : ''} ${className}`}
-    style={{ background: '#fff', border: `1px solid ${C.border}`, ...style }}
+    className={`rounded-2xl shadow-sm ${hover ? 'transition-shadow hover:shadow-lg hover:-translate-y-0.5' : ''} ${className}`}
+    style={{ background: T.surface, border: `1px solid ${C.border}`, ...style }}
     onClick={onClick}
   >
     {children}
@@ -76,7 +76,7 @@ export const Btn: React.FC<{
         : { background: C.bubble, color: T.charcoal };
   return (
     <button
-      className={`text-sm font-semibold rounded-xl px-4 py-2 transition-opacity hover:opacity-90 disabled:opacity-40 ${full ? 'w-full' : ''} ${className}`}
+      className={`text-sm font-semibold rounded-xl px-4 py-2 min-h-[44px] transition-opacity hover:opacity-90 disabled:opacity-40 ${full ? 'w-full' : ''} ${className}`}
       style={style}
       onClick={onClick}
       disabled={disabled}
@@ -135,26 +135,28 @@ export const Btn: React.FC<{
    </div>
  );
  
- // TInput — text input. Reference: background T.sand, border #e4ddc9.
- // Phase 0 §0.10: background white, border cool gray.
- export const TInput: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = (props) => (
-   <input
-     className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
-     style={{ background: T.sand, color: T.charcoal, border: `1px solid ${C.border}` }}
-     {...props}
-   />
- );
- 
- // TSelect — select dropdown.
- export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = ({ children, ...props }) => (
-   <select
-     className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
-     style={{ background: T.sand, color: T.charcoal, border: `1px solid ${C.border}` }}
-     {...props}
-   >
-     {children}
-   </select>
- );
+// TInput — text input. Phase A fix: white surface bg + visible border +
+// trust-blue focus ring (the reported "mingles with bg" bug — never render an
+// input the same color as the page). className is merged so callers can extend
+// instead of clobbering the base styles (props spread last only for value/onChange).
+export const TInput: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = ({ className = '', style, ...props }) => (
+  <input
+    className={`aur-input w-full rounded-xl px-3 py-2.5 text-sm outline-none min-h-[44px] ${className}`}
+    style={style}
+    {...props}
+  />
+);
+
+// TSelect — select dropdown. Same Phase A fix as TInput.
+export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = ({ className = '', style, children, ...props }) => (
+  <select
+    className={`aur-input w-full rounded-xl px-3 py-2.5 text-sm outline-none min-h-[44px] ${className}`}
+    style={style}
+    {...props}
+  >
+    {children}
+  </select>
+);
  
  // Unavailable — grey italic placeholder for missing data (reference line 519).
  export const Unavailable: React.FC<{ label?: string }> = ({ label = 'Information not available yet.' }) => (
@@ -198,17 +200,15 @@ export const Btn: React.FC<{
    const filtered = options.filter((o) => o.label.toLowerCase().includes(q.toLowerCase()));
    return (
      <div className="relative">
-       <button
-         type="button"
-         disabled={disabled}
-         onClick={() => setOpen(!open)}
-         className="w-full rounded-xl px-3 py-2.5 text-sm text-left flex items-center justify-between disabled:opacity-50"
-         style={{
-           background: T.sand,
-           color: selected ? T.charcoal : C.faint,
-           border: `1px solid ${C.border}`,
-         }}
-       >
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setOpen(!open)}
+          className="aur-input w-full rounded-xl px-3 py-2.5 text-sm text-left flex items-center justify-between gap-2 disabled:opacity-50 min-h-[44px]"
+          style={{
+            color: selected ? T.charcoal : C.faint,
+          }}
+        >
          {selected ? selected.label : placeholder}
          <I.ArrowR size={13} style={{ transform: open ? 'rotate(90deg)' : 'rotate(0deg)' }} />
        </button>
@@ -239,7 +239,7 @@ export const Btn: React.FC<{
                    setQ('');
                  }}
                  className="w-full text-left px-3 py-2 text-sm hover:opacity-80"
-                 style={{ color: T.charcoal, background: o.value === value ? T.sand : 'transparent' }}
+                  style={{ color: T.charcoal, background: o.value === value ? `${T.trust}14` : 'transparent' }}
                >
                  {o.label}
                </button>

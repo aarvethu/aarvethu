@@ -28,14 +28,8 @@
    const [rememberMe, setRememberMe] = useState(false);
    const [error, setError] = useState('');
    const [busy, setBusy] = useState(false);
-   const [registerOpen, setRegisterOpen] = useState(false);
+    const [registerOpen, setRegisterOpen] = useState(false);
 
-  const fillDemo = (a: { email: string; password: string }) => {
-    setEmail(a.email);
-    setPassword(a.password);
-    setError('');
-  };
- 
    // Already authenticated → bounce to the role home (fresh entry).
    useEffect(() => {
      if (!loading && user) {
@@ -82,13 +76,40 @@
              Log in to continue to your dashboard.
            </p>
  
-           {error && (
-             <p className="text-xs mb-3 text-center" style={{ color: C.danger }}>
-               {error}
-             </p>
-           )}
- 
-           <div className="space-y-4">
+            {error && (
+              <p className="text-xs mb-3 text-center" style={{ color: C.danger }}>
+                {error}
+              </p>
+            )}
+
+            {/* Demo/sandbox credentials — tap a role to autofill (reference parity) */}
+            <div className="mb-5">
+              <p className="text-xs mb-2 text-center" style={{ color: C.muted }}>
+                Demo/sandbox build — tap a role to autofill its demo credentials.
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { label: 'Student', email: 'student@demo.aarvethu.com', password: 'Demo@123' },
+                  { label: 'College Partner', email: 'admin@demo.college.com', password: 'Demo@123' },
+                  { label: 'Support/Admin', email: 'support@aarvethu.com', password: 'Demo@123' },
+                  { label: 'Super Admin', email: 'superadmin@aarvethu.com', password: 'SuperAdmin@123' },
+                ].map((a) => (
+                  <button
+                    key={a.email}
+                    onClick={() => { setEmail(a.email); setPassword(a.password); setError(''); }}
+                    className="rounded-xl px-3 py-2.5 text-left text-xs font-semibold border"
+                    style={{ background: T.bg, color: T.trust, borderColor: T.border }}
+                  >
+                    {a.label}
+                    <p className="font-normal text-[10px] mt-0.5 truncate" style={{ color: C.muted }}>
+                      {a.email}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-4">
              <Field label="Email">
                <TInput
                  value={email}

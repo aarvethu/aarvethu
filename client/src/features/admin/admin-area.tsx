@@ -405,8 +405,8 @@ export function AdminArea() {
                value={questionText}
                onChange={(e) => setQuestionText(e.target.value)}
                placeholder="e.g. Please upload your latest NAAC certificate"
-               className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
-               style={{ background: T.sand, minHeight: 80 }}
+               className="aur-input w-full rounded-xl px-3 py-2.5 text-sm outline-none"
+               style={{ minHeight: 80 }}
              />
              <Btn
                onClick={() => {
@@ -433,8 +433,8 @@ export function AdminArea() {
                value={correctionNote}
                onChange={(e) => setCorrectionNote(e.target.value)}
                placeholder="e.g. Please update your NAAC certificate"
-               className="w-full rounded-xl px-3 py-2.5 text-sm outline-none"
-               style={{ background: T.sand, minHeight: 80 }}
+               className="aur-input w-full rounded-xl px-3 py-2.5 text-sm outline-none"
+               style={{ minHeight: 80 }}
              />
              <Btn
                onClick={() => {

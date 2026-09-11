@@ -56,11 +56,11 @@
  		return
  	}
  
- 	// Issue CSRF token for the new session
- 	pmw.IssueCSRFToken(w, h.isProduction)
- 
- 	// Set auth cookies
- 	h.svc.SetAuthCookies(w, access, refresh, h.isProduction)
+	// Issue CSRF token for the new session
+	pmw.IssueCSRFToken(w, h.isProduction)
+
+	// Set auth cookies
+	h.svc.SetAuthCookies(w, access, refresh, h.svc.cfg.RefreshTTL, h.isProduction)
  
  	phttp.JSON(w, http.StatusCreated, AuthResponse{User: *user})
  }
@@ -82,17 +82,17 @@
  	ip := clientIP(r)
  	ua := r.UserAgent()
  
- 	user, access, refresh, err := h.svc.Login(r.Context(), tx, req, ip, ua)
- 	if err != nil {
- 		phttp.WriteError(w, err)
- 		return
- 	}
- 
- 	// Issue CSRF token
- 	pmw.IssueCSRFToken(w, h.isProduction)
- 
- 	// Set auth cookies
- 	h.svc.SetAuthCookies(w, access, refresh, h.isProduction)
+	user, access, refresh, err := h.svc.Login(r.Context(), tx, req, ip, ua)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+
+	// Issue CSRF token
+	pmw.IssueCSRFToken(w, h.isProduction)
+
+	// Set auth cookies (refresh MaxAge matches the session's remember-me TTL)
+	h.svc.SetAuthCookies(w, access, refresh, h.svc.loginRefreshTTL(req), h.isProduction)
  
  	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
  }
@@ -121,8 +121,8 @@
  		return
  	}
  
- 	// Set rotated cookies
- 	h.svc.SetAuthCookies(w, access, refresh, h.isProduction)
+	// Set rotated cookies
+	h.svc.SetAuthCookies(w, access, refresh, h.svc.cfg.RefreshTTL, h.isProduction)
  
  	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
  }

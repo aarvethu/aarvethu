@@ -26,10 +26,33 @@
 // Routes registers the catalog routes on the chi router.
 func (h *Handler) Routes(r chi.Router) {
 	r.Get("/colleges", h.SearchColleges)
+	// Register the literal /colleges/cutoffs before /colleges/{id} so chi
+	// matches the literal path first (Cutoff Predictor, migration 027).
+	r.Get("/colleges/cutoffs", h.GetCutoffs)
 	r.Get("/colleges/{id}", h.GetCollegeDetail)
 	// Student review submission (reference ReviewForm L1072–1078: eligibility =
 	// has an application at the college; sandbox auto-approves).
 	r.Post("/colleges/{id}/reviews", h.PostReview)
+}
+
+// GetCutoffs handles GET /colleges/cutoffs — every verified college's published
+// cutoff/eligibility text. Public read-only endpoint. Backs the Cutoff Predictor
+// page with deterministic real data (no fabricated historical statistics).
+func (h *Handler) GetCutoffs(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	cutoffs, err := h.svc.GetCutoffs(r.Context(), tx)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{
+		"cutoffs": cutoffs,
+		"count":   len(cutoffs),
+	})
 }
 
  // GetCollegeDetail handles GET /colleges/{id}.

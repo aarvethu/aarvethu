@@ -35,11 +35,19 @@
  	return s.repo.SearchColleges(ctx, tx, f)
  }
  
- // GetCollegeByID returns the full read-side profile of a single verified college.
- // RLS + the repository's verified filter enforce trust rule §12.2.
- func (s *Service) GetCollegeByID(ctx context.Context, tx pgx.Tx, id string) (*CollegeDetail, error) {
- 	return s.repo.GetCollegeByID(ctx, tx, id)
- }
+// GetCollegeByID returns the full read-side profile of a single verified college.
+// RLS + the repository's verified filter enforce trust rule §12.2.
+func (s *Service) GetCollegeByID(ctx context.Context, tx pgx.Tx, id string) (*CollegeDetail, error) {
+	return s.repo.GetCollegeByID(ctx, tx, id)
+}
+
+// GetCutoffs returns every verified college's published cutoff/eligibility text
+// for the Cutoff Predictor page. Deterministic real data from the SECURITY
+// DEFINER function platform.fn_public_college_cutoffs() (migration 027) — no
+// fabricated historical cutoffs.
+func (s *Service) GetCutoffs(ctx context.Context, tx pgx.Tx) ([]CollegeCutoff, error) {
+	return s.repo.ListCutoffs(ctx, tx)
+}
  
 // RecordCollegeView records one profile view for the analytics counter. The
 // helper is a no-op if it fails (view tracking must never block the public

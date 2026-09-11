@@ -64,7 +64,7 @@ client/
     │   │   └── [id]/
     │   │       └── page.tsx       # /colleges/:id — read-only profile (useCollegeDetail)
     │   ├── about/page.tsx         # /about — static About page
-    │   ├── login/page.tsx         # /login — password-only login page (bare shell, remember-me, demo autofill buttons, pending redirect)
+    │   ├── login/page.tsx         # /login — password-only login page (bare shell, remember-me, pending redirect)
     │   ├── terms/page.tsx         # /terms — GET /api/legal/terms
     │   ├── refund-policy/page.tsx # /refund-policy — GET /api/legal/refund_policy
     ├── components/

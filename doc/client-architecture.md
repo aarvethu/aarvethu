@@ -31,7 +31,7 @@ client/src/
 │   ├── notification-bell.tsx     # Bell pill/dropdown — shell + TopBar (accent)
 │   ├── need-login.tsx            # RoleGate + login-capture/denial card
 │   ├── site-footer.tsx           # Public-route footer
-│   ├── auth-modals.tsx           # Login/register forms (mounted on /login)
+│   ├── auth-modals.tsx           # RegisterModal only (registration on /login)
 │   ├── payment-modal.tsx         # Razorpay sandbox payment flow
 │   ├── college-card.tsx          # Reused in search/landing/saved
 │   ├── application-card.tsx      # Student application + doc view
@@ -76,7 +76,7 @@ client/src/
 │   ├── india.ts                  # States/districts
 │   ├── profile-completion.ts
 │   ├── pdf.ts                    # Document/PDF helpers
-│   └── auth-redirect.ts          # Post-login role home map (roleHome)
+│   └── auth-redirect.ts          # Pending post-login redirect store (§6.1)
 └── styles/
     └── globals.css               # Design system + .aur-shell-backdrop + .aur-input
 ```
@@ -89,6 +89,35 @@ New roles: `trust` #0052CC, `action` #FF6600, `growth` #10B981, `bg` #F9FAFB,
 `surface` #FFFFFF, `ink` #0F172A, `body` #475569, `muted` #94A3B8, `border` #E2E8F0.
 Old names (`midnight/copper/jade/sand/charcoal`) are deprecated aliases pointing at
 the new values; the role folders (college/admin/support/shared) use the real names.
+
+### §6.1 Login page + internal redirect control (user-directed deviation)
+The login **modal** (`LoginModal` in `auth-modals.tsx`, previously triggered from
+TopBar + RoleGate) is replaced by a dedicated `/login` page. It renders **bare**
+(no TopBar/shell chrome — see app-shell dispatch §6.1a). Post-login redirection
+moves from a hardcoded role home to a **validated internal redirect intent**:
+
+- **`lib/auth-redirect.ts`** is the single store: `setPendingRedirect` /
+  `consumePendingRedirect(fallback)` / `clearPendingRedirect` /
+  `peekPendingRedirect`, plus `sanitizeRedirectPath` (same-origin-only: rejects
+  `//`, `\`, control chars, `/login` loops; 15-min expiry). Backed by
+  `sessionStorage` — the intent **never** appears in a URL parameter, so an open
+  redirect is structurally impossible.
+- **RoleGate** (`need-login.tsx`) captures `pathname + search` as the intent →
+  the user returns exactly where they were headed (fixes the lost-deep-link flaw).
+- **TopBar** login → `/login` with **no** intent (fresh-entry policy → role home).
+- **`/login` page**: email + password + "Keep me signed in for 30 days"
+  (remember-me) → real `POST /auth/login`; success → `consumePendingRedirect(roleHome)`;
+  already-authed visitors bounce to their role home; suspended accounts show the
+  403 inline; `RegisterModal` is mounted locally via "Register new applicant
+  profile →".
+- **Remember-me is real**: `LoginRequest.rememberMe` sets the refresh/session TTL —
+  24h when unchecked, the full configured refresh TTL (default 720h / 30 days)
+  when checked. The server keeps the refresh cookie `MaxAge` and the session row's
+  `expires_at` on the same TTL (`server-architecture.md` §5.1).
+- **Omitted (user choice)**: Google/DigiLocker/OTP/Forgot-password/app-ID login,
+  and the demo-credential chips. Seeded demo accounts still authenticate normally.
+- The `/login` right panel is static brand copy (same non-functional precedent as
+  the landing marketing copy — no data, no state).
 
 ### §6.1a Role shells (user-directed deviation)
 All four roles render through ONE themable shell, `components/role-shell.tsx`
@@ -117,6 +146,21 @@ colors + nav). Config lives in `components/nav-config.ts`; themes in
   floating pill matches each role; defaults to `T.trust` in the TopBar.
 - **Honest deferral**: sidebar count badges are not implemented; the same live
   pending-verification banner on the Overview tab remains the signal.
+
+### §6.1b Landing hero (user-directed deviation, 2026-09-11)
+The landing hero (`app/page.tsx`) is a **DITTO redesign** of an uploaded image,
+deviating from `reference/aarvethu-app-v8.html`: it adds an announcement pill
+(→ `/applications`), a location + stream **select pair** (native `<select>`
+overlaid invisibly over a custom-styled control — accessible, no fake dropdowns),
+4 trending search chips, and a 4-column stats band. All hero copy — the pill text,
+H1 (only the trailing "e." peach), subtext, placeholder, CTA labels, and the
+`98.4% / 1.2M+ / ₹48 Cr+ / 0 Hidden` stats — is **static brand copy** (no fake
+APIs, no pretend-computed values). Every clickable element still routes to a REAL
+route: `/search?query=`, `/search?state=` (existing `GET /api/colleges` filters;
+location options derive from real verified colleges, same pattern as `/search`),
+or `/applications` (anon hits the real RoleGate login prompt). The server has no
+stream facet, so a stream selection routes as a query term and may honestly return
+zero results. The popular-colleges section below the hero is untouched.
 
 ### §6.3a Shared panels live once
 `features/shared/shared-panels.tsx` holds `TicketsPanel`, `ReviewModerationPanel`,

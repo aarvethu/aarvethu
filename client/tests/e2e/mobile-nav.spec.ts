@@ -56,12 +56,46 @@
    await expect(page.getByRole('button', { name: /Apply/i })).toBeVisible();
  });
  
- test('search inputs render white on the page background (search-bar fix)', async ({ page }) => {
-   await gotoLogin(page);
-   // Landing hero search pill — the reported "mingles with bg" spot.
-   const heroInput = page.locator('input[placeholder*="Search colleges"]');
-   await expect(heroInput).toBeVisible();
-   const pill = heroInput.locator('..'); // the white pill container
-   const pillBg = await pill.evaluate((el) => getComputedStyle(el).backgroundColor);
-   expect(pillBg).not.toBe('rgb(236, 239, 244)'); // old #ECEFF4 page bg — inputs must differ
- });
+test('search inputs render white on the page background (search-bar fix)', async ({ page }) => {
+  await gotoLogin(page);
+  // Landing hero search pill — the reported "mingles with bg" spot.
+  const heroInput = page.locator('input[placeholder*="Search colleges"]');
+  await expect(heroInput).toBeVisible();
+  const pill = heroInput.locator('..'); // the white pill container
+  const pillBg = await pill.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(pillBg).not.toBe('rgb(236, 239, 244)'); // old #ECEFF4 page bg — inputs must differ
+});
+
+test('every /search filter input is a white surface distinct from the page bg', async ({ page }) => {
+  await gotoLogin(page);
+  await login(page, DEMO.student.email, DEMO.student.password);
+  await page.goto('/search');
+  await page.waitForLoadState('domcontentloaded');
+
+  // Page background must differ from every input/select surface.
+  const pageBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(pageBg).toBe('rgb(249, 250, 251)'); // #F9FAFB
+
+  // At 360px the inline desktop row is hidden — the mobile inputs live in the
+  // FilterSheet. Open it and assert against those (same TInput/TSelect components).
+  const filtersBtn = page.getByRole('button', { name: /Filters/ }).first();
+  await filtersBtn.click();
+
+  const controls = page.locator('.aur-input:visible');
+  const count = await controls.count();
+  expect(count).toBeGreaterThan(0);
+  for (let i = 0; i < count; i++) {
+    const bg = await controls.nth(i).evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(bg).toBe('rgb(255, 255, 255)'); // #FFFFFF surface — never the page bg
+  }
+
+  // Focus ring: trust-blue on the first visible control. The ring has a 120ms
+  // transition — settle before reading the computed style.
+  const first = controls.first();
+  await first.click();
+  await page.waitForTimeout(300);
+  const shadow = await first.evaluate((el) => getComputedStyle(el).boxShadow);
+  expect(shadow).toContain('rgba(0, 82, 204'); // trust #0052CC ring
+  const borderColor = await first.evaluate((el) => getComputedStyle(el).borderColor);
+  expect(borderColor).toBe('rgb(0, 82, 204)');
+});

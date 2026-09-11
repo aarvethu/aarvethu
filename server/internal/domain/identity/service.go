@@ -22,10 +22,15 @@
  	"golang.org/x/crypto/argon2"
  )
  
- var (
- 	emailRegex   = regexp.MustCompile(`^[^@]+@[^@]+\.[^@]+$`)
- 	mobileRegex  = regexp.MustCompile(`^[6-9]\d{9}$`)
- )
+var (
+	emailRegex   = regexp.MustCompile(`^[^@]+@[^@]+\.[^@]+$`)
+	mobileRegex  = regexp.MustCompile(`^[6-9]\d{9}$`)
+)
+
+// shortSessionTTL is the refresh/session lifetime when "Remember me" is NOT
+// checked on login — a single-day browser session (24h). Remembered logins use
+// the full configured refresh TTL (default 720h / 30 days).
+const shortSessionTTL = 24 * time.Hour
  
  // Service holds the business logic for auth.
  type Service struct {
@@ -231,24 +236,35 @@
  		return nil, "", "", phttp.NewForbidden("account suspended")
  	}
  
- 	// Generate tokens
- 	accessToken, refreshToken, err := s.issueTokens(user)
- 	if err != nil {
- 		return nil, "", "", err
- 	}
- 
- 	// Create session
- 	tokenHash := HashToken(refreshToken)
- 	expiresAt := time.Now().Add(s.cfg.RefreshTTL)
- 	if err := s.repo.CreateSession(ctx, tx, user.ID, tokenHash, ip, ua, expiresAt); err != nil {
- 		return nil, "", "", fmt.Errorf("create session: %w", err)
- 	}
- 
- 	// Audit
- 	_ = s.repo.InsertAuditLog(ctx, tx, user.Email, user.Role, "Login", "session")
- 
- 	return user, accessToken, refreshToken, nil
- }
+	// Generate tokens
+	accessToken, refreshToken, err := s.issueTokens(user)
+	if err != nil {
+		return nil, "", "", err
+	}
+
+	// Create session
+	tokenHash := HashToken(refreshToken)
+	expiresAt := time.Now().Add(s.loginRefreshTTL(req))
+	if err := s.repo.CreateSession(ctx, tx, user.ID, tokenHash, ip, ua, expiresAt); err != nil {
+		return nil, "", "", fmt.Errorf("create session: %w", err)
+	}
+
+	// Audit
+	_ = s.repo.InsertAuditLog(ctx, tx, user.Email, user.Role, "Login", "session")
+
+	return user, accessToken, refreshToken, nil
+}
+
+// loginRefreshTTL returns the session/refresh lifetime for a login request:
+// the full configured refresh TTL (30d) when "Remember me" is checked, else a
+// short 24h browser session. Both the session row and the refresh cookie use
+// this same TTL so they stay in sync.
+func (s *Service) loginRefreshTTL(req LoginRequest) time.Duration {
+	if req.RememberMe {
+		return s.cfg.RefreshTTL
+	}
+	return shortSessionTTL
+}
  
  // Refresh validates a refresh token and issues new tokens (rotation).
  func (s *Service) Refresh(ctx context.Context, tx pgx.Tx, refreshToken string, ip, ua string) (*User, string, string, error) {
@@ -341,27 +357,29 @@
  	return accessStr, refreshStr, nil
  }
  
- // SetAuthCookies writes the access and refresh tokens as HttpOnly cookies.
- func (s *Service) SetAuthCookies(w http.ResponseWriter, access, refresh string, isProduction bool) {
- 	http.SetCookie(w, &http.Cookie{
- 		Name:     "aarvethu_at",
- 		Value:    access,
- 		Path:     "/",
- 		MaxAge:   int(s.cfg.AccessTTL.Seconds()),
- 		HttpOnly: true,
- 		Secure:   isProduction,
- 		SameSite: http.SameSiteLaxMode,
- 	})
- 	http.SetCookie(w, &http.Cookie{
- 		Name:     "aarvethu_rt",
- 		Value:    refresh,
- 		Path:     "/",
- 		MaxAge:   int(s.cfg.RefreshTTL.Seconds()),
- 		HttpOnly: true,
- 		Secure:   isProduction,
- 		SameSite: http.SameSiteLaxMode,
- 	})
- }
+// SetAuthCookies writes the access and refresh tokens as HttpOnly cookies.
+// refreshTTL controls the refresh cookie MaxAge (and must match the session's
+// expires_at so the cookie and server session stay in sync).
+func (s *Service) SetAuthCookies(w http.ResponseWriter, access, refresh string, refreshTTL time.Duration, isProduction bool) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     "aarvethu_at",
+		Value:    access,
+		Path:     "/",
+		MaxAge:   int(s.cfg.AccessTTL.Seconds()),
+		HttpOnly: true,
+		Secure:   isProduction,
+		SameSite: http.SameSiteLaxMode,
+	})
+	http.SetCookie(w, &http.Cookie{
+		Name:     "aarvethu_rt",
+		Value:    refresh,
+		Path:     "/",
+		MaxAge:   int(refreshTTL.Seconds()),
+		HttpOnly: true,
+		Secure:   isProduction,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
  
  // ClearAuthCookies expires the auth cookies.
  func ClearAuthCookies(w http.ResponseWriter) {
