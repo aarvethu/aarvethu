@@ -153,7 +153,8 @@ deviating from `reference/aarvethu-app-v8.html`: it adds an announcement pill
 (→ `/applications`), a location + stream **select pair** (native `<select>`
 overlaid invisibly over a custom-styled control — accessible, no fake dropdowns),
 4 trending search chips, and a 4-column stats band. All hero copy — the pill text,
-H1 (only the trailing "e." peach), subtext, placeholder, CTA labels, and the
+H1 (the word "Future." rendered as an orange gradient via text-clip), subtext,
+placeholder, CTA labels, and the
 `98.4% / 1.2M+ / ₹48 Cr+ / 0 Hidden` stats — is **static brand copy** (no fake
 APIs, no pretend-computed values). Every clickable element still routes to a REAL
 route: `/search?query=`, `/search?state=` (existing `GET /api/colleges` filters;
@@ -161,6 +162,26 @@ location options derive from real verified colleges, same pattern as `/search`),
 or `/applications` (anon hits the real RoleGate login prompt). The server has no
 stream facet, so a stream selection routes as a query term and may honestly return
 zero results. The popular-colleges section below the hero is untouched.
+
+> **Stats band status (2026-09-11):** the 4-column stats band (`98.4% Claim
+> verification rate · 1.2M+ Admissions guided · ₹48 Cr+ Scholarships unlocked ·
+> 0 Hidden fees`) is **commented out in `app/page.tsx`** (both the `STATS` const
+> and the JSX block) at the user's request. It remains intact in source for future
+> re-use — uncomment to restore. Values are static brand copy, not computed.
+
+
+On the home page only (`pathname === '/'`), the shared TopBar renders in a new
+**`pill` variant** (`components/top-bar.tsx`, selected in `components/app-shell.tsx`):
+the `<header>` is **`position: fixed` and transparent**, floating **over** the hero,
+which is extended to the very top of the page (its top padding `pt-28/pt-32` clears
+the ~68px fixed header). Because the header is transparent, the hero's royal-blue
+gradient + dot grid shows through behind the white blurred pill, giving a seamless
+blend with no color seam. The header content sits in a **white blurred pill**
+(`rgba(255,255,255,0.85)` + `backdrop-filter: blur(12px)`, `rounded-full`, shadow)
+with **dark elements** (ink/body text + icons). Other public routes keep the existing
+`glass` variant (sticky, translucent trust-blue). This is a further user-directed
+deviation from the reference's flat navy strap (`reference/aarvethu-app-v8.html`
+lines 683–690).
 
 ### §6.3a Shared panels live once
 `features/shared/shared-panels.tsx` holds `TicketsPanel`, `ReviewModerationPanel`,

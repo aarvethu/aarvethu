@@ -36,7 +36,15 @@
    charcoal: '#0F172A', // was #202027 → ink
  } as const;
  
- // Extended color roles (not part of the five-token theme).
+ // Hero background — royal-blue radial gradient + faint dot grid (§6.1b).
+// Shared by the landing hero (page.tsx) AND the home-page pill header
+// (top-bar.tsx) so the two blend seamlessly. Apply with
+// backgroundSize: '100% 100%, 22px 22px' so the gradient stretches full-size
+// and the dot grid tiles contiguously into the header band.
+export const HERO_BG =
+  'radial-gradient(120% 95% at 50% 0%, #2E4FD8 0%, #1D36BE 45%, #111C7E 100%), radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1.4px)';
+
+// Extended color roles (not part of the five-token theme).
  export const C = {
    // Slate text scale
    body: '#475569',

@@ -49,9 +49,10 @@ export function TopBar({
   onLogout?: () => void;
   markRead?: () => void;
   onOpenMobileNav?: () => void;
-  /** Visual treatment: 'glass' (public pages, translucent over the hero) or
-   *  'strap' (role consoles, solid on the page background). */
-  variant?: 'glass' | 'strap';
+  /** Visual treatment: 'glass' (public pages, translucent over the hero),
+   *  'strap' (role consoles, solid on the page background), or 'pill'
+   *  (home page — white blurred pill with dark elements on a royal-blue band). */
+  variant?: 'glass' | 'strap' | 'pill';
 } = {}) {
    const router = useRouter();
    const [notifOpen, setNotifOpen] = useState(false);
@@ -76,12 +77,36 @@ export function TopBar({
      else router.push('/');
    };
  
+  const isPill = variant === 'pill';
+
+  // Pill variant (home page): dark text/icons on the white blurred pill.
+  const linkCls = `text-sm font-medium ${isPill ? 'text-aarvethu-body hover:text-aarvethu-ink' : 'text-white/80 hover:text-white'}`;
+  const iconCls = isPill ? 'text-aarvethu-body hover:text-aarvethu-ink' : 'text-white/90 hover:text-white';
+  const subCls = `text-xs font-medium ${isPill ? 'text-aarvethu-body' : 'text-white/80'}`;
+
   return (
     <header
-      className="sticky top-0 z-30"
-      style={{ background: variant === 'glass' ? 'rgba(0, 82, 204, 0.92)' : T.trust }}
+      className={isPill ? 'fixed top-0 left-0 right-0 z-30' : 'sticky top-0 z-30'}
+      style={
+        isPill
+          ? { background: 'transparent' }
+          : { background: variant === 'glass' ? 'rgba(0, 82, 204, 0.92)' : T.trust }
+      }
     >
-       <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6 py-3.5 flex items-center justify-between">
+      <div className={isPill ? 'py-2 px-3 sm:px-5' : undefined}>
+       <div
+         className={`max-w-6xl mx-auto px-4 sm:px-5 lg:px-6 flex items-center justify-between ${isPill ? 'py-2.5 rounded-full shadow-lg' : 'py-3.5'}`}
+         style={
+           isPill
+             ? {
+                 background: 'rgba(255,255,255,0.85)',
+                 backdropFilter: 'blur(12px)',
+                 WebkitBackdropFilter: 'blur(12px)',
+                 border: '1px solid rgba(255,255,255,0.6)',
+               }
+             : undefined
+         }
+       >
          {/* Logo — gradient "A" box + AARVETHU */}
          <button className="flex items-center gap-2" onClick={goHome}>
            <div
@@ -92,142 +117,145 @@ export function TopBar({
                A
              </span>
            </div>
-           <span className="font-bold tracking-tight text-white text-lg">AARVETHU</span>
+           <span className="font-bold tracking-tight text-lg" style={{ color: isPill ? T.ink : '#fff' }}>
+             AARVETHU
+           </span>
          </button>
  
          {session ? (
            /* ===== Logged-in right side ===== */
-           <div className="flex items-center gap-3">
-             {/* Hamburger for mobile nav */}
-             <button
-               className="md:hidden text-white/90 hover:text-white"
-               onClick={onOpenMobileNav}
-               aria-label="Open menu"
-             >
-               <I.Menu size={22} />
-             </button>
- 
-             {session.role === 'student' && (
-               <nav
-                 className="hidden md:flex items-center gap-5 text-sm font-medium mr-2"
-                 style={{ color: 'rgba(255,255,255,0.85)' }}
-               >
-                 <button onClick={() => router.push('/search')}>Search</button>
-                 <button onClick={() => router.push('/applications')}>Applications</button>
-                 <button onClick={() => router.push('/compare')}>Compare</button>
-                 <button onClick={() => router.push('/profile?tab=personal')}>Profile</button>
-               </nav>
-             )}
- 
-             {/* Notification bell + dropdown */}
-             <div className="relative">
-               <button
-                 onClick={() => {
-                   setNotifOpen(!notifOpen);
-                   if (!notifOpen && markRead) markRead();
-                 }}
-                 className="relative text-white/90 hover:text-white"
-               >
-                 <I.Bell size={19} />
-                 {unread > 0 && (
-                   <span
-                     className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full text-[9px] flex items-center justify-center font-bold"
-                     style={{ background: T.action, color: '#fff' }}
-                   >
-                     {unread}
-                   </span>
-                 )}
-               </button>
-               {notifOpen && (
-                 <div
-                   className="absolute right-0 mt-2 w-72 rounded-xl shadow-2xl overflow-hidden"
-                   style={{ background: '#fff' }}
-                 >
-                   <p
-                     className="px-4 py-2.5 text-xs font-bold border-b"
-                     style={{ color: T.midnight, borderColor: C.border }}
-                   >
-                     Notifications
-                   </p>
-                   <div className="max-h-64 overflow-y-auto">
-                     {notifs.length ? (
-                       notifs.map((n) => (
-                         <div
-                           key={n.id}
-                           className="px-4 py-2.5 text-xs border-b"
-                           style={{ color: T.charcoal, borderColor: C.bubble }}
-                         >
-                           {n.text}
-                           <p className="text-[10px] mt-1" style={{ color: C.faint }}>
-                             {n.date}
-                           </p>
-                         </div>
-                       ))
-                     ) : (
-                       <p className="px-4 py-4 text-xs" style={{ color: C.faint }}>
-                         No notifications yet.
-                       </p>
-                     )}
-                   </div>
-                 </div>
-               )}
-             </div>
- 
-             <button
-               onClick={() => router.push('/terms')}
-               className="hidden sm:block text-sm font-medium text-white/80 hover:text-white"
-             >
-               Terms
-             </button>
-             <span className="hidden sm:block text-xs font-medium text-white/80">
-               {session.name} · {roleLabel[session.role]}
-             </span>
-             <button
-               onClick={onLogout}
-               className="text-white/80 hover:text-white"
-               title="Log out"
-             >
-               <I.LogOut size={18} />
-             </button>
-           </div>
-         ) : (
-           /* ===== Logged-out right side ===== */
-           <div className="flex items-center gap-3">
-             <button
-               className="md:hidden text-white/90 hover:text-white"
-               onClick={onOpenMobileNav}
-               aria-label="Open menu"
-             >
-               <I.Menu size={22} />
-             </button>
-             <button
-               onClick={() => router.push('/about')}
-               className="hidden sm:block text-sm font-medium text-white/80 hover:text-white"
-             >
-               About
-             </button>
-             <button
-               onClick={() => router.push('/terms')}
-               className="hidden sm:block text-sm font-medium text-white/80 hover:text-white"
-             >
-               Terms
-             </button>
-             <button
-               onClick={() => router.push('/partner')}
-               className="hidden sm:block text-sm font-medium text-white/80 hover:text-white"
-             >
-               Partner With Us
-             </button>
-             <button
-               onClick={onLogin}
-               className="text-sm font-semibold px-4 py-2 rounded-full"
-               style={{ background: T.action, color: '#fff' }}
-             >
-               Log in
-             </button>
-           </div>
-         )}
+            <div className="flex items-center gap-3">
+              {/* Hamburger for mobile nav */}
+              <button
+                className={`md:hidden ${iconCls}`}
+                onClick={onOpenMobileNav}
+                aria-label="Open menu"
+              >
+                <I.Menu size={22} />
+              </button>
+
+              {session.role === 'student' && (
+                <nav
+                  className="hidden md:flex items-center gap-5 text-sm font-medium mr-2"
+                  style={{ color: isPill ? T.body : 'rgba(255,255,255,0.85)' }}
+                >
+                  <button onClick={() => router.push('/search')}>Search</button>
+                  <button onClick={() => router.push('/applications')}>Applications</button>
+                  <button onClick={() => router.push('/compare')}>Compare</button>
+                  <button onClick={() => router.push('/profile?tab=personal')}>Profile</button>
+                </nav>
+              )}
+
+              {/* Notification bell + dropdown */}
+              <div className="relative">
+                <button
+                  onClick={() => {
+                    setNotifOpen(!notifOpen);
+                    if (!notifOpen && markRead) markRead();
+                  }}
+                  className={`relative ${iconCls}`}
+                >
+                  <I.Bell size={19} />
+                  {unread > 0 && (
+                    <span
+                      className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full text-[9px] flex items-center justify-center font-bold"
+                      style={{ background: T.action, color: '#fff' }}
+                    >
+                      {unread}
+                    </span>
+                  )}
+                </button>
+                {notifOpen && (
+                  <div
+                    className="absolute right-0 mt-2 w-72 rounded-xl shadow-2xl overflow-hidden"
+                    style={{ background: '#fff' }}
+                  >
+                    <p
+                      className="px-4 py-2.5 text-xs font-bold border-b"
+                      style={{ color: T.midnight, borderColor: C.border }}
+                    >
+                      Notifications
+                    </p>
+                    <div className="max-h-64 overflow-y-auto">
+                      {notifs.length ? (
+                        notifs.map((n) => (
+                          <div
+                            key={n.id}
+                            className="px-4 py-2.5 text-xs border-b"
+                            style={{ color: T.charcoal, borderColor: C.bubble }}
+                          >
+                            {n.text}
+                            <p className="text-[10px] mt-1" style={{ color: C.faint }}>
+                              {n.date}
+                            </p>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="px-4 py-4 text-xs" style={{ color: C.faint }}>
+                          No notifications yet.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <button
+                onClick={() => router.push('/terms')}
+                className={`hidden sm:block ${linkCls}`}
+              >
+                Terms
+              </button>
+              <span className={`hidden sm:block ${subCls}`}>
+                {session.name} · {roleLabel[session.role]}
+              </span>
+              <button
+                onClick={onLogout}
+                className={iconCls}
+                title="Log out"
+              >
+                <I.LogOut size={18} />
+              </button>
+            </div>
+          ) : (
+            /* ===== Logged-out right side ===== */
+            <div className="flex items-center gap-3">
+              <button
+                className={`md:hidden ${iconCls}`}
+                onClick={onOpenMobileNav}
+                aria-label="Open menu"
+              >
+                <I.Menu size={22} />
+              </button>
+              <button
+                onClick={() => router.push('/about')}
+                className={`hidden sm:block ${linkCls}`}
+              >
+                About
+              </button>
+              <button
+                onClick={() => router.push('/terms')}
+                className={`hidden sm:block ${linkCls}`}
+              >
+                Terms
+              </button>
+              <button
+                onClick={() => router.push('/partner')}
+                className={`hidden sm:block ${linkCls}`}
+              >
+                Partner With Us
+              </button>
+              <button
+                onClick={onLogin}
+                className="text-sm font-semibold px-4 py-2 rounded-full"
+                style={{ background: T.action, color: '#fff' }}
+              >
+                Log in
+              </button>
+            </div>
+          )}
+        </div>
        </div>
-     </header>
-   );
- }
+      </header>
+    );
+  }

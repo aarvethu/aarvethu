@@ -15,14 +15,10 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { T, C } from '@/lib/tokens';
+import { T, C, HERO_BG } from '@/lib/tokens';
 import { Btn, Card, SectionHeader, CardRail, Skeleton, EmptyState } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { useColleges } from '@/hooks/use-colleges';
-
-// §6.1b hero background: royal-blue radial gradient + faint dot grid.
-const HERO_BG =
-  'radial-gradient(120% 95% at 50% 0%, #2E4FD8 0%, #1D36BE 45%, #111C7E 100%), radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1.4px)';
 
 // §6.1b static brand copy (ditto image, no data): stream list for the select.
 // The server has no stream facet — a stream selection routes to /search?query=<stream>
@@ -36,12 +32,13 @@ const TRENDING = ['Engineering', 'Arts & Science', 'Tamil Nadu', 'Coimbatore'];
 
 // §6.1b static brand copy (ditto image, no data): stats band values + labels.
 // Numbers are claims, not computed anywhere (accepted tradeoff, doc §6.1b).
-const STATS: Array<[string, string]> = [
-  ['98.4%', 'Claim verification rate'],
-  ['1.2M+', 'Admissions guided'],
-  ['₹48 Cr+', 'Scholarships unlocked'],
-  ['0', 'Hidden fees'],
-];
+// COMMENTED OUT 2026-09-11 (user request) — kept for future re-use:
+// const STATS: Array<[string, string]> = [
+//   ['98.4%', 'Claim verification rate'],
+//   ['1.2M+', 'Admissions guided'],
+//   ['₹48 Cr+', 'Scholarships unlocked'],
+//   ['0', 'Hidden fees'],
+// ];
 
 export default function LandingPage() {
   const router = useRouter();
@@ -72,12 +69,14 @@ export default function LandingPage() {
 
   return (
     <>
-      {/* Hero section — §6.1b royal-blue gradient + dot grid */}
+      {/* Hero section — §6.1b royal-blue gradient + dot grid. Extends to the very
+          top so it sits behind the transparent fixed pill header (blends seamlessly). */}
       <section
         style={{ backgroundImage: HERO_BG, backgroundSize: '100% 100%, 22px 22px' }}
         className="pb-16"
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6 pt-10 md:pt-14 text-center">
+        {/* pt-28/pt-32 clears the ~68px fixed header so hero content sits below it */}
+        <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6 pt-28 md:pt-32 text-center">
           {/* Announcement pill → /applications (anon hits real RoleGate login prompt) */}
           <button
             onClick={() => router.push('/applications')}
@@ -92,11 +91,21 @@ export default function LandingPage() {
             <span>2025 Admissions Open across 1,800+ Verified Universities • Live Application Tracker →</span>
           </button>
 
-          {/* H1 — only the trailing "e." is peach (image differs from old code) */}
+          {/* H1 — "Future." is an orange gradient (peach → action orange) */}
           <h1 className="mt-5 text-4xl sm:text-5xl md:text-6xl font-black tracking-tight text-white leading-tight">
             Choose What Shapes
             <br />
-            Your Futur<span style={{ color: '#FFD9A0' }}>e.</span>
+            Your{' '}
+            <span
+              style={{
+                background: 'linear-gradient(90deg, #FFD9A0, #FF6600)',
+                WebkitBackgroundClip: 'text',
+                backgroundClip: 'text',
+                color: 'transparent',
+              }}
+            >
+              Future.
+            </span>
           </h1>
           <p className="mt-4 max-w-2xl mx-auto text-base md:text-lg" style={{ color: 'rgba(255,255,255,0.82)' }}>
             Discover, compare, verify and apply to accredited colleges across India — all in one
@@ -213,8 +222,11 @@ export default function LandingPage() {
             </Btn>
           </div>
 
-          {/* Stats band — §6.1b static brand copy */}
-          <div
+          {/* Stats band — §6.1b static brand copy.
+              COMMENTED OUT 2026-09-11 (user request) — kept for future re-use.
+              Values/labels: 98.4% Claim verification rate · 1.2M+ Admissions
+              guided · ₹48 Cr+ Scholarships unlocked · 0 Hidden fees. */}
+          {/* <div
             className="mt-9 max-w-5xl mx-auto grid grid-cols-2 md:grid-cols-4 rounded-2xl md:divide-x md:divide-white/15"
             style={{ background: 'rgba(255,255,255,0.10)', border: '1px solid rgba(255,255,255,0.15)' }}
           >
@@ -224,7 +236,7 @@ export default function LandingPage() {
                 <p className="text-white/70 text-xs mt-1.5">{label}</p>
               </div>
             ))}
-          </div>
+          </div> */}
         </div>
       </section>
 

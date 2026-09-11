@@ -134,7 +134,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     >
       <TopBar
         session={user}
-        variant={isRoleConsole ? 'strap' : 'glass'}
+        variant={isRoleConsole ? 'strap' : pathname === '/' ? 'pill' : 'glass'}
         onLogin={() => router.push('/login')}
         onLogout={handleLogout}
         onOpenMobileNav={() => setMobileNavOpen(true)}
