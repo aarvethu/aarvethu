@@ -54,7 +54,7 @@ export function CollegeArea() {
 
   if (isLoading) {
     return (
-      <div className="max-w-6xl mx-auto px-5 py-8">
+      <div className="max-w-7xl mx-auto px-5 py-8">
         <p className="text-sm" style={{ color: C.faint }}>Loading your portal…</p>
       </div>
     );
@@ -62,7 +62,7 @@ export function CollegeArea() {
 
   if (error || !data) {
     return (
-      <div className="max-w-6xl mx-auto px-5 py-8">
+      <div className="max-w-7xl mx-auto px-5 py-8">
         <Card className="p-6">
           <p className="font-bold mb-2" style={{ color: T.trust }}>Unable to load your college portal</p>
           <p className="text-sm mb-4" style={{ color: C.body }}>
@@ -89,7 +89,7 @@ export function CollegeArea() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-5 py-8">
+    <div className="max-w-7xl mx-auto px-5 py-8">
       <div className="flex items-center justify-between flex-wrap gap-3 mb-1">
         <h1 className="text-2xl font-bold" style={{ color: T.trust }}>
           {c.name} — College Portal

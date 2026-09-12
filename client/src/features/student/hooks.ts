@@ -40,12 +40,13 @@
    career_interests?: string;
  }
  
- export interface StudentProfile {
-   user_id: string;
-   personal: PersonalInfo;
-   academic: AcademicInfo;
-   preferences: PreferenceInfo;
- }
+  export interface StudentProfile {
+    user_id: string;
+    personal: PersonalInfo;
+    academic: AcademicInfo;
+    preferences: PreferenceInfo;
+    personal_updated_at?: string;
+  }
  
  export interface ProfileResponse {
    profile: StudentProfile;
@@ -53,12 +54,30 @@
    compare_list: string[];
  }
  
- export function useStudentProfile() {
-   return useQuery<ProfileResponse>({
-     queryKey: ['student-profile'],
-     queryFn: () => api(`/student/profile`),
-   });
- }
+export function useStudentProfile() {
+  return useQuery<ProfileResponse>({
+    queryKey: ['student-profile'],
+    queryFn: () => api(`/student/profile`),
+  });
+}
+
+// ─── Important dates (dashboard panel) ──────────────────────────────────────
+
+export interface ImportantDate {
+  id: string;
+  title: string;
+  category?: string;
+  due_date: string;
+  link?: string;
+  sort_order: number;
+}
+
+export function useImportantDates() {
+  return useQuery<{ important_dates: ImportantDate[]; count: number }>({
+    queryKey: ['important-dates'],
+    queryFn: () => api(`/student/important-dates`),
+  });
+}
  
  function useProfileMutation<T>(section: 'personal' | 'academic' | 'preferences') {
    const qc = useQueryClient();

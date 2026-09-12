@@ -75,7 +75,7 @@
  ├── student         — student profiles, preferences, saved/compare
  ├── admissions      — applications, documents, payments, refunds, drafts, timeline
  ├── engagement      — chats, messages, notifications, questions, tickets
- └── system          — audit_log, terms_documents, reference data, config
+ └── system          — audit_log, terms_documents, reference data, config, important_dates
  ```
  
  ```sql
@@ -967,5 +967,33 @@
  | 6 | `status` | `payment_status` | NO | `'pending'` | | | |
  | 7 | `txn_id` | TEXT | NO | | | **UQ** | `TXN-DEMO-NNNNNN` or gateway txn ref |
  | 8 | `consent_terms_version` | TEXT | YES | | | | Terms version at payment time (admission fee) |
+
+---
+
+### 8.1 `system.important_dates` (student dashboard panel, migration 029)
+
+**Purpose:** Admin-curated platform reference calendar for the student dashboard
+"Important Dates" panel (doc §6.1e). Sits in the `system` schema beside
+`terms_documents` / `reference_states` — read-only for every caller.
+
+**RLS:** `ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY` (migration 013
+pattern). Single policy `dates_public` = `FOR SELECT USING (true)` — public
+read. There is **no** INSERT/UPDATE/DELETE policy, so only the superuser
+maintenance connection (seed / admin tooling) can write, matching how other
+reference data is managed.
+
+| # | Column | Type | Null | Default | Key | Constraints | Description |
+|---|---|---|---|---|---|---|---|
+| 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | |
+| 2 | `title` | TEXT | NO | | | | e.g. "JEE Main 2026 — Application Process" |
+| 3 | `category` | TEXT | YES | | | | `exam` / `counselling` / `deadline` / `result` |
+| 4 | `due_date` | DATE | NO | | **IDX** | | Real calendar date |
+| 5 | `link` | TEXT | YES | | | | Optional official URL |
+| 6 | `sort_order` | INT | NO | `0` | | | Ordering tiebreak |
+| 7 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
+| 8 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+
+**Index:** `idx_important_dates_due (due_date ASC, sort_order ASC)` — the
+dashboard orders by due_date then sort_order, `LIMIT 8`.
 
 (Output capped at 50 KB. Showing lines 1-969. Use offset=970 to continue.)

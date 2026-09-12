@@ -26,13 +26,85 @@
 // Routes registers the catalog routes on the chi router.
 func (h *Handler) Routes(r chi.Router) {
 	r.Get("/colleges", h.SearchColleges)
-	// Register the literal /colleges/cutoffs before /colleges/{id} so chi
-	// matches the literal path first (Cutoff Predictor, migration 027).
+	// Register the literal /colleges/cutoffs, /colleges/stats and
+	// /colleges/categories before /colleges/{id} so chi matches the literal
+	// paths first (Cutoff Predictor, migration 027; home ditto #2, migration 028).
 	r.Get("/colleges/cutoffs", h.GetCutoffs)
+	r.Get("/colleges/stats", h.GetStats)
+	r.Get("/colleges/categories", h.GetCategories)
+	r.Get("/colleges/facets", h.GetSearchFacets)
 	r.Get("/colleges/{id}", h.GetCollegeDetail)
 	// Student review submission (reference ReviewForm L1072–1078: eligibility =
 	// has an application at the college; sandbox auto-approves).
 	r.Post("/colleges/{id}/reviews", h.PostReview)
+}
+
+// GetStats handles GET /colleges/stats — the landing-page trust aggregates
+// (verified colleges / students / courses / applications). Public read-only.
+// Real counts from platform.fn_public_platform_stats() (migration 028); no
+// fabricated figures.
+func (h *Handler) GetStats(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	stats, err := h.svc.GetPlatformStats(r.Context(), tx)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{
+		"stats": stats,
+	})
+}
+
+// GetCategories handles GET /colleges/categories — verified-college counts
+// grouped by institution type for the "Explore by Category" tiles. Public
+// read-only. Only categories present in verified data are returned (real counts).
+func (h *Handler) GetCategories(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	categories, err := h.svc.GetCategoryCounts(r.Context(), tx)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	if categories == nil {
+		categories = []CategoryCount{}
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{
+		"categories": categories,
+	})
+}
+
+// GetSearchFacets handles GET /colleges/facets — the search-sidebar option
+// counts (ownership + course level) over verified colleges. Public read-only.
+// Real counts from migration 030's SECURITY DEFINER aggregate; no fabricated
+// figures (AGENTS.md §3.4).
+func (h *Handler) GetSearchFacets(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	facets, err := h.svc.GetSearchFacets(r.Context(), tx)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	if facets.Ownership == nil {
+		facets.Ownership = []SearchFacetCount{}
+	}
+	if facets.CourseLevel == nil {
+		facets.CourseLevel = []SearchFacetCount{}
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{
+		"facets": facets,
+	})
 }
 
 // GetCutoffs handles GET /colleges/cutoffs — every verified college's published
@@ -99,24 +171,30 @@ func (h *Handler) GetCutoffs(w http.ResponseWriter, r *http.Request) {
  		return
  	}
  
- 	q := r.URL.Query()
- 	f := SearchFilters{
- 		Query:     q.Get("query"),
- 		State:     q.Get("state"),
- 		Ownership: q.Get("ownership"),
- 		Type:      q.Get("institutionType"),
- 		Sort:      q.Get("sort"),
- 	}
+	q := r.URL.Query()
+	f := SearchFilters{
+		Query:       q.Get("query"),
+		State:       q.Get("state"),
+		Ownership:   normalizeOwnership(q.Get("ownership")),
+		Type:        q.Get("institutionType"),
+		Sort:        q.Get("sort"),
+		CourseLevel: q.Get("courseLevel"),
+	}
  	// Reference search checkboxes (L1002): hostel / admission open / seats available.
  	f.Hostel = q.Get("hostel") == "1" || q.Get("hostel") == "true"
  	f.OpenOnly = q.Get("openOnly") == "1" || q.Get("openOnly") == "true"
  	f.AvailOnly = q.Get("availOnly") == "1" || q.Get("availOnly") == "true"
  
- 	if v := q.Get("maxFee"); v != "" {
- 		if n, err := strconv.Atoi(v); err == nil {
- 			f.MaxFee = n
- 		}
- 	}
+	if v := q.Get("maxFee"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			f.MaxFee = n
+		}
+	}
+	if v := q.Get("minFee"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			f.MinFee = n
+		}
+	}
  	if v := q.Get("limit"); v != "" {
  		if n, err := strconv.Atoi(v); err == nil {
  			f.Limit = n
@@ -142,7 +220,23 @@ func (h *Handler) GetCutoffs(w http.ResponseWriter, r *http.Request) {
  	})
  }
  
- // PostReview handles POST /colleges/{id}/reviews — a student's review of a
+ // normalizeOwnership maps the search-sidebar "Ownership" labels (lib/india.ts
+// OWNERSHIP_TYPES: Government / Private / Deemed University / Autonomous) to the
+// values actually stored in catalog.colleges.ownership, so the enum label
+// matches real data ("Deemed University" → "Deemed", "Autonomous" →
+// "Autonomous College"). Unknown values pass through unchanged.
+func normalizeOwnership(v string) string {
+	switch v {
+	case "Deemed University":
+		return "Deemed"
+	case "Autonomous":
+		return "Autonomous College"
+	default:
+		return v
+	}
+}
+
+// PostReview handles POST /colleges/{id}/reviews — a student's review of a
  // college (reference ReviewForm L1072–1078). Eligibility: the student must
  // hold an application at the college. Sandbox parity: auto-approved.
  func (h *Handler) PostReview(w http.ResponseWriter, r *http.Request) {

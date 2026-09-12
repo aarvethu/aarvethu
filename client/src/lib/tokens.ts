@@ -44,6 +44,10 @@
 export const HERO_BG =
   'radial-gradient(120% 95% at 50% 0%, #2E4FD8 0%, #1D36BE 45%, #111C7E 100%), radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1.4px)';
 
+// Standard page content container — single source of truth for horizontal
+// padding so public + student pages stop drifting (home-page standard §6.1d).
+export const PAGE_CONTAINER = 'max-w-7xl mx-auto px-4 sm:px-5 lg:px-6';
+
 // Extended color roles (not part of the five-token theme).
  export const C = {
    // Slate text scale

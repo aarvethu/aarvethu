@@ -19,30 +19,33 @@
    score: number;
    sponsored: boolean;
    min_tuition?: number;
-   applications_30d?: number;
-   views_30d?: number;
-   courses_count?: number;
-   has_open_drive?: boolean;
- }
+    applications_30d?: number;
+    views_30d?: number;
+    courses_count?: number;
+    has_open_drive?: boolean;
+    naac?: string;
+  }
  
  interface CollegesResponse {
    colleges: CollegeCard[];
    count: number;
  }
  
- // SearchFilters mirrors the backend catalog.SearchFilters.
- export interface SearchFilters {
-   query?: string;
-   state?: string;
-   ownership?: string;
-   institutionType?: string;
-   sort?: string;
-   maxFee?: number;
-   hostel?: boolean;
-   openOnly?: boolean;
-   availOnly?: boolean;
-   limit?: number;
- }
+  // SearchFilters mirrors the backend catalog.SearchFilters.
+  export interface SearchFilters {
+    query?: string;
+    state?: string;
+    ownership?: string;
+    institutionType?: string;
+    sort?: string;
+    maxFee?: number;
+    minFee?: number;
+    courseLevel?: string;
+    hostel?: boolean;
+    openOnly?: boolean;
+    availOnly?: boolean;
+    limit?: number;
+  }
  
  function buildQueryParams(filters?: SearchFilters): string {
    if (!filters) return '';
@@ -52,7 +55,9 @@
    if (filters.ownership) params.set('ownership', filters.ownership);
    if (filters.institutionType) params.set('institutionType', filters.institutionType);
    if (filters.sort) params.set('sort', filters.sort);
-   if (filters.maxFee) params.set('maxFee', String(filters.maxFee));
+    if (filters.maxFee) params.set('maxFee', String(filters.maxFee));
+    if (filters.minFee) params.set('minFee', String(filters.minFee));
+    if (filters.courseLevel) params.set('courseLevel', filters.courseLevel);
    if (filters.hostel) params.set('hostel', '1');
    if (filters.openOnly) params.set('openOnly', '1');
    if (filters.availOnly) params.set('availOnly', '1');

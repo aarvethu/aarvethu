@@ -1,141 +1,179 @@
-// Landing page — AARVETHU design system (Phase A/B).
-// Trust-blue hero, white search pill, action-colored "Explore Colleges" CTA.
-// Fetches verified colleges from GET /api/colleges.
-// implementation-plan.md §6.4.1 #1: search box → router.push('/search').
+// Landing page — AARVETHU design system.
 //
-// §6.1b user-directed deviation (2026-09-11): the hero is a DITTO redesign of the
-// uploaded image, replacing the reference hero (doc/client-architecture.md §6.1b).
-// The royal-blue gradient + dot grid, announcement pill, H1 with only the trailing
-// "e." peach, verbatim subtext, white rounded-full search bar with location (native
-// <select> overlaid invisibly — accessible, no fake dropdowns) + stream selects,
-// 4 trending chips, CTA row, and the 4-column stats band are all STATIC BRAND COPY
-// (no fake APIs, no pretend-computed values). Every clickable element routes to a
-// REAL route: /search?query= / ?state= (existing GET /api/colleges filters) and
-// /applications (anon hits the real RoleGate login prompt).
+// §6.1c user-directed deviation (home ditto redesign #2, 2026-09-11): the home
+// page is a DITTO of an uploaded image, superseding the §6.1b hero. Every region
+// of the image maps to code (see doc/client-architecture.md §6.1c for the full
+// region→implementation→data-source mapping table):
+//
+//   Hero bg        → navy gradient overlay + url('/images/hero-campus.webp')
+//                    right-anchored (graceful gradient-only fallback when the
+//                    file is absent — a missing background url is ignored by CSS)
+//   H1             → "Find the Right College for a Brighter You." (left-aligned,
+//                    trailing words amber span)
+//   Search pill    → input + location (native <select> overlaid invisibly —
+//                    accessible, states from real verified colleges) + orange Search →
+//   Trending chips → static labels → /search?query=<chip>
+//   Stat row ×4    → real counts from usePlatformStats() (migration 028)
+//   Trusted-by     → CSS-initials avatars (no fake photos) + real students count
+//   Quick actions  → real routes
+//   Popular        → real colleges via useColleges({limit:4, sort:'rating'}),
+//                    badges derived from real fields, real NAAC pills, real
+//                    courses_count + reviews_count, monogram photo placeholder
+//   Explore        → real categories from useCollegeCategories() → /search?institutionType=
+//   Why Choose     → static feature columns + /about
+//   CTA band       → navy rounded band + orange Explore Colleges → /search
+//
+// Every clickable element routes to a REAL route. No fabricated figures — all
+// numbers are real aggregates or real card data.
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { T, C, HERO_BG } from '@/lib/tokens';
-import { Btn, Card, SectionHeader, CardRail, Skeleton, EmptyState } from '@/components/ui';
+import { T, C } from '@/lib/tokens';
+import { Btn, Card, CardRail, Skeleton, EmptyState, SectionHeader } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { useColleges } from '@/hooks/use-colleges';
+import { usePlatformStats } from '@/hooks/use-platform-stats';
+import { useCollegeCategories } from '@/hooks/use-college-categories';
+import { categoryVisual, categoryDisplayName } from '@/lib/category-icons';
+import { CollegePhotoCard } from '@/components/college-photo-card';
 
-// §6.1b static brand copy (ditto image, no data): stream list for the select.
-// The server has no stream facet — a stream selection routes to /search?query=<stream>
-// (text-matches name/city/state; an honest zero-result state is possible).
-const STREAMS = ['Engineering', 'Management', 'Medicine', 'Arts & Science', 'Law', 'Commerce', 'Design'];
+// Hero background — the campus image only (the navy gradient/building is baked
+// into the webp), right-anchored. If the image file is missing, the browser
+// drops the background layer entirely (graceful — the section still renders).
+const HERO_BG = `url('/images/hero-campus.webp')`;
 
-// §6.1b static brand copy (ditto image, no data): trending search chips. These
-// text-match the verified seed colleges (name/city/state ILIKE) so each returns
-// real results via /search?query=<chip>.
-const TRENDING = ['Engineering', 'Arts & Science', 'Tamil Nadu', 'Coimbatore'];
+// Dark-blue shade behind the hero text (left column) for readability — a
+// left-to-right navy gradient layered over the right-anchored campus image so
+// the text sits on a cool dark band while the image stays visible on the right.
+// Layered in front of HERO_BG (first layer wins) — falls back to just the shade
+// if the image is absent (a missing background url is ignored by CSS).
+const HERO_SHADE =
+  'linear-gradient(90deg, rgba(10,16,50,0.88) 0%, rgba(10,16,50,0.62) 45%, rgba(10,16,50,0.15) 78%, rgba(10,16,50,0) 100%)';
 
-// §6.1b static brand copy (ditto image, no data): stats band values + labels.
-// Numbers are claims, not computed anywhere (accepted tradeoff, doc §6.1b).
-// COMMENTED OUT 2026-09-11 (user request) — kept for future re-use:
-// const STATS: Array<[string, string]> = [
-//   ['98.4%', 'Claim verification rate'],
-//   ['1.2M+', 'Admissions guided'],
-//   ['₹48 Cr+', 'Scholarships unlocked'],
-//   ['0', 'Hidden fees'],
-// ];
+// §6.1c static brand copy: trending search chips → /search?query=<chip> (real
+// results when the text matches a verified college's name/city/state; an honest
+// zero-result state is possible — same precedent as §6.1b).
+const TRENDING = ['Engineering', 'Medicine', 'Management', 'Arts & Science', 'Law', 'Coimbatore'];
+
+// §6.1c static brand copy: quick-action tiles → real routes.
+const QUICK_ACTIONS: { label: string; icon: React.ReactNode; href: string }[] = [
+  { label: 'Find Colleges', icon: <I.Search size={20} />, href: '/search' },
+  { label: 'Compare', icon: <I.Columns size={20} />, href: '/compare' },
+  { label: 'Courses', icon: <I.BookOpen size={20} />, href: '/search' },
+  { label: 'Fees', icon: <I.IndianRupee size={20} />, href: '/search?sort=fees_low' },
+  { label: 'Trends', icon: <I.TrendingUp size={20} />, href: '/cutoff-predictor' },
+  { label: 'Verify', icon: <I.ShieldCheck size={20} />, href: '/about' },
+];
+
+// §6.1c static brand copy: "Why Choose AARVETHU?" feature columns.
+const WHY = [
+  { icon: <I.ShieldCheck size={20} />, title: 'Verified institutions' },
+  { icon: <I.IndianRupee size={20} />, title: 'Transparent fees' },
+  { icon: <I.TrendingUp size={20} />, title: 'Honest outcomes' },
+  { icon: <I.Zap size={20} />, title: 'One connected journey' },
+];
+
+// §6.1c campus photo pool + deterministic pick now live in @/lib/campus-photo.ts
+// (shared with the student dashboard "Recommended" grid, §6.1e).
+
+function fmtCount(n: number): string {
+  return n.toLocaleString('en-IN');
+}
 
 export default function LandingPage() {
   const router = useRouter();
   const [q, setQ] = useState('');
   const [loc, setLoc] = useState('');
-  const [stream, setStream] = useState('');
-  const { data, isLoading, error } = useColleges();
+
+  const { data, isLoading, error } = useColleges({ limit: 4, sort: 'rating' });
   const colleges = data?.colleges ?? [];
 
-  // §6.1b: location options derive from real verified colleges (same pattern as
-  // /search) so every state option returns real results via /search?state=<State>.
   const { data: locData } = useColleges({ limit: 100 });
   const states = [...new Set((locData?.colleges ?? []).map((c) => c.state))].sort();
+
+  const { data: stats } = usePlatformStats();
+  const { data: categories } = useCollegeCategories();
+
+  const railRef = useRef<HTMLDivElement>(null);
+  const catRef = useRef<HTMLDivElement>(null);
 
   const goSearch = () => {
     router.push(q.trim() ? `/search?query=${encodeURIComponent(q.trim())}` : '/search');
   };
-
   const goLoc = (v: string) => {
     setLoc('');
     if (v) router.push(`/search?state=${encodeURIComponent(v)}`);
   };
-
-  const goStream = (v: string) => {
-    setStream('');
-    if (v) router.push(`/search?query=${encodeURIComponent(v)}`);
+  const scroll = (ref: React.RefObject<HTMLDivElement>, dir: number) => {
+    ref.current?.scrollBy({ left: dir * 300, behavior: 'smooth' });
   };
+
+  // Stat row — real counts. COMMENTED OUT 2026-09-11 (user request) — kept for
+  // future re-use. Values: Verified Colleges / Students Reached / Verified Data /
+  // Applications Tracked, from usePlatformStats() (migration 028).
+  // const statRow = [
+  //   { icon: <I.Building size={22} />, value: stats ? fmtCount(stats.verified_colleges) : '—', label: 'Verified Colleges' },
+  //   { icon: <I.Users size={22} />, value: stats ? fmtCount(stats.students) : '—', label: 'Students Reached' },
+  //   { icon: <I.ShieldCheck size={22} />, value: '100%', label: 'Verified Data' },
+  //   { icon: <I.File size={22} />, value: stats ? fmtCount(stats.applications) : '—', label: 'Applications Tracked' },
+  // ];
 
   return (
     <>
-      {/* Hero section — §6.1b royal-blue gradient + dot grid. Extends to the very
-          top so it sits behind the transparent fixed pill header (blends seamlessly). */}
+      {/* ═══ Hero — right-anchored campus image (bg baked into the webp) ═══ */}
+      {/* The hero is sized to the background image's proportions (1983×793 webp)
+          with a taller effective aspect ratio so the section height responds to
+          the image's visual height. Content is vertically centered; a modest top
+          offset clears the fixed pill header that floats over the top. */}
       <section
-        style={{ backgroundImage: HERO_BG, backgroundSize: '100% 100%, 22px 22px' }}
-        className="pb-16"
+        style={{
+          backgroundImage: `${HERO_SHADE}, ${HERO_BG}`,
+          backgroundPosition: 'center, center right',
+          backgroundSize: 'cover',
+          aspectRatio: '1983 / 1100',
+        }}
+        className="text-white flex"
       >
-        {/* pt-28/pt-32 clears the ~68px fixed header so hero content sits below it */}
-        <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6 pt-28 md:pt-32 text-center">
-          {/* Announcement pill → /applications (anon hits real RoleGate login prompt) */}
-          <button
-            onClick={() => router.push('/applications')}
-            className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs sm:text-sm font-medium text-white/90 transition hover:opacity-90"
-            style={{ background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.22)' }}
+        <div className="w-full h-full max-w-7xl mx-auto px-4 sm:px-5 lg:px-6 flex flex-col justify-center">
+          {/* Cursive tagline — rendered as a styled text layer (the hero image
+              file is not present, so the script is not baked in) */}
+          <p
+            className="italic font-medium tracking-wide"
+            style={{ color: 'rgba(255,255,255,0.85)', fontFamily: 'Georgia, serif' }}
           >
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10B981] opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#10B981]" />
-            </span>
-            <span>🎓</span>
-            <span>2025 Admissions Open across 1,800+ Verified Universities • Live Application Tracker →</span>
-          </button>
-
-          {/* H1 — "Future." is an orange gradient (peach → action orange) */}
-          <h1 className="mt-5 text-4xl sm:text-5xl md:text-6xl font-black tracking-tight text-white leading-tight">
-            Choose What Shapes
-            <br />
-            Your{' '}
-            <span
-              style={{
-                background: 'linear-gradient(90deg, #FFD9A0, #FF6600)',
-                WebkitBackgroundClip: 'text',
-                backgroundClip: 'text',
-                color: 'transparent',
-              }}
-            >
-              Future.
-            </span>
-          </h1>
-          <p className="mt-4 max-w-2xl mx-auto text-base md:text-lg" style={{ color: 'rgba(255,255,255,0.82)' }}>
-            Discover, compare, verify and apply to accredited colleges across India — all in one
-            trusted, transparent platform backed by verified outcomes.
+            Better Colleges · Brighter Futures
           </p>
 
-          {/* White rounded-full search bar — input + location + stream + Search → */}
-          <div className="mt-8 max-w-3xl mx-auto bg-white rounded-[28px] md:rounded-full p-2 shadow-xl">
+          {/* H1 — left-aligned, trailing words amber */}
+          <h1 className="mt-4 text-4xl sm:text-5xl md:text-6xl font-black tracking-tight leading-tight max-w-4xl">
+            Find the Right College for a{' '}
+            <span style={{ color: '#FFB347' }}>Brighter You.</span>
+          </h1>
+          <p className="mt-4 max-w-2xl text-base md:text-lg" style={{ color: 'rgba(255,255,255,0.82)' }}>
+            Discover, compare, verify and apply to accredited colleges across India —
+            all in one trusted, transparent platform.
+          </p>
+
+          {/* White search pill — input + location + Search → */}
+          <div className="mt-6 max-w-3xl bg-white rounded-full p-2">
             <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-0">
-              {/* Input */}
               <div className="flex-1 flex items-center gap-2 px-3">
                 <I.Search size={18} className="shrink-0" color={C.muted} />
                 <input
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && goSearch()}
-                  placeholder="Search 5,000+ colleges, courses…"
+                  placeholder="Search colleges, courses, cities…"
                   className="flex-1 outline-none text-sm py-2 bg-transparent min-w-0"
                   style={{ color: T.ink }}
                 />
               </div>
-
               <div className="hidden md:block w-px h-6 bg-black/10" />
-
-              {/* Location select — native <select> overlaid invisibly (accessible) */}
               <div className="relative flex-1">
                 <div className="flex items-center gap-2 px-3 py-2 text-sm pointer-events-none select-none whitespace-nowrap">
-                  <span>📍</span>
+                  <I.MapPin size={15} className="shrink-0" color={C.muted} />
                   <span className="truncate" style={{ color: T.ink }}>
-                    {states.includes(loc) ? loc : 'All India (Any City)'}
+                    {states.includes(loc) ? loc : 'All India'}
                   </span>
                   <I.ChevronDown size={14} className="shrink-0" color={C.muted} />
                 </div>
@@ -145,38 +183,12 @@ export default function LandingPage() {
                   aria-label="Filter by state"
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-transparent"
                 >
-                  <option value="">All India (Any City)</option>
+                  <option value="">All India</option>
                   {states.map((s) => (
                     <option key={s} value={s}>{s}</option>
                   ))}
                 </select>
               </div>
-
-              <div className="hidden md:block w-px h-6 bg-black/10" />
-
-              {/* Streams select — native <select> overlaid invisibly (accessible) */}
-              <div className="relative flex-1">
-                <div className="flex items-center gap-2 px-3 py-2 text-sm pointer-events-none select-none whitespace-nowrap">
-                  <span>🏛</span>
-                  <span className="truncate" style={{ color: T.ink }}>
-                    {stream ? stream : 'All Streams'}
-                  </span>
-                  <I.ChevronDown size={14} className="shrink-0" color={C.muted} />
-                </div>
-                <select
-                  value={stream}
-                  onChange={(e) => goStream(e.target.value)}
-                  aria-label="Filter by stream"
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-transparent"
-                >
-                  <option value="">All Streams</option>
-                  {STREAMS.map((s) => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Orange Search → (h-11, rounded-full) */}
               <button
                 onClick={goSearch}
                 className="h-11 shrink-0 rounded-full px-5 flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition hover:opacity-90"
@@ -188,9 +200,9 @@ export default function LandingPage() {
             </div>
           </div>
 
-          {/* Trending searches — §6.1b image chips → /search?query=<chip> */}
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-sm">
-            <span className="text-white/70 font-medium">Trending searches:</span>
+          {/* Trending chips */}
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-white/70 font-medium">Trending:</span>
             {TRENDING.map((chip) => (
               <button
                 key={chip}
@@ -203,87 +215,233 @@ export default function LandingPage() {
             ))}
           </div>
 
-          {/* CTA row */}
-          <div className="mt-7 flex flex-wrap justify-center gap-3">
-            <Btn
-              tone="action"
-              className="shadow-[0_10px_30px_rgba(255,102,0,0.45)]"
-              onClick={() => router.push('/search')}
-            >
-              Explore 4,500+ Colleges
-            </Btn>
-            <Btn
-              variant="outline"
-              tone="trust"
-              className="!bg-white/10 !border-white/30 !text-white"
-              onClick={() => router.push('/search')}
-            >
-              Find My College ⚡
-            </Btn>
+          {/* Quick actions — below the search bar: white tiles on the hero
+              (Find Colleges / Compare / Courses / Fees / Trends / Verify) →
+              real routes. */}
+          <div className="mt-8 grid grid-cols-3 sm:grid-cols-6 gap-3 max-w-4xl">
+            {QUICK_ACTIONS.map((a) => (
+              <button
+                key={a.label}
+                onClick={() => router.push(a.href)}
+                className="flex flex-col items-center gap-2 rounded-2xl py-4 px-2 transition hover:shadow-lg hover:-translate-y-0.5"
+                style={{ background: '#FFFFFF', border: `1px solid ${C.border}` }}
+              >
+                <span className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: `${T.trust}14`, color: T.trust }}>
+                  {a.icon}
+                </span>
+                <span className="text-xs font-semibold" style={{ color: T.ink }}>{a.label}</span>
+              </button>
+            ))}
           </div>
 
-          {/* Stats band — §6.1b static brand copy.
-              COMMENTED OUT 2026-09-11 (user request) — kept for future re-use.
-              Values/labels: 98.4% Claim verification rate · 1.2M+ Admissions
-              guided · ₹48 Cr+ Scholarships unlocked · 0 Hidden fees. */}
-          {/* <div
-            className="mt-9 max-w-5xl mx-auto grid grid-cols-2 md:grid-cols-4 rounded-2xl md:divide-x md:divide-white/15"
-            style={{ background: 'rgba(255,255,255,0.10)', border: '1px solid rgba(255,255,255,0.15)' }}
-          >
-            {STATS.map(([num, label]) => (
-              <div key={label} className="px-4 py-4 text-center">
-                <p className="text-white font-black text-2xl md:text-3xl leading-none">{num}</p>
-                <p className="text-white/70 text-xs mt-1.5">{label}</p>
+          {/* Stat row — real counts. COMMENTED OUT 2026-09-11 (user request) —
+              kept for future re-use (see commented statRow above). */}
+          {/* <div className="mt-10 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-3xl">
+            {statRow.map((s) => (
+              <div key={s.label}>
+                <div className="flex items-center gap-2 text-white/85">
+                  {s.icon}
+                  <span className="text-2xl md:text-3xl font-black">{s.value}</span>
+                </div>
+                <p className="text-xs mt-1" style={{ color: 'rgba(255,255,255,0.7)' }}>{s.label}</p>
               </div>
             ))}
+          </div> */}
+
+          {/* "Trusted by N students" — CSS-initials avatars, real students count.
+              COMMENTED OUT 2026-09-11 (user request) — kept for future re-use. */}
+          {/* <div className="mt-10 flex items-center gap-3 max-w-3xl">
+            <div className="flex -space-x-2">
+              {['A', 'R', 'K'].map((ch, i) => (
+                <span
+                  key={i}
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold ring-2 ring-white/30"
+                  style={{
+                    background: `linear-gradient(135deg, ${['#FF6600', '#10B981', '#3B82F6'][i]}, ${['#C2410C', '#047857', '#1D4ED8'][i]})`,
+                    color: '#fff',
+                  }}
+                >
+                  {ch}
+                </span>
+              ))}
+            </div>
+            <p className="text-sm" style={{ color: 'rgba(255,255,255,0.85)' }}>
+              Trusted by{' '}
+              <span className="font-bold text-white">
+                {stats ? fmtCount(stats.students) : '—'}
+              </span>{' '}
+              student{stats && stats.students !== 1 ? 's' : ''} on AARVETHU
+            </p>
           </div> */}
         </div>
       </section>
 
-      {/* Popular colleges section — responsive grid */}
-       <section className="py-10">
-         <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6">
-           <SectionHeader title="Popular colleges" onViewAll={() => router.push('/search')} />
-         </div>
-         {isLoading ? (
-           <div className="flex gap-4 px-4 sm:px-5 lg:px-6 max-w-6xl mx-auto">
-             {[0, 1, 2].map((i) => (
-               <Skeleton key={i} className="h-44 w-64 shrink-0" />
-             ))}
-           </div>
-         ) : error ? (
-           <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6">
-             <EmptyState title="Unable to load colleges" description="Please try again later." />
-           </div>
-         ) : colleges.length === 0 ? (
-           <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6">
-             <EmptyState title="No verified colleges available yet" />
-           </div>
-         ) : (
-           <CardRail>
-             {colleges.map((c) => (
-               <Card key={c.id} hover onClick={() => router.push(`/colleges/${c.id}`)} className="p-5 w-64 shrink-0 snap-start cursor-pointer flex flex-col gap-3">
-                 <div className="flex items-center gap-2">
-                   <div
-                     className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                     style={{ background: T.trust }}
-                   >
-                     <I.Building size={16} color="#fff" />
-                   </div>
-                   <p className="font-semibold text-sm leading-tight line-clamp-1">{c.name}</p>
-                 </div>
-                 <p className="text-xs flex items-center gap-1" style={{ color: T.body }}>
-                   <I.MapPin size={11} />
-                   {c.city}, {c.state}
-                 </p>
-                 <Btn tone="action" className="w-full mt-auto" onClick={() => router.push(`/colleges/${c.id}`)}>
-                   View College
-                 </Btn>
-               </Card>
-             ))}
-           </CardRail>
-         )}
-       </section>
+      {/* ═══ Popular Colleges — rich cards (ditto §6.1c redesign) ═══ */}
+      <section className="py-6">
+        <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6">
+          <SectionHeader
+            title="Popular Colleges"
+            viewAllLabel="View all colleges →"
+            onViewAll={() => router.push('/search')}
+          />
+        </div>
+
+        {isLoading ? (
+          <div className="flex gap-4 px-4 sm:px-5 lg:px-6 max-w-6xl mx-auto">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-[340px] w-[270px] shrink-0" />
+            ))}
+          </div>
+        ) : error ? (
+          <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6">
+            <EmptyState title="Unable to load colleges" description="Please try again later." />
+          </div>
+        ) : colleges.length === 0 ? (
+          <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6">
+            <EmptyState title="No verified colleges available yet" />
+          </div>
+        ) : (
+          <div className="relative max-w-6xl mx-auto">
+            {/* Floating scroll arrows — white circular chips pinned to the rail's
+                vertical middle. Anchored to the max-w-6xl rail (not the full
+                section width) so they sit right beside the cards, not at the
+                screen edge. Half-overlapping the card edges (image ditto). */}
+            <button
+              onClick={() => scroll(railRef, -1)}
+              className="absolute left-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full flex items-center justify-center shadow-md transition hover:shadow-lg"
+              style={{ background: '#fff', border: `1px solid ${C.border}` }}
+              aria-label="Scroll left"
+            >
+              <I.ArrowL size={16} color={T.ink} />
+            </button>
+            <button
+              onClick={() => scroll(railRef, 1)}
+              className="absolute right-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full flex items-center justify-center shadow-md transition hover:shadow-lg"
+              style={{ background: '#fff', border: `1px solid ${C.border}` }}
+              aria-label="Scroll right"
+            >
+              <I.ArrowR size={16} color={T.ink} />
+            </button>
+            <CardRail>
+              <div ref={railRef} className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-6xl mx-auto pb-3 snap-x">
+                {colleges.map((c, i) => (
+                  <CollegePhotoCard
+                    key={c.id}
+                    college={c}
+                    showHeart
+                    className="w-[270px] shrink-0 snap-start"
+                    priority={i < 2}
+                  />
+                ))}
+              </div>
+            </CardRail>
+          </div>
+        )}
+      </section>
+
+      {/* ═══ Explore by Category — real categories (ditto §6.1c redesign) ═══ */}
+      <section className="py-10">
+        <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6">
+          <SectionHeader
+            title="Explore by Category"
+            viewAllLabel="View all categories →"
+            onViewAll={() => router.push('/search')}
+          />
+        </div>
+        {categories && categories.length > 0 ? (
+          <div className="relative max-w-6xl mx-auto">
+            {/* Floating scroll arrows — white circular chips pinned to the rail's
+                vertical middle (image ditto, same as Popular Colleges). */}
+            <button
+              onClick={() => scroll(catRef, -1)}
+              className="absolute left-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full flex items-center justify-center shadow-md transition hover:shadow-lg"
+              style={{ background: '#fff', border: `1px solid ${C.border}` }}
+              aria-label="Scroll left"
+            >
+              <I.ArrowL size={16} color={T.ink} />
+            </button>
+            <button
+              onClick={() => scroll(catRef, 1)}
+              className="absolute right-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full flex items-center justify-center shadow-md transition hover:shadow-lg"
+              style={{ background: '#fff', border: `1px solid ${C.border}` }}
+              aria-label="Scroll right"
+            >
+              <I.ArrowR size={16} color={T.ink} />
+            </button>
+            <CardRail>
+              <div ref={catRef} className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-6xl mx-auto pb-3 snap-x">
+                {categories.map((cat) => {
+                  const { Icon, color } = categoryVisual(cat.category);
+                  return (
+                    <button
+                      key={cat.category}
+                      onClick={() => router.push(`/search?institutionType=${encodeURIComponent(cat.category)}`)}
+                      className="shrink-0 snap-start w-52 p-4 rounded-2xl text-left flex items-center gap-3"
+                      style={{ background: C.bubble, border: `1px solid ${C.border}` }}
+                    >
+                      <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: T.surface, color }}>
+                        <Icon size={20} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-bold text-sm truncate" style={{ color: T.ink }}>{categoryDisplayName(cat.category)}</p>
+                        <p className="text-xs mt-0.5" style={{ color: T.body }}>
+                          {cat.count} college{cat.count !== 1 ? 's' : ''}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </CardRail>
+          </div>
+        ) : (
+          <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6">
+            <EmptyState title="No categories yet" description="Categories appear as verified colleges are added." />
+          </div>
+        )}
+      </section>
+
+      {/* ═══ Why Choose AARVETHU? ═══ */}
+      <section className="py-10">
+        <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6 flex flex-col gap-6">
+          <div>
+            <SectionHeader title="Why Choose AARVETHU?" />
+            <div className="grid sm:grid-cols-2 gap-4">
+              {WHY.map((f) => (
+                <Card key={f.title} className="p-4">
+                  <div className="w-9 h-9 rounded-lg flex items-center justify-center mb-3" style={{ background: `${T.trust}14`, color: T.trust }}>
+                    {f.icon}
+                  </div>
+                  <p className="font-bold text-sm" style={{ color: T.ink }}>{f.title}</p>
+                </Card>
+              ))}
+            </div>
+            <button onClick={() => router.push('/about')} className="mt-4 text-sm font-semibold hover:opacity-80" style={{ color: T.trust }}>
+              Learn more about AARVETHU →
+            </button>
+          </div>
+
+          {/* Promo card — future-starts.webp (below the features). Stretched to
+              the image's own aspect ratio, no overlay, no CTA on the image. The
+              Get Started button sits BELOW the image, centered. */}
+          <div
+            className="rounded-3xl overflow-hidden aspect-[1932/814]"
+            style={{
+              backgroundImage: `url('/images/future-starts.webp')`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+            }}
+          />
+          <div className="flex justify-center">
+            <Btn
+              tone="action"
+              onClick={() => router.push('/login')}
+            >
+              Get Started →
+            </Btn>
+          </div>
+        </div>
+      </section>
     </>
   );
 }

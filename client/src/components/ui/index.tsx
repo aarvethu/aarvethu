@@ -377,20 +377,29 @@ export const EmptyState: React.FC<{
   </Card>
 );
 
-// SectionHeader — section title with an optional "View all" link (landing page).
+// SectionHeader — section title with an optional subtitle and "View all" link
+// (landing page). subtitle and viewAllLabel are optional, so existing callers
+// that pass only title/onViewAll are unaffected.
 export const SectionHeader: React.FC<{
   title: string;
+  subtitle?: string;
+  viewAllLabel?: string;
   onViewAll?: () => void;
-}> = ({ title, onViewAll }) => (
+}> = ({ title, subtitle, viewAllLabel = 'View all →', onViewAll }) => (
   <div className="flex items-center justify-between mb-4">
-    <h2 className="text-xl font-extrabold tracking-tight" style={{ color: T.ink }}>{title}</h2>
+    <div>
+      <h2 className="text-2xl font-bold tracking-tight" style={{ color: T.ink }}>{title}</h2>
+      {subtitle && (
+        <p className="text-sm mt-0.5" style={{ color: T.muted }}>{subtitle}</p>
+      )}
+    </div>
     {onViewAll && (
       <button
         onClick={onViewAll}
         className="text-sm font-semibold hover:opacity-80"
         style={{ color: T.trust }}
       >
-        View all →
+        {viewAllLabel}
       </button>
     )}
   </div>

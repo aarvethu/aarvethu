@@ -177,8 +177,9 @@
  		"audit_log":   "SELECT count(*) FROM system.audit_log",
  		"states":      "SELECT count(*) FROM system.reference_states",
  		"districts":   "SELECT count(*) FROM system.reference_districts",
- 		"terms_docs":  "SELECT count(*) FROM system.terms_documents",
- 	}
+		"terms_docs":  "SELECT count(*) FROM system.terms_documents",
+		"important_dates": "SELECT count(*) FROM system.important_dates",
+	}
  
  	fmt.Println("\n═══════════════════════════════════════════")
  	fmt.Println("  Database seed summary")

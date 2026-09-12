@@ -38,7 +38,7 @@ export const STUDENT_SHELL: RoleShellConfig = {
   storageKey: 'sidebar-collapsed:student',
   nav: [
     { id: '/dashboard', label: 'Dashboard', icon: I.Home },
-    { id: '/search', label: 'Search Colleges', icon: I.Search },
+    { id: '/search', label: 'Search', icon: I.Search },
     { id: '/compare', label: 'Compare', icon: I.Columns },
     { id: '/applications', label: 'Applications', icon: I.File },
     { id: '/cutoff-predictor', label: 'Cutoff Predictor', icon: I.TrendingUp },

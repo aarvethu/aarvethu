@@ -14,11 +14,13 @@
  // Fidelity: every className and style object is preserved verbatim from the
  // reference. Routing uses next/navigation router.push to mirror the reference's
  // nav() calls, mapped to App Router paths.
- 'use client';
- import { useState } from 'react';
- import { useRouter } from 'next/navigation';
- import { T, C } from '@/lib/tokens';
- import { I } from '@/components/ui/icons';
+  'use client';
+  import { useState } from 'react';
+  import { useRouter } from 'next/navigation';
+  import Image from 'next/image';
+  import { T, C } from '@/lib/tokens';
+  import { I } from '@/components/ui/icons';
+  import logoUrl from '@/assets/logo.webp';
  
  // Forward-declared session shape — matches the reference user object.
  // Filled in P3 when the auth hook lands.
@@ -79,7 +81,10 @@ export function TopBar({
  
   const isPill = variant === 'pill';
 
-  // Pill variant (home page): dark text/icons on the white blurred pill.
+  // Pill variant (home page): a transparent FIXED header overlaying the hero
+  // with a white blurred pill (doc §6.1b) + dark elements. Restored from the
+  // last commit (a506cdc) so the pill floats over the extended hero instead of
+  // a solid bar. The hero applies fixed-header clearance (pt-28/pt-32).
   const linkCls = `text-sm font-medium ${isPill ? 'text-aarvethu-body hover:text-aarvethu-ink' : 'text-white/80 hover:text-white'}`;
   const iconCls = isPill ? 'text-aarvethu-body hover:text-aarvethu-ink' : 'text-white/90 hover:text-white';
   const subCls = `text-xs font-medium ${isPill ? 'text-aarvethu-body' : 'text-white/80'}`;
@@ -95,7 +100,7 @@ export function TopBar({
     >
       <div className={isPill ? 'py-2 px-3 sm:px-5' : undefined}>
        <div
-         className={`max-w-6xl mx-auto px-4 sm:px-5 lg:px-6 flex items-center justify-between ${isPill ? 'py-2.5 rounded-full shadow-lg' : 'py-3.5'}`}
+         className={`max-w-7xl mx-auto px-4 sm:px-5 lg:px-6 flex items-center justify-between ${isPill ? 'py-2.5 rounded-full shadow-lg' : 'py-3.5'}`}
          style={
            isPill
              ? {
@@ -107,19 +112,16 @@ export function TopBar({
              : undefined
          }
        >
-         {/* Logo — gradient "A" box + AARVETHU */}
+         {/* Logo — brand image (logo.webp) → home */}
          <button className="flex items-center gap-2" onClick={goHome}>
-           <div
-             className="w-8 h-8 rounded-lg flex items-center justify-center"
-             style={{ background: `linear-gradient(135deg, ${T.action}, ${T.growth})` }}
-           >
-             <span className="text-sm font-black" style={{ color: '#fff' }}>
-               A
-             </span>
-           </div>
-           <span className="font-bold tracking-tight text-lg" style={{ color: isPill ? T.ink : '#fff' }}>
-             AARVETHU
-           </span>
+           <Image
+             src={logoUrl}
+             alt="AARVETHU"
+             width={158}
+             height={36}
+             className="h-9 w-auto object-contain"
+             priority
+           />
          </button>
  
          {session ? (
@@ -227,18 +229,36 @@ export function TopBar({
               >
                 <I.Menu size={22} />
               </button>
-              <button
-                onClick={() => router.push('/about')}
-                className={`hidden sm:block ${linkCls}`}
-              >
-                About
-              </button>
-              <button
-                onClick={() => router.push('/terms')}
-                className={`hidden sm:block ${linkCls}`}
-              >
-                Terms
-              </button>
+              {/* Home page (§6.1c) shows the richer logged-out nav; other
+                  public routes keep the compact About/Terms/Partner set. */}
+              {isPill ? (
+                <>
+                  <button onClick={() => router.push('/search')} className={`hidden lg:block ${linkCls}`}>
+                    Colleges
+                  </button>
+                  <button onClick={() => router.push('/compare')} className={`hidden lg:block ${linkCls}`}>
+                    Compare
+                  </button>
+                  <button onClick={() => router.push('/cutoff-predictor')} className={`hidden lg:block ${linkCls}`}>
+                    Exams
+                  </button>
+                  <button onClick={() => router.push('/guidelines')} className={`hidden lg:block ${linkCls}`}>
+                    Resources
+                  </button>
+                  <button onClick={() => router.push('/about')} className={`hidden lg:block ${linkCls}`}>
+                    About
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button onClick={() => router.push('/about')} className={`hidden sm:block ${linkCls}`}>
+                    About
+                  </button>
+                  <button onClick={() => router.push('/terms')} className={`hidden sm:block ${linkCls}`}>
+                    Terms
+                  </button>
+                </>
+              )}
               <button
                 onClick={() => router.push('/partner')}
                 className={`hidden sm:block ${linkCls}`}

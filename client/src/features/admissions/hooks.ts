@@ -199,19 +199,28 @@
    });
  }
  
- export function useDraft(collegeId?: string, courseId?: string) {
-   return useQuery<ApplicationDraft>({
-     queryKey: ['draft', collegeId, courseId],
-     queryFn: () => {
-       const params = new URLSearchParams();
-       if (collegeId) params.set('college_id', collegeId);
-       if (courseId) params.set('course_id', courseId);
-       const q = params.toString();
-       return api(`/applications/draft${q ? `?${q}` : ''}`);
-     },
-     enabled: !!collegeId,
-   });
- }
+export function useDraft(collegeId?: string, courseId?: string) {
+  return useQuery<ApplicationDraft>({
+    queryKey: ['draft', collegeId, courseId],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (collegeId) params.set('college_id', collegeId);
+      if (courseId) params.set('course_id', courseId);
+      const q = params.toString();
+      return api(`/applications/draft${q ? `?${q}` : ''}`);
+    },
+    enabled: !!collegeId,
+  });
+}
+
+// All of the current user's drafts (resume banner / dashboard "Continue
+// Application" CTA). Backed by GET /applications/drafts (handler ListDrafts).
+export function useDrafts() {
+  return useQuery<{ drafts: ApplicationDraft[]; count: number }>({
+    queryKey: ['drafts'],
+    queryFn: () => api(`/applications/drafts`),
+  });
+}
  
  export function useRefunds() {
    return useQuery<{ refund_requests: RefundRequest[]; count: number }>({
@@ -268,8 +277,11 @@
  export function useAcceptOffer() {
    const qc = useQueryClient();
    return useMutation({
-     mutationFn: (id: string) => api<{ accepted: boolean }>(`/applications/${id}/accept-offer`, { method: 'POST' }),
-     onSuccess: () => qc.invalidateQueries({ queryKey: ['applications'] }),
+      mutationFn: (id: string) => api<{ accepted: boolean }>(`/applications/${id}/accept-offer`, { method: 'POST' }),
+      onSuccess: () => {
+        qc.invalidateQueries({ queryKey: ['applications'] });
+        qc.invalidateQueries({ queryKey: ['timeline'] });
+      },
    });
  }
  
@@ -277,26 +289,28 @@
    const qc = useQueryClient();
    return useMutation({
      mutationFn: (id: string) => api<{ application: Application; message: string }>(`/applications/${id}/withdraw`, { method: 'POST' }),
-     onSuccess: () => {
-       qc.invalidateQueries({ queryKey: ['applications'] });
-       qc.invalidateQueries({ queryKey: ['refunds'] });
-     },
-   });
- }
- 
- export function useCancelAdmission() {
+      onSuccess: () => {
+        qc.invalidateQueries({ queryKey: ['applications'] });
+        qc.invalidateQueries({ queryKey: ['refunds'] });
+        qc.invalidateQueries({ queryKey: ['timeline'] });
+      },
+    });
+  }
+
+  export function useCancelAdmission() {
    const qc = useQueryClient();
    return useMutation({
      mutationFn: (id: string) =>
        api<{ refund_request: RefundRequest; message: string }>(`/applications/${id}/cancel-admission`, { method: 'POST' }),
-     onSuccess: () => {
-       qc.invalidateQueries({ queryKey: ['applications'] });
-       qc.invalidateQueries({ queryKey: ['refunds'] });
-     },
-   });
- }
- 
- export function useUploadDocument() {
+      onSuccess: () => {
+        qc.invalidateQueries({ queryKey: ['applications'] });
+        qc.invalidateQueries({ queryKey: ['refunds'] });
+        qc.invalidateQueries({ queryKey: ['timeline'] });
+      },
+    });
+  }
+
+  export function useUploadDocument() {
    const qc = useQueryClient();
    return useMutation({
      mutationFn: ({ id, file, name }: { id: string; file: File; name?: string }) => {

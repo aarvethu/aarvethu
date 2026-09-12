@@ -1,0 +1,15 @@
+- generic [active] [ref=f2e1]:
+  - banner [ref=f2e2]:
+    - generic [ref=f2e4]:
+      - button [ref=f2e5] [cursor=pointer]:
+        - img "AARVETHU" [ref=f2e6]
+      - generic [ref=f2e7]:
+        - button "Colleges" [ref=f2e8] [cursor=pointer]
+        - button "Compare" [ref=f2e9] [cursor=pointer]
+        - button "Exams" [ref=f2e10] [cursor=pointer]
+        - button "Resources" [ref=f2e11] [cursor=pointer]
+        - button "About" [ref=f2e12] [cursor=pointer]
+        - button "Partner With Us" [ref=f2e13] [cursor=pointer]
+        - button "Log in" [ref=f2e14] [cursor=pointer]
+  - main [ref=f2e15]:
+    - paragraph [ref=f2e17]: Loading…

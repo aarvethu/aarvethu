@@ -41,6 +41,41 @@ type CollegeCard struct {
 	Views30d        int      `json:"views_30d"`
 	CoursesCount    int      `json:"courses_count"`
 	HasOpenDrive    bool     `json:"has_open_drive"`
+	Naac            string   `json:"naac,omitempty"`
+}
+
+// PlatformStats mirrors platform.fn_public_platform_stats() — the landing page
+// trust-strip aggregates (migration 028). Aggregate counts only, never row data.
+type PlatformStats struct {
+	VerifiedColleges int `json:"verified_colleges"`
+	Students         int `json:"students"`
+	Courses          int `json:"courses"`
+	Applications     int `json:"applications"`
+}
+
+// CategoryCount is one institution-type bucket for the landing page
+// "Explore by Category" tiles (real categories present in verified data).
+type CategoryCount struct {
+	Category string `json:"category"`
+	Count    int    `json:"count"`
+}
+
+// SearchFacetCount is one option-count bucket for the search sidebar (redesign
+// §6.1f). Real counts over verified colleges only — never fabricated (AGENTS.md
+// §3.4 / §3.6).
+type SearchFacetCount struct {
+	Value string `json:"value"`
+	Count int    `json:"count"`
+}
+
+// SearchFacets bundles the sidebar option counts (Ownership + Course level)
+// from migration 030's SECURITY DEFINER aggregate. Ownership counts are the raw
+// DB c.ownership values (Government / Private / …) which the client maps onto
+// the image's enum labels; institution-type counts for "Popular streams" come
+// from the existing /colleges/categories endpoint.
+type SearchFacets struct {
+	Ownership   []SearchFacetCount `json:"ownership"`
+	CourseLevel []SearchFacetCount `json:"course_level"`
 }
  
  // SearchFilters holds the query parameters for college search.
@@ -55,6 +90,8 @@ type CollegeCard struct {
  	OpenOnly  bool
  	AvailOnly bool
  	MaxFee    int
+ 	MinFee    int
+ 	CourseLevel string
  	Limit     int
  }
  
@@ -72,11 +109,15 @@ type CollegeCard struct {
  	// in addition to RLS (colleges_public_read, §11.2). The table owner bypasses
  	// RLS unless FORCE ROW LEVEL SECURITY is set, so this WHERE clause is the
  	// authoritative filter. Trust rule §12.2: only verified in search.
- 	// min_tuition is a denormalized column maintained by trigger (db-schema.md §12.4).
- 	query := `SELECT id, name, coalesce(short_name, ''), city, state, ownership,
- 	                institution_type, rating, reviews_count, score, sponsored, min_tuition
- 	         FROM catalog.colleges
- 	         WHERE deleted_at IS NULL AND partner_status = 'verified'`
+	// min_tuition is a denormalized column maintained by trigger (db-schema.md §12.4).
+	// naac is joined from catalog.college_legal (optional 1:1, DISTINCT-safe via
+	// LEFT JOIN on the PK) — the home page shows a real NAAC grade pill per card.
+	query := `SELECT c.id, c.name, coalesce(c.short_name, ''), c.city, c.state,
+	                c.ownership, c.institution_type, c.rating, c.reviews_count,
+	                c.score, c.sponsored, c.min_tuition, coalesce(l.naac, '')
+	         FROM catalog.colleges c
+	         LEFT JOIN catalog.college_legal l ON l.college_id = c.id
+	         WHERE c.deleted_at IS NULL AND c.partner_status = 'verified'`
  	args := []interface{}{}
  	argIdx := 1
  
@@ -101,26 +142,48 @@ type CollegeCard struct {
  		args = append(args, f.Type)
  		argIdx++
  	}
- 	if f.MaxFee > 0 {
- 		query += fmt.Sprintf(" AND (min_tuition IS NULL OR min_tuition <= $%d)", argIdx)
- 		args = append(args, f.MaxFee)
- 		argIdx++
- 	}
- 	// Reference search checkboxes (L1002): hostel available / admission open /
+	if f.MaxFee > 0 {
+		query += fmt.Sprintf(" AND (min_tuition IS NULL OR min_tuition <= $%d)", argIdx)
+		args = append(args, f.MaxFee)
+		argIdx++
+	}
+	if f.MinFee > 0 {
+		query += fmt.Sprintf(" AND (min_tuition IS NULL OR min_tuition >= $%d)", argIdx)
+		args = append(args, f.MinFee)
+		argIdx++
+	}
+	// Course level (search redesign §6.1f "Course level" group). Classifies a
+	// college by its offered degrees (catalog.courses.degree free text) into
+	// ug/pg/diploma/phd with one documented CASE. The exact same CASE expression
+	// powers the facets endpoint (migration 030) so filtering and counts can
+	// never disagree. MBBS stays UG; MD/MS/MDS resolve to PG.
+	if f.CourseLevel != "" {
+		query += fmt.Sprintf(` AND EXISTS (SELECT 1 FROM catalog.courses co_lvl
+			WHERE co_lvl.college_id = c.id AND NOT co_lvl.archived AND
+			CASE
+				WHEN co_lvl.degree ~* '^(ph\.?d|doctor)' THEN 'phd'
+				WHEN co_lvl.degree ~* '(diploma|polytechnic)' THEN 'diploma'
+				WHEN co_lvl.degree ~* '^(m|p\.?g)' AND co_lvl.degree !~* '^(mbbs)' THEN 'pg'
+				ELSE 'ug'
+			END = $%d)`, argIdx)
+		args = append(args, f.CourseLevel)
+		argIdx++
+	}
+	// Reference search checkboxes (L1002): hostel available / admission open /
  	// seats available — implemented as EXISTS subqueries on the 1:1/N:1 tables.
- 	if f.Hostel {
- 		query += ` AND EXISTS (SELECT 1 FROM catalog.college_infra ci
- 			WHERE ci.college_id = catalog.colleges.id AND (ci.hostel_boys OR ci.hostel_girls))`
- 	}
- 	if f.OpenOnly {
- 		query += ` AND EXISTS (SELECT 1 FROM catalog.courses co2
- 			WHERE co2.college_id = catalog.colleges.id AND NOT co2.archived AND co2.admission_open)`
- 	}
- 	if f.AvailOnly {
- 		query += ` AND EXISTS (SELECT 1 FROM catalog.courses co3
- 			WHERE co3.college_id = catalog.colleges.id AND NOT co3.archived
- 			AND co3.seats_remaining > 0)`
- 	}
+	if f.Hostel {
+		query += ` AND EXISTS (SELECT 1 FROM catalog.college_infra ci
+			WHERE ci.college_id = c.id AND (ci.hostel_boys OR ci.hostel_girls))`
+	}
+	if f.OpenOnly {
+		query += ` AND EXISTS (SELECT 1 FROM catalog.courses co2
+			WHERE co2.college_id = c.id AND NOT co2.archived AND co2.admission_open)`
+	}
+	if f.AvailOnly {
+		query += ` AND EXISTS (SELECT 1 FROM catalog.courses co3
+			WHERE co3.college_id = c.id AND NOT co3.archived
+			AND co3.seats_remaining > 0)`
+	}
  
  	// Ordering — sponsored first (trust rule §12.3: disclosed, never ranked higher),
  	// then by the chosen sort within sponsored/non-sponsored groups.
@@ -133,10 +196,10 @@ type CollegeCard struct {
  		query += " ORDER BY sponsored DESC, min_tuition DESC NULLS LAST, name ASC"
  	case "score":
  		query += " ORDER BY sponsored DESC, score DESC, name ASC"
- 	case "placement":
- 		query += ` ORDER BY sponsored DESC, (
- 			SELECT cp.percentage FROM catalog.college_placement cp
- 			WHERE cp.college_id = catalog.colleges.id) DESC NULLS LAST, name ASC`
+	case "placement":
+		query += ` ORDER BY sponsored DESC, (
+			SELECT cp.percentage FROM catalog.college_placement cp
+			WHERE cp.college_id = c.id) DESC NULLS LAST, name ASC`
  	default: // relevance
  		query += " ORDER BY sponsored DESC, rating DESC, name ASC"
  	}
@@ -155,7 +218,7 @@ type CollegeCard struct {
 		var c CollegeCard
 		if err := rows.Scan(&c.ID, &c.Name, &c.ShortName, &c.City, &c.State,
 			&c.Ownership, &c.InstitutionType, &c.Rating, &c.ReviewsCount,
-			&c.Score, &c.Sponsored, &c.MinTuition); err != nil {
+			&c.Score, &c.Sponsored, &c.MinTuition, &c.Naac); err != nil {
 			return nil, err
 		}
 		cards = append(cards, c)
@@ -215,6 +278,84 @@ func (r *Repository) hydrateCardMetrics(ctx context.Context, tx pgx.Tx, cards []
  func (r *Repository) ListColleges(ctx context.Context, tx pgx.Tx, limit int) ([]CollegeCard, error) {
  	return r.SearchColleges(ctx, tx, SearchFilters{Limit: limit})
  }
+
+// ListPlatformStats returns the landing-page trust aggregates (verified
+// colleges / students / courses / applications) from the SECURITY DEFINER
+// function platform.fn_public_platform_stats() (migration 028). The fn bypasses
+// FORCE-RLS to return aggregate counts only — never row data (db-schema.md
+// §11.2 / AGENTS.md §3.4).
+func (r *Repository) ListPlatformStats(ctx context.Context, tx pgx.Tx) (PlatformStats, error) {
+	var s PlatformStats
+	err := tx.QueryRow(ctx, `
+		SELECT verified_colleges, students, courses, applications
+		FROM platform.fn_public_platform_stats()`).
+		Scan(&s.VerifiedColleges, &s.Students, &s.Courses, &s.Applications)
+	return s, err
+}
+
+// ListCategoryCounts returns the verified-college count grouped by institution
+// type — the "Explore by Category" tiles. Explicit verified + not-deleted filter
+// is defense-in-depth (same as SearchColleges, trust rule §12.2).
+func (r *Repository) ListCategoryCounts(ctx context.Context, tx pgx.Tx) ([]CategoryCount, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT institution_type::text, COUNT(*)
+		FROM catalog.colleges
+		WHERE deleted_at IS NULL AND partner_status = 'verified'
+		GROUP BY institution_type
+		ORDER BY COUNT(*) DESC, institution_type ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	cats := make([]CategoryCount, 0)
+	for rows.Next() {
+		var c CategoryCount
+		if err := rows.Scan(&c.Category, &c.Count); err != nil {
+			return nil, err
+		}
+		cats = append(cats, c)
+	}
+	return cats, rows.Err()
+}
+
+// ListSearchFacets returns the search-sidebar option counts (redesign §6.1f):
+// verified-college counts grouped by raw ownership and by course level
+// (ug/pg/diploma/phd). Backed by the SECURITY DEFINER aggregate
+// platform.fn_public_search_facets(p_group) (migration 030), which bypasses
+// FORCE-RLS to return aggregate counts only — never row data (db-schema.md
+// §11.2 / AGENTS.md §3.4). The course-level CASE expression is identical to the
+// one in SearchColleges so the filter and its counts can never disagree.
+func (r *Repository) ListSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFacets, error) {
+	var f SearchFacets
+	for _, group := range []struct {
+		key string
+		dst *[]SearchFacetCount
+	}{
+		{"ownership", &f.Ownership},
+		{"course_level", &f.CourseLevel},
+	} {
+		rows, err := tx.Query(ctx, `SELECT value, count
+			FROM platform.fn_public_search_facets($1)`, group.key)
+		if err != nil {
+			return f, err
+		}
+		for rows.Next() {
+			var c SearchFacetCount
+			if err := rows.Scan(&c.Value, &c.Count); err != nil {
+				rows.Close()
+				return f, err
+			}
+			*group.dst = append(*group.dst, c)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return f, err
+		}
+		rows.Close()
+	}
+	return f, nil
+}
  
  // GetCollegeByID returns the full read-side profile of a single verified college.
  // It is the backend for GET /colleges/:id. Defense-in-depth: the base query

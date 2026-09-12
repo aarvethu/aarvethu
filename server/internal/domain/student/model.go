@@ -2,22 +2,24 @@
  // server-architecture.md §5.11.
  package student
  
- // StudentProfile mirrors student.student_profiles + personal + academic + preferences.
- type StudentProfile struct {
- 	UserID      string         `json:"user_id"`
- 	Personal    PersonalInfo   `json:"personal"`
- 	Academic    AcademicInfo   `json:"academic"`
- 	Preferences PreferenceInfo `json:"preferences"`
- }
- 
- type PersonalInfo struct {
- 	DOB     string `json:"dob,omitempty"`
- 	Gender  string `json:"gender,omitempty"`
- 	Address string `json:"address,omitempty"`
- 	State   string `json:"state,omitempty"`
- 	City    string `json:"city,omitempty"`
- 	Pin     string `json:"pin,omitempty"`
- }
+// StudentProfile mirrors student.student_profiles + personal + academic + preferences.
+type StudentProfile struct {
+	UserID            string       `json:"user_id"`
+	Personal          PersonalInfo `json:"personal"`
+	Academic          AcademicInfo `json:"academic"`
+	Preferences       PreferenceInfo `json:"preferences"`
+	PersonalUpdatedAt string       `json:"personal_updated_at,omitempty"`
+}
+
+type PersonalInfo struct {
+	DOB     string `json:"dob,omitempty"`
+	Gender  string `json:"gender,omitempty"`
+	Address string `json:"address,omitempty"`
+	State   string `json:"state,omitempty"`
+	District string `json:"district,omitempty"`
+	City    string `json:"city,omitempty"`
+	Pin     string `json:"pin,omitempty"`
+}
  
  type AcademicInfo struct {
  	Tenth        string `json:"tenth,omitempty"`
@@ -29,7 +31,18 @@
  	Marks        string `json:"marks,omitempty"`
  }
  
- type PreferenceInfo struct {
+ // ImportantDate mirrors system.important_dates (admin-curated platform
+// reference calendar shown on the student dashboard "Important Dates" panel).
+type ImportantDate struct {
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	Category  string `json:"category,omitempty"`
+	DueDate   string `json:"due_date"`
+	Link      string `json:"link,omitempty"`
+	SortOrder int    `json:"sort_order"`
+}
+
+type PreferenceInfo struct {
  	CollegeID      string   `json:"college_id,omitempty"`
  	Course          string   `json:"course,omitempty"`
  	Stream          string   `json:"stream,omitempty"`

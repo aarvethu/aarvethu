@@ -22,10 +22,12 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import Image from 'next/image';
 import { T, C, SHELL_THEMES } from '@/lib/tokens';
 import { I } from '@/components/ui/icons';
 import { NotificationBell } from '@/components/notification-bell';
 import type { ShellNavItem } from '@/components/nav-config';
+import logoUrl from '@/assets/logo.webp';
 
 type ShellUser = {
   name?: string;
@@ -141,13 +143,13 @@ export function RoleShell({
               onClick={() => router.push(homePath)}
               style={{ color: T.ink, borderColor: T.border }}
             >
-              <div
-                className="w-8 h-8 rounded-full flex items-center justify-center"
-                style={{ background: `linear-gradient(135deg, ${th.primary}, ${T.growth})` }}
-              >
-                <span className="text-sm font-black" style={{ color: '#fff' }}>A</span>
-              </div>
-              <span className="font-bold tracking-tight text-lg whitespace-nowrap">AARVETHU</span>
+              <Image
+                src={logoUrl}
+                alt="AARVETHU"
+                width={140}
+                height={32}
+                className="h-8 w-auto object-contain"
+              />
             </button>
           )}
           <button
@@ -168,7 +170,7 @@ export function RoleShell({
             return (
               <div key={n.id} className="mb-1">
                 {showGroup && (
-                  <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider" style={{ color: T.muted }}>
+                  <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider" style={{ color: T.body }}>
                     {n.group}
                   </p>
                 )}
@@ -177,7 +179,7 @@ export function RoleShell({
                   title={sidebarCollapsed ? n.label : undefined}
                   className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-semibold ${sidebarCollapsed ? 'justify-center' : ''}`}
                   style={{
-                    color: active ? th.activeText : T.body,
+                    color: active ? th.activeText : T.ink,
                     background: active ? th.soft : 'transparent',
                     border: active ? `1px solid ${th.border}` : '1px solid transparent',
                   }}
@@ -193,7 +195,7 @@ export function RoleShell({
         {/* Sidebar footer: name/role + logout pinned bottom */}
         <div className="border-t p-3" style={{ borderColor: th.hairline }}>
           {!sidebarCollapsed && (
-            <p className="text-xs font-semibold mb-2 px-1 truncate" style={{ color: T.body }}>
+            <p className="text-xs font-semibold mb-2 px-1 truncate" style={{ color: T.ink }}>
               {user?.name || roleLabel} · {roleLabel}
             </p>
           )}

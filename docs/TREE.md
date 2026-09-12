@@ -53,17 +53,26 @@ client/
 ├── tsconfig.json                  # TS strict, @/* path alias → ./src/*
 ├── tsconfig.tsbuildinfo           # Incremental build cache
 ├── public/                        # Static assets
-│   └── login-brand.png            # /login right-panel brand image (CSS background, dark overlay)
+│   ├── login-brand.png            # /login right-panel brand image (CSS background, dark overlay)
+│   └── images/                    # Home ditto #2 assets (doc §6.1c)
+│       ├── .gitkeep
+│       ├── hero-campus.webp       # Hero campus banner (navy-gradient fallback if missing)
+│       ├── future-starts.webp     # "Your Future Starts" promo card image
+│       └── dashboard-hero.webp    # Student dashboard hero band (navy gradient, doc §6.1e)
 └── src/
     ├── app/
     │   ├── layout.tsx             # Root layout: QueryProvider + AppShell + children
     │   ├── page.tsx               # / landing — hero + popular colleges (useColleges)
     │   ├── search/
-    │   │   └── page.tsx           # /search — filter bar + results grid (useColleges x2)
+    │   │   └── page.tsx           # /search — thin orchestrator: RoleGate + StudentSearch (§6.1f)
+    │   ├── compare/
+    │   │   └── page.tsx           # /compare — thin orchestrator: RoleGate + StudentCompare (§6.1g)
     │   ├── colleges/
     │   │   └── [id]/
     │   │       └── page.tsx       # /colleges/:id — read-only profile (useCollegeDetail)
-    │   ├── about/page.tsx         # /about — static About page
+    │       ├── about/page.tsx         # /about — static About page
+    ├── dashboard/page.tsx     # /dashboard — student console (thin orchestrator → features/student/dashboard.tsx, §6.1e)
+    ├── profile/page.tsx       # /profile — student profile (thin orchestrator → features/student/profile.tsx, §6.1h)
     │   ├── login/page.tsx         # /login — password-only login page (bare shell, remember-me, pending redirect)
     │   ├── terms/page.tsx         # /terms — GET /api/legal/terms
     │   ├── refund-policy/page.tsx # /refund-policy — GET /api/legal/refund_policy
@@ -72,23 +81,30 @@ client/
     │   ├── top-bar.tsx            # Sticky header — logo, nav, notification bell, login
     │   ├── auth-modals.tsx        # RegisterModal (student registration, on /login)
     │   ├── college-card.tsx       # CollegeCardRow — search result card
+    │   ├── page-hero.tsx          # PageHero — shared HERO_BG hero band + PageHeroStat (§6.1d)
+    │   ├── legal-doc-page.tsx     # LegalDocPage — shared Terms/Refund layout (§6.1d)
     │   └── ui/
     │       ├── index.tsx          # Barrel: Card, Btn, Pill, Modal, Field, TInput, TSelect, DemoTag
+    │       ├── dual-range.tsx     # DualRange — accessible dual-range slider (search Fee range, §6.1f)
     │       └── icons.tsx           # Inline SVG icon components (I.Search, I.Bell, ...)
-    ├── features/                  # Domain-aligned feature folders (all currently empty)
-    │   ├── admissions/            # (empty — planned P6)
+    ├── features/                  # Domain-aligned feature folders (role modules, AGENTS.md §6)
+    │   ├── admissions/            # Application flow — hooks.ts (useApplications, useDraft(s), status machine)
     │   ├── auth/                   # (empty)
-    │   ├── catalog/                # (empty)
-    │   ├── engagement/             # (empty)
-    │   ├── student/                # (empty)
-    │   └── system/                 # (empty)
+    │   ├── catalog/               # Public college hooks
+    │   ├── engagement/            # (empty)
+    │   ├── student/               # hooks.ts (useStudentProfile, useImportantDates) + dashboard.tsx (student console, §6.1e) + search.tsx (student search page, §6.1f) + search-filters.tsx (sidebar, §6.1f) + compare.tsx (compare page, §6.1g) + profile.tsx (profile page, §6.1h)
+    │   └── system/                # (empty)
     ├── hooks/
-    │   ├── use-colleges.ts         # useColleges(filters?) — GET /api/colleges
+    │   ├── use-colleges.ts         # useColleges(filters?) — GET /api/colleges (+ naac on CollegeCard)
     │   ├── use-college-detail.ts   # useCollegeDetail(id) — GET /api/colleges/:id + DTO types
+    │   ├── use-platform-stats.ts   # usePlatformStats() — GET /api/colleges/stats (landing trust aggregates)
+    │   ├── use-college-categories.ts # useCollegeCategories() — GET /api/colleges/categories (Explore by Category)
+    │   ├── use-search-facets.ts    # useSearchFacets() — GET /api/colleges/facets (search sidebar counts, §6.1f)
     │   └── use-legal-doc.ts        # useLegalDoc(type) — GET /api/legal/:type
     ├── lib/
     │   ├── api-client.ts          # api() fetch wrapper + ApiError + CSRF + silent refresh
     │   ├── auth-context.tsx       # AuthProvider + useAuth() (login/logout/me)
+    │   ├── campus-photo.ts        # Shared stock campus photo pool + campusPhoto(id) (landing + dashboard, §6.1c/e)
     │   ├── query-provider.tsx     # QueryClientProvider, staleTime 60s
     │   └── tokens.ts              # T (5 core colors) + C (derived colors)
     └── styles/
@@ -101,12 +117,15 @@ client/
 |---|---|---|
 | `layout.tsx` | Root layout | QueryProvider + AuthProvider + AppShell |
 | `page.tsx` | Landing page | Hero search box → /search, popular colleges carousel |
-| `search/page.tsx` | Search page | Two useColleges calls: all (dropdowns) + filtered |
+| `search/page.tsx` | Search page | Thin orchestrator → features/student/search.tsx (redesign, §6.1f) |
 | `colleges/[id]/page.tsx` | College profile | 16 read-only tabs via useCollegeDetail (no mutations yet) |
 | `about/page.tsx` | About page | Static, featureGroups verbatim |
+| `dashboard/page.tsx` | Student console | Thin orchestrator: RoleGate + StudentDashboard (§6.1e) |
 | `terms` / `refund-policy` | Legal pages | Read-only via useLegalDoc |
 | `app-shell.tsx` | Shell | TopBar + children |
 | `top-bar.tsx` | Header | Logo, nav, bell, login/register |
+| `page-hero.tsx` | Hero band | Shared HERO_BG PageHero + PageHeroStat (public pages, §6.1d) |
+| `legal-doc-page.tsx` | Legal layout | Shared Terms/Refund page: hero + pills + Skeleton/EmptyState + cross-link (§6.1d) |
 | `auth-modals.tsx` | Auth modal | Register wired to real /auth/register, honors pending redirect |
 | `auth-redirect.ts` | Redirect intent | sessionStorage pending-redirect store, same-origin sanitized |
 | `college-card.tsx` | Search result card | Building icon, name, location, pills, rating, score, tuition |
@@ -114,9 +133,21 @@ client/
 | `ui/icons.tsx` | SVG icons | Inline SVG, 2px stroke |
 | `use-colleges.ts` | Data hook | TanStack Query, queryKey includes filters |
 | `use-college-detail.ts` | Data hook | Full college profile DTO + query |
+| `use-platform-stats.ts` | Data hook | Landing trust aggregates (migration 028) |
+| `use-college-categories.ts` | Data hook | Explore-by-Category institution-type counts |
 | `use-legal-doc.ts` | Data hook | Legal doc by type |
 | `api-client.ts` | Fetch wrapper | credentials: include, CSRF on mutations, 401 auto-refresh |
 | `auth-context.tsx` | Auth state | useAuth() context provider |
+| `campus-photo.ts` | Photo helper | Shared FNV-1a deterministic stock campus photo (landing + dashboard, §6.1c/e) |
+| `features/student/dashboard.tsx` | Student console | Hero + stat cards + applications/recommended/journey/important-dates (all real data, §6.1e) |
+| `features/student/search.tsx` | Student search page | Hero + sidebar + results header + Grid/List toggle (all real counts, §6.1f) |
+| `features/student/search-filters.tsx` | Search sidebar | Five image groups: Location / Institution type / Course level / Popular streams / Fee range (§6.1f) |
+| `features/student/compare.tsx` | Student compare page | Back link + header actions + college header cards + parameter column + score bars + recommendation banner (§6.1g) |
+| `features/student/profile.tsx` | Student profile page | Left rail + center panel + right rail, 5 sections, completion ring, deep-linkable tabs (§6.1h) |
+| `features/student/applications.tsx` | Student applications tracker | "Track your progress" header + tabs/search/sort + redesigned cards (all real data, §6.1i) |
+| `features/student/application-card.tsx` | Application card | Photo + pills + deadline/offer card + stepper + docs/chat/offer/payment/withdraw (all real, §6.1i) |
+| `ui/dual-range.tsx` | Dual-range slider | Accessible min/max fee slider (search + filter sheet, §6.1f) |
+| `use-search-facets.ts` | Data hook | GET /colleges/facets — ownership + course-level counts (migration 030, §6.1f) |
 | `query-provider.tsx` | Query client | staleTime 60s, refetchOnWindowFocus false |
 | `tokens.ts` | Design tokens | T.midnight=#0A1F44, T.copper, T.jade, T.sand=#FFFFFF, T.charcoal |
 
@@ -214,6 +245,9 @@ server/
 │   ├── 012_triggers.sql          # triggers (min_tuition, updated_at, append-only, compare max-5)
 │   ├── 013_rls_force.sql         # FORCE ROW LEVEL SECURITY on 34 data tables
 │   └── 014_fix_bank_rls.sql      # bank_details INSERT policy fix
+│   └── 028_security_definer_landing_stats.sql # fn_public_platform_stats — landing trust aggregates (doc §6.1c)
+│   └── 029_important_dates.sql # system.important_dates — dashboard "Important Dates" panel (doc §6.1e)
+│   └── 030_search_facets.sql # fn_public_search_facets — search sidebar ownership + course-level counts (doc §6.1f)
 └── seed/
     └── seed.sql                   # Demo/sandbox data (mirrors reference seed())
 ```

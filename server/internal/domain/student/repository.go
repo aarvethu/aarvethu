@@ -36,17 +36,20 @@
  func (r *Repository) GetProfile(ctx context.Context, tx pgx.Tx, userID string) (*StudentProfile, error) {
  	prof := &StudentProfile{UserID: userID}
  
- 	// Personal — dob is DATE and must be cast ::text; nullable text uses COALESCE.
- 	err := tx.QueryRow(ctx, `
- 		SELECT COALESCE(dob::text, ''), COALESCE(gender,''), COALESCE(address,''),
- 		       COALESCE(state,''), COALESCE(city,''), COALESCE(pin,'')
- 		FROM student.student_personal
- 		WHERE user_id = $1`, userID,
- 	).Scan(&prof.Personal.DOB, &prof.Personal.Gender, &prof.Personal.Address,
- 		&prof.Personal.State, &prof.Personal.City, &prof.Personal.Pin)
- 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
- 		return nil, err
- 	}
+	// Personal — dob is DATE and must be cast ::text; nullable text uses COALESCE.
+	// updated_at is the personal row's timestamp (for the profile "Last updated").
+	err := tx.QueryRow(ctx, `
+		SELECT COALESCE(dob::text, ''), COALESCE(gender,''), COALESCE(address,''),
+		       COALESCE(state,''), COALESCE(district,''), COALESCE(city,''), COALESCE(pin,''),
+		       COALESCE(updated_at::text,'')
+		FROM student.student_personal
+		WHERE user_id = $1`, userID,
+	).Scan(&prof.Personal.DOB, &prof.Personal.Gender, &prof.Personal.Address,
+		&prof.Personal.State, &prof.Personal.District, &prof.Personal.City, &prof.Personal.Pin,
+		&prof.PersonalUpdatedAt)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
  
  	// Academic — NUMERIC cast ::text for the percentage fields, SMALLINT cast
  	// ::text for the year fields.
@@ -211,22 +214,23 @@
  	return ct.RowsAffected() > 0, nil
  }
  
- // UpdatePersonal upserts the current user's personal row.
- func (r *Repository) UpdatePersonal(ctx context.Context, tx pgx.Tx, userID string, p PersonalInfo) error {
- 	_, err := tx.Exec(ctx, `
- 		INSERT INTO student.student_personal (user_id, dob, gender, address, state, city, pin)
- 		VALUES ($1, NULLIF($2,'')::date, $3, $4, $5, $6, $7)
- 		ON CONFLICT (user_id) DO UPDATE SET
- 			dob = EXCLUDED.dob,
- 			gender = EXCLUDED.gender,
- 			address = EXCLUDED.address,
- 			state = EXCLUDED.state,
- 			city = EXCLUDED.city,
- 			pin = EXCLUDED.pin,
- 			updated_at = now()`,
- 		userID, p.DOB, p.Gender, p.Address, p.State, p.City, p.Pin)
- 	return err
- }
+// UpdatePersonal upserts the current user's personal row.
+func (r *Repository) UpdatePersonal(ctx context.Context, tx pgx.Tx, userID string, p PersonalInfo) error {
+	_, err := tx.Exec(ctx, `
+		INSERT INTO student.student_personal (user_id, dob, gender, address, state, district, city, pin)
+		VALUES ($1, NULLIF($2,'')::date, $3, $4, $5, $6, $7, $8)
+		ON CONFLICT (user_id) DO UPDATE SET
+			dob = EXCLUDED.dob,
+			gender = EXCLUDED.gender,
+			address = EXCLUDED.address,
+			state = EXCLUDED.state,
+			district = EXCLUDED.district,
+			city = EXCLUDED.city,
+			pin = EXCLUDED.pin,
+			updated_at = now()`,
+		userID, p.DOB, p.Gender, p.Address, p.State, p.District, p.City, p.Pin)
+	return err
+}
  
  // UpdateAcademic upserts the current user's academic row.
  // tenth_pct/twelfth_pct are NUMERIC — store as text and cast, or NULL when empty.
@@ -285,17 +289,45 @@
  	return true, nil
  }
  
- // EnsureCollegeExists returns an error string formatting helper used by the service.
- func (r *Repository) CheckCollege(ctx context.Context, tx pgx.Tx, collegeID string) error {
- 	if collegeID == "" {
- 		return fmt.Errorf("missing college_id")
- 	}
- 	ok, err := r.collegeExists(ctx, tx, collegeID)
- 	if err != nil {
- 		return err
- 	}
- 	if !ok {
- 		return ErrNotFound
- 	}
- 	return nil
- }
+// EnsureCollegeExists returns an error string formatting helper used by the service.
+func (r *Repository) CheckCollege(ctx context.Context, tx pgx.Tx, collegeID string) error {
+	if collegeID == "" {
+		return fmt.Errorf("missing college_id")
+	}
+	ok, err := r.collegeExists(ctx, tx, collegeID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// ListImportantDates returns the admin-curated platform reference calendar,
+// ordered by due_date (then sort_order) with a cap of 8. Read-only public data
+// via the dates_public RLS policy (migration 029) — no user scoping needed.
+func (r *Repository) ListImportantDates(ctx context.Context, tx pgx.Tx) ([]ImportantDate, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT id::text, title, COALESCE(category,''), due_date::text,
+		       COALESCE(link,''), sort_order
+		FROM system.important_dates
+		ORDER BY due_date ASC, sort_order ASC
+		LIMIT 8`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var dates []ImportantDate
+	for rows.Next() {
+		var d ImportantDate
+		if err := rows.Scan(&d.ID, &d.Title, &d.Category, &d.DueDate, &d.Link, &d.SortOrder); err != nil {
+			return nil, err
+		}
+		dates = append(dates, d)
+	}
+	if dates == nil {
+		dates = []ImportantDate{}
+	}
+	return dates, rows.Err()
+}

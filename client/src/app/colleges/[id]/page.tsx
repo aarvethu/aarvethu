@@ -6,7 +6,7 @@
  import { useState } from 'react';
  import { useRouter } from 'next/navigation';
  import { T, C } from '@/lib/tokens';
- import { Btn, Card, Pill, ExpandableDescription } from '@/components/ui';
+ import { Btn, Card, Pill, ExpandableDescription, Skeleton, EmptyState } from '@/components/ui';
  import { I } from '@/components/ui/icons';
  import { useCollegeDetail, CollegeDetail } from '@/hooks/use-college-detail';
  import { ApiError } from '@/lib/api-client';
@@ -25,7 +25,7 @@
  function Unavailable({ label = 'Information not available yet.' }: { label?: string }) {
    return (
      <Card className="p-4">
-       <p className="text-sm" style={{ color: C.faint }}>
+       <p className="text-sm" style={{ color: C.muted }}>
          {label}
        </p>
      </Card>
@@ -34,16 +34,16 @@
  
  // YesNo — jade when true, grey when false.
  function YesNo({ value }: { value?: boolean }) {
-   if (value === undefined) return <span className="text-xs" style={{ color: C.faint }}>Not provided</span>;
+   if (value === undefined) return <span className="text-xs" style={{ color: C.muted }}>Not provided</span>;
    if (value) return <Pill color={T.growth}>Yes</Pill>;
-   return <Pill color={C.faint}>No</Pill>;
+   return <Pill color={C.muted}>No</Pill>;
  }
  
  // ToggleAvail — startup availability status pill.
  function ToggleAvail({ value }: { value?: string }) {
    const v = value || 'not_provided';
    const label = v === 'available' ? 'Startup support available' : v === 'not_available' ? 'Not available' : 'Not provided';
-   const color = v === 'available' ? T.growth : C.faint;
+   const color = v === 'available' ? T.growth : C.muted;
    return <Pill color={color}>{label}</Pill>;
  }
  
@@ -56,7 +56,7 @@
      <Card className="p-4">
        <div className="flex flex-wrap gap-2">
          {items.map(([label, k]) => (
-           <Pill key={k} color={flags[k] ? T.growth : C.faint}>
+           <Pill key={k} color={flags[k] ? T.growth : C.muted}>
              {label}
            </Pill>
          ))}
@@ -153,32 +153,39 @@
    const saved = (profileData?.saved_colleges || []).includes(id);
    const inCompare = (profileData?.compare_list || []).includes(id);
  
-   if (isLoading) {
-     return (
-       <div className="max-w-4xl mx-auto px-5 py-8">
-         <p className="text-sm" style={{ color: C.faint }}>
-           Loading college…
-         </p>
-       </div>
-     );
-   }
- 
-   if (error || !c) {
-     const notFound = error instanceof ApiError && error.status === 404;
-     return (
-       <div className="max-w-md mx-auto text-center py-20 px-5">
-         <p className="font-bold text-lg mb-2" style={{ color: T.trust }}>
-           {notFound ? 'College not found' : 'Something went wrong'}
-         </p>
-         <p className="text-sm mb-4" style={{ color: C.body }}>
-           {notFound
-             ? 'This college does not exist or is not yet verified.'
-             : error instanceof Error ? error.message : 'Please try again.'}
-         </p>
-         <Btn onClick={() => router.push('/search')}>Back to search</Btn>
-       </div>
-     );
-   }
+    if (isLoading) {
+      return (
+        <div className="max-w-4xl mx-auto px-5 py-8">
+          <Skeleton className="h-8 w-64 mb-4" />
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+            {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
+          </div>
+          <Skeleton className="h-72 w-full" />
+        </div>
+      );
+    }
+
+    if (error || !c) {
+      const notFound = error instanceof ApiError && error.status === 404;
+      return (
+        <div className="max-w-4xl mx-auto px-5 py-8">
+          <EmptyState
+            title={notFound ? 'College not found' : 'Something went wrong'}
+            description={
+              notFound
+                ? 'This college does not exist or is not yet verified.'
+                : error instanceof Error ? error.message : 'Please try again.'
+            }
+            icon={<I.Info size={28} />}
+            action={
+              <Btn tone="trust" onClick={() => router.push('/search')}>
+                Back to search
+              </Btn>
+            }
+          />
+        </div>
+      );
+    }
  
    return (
      <div className="max-w-4xl mx-auto px-5 py-8">
@@ -274,7 +281,7 @@
              onClick={() => setTab(t)}
              className="px-3 py-2 text-sm font-semibold capitalize whitespace-nowrap"
              style={{
-               color: tab === t ? T.growth : C.faint,
+               color: tab === t ? T.growth : C.muted,
                borderBottom: tab === t ? `2px solid ${T.growth}` : '2px solid transparent',
              }}
            >
@@ -366,7 +373,7 @@
                      {co.degree} · {co.duration} · Entrance: {co.exam || 'None'}
                    </p>
                  </div>
-                 <Pill color={co.admission_open ? T.growth : C.faint}>
+                 <Pill color={co.admission_open ? T.growth : C.muted}>
                    {co.admission_open ? 'Admission open' : 'Admission closed'}
                  </Pill>
                </div>
@@ -397,7 +404,7 @@
                  {co.degree} · {co.duration} · {co.study_mode} · Entrance: {co.exam || 'None'}
                </p>
              </div>
-             <Pill color={co.admission_open ? T.growth : C.faint}>
+             <Pill color={co.admission_open ? T.growth : C.muted}>
                {co.admission_open ? 'Admission open' : 'Admission closed'}
              </Pill>
            </div>
@@ -437,7 +444,7 @@
                  ] as [string, number][]
                ).map(([l, v]) => (
                  <div key={l}>
-                   <p style={{ color: C.faint }}>{l}</p>
+                   <p style={{ color: C.muted }}>{l}</p>
                    <p className="font-medium">{fmtMoney(v)}</p>
                  </div>
                ))}
@@ -467,7 +474,7 @@
          <Card key={co.id} className="p-4">
            <div className="flex items-center justify-between">
              <p className="font-semibold text-sm">{co.name}</p>
-             <Pill color={co.seat_status === 'information_only' ? C.faint : T.growth}>
+             <Pill color={co.seat_status === 'information_only' ? C.muted : T.growth}>
                {co.seat_status === 'information_only' ? 'Information only' : co.seat_status.replace('_', ' ')}
              </Pill>
            </div>
@@ -558,7 +565,7 @@
                ['Industry interaction', p.training_industry_interaction],
              ] as [string, boolean][]
            ).map(([l, v]) => (
-             <Pill key={l} color={v ? T.growth : C.faint}>{l}</Pill>
+             <Pill key={l} color={v ? T.growth : C.muted}>{l}</Pill>
            ))}
          </div>
        </Card>
@@ -610,7 +617,7 @@
                ['Industry collaboration', 'collaboration'],
              ] as [string, string][]
            ).map(([l, k]) => (
-             <Pill key={k} color={s[k] ? T.growth : C.faint}>{l}</Pill>
+             <Pill key={k} color={s[k] ? T.growth : C.muted}>{l}</Pill>
            ))}
          </div>
        )}
@@ -671,7 +678,7 @@
              ] as [string, number | undefined][]
            ).map(([l, v]) => (
              <div key={l}>
-               <p style={{ color: C.faint }}>{l}</p>
+               <p style={{ color: C.muted }}>{l}</p>
                <p className="font-medium">{fmtMoney(v)}</p>
              </div>
            ))}
@@ -686,7 +693,7 @@
              <Pill key={a} color={T.growth}>{a}</Pill>
            ))}
            {(!h.amenities || h.amenities.length === 0) && (
-             <p className="text-xs" style={{ color: C.faint }}>None listed yet.</p>
+             <p className="text-xs" style={{ color: C.muted }}>None listed yet.</p>
            )}
          </div>
          <p className="text-xs" style={{ color: C.body }}>
@@ -695,7 +702,7 @@
          <p className="text-xs mt-1" style={{ color: C.body }}>
            Distance from academic block: {h.distance_from_academic || 'Not specified'}
          </p>
-         <p className="text-[11px] mt-2" style={{ color: C.faint }}>
+         <p className="text-[11px] mt-2" style={{ color: C.muted }}>
            Last updated {h.last_updated || '—'} · {h.verification_status || 'Status unknown'}
          </p>
        </Card>
@@ -711,19 +718,19 @@
        <Card className="p-4">
          <p className="font-semibold text-sm mb-2">Weekly menu</p>
          {f.menu.length === 0 ? (
-           <p className="text-xs" style={{ color: C.faint }}>Menu not published yet.</p>
+           <p className="text-xs" style={{ color: C.muted }}>Menu not published yet.</p>
          ) : (
            f.menu.map((m) => (
              <div key={m.day} className="text-xs py-1.5 border-b" style={{ borderColor: C.border }}>
                <span className="font-semibold">{m.day}: </span>
                {m.breakfast || m.lunch || m.snacks || m.dinner
                  ? `Breakfast — ${m.breakfast || '—'}; Lunch — ${m.lunch || '—'}; Snacks — ${m.snacks || '—'}; Dinner — ${m.dinner || '—'}`
-                 : <span style={{ color: C.faint }}>Information not available yet.</span>}
+                 : <span style={{ color: C.muted }}>Information not available yet.</span>}
              </div>
            ))
          )}
          {f.last_updated && (
-           <p className="text-[11px] mt-2" style={{ color: C.faint }}>Last updated {f.last_updated}</p>
+           <p className="text-[11px] mt-2" style={{ color: C.muted }}>Last updated {f.last_updated}</p>
          )}
        </Card>
        <Card className="p-4">
@@ -733,7 +740,7 @@
              <Pill key={o} color={T.growth}>{o}</Pill>
            ))}
            {(!f.options || f.options.length === 0) && (
-             <p className="text-xs" style={{ color: C.faint }}>None listed yet.</p>
+             <p className="text-xs" style={{ color: C.muted }}>None listed yet.</p>
            )}
          </div>
        </Card>
@@ -762,7 +769,7 @@
                ['Parking', 'parking'],
              ] as [string, keyof NonNullable<CollegeDetail['infra']>][]
            ).map(([l, k]) => (
-             <Pill key={k} color={inf[k] ? T.growth : C.faint}>{l}</Pill>
+             <Pill key={k} color={inf[k] ? T.growth : C.muted}>{l}</Pill>
            ))}
          </div>
        </Card>
@@ -804,7 +811,7 @@
                  <I.Star key={i} fill={i < overall ? T.action : 'none'} color={T.action} size={13} />
                ))}
              </div>
-             <p className="text-xs" style={{ color: C.faint }}>
+             <p className="text-xs" style={{ color: C.muted }}>
                Rating {overall}/5 · {r.date || '—'}
              </p>
              {/* Per-dimension rating bars (Phase E) */}

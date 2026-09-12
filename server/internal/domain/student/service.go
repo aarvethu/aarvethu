@@ -22,7 +22,7 @@
  }
  
  // GetProfile returns the current user's full profile plus their saved and compare lists.
- func (s *Service) GetProfile(ctx context.Context, tx pgx.Tx, userID string) (*StudentProfile, []string, []string, error) {
+func (s *Service) GetProfile(ctx context.Context, tx pgx.Tx, userID string) (*StudentProfile, []string, []string, error) {
  	prof, err := s.repo.GetProfile(ctx, tx, userID)
  	if err != nil {
  		return nil, nil, nil, err
@@ -38,13 +38,21 @@
  	return prof, saved, compare, nil
  }
  
- // UpdatePersonal updates the current user's personal info.
- func (s *Service) UpdatePersonal(ctx context.Context, tx pgx.Tx, userID string, p PersonalInfo) error {
- 	if err := s.repo.UpdatePersonal(ctx, tx, userID, p); err != nil {
- 		return err
- 	}
- 	return nil
- }
+// UpdatePersonal updates the current user's personal info.
+func (s *Service) UpdatePersonal(ctx context.Context, tx pgx.Tx, userID string, p PersonalInfo) error {
+	for field, v := range map[string]string{
+		"gender": p.Gender, "address": p.Address, "state": p.State,
+		"district": p.District, "city": p.City, "pin": p.Pin,
+	} {
+		if len(v) > 100 {
+			return phttp.NewBadRequest(field + " must be at most 100 characters")
+		}
+	}
+	if err := s.repo.UpdatePersonal(ctx, tx, userID, p); err != nil {
+		return err
+	}
+	return nil
+}
  
  // UpdateAcademic updates the current user's academic info.
  func (s *Service) UpdateAcademic(ctx context.Context, tx pgx.Tx, userID string, a AcademicInfo) error {
@@ -118,14 +126,20 @@
  	return nil
  }
  
- // RemoveCompare removes a college from the compare list.
- func (s *Service) RemoveCompare(ctx context.Context, tx pgx.Tx, userID, collegeID string) error {
- 	removed, err := s.repo.RemoveCompare(ctx, tx, userID, collegeID)
- 	if err != nil {
- 		return err
- 	}
- 	if !removed {
- 		return phttp.NewNotFound("compare list entry not found")
- 	}
- 	return nil
- }
+// RemoveCompare removes a college from the compare list.
+func (s *Service) RemoveCompare(ctx context.Context, tx pgx.Tx, userID, collegeID string) error {
+	removed, err := s.repo.RemoveCompare(ctx, tx, userID, collegeID)
+	if err != nil {
+		return err
+	}
+	if !removed {
+		return phttp.NewNotFound("compare list entry not found")
+	}
+	return nil
+}
+
+// ImportantDates returns the admin-curated reference calendar (read-only; no
+// mutation, so the single-path rules are untouched).
+func (s *Service) ImportantDates(ctx context.Context, tx pgx.Tx) ([]ImportantDate, error) {
+	return s.repo.ListImportantDates(ctx, tx)
+}

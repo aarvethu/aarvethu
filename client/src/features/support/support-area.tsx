@@ -17,7 +17,7 @@
    const { active: tab, setTab } = useTabParam(TABS, 'questions');
  
    return (
-     <div className="max-w-6xl mx-auto px-5 py-8">
+     <div className="max-w-7xl mx-auto px-5 py-8">
        <h1 className="text-2xl font-bold mb-1" style={{ color: T.trust }}>
          Support / Admin
        </h1>

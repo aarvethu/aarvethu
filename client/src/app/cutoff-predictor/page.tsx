@@ -10,7 +10,7 @@
  import { useMemo, useState } from 'react';
  import { useAuth } from '@/lib/auth-context';
  import { T, C } from '@/lib/tokens';
- import { Btn, Card, Pill, EmptyState, Skeleton } from '@/components/ui';
+ import { Btn, Card, Pill, EmptyState, Skeleton, Field, SearchSelect } from '@/components/ui';
  import { I } from '@/components/ui/icons';
  import { RoleGate } from '@/components/need-login';
  import { useCollegeCutoffs } from '@/features/catalog/hooks';
@@ -74,52 +74,42 @@
          not a statistical model.
        </p>
  
-       {/* Input card */}
-       <Card className="p-5 mb-6">
-         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-           <div>
-             <label className="text-xs font-semibold block mb-1.5" style={{ color: T.body }}>
-               Entrance exam
-             </label>
-             <select
-               value={exam}
-               onChange={(e) => { setExam(e.target.value); setChecked(false); }}
-               className="w-full rounded-xl px-3 py-2.5 text-sm border"
-               style={{ borderColor: T.border, color: T.ink, background: T.surface }}
-             >
-               <option value="">Select exam…</option>
-               {exams.map((e) => (
-                 <option key={e} value={e}>{e}</option>
-               ))}
-             </select>
-           </div>
-           <div>
-             <label className="text-xs font-semibold block mb-1.5" style={{ color: T.body }}>
-               Your score / percentile
-             </label>
-             <input
-               type="number"
-               inputMode="decimal"
-               value={score}
-               onChange={(e) => { setScore(e.target.value); setChecked(false); }}
-               placeholder={prefilledScore ? `Prefilled: ${prefilledScore}` : twelfth ? 'e.g. 82' : 'e.g. 82'}
-               className="w-full rounded-xl px-3 py-2.5 text-sm border"
-               style={{ borderColor: T.border, color: T.ink, background: T.surface }}
-             />
-           </div>
-           <div className="flex items-end">
-             <Btn tone="action" className="w-full" onClick={() => setChecked(true)} disabled={!exam}>
-               Check cutoffs
-             </Btn>
-           </div>
-         </div>
-         {twelfth && (
-           <p className="text-xs mt-3" style={{ color: C.muted }}>
-             Your 12th result: {twelfth}
-             {prefilledScore ? ` · saved score: ${prefilledScore}` : ''}
-           </p>
-         )}
-       </Card>
+        {/* Input card */}
+        <Card className="p-5 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Field label="Entrance exam">
+              <SearchSelect
+                options={exams.map((e) => ({ value: e, label: e }))}
+                value={exam}
+                onChange={(v) => { setExam(v); setChecked(false); }}
+                placeholder="Select exam…"
+                emptyText="No exams with published cutoffs yet."
+              />
+            </Field>
+            <Field label="Your score / percentile">
+              <input
+                type="number"
+                inputMode="decimal"
+                value={score}
+                onChange={(e) => { setScore(e.target.value); setChecked(false); }}
+                placeholder={prefilledScore ? `Prefilled: ${prefilledScore}` : 'e.g. 82'}
+                className="w-full rounded-xl px-3 py-2.5 text-sm border"
+                style={{ borderColor: T.border, color: T.ink, background: T.surface }}
+              />
+            </Field>
+            <div className="flex items-end">
+              <Btn tone="action" className="w-full" onClick={() => setChecked(true)} disabled={!exam}>
+                Check cutoffs
+              </Btn>
+            </div>
+          </div>
+          {twelfth && (
+            <p className="text-xs mt-3" style={{ color: C.muted }}>
+              Your 12th result: {twelfth}
+              {prefilledScore ? ` · saved score: ${prefilledScore}` : ''}
+            </p>
+          )}
+        </Card>
  
        {/* Results */}
        {isLoading ? (

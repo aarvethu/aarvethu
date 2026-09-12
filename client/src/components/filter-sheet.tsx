@@ -6,8 +6,11 @@
 import { T, C } from '@/lib/tokens';
 import { I } from '@/components/ui/icons';
 import { TInput, TSelect, Btn } from '@/components/ui';
+import { DualRange } from '@/components/ui/dual-range';
 
 const OWNERSHIP_TYPES = ['Government', 'Government Aided', 'Private', 'Deemed', 'Autonomous', 'Public', 'Other'];
+const COURSE_LEVELS = ['UG', 'PG', 'Diploma', 'PhD'];
+const FEE_MAX = 1000000;
 
 function fmtMoney(n: number): string {
   return '₹' + Number(n).toLocaleString('en-IN');
@@ -28,6 +31,10 @@ export const FilterSheet: React.FC<{
   onSort: (v: string) => void;
   maxFee: number;
   onMaxFee: (v: number) => void;
+  minFee?: number;
+  onMinFee?: (v: number) => void;
+  courseLevel?: string;
+  onCourseLevel?: (v: string) => void;
   hostel: boolean;
   onHostel: (v: boolean) => void;
   openOnly: boolean;
@@ -40,7 +47,8 @@ export const FilterSheet: React.FC<{
   onClear: () => void;
 }> = ({
   open, onClose, query, onQuery, state, onState, ownership, onOwnership,
-  type, onType, sort, onSort, maxFee, onMaxFee, hostel, onHostel,
+  type, onType, sort, onSort, maxFee, onMaxFee, minFee = 0, onMinFee,
+  courseLevel = '', onCourseLevel, hostel, onHostel,
   openOnly, onOpenOnly, availOnly, onAvailOnly, states, types, onApply, onClear,
 }) => {
   if (!open) return null;
@@ -120,16 +128,34 @@ export const FilterSheet: React.FC<{
           </div>
           <div>
             <label className="text-xs font-medium block mb-1" style={{ color: T.body }}>
-              Max fees: {fmtMoney(maxFee)}
+              Course level
             </label>
-            <input
-              type="range"
-              min={30000}
-              max={300000}
-              step={5000}
-              value={maxFee}
-              onChange={(e) => onMaxFee(Number(e.target.value))}
-              className="w-full"
+            <TSelect
+              value={courseLevel}
+              onChange={(e) => onCourseLevel?.(e.target.value)}
+            >
+              <option value="">Any level</option>
+              {COURSE_LEVELS.map((lvl) => (
+                <option key={lvl} value={lvl.toLowerCase()}>{lvl}</option>
+              ))}
+            </TSelect>
+          </div>
+          <div>
+            <label className="text-xs font-medium block mb-1" style={{ color: T.body }}>
+              Fee range (per year): {fmtMoney(minFee)} – {fmtMoney(maxFee)}
+            </label>
+            <DualRange
+              min={0}
+              max={FEE_MAX}
+              step={50000}
+              minVal={Math.min(minFee, maxFee)}
+              maxVal={Math.max(minFee, maxFee)}
+              onChange={(lo, hi) => {
+                onMinFee?.(lo);
+                onMaxFee(hi);
+              }}
+              format={fmtMoney}
+              ariaLabels={{ min: 'Minimum fee', max: 'Maximum fee' }}
             />
           </div>
           <div className="flex flex-col gap-2 text-sm">

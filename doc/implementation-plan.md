@@ -31,9 +31,12 @@
  | `client/src/components/icons.tsx` | 40+ SVG icons | `reference/aarvethu-app-v8.html` lines 24–70 |
  | `client/src/lib/tokens.ts` + `client/tailwind.config.ts` | UI-refactor color roles (trust/action/growth/bg/surface/ink/body/muted/border) + deprecated aliases | User-directed amendment (supersedes §0.10), `client-architecture.md` §3.1 |
  | `client/src/components/ui/index.tsx` | Rebuilt UI kit: white inputs w/ border+focus ring (search-bar fix), StatCard, SectionHeader, CardRail, TrustBadge, EmptyState, Skeleton, ExpandableDescription | UI refactor Phases A/B, `client-architecture.md` §3.2a |
+ | `client/src/components/page-hero.tsx` | `PageHero` — shared `HERO_BG` hero band (eyebrow/title/subtitle/slot) + `PageHeroStat` for real platform-stat rows on public pages | Home-page standard §6.1d, `client-architecture.md` §6.1d |
+ | `client/src/components/legal-doc-page.tsx` | `LegalDocPage` — shared Terms/Refund layout: hero + version `Pill`s + `Skeleton`/`EmptyState`/Retry + body + "Related document" cross-link | Home-page standard §6.1d, `client-architecture.md` §6.1d |
+ | `client/src/lib/tokens.ts` `PAGE_CONTAINER` | Single `max-w-6xl mx-auto px-4 sm:px-5 lg:px-6` container constant | Home-page standard §6.1d (ends container drift) |
  | `client/src/components/mobile-nav.tsx` | Mobile hamburger drawer (**public** routes only). `bottom-nav.tsx` **deleted** — the role shells replaced it with the HiCore single-aside pattern (see role-shell row) | UI refactor Phase D (mobile navigation gap) + user-directed amendment |
  | `client/tests/e2e/mobile-nav.spec.ts` | Mobile shell verification: public TopBar drawer + student single-aside sidebar drawer (sticky Menu → full sidebar w/ Logout → Escape), `/search` filter sheet, search-input bg | UI refactor Phase B/D |
- | `client/src/components/filter-sheet.tsx` | `/search` mobile filter bottom sheet + removable chips | UI refactor Phase B |
+| `client/tests/e2e/student-search.spec.ts` | Search redesign verification (desktop 1440px): hero + verified card + five sidebar groups, institution-type single-select, course-level facet counts, Grid/List toggle, hero pill search | Student search redesign, `client-architecture.md` §6.1f | | `client/src/components/filter-sheet.tsx` | `/search` mobile filter bottom sheet + removable chips | UI refactor Phase B |
  | `server/migrations/021_college_profile_views.sql`, `022_security_definer_record_college_view.sql` | `catalog.college_profile_views` + view recorder fn | UI refactor Phase C (real 30d view counts), `db-schema.md` |
  | `server/migrations/023_security_definer_public_college_metrics.sql` | `fn_public_college_metric(s)` — applications_30d, views_30d, courses_count, has_open_drive | UI refactor Phase C (real social proof) |
  | `server/migrations/025_security_definer_platform_weekly_apps.sql` | `fn_platform_weekly_apps()` — college motivation banner | UI refactor Phase F (honest loss aversion) |
@@ -68,5 +71,8 @@
   | `client/src/components/auth-modals.tsx` | `RegisterModal` only (`LoginModal` + demo chips removed — login is now the `/login` page) | User-directed login-page migration, `client-architecture.md` §6.1 |
   | `client/src/lib/auth-context.tsx` `login` | Forwards `rememberMe` to `POST /auth/login` | User-directed login-page migration, `client-architecture.md` §6.1 |
   | `server/internal/domain/identity/{dto,service,handler}.go` | `LoginRequest.RememberMe` → session + refresh-cookie TTL (24h unchecked, 720h/30d checked) | User-directed login-page migration, `server-architecture.md` §14.6 X-1 |
+| `server/internal/domain/catalog/{repository,service,handler}.go` + `migrations/030_search_facets.sql` | `SearchFilters.MinFee`/`CourseLevel` + `GET /colleges/facets` (`fn_public_search_facets`) — search sidebar counts (ownership + course level) | Student search redesign, `client-architecture.md` §6.1f |
+| `client/src/features/student/search.tsx` + `search-filters.tsx` + `app/search/page.tsx` | Search page ditto: hero + five-group sidebar + Grid/List toggle; thin orchestrator in `app/` | Student search redesign, `client-architecture.md` §6.1f |
+| `client/src/hooks/use-search-facets.ts` + `components/ui/dual-range.tsx` + `filter-sheet.tsx` (additive props) + `ui/icons.tsx` (Grid/List) | Search sidebar counts hook + accessible dual-range slider + mobile parity | Student search redesign, `client-architecture.md` §6.1f |
 
  ---

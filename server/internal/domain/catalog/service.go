@@ -48,6 +48,26 @@ func (s *Service) GetCollegeByID(ctx context.Context, tx pgx.Tx, id string) (*Co
 func (s *Service) GetCutoffs(ctx context.Context, tx pgx.Tx) ([]CollegeCutoff, error) {
 	return s.repo.ListCutoffs(ctx, tx)
 }
+
+// GetPlatformStats returns the landing-page trust aggregates (verified colleges
+// / students / courses / applications). Single read path: handler → service →
+// repo. Real counts from platform.fn_public_platform_stats() (migration 028).
+func (s *Service) GetPlatformStats(ctx context.Context, tx pgx.Tx) (PlatformStats, error) {
+	return s.repo.ListPlatformStats(ctx, tx)
+}
+
+// GetCategoryCounts returns verified-college counts grouped by institution type
+// for the landing page "Explore by Category" tiles.
+func (s *Service) GetCategoryCounts(ctx context.Context, tx pgx.Tx) ([]CategoryCount, error) {
+	return s.repo.ListCategoryCounts(ctx, tx)
+}
+
+// GetSearchFacets returns the search-sidebar option counts (institution type +
+// course level) over verified colleges. Single read path: handler → service →
+// repo (AGENTS.md §3.5). Real counts from migration 030 — no fabricated figures.
+func (s *Service) GetSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFacets, error) {
+	return s.repo.ListSearchFacets(ctx, tx)
+}
  
 // RecordCollegeView records one profile view for the analytics counter. The
 // helper is a no-op if it fails (view tracking must never block the public

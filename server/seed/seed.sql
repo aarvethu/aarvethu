@@ -18,7 +18,7 @@
      catalog.college_representative, catalog.college_legal, catalog.colleges,
      platform.sessions, platform.users,
      system.app_config, system.reference_districts, system.reference_states,
-     system.terms_documents, system.audit_log
+     system.terms_documents, system.audit_log, system.important_dates
  CASCADE;
  
  -- ═══ Reference data: States ═══
@@ -373,3 +373,16 @@ Important note: this policy is a platform-level template provided for this build
  ) WHERE id IN (
      SELECT DISTINCT co.college_id FROM catalog.courses co WHERE co.archived = false
  );
+
+ -- ═══ Important Dates (system schema — admin-curated platform reference) ═══
+ -- Student dashboard "Important Dates" panel (§6.1e). Real calendar entries for
+ -- the 2026 admission cycle, not lorem. Ordered by due_date in the API.
+ INSERT INTO system.important_dates (title, category, due_date, link, sort_order) VALUES
+     ('JEE Main 2026 Session 2 — Application Process', 'exam', '2026-02-12', 'https://jeemain.nta.nic.in', 1),
+     ('NEET UG 2026 — Online Application Deadline', 'exam', '2026-03-14', 'https://neet.nta.nic.in', 2),
+     ('CUET UG 2026 — Admit Card Release', 'exam', '2026-05-09', 'https://cuet.nta.nic.in', 3),
+     ('JEE Advanced 2026 — Exam', 'exam', '2026-05-24', 'https://jeeadv.ac.in', 4),
+     ('TNEA 2026 — Counselling Registration Opens', 'counselling', '2026-06-01', 'https://www.tneaonline.org', 5),
+     ('KCET 2026 — Result Announcement', 'result', '2026-06-05', 'https://cetonline.karnataka.gov.in', 6),
+     ('CUET UG 2026 — Results Released', 'result', '2026-07-05', 'https://cuet.nta.nic.in', 7),
+     ('Common Seat Allocation System — Round 1 Allotment', 'counselling', '2026-07-20', 'https://csab.nic.in', 8);

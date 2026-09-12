@@ -20,8 +20,11 @@
  
  | Method | Path | Role | Body / Params | Returns | Service | Why |
  |---|---|---|---|---|---|---|
- | GET | `/colleges` | Public | `?query&state&ownership&type&hostel&openOnly&availOnly&maxFee&sort&page` | `{colleges[], total, page}` | `college_service.Search` | §14.3 S-4 |
+ | GET | `/colleges` | Public | `?query&state&ownership&institutionType&courseLevel&hostel&openOnly&availOnly&minFee&maxFee&sort&limit` | `{colleges[], count}` | `catalog.Service.SearchColleges` | §14.3 S-4 — verified only; `courseLevel`/`minFee` added in the search redesign (§6.1f) |
 | GET | `/colleges/cutoffs` | Public | — | `{cutoffs[], count}` | `catalog.Service.ListCutoffs` (migration 027) | Cutoff Predictor page — real college-published admission text; deterministic, no fabricated history |
+| GET | `/colleges/stats` | Public | — | `{stats:{verified_colleges, students, courses, applications}}` | `catalog.Service.GetPlatformStats` (migration 028) | Home trust-strip aggregates (doc §6.1c) — real counts, supersedes 026's "no landing aggregates" rationale |
+| GET | `/colleges/categories` | Public | — | `{categories:[{category,count}]}` | `catalog.Service.GetCategoryCounts` | Home "Explore by Category" tiles — only categories present in verified data |
+| GET | `/colleges/facets` | Public | — | `{facets:{ownership:[{value,count}], course_level:[{value,count}]}}` | `catalog.Service.GetSearchFacets` (migration 030) | Search sidebar option counts (redesign §6.1f) — real counts over verified colleges |
  | GET | `/colleges/:id` | Public | — | `College` (full profile) | `college_service.GetProfile` | §14.3 S-6 |
  | PATCH | `/colleges/:id` | College (own) | Partial college fields | `College` | `college_service.Update` | §14.4 C-2 |
  | POST | `/colleges/:id/submit-verification` | College (own) | — | `College` | `college_service.SubmitVerification` | §14.4 C-3, §7.2 |

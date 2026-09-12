@@ -109,6 +109,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isRoleConsole = !!consoleMatch;
   const isPublic = PUBLIC_ROUTES.includes(pathname);
 
+  // Public routes (non-logged-in) use the SAME single pill header as the home
+  // page (§6.1c). The pill is a transparent FIXED bar floating over the hero, so
+  // public pages pad their content down to clear it (pt-28) instead of letting
+  // it slide underneath. Logged-in role shells never render a TopBar (no header).
+
   const mobileLinks =
     user?.role === 'student'
       ? [
@@ -134,12 +139,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     >
       <TopBar
         session={user}
-        variant={isRoleConsole ? 'strap' : pathname === '/' ? 'pill' : 'glass'}
+        variant={isRoleConsole ? 'strap' : 'pill'}
         onLogin={() => router.push('/login')}
         onLogout={handleLogout}
         onOpenMobileNav={() => setMobileNavOpen(true)}
       />
-      <main>{children}</main>
+      <main className={isRoleConsole || pathname === '/' ? undefined : 'pt-28'}>{children}</main>
       {isPublic && <SiteFooter />}
       <MobileNav
         open={mobileNavOpen}

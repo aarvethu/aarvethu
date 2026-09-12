@@ -7,8 +7,9 @@
  //	PATCH  /student/profile/preferences
  //	POST   /student/saved-colleges
  //	DELETE /student/saved-colleges/{id}
- //	POST   /student/compare-list
- //	DELETE /student/compare-list/{id}
+//	POST   /student/compare-list
+//	DELETE /student/compare-list/{id}
+//	GET    /student/important-dates
  //
  // All routes require an authenticated student (RLS middleware scopes every
  // row to the current user). server-architecture.md §5.11.
@@ -41,8 +42,9 @@
  		r.Patch("/profile/preferences", h.UpdatePreferences)
  		r.Post("/saved-colleges", h.SaveCollege)
  		r.Delete("/saved-colleges/{id}", h.UnsaveCollege)
- 		r.Post("/compare-list", h.AddCompare)
- 		r.Delete("/compare-list/{id}", h.RemoveCompare)
+		r.Post("/compare-list", h.AddCompare)
+		r.Delete("/compare-list/{id}", h.RemoveCompare)
+		r.Get("/important-dates", h.ImportantDates)
  	})
  }
  
@@ -205,18 +207,37 @@
  	phttp.JSON(w, http.StatusOK, map[string]interface{}{"status": "ok"})
  }
  
- // RemoveCompare handles DELETE /student/compare-list/{id}.
- func (h *Handler) RemoveCompare(w http.ResponseWriter, r *http.Request) {
- 	userID, ok := h.requireStudent(w, r)
- 	if !ok {
- 		return
- 	}
- 	tx := pmw.GetTx(r.Context())
- 
- 	collegeID := chi.URLParam(r, "id")
- 	if err := h.svc.RemoveCompare(r.Context(), tx, userID, collegeID); err != nil {
- 		phttp.WriteError(w, err)
- 		return
- 	}
- 	phttp.NoContent(w)
- }
+// RemoveCompare handles DELETE /student/compare-list/{id}.
+func (h *Handler) RemoveCompare(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.requireStudent(w, r)
+	if !ok {
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+
+	collegeID := chi.URLParam(r, "id")
+	if err := h.svc.RemoveCompare(r.Context(), tx, userID, collegeID); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.NoContent(w)
+}
+
+// ImportantDates handles GET /student/important-dates.
+// Returns the admin-curated reference calendar for the dashboard panel.
+func (h *Handler) ImportantDates(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireStudent(w, r); !ok {
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+
+	dates, err := h.svc.ImportantDates(r.Context(), tx)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{
+		"important_dates": dates,
+		"count":           len(dates),
+	})
+}
