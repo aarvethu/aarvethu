@@ -56,7 +56,7 @@ Vercel (client)  ──rewrite──▶  Render (Go API, :8080)
 | `R2_ACCOUNT_ID` / `R2_ACCESS_KEY` / `R2_SECRET_KEY` | Cloudflare R2 → Manage R2 API Tokens (Object R/W, scoped to bucket) | `server/.env` + Render dashboard |
 | `JWT_SECRET` | `openssl rand -base64 32` | Render dashboard (secret) |
 | `BANK_ENCRYPTION_KEY` | `openssl rand -base64 32` | Render dashboard (secret) |
-| `OTP_DEV_CODE` | dev mock — keep `123456`; gates BOTH student registration and student OTP login (non-production only, inert in prod) | `server/.env` |
+| `OTP_DEV_CODE` | dev mock — keep `123456`; accepted OTP for BOTH student registration and student OTP login, active in ALL environments incl. production (`OTP_MOCK_ENABLED`, default `true` — user-directed deviation 2026-09-15) | `server/.env` |
 
 ---
 
@@ -97,6 +97,7 @@ WS_TICKET_TTL=30s
 BANK_ENCRYPTION_KEY=<openssl_rand_base64_32>
 CLEANUP_RUN_INTERVAL=24h
 OTP_DEV_CODE=123456
+OTP_MOCK_ENABLED=true # dev mock OTP active in ALL envs incl. production (user-directed deviation 2026-09-15)
 ```
 
 `client/web/.env` (Vercel dashboard overrides in prod):

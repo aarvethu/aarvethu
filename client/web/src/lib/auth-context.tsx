@@ -114,7 +114,8 @@
       []
     );
 
-   // Student OTP login (dev mock, non-production only — AGENTS.md §3.2):
+   // Student OTP login (dev mock — AGENTS.md §3.2, active in all envs incl.
+   // production per user-directed deviation 2026-09-15):
    // mobile + fixed demo OTP → POST /auth/otp/verify → session.
    const loginWithOtp = useCallback(
      async (mobile: string, otp: string, rememberMe?: boolean) => {

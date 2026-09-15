@@ -196,7 +196,7 @@ export default function LoginPage() {
                      />
                    </Field>
                    <p className="text-[11px]" style={{ color: C.body }}>
-                     Demo OTP: 123456 (dev only)
+                      Demo OTP: 123456
                    </p>
                  </>
                )}

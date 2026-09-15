@@ -21,10 +21,10 @@ export function RegisterModal({
   const { register } = useAuth();
   const router = useRouter();
   // Dev-mock identity verification (server identity Register + OTP_DEV_CODE):
-  // the mobile + OTP inputs are shown only outside production. Aadhaar is
-  // removed (user-directed deviation, 2026-09-15) — mobile is the student
-  // login identity.
-  const showMobileOTP = process.env.NEXT_PUBLIC_APP_ENV !== 'production';
+  // the mobile + OTP inputs are the student login identity. Active in ALL
+  // environments, including production (user-directed deviation 2026-09-15 —
+  // server OTP_MOCK_ENABLED defaults on; keep in sync). Aadhaar is removed.
+  const showMobileOTP = true;
   const blank = {
     fullName: '',
     email: '',
@@ -166,7 +166,7 @@ export function RegisterModal({
               placeholder="Demo OTP: 123456"
             />
             <p className="text-[11px] mt-1" style={{ color: C.body }}>
-              Demo OTP: 123456 (dev only)
+              Demo OTP: 123456
             </p>
           </Field>
         )}

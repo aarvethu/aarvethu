@@ -45,7 +45,7 @@
   | Cloud host: Neon managed Postgres (no superuser, owner role has no `BYPASSRLS`); migrate tool toggles RLS `FORCE` off around each seed file so the table-owning role can seed | `docs/DEPLOYMENT.md §5`, `server/cmd/migrate/rls_unforce.go` | 2026-09-15 |
   | Cloud host: Render (Go API via `server/Dockerfile`, region Singapore, health `/healthz`) + Vercel (client, root `client/web`, same-origin rewrite proxy) + Aiven managed Valkey (TLS, hard startup dep) | `server/Dockerfile`, `render.yaml`, `docs/DEPLOYMENT.md` | 2026-09-15 |
   | Cloud object storage: real Cloudflare R2 (`R2_ENDPOINT` empty → default endpoint); `next.config.js` whitelists `**.r2.cloudflarestorage.com` for presigned URLs | `server/internal/integration/r2/service.go`, `client/web/next.config.js` | 2026-09-15 |
-  | Dev-mock identity: student mobile+OTP (register AND login via `/auth/otp/*`, `OTP_DEV_CODE` `123456`); DigiLocker disabled; Razorpay disabled (mock-only payments) — non-production only, inert in prod | `server/internal/domain/identity/{service,handler,repository}.go`, `server/internal/platform/config/config.go`, `server/migrations/033_student_mobile_otp_login.sql`, `client/web/src/{app/login,components/auth-modals}.tsx` | 2026-09-15 |
+  | Dev-mock identity: student mobile+OTP (register AND login via `/auth/otp/*`, `OTP_DEV_CODE` `123456`, active in all envs incl. production via `OTP_MOCK_ENABLED` — user-directed deviation 2026-09-15); DigiLocker disabled; Razorpay disabled (mock-only payments) | `server/internal/domain/identity/{service,handler,repository}.go`, `server/internal/platform/config/config.go`, `server/migrations/033_student_mobile_otp_login.sql`, `client/web/src/{app/login,components/auth-modals}.tsx` | 2026-09-15 |
  
  ### Known discrepancies / smells
  

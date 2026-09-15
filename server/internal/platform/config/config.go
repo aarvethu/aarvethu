@@ -35,11 +35,16 @@ type Config struct {
 	// the read-side push channel replacing the doc'd long-poll (server-architecture
 	// §5.6a); all values are env-tunable via WS_*.
 	WS WSConfig
-	// OTPDevCode is the accepted OTP in non-production (dev mock) for BOTH
-	// student registration and student OTP login. See AGENTS.md §3.2 — the
-	// mobile+OTP check rides the documented dev-mock surface and is inert in
-	// production.
+	// OTPDevCode is the accepted OTP (dev mock) for BOTH student registration
+	// and student OTP login. See AGENTS.md §3.2 — the mobile+OTP check rides
+	// the documented dev-mock surface.
 	OTPDevCode string
+	// OTPMockEnabled toggles the student mobile+OTP dev-mock REGARDLESS of
+	// environment. User-directed deviation (2026-09-15): the mock OTP stays
+	// active in production for now, decoupled from isProduction (which still
+	// governs cookie Secure/CSRF). Defaults on; set OTP_MOCK_ENABLED=false to
+	// disable.
+	OTPMockEnabled bool
 }
 
 type DBConfig struct {
@@ -169,7 +174,8 @@ func Load() (*Config, error) {
 			MaxMessageRate:  getEnvInt("WS_MAX_MESSAGE_RATE", 10),
 			TicketTTL:       getEnvDuration("WS_TICKET_TTL", 30*time.Second),
 		},
-		OTPDevCode: getEnv("OTP_DEV_CODE", "123456"),
+		OTPDevCode:     getEnv("OTP_DEV_CODE", "123456"),
+		OTPMockEnabled: getEnvBool("OTP_MOCK_ENABLED", true),
 	}
 
 	if err := cfg.validate(); err != nil {
@@ -223,6 +229,15 @@ func getEnvInt(key string, fallback int) int {
 	if v := os.Getenv(key); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			return n
+		}
+	}
+	return fallback
+}
+
+func getEnvBool(key string, fallback bool) bool {
+	if v := os.Getenv(key); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			return b
 		}
 	}
 	return fallback

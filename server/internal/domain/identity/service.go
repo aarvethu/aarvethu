@@ -37,14 +37,17 @@ const shortSessionTTL = 24 * time.Hour
  type Service struct {
  	repo *Repository
  	cfg  config.JWTConfig
- 	// otpDevCode + isProduction gate the dev-mock mobile+OTP register AND
- 	// student OTP-login checks (AGENTS.md §3.2). In production they're inert.
- 	otpDevCode   string
- 	isProduction bool
+ 	// otpDevCode + otpMockEnabled gate the dev-mock mobile+OTP register AND
+ 	// student OTP-login checks (AGENTS.md §3.2, user-directed deviation
+ 	// 2026-09-15: enabled in production too). isProduction still governs cookie
+ 	// Secure/CSRF independently.
+ 	otpDevCode    string
+ 	otpMockEnabled bool
+ 	isProduction  bool
  }
  
- func NewService(repo *Repository, cfg config.JWTConfig, otpDevCode string, isProduction bool) *Service {
- 	return &Service{repo: repo, cfg: cfg, otpDevCode: otpDevCode, isProduction: isProduction}
+ func NewService(repo *Repository, cfg config.JWTConfig, otpDevCode string, otpMockEnabled bool, isProduction bool) *Service {
+ 	return &Service{repo: repo, cfg: cfg, otpDevCode: otpDevCode, otpMockEnabled: otpMockEnabled, isProduction: isProduction}
  }
  
  // Register creates a new user, hashes the password, generates JWT tokens, creates a session.
@@ -100,10 +103,11 @@ const shortSessionTTL = 24 * time.Hour
 		}
 	}
 
-	// Dev-mock mobile+OTP identity check (student only, non-production).
-	// The mobile must be valid and the OTP must match the configured
-	// OTP_DEV_CODE. In production this is inert. Aadhaar is removed.
-	if req.Role == "student" && !s.isProduction {
+	// Dev-mock mobile+OTP identity check (student only). The mobile must be
+	// valid and the OTP must match the configured OTP_DEV_CODE. Gated by
+	// otpMockEnabled, independent of environment (user-directed deviation
+	// 2026-09-15: active in production too). Aadhaar is removed.
+	if req.Role == "student" && s.otpMockEnabled {
 		if req.OTP == "" || req.OTP != s.otpDevCode {
 			return nil, "", "", phttp.NewBadRequest("invalid OTP")
 		}
@@ -283,11 +287,12 @@ func (s *Service) loginRefreshTTL(req LoginRequest) time.Duration {
 }
 
 // RequestOTP validates a student OTP-login request by mobile. This is a dev
-// mock (AGENTS.md §3.2, non-production only): no SMS is sent — the client shows
-// the fixed demo OTP. In production, OTP login is disabled.
+// mock (AGENTS.md §3.2): no SMS is sent — the client shows the fixed demo OTP.
+// Enabled via otpMockEnabled (defaults on, incl. production per user-directed
+// deviation 2026-09-15).
 func (s *Service) RequestOTP(ctx context.Context, mobile string) error {
-	if s.isProduction {
-		return phttp.NewBadRequest("OTP login is disabled in production")
+	if !s.otpMockEnabled {
+		return phttp.NewBadRequest("OTP login is disabled")
 	}
 	if mobile == "" || !mobileRegex.MatchString(mobile) {
 		return phttp.NewBadRequest("a valid 10-digit mobile number is required")
@@ -297,13 +302,12 @@ func (s *Service) RequestOTP(ctx context.Context, mobile string) error {
 	return nil
 }
 
-// VerifyOTP exchanges a submitted mobile+OTP for a student session (dev mock,
-// non-production only). Mirrors Login: OTP must equal otpDevCode; looks the
-// student up by mobile; rejects suspended accounts; creates a session + JWTs
-// honoring rememberMe TTL.
+// VerifyOTP exchanges a submitted mobile+OTP for a student session (dev mock).
+// Mirrors Login: OTP must equal otpDevCode; looks the student up by mobile;
+// rejects suspended accounts; creates a session + JWTs honoring rememberMe TTL.
 func (s *Service) VerifyOTP(ctx context.Context, tx pgx.Tx, req OTPVerifyRequest, ip, ua string) (*User, string, string, error) {
-	if s.isProduction {
-		return nil, "", "", phttp.NewBadRequest("OTP login is disabled in production")
+	if !s.otpMockEnabled {
+		return nil, "", "", phttp.NewBadRequest("OTP login is disabled")
 	}
 	if req.Mobile == "" || !mobileRegex.MatchString(req.Mobile) {
 		return nil, "", "", phttp.NewBadRequest("a valid 10-digit mobile number is required")
