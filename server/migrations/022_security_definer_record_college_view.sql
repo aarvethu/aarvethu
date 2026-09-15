@@ -26,5 +26,5 @@
      ON CONFLICT (college_id, viewer_email, viewed_on) DO NOTHING;
  END $$;
  
- ALTER FUNCTION platform.fn_record_college_view(UUID, TEXT) OWNER TO aarvethu;
+ ALTER FUNCTION platform.fn_record_college_view(UUID, TEXT) OWNER TO neondb_owner;
  GRANT EXECUTE ON FUNCTION platform.fn_record_college_view(UUID, TEXT) TO aarvethu_app;

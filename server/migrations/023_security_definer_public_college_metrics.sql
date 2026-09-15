@@ -70,7 +70,7 @@
      FROM platform.fn_public_college_metrics(ARRAY[p_college_id]) m;
  END $$;
  
- ALTER FUNCTION platform.fn_public_college_metrics(UUID[]) OWNER TO aarvethu;
- ALTER FUNCTION platform.fn_public_college_metric(UUID) OWNER TO aarvethu;
+ ALTER FUNCTION platform.fn_public_college_metrics(UUID[]) OWNER TO neondb_owner;
+ ALTER FUNCTION platform.fn_public_college_metric(UUID) OWNER TO neondb_owner;
  GRANT EXECUTE ON FUNCTION platform.fn_public_college_metrics(UUID[]) TO aarvethu_app;
  GRANT EXECUTE ON FUNCTION platform.fn_public_college_metric(UUID) TO aarvethu_app;

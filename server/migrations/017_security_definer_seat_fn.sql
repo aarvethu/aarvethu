@@ -29,5 +29,5 @@
      RETURN v_remaining;
  END $$;
  
- ALTER FUNCTION platform.fn_decrement_seat(UUID) OWNER TO aarvethu;
+ ALTER FUNCTION platform.fn_decrement_seat(UUID) OWNER TO neondb_owner;
  GRANT EXECUTE ON FUNCTION platform.fn_decrement_seat(UUID) TO aarvethu_app;

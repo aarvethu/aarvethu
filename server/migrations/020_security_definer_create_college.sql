@@ -8,10 +8,11 @@
  -- Without this, partner registration would crash on the first catalog.colleges
  -- INSERT (SQLSTATE 42501) — the same FORCE-RLS gap resolved for students in 019.
  --
- -- A SECURITY DEFINER function owned by aarvethu (superuser) is the established
- -- mechanism (017_fn_decrement_seat, 019_fn_create_student_profile): the caller
- -- stays the app role, but this single, narrowly-scoped privileged operation
- -- creates exactly one draft college + representative for the submitted form.
+ -- A SECURITY DEFINER function owned by the table-owner role neondb_owner
+ -- (BYPASSRLS, owns every table — the superuser-equivalent on Neon) is the
+ -- established mechanism (017_fn_decrement_seat, 019_fn_create_student_profile):
+ -- the caller stays the app role, but this single, narrowly-scoped privileged
+ -- operation creates exactly one draft college + representative for the form.
  -- It cannot read or modify any other row, column, or table.
  -- db-schema.md §5.1 / §5.3 / §11.2 / AGENTS.md §3.4.
  --
@@ -78,7 +79,7 @@ END $$;
 
 ALTER FUNCTION platform.fn_create_college(
     TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, INT, TEXT, TEXT, TEXT, TEXT
-) OWNER TO aarvethu;
+) OWNER TO neondb_owner;
 GRANT EXECUTE ON FUNCTION platform.fn_create_college(
     TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, INT, TEXT, TEXT, TEXT, TEXT
 ) TO aarvethu_app;

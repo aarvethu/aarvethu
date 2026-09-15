@@ -17,5 +17,5 @@ AS $$
     WHERE created_at >= now() - INTERVAL '7 days';
 $$;
 
-ALTER FUNCTION platform.fn_platform_weekly_apps() OWNER TO aarvethu;
+ALTER FUNCTION platform.fn_platform_weekly_apps() OWNER TO neondb_owner;
 GRANT EXECUTE ON FUNCTION platform.fn_platform_weekly_apps() TO aarvethu_app;

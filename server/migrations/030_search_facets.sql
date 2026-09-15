@@ -75,5 +75,5 @@ AS $$
     ORDER BY COUNT(*) DESC, 1 ASC
 $$;
 
-ALTER FUNCTION platform.fn_public_search_facets(text) OWNER TO aarvethu;
+ALTER FUNCTION platform.fn_public_search_facets(text) OWNER TO neondb_owner;
 GRANT EXECUTE ON FUNCTION platform.fn_public_search_facets(text) TO aarvethu_app;

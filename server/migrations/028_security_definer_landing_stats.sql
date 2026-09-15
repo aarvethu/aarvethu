@@ -45,5 +45,5 @@ AS $$
         (SELECT COUNT(*) FROM admissions.applications);
 $$;
 
-ALTER FUNCTION platform.fn_public_platform_stats() OWNER TO aarvethu;
+ALTER FUNCTION platform.fn_public_platform_stats() OWNER TO neondb_owner;
 GRANT EXECUTE ON FUNCTION platform.fn_public_platform_stats() TO aarvethu_app;

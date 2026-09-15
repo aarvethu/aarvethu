@@ -38,5 +38,5 @@
      VALUES (p_user_id, NULLIF(p_course, ''), 'Full-time');
  END $$;
  
- ALTER FUNCTION platform.fn_create_student_profile(UUID, TEXT, TEXT, TEXT) OWNER TO aarvethu;
+ ALTER FUNCTION platform.fn_create_student_profile(UUID, TEXT, TEXT, TEXT) OWNER TO neondb_owner;
  GRANT EXECUTE ON FUNCTION platform.fn_create_student_profile(UUID, TEXT, TEXT, TEXT) TO aarvethu_app;

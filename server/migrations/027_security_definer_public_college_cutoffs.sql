@@ -45,5 +45,5 @@ AS $$
       AND (a.cutoff IS NOT NULL AND a.cutoff <> '' OR a.entrance_exam IS NOT NULL AND a.entrance_exam <> '');
 $$;
 
-ALTER FUNCTION platform.fn_public_college_cutoffs() OWNER TO aarvethu;
+ALTER FUNCTION platform.fn_public_college_cutoffs() OWNER TO neondb_owner;
 GRANT EXECUTE ON FUNCTION platform.fn_public_college_cutoffs() TO aarvethu_app;
