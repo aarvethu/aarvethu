@@ -1,6 +1,23 @@
  ---
- 
- ## 5. API Endpoint Map
+
+## 4. Deployment (cloud)
+
+- **Render** hosts the Go API as a Docker image (`server/Dockerfile`, Go 1.22).
+  Bind port comes from the injected `PORT` env var (`config.go` reads `PORT`,
+  default 8080). Health check `/healthz`. Postgres is **Neon** (`DB_DSN` pooled,
+  `DB_MAINT_DSN` direct — the latter is used only by the migrate/seed tool).
+- **Valkey** is a hard startup dependency (`os.Exit(1)` on failure) — provision a
+  managed Valkey/Key-Value instance and set `VALKEY_ADDR`/`VALKEY_PASSWORD`.
+- **Realtime behind the Vercel proxy:** the client opens one WebSocket
+  (`GET /api/ws?ticket=…`, §5.6a) per tab, proxied through Vercel's rewrite.
+  Vercel's edge caps proxied HTTP requests at ~10s, but WebSockets are an
+  upgrade (not a timed request) and ride the rewrite. If a proxy refuses the
+  upgrade, the client automatically falls back to short-interval polling
+  (§5.6a fallback), or `NEXT_PUBLIC_WS_URL` can point directly at Render —
+  one-time-ticket auth makes that work without `SameSite=None` (§6).
+- Full topology and env matrix: `docs/DEPLOYMENT.md`.
+
+## 5. API Endpoint Map
  
  All endpoints under `/api`. All mutations return the updated resource. All errors return `{error: "message"}` with appropriate HTTP status.
  
@@ -8,13 +25,17 @@
  
  | Method | Path | Role | Body / Params | Returns | Service | Why (trace) |
  |---|---|---|---|---|---|---|
- | POST | `/auth/register` | Public | `{email, password, mobile, role, name, dob?, ...}` | `{user}` + `Set-Cookie: aarvethu_at, aarvethu_rt` (httpOnly) | `auth_service.Register` | §14.3 S-1, §2.1 |
-  | POST | `/auth/login` | Public | `{email, password, rememberMe}` | `{user}` + `Set-Cookie: aarvethu_at, aarvethu_rt` (httpOnly) | `auth_service.Login` | §14.6 X-1 |
+ | POST | `/auth/register` | Public | `{email, password, mobile, role, name, dob?, otp?, ...}` | `{user}` + `Set-Cookie: aarvethu_at, aarvethu_rt` (httpOnly) | `auth_service.Register` | §14.3 S-1, §2.1 |
+  | POST | `/auth/login` | Public | `{email, password, rememberMe}` | `{user}` + `Set-Cookie: aarvethu_at, aarvethu_rt` (httpOnly) | `auth_service.Login` | §14.6 X-1 (staff + legacy clients) |
+  | POST | `/auth/otp/request` | Public | `{mobile}` | `{status:"sent"}` | `identity.Service.RequestOTP` | Student OTP login — dev mock (AGENTS.md §3.2) |
+  | POST | `/auth/otp/verify` | Public | `{mobile, otp, rememberMe}` | `{user}` + `Set-Cookie: aarvethu_at, aarvethu_rt` (httpOnly) | `identity.Service.VerifyOTP` | Student OTP login — dev mock (AGENTS.md §3.2) |
   | POST | `/auth/refresh` | Public | (reads `aarvethu_rt` cookie) | `{accessToken, refreshToken}` + rotates `Set-Cookie` | `auth_service.Refresh` | Token rotation |
  | POST | `/auth/logout` | Authenticated | — | `204` + `Set-Cookie: ...; Max-Age=0` (clears cookies) | `auth_service.Logout` | §14.6 X-2 |
  | GET | `/auth/me` | Authenticated | — | `{user}` | `auth_service.Me` | Session restore |
- 
+
  > **Token delivery — httpOnly cookies, not response-body strings.** Login/register/refresh set two httpOnly, Secure, SameSite=Lax cookies: `aarvethu_at` (access token, 15m) and `aarvethu_rt` (refresh token, 30d). The response body returns only the `user` object — the tokens never appear in JS-readable space. The reference (line 692) kept `session` in `localStorage`; this is the deliberate security upgrade (removes the XSS token-leak vector). See `client-architecture.md` §5.5 for the client side and §4.1/§4.4 for the server middleware.
+ 
+ > **Student identity = mobile + OTP (user-directed deviation, 2026-09-15, AGENTS.md §3.2).** Student registration requires a valid 10-digit Indian `mobile` (the login identity — the Aadhaar field is removed) and, in non-production, an `otp` matching `OTP_DEV_CODE` (default `123456`). Student login uses `/auth/otp/*` (dev mock — no SMS is sent); `/auth/login` (email+password) remains for staff roles and legacy API clients. Both OTP paths and the student register check are **inert in production**.
  
  ### 5.2 Colleges (`/api/colleges`)
  
@@ -48,12 +69,14 @@
  | GET | `/applications/draft` | Student | `?collegeId&courseId` | `Draft` | `application_service.GetDraft` | §14.3 S-7 resume |
  
  ### 5.4 Payments (`/api/payments`)
- 
+
  | Method | Path | Role | Body / Params | Returns | Service | Why |
  |---|---|---|---|---|---|---|
  | POST | `/payments/admission-fee` | Student | `{applicationId, method, amount}` | `Payment` | `payment_service.PayAdmissionFee` | §14.3 S-10 |
  | GET | `/payments` | Admin | `?page&limit` | `{payments[], total, page}` | `payment_service.List` | §14.5 SA-2 payments tab. Paginated. |
  | GET | `/payments/receipt/:id` | Student/Admin | — | PDF bytes or signed URL | `payment_service.Receipt` | §14.3 S-9 |
+
+ > **Gateway is mock-only (user-directed deviation, 2026-09-15, AGENTS.md §3.2).** The real Razorpay gateway is disabled — `payment.New()` returns the internal mock gateway (900ms delay, fake `MOCK_TXN` id, no money). The payment *step* above (application fee → status machine → receipts → admin Payments tab) is fully functional through this mock. The real-gateway path is retained in `integration/payment/service.go` (commented) for re-enable when credentials arrive.
  
  > **`PayAdmissionFee` is the most critical endpoint.** It enforces trust rule §12.1 and must be **fully atomic** to prevent seat overselling and double-confirmation under concurrent load:
  >
@@ -83,38 +106,106 @@
  | POST | `/refunds/:id/approve` | Admin | `{note?}` | `RefundRequest` | `refund_service.Approve` | §14.5 SA-2 |
  | POST | `/refunds/:id/reject` | Admin | `{note?}` | `RefundRequest` | `refund_service.Reject` | §14.5 SA-2 |
  
- ### 5.6 Chats & Notifications (`/api/chats`, `/api/notifications`)
- 
- | Method | Path | Role | Body / Params | Returns | Service | Why |
- |---|---|---|---|---|---|---|
- | GET | `/chats/:id` | Student/College | `?lastSeen&timeout=30` | `{messages[]}` | `chat_service.LongPoll` | §14.3 S-11 |
- | POST | `/chats/:id/messages` | Student/College | `{text}` | `Message` | `chat_service.SendMessage` | §14.3 S-9 |
- | GET | `/chats` | Student/College | `?page&limit` | `{chats[], total, page}` | `chat_service.List` | College questions tab. Paginated. |
- | GET | `/notifications` | Authenticated | `?lastSeen&timeout=30` | `{notifications[]}` | `notification_service.LongPoll` | TopBar bell |
- | POST | `/notifications/:id/read` | Authenticated | — | `204` | `notification_service.MarkRead` | TopBar bell |
- 
- > **Long-poll implementation (connection-safe):** The handler does **not** hold a DB connection during the wait. The poll loop uses Valkey pub/sub, not DB polling:
- >
- > 1. **On message send** (e.g., `POST /chats/:id/messages`), after inserting the row, the service publishes to a Valkey channel: `PUBLISH chat:<chatID> <messageJSON>`.
- > 2. **On long-poll** (`GET /chats/:id?lastSeen=...&timeout=30`), the handler subscribes to the Valkey channel `chat:<chatID>`. It waits for a publish event (up to `timeout` seconds). No DB connection is held during the wait.
- > 3. **On event received:** the handler acquires a DB connection, queries `SELECT * FROM engagement.chat_messages WHERE chat_id = $1 AND created_at > $2`, responds with the new messages, and releases the connection.
- > 4. **On timeout:** the handler responds with an empty array. No DB query was made during the wait.
- >
- > The same pattern applies to notifications: `PUBLISH notif:<userEmail>` on new notification; long-poll subscribes to `notif:<userEmail>`.
- >
- > **Why not DB polling:** if 500 users have chats + notifications open, that's 1000 long-poll requests. DB polling every 2s would require 500 DB connections held for 30s each — exhausting the pgxpool (typically 25 connections). Valkey pub/sub holds zero DB connections during the wait; each handler subscribes to a Valkey channel (Valkey handles millions of pub/sub connections).
- >
- > **Fallback:** if Valkey is unavailable, the handler degrades to polling with a short interval (2s) but releases the DB connection between polls (acquire → query → release → sleep → repeat). This is slower but correct. The Valkey client (`valkeygo`) supports pub/sub natively.
+### 5.6 Chats & Notifications (`/api/chats`, `/api/notifications`)
+
+| Method | Path | Role | Body / Params | Returns | Service | Why |
+|---|---|---|---|---|---|---|
+| GET | `/chats/{id}/messages` | Student/College | — | `{chat_id, messages[], count}` | `chat_service.ChatMessages` | §14.3 S-11 (initial fetch + fallback) |
+| POST | `/chats/{id}/messages` | Student/College | `{text}` | `Message` | `chat_service.SendMessage` | §14.3 S-9 |
+| GET | `/chats` | Student/College | — | `{chats[], count}` | `chat_service.List` | College questions tab |
+| POST | `/chats` | Student | `{college_id, text}` | `Message` | `chat_service.SendStudentMessage` | open thread + first message |
+| GET | `/notifications` | Authenticated | — | `{notifications[], count}` | `notification_service.List` | TopBar bell |
+| GET | `/notifications/unread` | Authenticated | — | `{unread}` | `notification_service.UnreadCount` | TopBar badge |
+| POST | `/notifications/read-all` | Authenticated | — | `{read:true}` | `notification_service.MarkAllRead` | TopBar bell |
+
+> The original §5.6 long-poll endpoints (`?lastSeen&timeout=30`, `chat_service.LongPoll`,
+> `notification_service.LongPoll`) were **never implemented** — only the docs described
+> them. The realtime WebSocket (§5.6a) is the realized replacement: one channel pushes
+> both chat messages and notification changes, and these REST endpoints remain as the
+> initial-fetch + mutation + polling-fallback path. The RLS `?timeout=` bypass
+> (`rls.go`) is now deprecated compat only.
+
+### 5.6a Realtime (WebSocket)
+
+Read-side push replacing long-polling: one WebSocket per browser tab delivers chat
+messages, chat-list changes, and notification changes with **zero DB connections held
+while idle**. All writes still go handler → service → repository (AGENTS.md §3.5); the
+WebSocket is **read-side push only**.
+
+**Endpoints** (mounted under `/api`):
+
+| Method | Path | Auth | Returns |
+|---|---|---|---|
+| POST | `/ws/ticket` | Cookie (JWT) + CSRF | `{ticket}` — single-use, `WS_TICKET_TTL` (30s) |
+| GET | `/ws?ticket=…` | One-time ticket (upgrade) | WebSocket channel |
+
+Browsers cannot set custom headers on a WebSocket handshake and `SameSite=Lax` cookies
+do not ride cross-origin handshakes, so the ticket is the auth boundary: the client
+fetches it over the existing cookie-authenticated `api()` (which handles 401-refresh)
+and presents it on the handshake. The ticket is stored in Valkey under
+`ws:ticket:<rand>` (SET EX NX) and redeemed atomically (GETDEL via a Lua script), so it
+is single-use and replay-proof.
+
+**Protocol (JSON text frames):**
+
+- Client → server: `{"type":"subscribe","topic":"chat:<id>"}` / `{"type":"unsubscribe","topic":…}`
+- Server → client: `{"type":"ready"}` · `{"type":"event","topic":…,"payload":…}` · protocol pings every `WS_PING_INTERVAL` (25s)
+
+**Topics:**
+
+| Topic | Meaning | Auth |
+|---|---|---|
+| `notif:<email>` | notification changes (dirty hint → client refetches over RLS) | implicit from ticket identity |
+| `chats:student:<email>` / `chats:college:<collegeID>` | chat-list changes (dirty hint) | implicit from ticket identity |
+| `chat:<chatID>` | new message (full `Message` payload — appended to the cache) | **client-requested; RLS-scoped check** |
+
+**Topic authorization (§3.4, enforced server-side):** `chat:<id>` subscriptions are
+validated with a short RLS-scoped transaction — `set_config` ×4 then
+`SELECT … FROM engagement.chats WHERE id=$1 AND (student_email=$2 OR college_id=$3)` —
+otherwise the connection is closed 1008. Implicit topics are derived from identity and
+never pass through the authorizer.
+
+**Fan-out & scaling:** the `realtime.Hub` keeps the per-instance registry; each instance
+holds one dedicated Valkey pub/sub connection and subscribes/unsubscribes channels as
+its local subscriber count changes. `PUBLISH` (after DB commit) is bridged to every
+instance, so Render scale-out is zero code change.
+
+**Commit ordering (the race fix):** services register post-commit side effects via
+`middleware.AfterCommit(ctx, fn)`. The RLS middleware runs them **after** `tx.Commit`
+so a subscriber never refetches before the row is visible (immediately on bypass/no-tx
+routes).
+
+**Lifecycle & limits (env-tunable, `WS_*`):** `WS_MAX_CONNS_PER_USER=5`,
+`WS_MAX_LIFETIME=30m` (→ close 1012, client reconnects with a fresh ticket — keeps
+session revocation meaningful given 15m access tokens), `WS_PING_INTERVAL=25s`,
+`WS_MAX_MESSAGE_RATE=10/s` (else close 1008), read limit 4 KB, outbound buffer 16
+(backpressure → drop conn, client refetches on reconnect). The handshake enforces a
+strict `WS_ORIGINS` allowlist (WS CSRF defense; CORS alone does not block GET upgrades).
+
+**Fallback:** the client hooks use function-form `refetchInterval` — 
+`realtimeHealthy() ? false : <old interval>` — so if the socket cannot connect (proxy
+refuses the upgrade, Valkey outage), today's short-interval polling resumes
+automatically, then reconnects when the socket returns. `NEXT_PUBLIC_WS_URL` overrides
+the derived endpoint for proxies that block upgrades.
+
+**Why not DB polling (unchanged rationale):** 500 users → 1000 open chats would exhaust
+a 25-conn pgxpool with DB polling. Valkey pub/sub holds zero DB connections during the
+wait; the WebSocket holds one lightweight TCP connection per tab (~KB RAM, zero DB).
+
+**Traceability:** §14.3 S-11 (chat) and the TopBar bell are served by this channel;
+the REST endpoints above remain the fetch/fallback/mutation path.
  
  ### 5.7 Documents & DigiLocker (`/api/documents`, `/api/digilocker`)
- 
+
  | Method | Path | Role | Body / Params | Returns | Service | Why |
  |---|---|---|---|---|---|---|
  | POST | `/documents` | Student | Multipart file + `{applicationId, name}` | `Document` | `document_service.Upload` | §14.3 S-7 step 3 |
  | GET | `/documents/:id` | Student/College/Admin | — | `{url}` (presigned, 15min) | `document_service.GetSignedURL` | §14.3 S-9, §12.5 |
  | PATCH | `/documents/:id/verify` | College | — | `Document` | `document_service.Verify` | §14.4 C-2 |
- | POST | `/digilocker/fetch` | Student | `{applicationId, docType}` | `Document[]` | `digilocker_service.Fetch` | §14.3 S-7 step 3 |
- | GET | `/digilocker/status` | Authenticated | — | `{mode}` | `digilocker_service.Status` | UI display |
+ | POST | `/digilocker/fetch` | Student | `{applicationId, docType}` | `Document[]` | `digilocker_service.Fetch` | §14.3 S-7 step 3 — **DISABLED** |
+ | GET | `/digilocker/status` | Authenticated | — | `{mode}` | `digilocker_service.Status` | UI display — **DISABLED** |
+
+ > **DigiLocker is DISABLED (user-directed deviation, 2026-09-15, AGENTS.md §3.2):** the `/api/digilocker/*` routes are **not mounted** and the client UI/hooks are commented out. The two rows above are retained for documentation and future re-enable (the `digilocker` integration package still exists, unmodified, in `server/internal/integration/digilocker`). The **manual document checklist upload (`/documents`, real R2-backed)** is the sole active document-verification path.
  
  > **Document audit:** Every `GET /documents/:id` (signed URL generation) writes to `system.audit_log` with `action='Document viewed'`, `resource='document:<id>'`. Trust rule §12.5.
  

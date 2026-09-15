@@ -1,0 +1,24 @@
+# AARVETHU — Render infrastructure-as-code.
+# Provisions ONLY the Go API web service. Region: Singapore (closest Render
+# region to India; pairs with Neon ap-south-1 and Aiven Valkey in AWS ap-south-1).
+#
+# NO envVars are declared here — all secrets/config (DB_DSN, DB_MAINT_DSN,
+# VALKEY_ADDR, VALKEY_PASSWORD, VALKEY_TLS, R2_*, JWT_SECRET,
+# BANK_ENCRYPTION_KEY, CORS_ORIGINS, OTP_DEV_CODE,
+# ENV=production, etc.) are set as encrypted env vars in the Render dashboard.
+# (DIGILOCKER_* and RAZORPAY_* are disabled — see AGENTS.md §3.2.)
+# Render injects PORT automatically.
+# See docs/DEPLOYMENT.md for the full env-var matrix.
+#
+# Usage: render blueprint → New Blueprint → point at this repo, or paste this
+# file. Secrets should be set in the dashboard rather than committed here.
+
+services:
+  - type: web
+    name: aarvethu-api
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    region: singapore
+    plan: starter
+    healthCheckPath: /healthz

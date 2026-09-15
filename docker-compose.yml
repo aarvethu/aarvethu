@@ -2,6 +2,8 @@
  # Runs PostgreSQL 16 + Valkey (Redis-compatible) + MinIO (S3-compatible object
  # storage standing in for Cloudflare R2) for local dev.
  # The server (Go) and client (Next.js) run on the host, not in Docker.
+ # NOTE: LOCAL-DEV ONLY. Cloud topology (Vercel + Render + Neon + R2) is
+ # documented in docs/DEPLOYMENT.md.
  name: aarvethu-dev
  
  services:

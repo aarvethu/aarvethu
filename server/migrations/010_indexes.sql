@@ -25,10 +25,12 @@ CREATE INDEX idx_reviews_college ON catalog.reviews USING btree (college_id);
 CREATE INDEX idx_reviews_student ON catalog.reviews USING btree (student_email);
 CREATE INDEX idx_reviews_status ON catalog.reviews USING btree (status);
 
--- ═══ catalog.college_food_menu / college_profile_views ═══
+-- ═══ catalog.college_food_menu ═══
+-- NOTE: catalog.college_profile_views is created in migration 021, which also
+-- creates its indexes (uq_college_viewer_day, idx_college_views_college) with
+-- IF NOT EXISTS. Those indexes were historically duplicated here, but doing so
+-- breaks fresh/--reset runs because the table does not exist at migration 010.
 CREATE INDEX idx_food_menu_college ON catalog.college_food_menu USING btree (college_id);
-CREATE INDEX idx_college_views_college ON catalog.college_profile_views USING btree (college_id, viewed_on);
-CREATE UNIQUE INDEX uq_college_viewer_day ON catalog.college_profile_views USING btree (college_id, viewer_email, viewed_on);
 
 -- ═══ admissions.applications ═══
 CREATE INDEX idx_apps_college ON admissions.applications USING btree (college_id);

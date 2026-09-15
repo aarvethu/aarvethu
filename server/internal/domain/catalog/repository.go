@@ -42,6 +42,7 @@ type CollegeCard struct {
 	CoursesCount    int      `json:"courses_count"`
 	HasOpenDrive    bool     `json:"has_open_drive"`
 	Naac            string   `json:"naac,omitempty"`
+	ImageURL        string   `json:"image_url,omitempty"`
 }
 
 // PlatformStats mirrors platform.fn_public_platform_stats() — the landing page
@@ -114,7 +115,8 @@ type SearchFacets struct {
 	// LEFT JOIN on the PK) — the home page shows a real NAAC grade pill per card.
 	query := `SELECT c.id, c.name, coalesce(c.short_name, ''), c.city, c.state,
 	                c.ownership, c.institution_type, c.rating, c.reviews_count,
-	                c.score, c.sponsored, c.min_tuition, coalesce(l.naac, '')
+	                c.score, c.sponsored, c.min_tuition, coalesce(l.naac, ''),
+	                coalesce(c.image_url, '')
 	         FROM catalog.colleges c
 	         LEFT JOIN catalog.college_legal l ON l.college_id = c.id
 	         WHERE c.deleted_at IS NULL AND c.partner_status = 'verified'`
@@ -218,7 +220,7 @@ type SearchFacets struct {
 		var c CollegeCard
 		if err := rows.Scan(&c.ID, &c.Name, &c.ShortName, &c.City, &c.State,
 			&c.Ownership, &c.InstitutionType, &c.Rating, &c.ReviewsCount,
-			&c.Score, &c.Sponsored, &c.MinTuition, &c.Naac); err != nil {
+			&c.Score, &c.Sponsored, &c.MinTuition, &c.Naac, &c.ImageURL); err != nil {
 			return nil, err
 		}
 		cards = append(cards, c)
@@ -365,38 +367,45 @@ func (r *Repository) ListSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFac
  // (omitted from JSON) / empty slice, never a hard error. This mirrors the
  // reference's read-side CollegeProfile.
  func (r *Repository) GetCollegeByID(ctx context.Context, tx pgx.Tx, id string) (*CollegeDetail, error) {
- 	// ── Base college (authoritative verified filter). ──
- 	var d CollegeDetail
- 	var est *int
- 	var minTuition *float64
- 	err := tx.QueryRow(ctx, `SELECT id::text, college_code, name, coalesce(short_name,''),
- 		institution_type, ownership::text, state, city, coalesce(district,''), coalesce(locality,''),
- 		coalesce(pin,''), coalesce(address,''), coalesce(website,''), coalesce(official_email,''),
- 		coalesce(official_phone,''), coalesce(alt_phone,''), established_year, partner_status::text,
- 		rating, reviews_count, score, sponsored, min_tuition, startup_flags, career_flags,
- 		industry_flags, coalesce(panorama_scenes, ARRAY[]::text[]), coalesce(scholarships,''),
- 		coalesce(correction_note,'')
- 		FROM catalog.colleges
- 		WHERE deleted_at IS NULL AND partner_status='verified' AND id=$1`, id).
- 		Scan(&d.ID, &d.CollegeCode, &d.Name, &d.ShortName,
- 			&d.InstitutionType, &d.Ownership, &d.State, &d.City, &d.District, &d.Locality,
- 			&d.Pin, &d.Address, &d.Website, &d.OfficialEmail,
- 			&d.OfficialPhone, &d.AltPhone, &est, &d.PartnerStatus,
- 			&d.Rating, &d.ReviewsCount, &d.Score, &d.Sponsored, &minTuition, &d.StartupFlags,
- 			&d.CareerFlags, &d.IndustryFlags, &d.PanoramaScenes, &d.Scholarships, &d.CorrectionNote)
- 	if err != nil {
- 		if errors.Is(err, pgx.ErrNoRows) {
- 			return nil, ErrNotFound
- 		}
- 		return nil, err
- 	}
- 	d.EstablishedYear = est
- 	d.MinTuition = minTuition
- 
- 	if err := r.loadCollegeExtensions(ctx, tx, id, &d); err != nil {
- 		return nil, err
- 	}
- 	if err := r.hydrateDetailMetrics(ctx, tx, &d); err != nil {
+	// ── Base college (authoritative verified filter). ──
+	var d CollegeDetail
+	var est *int
+	var minTuition *float64
+	var students *int
+	err := tx.QueryRow(ctx, `SELECT id::text, college_code, name, coalesce(short_name,''),
+		institution_type, ownership::text, state, city, coalesce(district,''), coalesce(locality,''),
+		coalesce(pin,''), coalesce(address,''), coalesce(website,''), coalesce(official_email,''),
+		coalesce(official_phone,''), coalesce(alt_phone,''), established_year, partner_status::text,
+		rating, reviews_count, score, sponsored, min_tuition, startup_flags, career_flags,
+		industry_flags, coalesce(panorama_scenes, ARRAY[]::text[]), coalesce(scholarships,''),
+		coalesce(correction_note,''),
+		coalesce(description,''), students_count, coalesce(image_url,''),
+		coalesce(linkedin_url,''), coalesce(twitter_url,''), coalesce(instagram_url,''),
+		coalesce(youtube_url,''), coalesce(facebook_url,'')
+		FROM catalog.colleges
+		WHERE deleted_at IS NULL AND partner_status='verified' AND id=$1`, id).
+		Scan(&d.ID, &d.CollegeCode, &d.Name, &d.ShortName,
+			&d.InstitutionType, &d.Ownership, &d.State, &d.City, &d.District, &d.Locality,
+			&d.Pin, &d.Address, &d.Website, &d.OfficialEmail,
+			&d.OfficialPhone, &d.AltPhone, &est, &d.PartnerStatus,
+			&d.Rating, &d.ReviewsCount, &d.Score, &d.Sponsored, &minTuition, &d.StartupFlags,
+			&d.CareerFlags, &d.IndustryFlags, &d.PanoramaScenes, &d.Scholarships, &d.CorrectionNote,
+			&d.Description, &students, &d.ImageURL,
+			&d.LinkedInURL, &d.TwitterURL, &d.InstagramURL, &d.YouTubeURL, &d.FacebookURL)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	d.EstablishedYear = est
+	d.MinTuition = minTuition
+	d.StudentsCount = students
+
+	if err := r.loadCollegeExtensions(ctx, tx, id, &d); err != nil {
+		return nil, err
+	}
+	if err := r.hydrateDetailMetrics(ctx, tx, &d); err != nil {
 		return nil, err
 	}
 
@@ -435,32 +444,39 @@ func (r *Repository) hydrateDetailMetrics(ctx context.Context, tx pgx.Tx, d *Col
  // Mirrors GetCollegeByID but drops the verified WHERE clause (db-schema.md §11.2:
  // colleges_own scopes reads to the caller's own college).
  func (r *Repository) GetCollegeByIDAnyStatus(ctx context.Context, tx pgx.Tx, id string) (*CollegeDetail, error) {
- 	var d CollegeDetail
- 	var est *int
- 	var minTuition *float64
- 	err := tx.QueryRow(ctx, `SELECT id::text, college_code, name, coalesce(short_name,''),
- 		institution_type, ownership::text, state, city, coalesce(district,''), coalesce(locality,''),
- 		coalesce(pin,''), coalesce(address,''), coalesce(website,''), coalesce(official_email,''),
- 		coalesce(official_phone,''), coalesce(alt_phone,''), established_year, partner_status::text,
- 		rating, reviews_count, score, sponsored, min_tuition, startup_flags, career_flags,
- 		industry_flags, coalesce(panorama_scenes, ARRAY[]::text[]), coalesce(scholarships,''),
- 		coalesce(correction_note,'')
- 		FROM catalog.colleges
- 		WHERE deleted_at IS NULL AND id=$1`, id).
- 		Scan(&d.ID, &d.CollegeCode, &d.Name, &d.ShortName,
- 			&d.InstitutionType, &d.Ownership, &d.State, &d.City, &d.District, &d.Locality,
- 			&d.Pin, &d.Address, &d.Website, &d.OfficialEmail,
- 			&d.OfficialPhone, &d.AltPhone, &est, &d.PartnerStatus,
- 			&d.Rating, &d.ReviewsCount, &d.Score, &d.Sponsored, &minTuition, &d.StartupFlags,
- 			&d.CareerFlags, &d.IndustryFlags, &d.PanoramaScenes, &d.Scholarships, &d.CorrectionNote)
- 	if err != nil {
- 		if errors.Is(err, pgx.ErrNoRows) {
- 			return nil, ErrNotFound
- 		}
- 		return nil, err
- 	}
- 	d.EstablishedYear = est
- 	d.MinTuition = minTuition
+	var d CollegeDetail
+	var est *int
+	var minTuition *float64
+	var students *int
+	err := tx.QueryRow(ctx, `SELECT id::text, college_code, name, coalesce(short_name,''),
+		institution_type, ownership::text, state, city, coalesce(district,''), coalesce(locality,''),
+		coalesce(pin,''), coalesce(address,''), coalesce(website,''), coalesce(official_email,''),
+		coalesce(official_phone,''), coalesce(alt_phone,''), established_year, partner_status::text,
+		rating, reviews_count, score, sponsored, min_tuition, startup_flags, career_flags,
+		industry_flags, coalesce(panorama_scenes, ARRAY[]::text[]), coalesce(scholarships,''),
+		coalesce(correction_note,''),
+		coalesce(description,''), students_count, coalesce(image_url,''),
+		coalesce(linkedin_url,''), coalesce(twitter_url,''), coalesce(instagram_url,''),
+		coalesce(youtube_url,''), coalesce(facebook_url,'')
+		FROM catalog.colleges
+		WHERE deleted_at IS NULL AND id=$1`, id).
+		Scan(&d.ID, &d.CollegeCode, &d.Name, &d.ShortName,
+			&d.InstitutionType, &d.Ownership, &d.State, &d.City, &d.District, &d.Locality,
+			&d.Pin, &d.Address, &d.Website, &d.OfficialEmail,
+			&d.OfficialPhone, &d.AltPhone, &est, &d.PartnerStatus,
+			&d.Rating, &d.ReviewsCount, &d.Score, &d.Sponsored, &minTuition, &d.StartupFlags,
+			&d.CareerFlags, &d.IndustryFlags, &d.PanoramaScenes, &d.Scholarships, &d.CorrectionNote,
+			&d.Description, &students, &d.ImageURL,
+			&d.LinkedInURL, &d.TwitterURL, &d.InstagramURL, &d.YouTubeURL, &d.FacebookURL)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	d.EstablishedYear = est
+	d.MinTuition = minTuition
+	d.StudentsCount = students
  
  	if err := r.loadCollegeExtensions(ctx, tx, id, &d); err != nil {
  		return nil, err

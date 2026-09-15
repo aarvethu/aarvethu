@@ -68,36 +68,50 @@
  	return err
  }
  
- // GetOrCreateChat returns the thread for (college, student), creating it if
- // absent (reference sendChat L880–885). Returns the chat id.
- func (r *Repository) GetOrCreateChat(ctx context.Context, tx pgx.Tx, collegeID, studentEmail string) (*Chat, error) {
- 	var c Chat
- 	err := tx.QueryRow(ctx, `
- 		SELECT id::text, college_id::text, student_email, created_at::text, updated_at::text
- 		FROM engagement.chats
- 		WHERE college_id = $1::uuid AND student_email = $2`,
- 		collegeID, studentEmail).Scan(&c.ID, &c.CollegeID, &c.StudentEmail, &c.CreatedAt, &c.UpdatedAt)
- 	if err == nil {
- 		return &c, nil
- 	}
- 	if !errors.Is(err, pgx.ErrNoRows) {
- 		return nil, err
- 	}
- 	err = tx.QueryRow(ctx, `
- 		INSERT INTO engagement.chats (college_id, student_email)
- 		VALUES ($1::uuid, $2)
- 		ON CONFLICT (college_id, student_email) DO UPDATE SET updated_at = now()
- 		RETURNING id::text, college_id::text, student_email, created_at::text, updated_at::text`,
- 		collegeID, studentEmail).Scan(&c.ID, &c.CollegeID, &c.StudentEmail, &c.CreatedAt, &c.UpdatedAt)
- 	if err != nil {
- 		return nil, err
- 	}
- 	return &c, nil
- }
- 
- // InsertMessage appends a message to a chat (reference pushes {from, text,
- // date}). RLS enforces the sender may only write to chats they belong to.
- func (r *Repository) InsertMessage(ctx context.Context, tx pgx.Tx, chatID, sender, text string) (*Message, error) {
+// GetOrCreateChat returns the thread for (college, student), creating it if
+// absent (reference sendChat L880–885). Returns the chat id.
+func (r *Repository) GetOrCreateChat(ctx context.Context, tx pgx.Tx, collegeID, studentEmail string) (*Chat, error) {
+	var c Chat
+	err := tx.QueryRow(ctx, `
+		SELECT id::text, college_id::text, student_email, created_at::text, updated_at::text
+		FROM engagement.chats
+		WHERE college_id = $1::uuid AND student_email = $2`,
+		collegeID, studentEmail).Scan(&c.ID, &c.CollegeID, &c.StudentEmail, &c.CreatedAt, &c.UpdatedAt)
+	if err == nil {
+		return &c, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	err = tx.QueryRow(ctx, `
+		INSERT INTO engagement.chats (college_id, student_email)
+		VALUES ($1::uuid, $2)
+		ON CONFLICT (college_id, student_email) DO UPDATE SET updated_at = now()
+		RETURNING id::text, college_id::text, student_email, created_at::text, updated_at::text`,
+		collegeID, studentEmail).Scan(&c.ID, &c.CollegeID, &c.StudentEmail, &c.CreatedAt, &c.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+// GetChat returns a chat by id (used to resolve the recipient for realtime
+// chat-list hints after a message send). RLS scopes the read to the caller.
+func (r *Repository) GetChat(ctx context.Context, tx pgx.Tx, chatID string) (*Chat, error) {
+	var c Chat
+	err := tx.QueryRow(ctx, `
+		SELECT id::text, college_id::text, student_email, created_at::text, updated_at::text
+		FROM engagement.chats
+		WHERE id = $1::uuid`, chatID).Scan(&c.ID, &c.CollegeID, &c.StudentEmail, &c.CreatedAt, &c.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+// InsertMessage appends a message to a chat (reference pushes {from, text,
+// date}). RLS enforces the sender may only write to chats they belong to.
+func (r *Repository) InsertMessage(ctx context.Context, tx pgx.Tx, chatID, sender, text string) (*Message, error) {
  	var m Message
  	err := tx.QueryRow(ctx, `
  		INSERT INTO engagement.chat_messages (chat_id, sender, text)

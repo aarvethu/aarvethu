@@ -10,8 +10,15 @@
  	DOB        string `json:"dob,omitempty"`
  	State      string `json:"state,omitempty"`
  	City       string `json:"city,omitempty"`
- 	Course     string `json:"preferredCourse,omitempty"`
- 	Consent    bool   `json:"consent"`
+	Course     string `json:"preferredCourse,omitempty"`
+	Consent    bool   `json:"consent"`
+
+	// Dev-mock identity verification (student role only): the OTP must match
+	// the configured OTP_DEV_CODE. Aadhaar is removed (user-directed deviation,
+	// 2026-09-15) — mobile is the student identity. AGENTS.md §3.2 /
+	// doc/client-architecture.md §6.1 deviation record.
+	// Aadhaar string `json:"aadhaar,omitempty"`
+	OTP     string `json:"otp,omitempty"`
  
  	// Partner registration fields (role=college). Mirrors the reference
  	// PartnerWithUs form (aarvethu-app-v8.html:1162-1224) and the
@@ -47,3 +54,17 @@ type LoginRequest struct {
  type AuthResponse struct {
  	User User `json:"user"`
  }
+
+// OTPRequest is the body for POST /auth/otp/request — initiates student OTP
+// login by mobile (dev-mock, no SMS). Non-production only.
+type OTPRequest struct {
+	Mobile string `json:"mobile"`
+}
+
+// OTPVerifyRequest is the body for POST /auth/otp/verify — exchanges the
+// submitted OTP for a session (dev-mock). Non-production only.
+type OTPVerifyRequest struct {
+	Mobile     string `json:"mobile"`
+	OTP        string `json:"otp"`
+	RememberMe bool   `json:"rememberMe"`
+}

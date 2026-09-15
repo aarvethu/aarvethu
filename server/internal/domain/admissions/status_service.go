@@ -20,16 +20,17 @@
  // review" (copper). College portal display only — no automated escalation.
  package admissions
  
- import (
- 	"time"
- 
- 	"context"
- 	"fmt"
- 
- 	"github.com/jackc/pgx/v5"
- 
- 	phttp "github.com/aarvethu/server/internal/platform/http"
- )
+import (
+	"time"
+
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/aarvethu/server/internal/platform/realtime"
+	phttp "github.com/aarvethu/server/internal/platform/http"
+)
  
  // SLAHours is the reference review SLA (const SLA_HOURS = 24, L412).
  const SLAHours = 24
@@ -69,15 +70,17 @@
  	"rejected":              "Application rejected",
  }
  
- // StatusService implements college-side status transitions.
- type StatusService struct {
- 	repo *Repository
- }
- 
- // NewStatusService creates the status service.
- func NewStatusService(repo *Repository) *StatusService {
- 	return &StatusService{repo: repo}
- }
+// StatusService implements college-side status transitions.
+type StatusService struct {
+	repo *Repository
+	pub  realtime.Publisher
+}
+
+// NewStatusService creates the status service. pub may be nil to disable
+// realtime push (tests, degraded mode).
+func NewStatusService(repo *Repository, pub realtime.Publisher) *StatusService {
+	return &StatusService{repo: repo, pub: pub}
+}
  
  // ChangeStatus moves an application to newStatus on behalf of a college user.
  // Reference changeStatus (L1232–1241): update, timeline entry with note,
@@ -118,15 +121,19 @@
  		return nil, err
  	}
  
- 	// Student notification (reference template, L1237).
- 	notifText := fmt.Sprintf("%s: your application is now \"%s\".", collegeName, StatusLabel(newStatus))
- 	if err := s.repo.InsertNotification(ctx, tx, app.StudentEmail, notifText); err != nil {
- 		return nil, err
- 	}
- 
- 	app.Status = newStatus
- 	return app, nil
- }
+	// Student notification (reference template, L1237).
+	notifText := fmt.Sprintf("%s: your application is now \"%s\".", collegeName, StatusLabel(newStatus))
+	if err := s.repo.InsertNotification(ctx, tx, app.StudentEmail, notifText); err != nil {
+		return nil, err
+	}
+	// Push a notif hint so the student's badge/list refresh in realtime.
+	if s.pub != nil {
+		s.pub.PublishAfterCommit(ctx, realtime.NotifTopic(app.StudentEmail), `{"reason":"changed"}`)
+	}
+
+	app.Status = newStatus
+	return app, nil
+}
  
  // SLAStatus computes the review SLA for an application (reference slaStatus,
  // L412–419). Returns nil when SLA does not apply (only while submitted).

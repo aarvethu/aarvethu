@@ -1,0 +1,150 @@
+// college-photo-card.tsx — shared photo college card (extracted from the home
+// page "Popular Colleges" rail, §6.1c). One rich card used by:
+//   • home page Popular Colleges rail
+//   • student dashboard "Recommended For You" grid (§6.1e)
+//   • search results grid
+// Renders a deterministic stock campus photo, a derived badge, real
+// ownership/NAAC pills, real courses_count + reviews_count stats, and a View
+// Details CTA. Optional heart-save overlay (used on the dashboard) toggles via
+// useToggleSave — the single mutation path.
+'use client';
+import { useRouter } from 'next/navigation';
+import Image from 'next/image';
+import { T, C } from '@/lib/tokens';
+import { Btn, Card } from '@/components/ui';
+import { I } from '@/components/ui/icons';
+import type { CollegeCard } from '@/hooks/use-colleges';
+import { collegeImage } from '@/lib/campus-photo';
+import { useStudentProfile, useToggleSave, useToggleCompare } from '@/features/student/hooks';
+import { useToast } from '@/lib/toast-context';
+
+const BADGE_VIOLET = '#7C3AED';
+
+// Deterministic badge derived from REAL card fields (doc §6.1c).
+function cardBadge(c: CollegeCard): { label: string; color: string; icon: React.ReactNode } {
+  if (c.sponsored) return { label: 'Popular', color: T.trust, icon: <I.GraduationCap size={13} /> };
+  if (c.has_open_drive) return { label: 'Trending', color: BADGE_VIOLET, icon: <I.Trend size={13} /> };
+  if (c.score === 0) return { label: 'Top Rated', color: T.action, icon: <I.Star size={13} /> };
+  return { label: 'Top Choice', color: T.action, icon: <I.Star size={13} /> };
+}
+
+export const CollegePhotoCard: React.FC<{
+  college: CollegeCard;
+  className?: string;
+  imgClassName?: string;
+  priority?: boolean;
+  sizes?: string;
+  showHeart?: boolean;
+  onView?: () => void;
+}> = ({ college, className = '', imgClassName = '', priority = false, sizes = '270px', showHeart = false, onView }) => {
+  const router = useRouter();
+  const toggleSave = useToggleSave();
+  const toggleCompare = useToggleCompare();
+  const { notify } = useToast();
+  const { data: profileData } = useStudentProfile();
+  const saved = (profileData?.saved_colleges || []).includes(college.id);
+  const inCompare = (profileData?.compare_list || []).includes(college.id);
+  const badge = cardBadge(college);
+  const goView = onView ?? (() => router.push(`/colleges/${college.id}`));
+
+  const onSave = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    toggleSave.mutate(college.id, {
+      onSuccess: () => notify(saved ? 'Removed from saved colleges.' : 'College saved.'),
+    });
+  };
+
+  const onCompare = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    toggleCompare.mutate(college.id, {
+      onSuccess: (res) => {
+        if (res && 'full' in res && res.full) notify('Up to 5 colleges can be compared.');
+        else if (res && 'removed' in res) notify('Removed from comparison.');
+        else notify('Added to comparison.');
+      },
+    });
+  };
+
+  return (
+    <Card hover className={`p-0 overflow-hidden cursor-pointer ${className}`} onClick={goView}>
+      <div className="relative" style={{ aspectRatio: '4 / 3' }}>
+        <Image
+          src={collegeImage(college.id, college.image_url)}
+          alt={college.name}
+          fill
+          sizes={sizes}
+          className={`object-cover ${imgClassName}`}
+          priority={priority}
+        />
+        <span
+          className="absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold shadow-sm"
+          style={{ background: 'rgba(255,255,255,0.95)', color: T.ink }}
+        >
+          <span style={{ color: badge.color }}>{badge.icon}</span>
+          {badge.label}
+        </span>
+        {showHeart && (
+          <button
+            onClick={onSave}
+            className="absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full flex items-center justify-center"
+            style={{ background: saved ? T.action : 'rgba(255,255,255,0.9)' }}
+            aria-label={saved ? 'Remove from saved colleges' : 'Save college'}
+          >
+            <I.Heart size={15} color={saved ? '#fff' : T.action} fill={saved ? '#fff' : 'none'} />
+          </button>
+        )}
+      </div>
+      <div className="p-4 flex flex-col gap-2">
+        <p className="font-bold text-[15px] leading-tight line-clamp-2">{college.name}</p>
+        <p className="text-xs flex items-center gap-1" style={{ color: T.body }}>
+          <I.MapPin size={13} color={T.trust} /> {college.city}, {college.state}
+        </p>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'rgba(0,82,204,0.08)', color: T.trust }}>
+            {college.ownership}
+          </span>
+          {college.naac && (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: `${T.growth}1f`, color: T.growth }}>
+              NAAC {college.naac}
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-3 mt-1">
+          <div className="flex items-center gap-2">
+            <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: C.bubble }}>
+              <I.BookOpen size={14} color={T.trust} />
+            </span>
+            <div>
+              <p className="font-bold text-sm leading-none" style={{ color: T.ink }}>{college.courses_count ?? 0}+</p>
+              <p className="text-[10px] mt-0.5" style={{ color: T.muted }}>Courses</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: C.bubble }}>
+              <I.Users size={14} color={T.action} />
+            </span>
+            <div>
+              <p className="font-bold text-sm leading-none" style={{ color: T.ink }}>{college.reviews_count}+</p>
+              <p className="text-[10px] mt-0.5" style={{ color: T.muted }}>Reviews</p>
+            </div>
+          </div>
+        </div>
+        <div className="flex gap-2 mt-2">
+          <Btn variant="outline" tone="action" className="flex-1" onClick={goView}>
+            View Details →
+          </Btn>
+          <button
+            onClick={onCompare}
+            className="text-xs font-medium rounded-xl px-2.5 min-h-[44px]"
+            style={{
+              background: inCompare ? `${T.growth}22` : `${T.border}66`,
+              color: inCompare ? T.growth : T.ink,
+            }}
+          >
+            {inCompare ? '✓ Compared' : '+ Compare'}
+          </button>
+        </div>
+      </div>
+    </Card>
+  );
+};

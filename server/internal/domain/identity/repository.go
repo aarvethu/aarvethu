@@ -20,13 +20,56 @@
  
  func NewRepository() *Repository { return &Repository{} }
  
- // SetAuthEmail scopes the app.auth_email RLS session variable to the current
- // transaction so the users_auth_lookup policy can match during the
- // unauthenticated login credential check (set_config is_local=true).
- func (r *Repository) SetAuthEmail(ctx context.Context, tx pgx.Tx, email string) error {
- 	_, err := tx.Exec(ctx, "SELECT set_config('app.auth_email', $1, true)", email)
- 	return err
- }
+// SetAuthEmail scopes the app.auth_email RLS session variable to the current
+// transaction so the users_auth_lookup policy can match during the
+// unauthenticated login credential check (set_config is_local=true).
+func (r *Repository) SetAuthEmail(ctx context.Context, tx pgx.Tx, email string) error {
+	_, err := tx.Exec(ctx, "SELECT set_config('app.auth_email', $1, true)", email)
+	return err
+}
+
+// SetAuthMobile scopes the app.auth_mobile RLS session variable to the current
+// transaction so the users_auth_lookup policy can match during the
+// unauthenticated student OTP-login check (set_config is_local=true).
+func (r *Repository) SetAuthMobile(ctx context.Context, tx pgx.Tx, mobile string) error {
+	_, err := tx.Exec(ctx, "SELECT set_config('app.auth_mobile', $1, true)", mobile)
+	return err
+}
+
+// GetUserByMobile looks up a student user by mobile (OTP login identity).
+func (r *Repository) GetUserByMobile(ctx context.Context, tx pgx.Tx, mobile string) (*User, error) {
+	row := tx.QueryRow(ctx,
+		`SELECT id, email, password_hash, role, name, mobile,
+		        student_id, college_id, suspended, suspend_reason, created_at
+		 FROM platform.users
+		 WHERE mobile = $1 AND role = 'student' AND deleted_at IS NULL`, mobile)
+
+	var u User
+	var passwordHash string
+	var suspendReason *string
+	var studentID, collegeID, mobilePtr *string
+	var createdAt time.Time
+
+	if err := row.Scan(&u.ID, &u.Email, &passwordHash, &u.Role, &u.Name,
+		&mobilePtr, &studentID, &collegeID, &u.Suspended, &suspendReason, &createdAt); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	u.CreatedAt = createdAt.Format(time.RFC3339)
+	u.PasswordHash = passwordHash
+	if mobilePtr != nil {
+		u.Mobile = *mobilePtr
+	}
+	if studentID != nil {
+		u.StudentID = *studentID
+	}
+	if collegeID != nil {
+		u.CollegeID = *collegeID
+	}
+	return &u, nil
+}
  
  // GetUserByEmail looks up a user by case-insensitive email.
  func (r *Repository) GetUserByEmail(ctx context.Context, tx pgx.Tx, email string) (*User, error) {

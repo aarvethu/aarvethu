@@ -7,7 +7,9 @@ package db
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
+	"net"
 	"time"
 
 	"github.com/aarvethu/server/internal/platform/config"
@@ -46,12 +48,22 @@ func NewPostgres(ctx context.Context, cfg config.DBConfig) (*pgxpool.Pool, error
 
 // NewValkey creates a Valkey client from cfg and verifies connectivity with a
 // PING round trip. The returned client must be closed by the caller.
+//
+// TLS is opt-in via cfg.TLS: managed Valkey providers (Aiven) require a TLS
+// handshake (rediss://) while local Docker Valkey is plaintext. When TLS is
+// enabled the ServerName is set to the host so the provider's certificate
+// verifies against the full chain.
 func NewValkey(ctx context.Context, cfg config.ValkeyConfig) (valkey.Client, error) {
-	client, err := valkey.NewClient(valkey.ClientOption{
+	opt := valkey.ClientOption{
 		InitAddress: []string{cfg.Addr},
 		Password:    cfg.Password,
 		SelectDB:    cfg.DB,
-	})
+	}
+	if cfg.TLS {
+		opt.TLSConfig = &tls.Config{ServerName: hostOf(cfg.Addr)}
+	}
+
+	client, err := valkey.NewClient(opt)
 	if err != nil {
 		return nil, fmt.Errorf("create valkey client: %w", err)
 	}
@@ -63,4 +75,13 @@ func NewValkey(ctx context.Context, cfg config.ValkeyConfig) (valkey.Client, err
 		return nil, fmt.Errorf("ping valkey: %w", err)
 	}
 	return client, nil
+}
+
+// hostOf strips the :port suffix from an addr so it can be used as the TLS
+// ServerName (e.g. "valkey-abc.aivencloud.com:25061" → "valkey-abc.aivencloud.com").
+func hostOf(addr string) string {
+	if host, _, err := net.SplitHostPort(addr); err == nil {
+		return host
+	}
+	return addr
 }

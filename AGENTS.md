@@ -1,4 +1,4 @@
- **Dev-only mock fallback (documented exception):** Until real DigiLocker and Razorpay sandbox API credentials are obtained, `internal/integration/digilocker` and `internal/integration/payment` fall back to **mock mode** when their credentials are empty in `server/.env`. This mock mode simulates the reference prototype's sandbox behavior (DigiLocker auto-fill of 10th/12th marks, 900ms payment delay with fake txn ID). The mock is bypassed automatically when credentials are provided. This is the ONLY allowed mock surface — it is time-boxed to credential acquisition and does not apply to DB, Valkey, or R2.
+ **Dev-only mock fallback (documented exception, user-directed deviation 2026-09-15):** The **DigiLocker** document-verification integration is **disabled end-to-end** — server routes (`/api/digilocker/*`) are not mounted, config/env vars and the client UI/hooks are commented out; the code stays in place and is trivially reversible when real credentials arrive. The **Razorpay** payment gateway is **disabled** — the admissions payment *step* stays fully functional through the **internal mock gateway** (900ms delay, fake `MOCK_TXN` id, no money); only the real-Razorpay plumbing is removed. Student identity uses **Mobile + OTP** dev-mock entry (register and login): `OTP_DEV_CODE` (default `123456`) is the accepted OTP in non-production, with the mobile as the login identity; the check is inert in production. This is the ONLY allowed mock surface — it is time-boxed to credential acquisition and does not apply to DB, Valkey, or R2. See `doc/client-architecture.md` §6.1.
  
  ### 3.3 Fidelity
  - The Next.js client must render pixel-identical to the reference HTML.
@@ -11,6 +11,10 @@
  - The 10 trust rules in `ARCHITECTURE.md` §12 must be enforced server-side, not just in the UI.
  - RLS policies in `db-schema.md` §11 are the enforcement mechanism.
  - The audit log is append-only — no UPDATE or DELETE ever.
+ - On Neon (no superuser, owner role has no `BYPASSRLS`), the migrate tool toggles RLS
+   `FORCE` off around each seed file so the table-owning Neon role can seed, then re-applies
+   it (`cmd/migrate/rls_unforce.go`). This touches only the FORCE flag — never a policy or
+   the append-only audit log.
  
  ### 3.5 Single mutation path
  - The reference uses one `update()` function for all mutations (§1.2).
@@ -33,10 +37,10 @@
  ---
 
  ### 5. Client folder structure (role-aligned, user-directed)
- - `client/src/features/<role>/` holds each role's console + hooks. College code
+ - `client/web/src/features/<role>/` holds each role's console + hooks. College code
    is `features/college` (NOT hidden in `catalog`); `catalog` keeps only public
    student-facing hooks.
- - `client/src/features/shared/` holds panels shared across roles
+ - `client/web/src/features/shared/` holds panels shared across roles
    (`shared-panels.tsx` — Tickets/Reviews/Documents, consumed by admin + support).
  - A role module imports only its own folder + `lib/` + `components/ui/` +
    exported hooks of other features — never cross-feature internals (§6.4).

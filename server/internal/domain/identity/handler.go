@@ -95,9 +95,58 @@
 	h.svc.SetAuthCookies(w, access, refresh, h.svc.loginRefreshTTL(req), h.isProduction)
  
  	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
- }
- 
- // Refresh handles POST /auth/refresh.
+}
+
+// RequestOTP handles POST /auth/otp/request — student OTP-login initiation
+// (dev-mock, non-production only; no SMS sent).
+func (h *Handler) RequestOTP(w http.ResponseWriter, r *http.Request) {
+	var req OTPRequest
+	if err := phttp.Decode(r, &req); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	if err := h.svc.RequestOTP(r.Context(), req.Mobile); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+
+	phttp.JSON(w, http.StatusOK, map[string]string{"status": "sent"})
+}
+
+// VerifyOTP handles POST /auth/otp/verify — exchanges a submitted mobile+OTP
+// for a student session (dev-mock, non-production only).
+func (h *Handler) VerifyOTP(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+
+	var req OTPVerifyRequest
+	if err := phttp.Decode(r, &req); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	ip := clientIP(r)
+	ua := r.UserAgent()
+
+	user, access, refresh, err := h.svc.VerifyOTP(r.Context(), tx, req, ip, ua)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+
+	// Issue CSRF token + auth cookies (refresh MaxAge matches the remember-me
+	// TTL) — mirrors Login.
+	pmw.IssueCSRFToken(w, h.isProduction)
+	h.svc.SetAuthCookies(w, access, refresh, h.svc.otpLoginRefreshTTL(req), h.isProduction)
+
+	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
+}
+
+// Refresh handles POST /auth/refresh.
  func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
  	tx := pmw.GetTx(r.Context())
  	if tx == nil {
@@ -169,11 +218,13 @@
  
  // Routes registers the identity routes on the chi router.
  func (h *Handler) Routes(r chi.Router) {
- 	r.Route("/auth", func(r chi.Router) {
- 		r.Post("/register", h.Register)
- 		r.Post("/login", h.Login)
- 		r.Post("/refresh", h.Refresh)
- 		r.Post("/logout", h.Logout)
- 		r.Get("/me", h.Me)
- 	})
+	r.Route("/auth", func(r chi.Router) {
+		r.Post("/register", h.Register)
+		r.Post("/login", h.Login)
+		r.Post("/otp/request", h.RequestOTP)
+		r.Post("/otp/verify", h.VerifyOTP)
+		r.Post("/refresh", h.Refresh)
+		r.Post("/logout", h.Logout)
+		r.Get("/me", h.Me)
+	})
  }

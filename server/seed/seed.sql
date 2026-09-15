@@ -95,7 +95,7 @@
      ('digilocker_mode', '"sandbox"', 'DigiLocker integration mode');
  
  -- ═══ Colleges ═══
- INSERT INTO catalog.colleges (id, name, short_name, college_code, institution_type, ownership, state, city, district, locality, pin, address, website, official_email, official_phone, alt_phone, established_year, partner_status, rating, reviews_count, score, sponsored, startup_flags, career_flags, industry_flags, panorama_scenes, scholarships, correction_note, suspend_reason)
+ INSERT INTO catalog.colleges (id, name, short_name, college_code, institution_type, ownership, state, city, district, locality, pin, address, website, official_email, official_phone, alt_phone, established_year, partner_status, rating, reviews_count, score, sponsored, startup_flags, career_flags, industry_flags, panorama_scenes, scholarships, correction_note, description, students_count, linkedin_url, twitter_url, instagram_url, youtube_url, facebook_url, image_url, suspend_reason)
  VALUES
      -- 1: Meridian
      ('11111111-0000-0000-0000-000000000001', 'Meridian Institute of Technology', 'MIT-C', 'ARV-CLG-00000001', 'Engineering College', 'Private', 'Tamil Nadu', 'Coimbatore', 'Coimbatore', 'Kalapatti', '641048', 'NH-544, Kalapatti Road, Coimbatore', 'www.meridianit.demo', 'info@meridianit.demo', '04224567890', '', 1998, 'verified', 4.3, 214, 84, true,
@@ -104,6 +104,10 @@
       '{"partnerships":true,"corporateVisits":true,"guestLectures":true,"projects":true,"internshipTieups":true,"mous":true,"recruiterNetwork":true}',
       ARRAY['Main Block','Library','Sports Complex'],
       'Merit scholarship (up to 25% tuition) for top 5% entrance rank; sports quota fee concession available.',
+      NULL,
+      'Meridian Institute of Technology is a premier private engineering institution in Coimbatore, Tamil Nadu, established in 1998. We offer UGC-recognized, AICTE-approved undergraduate and postgraduate programs in engineering, technology and management, with state-of-the-art labs, a dedicated placement cell and a thriving innovation ecosystem.',
+      2500,
+      'https://www.linkedin.com/school/meridianit', 'https://twitter.com/meridianit', 'https://www.instagram.com/meridianit', 'https://www.youtube.com/@meridianit', 'https://www.facebook.com/meridianit',
       NULL, NULL),
      -- 2: GCE Salem
      ('22222222-0000-0000-0000-000000000002', 'Government College of Engineering', 'GCE Salem', 'ARV-CLG-00000002', 'Engineering College', 'Government', 'Tamil Nadu', 'Salem', 'Salem', 'Ammapettai', '636011', 'Salem-Bengaluru Highway, Ammapettai, Salem', 'www.gcesalem.demo', 'principal@gcesalem.demo', '04272345678', '', 1966, 'verified', 4.6, 502, 91, false,
@@ -112,16 +116,16 @@
       '{"partnerships":true,"corporateVisits":true,"guestLectures":true,"projects":false,"internshipTieups":true,"mous":true,"recruiterNetwork":true}',
       ARRAY['Main Block'],
       'Government fee waiver and post-matric scholarship schemes applicable per eligibility category.',
-      NULL, NULL),
-     -- 3: SASC
-     ('33333333-0000-0000-0000-000000000003', 'Sundaram Arts & Science College', 'SASC', 'ARV-CLG-00000003', 'Arts & Science College', 'Private', 'Tamil Nadu', 'Madurai', 'Madurai', '', '', '', '', '', '', '', 1985, 'verified', 4.0, 88, 76, false,
-      '{"available":"not_provided"}', '{}', '{}', NULL, '', NULL, NULL),
-     -- 4: CUS
-     ('44444444-0000-0000-0000-000000000004', 'Coastal University of Sciences', 'CUS', 'ARV-CLG-00000004', 'University', 'Private', 'Andhra Pradesh', 'Visakhapatnam', 'Visakhapatnam', '', '', '', '', '', '', '', 2004, 'verified', 4.1, 156, 79, false,
-      '{"available":"not_available"}', '{"counselling":true}', '{"partnerships":true}', NULL, '', NULL, NULL),
-     -- 5: NHCA
-     ('55555555-0000-0000-0000-000000000005', 'New Horizon College of Arts', 'NHCA', 'ARV-CLG-00000005', 'Design College', 'Private', 'Karnataka', 'Bengaluru', 'Bengaluru Urban', 'HSR Layout', '560102', 'HSR Layout, Bengaluru', 'www.newhorizonarts.demo', 'info@newhorizonarts.demo', '08023456789', '', 2019, 'submitted', 0, 0, 0, false,
-      '{"available":"not_provided"}', '{}', '{}', NULL, '', NULL, NULL);
+      NULL, NULL, NULL, '', '', '', '', '', NULL, NULL),
+      -- 3: SASC
+      ('33333333-0000-0000-0000-000000000003', 'Sundaram Arts & Science College', 'SASC', 'ARV-CLG-00000003', 'Arts & Science College', 'Private', 'Tamil Nadu', 'Madurai', 'Madurai', '', '', '', '', '', '', '', 1985, 'verified', 4.0, 88, 76, false,
+       '{"available":"not_provided"}', '{}', '{}', NULL, '', NULL, NULL, NULL, '', '', '', '', '', NULL, NULL),
+      -- 4: CUS
+      ('44444444-0000-0000-0000-000000000004', 'Coastal University of Sciences', 'CUS', 'ARV-CLG-00000004', 'University', 'Private', 'Andhra Pradesh', 'Visakhapatnam', 'Visakhapatnam', '', '', '', '', '', '', '', 2004, 'verified', 4.1, 156, 79, false,
+       '{"available":"not_available"}', '{"counselling":true}', '{"partnerships":true}', NULL, '', NULL, NULL, NULL, '', '', '', '', '', NULL, NULL),
+      -- 5: NHCA
+      ('55555555-0000-0000-0000-000000000005', 'New Horizon College of Arts', 'NHCA', 'ARV-CLG-00000005', 'Design College', 'Private', 'Karnataka', 'Bengaluru', 'Bengaluru Urban', 'HSR Layout', '560102', 'HSR Layout, Bengaluru', 'www.newhorizonarts.demo', 'info@newhorizonarts.demo', '08023456789', '', 2019, 'submitted', 0, 0, 0, false,
+       '{"available":"not_provided"}', '{}', '{}', NULL, '', NULL, NULL, NULL, '', '', '', '', '', NULL, NULL);
  
  -- ═══ College Legal ═══
  INSERT INTO catalog.college_legal (college_id, aishe, ugc, aicte, naac, nba, nirf, affiliation_number, validity) VALUES

@@ -25,6 +25,7 @@
 var (
 	emailRegex   = regexp.MustCompile(`^[^@]+@[^@]+\.[^@]+$`)
 	mobileRegex  = regexp.MustCompile(`^[6-9]\d{9}$`)
+	// aadhaarRegex removed (Aadhaar identity check disabled — AGENTS.md §3.2).
 )
 
 // shortSessionTTL is the refresh/session lifetime when "Remember me" is NOT
@@ -36,10 +37,14 @@ const shortSessionTTL = 24 * time.Hour
  type Service struct {
  	repo *Repository
  	cfg  config.JWTConfig
+ 	// otpDevCode + isProduction gate the dev-mock mobile+OTP register AND
+ 	// student OTP-login checks (AGENTS.md §3.2). In production they're inert.
+ 	otpDevCode   string
+ 	isProduction bool
  }
  
- func NewService(repo *Repository, cfg config.JWTConfig) *Service {
- 	return &Service{repo: repo, cfg: cfg}
+ func NewService(repo *Repository, cfg config.JWTConfig, otpDevCode string, isProduction bool) *Service {
+ 	return &Service{repo: repo, cfg: cfg, otpDevCode: otpDevCode, isProduction: isProduction}
  }
  
  // Register creates a new user, hashes the password, generates JWT tokens, creates a session.
@@ -77,24 +82,35 @@ const shortSessionTTL = 24 * time.Hour
  		if !hasLetterAndNumber(req.Password) || len(req.Password) < 8 {
  			return nil, "", "", phttp.NewBadRequest("Portal password must be 8+ characters with a letter and a number.")
  		}
- 	} else {
- 		// Student registration checks.
- 		if req.Password == "" || len(req.Password) < 8 {
- 			return nil, "", "", phttp.NewBadRequest("password must be at least 8 characters")
- 		}
- 		if !hasLetterAndNumber(req.Password) {
- 			return nil, "", "", phttp.NewBadRequest("password must contain a letter and a number")
- 		}
- 		if req.Mobile != "" && !mobileRegex.MatchString(req.Mobile) {
- 			return nil, "", "", phttp.NewBadRequest("mobile must be a valid 10-digit Indian number")
- 		}
- 		if req.Name == "" {
- 			return nil, "", "", phttp.NewBadRequest("name is required")
- 		}
- 	}
- 	if !req.Consent {
- 		return nil, "", "", phttp.NewBadRequest("consent is required")
- 	}
+	} else {
+		// Student registration checks.
+		if req.Password == "" || len(req.Password) < 8 {
+			return nil, "", "", phttp.NewBadRequest("password must be at least 8 characters")
+		}
+		if !hasLetterAndNumber(req.Password) {
+			return nil, "", "", phttp.NewBadRequest("password must contain a letter and a number")
+		}
+		// Mobile is the student's login identity (user-directed deviation,
+		// 2026-09-15) — required + valid Indian mobile.
+		if req.Mobile == "" || !mobileRegex.MatchString(req.Mobile) {
+			return nil, "", "", phttp.NewBadRequest("a valid 10-digit mobile number is required")
+		}
+		if req.Name == "" {
+			return nil, "", "", phttp.NewBadRequest("name is required")
+		}
+	}
+
+	// Dev-mock mobile+OTP identity check (student only, non-production).
+	// The mobile must be valid and the OTP must match the configured
+	// OTP_DEV_CODE. In production this is inert. Aadhaar is removed.
+	if req.Role == "student" && !s.isProduction {
+		if req.OTP == "" || req.OTP != s.otpDevCode {
+			return nil, "", "", phttp.NewBadRequest("invalid OTP")
+		}
+	}
+	if !req.Consent {
+		return nil, "", "", phttp.NewBadRequest("consent is required")
+	}
  
  	// Check if email already exists (reference: "That login email is already
  	// registered." for college partners, L1187).
@@ -260,6 +276,77 @@ const shortSessionTTL = 24 * time.Hour
 // short 24h browser session. Both the session row and the refresh cookie use
 // this same TTL so they stay in sync.
 func (s *Service) loginRefreshTTL(req LoginRequest) time.Duration {
+	if req.RememberMe {
+		return s.cfg.RefreshTTL
+	}
+	return shortSessionTTL
+}
+
+// RequestOTP validates a student OTP-login request by mobile. This is a dev
+// mock (AGENTS.md §3.2, non-production only): no SMS is sent — the client shows
+// the fixed demo OTP. In production, OTP login is disabled.
+func (s *Service) RequestOTP(ctx context.Context, mobile string) error {
+	if s.isProduction {
+		return phttp.NewBadRequest("OTP login is disabled in production")
+	}
+	if mobile == "" || !mobileRegex.MatchString(mobile) {
+		return phttp.NewBadRequest("a valid 10-digit mobile number is required")
+	}
+	// Dev mock: no SMS dispatched. The fixed OTP_DEV_CODE is returned in the
+	// UI hint. Brute-force is bounded by the global rate limiter.
+	return nil
+}
+
+// VerifyOTP exchanges a submitted mobile+OTP for a student session (dev mock,
+// non-production only). Mirrors Login: OTP must equal otpDevCode; looks the
+// student up by mobile; rejects suspended accounts; creates a session + JWTs
+// honoring rememberMe TTL.
+func (s *Service) VerifyOTP(ctx context.Context, tx pgx.Tx, req OTPVerifyRequest, ip, ua string) (*User, string, string, error) {
+	if s.isProduction {
+		return nil, "", "", phttp.NewBadRequest("OTP login is disabled in production")
+	}
+	if req.Mobile == "" || !mobileRegex.MatchString(req.Mobile) {
+		return nil, "", "", phttp.NewBadRequest("a valid 10-digit mobile number is required")
+	}
+	if req.OTP == "" || req.OTP != s.otpDevCode {
+		return nil, "", "", phttp.NewUnauthorized("invalid OTP")
+	}
+
+	// Scope the mobile lookup for the users_auth_lookup RLS policy (defense-in-
+	// depth parity with email login).
+	if err := s.repo.SetAuthMobile(ctx, tx, req.Mobile); err != nil {
+		return nil, "", "", fmt.Errorf("set auth mobile: %w", err)
+	}
+
+	user, err := s.repo.GetUserByMobile(ctx, tx, req.Mobile)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil, "", "", phttp.NewUnauthorized("no student account found for this mobile")
+		}
+		return nil, "", "", fmt.Errorf("get user by mobile: %w", err)
+	}
+
+	if user.Suspended {
+		return nil, "", "", phttp.NewForbidden("account suspended")
+	}
+
+	// Issue tokens + session (same path as Login).
+	accessToken, refreshToken, err := s.issueTokens(user)
+	if err != nil {
+		return nil, "", "", err
+	}
+	tokenHash := HashToken(refreshToken)
+	expiresAt := time.Now().Add(s.otpLoginRefreshTTL(req))
+	if err := s.repo.CreateSession(ctx, tx, user.ID, tokenHash, ip, ua, expiresAt); err != nil {
+		return nil, "", "", fmt.Errorf("create session: %w", err)
+	}
+	_ = s.repo.InsertAuditLog(ctx, tx, user.Email, user.Role, "Login", "session")
+
+	return user, accessToken, refreshToken, nil
+}
+
+// otpLoginRefreshTTL mirrors loginRefreshTTL for the OTP flow.
+func (s *Service) otpLoginRefreshTTL(req OTPVerifyRequest) time.Duration {
 	if req.RememberMe {
 		return s.cfg.RefreshTTL
 	}

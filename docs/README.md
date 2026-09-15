@@ -16,7 +16,7 @@
  | [`backend/ARCHITECTURE.md`](./backend/ARCHITECTURE.md) | Go server — domain modules, middleware chain, RLS transaction model, config, integrations | You are working on the server, adding a domain, writing a handler/service/repository, or need to understand the request lifecycle or RLS enforcement |
  | [`TREE.md`](./TREE.md) | Complete file map of the entire monorepo — every source file, config, migration, and script with its purpose | You need to find where something lives, or want a bird's-eye view of the repository layout |
  | [`CONTRACTS.md`](./CONTRACTS.md) | Cross-app contracts — the API surface between client and server, shared DTOs, cookie names, env vars, and the dev proxy | You are adding or changing an API endpoint, a TanStack Query hook, or a request/response shape that crosses the client-server boundary |
- | [`DEPLOYMENT.md`](./DEPLOYMENT.md) | Deployment topology — Docker services, ports, env files, startup sequence, and the dev script | You are setting up local dev, deploying, or need to know which services run where and on which ports |
+ | [`DEPLOYMENT.md`](./DEPLOYMENT.md) | Deployment topology — local (docker-compose) vs cloud (Vercel/Render/Neon/R2), ports, env-var matrix, startup sequences, Neon migration/seed | You are setting up local dev, deploying to the cloud, or need to know which services run where and on which ports |
  
  ---
  
@@ -28,11 +28,11 @@
  
  | Fact | Evidence | Date |
  |---|---|---|
- | Frontend framework: Next.js 14.2.35 (App Router), React 18.3.1, TypeScript 5.6.2 | `client/package.json` lines 14–17, `client/next.config.js` uses `rewrites()` (App Router) | 2026-08-26 |
- | Build tool: `next build` (SWC, no Babel config present) | `client/package.json` line 7 | 2026-08-26 |
- | Package manager: npm (lockfile is `package-lock.json`, no `yarn.lock` or `pnpm-lock.yaml`) | `client/package.json` + `client/package-lock.json` exists | 2026-08-26 |
- | Styling: Tailwind CSS v3.4.13 with v2-matching config (custom `aarvethu` palette, system-ui font) | `client/tailwind.config.ts`, `client/postcss.config.js` | 2026-08-26 |
- | Client state: TanStack Query v5.59.0 (QueryClientProvider in root layout) | `client/package.json` line 13, `client/src/lib/query-provider.tsx` | 2026-08-26 |
+ | Frontend framework: Next.js 14.2.35 (App Router), React 18.3.1, TypeScript 5.6.2 | `client/web/package.json` lines 14–17, `client/web/next.config.js` uses `rewrites()` (App Router) | 2026-08-26 |
+ | Build tool: `next build` (SWC, no Babel config present) | `client/web/package.json` line 7 | 2026-08-26 |
+ | Package manager: npm (lockfile is `package-lock.json`, no `yarn.lock` or `pnpm-lock.yaml`) | `client/web/package.json` + `client/web/package-lock.json` exists | 2026-08-26 |
+ | Styling: Tailwind CSS v3.4.13 with v2-matching config (custom `aarvethu` palette, system-ui font) | `client/web/tailwind.config.ts`, `client/web/postcss.config.js` | 2026-08-26 |
+ | Client state: TanStack Query v5.59.0 (QueryClientProvider in root layout) | `client/web/package.json` line 13, `client/web/src/lib/query-provider.tsx` | 2026-08-26 |
  | Backend language: Go 1.22, standard `net/http` ServeMux (not chi router despite AGENTS.md claim) | `server/go.mod` line 3, `server/internal/router/router.go` line 19 (`http.NewServeMux`) | 2026-08-26 |
  | Database: PostgreSQL 16 (Docker `postgres:16-alpine`) | `docker-compose.yml` line 7 | 2026-08-26 |
  | Cache: Valkey 8 (Docker `valkey/valkey:8-alpine`), accessed via `valkey-go` v1.0.48 | `docker-compose.yml` line 28, `server/go.mod` line 9 | 2026-08-26 |
@@ -40,8 +40,12 @@
  | Object storage: Cloudflare R2 (integration package exists, only key-builder implemented) | `server/internal/integration/r2/service.go` — `KeyForDocument` only | 2026-08-26 |
  | JWT: `golang-jwt/jwt/v5` v5.2.1, HS256, access 15 min + refresh 720 h | `server/go.mod` line 6, `server/internal/domain/identity/service.go` | 2026-08-26 |
  | Password hashing: argon2id via `golang.org/x/crypto` (3 iterations, 64 MB, 4 lanes, 32-byte key) | `server/internal/domain/identity/service.go` lines 298–305 | 2026-08-26 |
- | Monorepo structure: root contains `client/`, `server/`, `doc/`, `reference/`, `docker/` | `list_files` on root | 2026-08-26 |
- | No git repository initialized | `git log` returns "not a git repository" | 2026-08-26 |
+  | Monorepo structure: root contains `client/web/`, `server/`, `doc/`, `reference/`, `docker/` | `list_files` on root | 2026-08-26 |
+  | No git repository initialized | `git log` returns "not a git repository" | 2026-08-26 |
+  | Cloud host: Neon managed Postgres (no superuser, owner role has no `BYPASSRLS`); migrate tool toggles RLS `FORCE` off around each seed file so the table-owning role can seed | `docs/DEPLOYMENT.md §5`, `server/cmd/migrate/rls_unforce.go` | 2026-09-15 |
+  | Cloud host: Render (Go API via `server/Dockerfile`, region Singapore, health `/healthz`) + Vercel (client, root `client/web`, same-origin rewrite proxy) + Aiven managed Valkey (TLS, hard startup dep) | `server/Dockerfile`, `render.yaml`, `docs/DEPLOYMENT.md` | 2026-09-15 |
+  | Cloud object storage: real Cloudflare R2 (`R2_ENDPOINT` empty → default endpoint); `next.config.js` whitelists `**.r2.cloudflarestorage.com` for presigned URLs | `server/internal/integration/r2/service.go`, `client/web/next.config.js` | 2026-09-15 |
+  | Dev-mock identity: student mobile+OTP (register AND login via `/auth/otp/*`, `OTP_DEV_CODE` `123456`); DigiLocker disabled; Razorpay disabled (mock-only payments) — non-production only, inert in prod | `server/internal/domain/identity/{service,handler,repository}.go`, `server/internal/platform/config/config.go`, `server/migrations/033_student_mobile_otp_login.sql`, `client/web/src/{app/login,components/auth-modals}.tsx` | 2026-09-15 |
  
  ### Known discrepancies / smells
  
@@ -72,7 +76,7 @@
     `server/migrate` and `server/server` are binary files in the `server/` directory. These appear to be build artifacts that should be gitignored (though there is no git repo yet).
  
  9. **No tests exist anywhere in the codebase.**
-    There are no `_test.go` files in `server/` and no `*.test.ts`/`*.spec.ts` files in `client/`. The `rls_test` command is a manual CLI tool, not a Go test file.
+    There are no `_test.go` files in `server/` and no `*.test.ts`/`*.spec.ts` files in `client/web/`. The `rls_test` command is a manual CLI tool, not a Go test file.
  
  ---
  

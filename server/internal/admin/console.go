@@ -27,6 +27,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/aarvethu/server/internal/platform/realtime"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 )
 
@@ -72,12 +73,14 @@ type CollegeDetailView struct {
 type ConsoleService struct {
 	repo   *Repository
 	portal PortalProvider
+	pub    realtime.Publisher
 }
 
 // NewConsoleService wires the console service to its repository and the
-// portal provider (composition root — server-architecture.md §3.5).
-func NewConsoleService(repo *Repository, portal PortalProvider) *ConsoleService {
-	return &ConsoleService{repo: repo, portal: portal}
+// portal provider (composition root — server-architecture.md §3.5). pub may be
+// nil to disable realtime push (tests, degraded mode).
+func NewConsoleService(repo *Repository, portal PortalProvider, pub realtime.Publisher) *ConsoleService {
+	return &ConsoleService{repo: repo, portal: portal, pub: pub}
 }
 
 // ListApplications returns every application as student → college → course rows.
@@ -118,6 +121,10 @@ func (s *ConsoleService) RaiseQuestion(ctx context.Context, tx pgx.Tx, adminEmai
 	notifText := fmt.Sprintf("AARVETHU Admin has a question for you: %s", req.Message)
 	if err := s.repo.InsertNotification(ctx, tx, req.ToUserEmail, notifText); err != nil {
 		return err
+	}
+	// Push a notif hint so the student's badge/list refresh in realtime.
+	if s.pub != nil {
+		s.pub.PublishAfterCommit(ctx, realtime.NotifTopic(req.ToUserEmail), `{"reason":"changed"}`)
 	}
 	return s.repo.InsertAuditLog(ctx, tx, adminEmail, "admin", "Raise question", "user:"+req.ToUserEmail)
 }

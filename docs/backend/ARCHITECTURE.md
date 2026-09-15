@@ -19,14 +19,14 @@
      end
  
      subgraph External
-         DL["DigiLocker<br/>(mock mode)"]
-         RZ["Razorpay<br/>(mock mode)"]
+         DL["DigiLocker<br/>(disabled, kept for re-enable)"]
+         RZ["Razorpay<br/>(disabled — mock-only payments)"]
      end
  
      Browser -->|"/api/*"| MW
      MW --> Router
      Router --> Catalog
-     Router -.->|"TODO: not mounted"| Identity
+     Router -->|"/api/auth, /api/applications, /api/student, ..."| Identity
      Catalog --> PG
 
 (Showing lines 25-54 of 770. Use offset=55 to continue.)

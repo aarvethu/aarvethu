@@ -340,7 +340,7 @@
  ### ISS-9: No tests exist
  
  **Problem:** No `_test.go` files in `server/`, no `*.test.ts`/`*.spec.ts` in
- `client/`. The `cmd/rls_test` is a manual CLI tool, not a Go test.
+ `client/web/`. The `cmd/rls_test` is a manual CLI tool, not a Go test.
  
  **Fix:** This is a P8 task (implementation-plan.md phase map: "P8: E2E
  verification + fidelity audit"). Writing tests now would be premature — the
@@ -438,3 +438,23 @@
  All steps have been executed. ISS-1, ISS-2, ISS-3, ISS-5, ISS-6, ISS-7, ISS-8
  are resolved. ISS-4 (R2 stub — deferred to P7) and ISS-9 (tests — deferred to
  P8) remain as documented deferrals.
+
+---
+
+## Cloud-migration addendum (2026-09-15)
+
+### ISS-10: `next.config.js` R2 image host is wrong — `cloudflaredomain.com` → `cloudflarestorage.com`
+
+**Problem (found during cloud migration):** `client/web/next.config.js`
+`images.remotePatterns` whitelisted `**.r2.cloudflaredomain.com` as the
+production Cloudflare R2 host. Real R2 presigned GET URLs resolve to
+`**.r2.cloudflarestorage.com` (the S3 endpoint the Go client signs against,
+`r2/service.go` `baseURL()`). Every uploaded college building image would have
+failed `next/image` with a 400 on Vercel.
+
+**Fix (resolved by this migration):** changed the hostname to
+`**.r2.cloudflarestorage.com` (`client/web/next.config.js`).
+
+| File | Change | Issue |
+|---|---|---|
+| `client/web/next.config.js` | R2 presigned hostname fix | ISS-10 |

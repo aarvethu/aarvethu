@@ -1,0 +1,236 @@
+// realtime.ts — the singleton WebSocket manager (server-architecture §5.6a).
+//
+// One connection per browser tab replaces all short-interval polling. It is the
+// read-side push channel: components stay dumb (TanStack Query is the only data
+// path they see) and this module owns the socket lifecycle, reconnection, topic
+// fan-out, and a tiny connection-state store for the polling fallback.
+//
+// The manager is generic: it maintains topic → handler sets. Implicit topics
+// (notif:<email>, chats:student:<email> / chats:college:<collegeID>) are
+// auto-subscribed by the server from the ticket identity, so the client only
+// needs handlers for them. Client-chosen topics (chat:<id>) are subscribed over
+// the wire and validated server-side (RLS).
+'use client';
+
+import { api } from '@/lib/api-client';
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+
+// ── Connection state store (for useSyncExternalStore / polling fallback) ──
+
+type Listener = () => void;
+let healthy = false;
+const listeners = new Set<Listener>();
+
+function emit() {
+  for (const l of listeners) l();
+}
+
+// realtimeHealthy() reports whether the WebSocket is currently connected. The
+// polled hooks use it to switch their refetchInterval off while live.
+export function realtimeHealthy(): boolean {
+  return healthy;
+}
+
+export function subscribeHealthy(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function setHealthy(v: boolean) {
+  if (healthy === v) return;
+  healthy = v;
+  emit();
+}
+
+// ── WebSocket URL derivation ──
+
+function wsUrl(): string {
+  const explicit = process.env.NEXT_PUBLIC_WS_URL;
+  if (explicit) return explicit;
+  if (API_BASE.startsWith('http')) {
+    const proto = API_BASE.startsWith('https') ? 'wss' : 'ws';
+    return `${API_BASE.replace(/^https?/, proto)}/ws`;
+  }
+  const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+  return `${proto}://${window.location.host}/api/ws`;
+}
+
+// ── Realtime message types ──
+
+interface ServerMessage {
+  type: 'ready' | 'event';
+  topic?: string;
+  payload?: unknown;
+}
+
+interface ClientMessage {
+  type: 'subscribe' | 'unsubscribe';
+  topic: string;
+}
+
+type Handler = (topic: string, payload: unknown) => void;
+
+const PING_TIMEOUT_MS = 60_000; // no message in 60s → force reconnect
+const MAX_RECONNECT_MS = 30_000;
+
+class Realtime {
+  private socket: WebSocket | null = null;
+  private handlers = new Map<string, Set<Handler>>();
+  private reconnectAttempt = 0;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private lastMessageAt = 0;
+  private connectInFlight = false;
+  private disposed = false;
+
+  // connect() opens the socket if not already connected or connecting.
+  // The caller (RealtimeBridge) gates this on an authenticated user.
+  connect() {
+    if (this.socket && this.socket.readyState <= WebSocket.OPEN) return;
+    if (this.connectInFlight) return;
+    this.connectInFlight = true;
+    this.open().finally(() => {
+      this.connectInFlight = false;
+    });
+  }
+
+  private async open() {
+    let ticket = '';
+    try {
+      const res = await api<{ ticket: string }>('/ws/ticket', { method: 'POST' });
+      ticket = res.ticket;
+    } catch {
+      this.scheduleReconnect();
+      return;
+    }
+
+    if (this.disposed) return;
+
+    const url = `${wsUrl()}?ticket=${encodeURIComponent(ticket)}`;
+    const ws = new WebSocket(url);
+    this.socket = ws;
+    this.lastMessageAt = Date.now();
+
+    ws.onopen = () => {
+      this.reconnectAttempt = 0;
+      setHealthy(true);
+      this.startHeartbeat();
+      // (Re)subscribe every client-chosen chat topic on (re)connect.
+      this.resubscribe();
+    };
+
+    ws.onmessage = (ev) => {
+      this.lastMessageAt = Date.now();
+      this.dispatch(ev.data);
+    };
+
+    ws.onclose = () => {
+      setHealthy(false);
+      this.stopHeartbeat();
+      this.socket = null;
+      if (!this.disposed) this.scheduleReconnect();
+    };
+
+    ws.onerror = () => {
+      // onclose follows; nothing to do here.
+    };
+  }
+
+  private dispatch(raw: string) {
+    let msg: ServerMessage;
+    try {
+      msg = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (msg.type === 'event' && msg.topic) {
+      const set = this.handlers.get(msg.topic);
+      if (set) {
+        for (const h of [...set]) h(msg.topic, msg.payload);
+      }
+    }
+  }
+
+  // subscribe registers a handler for a topic. For client-chosen chat topics it
+  // also sends a subscribe frame when connected.
+  subscribe(topic: string, handler: Handler): () => void {
+    let set = this.handlers.get(topic);
+    if (!set) {
+      set = new Set();
+      this.handlers.set(topic, set);
+    }
+    set.add(handler);
+    if (topic.startsWith('chat:')) this.send({ type: 'subscribe', topic });
+    return () => this.unsubscribe(topic, handler);
+  }
+
+  private unsubscribe(topic: string, handler: Handler) {
+    const set = this.handlers.get(topic);
+    if (!set) return;
+    set.delete(handler);
+    if (set.size === 0) {
+      this.handlers.delete(topic);
+      if (topic.startsWith('chat:')) this.send({ type: 'unsubscribe', topic });
+    }
+  }
+
+  private resubscribe() {
+    for (const topic of this.handlers.keys()) {
+      if (topic.startsWith('chat:')) this.send({ type: 'subscribe', topic });
+    }
+  }
+
+  private send(msg: ClientMessage) {
+    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+      this.socket.send(JSON.stringify(msg));
+    }
+  }
+
+  private startHeartbeat() {
+    this.stopHeartbeat();
+    this.heartbeatTimer = setInterval(() => {
+      const now = Date.now();
+      if (now - this.lastMessageAt > PING_TIMEOUT_MS) {
+        // Server sends protocol pings every 25s; if nothing arrived, the socket
+        // is likely dead — force a reconnect.
+        if (this.socket) this.socket.close();
+      }
+    }, PING_TIMEOUT_MS);
+  }
+
+  private stopHeartbeat() {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+  }
+
+  private scheduleReconnect() {
+    if (this.disposed) return;
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    // Exponential backoff with jitter, capped.
+    const base = Math.min(1000 * 2 ** this.reconnectAttempt, MAX_RECONNECT_MS);
+    const jitter = base * 0.2 * Math.random();
+    const delay = Math.round(base + jitter);
+    this.reconnectAttempt++;
+    this.reconnectTimer = setTimeout(() => this.connect(), delay);
+  }
+
+  // disconnect() tears down the socket and stops reconnecting (logout).
+  disconnect() {
+    this.disposed = true;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.stopHeartbeat();
+    if (this.socket) {
+      this.socket.close();
+      this.socket = null;
+    }
+    setHealthy(false);
+  }
+}
+
+export const realtime = new Realtime();

@@ -12,12 +12,13 @@ repository. Each entry is verified to exist by direct read / `find`.
 ```
 aarvethu-workspace/
 ├── AGENTS.md                      # Agent operating rules — phase, stack, fidelity, trust rules
-├── docker-compose.yml             # PostgreSQL 16 + Valkey 8 for local dev
+├── docker-compose.yml             # PostgreSQL 16 + Valkey 8 + MinIO for LOCAL dev only
+ ├── render.yaml                    # Render IaC: Go API web service (Docker), region singapore (Valkey via Aiven, not Render)
 ├── start-dev.sh                   # Orchestrates Docker + Go backend + Next.js frontend
 ├── doc/                           # Design docs (the mesh) — not this docs/ folder
 ├── docs/                          # This architecture documentation
-├── reference/                      # Source of truth HTML prototype (do not modify)
-├── client/                        # Next.js frontend
+ ├── reference/                      # Source of truth HTML prototype (do not modify)
+ ├── client/web/                     # Next.js frontend (Vercel root directory = client/web)
 └── server/                        # Go backend
 ```
 
@@ -38,10 +39,10 @@ doc/
 
 ---
 
-## client/ (Next.js frontend)
+ ## client/web/ (Next.js frontend)
 
-```
-client/
+ ```
+ client/web/
 ├── .env                           # Client env: NEXT_PUBLIC_API_URL, APP_NAME, APP_ENV
 ├── .gitignore
 ├── next-env.d.ts                  # Next.js TypeScript declarations
@@ -58,7 +59,8 @@ client/
 │       ├── .gitkeep
 │       ├── hero-campus.webp       # Hero campus banner (navy-gradient fallback if missing)
 │       ├── future-starts.webp     # "Your Future Starts" promo card image
-│       └── dashboard-hero.webp    # Student dashboard hero band (navy gradient, doc §6.1e)
+│       ├── dashboard-hero.webp    # Student dashboard hero band (navy gradient, doc §6.1e)
+│       └── college-profile-hero.webp # College portal profile hero banner (wide 2170×353, §6.1k)
 └── src/
     ├── app/
     │   ├── layout.tsx             # Root layout: QueryProvider + AppShell + children
@@ -93,6 +95,7 @@ client/
     │   ├── catalog/               # Public college hooks
     │   ├── engagement/            # (empty)
     │   ├── student/               # hooks.ts (useStudentProfile, useImportantDates) + dashboard.tsx (student console, §6.1e) + search.tsx (student search page, §6.1f) + search-filters.tsx (sidebar, §6.1f) + compare.tsx (compare page, §6.1g) + profile.tsx (profile page, §6.1h)
+    │   ├── college/                # College console — hooks.ts (useUpdateProfile, useUpdateSection, useUploadCollegeImage…) + college-area.tsx (16 ?tab= sections) + tabs/overview.tsx (Overview ditto, §6.1l) + tabs/profile.tsx (profile tab, §6.1j/k hero w/ college-profile-hero.webp bg) + tabs/profile-basic.tsx (BasicInfoPanel, §6.1j/k) + tabs/profile-sections.tsx (Legal/Rep/Contact/Bank/Social/Media panels incl. building-image upload, §6.1j/k)
     │   └── system/                # (empty)
     ├── hooks/
     │   ├── use-colleges.ts         # useColleges(filters?) — GET /api/colleges (+ naac on CollegeCard)
@@ -106,6 +109,8 @@ client/
     │   ├── auth-context.tsx       # AuthProvider + useAuth() (login/logout/me)
     │   ├── campus-photo.ts        # Shared stock campus photo pool + campusPhoto(id) (landing + dashboard, §6.1c/e)
     │   ├── query-provider.tsx     # QueryClientProvider, staleTime 60s
+    │   ├── realtime.ts            # Singleton WS manager + realtimeHealthy() (server-architecture §5.6a)
+    │   ├── realtime-bridge.tsx    # Renders nothing; maps WS events → QueryClient invalidations
     │   └── tokens.ts              # T (5 core colors) + C (derived colors)
     └── styles/
         └── globals.css            # Tailwind base/components/utilities + body + scrollbar
@@ -115,7 +120,7 @@ client/
 
 | File | Purpose | Key detail |
 |---|---|---|
-| `layout.tsx` | Root layout | QueryProvider + AuthProvider + AppShell |
+| `layout.tsx` | Root layout | QueryProvider + AuthProvider + RealtimeBridge + AppShell |
 | `page.tsx` | Landing page | Hero search box → /search, popular colleges carousel |
 | `search/page.tsx` | Search page | Thin orchestrator → features/student/search.tsx (redesign, §6.1f) |
 | `colleges/[id]/page.tsx` | College profile | 16 read-only tabs via useCollegeDetail (no mutations yet) |
@@ -149,6 +154,8 @@ client/
 | `ui/dual-range.tsx` | Dual-range slider | Accessible min/max fee slider (search + filter sheet, §6.1f) |
 | `use-search-facets.ts` | Data hook | GET /colleges/facets — ownership + course-level counts (migration 030, §6.1f) |
 | `query-provider.tsx` | Query client | staleTime 60s, refetchOnWindowFocus false |
+| `realtime.ts` | WS manager | Singleton WebSocket + ticket auth + reconnection + realtimeHealthy() (§5.6a) |
+| `realtime-bridge.tsx` | WS→cache bridge | notif:/chats: events → QueryClient invalidation, mounted in layout (§5.6a) |
 | `tokens.ts` | Design tokens | T.midnight=#0A1F44, T.copper, T.jade, T.sand=#FFFFFF, T.charcoal |
 
 ---
@@ -157,15 +164,17 @@ client/
 
 ```
 server/
-├── .env                           # Server env: DB_DSN, DB_MAINT_DSN, JWT, Valkey, R2, DigiLocker, Razorpay
+├── .env                           # Server env: DB_DSN, DB_MAINT_DSN, JWT, Valkey, R2, OTP_DEV_CODE (DigiLocker/Razorpay removed)
 ├── .gitignore
+├── Dockerfile                     # Multi-stage Go 1.22 build for Render/Docker (cloud deploy)
 ├── go.mod                          # module github.com/aarvethu/server, go 1.22
 ├── go.sum                          # Dependency checksums
 ├── cmd/
 │   ├── server/
 │   │   └── main.go                 # API server entry: config → pool → router → listen :8080
 │   ├── migrate/
-│   │   └── main.go                 # SQL migration + seed runner, --reset flag (migrate=app role, seed=superuser)
+│   │   ├── main.go                 # SQL migration + seed runner, --reset flag (migrate=app role, seed=superuser)
+│   │   └── rls_unforce.go          # Neon-safe seed: toggles RLS FORCE off around seed files, re-applies (no superuser on Neon)
 │   ├── cleanup/
 │   │   └── main.go                 # Daily cleanup: expired sessions, old drafts, old notifications
 │   └── rls_test/
@@ -223,9 +232,9 @@ server/
 │   │       └── model.go           # AuditEntry, TermsDoc structs
 │   ├── integration/
 │   │   ├── digilocker/
-│   │   │   └── service.go          # Mock mode: simulated 10th/12th certificates (real API TODO P4)
+│   │   │   └── service.go          # DISABLED (AGENTS.md §3.2) — not mounted; code kept for re-enable
 │   │   ├── payment/
-│   │   │   └── service.go          # Mock mode: 900ms delay, TXN-DEMO-XXXXXX (real API TODO P4)
+│   │   │   └── service.go          # Mock-only: 900ms delay, MOCK_TXN (Razorpay disabled, AGENTS.md §3.2)
 │   │   └── r2/
 │   │       └── service.go          # Real SigV4: Put + PresignGet (endpoint override for MinIO/R2)
 │   └── admin/
@@ -269,8 +278,8 @@ server/
 | `domain/admissions/*` | Admissions domain | Application create/draft/timeline, mounted (payments/refunds P4) |
 | `domain/system/*` | System domain | Legal terms read |
 | `integration/r2/service.go` | R2 storage | Real SigV4 Put + PresignGet, endpoint override |
-| `integration/payment/service.go` | Payment | Mock only (TXN-DEMO-XXXXXX), real TODO P4 |
-| `integration/digilocker/service.go` | DigiLocker | Mock only, real TODO P4 |
+| `integration/payment/service.go` | Payment | Mock-only (MOCK_TXN), Razorpay disabled — AGENTS.md §3.2 |
+| `integration/digilocker/service.go` | DigiLocker | DISABLED (not mounted) — AGENTS.md §3.2 |
 
 ---
 

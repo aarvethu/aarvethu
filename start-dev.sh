@@ -52,7 +52,7 @@
  
  # 6. Start Next.js frontend
  echo "▶ Starting Next.js frontend on :3000…"
- cd "$WORKSPACE/client"
+ cd "$WORKSPACE/client/web"
  ( npm run dev ) &
  CLIENT_PID=$!
  sleep 3
@@ -66,7 +66,7 @@
    echo "  ⚠ Port 3000 was occupied — Next.js fell back to 3001."
    echo "    Kill the old process on 3000 and re-run if you need 3000."
  else
-   echo "  ✗ Frontend not ready — check: cd client && npm run dev"
+    echo "  ✗ Frontend not ready — check: cd client/web && npm run dev"
    kill $SERVER_PID $CLIENT_PID 2>/dev/null
    exit 1
  fi

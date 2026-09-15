@@ -1,0 +1,241 @@
+# AARVETHU Deployment
+
+> **Last verified: 2026-09-15**
+
+Deployment topology and provisioning guide. There are two worlds:
+
+- **Local dev** — `docker-compose.yml` runs PostgreSQL 16 + Valkey 8 + MinIO
+  (S3-compatible stand-in for Cloudflare R2); the Go server and Next.js client
+  run on the host.
+- **Cloud (this doc)** — Vercel (client) + Render (Go API) + Neon (Postgres) +
+  Cloudflare R2 (objects) + a managed Valkey/Key-Value instance.
+
+---
+
+## 1. Topology
+
+```
+Browser
+  │  same-origin /api/*  (Vercel rewrite proxy → server-side)
+  ▼
+Vercel (client)  ──rewrite──▶  Render (Go API, :8080)
+                                  │  │  │
+                          Neon (PG) │  │  Valkey (KV)   R2 (objects)
+                                    │  └───────────────────┘
+                                    │  DB_DSN (pooler), DB_MAINT_DSN (direct, seed only)```
+
+- **Client (Vercel):** root directory `client/web`, auto-detected Next.js. Env vars
+  in the Vercel dashboard: `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_APP_NAME`,
+  `NEXT_PUBLIC_APP_ENV=production`. The `next.config.js` rewrite keeps browser
+  API traffic same-origin → `SameSite=Lax` httpOnly cookies work unchanged
+  (no `SameSite=None` needed).
+- **API (Render):** Docker image from `server/Dockerfile` (Go 1.22). Region
+  **Singapore** (closest Render region to India; pairs with Neon ap-south-1 and
+  Aiven Valkey). Bind port from `PORT` env (Render injects it; `config.go` reads
+  it). Health check `/healthz`. All `server/.env` keys are set as dashboard env
+  vars — `render.yaml` declares no env vars (service shape only).
+- **DB (Neon):** one project, default `main` branch. `DB_DSN` = pooled URI
+  (`-pooler`), `DB_MAINT_DSN` = direct URI (migrate/seed only). The Neon owner
+  role (`neondb_owner`) owns the tables and, on this project, carries
+  `BYPASSRLS` (so it can seed); the runtime role is a dedicated non-`BYPASSRLS`
+  `aarvethu_app` that the server connects as so RLS genuinely binds.
+- **Valkey (Aiven):** managed Valkey in AWS **ap-south-1 (Mumbai)**, TLS-required
+  (`rediss://`). `VALKEY_ADDR=<host>:<port>`, `VALKEY_PASSWORD=...`,
+  `VALKEY_TLS=true`. Hard startup dependency (`os.Exit(1)` on failure).
+- **R2 (Cloudflare):** bucket `aarvethu-documents`, API token (Object R/W).
+  `R2_ENDPOINT` left empty → the Go client defaults to the real R2 endpoint.
+
+---
+
+## 2. Credential sourcing
+
+| Credential | Where to get it | Set in |
+|---|---|---|
+| `DB_DSN` / `DB_MAINT_DSN` | Neon project → Connection Details; pooled toggle ON (pooler) / OFF (direct) | `server/.env` + Render dashboard |
+| `VALKEY_ADDR` / `VALKEY_PASSWORD` / `VALKEY_TLS` | Aiven for Valkey (Service URI `rediss://default:<pw>@<host>:<port>`); `VALKEY_TLS=true` | `server/.env` + Render dashboard |
+| `R2_ACCOUNT_ID` / `R2_ACCESS_KEY` / `R2_SECRET_KEY` | Cloudflare R2 → Manage R2 API Tokens (Object R/W, scoped to bucket) | `server/.env` + Render dashboard |
+| `JWT_SECRET` | `openssl rand -base64 32` | Render dashboard (secret) |
+| `BANK_ENCRYPTION_KEY` | `openssl rand -base64 32` | Render dashboard (secret) |
+| `OTP_DEV_CODE` | dev mock — keep `123456`; gates BOTH student registration and student OTP login (non-production only, inert in prod) | `server/.env` |
+
+---
+
+## 3. Env-var matrix
+
+`server/.env` (comment-free, source of truth for shape; production overrides via
+Render dashboard env vars):
+
+```env
+PORT=8080
+ENV=development
+DB_DSN=postgresql://<NEON_USER>:<NEON_PASSWORD>@<EP_ID>-pooler.<REGION>.aws.neon.tech/neondb?sslmode=require
+DB_MAINT_DSN=postgresql://<NEON_USER>:<NEON_PASSWORD>@<EP_ID>.<REGION>.aws.neon.tech/neondb?sslmode=require
+PGPOOL_MAX_CONNS=10
+PGPOOL_MIN_CONNS=2
+VALKEY_ADDR=<VALKEY_HOST>:6379
+VALKEY_PASSWORD=<VALKEY_PASSWORD>
+VALKEY_DB=0
+VALKEY_TLS=false # true on Render/Aiven (rediss://); false for local Docker Valkey
+R2_ACCOUNT_ID=<CF_ACCOUNT_ID>
+R2_ACCESS_KEY=<R2_ACCESS_KEY_ID>
+R2_SECRET_KEY=<R2_SECRET_ACCESS_KEY>
+R2_BUCKET=aarvethu-documents
+R2_ENDPOINT=
+JWT_SECRET=<openssl_rand_base64_32>
+JWT_ACCESS_TTL=15m
+JWT_REFRESH_TTL=720h
+CORS_ORIGINS=http://localhost:3000,http://localhost:3001,https://<YOUR-APP>.vercel.app
+# Realtime WebSocket (server-architecture §5.6a). WS_ORIGINS defaults to CORS_ORIGINS.
+WS_ORIGINS=
+WS_MAX_CONNS_PER_USER=5
+WS_MAX_LIFETIME=30m
+WS_PING_INTERVAL=25s
+WS_MAX_MESSAGE_RATE=10
+WS_TICKET_TTL=30s
+# DigiLocker + Razorpay vars removed — both integrations disabled (AGENTS.md §3.2);
+# the payment step runs through the internal mock gateway only.
+BANK_ENCRYPTION_KEY=<openssl_rand_base64_32>
+CLEANUP_RUN_INTERVAL=24h
+OTP_DEV_CODE=123456
+```
+
+`client/web/.env` (Vercel dashboard overrides in prod):
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:8080/api
+NEXT_PUBLIC_APP_NAME=AARVETHU
+NEXT_PUBLIC_APP_ENV=development
+NEXT_PUBLIC_WS_URL= # empty = derived from NEXT_PUBLIC_API_URL (http→ws, append /ws)
+```
+
+Production: `NEXT_PUBLIC_API_URL=https://aarvethu-api.onrender.com/api`,
+`NEXT_PUBLIC_APP_ENV=production`. (The Render service is named `aarvethu-api`;
+confirm the exact onrender.com hostname once Render assigns it and set the
+Vercel dashboard var accordingly.)
+
+---
+
+## 4. Provisioning (cloud)
+
+1. **Neon** — create project (region `ap-south-1`), note pooled vs direct URIs.
+2. **Cloudflare R2** — create bucket `aarvethu-documents`, create Object R/W API
+   token, note Account ID + keys. Leave `R2_ENDPOINT` empty.
+3. **Aiven for Valkey** — create a managed Valkey service in **AWS ap-south-1
+   (Mumbai)**; copy the Service URI (`rediss://default:<pw>@<host>:<port>`).
+   TLS is required by default (`VALKEY_TLS=true`).
+4. **Render** — create the web service from `render.yaml` (or Docker
+   `server/Dockerfile`) in **region Singapore**; paste all `server/.env` secrets
+   as dashboard env vars (incl. `VALKEY_TLS=true`, the Aiven `VALKEY_ADDR` +
+   `VALKEY_PASSWORD`); `ENV=production`. `render.yaml` declares no env vars —
+   the dashboard is the single source of truth for secrets.
+5. **Vercel** — import repo, set root directory `client/web`, set the three
+   `NEXT_PUBLIC_*` env vars, deploy.
+
+---
+
+## 5. Database migration + seed against Neon
+
+`server/.env` points `DB_MAINT_DSN` at the Neon owner role (used for seed +
+security-definer migrations) and `DB_DSN` at the runtime role `aarvethu_app` (used
+by the server).
+
+> **Migrate vs runtime DSN (important):** the migrate tool runs *regular* DDL
+> migrations (extensions, types, schemas, tables) over `DB_DSN`. `aarvethu_app`
+> is least-privileged and has no DDL/CREATE rights on `public`, so the migrate
+> tool must be invoked with `DB_DSN` overridden to the DDL-capable owner role.
+> The `.env` `DB_DSN` stays as `aarvethu_app` so the *server* connects with RLS
+> binding; only the migrate invocation overrides it.
+
+```bash
+cd server
+# Migrate + seed: run DDL as the owner role (override DB_DSN), seed as owner.
+DB_DSN='postgresql://neondb_owner:...@...pooler.../neondb?sslmode=require' \
+  go run ./cmd/migrate/
+# --reset: nukes schemas on Neon, re-applies from scratch (same override).
+DB_DSN='postgresql://neondb_owner:...@...pooler.../neondb?sslmode=require' \
+  go run ./cmd/migrate/ --reset
+```
+
+`DB_DSN` / `DB_MAINT_DSN` may use the same owner role during a migrate run; the
+runtime server keeps its own `aarvethu_app` `DB_DSN`.
+
+**Neon RLS note (why seeding works):** Neon has no superuser. On this project the
+owner role (`neondb_owner`) carries `BYPASSRLS`, so it bypasses RLS regardless of
+`FORCE` and can seed directly. Migration `013_rls_force.sql` FORCEs RLS on all 34
+data tables (plus `college_profile_views` in 021 and `important_dates` in 029),
+which binds even the table owner *when the owner lacks `BYPASSRLS`*. The migrate
+tool therefore toggles `FORCE` off around each seed file
+(`cmd/migrate/rls_unforce.go`) so seeding stays correct even on a Neon project
+whose owner role has **no** `BYPASSRLS`, then re-applies `FORCE`. Idempotent and
+safe — seed only ever runs deliberately.
+
+**Runtime role note (why RLS binds for the server):** the API server connects as
+`aarvethu_app` — a dedicated non-owner, non-`BYPASSRLS` role. `FORCE RLS` (and
+owner-bypass, since it is not the owner) means RLS policies genuinely bind, and
+the server's `RLS` middleware sets `app.current_user_*` context that the policies
+read. Do **not** point `DB_DSN` at `neondb_owner` for the runtime — its
+`BYPASSRLS` would neutralize every policy.
+
+Verification: the migrate tool's `printSummary` prints row counts (expect
+`users: 5`, `colleges: 3`, etc.), then:
+
+```bash
+curl https://<render-app>.onrender.com/api/colleges?limit=1   # → 200
+```
+
+---
+
+## 6. Realtime (WebSocket) behind Vercel
+
+The chat/notification realtime channel is one WebSocket per tab:
+`GET /api/ws?ticket=…`, proxied through the same `/api/:path*` rewrite as the REST
+API (`server-architecture.md §5.6a`). The client fetches a one-time ticket via
+`POST /api/ws/ticket` (cookie auth + CSRF) and opens the socket with it.
+
+Vercel's edge proxy caps proxied HTTP requests at ~10s, but WebSockets are an upgrade
+(not a timed request) and are proxied through rewrites, so the channel is not cut short.
+
+**If a proxy refuses the WebSocket upgrade** (or Valkey pub/sub is down), the client
+degrades automatically: the engagement hooks' `refetchInterval` becomes
+`realtimeHealthy() ? false : <old interval>`, restoring the previous short-interval
+polling with no code change and no regression.
+
+**Direct-to-Render escape hatch:** set `NEXT_PUBLIC_WS_URL` in the Vercel dashboard to
+the Render origin (e.g. `wss://<render-app>.onrender.com/api/ws`). This works
+immediately because the handshake is authenticated by the one-time ticket, not by
+cookies — no `SameSite=None` change is required.
+
+Set `CORS_ORIGINS`/`WS_ORIGINS` on Render to include the Vercel app origin so the
+handshake's Origin check passes.
+
+---
+
+## 7. Local dev (unchanged)
+
+```bash
+./start-dev.sh
+```
+
+`docker-compose.yml` is local-dev only — PostgreSQL 16 + Valkey 8 + MinIO
+(standing in for R2 via `R2_ENDPOINT=http://localhost:9000/aarvethu-documents`).
+See its header comment. Cloud topology is this document.
+
+> **Note:** `server/.env` currently holds the cloud placeholders. To restore
+> **local dev**, the migrate tool needs working local DSNs (the file is
+> gitignored, so the old values are not in git). Paste these back:
+>
+> ```env
+> ENV=development
+> DB_DSN=postgres://aarvethu_app:aarvethu@localhost:5432/aarvethu?sslmode=disable
+> DB_MAINT_DSN=postgres://aarvethu:aarvethu@localhost:5432/aarvethu?sslmode=disable
+ > VALKEY_ADDR=localhost:6379
+ > VALKEY_PASSWORD=
+ > VALKEY_TLS=false
+> R2_ACCOUNT_ID=local-minio
+> R2_ACCESS_KEY=aarvethu
+> R2_SECRET_KEY=aarvethu-minio-secret
+> R2_ENDPOINT=http://localhost:9000/aarvethu-documents
+> CORS_ORIGINS=http://localhost:3000,http://localhost:3001
+> ```
+>
+> (MinIO credentials match `docker-compose.yml` `minio` + `minio-init`.)

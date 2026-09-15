@@ -9,8 +9,8 @@ route/role dispatch work (§6.1a), and the trust/fidelity rules that govern it
 
 ## §2 File tree (current, role-aligned)
 
-```
-client/src/
+ ```
+ client/web/src/
 ├── app/                          # Thin pages only: RoleGate → area
 │   ├── layout.tsx                # Renders <AppShell> around every route
 │   ├── page.tsx                  # Landing
@@ -32,7 +32,7 @@ client/src/
 │   ├── need-login.tsx            # RoleGate + login-capture/denial card
 │   ├── site-footer.tsx           # Public-route footer
 │   ├── auth-modals.tsx           # RegisterModal only (registration on /login)
-│   ├── payment-modal.tsx         # Razorpay sandbox payment flow
+│   ├── payment-modal.tsx         # Application-fee demo payment via internal mock gateway (Razorpay disabled — AGENTS.md §3.2)
 │   ├── college-card.tsx          # Reused in search/landing/saved
 │   ├── filter-sheet.tsx          # Mobile search filter drawer
 │   └── ui/                       # Shared primitives (§3.3) — domain-agnostic
@@ -72,8 +72,10 @@ client/src/
 ├── lib/
 │   ├── tokens.ts                 # Design tokens (§3.1) + SHELL_THEMES (§6.1a)
 │   ├── use-tab-param.ts          # useTabParam — console ?tab= state (§6.1a)
-│   ├── auth-context.tsx          # /auth/me session provider
+│   ├── auth-context.tsx          # /auth/me session provider + login / loginWithOtp (OTP) / register / logout
 │   ├── api-client.ts             # Fetch wrapper: base URL, auth header
+│   ├── realtime.ts               # Singleton WS manager + realtimeHealthy() (§5.6a)
+│   ├── realtime-bridge.tsx       # Renders nothing; maps WS events → QueryClient (§5.6a)
 │   ├── admissions-constants.ts   # Status labels/colors, fmtMoney, college constants
 │   ├── query-provider.tsx        # TanStack QueryClient provider
 │   ├── toast-context.tsx         # Toast notifications
@@ -85,6 +87,16 @@ client/src/
 └── styles/
     └── globals.css               # Design system + .aur-shell-backdrop + .aur-input
 ```
+
+> **Realtime (server-architecture §5.6a):** `lib/realtime.ts` is the singleton WebSocket
+> manager (one conn/tab, ticket auth, reconnection, `realtimeHealthy()` for the polling
+> fallback). `lib/realtime-bridge.tsx` (mounted in `layout.tsx` inside `AuthProvider`)
+> maps server-pushed events to TanStack invalidations: `notif:<email>` →
+> `['notifications','notifications-unread']`; `chats:student|college:*` → `['chats']`.
+> `features/engagement/hooks.ts` subscribes to the open `chat:<id>` topic and appends
+> incoming `Message` payloads via `setQueryData`. The polled hooks use function-form
+> `refetchInterval` — `realtimeHealthy() ? false : <old>` — so today's short-interval
+> polling resumes automatically if the socket can't connect.
 
 ## §3 Design tokens
 
@@ -119,8 +131,18 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   24h when unchecked, the full configured refresh TTL (default 720h / 30 days)
   when checked. The server keeps the refresh cookie `MaxAge` and the session row's
   `expires_at` on the same TTL (`server-architecture.md` §5.1).
-- **Omitted (user choice)**: Google/DigiLocker/OTP/Forgot-password/app-ID login,
-  and the demo-credential chips. Seeded demo accounts still authenticate normally.
+- **Student Mobile + OTP entry (2026-09-15, user-directed deviation §6.1):**
+  the `/login` page is now two-tab — **Student (OTP)** (mobile → Send OTP (dev
+  mock) → OTP with "Demo OTP: 123456" hint → `POST /auth/otp/verify`) and
+  **Staff** (unchanged email+password → `POST /auth/login`). The student
+  `RegisterModal` requires a valid 10-digit Indian mobile and an OTP (Aadhaar
+  removed), shown only when `NEXT_PUBLIC_APP_ENV !== 'production'`. The server
+  (identity `RequestOTP`/`VerifyOTP`, and `Register` student path) accepts the
+  mobile when the OTP matches the configured `OTP_DEV_CODE`; the check is inert
+  in production. **DigiLocker is disabled end-to-end** (server routes not
+  mounted, UI/hooks commented out) and **Razorpay is disabled** (mock-only
+  payments). Same time-boxed dev-mock surface (AGENTS.md §3.2). Other roles are
+  unaffected — staff log in with seeded credentials.
 - The `/login` right panel is static brand copy (same non-functional precedent as
   the landing marketing copy — no data, no state).
 
@@ -196,7 +218,7 @@ pill header are retired. **The header is now a SOLID WHITE sticky bar** (`top-ba
 page is the only consumer of the `pill` variant; other public routes keep `glass`.
 
 **Image storage (user-directed):** the hero and promo use static files in the
-canonical Next.js public dir, `client/public/images/` (created — zero static assets
+canonical Next.js public dir, `client/web/public/images/` (created — zero static assets
 existed before):
 - `hero-campus.webp` — landscape ≥1920×900, campus on the right, ≤400KB
 - `future-starts.webp` — portrait/square ~800×800, grad-cap-on-books, ≤200KB
@@ -223,7 +245,7 @@ the hero file; flip to a baked-in script if the hero is re-exported with it.
 | "Trusted by N students" | CSS-initials avatars (no fake photos) + **real** students count | `usePlatformStats()` |
 | Quick actions ×6 | Find→`/search` · Compare→`/compare` · Courses→`/search` · Fees→`/search?sort=fees_low` · Trends→`/cutoff-predictor` · Verify→`/about` | real routes |
 | Popular Colleges | 4 rich cards `useColleges({limit:4, sort:'rating'})` (ditto redesign): title **"Popular Colleges"** `text-2xl font-bold` + muted subtitle + blue **"View all colleges →"** → `/search`; floating white circular arrows anchored to the `max-w-6xl` rail (near the carousel, not the screen edge); card = `h-40` photo + white **badge pill overlaid top-left ON the photo** (colored icon + label), bold name, blue-pin location, ownership pill (lavender/blue) + **real NAAC pill**, two-column **stat grid** (Courses + Reviews, icon in soft tint square, bold value over muted label), **orange** outline `View Details →` → `/colleges/:id` | real `GET /api/colleges` |
-| Card photo slot | **representative stock Unsplash campus photos** via `next/image` (`fill`, deterministic by college id hash — same college → same photo). **Not the real campus** — a user-directed visual placeholder; no `image` column exists, so real photos need a future `image_url` column + onboarding upload (flagged follow-up). Requires `images.unsplash.com` in `next.config.js` `images.remotePatterns` | honest stock placeholder |
+| Card photo slot | the college's **own uploaded building image** (`image_url`, migration 032, presigned R2/MinIO URL) via `collegeImage()` — falls back to representative stock Unsplash campus photos when not uploaded (deterministic by college id hash — same college → same photo; §6.1c precedent). Uploaded photos propagate to every card + public profile at once. Requires `images.unsplash.com` + MinIO/R2 hostnames in `next.config.js` `images.remotePatterns` (dev `localhost:9000`, prod `**.r2.cloudflarestorage.com` — the real R2 presigned URL host, not `cloudflaredomain.com`) | real upload + honest stock fallback |
 | Explore by Category | title **"Explore by Category"** + blue **"View all categories →"** → `/search`; **floating white circular arrows** anchored to the `max-w-6xl` rail (image ditto, same as Popular Colleges); tiles `useCollegeCategories()` (**only categories present in verified data, exact real counts — no `+`, no fabricated figures**) → `/search?institutionType=…`; per-category **react-icons** FA5 glyph in a soft-tint square + accent color + short display name (trailing `College` stripped) via `lib/category-icons.tsx` (`categoryVisual`/`categoryDisplayName`). **Documented deviation:** the image's static emoji glyphs and fabricated 600+/800+/200+ counts are replaced with real react-icons and exact real counts (`lib/category-icons.tsx`) | real `GET /api/colleges/categories` |
 | Why Choose AARVETHU? | 4 static feature columns + `Learn more → /about`; right promo card `future-starts.webp` + navy `Get Started → /login` | static copy + asset |
 | CTA band | navy rounded band + orange `Explore Colleges → /search` | real route |
@@ -297,7 +319,7 @@ count or REAL data from a traced endpoint — no fabricated figures**, and the d
 banner logic moves into the hero ("Continue Application", shown only when a real
 draft exists via `GET /applications/drafts`; else the honest "Browse Categories").
 
-**Hero asset (user-directed):** `client/public/images/dashboard-hero.webp` — a
+**Hero asset (user-directed):** `client/web/public/images/dashboard-hero.webp` — a
 right-anchored navy gradient matching the shell's trust tones. Rendered as a CSS
 background with a navy gradient overlay layered in front (the image file itself is
 a plain gradient; the text-overlay gradient is CSS so a missing file still renders
@@ -535,6 +557,148 @@ thin orchestrator (`RoleGate role="student"` + `<ApplicationsTracker />`). `comp
 is **retired** (its only consumer was the old page; all logic ported — §3.6). Additive icons
 (`ChevronRight`, `MoreHorizontal`, `PartyPopper`) added to `components/ui/icons.tsx` (§6.1i group);
 pure helpers added to `lib/admissions-constants.ts`. No server, API, DB, or token changes.
+
+### §6.1j College portal Profile tab rebuild (user-directed deviation, 2026-09-12)
+The college portal Profile tab (`features/college/tabs/profile.tsx` — previously a flat stack of
+five always-editable form cards) is a DITTO of a new profile mockup: a gradient hero card with
+campus photo + pills + quote, a left sub-nav, and section panels behind it. The image's demo
+college is seed #1 (Meridian Institute of Technology, `ARV-CLG-00000001`), so the demo row is
+seeded to mirror the mockup. The reference-derived primitives (`Pill`/`Card`/`Btn`/tokens) are
+the fidelity *mechanism*; the image is the fidelity *source* (not in `reference/aarvethu-app-v8.html`).
+
+**Data gaps → additive migration `031_college_profile_content.sql` (D1).** The mockup shows
+four content types with no backing column: `description` (About), `tagline` (hero quote),
+`students_count` (Quick-info tile), and social links (`linkedin_url`/`twitter_url`/`instagram_url`/
+`youtube_url`/`facebook_url`). These are added as flat, nullable columns (D2 — five TEXT URL
+columns, not JSONB, so the generic `UpdateCollegeFields` whitelist handles them with no casting)
+with server-side CHECK constraints (description ≤ 500, tagline ≤ 120, students_count ≥ 0, socials
+empty-or-http(s)). The existing `colleges_own` FOR ALL policy (migration 011) already binds UPDATE
+to the owning college — **no new RLS policy** (§3.4 server-side enforcement). Read side: both
+`GetCollegeByID` and `GetCollegeByIDAnyStatus` scans + `CollegeDetail` DTO are extended in lockstep;
+write side: `UpdateBasicDetails` whitelist + validation (server-side trust rules). Single mutation
+path (§3.5) preserved: component → `useUpdateProfile` → `PATCH /college/profile`; sections →
+`useUpdateSection` → `PATCH /college/{section}`.
+
+**Decisions recorded:**
+- **D3 — Bank Details survives as a 7th sub-nav item** (`Wallet`). The mockup shows 6 sections;
+  the previous profile also edits bank details (a working, traced feature). Deleting it to match a
+  mockup would violate §3.6 traceability, so it joins after "Social & Online Presence".
+- **D4 — "Documents & Media" is honest, not fake.** No college-media upload infra exists (R2 is
+  student-documents only), so the panel renders the stock campus photo + real `panorama_scenes` +
+  an `Unavailable` note (no pretend upload buttons) + a "View student documents →" pointer.
+- **D5 — "All changes saved" is made truthful.** Pixel-similar green ✓ status line, but the copy
+  is driven by a real dirty flag: "All changes saved" (green) ↔ "Unsaved changes" (amber), and the
+  About panel has an explicit Save button (matching the mockup's real behavior) disabled until
+  dirty and ≤ 500. A static "saved automatically" label would be a lie under §3.4.
+- **D6 — Quick-info numbers are real, not the mockup's.** `courses.length` (exact), `students_count`
+  (only when set), `Math.round(placement.percentage)%`, `infra.campus_area` (e.g. Meridian's real
+  "42 acres", not the mockup's "120"). Hero quote renders only when `tagline` is set — seeded for
+  Meridian so the demo matches; otherwise the quote block is absent (never fabricated). Same §6.1c
+  honest-count precedent.
+- **D7 — Sub-section state is local `useState`, not URL.** Top-level `?tab=profile` deep link and
+  the college sidebar stay unchanged; the profile's inner section is local state (extending
+  `useTabParam` for a second param is deferred).
+
+**New client files:** `features/college/tabs/profile-basic.tsx` (`BasicInfoPanel` — read/edit grid,
+QuickInfo tiles, About textarea + n/500 counter), `features/college/tabs/profile-sections.tsx`
+(`LegalPanel`/`RepresentativePanel`/`ContactPanel`/`BankPanel`/`SocialPanel`/`MediaPanel`), and the
+rewritten `features/college/tabs/profile.tsx` orchestrator (`ProfileHero` + sub-nav + section
+switch). `features/college/tabs/profile.tsx` previously held all five form cards; its form logic is
+preserved verbatim (only presentation changed). Additive icons (`Phone`, `Bookmark`, `Pencil`,
+`ExternalLink`, `Share2`) added to `components/ui/icons.tsx` (§6.1j group). `useUpdateProfile`
+mutation type widened to `Record<string, string | number | null>` for `students_count`.
+No token, RLS, or shell changes.
+
+### §6.1k College profile: editable media + hero redesign (user-directed deviation, 2026-09-12)
+Follow-up to §6.1j, driven by the requirement that colleges "start with empty columns" and
+therefore every field (and media) must be editable from day one, plus a hero redesign.
+
+**1. Hero redesign (`features/college/tabs/profile.tsx` `ProfileHero`).**
+- The hero background is no longer the trust-tinted gradient (which read as a flat/solid light
+  gray). It now uses `url('/images/college-profile-hero.webp')` (2170×353 wide banner) with
+  `backgroundSize:'cover'` + `backgroundPosition:'center'` so the section stretches to the image,
+  plus a left→right navy overlay for legibility (the `dashboard.tsx` §6.1e hero pattern).
+- The **tagline quote is removed entirely** and the `tagline` column is **dropped** (migration 032).
+  In its place the hero renders the **real accreditation lines** stacked — institution type /
+  ownership / `AICTE {legal.aicte}` / `NAAC {legal.naac}` (honesty §3.4: driven by actual data; for
+  Meridian this reads exactly "Engineering College / Private / AICTE Approved / NAAC A+").
+
+**2. Editable-everything.**
+- `profile-basic.tsx` now defaults the Basic Information panel to **edit mode when the college's
+  editable fields are all empty** (fresh college edits directly, no read-mode click-through);
+  populated colleges keep the read view + Edit toggle.
+- `MediaPanel` (`profile-sections.tsx`) is now **editable**: an empty college shows an
+  "Upload college building image" CTA; once uploaded it shows a 4:3 preview + "Replace image" +
+  "Uploaded" badge. Panorama pills are preserved.
+
+**3. Real building-image upload (full stack, migration 032).**
+- `catalog.colleges.image_url` stores the **R2 object key** of the uploaded building photo
+  (nullable; empty = the upload empty-state). No new RLS — `colleges_own` (011) scopes the write,
+  `colleges_public_read` scopes public SELECT.
+- Server: `POST /college/media/image` (multipart) → validate jpg/png/webp + ≤5MB → R2 `Put`
+  `colleges/<id>/cover.<ext>` → `SetCollegeImageURL`. Reads presign `image_url` to a 15-min GET URL
+  in both the public `catalog.Service` and the college `PortalService` (R2 injected via a new
+  `catalog.ImageStore` interface — cross-domain via interface, §3.5). `CollegeCard` (list/search
+  DTO) + both detail scans carry `image_url`.
+- Client: `lib/campus-photo.ts` gains `collegeImage(id, imageUrl)` = uploaded image **or** the
+  deterministic stock `campusPhoto(id)` fallback. `useUploadCollegeImage` (multipart → `POST
+  /college/media/image`, invalidates `['college-portal']`).
+
+**4. Standard 4:3 image on student pages.**
+All college image slots render through `collegeImage` with a consistent **4:3 `object-cover` crop**:
+`college-photo-card` (home/dashboard/search), `compare`, and the public `/colleges/[id]` hero (a 4:3
+banner, shown only when an image is uploaded). `application-card` uses the stock fallback (its
+application DTO doesn't carry `image_url` — a secondary slot, documented scoping).
+
+**Decisions recorded:**
+- **D8** — `tagline` dropped at the data layer (user-directed "completely remove"), not just hidden.
+- **D9** — accreditation text driven by real data, not hardcoded (§3.4).
+- **D10** — real R2/MinIO upload (same path as student documents), not a mock or base64.
+- **D11** — `application-card` keeps the stock fallback (admissions DTO has no image column); the
+  uploaded image propagates to the primary college cards + public page + profile.
+
+**New/changed files:** `server/migrations/032_college_media.sql`; catalog `model.go`, `repository.go`,
+`service.go`, `college_portal_service.go`, `college_portal_handler.go`, `college_portal_repository.go`,
+`router.go`; `client` `lib/campus-photo.ts`, `hooks/use-college-detail.ts`, `hooks/use-colleges.ts`,
+`features/college/hooks.ts`, `features/college/tabs/{profile,profile-basic,profile-sections}.tsx`,
+`components/college-photo-card.tsx`, `features/student/{compare,application-card}.tsx`,
+`app/colleges/[id]/page.tsx`. Asset: `public/images/college-profile-hero.webp`.
+
+### §6.1l College portal Overview tab rebuild (user-directed deviation, 2026-09-13)
+The college portal Overview tab (`features/college/tabs/overview.tsx` — previously 4 flat cards +
+a Value Insight + a prospectus card) is a DITTO of a new overview mockup: a hero identity card,
+4 fact tiles, About + feature chips, Quick actions, Key information, Value Insight + ROI, Recent
+updates, and a "Build your future" CTA. The demo college is seed #1 (Meridian, `ARV-CLG-00000001`),
+whose seed matches the mockup exactly (placement 88%, avg ₹6,20,000, highest ₹24,00,000, recruiters
+`TCS/Infosys/Zoho/…`, year 2025-26; course total ₹2,57,500 → ROI 620000/257500 = **2.4x**, the
+image's own figure computed honestly). No server changes — the fields all land on the existing
+`CollegeDetail` from `GET /college/portal`. `OverviewTab` drops its unused `analytics` prop
+(`college-area.tsx` still passes `analytics` to `AnalyticsTab`).
+
+**Decisions recorded (honesty §3.4 / traceability §3.6):**
+- **D12 — hero is a plain white card, not the mockup's bg photo.** User override: no background
+  photo and no tagline quote (the `tagline` column was dropped in migration 032 — never fabricated).
+  The real accreditation lines (type/ownership/AICTE/NAAC) render as pills only when the data exists.
+- **D13 — Recent updates rows are derived, never fabricated.** "Admissions {year} Open" (earliest
+  open `app_deadline` → `?tab=courses`), "Placement drive by {top recruiter}" (`has_open_drive` →
+  `?tab=placement`), "New student review" (latest approved review → `?tab=reviews`). The mockup's
+  "Tech Symposium" has no data source → never rendered; there is no updates page → no fake "View
+  all" link, rows deep-link instead. Honest `Unavailable` when nothing exists.
+- **D14 — Quick actions are all real.** Download Prospectus (existing `downloadPDF`), Visit Website
+  (`https://` external, only if `website`), View Photo Gallery (only when `image_url`/panoramas
+  exist, else honest toast → `?tab=profile` media), Get Directions (Google Maps of the real address).
+- **D15 — feature chips are EARNED from data**, not static: Quality Education ← NAAC/NBA,
+  Industry Exposure ← career/industry flags, Modern Infrastructure ← infra flags, Strong Placements
+  ← placement ≥ 75%. An empty college shows no chips.
+- **D16 — real numbers, never the mockup's.** Exact course count (2 for Meridian), 88%,
+  ₹6,20,000/₹24,00,000, "42 acres" (real `infra.campus_area`, not the mockup's 120), ROI computed
+  as `avg_package / first course total` to 1 decimal with a "Not a ranking" pill.
+
+**New/changed files:** rewrite of `features/college/tabs/overview.tsx` (local sections
+`OverviewHero`/`FactTile`/`AboutCollege`/`QuickActions`/`KeyInfo`/`ValueInsight`/`RecentUpdates`/
+`FutureCard`); one-line edit to `features/college/college-area.tsx` (`<OverviewTab c={c} />`).
+Read-only tab — no new mutations, no token/RLS/shell changes. Deep links reuse the `?tab=` param
+via `router.push('?tab=…', { scroll: false })` (§3.7).
 
 ### §6.3a Shared panels live once
 `features/shared/shared-panels.tsx` holds `TicketsPanel`, `ReviewModerationPanel`,

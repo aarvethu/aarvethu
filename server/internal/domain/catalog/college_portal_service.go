@@ -35,13 +35,19 @@
  //   replacing the reference's hardcoded demo values (implementation decision).
  package catalog
  
- import (
- 	"context"
- 
- 	"github.com/jackc/pgx/v5"
- 
- 	phttp "github.com/aarvethu/server/internal/platform/http"
- )
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	phttp "github.com/aarvethu/server/internal/platform/http"
+)
  
  // MissingSectionLabels are the reference MISSING_LABELS (L454), verbatim.
  var MissingSectionLabels = []string{
@@ -104,6 +110,9 @@
  	Exam        string `json:"exam"`
  	SeatsTotal  int    `json:"seats_total"`
  	Tuition     float64 `json:"tuition"`
+ 	// AdmissionRoute is the image's "Admission mode" select (§6.1m); stored
+ 	// as-is (free TEXT, empty allowed).
+ 	AdmissionRoute string `json:"admission_route"`
  }
  
  // UpdateCourseRequest carries the editable course fields (reference saveEdit).
@@ -117,44 +126,60 @@
  	Tuition     float64 `json:"tuition"`
  }
  
- // PortalService implements the college portal write side.
- type PortalService struct {
- 	repo *Repository
- }
- 
- // NewPortalService creates the portal service.
- func NewPortalService(repo *Repository) *PortalService {
- 	return &PortalService{repo: repo}
- }
- 
- // GetPortal returns the college's own full portal payload: detail, completion,
- // ARV, analytics, verification banner state.
- func (s *PortalService) GetPortal(ctx context.Context, tx pgx.Tx, collegeID string) (map[string]interface{}, error) {
- 	// Load the college's own profile regardless of verification status (a draft
- 	// college must be able to render its portal; public GetCollegeByID filters
- 	// to verified only, which would 404 for a draft partner).
- 	detail, err := s.repo.GetCollegeByIDAnyStatus(ctx, tx, collegeID)
- 	if err != nil {
- 		return nil, err
- 	}
- 	if detail == nil {
- 		return nil, phttp.NewNotFound("college not found")
- 	}
- 
- 	completion := s.ComputeCompletion(detail)
- 	arv := s.ComputeARV(detail, completion.Percent)
- 	analytics, err := s.repo.PortalAnalytics(ctx, tx, collegeID)
- 	if err != nil {
- 		return nil, err
- 	}
- 
- 	return map[string]interface{}{
- 		"college":     detail,
- 		"completion":  completion,
- 		"arv":         arv,
- 		"analytics":   analytics,
- 	}, nil
- }
+// PortalService implements the college portal write side.
+type PortalService struct {
+	repo *Repository
+	r2   ImageStore // presign image URLs + upload college building photos
+}
+
+// NewPortalService creates the portal service.
+func NewPortalService(repo *Repository, r2 ImageStore) *PortalService {
+	return &PortalService{repo: repo, r2: r2}
+}
+
+// GetPortal returns the college's own full portal payload: detail, completion,
+// ARV, analytics, verification banner state.
+func (s *PortalService) GetPortal(ctx context.Context, tx pgx.Tx, collegeID string) (map[string]interface{}, error) {
+	// Load the college's own profile regardless of verification status (a draft
+	// college must be able to render its portal; public GetCollegeByID filters
+	// to verified only, which would 404 for a draft partner).
+	detail, err := s.repo.GetCollegeByIDAnyStatus(ctx, tx, collegeID)
+	if err != nil {
+		return nil, err
+	}
+	if detail == nil {
+		return nil, phttp.NewNotFound("college not found")
+	}
+	detail.ImageURL = s.presignImageURL(ctx, detail.ImageURL)
+
+	completion := s.ComputeCompletion(detail)
+	arv := s.ComputeARV(detail, completion.Percent)
+	analytics, err := s.repo.PortalAnalytics(ctx, tx, collegeID)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]interface{}{
+		"college":     detail,
+		"completion":  completion,
+		"arv":         arv,
+		"analytics":   analytics,
+	}, nil
+}
+
+// presignImageURL turns a stored R2 object key into a displayable presigned GET
+// URL. Empty key (no upload) stays empty; a missing store or presign failure
+// returns the raw key so the slot degrades gracefully.
+func (s *PortalService) presignImageURL(ctx context.Context, key string) string {
+	if key == "" || s.r2 == nil {
+		return key
+	}
+	u, err := s.r2.PresignGet(ctx, key, 15*time.Minute)
+	if err != nil {
+		return key
+	}
+	return u
+}
  
  // ComputeCompletion applies the 12 reference checks to a CollegeDetail.
  func (s *PortalService) ComputeCompletion(d *CollegeDetail) CollegeCompletion {
@@ -283,16 +308,100 @@ func (s *PortalService) GetMotivation(ctx context.Context, tx pgx.Tx, collegeID 
  	return next, nil
  }
  
- // UpdateBasicDetails patches the college's own basic fields (profile editor,
- // reference CollegeProfileEditor L1270–1277).
- func (s *PortalService) UpdateBasicDetails(ctx context.Context, tx pgx.Tx, collegeID string, fields map[string]interface{}) error {
- 	allowed := map[string]bool{
- 		"name": true, "short_name": true, "established_year": true,
- 		"website": true, "official_email": true, "official_phone": true, "alt_phone": true,
- 		"state": true, "district": true, "city": true, "locality": true, "pin": true, "address": true,
- 	}
- 	return s.repo.UpdateCollegeFields(ctx, tx, collegeID, fields, allowed)
- }
+// UpdateBasicDetails patches the college's own basic fields (profile editor,
+// reference CollegeProfileEditor L1270–1277).
+func (s *PortalService) UpdateBasicDetails(ctx context.Context, tx pgx.Tx, collegeID string, fields map[string]interface{}) error {
+	allowed := map[string]bool{
+		"name": true, "short_name": true, "established_year": true,
+		"website": true, "official_email": true, "official_phone": true, "alt_phone": true,
+		"state": true, "district": true, "city": true, "locality": true, "pin": true, "address": true,
+		// Profile content (migration 031/032) — image-ditto profile-tab rebuild.
+		"description": true, "students_count": true,
+		"linkedin_url": true, "twitter_url": true, "instagram_url": true,
+		"youtube_url": true, "facebook_url": true,
+	}
+	// Server-side trust rules (§3.4), mirroring the UI counters: description ≤
+	// 500, students_count ≥ 0, social URLs must be empty or http(s). The DB
+	// CHECK constraints enforce the same limits as defense-in-depth.
+	for k, v := range fields {
+		switch k {
+		case "description":
+			s, ok := v.(string)
+			if !ok {
+				return phttp.NewBadRequest(k + " must be a string")
+			}
+			if len([]rune(s)) > 500 {
+				return phttp.NewBadRequest("description must be 500 characters or fewer")
+			}
+		case "students_count":
+			if v == nil {
+				fields[k] = nil
+				continue
+			}
+			n, ok := toInt(v)
+			if !ok || n < 0 {
+				return phttp.NewBadRequest("students_count must be a non-negative integer")
+			}
+			fields[k] = n
+		case "linkedin_url", "twitter_url", "instagram_url", "youtube_url", "facebook_url":
+			s, ok := v.(string)
+			if !ok {
+				return phttp.NewBadRequest(k + " must be a string")
+			}
+			if s != "" && !strings.HasPrefix(s, "http://") && !strings.HasPrefix(s, "https://") {
+				return phttp.NewBadRequest(k + " must be a valid http(s) URL")
+			}
+			if len([]rune(s)) > 300 {
+				return phttp.NewBadRequest(k + " must be 300 characters or fewer")
+			}
+		}
+	}
+	return s.repo.UpdateCollegeFields(ctx, tx, collegeID, fields, allowed)
+}
+
+// allowedImageExt maps an allowed image extension to its HTTP content type.
+var allowedImageExt = map[string]string{
+	".jpg":  "image/jpeg",
+	".jpeg": "image/jpeg",
+	".png":  "image/png",
+	".webp": "image/webp",
+}
+
+// MaxCollegeImageSize caps the uploaded building photo at 5MB.
+const MaxCollegeImageSize = 5 << 20
+
+// UploadCollegeImage stores the college's building photo in R2 and records its
+// object key in catalog.colleges.image_url. Single mutation path (§3.5) with
+// server-side validation (§3.4): only jpg/png/webp under 5MB are accepted.
+func (s *PortalService) UploadCollegeImage(ctx context.Context, tx pgx.Tx, collegeID, filename, contentType string, body io.Reader) (string, error) {
+	if s.r2 == nil {
+		return "", phttp.NewBadRequest("image storage is not configured")
+	}
+	ext := strings.ToLower(filepath.Ext(filename))
+	ct, ok := allowedImageExt[ext]
+	if !ok {
+		return "", phttp.NewBadRequest("only JPG, PNG or WEBP images are allowed")
+	}
+	limited := io.LimitReader(body, MaxCollegeImageSize+1)
+	data, err := io.ReadAll(limited)
+	if err != nil {
+		return "", err
+	}
+	if len(data) > MaxCollegeImageSize {
+		return "", phttp.NewBadRequest("image must be 5MB or smaller")
+	}
+	if len(data) == 0 {
+		return "", phttp.NewBadRequest("empty image file")
+	}
+	key := "colleges/" + collegeID + "/cover" + ext
+	if err := s.r2.Put(ctx, key, bytes.NewReader(data), ct); err != nil {
+		return "", err
+	}
+	if err := s.repo.SetCollegeImageURL(ctx, tx, collegeID, key); err != nil {
+		return "", err
+	}
+	return s.presignImageURL(ctx, key), nil
+}
  
  // UpdateSection upserts a 1:1 extension table (legal, representative, bank,
  // infra, admission, placement, hostel, food) or the JSONB flag sets (startup,
@@ -359,6 +468,7 @@ func (s *PortalService) GetMotivation(ctx context.Context, tx pgx.Tx, collegeID 
  		SeatsRemaining: seatsTotal,
  		SeatStatus:     "information_only",
  		AdmissionOpen:  true,
+ 		AdmissionRoute: req.AdmissionRoute,
  	}
  	if err := s.repo.InsertCourse(ctx, tx, collegeID, course, req.Tuition); err != nil {
  		return nil, err
@@ -438,9 +548,33 @@ func (s *PortalService) GetMotivation(ctx context.Context, tx pgx.Tx, collegeID 
  	return b
  }
  
- func orDefault(v, d string) string {
- 	if v == "" {
- 		return d
- 	}
- 	return v
- }
+func orDefault(v, d string) string {
+	if v == "" {
+		return d
+	}
+	return v
+}
+
+// toInt coerces a JSON-decoded value to int. Accepts json.Number, float64
+// (whole), and int forms — used to normalize students_count before the write.
+func toInt(v interface{}) (int, bool) {
+	switch n := v.(type) {
+	case json.Number:
+		i, err := n.Int64()
+		if err != nil {
+			return 0, false
+		}
+		return int(i), true
+	case float64:
+		if n != float64(int64(n)) {
+			return 0, false
+		}
+		return int(n), true
+	case int:
+		return n, true
+	case int64:
+		return int(n), true
+	default:
+		return 0, false
+	}
+}

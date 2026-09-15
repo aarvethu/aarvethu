@@ -30,6 +30,8 @@
  | `system` | Audit log, legal docs, reference data, config | Admin, support | Admin, system |
  
  RLS policies enforce college-level isolation within shared tables (e.g., `admissions.applications` rows are visible to the college that owns them or the student who created them).
+
+**Seeding with FORCE RLS (Neon note):** migration `013_rls_force.sql` FORCEs RLS on all 34 data tables (plus `college_profile_views` in 021 and `important_dates` in 029), so even the table owner is bound when the owner lacks `BYPASSRLS`. Locally a true superuser (`DB_MAINT_DSN`) bypasses this. On Neon there is no superuser; the Neon owner role may or may not carry `BYPASSRLS` depending on project. Where it does (this project's `neondb_owner`), the owner can seed directly. Where it does not, seed inserts would fail RLS. The migrate tool therefore toggles `FORCE` off around each seed file, runs the seed as the table-owning Neon role, then re-applies `FORCE` (`server/cmd/migrate/rls_unforce.go`). This touches only the FORCE flag — never a policy, and never the append-only `system.audit_log`. The runtime role `aarvethu_app` is a dedicated non-owner, non-`BYPASSRLS` role so RLS binds for the server; `DB_DSN` must never point at a `BYPASSRLS` role.
  
  ### 1.2 ID Strategy
  
@@ -133,7 +135,7 @@
  
  ### 4.1 `platform.users`
  
- **Purpose:** Core identity table. One row per human account — student, college partner, support staff, or super admin. Email is the login key (case-insensitive).
+ **Purpose:** Core identity table. One row per human account — student, college partner, support staff, or super admin. **Email is the login key (case-insensitive) for staff roles; `mobile` is the student login identity** (OTP login, migration 033 — user-directed deviation 2026-09-15, AGENTS.md §3.2).
  
  | # | Column | Type | Null | Default | Key | Constraints | Description |
  |---|---|---|---|---|---|---|---|
@@ -142,7 +144,7 @@
  | 3 | `password_hash` | TEXT | NO | | | | Argon2id or bcrypt hash — never plaintext |
  | 4 | `role` | `user_role` | NO | | | | `student` / `college` / `support` / `admin` |
  | 5 | `name` | TEXT | NO | | | | Display name |
- | 6 | `mobile` | TEXT | YES | | | **CK** `ck_users_mobile` `~ '^[6-9]\d{9}$'` | 10-digit Indian mobile, null for non-students |
+ | 6 | `mobile` | TEXT | YES | | | **CK** `ck_users_mobile` `~ '^[6-9]\d{9}$'`, **UQ** `uq_users_active_mobile` (partial) | 10-digit Indian mobile; **student OTP-login identity**; partial unique where `deleted_at IS NULL` (migration 033); null for non-students |
  | 7 | `student_id` | TEXT | YES | | | **UQ** `uk_users_student_id` | `ARV-STU-XXXXXXXX`, students only |
  | 8 | `college_id` | UUID | YES | | **FK** → `catalog.colleges(id)` | | College scope, college role only |
  | 9 | `suspended` | BOOLEAN | NO | `false` | | | Account suspension flag |
@@ -155,6 +157,8 @@
  - `ck_users_role_college`: `role = 'college' AND college_id IS NOT NULL` OR `role != 'college'`
  - `ck_users_role_student_id`: `role = 'student' AND student_id IS NOT NULL` OR `role != 'student'`
  - `ck_users_email`: `email ~ '^[^@]+@[^@]+\.[^@]+$'`
+ - `uq_users_active_mobile` (partial, migration 033): `UNIQUE (mobile) WHERE mobile IS NOT NULL AND deleted_at IS NULL` — a mobile lookup resolves to at most one active account (student OTP login).
+ - The `users_auth_lookup` RLS policy (migration 033) matches **both** `email = app.auth_email` **and** `mobile = app.auth_mobile` for the unauthenticated login lookups (defense-in-depth parity). `platform.users` stays ENABLE-not-FORCE (auth trust boundary, migration 013).
  
  **Sample rows (5):**
  
@@ -239,10 +243,18 @@
  | 27 | `scholarships` | TEXT | YES | | | | Free-text scholarship description |
  | 28 | `min_tuition` | NUMERIC(12,2) | YES | | | **IDX** | Materialized `MIN(course_fees.tuition)` across active courses — maintained by trigger on `course_fees` INSERT/UPDATE/DELETE. Powers the `maxFee` search filter without an aggregation join. NULL if no courses. |
  | 29 | `correction_note` | TEXT | YES | | | | Admin's correction request text shown to college (`c.correctionNote`, ref line 1471) |
- | 30 | `suspend_reason` | TEXT | YES | | | | Reason recorded on college suspension (`c.suspendReason`, ref line 1428) |
- | 31 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
- | 32 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
- | 33 | `deleted_at` | TIMESTAMPTZ | YES | | | | Soft delete |
+ | 30 | `description` | TEXT | YES | | | **CK** `char_length(description) <= 500` | About your institution (profile tab, migration 031) |
+ | 31 | `students_count` | INT | YES | | | **CK** `>= 0` | Self-reported student count, profile Quick-info tile (migration 031) |
+ | 32 | `linkedin_url` | TEXT | YES | | | **CK** empty or `~* '^https?://'` | Social link (migration 031) |
+ | 33 | `twitter_url` | TEXT | YES | | | **CK** empty or `~* '^https?://'` | Social link (migration 031) |
+ | 34 | `instagram_url` | TEXT | YES | | | **CK** empty or `~* '^https?://'` | Social link (migration 031) |
+ | 35 | `youtube_url` | TEXT | YES | | | **CK** empty or `~* '^https?://'` | Social link (migration 031) |
+ | 36 | `facebook_url` | TEXT | YES | | | **CK** empty or `~* '^https?://'` | Social link (migration 031) |
+ | 37 | `image_url` | TEXT | YES | | | | R2 object key of the uploaded building photo — empty = upload empty state (migration 032). `tagline` was removed in 032 (hero no longer shows a quote). |
+ | 38 | `suspend_reason` | TEXT | YES | | | | Reason recorded on college suspension (`c.suspendReason`, ref line 1428) |
+ | 39 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ | 40 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ | 41 | `deleted_at` | TIMESTAMPTZ | YES | | | | Soft delete |
  
  **Sample rows (5):**
  
@@ -900,7 +912,7 @@
  | 4 | `status` | `document_status` | NO | `'uploaded'` | | | `uploaded` / `verified` / `rejected` |
  | 5 | `r2_object_key` | TEXT | YES | | | | Cloudflare R2 object key (replaces in-memory blob store) |
  | 6 | `r2_bucket` | TEXT | YES | | | | R2 bucket name |
- | 7 | `digilocker_ref` | TEXT | YES | | | | DigiLocker document reference (if pulled via DigiLocker) |
+ | 7 | `digilocker_ref` | TEXT | YES | | | | DigiLocker document reference (if pulled via DigiLocker) — **DigiLocker disabled (AGENTS.md §3.2), column retained for future re-enable; no active writes** |
  | 8 | `content_type` | TEXT | YES | | | | MIME type |
  | 9 | `size_bytes` | BIGINT | YES | | | | File size |
  | 10 | `verified_at` | TIMESTAMPTZ | YES | | | | |
@@ -919,6 +931,8 @@
  | 5 | *(app2)* | 12th Marksheet | uploaded | docs/app2/d8-12th.pdf | |
  
  > Rows 1–4 from `seed()` app1 documents (line 251). Row 5 from app2 (line 261 — `d8` status `uploaded`).
+ 
+ > **DigiLocker is disabled (user-directed deviation 2026-09-15, AGENTS.md §3.2).** The `digilocker_ref` column and the seeded `digilocker:*` sample values are retained for schema fidelity and future re-enable; no live code writes them today (the `/api/digilocker/*` routes are not mounted).
  
  ---
  

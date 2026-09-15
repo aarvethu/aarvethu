@@ -1,49 +1,47 @@
- // Package payment provides payment gateway integration (Razorpay).
+ // Package payment provides the internal payment gateway used by the
+ // admissions payment flow.
  // server-architecture.md §10.
  //
- // Mock fallback: when RAZORPAY_KEY_ID is empty, the service operates in
- // "mock" mode — it simulates the 900ms processing delay and returns a fake
- // transaction ID, matching the reference prototype's sandbox payment behavior.
- // When real credentials are provided in server/.env, the mock is bypassed
- // and real Razorpay API calls are made.
+ // Razorpay gateway is DISABLED (user-directed deviation, 2026-09-15, AGENTS.md
+ // §3.2): the real-Razorpay config fields, env reads and API path are commented
+ // out. The service is ALWAYS in mock mode — it simulates the 900ms processing
+ // delay and returns a fake transaction ID, matching the reference prototype's
+ // sandbox payment behavior. The payment *step* (application fee → status
+ // machine → receipts → admin Payments tab) stays fully functional through this
+ // internal mock gateway; no real money is involved.
+ //
+ // Re-enable real Razorpay by uncommenting the fields + constructor params and
+ // restoring the real API path (TODO P4).
  package payment
- 
+
  import (
  	"context"
  	"fmt"
  	"time"
  )
- 
+
  // Service wraps the payment gateway client.
  type Service struct {
- 	mode           string // sandbox | production
- 	razorpayKeyID  string
- 	razorpaySecret string
- 	webhookSecret  string
+ 	// Razorpay gateway disabled (AGENTS.md §3.2). Fields removed.
+ 	// mode           string // sandbox | production
+ 	// razorpayKeyID  string
+ 	// razorpaySecret string
+ 	// webhookSecret  string
  }
- 
- // New creates a payment service from config.
- func New(mode, keyID, secret, webhookSecret string) *Service {
- 	return &Service{
- 		mode:           mode,
- 		razorpayKeyID:  keyID,
- 		razorpaySecret: secret,
- 		webhookSecret:  webhookSecret,
- 	}
+
+ // New creates a mock-only payment service.
+ func New() *Service {
+ 	return &Service{}
  }
- 
- // Mode returns the current payment mode (sandbox, production, or mock).
+
+ // Mode returns the current payment mode. Always "mock" (Razorpay disabled).
  func (s *Service) Mode() string {
- 	if s.IsMock() {
- 		return "mock"
- 	}
- 	return s.mode
+ 	return "mock"
  }
- 
- // IsMock returns true when no real Razorpay credentials are configured.
- // In mock mode, payments are simulated (900ms delay, fake txn ID).
+
+ // IsMock always returns true — the Razorpay gateway is disabled.
  func (s *Service) IsMock() bool {
- 	return s.razorpayKeyID == ""
+ 	return true
  }
  
  // PaymentResult is returned by ProcessPayment.
@@ -58,20 +56,19 @@
  }
  
  // ProcessPayment processes a payment through the gateway.
- // In mock mode, simulates the 900ms processing delay and returns a fake txn ID,
- // matching the reference prototype's sandbox payment behavior.
- // In real mode, creates a Razorpay order and captures the payment (TODO P4).
+ // Always mock: simulates the 900ms processing delay and returns a fake txn ID,
+ // matching the reference prototype's sandbox payment behavior. The real
+ // Razorpay flow is disabled (AGENTS.md §3.2); re-enable by uncommenting the
+ // TODO P4 path in a future build.
  func (s *Service) ProcessPayment(ctx context.Context, amount float64, method string) (*PaymentResult, error) {
- 	if s.IsMock() {
- 		return s.mockProcessPayment(amount, method), nil
- 	}
- 
- 	// TODO P4: implement real Razorpay flow:
- 	//   1. POST /v1/orders to create an order for `amount`
- 	//   2. Client-side: initialize Razorpay checkout with the order ID
- 	//   3. POST /v1/payments/:id/capture to capture the payment
- 	//   4. Verify the webhook signature with webhookSecret
- 	// Until then, fall through to mock so the flow doesn't break.
+ 	// Razorpay gateway disabled (AGENTS.md §3.2) — always mock.
+ 	// if !s.IsMock() {
+ 	// 	// TODO P4: implement real Razorpay flow:
+ 	// 	//   1. POST /v1/orders to create an order for `amount`
+ 	// 	//   2. Client-side: initialize Razorpay checkout with the order ID
+ 	// 	//   3. POST /v1/payments/:id/capture to capture the payment
+ 	// 	//   4. Verify the webhook signature with webhookSecret
+ 	// }
  	return s.mockProcessPayment(amount, method), nil
  }
  
@@ -93,11 +90,11 @@
  }
  
  // VerifyWebhook verifies the signature of a Razorpay webhook.
- // In mock mode, always returns true (no real signature to check).
+ // Always returns true — the Razorpay gateway (and its webhook) is disabled.
  func (s *Service) VerifyWebhook(signature, body string) bool {
- 	if s.IsMock() {
- 		return true
- 	}
- 	// TODO P4: HMAC-SHA256 verification with webhookSecret
+ 	// Razorpay disabled — no real signature to check.
+ 	// if !s.IsMock() {
+ 	// 	// TODO P4: HMAC-SHA256 verification with webhookSecret
+ 	// }
  	return true
  }

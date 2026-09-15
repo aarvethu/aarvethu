@@ -120,18 +120,43 @@
  		// Seed files AND SECURITY DEFINER migrations run as the superuser
  		// maintenance connection (RLS bypass + role/function ownership).
  		// Regular migrations run as the app role so it owns the tables.
- 		base := filepath.Base(file)
- 		needsSuperuser := strings.HasPrefix(base, "seed") ||
- 			strings.Contains(file, "/seed/") ||
- 			strings.Contains(base, "security_definer")
- 		target := pool
- 		if needsSuperuser {
- 			target = seedPool
- 		}
- 		if err := runFile(ctx, target, file); err != nil {
- 			slog.Error("migration failed", "file", file, "error", err)
- 			os.Exit(1)
- 		}
+		base := filepath.Base(file)
+		needsSuperuser := strings.HasPrefix(base, "seed") ||
+			strings.Contains(file, "/seed/") ||
+			strings.Contains(base, "security_definer")
+		target := pool
+		if needsSuperuser {
+			target = seedPool
+		}
+
+		// Seed files insert into FORCE-RLS tables. On Neon there is no superuser
+		// (the Neon owner role has no BYPASSRLS), so FORCE binds even the table
+		// owner. Toggle FORCE off around the seed so the owner can insert, then
+		// re-apply it. See rls_unforce.go. Idempotent + safe — seed only runs
+		// deliberately.
+		if strings.HasPrefix(base, "seed") {
+			if err := unforceRLS(ctx, seedPool); err != nil {
+				slog.Error("unforce RLS failed before seed", "file", file, "error", err)
+				os.Exit(1)
+			}
+			// Re-apply FORCE even if the seed fails, so a failed run never leaves
+			// the data tables un-forced (trust rule §3.4).
+			seedErr := runFile(ctx, seedPool, file)
+			if ferr := reforceRLS(ctx, seedPool); ferr != nil {
+				slog.Error("re-force RLS failed after seed", "file", file, "error", ferr)
+				os.Exit(1)
+			}
+			if seedErr != nil {
+				slog.Error("migration failed", "file", file, "error", seedErr)
+				os.Exit(1)
+			}
+			continue
+		}
+
+		if err := runFile(ctx, target, file); err != nil {
+			slog.Error("migration failed", "file", file, "error", err)
+			os.Exit(1)
+		}
  	}
  
  	slog.Info("all migrations and seed applied successfully")

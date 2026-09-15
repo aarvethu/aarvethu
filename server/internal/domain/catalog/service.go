@@ -4,41 +4,87 @@
  // server-architecture.md §5.2, implementation-plan.md §4.4.2.
  package catalog
  
- import (
- 	"context"
+import (
+	"context"
+	"io"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	phttp "github.com/aarvethu/server/internal/platform/http"
+)
  
- 	"github.com/jackc/pgx/v5"
- 
- 	phttp "github.com/aarvethu/server/internal/platform/http"
- )
- 
- // Service holds the business logic for catalog reads.
- type Service struct {
- 	repo *Repository
- }
- 
- func NewService(repo *Repository) *Service {
- 	return &Service{repo: repo}
- }
- 
- // ListColleges returns verified colleges for the landing page "Popular colleges" section.
- // Mirrors the reference's featured = db.colleges.filter(c => c.partnerStatus === "verified").slice(0, 4).
- // RLS enforces the verified filter server-side (trust rule §12.2).
- func (s *Service) ListColleges(ctx context.Context, tx pgx.Tx, limit int) ([]CollegeCard, error) {
- 	return s.repo.ListColleges(ctx, tx, limit)
- }
- 
- // SearchColleges returns verified colleges matching the search filters.
- // Mirrors the reference SearchPage (lines 948–991).
- // RLS enforces the verified filter server-side (trust rule §12.2).
- func (s *Service) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilters) ([]CollegeCard, error) {
- 	return s.repo.SearchColleges(ctx, tx, f)
- }
- 
+// Service holds the business logic for catalog reads.
+type Service struct {
+	repo *Repository
+	r2   ImageStore
+}
+
+// ImageStore is the minimal R2 surface the catalog domain needs: turn a stored
+// image object key into a displayable presigned URL, and store an uploaded
+// image. Implemented by *r2.Service. Injected so the catalog domain never
+// depends on the R2 package directly (server-architecture.md §3.5 cross-domain
+// via interfaces).
+type ImageStore interface {
+	PresignGet(ctx context.Context, key string, expiry time.Duration) (string, error)
+	Put(ctx context.Context, key string, body io.Reader, contentType string) error
+}
+
+func NewService(repo *Repository, r2 ImageStore) *Service {
+	return &Service{repo: repo, r2: r2}
+}
+
+// presignImageURL converts a stored R2 object key into a presigned GET URL for
+// display. An empty key (no uploaded image) stays empty. If the store is absent
+// or presigning fails, the raw key is returned so the slot falls back gracefully.
+func (s *Service) presignImageURL(ctx context.Context, key string) string {
+	if key == "" || s.r2 == nil {
+		return key
+	}
+	u, err := s.r2.PresignGet(ctx, key, 15*time.Minute)
+	if err != nil {
+		return key
+	}
+	return u
+}
+
+// ListColleges returns verified colleges for the landing page "Popular colleges" section.
+// Mirrors the reference's featured = db.colleges.filter(c => c.partnerStatus === "verified").slice(0, 4).
+// RLS enforces the verified filter server-side (trust rule §12.2).
+func (s *Service) ListColleges(ctx context.Context, tx pgx.Tx, limit int) ([]CollegeCard, error) {
+	cards, err := s.repo.ListColleges(ctx, tx, limit)
+	if err != nil {
+		return nil, err
+	}
+	for i := range cards {
+		cards[i].ImageURL = s.presignImageURL(ctx, cards[i].ImageURL)
+	}
+	return cards, nil
+}
+
+// SearchColleges returns verified colleges matching the search filters.
+// Mirrors the reference SearchPage (lines 948–991).
+// RLS enforces the verified filter server-side (trust rule §12.2).
+func (s *Service) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilters) ([]CollegeCard, error) {
+	cards, err := s.repo.SearchColleges(ctx, tx, f)
+	if err != nil {
+		return nil, err
+	}
+	for i := range cards {
+		cards[i].ImageURL = s.presignImageURL(ctx, cards[i].ImageURL)
+	}
+	return cards, nil
+}
+
 // GetCollegeByID returns the full read-side profile of a single verified college.
 // RLS + the repository's verified filter enforce trust rule §12.2.
 func (s *Service) GetCollegeByID(ctx context.Context, tx pgx.Tx, id string) (*CollegeDetail, error) {
-	return s.repo.GetCollegeByID(ctx, tx, id)
+	d, err := s.repo.GetCollegeByID(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	d.ImageURL = s.presignImageURL(ctx, d.ImageURL)
+	return d, nil
 }
 
 // GetCutoffs returns every verified college's published cutoff/eligibility text

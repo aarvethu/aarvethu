@@ -29,25 +29,28 @@
  //     - only while currently requested; no other conditions (parity).
  package admissions
  
- import (
- 	"context"
- 	"fmt"
- 	"math"
- 
- 	"github.com/jackc/pgx/v5"
- 
- 	phttp "github.com/aarvethu/server/internal/platform/http"
- )
- 
- // LifecycleService implements student-side lifecycle actions.
- type LifecycleService struct {
- 	repo *Repository
- }
- 
- // NewLifecycleService creates the lifecycle service.
- func NewLifecycleService(repo *Repository) *LifecycleService {
- 	return &LifecycleService{repo: repo}
- }
+import (
+	"context"
+	"fmt"
+	"math"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/aarvethu/server/internal/platform/realtime"
+	phttp "github.com/aarvethu/server/internal/platform/http"
+)
+
+// LifecycleService implements student-side lifecycle actions.
+type LifecycleService struct {
+	repo *Repository
+	pub  realtime.Publisher
+}
+
+// NewLifecycleService creates the lifecycle service. pub may be nil to disable
+// realtime push (tests, degraded mode).
+func NewLifecycleService(repo *Repository, pub realtime.Publisher) *LifecycleService {
+	return &LifecycleService{repo: repo, pub: pub}
+}
  
  // Withdraw retracts the student's application with the reference 50% refund
  // request (L893–905).
@@ -224,11 +227,15 @@
  	if rr.Type == "admission_fee" {
  		typeLabel = "admission cancellation"
  	}
- 	notifText := fmt.Sprintf("Your refund/cancellation request (%s) has been %s.", typeLabel, decision)
- 	if err := s.repo.InsertNotification(ctx, tx, rr.StudentEmail, notifText); err != nil {
- 		return nil, err
- 	}
- 	_ = studentEmail // notification goes to the applicant, not the admin
+	notifText := fmt.Sprintf("Your refund/cancellation request (%s) has been %s.", typeLabel, decision)
+	if err := s.repo.InsertNotification(ctx, tx, rr.StudentEmail, notifText); err != nil {
+		return nil, err
+	}
+	// Push a notif hint so the student's badge/list refresh in realtime.
+	if s.pub != nil {
+		s.pub.PublishAfterCommit(ctx, realtime.NotifTopic(rr.StudentEmail), `{"reason":"changed"}`)
+	}
+	_ = studentEmail // notification goes to the applicant, not the admin
  
  	rr.Status = decision
  	return rr, nil

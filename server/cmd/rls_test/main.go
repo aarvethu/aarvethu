@@ -33,6 +33,7 @@ const (
 	maintDSN = "postgres://aarvethu:aarvethu@localhost:5432/aarvethu?sslmode=disable"
 
 	studentEmail  = "student@demo.aarvethu.com"            // seeded student
+	studentMobile = "9876543210"                           // seeded student mobile (OTP login identity, migration 033)
 	studentUserID = "aaaa1111-0000-0000-0000-000000000001" // seeded student user id
 	collegeID     = "11111111-0000-0000-0000-000000000001" // Meridian (owns app …002)
 )
@@ -139,6 +140,13 @@ func main() {
 		"SELECT count(*) FROM platform.users WHERE email = current_setting('app.auth_email', true)",
 		map[string]string{"app.auth_email": studentEmail})
 	pass = check(pass, n == 1, fmt.Sprintf("auth lookup expression matches %d row (want 1)", n))
+
+	// 8b. users_auth_lookup also matches by mobile (migration 033) for the
+	//     unauthenticated student OTP-login lookup (app.auth_mobile GUC).
+	n, _ = count(ctx, conn,
+		"SELECT count(*) FROM platform.users WHERE mobile = current_setting('app.auth_mobile', true)",
+		map[string]string{"app.auth_mobile": studentMobile})
+	pass = check(pass, n == 1, fmt.Sprintf("auth mobile lookup matches %d row (want 1)", n))
 
 	fmt.Println()
 	if pass {

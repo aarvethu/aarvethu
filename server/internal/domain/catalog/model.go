@@ -86,6 +86,18 @@
 	Views30d        int  `json:"views_30d"`
 	CoursesCount    int  `json:"courses_count"`
 	HasOpenDrive    bool `json:"has_open_drive"`
+
+	// Profile content (migration 031 + 032): image-ditto profile-tab rebuild.
+	Description   string `json:"description"`
+	StudentsCount *int   `json:"students_count,omitempty"`
+	LinkedInURL   string `json:"linkedin_url"`
+	TwitterURL    string `json:"twitter_url"`
+	InstagramURL  string `json:"instagram_url"`
+	YouTubeURL    string `json:"youtube_url"`
+	FacebookURL   string `json:"facebook_url"`
+	// ImageURL is the R2 object key of the uploaded building photo (migration
+	// 032). Empty when the college has not uploaded one yet (empty state).
+	ImageURL string `json:"image_url"`
  
  	Legal          *CollegeLegal        `json:"legal,omitempty"`
  	Representative *CollegeRepresentative `json:"representative,omitempty"`

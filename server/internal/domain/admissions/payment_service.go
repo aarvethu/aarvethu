@@ -28,34 +28,37 @@
  // (single mutation path), so steps 2–6 are atomic.
  package admissions
  
- import (
- 	"context"
- 	"fmt"
- 	"math"
- 
- 	"github.com/jackc/pgx/v5"
- 
- 	"github.com/aarvethu/server/internal/integration/payment"
- 	phttp "github.com/aarvethu/server/internal/platform/http"
- )
- 
- // PaymentService wires payments to the repository and gateway.
- type PaymentService struct {
- 	repo   *Repository
- 	gw     *payment.Service
- 	terms  TermsProvider
- }
- 
- // TermsProvider supplies the current legal doc versions for consent
- // snapshots (system.terms_documents via the system domain).
- type TermsProvider interface {
- 	CurrentVersions(ctx context.Context, tx pgx.Tx) (terms, refundPolicy string, err error)
- }
- 
- // NewPaymentService creates the payment service.
- func NewPaymentService(repo *Repository, gw *payment.Service, terms TermsProvider) *PaymentService {
- 	return &PaymentService{repo: repo, gw: gw, terms: terms}
- }
+import (
+	"context"
+	"fmt"
+	"math"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/aarvethu/server/internal/integration/payment"
+	"github.com/aarvethu/server/internal/platform/realtime"
+	phttp "github.com/aarvethu/server/internal/platform/http"
+)
+
+// PaymentService wires payments to the repository and gateway.
+type PaymentService struct {
+	repo  *Repository
+	gw    *payment.Service
+	terms TermsProvider
+	pub   realtime.Publisher
+}
+
+// TermsProvider supplies the current legal doc versions for consent
+// snapshots (system.terms_documents via the system domain).
+type TermsProvider interface {
+	CurrentVersions(ctx context.Context, tx pgx.Tx) (terms, refundPolicy string, err error)
+}
+
+// NewPaymentService creates the payment service. pub may be nil to disable
+// realtime push (tests, degraded mode).
+func NewPaymentService(repo *Repository, gw *payment.Service, terms TermsProvider, pub realtime.Publisher) *PaymentService {
+	return &PaymentService{repo: repo, gw: gw, terms: terms, pub: pub}
+}
  
  // ApplicationFee computes the application fee (reference L1133):
  // ROUND(tuition * 0.005) + 300.
@@ -250,14 +253,18 @@
  		result.OffersClosed++
  	}
  
- 	// Notification (reference pattern for status changes).
- 	if err := s.repo.InsertNotification(ctx, tx, studentEmail,
- 		fmt.Sprintf("Admission confirmed — admission number %s.", admissionNumber)); err != nil {
- 		return nil, err
- 	}
- 
- 	return result, nil
- }
+	// Notification (reference pattern for status changes).
+	if err := s.repo.InsertNotification(ctx, tx, studentEmail,
+		fmt.Sprintf("Admission confirmed — admission number %s.", admissionNumber)); err != nil {
+		return nil, err
+	}
+	// Push a notif hint so the student's badge/list refresh in realtime.
+	if s.pub != nil {
+		s.pub.PublishAfterCommit(ctx, realtime.NotifTopic(studentEmail), `{"reason":"changed"}`)
+	}
+
+	return result, nil
+}
  
  // AcceptOffer records offer acceptance metadata (reference L918 — sets
  // offerAcceptedAt/By, does NOT change status; unlocks the pay-admission-fee

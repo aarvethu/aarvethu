@@ -43,7 +43,8 @@
 		r.Get("/portal", h.GetPortal)
 		r.Get("/portal/motivation", h.GetMotivation)
 		r.Patch("/profile", h.UpdateProfile)
- 		r.Post("/submit-verification", h.SubmitVerification)
+  		r.Post("/submit-verification", h.SubmitVerification)
+		r.Post("/media/image", h.UploadImage)
  
  		for _, section := range []string{"legal", "representative", "bank", "infra", "admission", "placement", "hostel", "food", "startup", "career"} {
  			r.Patch("/"+section, h.UpdateSection(section))
@@ -126,8 +127,39 @@ func (h *PortalHandler) GetMotivation(w http.ResponseWriter, r *http.Request) {
  		phttp.WriteError(w, err)
  		return
  	}
- 	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Profile saved."})
- }
+	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Profile saved."})
+}
+
+// UploadImage handles POST /college/media/image (multipart) — the college
+// uploads its building photo. Mirrors the admissions document upload pattern:
+// ParseMultipartForm → read the file → service stores it in R2 + records the
+// key. Returns the presigned image_url for immediate display.
+func (h *PortalHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
+	collegeID, ok := h.requireCollege(w, r)
+	if !ok {
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+
+	if err := r.ParseMultipartForm(MaxCollegeImageSize); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid multipart form (max 5MB)")
+		return
+	}
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		phttp.Error(w, http.StatusBadRequest, "missing file field")
+		return
+	}
+	defer file.Close()
+
+	imageURL, err := h.svc.UploadCollegeImage(r.Context(), tx, collegeID,
+		header.Filename, header.Header.Get("Content-Type"), file)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"image_url": imageURL, "message": "Image uploaded."})
+}
  
  // UpdateSection returns a handler for PATCH /college/{section}.
  func (h *PortalHandler) UpdateSection(section string) http.HandlerFunc {

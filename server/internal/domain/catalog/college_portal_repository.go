@@ -36,26 +36,35 @@
  	return err
  }
  
- // UpdateCollegeFields patches whitelisted basic-detail columns.
- func (r *Repository) UpdateCollegeFields(ctx context.Context, tx pgx.Tx, collegeID string, fields map[string]interface{}, allowed map[string]bool) error {
- 	var sets []string
- 	var args []interface{}
- 	for col, val := range fields {
- 		if !allowed[col] {
- 			continue
- 		}
- 		args = append(args, val)
- 		sets = append(sets, fmt.Sprintf("%s = $%d", col, len(args)))
- 	}
- 	if len(sets) == 0 {
- 		return nil
- 	}
- 	args = append(args, collegeID)
- 	query := fmt.Sprintf(`UPDATE catalog.colleges SET %s WHERE id = $%d::uuid`,
- 		strings.Join(sets, ", "), len(args))
- 	_, err := tx.Exec(ctx, query, args...)
- 	return err
- }
+// UpdateCollegeFields patches whitelisted basic-detail columns.
+func (r *Repository) UpdateCollegeFields(ctx context.Context, tx pgx.Tx, collegeID string, fields map[string]interface{}, allowed map[string]bool) error {
+	var sets []string
+	var args []interface{}
+	for col, val := range fields {
+		if !allowed[col] {
+			continue
+		}
+		args = append(args, val)
+		sets = append(sets, fmt.Sprintf("%s = $%d", col, len(args)))
+	}
+	if len(sets) == 0 {
+		return nil
+	}
+	args = append(args, collegeID)
+	query := fmt.Sprintf(`UPDATE catalog.colleges SET %s WHERE id = $%d::uuid`,
+		strings.Join(sets, ", "), len(args))
+	_, err := tx.Exec(ctx, query, args...)
+	return err
+}
+
+// SetCollegeImageURL records the R2 object key of the college's uploaded
+// building photo (migration 032). RLS colleges_own scopes the write to the
+// caller's own college.
+func (r *Repository) SetCollegeImageURL(ctx context.Context, tx pgx.Tx, collegeID, key string) error {
+	_, err := tx.Exec(ctx,
+		`UPDATE catalog.colleges SET image_url = $2 WHERE id = $1::uuid`, collegeID, key)
+	return err
+}
  
  // sectionTables maps section names to their tables + upsertable columns.
  var sectionTables = map[string]struct {

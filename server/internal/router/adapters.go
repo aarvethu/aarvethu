@@ -4,11 +4,60 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/aarvethu/server/internal/admin"
 	"github.com/aarvethu/server/internal/domain/catalog"
 	phttp "github.com/aarvethu/server/internal/platform/http"
+	pmw "github.com/aarvethu/server/internal/platform/middleware"
+	"github.com/aarvethu/server/internal/platform/realtime"
 )
+
+// chatAuthorizer implements realtime.Authorizer: it answers whether a WS
+// identity may subscribe to a chat topic by running a short RLS-scoped
+// transaction against engagement.chats. Because RLS policies are enforced, the
+// query returns only chats the user can see — the WHERE clause is belt-and-
+// suspenders on top of the RLS-enforced trust (server-architecture §4.2).
+type chatAuthorizer struct {
+	pool *pgxpool.Pool
+}
+
+func (a *chatAuthorizer) CanSubscribeChat(ctx context.Context, id realtime.Identity, chatID string) bool {
+	// Reconstruct the auth context from the ticket identity so SetRLSConfig can
+	// scope the transaction as the user (same config RLS uses for REST).
+	rctx := context.WithValue(ctx, pmw.CtxKey.UserID, id.UserID)
+	rctx = context.WithValue(rctx, pmw.CtxKey.UserEmail, id.Email)
+	rctx = context.WithValue(rctx, pmw.CtxKey.Role, id.Role)
+	rctx = context.WithValue(rctx, pmw.CtxKey.CollegeID, id.CollegeID)
+
+	conn, err := a.pool.Acquire(rctx)
+	if err != nil {
+		return false
+	}
+	defer conn.Release()
+
+	tx, err := conn.BeginTx(rctx, pgx.TxOptions{})
+	if err != nil {
+		return false
+	}
+	defer tx.Rollback(rctx)
+
+	if err := pmw.SetRLSConfig(rctx, tx); err != nil {
+		return false
+	}
+
+	var ok bool
+	err = tx.QueryRow(rctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM engagement.chats
+			WHERE id = $1::uuid
+			  AND (student_email = $2 OR college_id = $3)
+		)`, chatID, id.Email, id.CollegeID).Scan(&ok)
+	if err != nil {
+		return false
+	}
+	return ok
+}
 
 // portalAdapter adapts the catalog domain to the admin PortalProvider so the
 // Super Admin console can show completion/ARV for any college (including
