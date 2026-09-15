@@ -460,10 +460,10 @@ export default function LandingPage() {
                 {LEARNING_PARTNERS.map((p) => (
                   <div
                     key={p.src}
-                    className="shrink-0 snap-start w-[220px]"
+                    className="shrink-0 snap-start w-[420px]"
                     style={{ border: `1px solid ${C.border}`, borderRadius: 16, background: T.surface }}
                   >
-                    <div className="rounded-t-2xl overflow-hidden aspect-video" style={{ background: C.bubble }}>
+                    <div className="rounded-2xl overflow-hidden aspect-video" style={{ background: C.bubble }}>
                       <Image
                         src={p.src}
                         alt={p.label}
@@ -472,9 +472,6 @@ export default function LandingPage() {
                         className="h-full w-full object-contain"
                       />
                     </div>
-                    <p className="px-3 py-2.5 text-xs font-semibold truncate" style={{ color: T.body }}>
-                      {p.label}
-                    </p>
                   </div>
                 ))}
               </div>
@@ -492,10 +489,10 @@ export default function LandingPage() {
                 {CAREER_PARTNERS.map((p) => (
                   <div
                     key={p.src}
-                    className="shrink-0 snap-start w-[220px]"
+                    className="shrink-0 snap-start w-[420px]"
                     style={{ border: `1px solid ${C.border}`, borderRadius: 16, background: T.surface }}
                   >
-                    <div className="rounded-t-2xl overflow-hidden aspect-video" style={{ background: C.bubble }}>
+                    <div className="rounded-2xl overflow-hidden aspect-video" style={{ background: C.bubble }}>
                       <Image
                         src={p.src}
                         alt={p.label}
@@ -504,9 +501,6 @@ export default function LandingPage() {
                         className="h-full w-full object-contain"
                       />
                     </div>
-                    <p className="px-3 py-2.5 text-xs font-semibold truncate" style={{ color: T.body }}>
-                      {p.label}
-                    </p>
                   </div>
                 ))}
               </div>
