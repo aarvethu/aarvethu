@@ -106,13 +106,21 @@ OTP_MOCK_ENABLED=true # dev mock OTP active in ALL envs incl. production (user-d
 NEXT_PUBLIC_API_URL=http://localhost:8080/api
 NEXT_PUBLIC_APP_NAME=AARVETHU
 NEXT_PUBLIC_APP_ENV=development
-NEXT_PUBLIC_WS_URL= # empty = derived from NEXT_PUBLIC_API_URL (http→ws, append /ws)
+NEXT_PUBLIC_WS_URL= # empty = derived from same-origin (http→ws, append /ws)
 ```
 
 Production: `NEXT_PUBLIC_API_URL=https://aarvethu.onrender.com/api`,
 `NEXT_PUBLIC_APP_ENV=production`. (The Render service is named `aarvethu`;
 confirm the exact onrender.com hostname once Render assigns it and set the
 Vercel dashboard var accordingly.)
+
+> **`NEXT_PUBLIC_API_URL` is rewrite-destination-only.** The browser bundle
+> **never** reads it: `api-client.ts` and `realtime.ts` call relative `/api/*`
+> (same-origin), so `SameSite=Lax` cookies + the CSRF double-submit work
+> unchanged and there is no CORS / Private-Network-Access surface. The var is
+> consumed **server-side at build** by `next.config.js` to form the rewrite
+> destination pointing at the Render API. Do not point it at a browser-visible
+> absolute URL — doing so would break auth cookies (see §1).
 
 ---
 

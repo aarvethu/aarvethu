@@ -9,7 +9,7 @@
 //                       console visitors keep the TopBar strap so RoleGate's
 //                       login-capture + denial flow still works inside the page.
 //   public routes     → glass TopBar + SiteFooter (/, /about, /terms,
-//                       /refund-policy, /partner).
+//                       /refund-policy, /partner, /partner/founding100).
 'use client';
 import { Suspense, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
@@ -37,7 +37,7 @@ const STUDENT_ROUTES = [
   '/guidelines',
 ];
 
-const PUBLIC_ROUTES = ['/', '/about', '/terms', '/refund-policy', '/partner'];
+const PUBLIC_ROUTES = ['/', '/about', '/terms', '/refund-policy', '/partner', '/partner/founding100'];
 
 // Console route prefixes → the role whose shell owns the area.
 const CONSOLE_ROUTES: { prefix: string; role: 'college' | 'admin' | 'support' }[] = [
@@ -127,7 +127,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           { label: 'Home', path: '/', icon: <I.Home size={18} />, onClick: () => router.push('/') },
           { label: 'About', path: '/about', icon: <I.Info size={18} />, onClick: () => router.push('/about') },
           { label: 'Terms', path: '/terms', icon: <I.File size={18} />, onClick: () => router.push('/terms') },
-          { label: 'Partner With Us', path: '/partner', icon: <I.Briefcase size={18} />, onClick: () => router.push('/partner') },
+          { label: 'Founding 100+', path: '/partner/founding100', icon: <I.Briefcase size={18} />, onClick: () => router.push('/partner/founding100') },
         ];
 
   return (

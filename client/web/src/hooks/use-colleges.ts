@@ -1,5 +1,5 @@
  // use-colleges.ts — TanStack Query hook for the catalog domain.
- // client-architecture.md §5.2: TanStack Query replaces the reference's db object.
+ // client-web-architecture.md §5.2: TanStack Query replaces the reference's db object.
  // The landing page uses useColleges() for "Popular colleges" (featured = verified).
  // The search page uses useColleges(filters) for filtered/sorted results.
  import { useQuery } from '@tanstack/react-query';

@@ -1,5 +1,5 @@
  // features/admissions/hooks.ts — TanStack Query hooks for the admissions domain.
- // Single mutation path: component → hook → api() → server (client-architecture.md §3.5).
+ // Single mutation path: component → hook → api() → server (client-web-architecture.md §3.5).
  // Mirrors the reference's ApplicationCard/ApplyFlow state transitions against the
  // real PostgreSQL-backed API (all DTO field names from the backend json tags).
  'use client';

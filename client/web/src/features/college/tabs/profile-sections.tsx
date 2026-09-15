@@ -2,7 +2,7 @@
 // panels for the college portal (image-ditto rebuild, §6.1j).
 //
 // Panels: Legal & Recognition, Official Representative, Contact & Location,
-// Bank Details (D3 — preserved 7th section, see client-architecture §6.1j),
+// Bank Details (D3 — preserved 7th section, see client-web-architecture §6.1j),
 // Social & Online Presence, Documents & Media (D4 — honest, no fake uploads).
 //
 // Legal/Representative/Contact/Bank reuse the SAME form logic and mutation

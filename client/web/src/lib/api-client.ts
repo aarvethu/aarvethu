@@ -1,7 +1,7 @@
  // api-client.ts — Phase 0 §0.11 + server-architecture.md §4.5 CSRF.
  // The single fetch wrapper used by all TanStack Query hooks.
  // Sends credentials (httpOnly auth cookie) + X-CSRF-Token on mutations.
- const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+  const API_BASE = '/api';
  
  export class ApiError extends Error {
    constructor(

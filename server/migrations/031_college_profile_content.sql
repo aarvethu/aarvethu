@@ -6,7 +6,7 @@
 --   students_count  — Quick-info tile (self-reported by the college)
 --   linkedin/twitter/instagram/youtube/facebook — "Social & Online Presence"
 --
--- Decisions (client-architecture §6.1j):
+-- Decisions (client-web-architecture §6.1j):
 --   D1  — additive full-stack columns, not client-only fabrication (§3.4 honesty).
 --   D2  — five flat TEXT URL columns, not JSONB (generic UpdateCollegeFields
 --         whitelist handles flat columns with zero type juggling; every other

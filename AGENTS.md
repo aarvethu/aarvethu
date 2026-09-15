@@ -1,4 +1,4 @@
- **Dev-only mock fallback (documented exception, user-directed deviation 2026-09-15):** The **DigiLocker** document-verification integration is **disabled end-to-end** — server routes (`/api/digilocker/*`) are not mounted, config/env vars and the client UI/hooks are commented out; the code stays in place and is trivially reversible when real credentials arrive. The **Razorpay** payment gateway is **disabled** — the admissions payment *step* stays fully functional through the **internal mock gateway** (900ms delay, fake `MOCK_TXN` id, no money); only the real-Razorpay plumbing is removed. Student identity uses **Mobile + OTP** dev-mock entry (register and login): `OTP_DEV_CODE` (default `123456`) is the accepted OTP, with the mobile as the login identity; it is active in ALL environments, including production, via `OTP_MOCK_ENABLED` (default `true`) — a user-directed deviation (2026-09-15) from the original "inert in production" rule. This is the ONLY allowed mock surface — it is time-boxed to credential acquisition and does not apply to DB, Valkey, or R2. See `doc/client-architecture.md` §6.1.
+ **Dev-only mock fallback (documented exception, user-directed deviation 2026-09-15):** The **DigiLocker** document-verification integration is **disabled end-to-end** — server routes (`/api/digilocker/*`) are not mounted, config/env vars and the client UI/hooks are commented out; the code stays in place and is trivially reversible when real credentials arrive. The **Razorpay** payment gateway is **disabled** — the admissions payment *step* stays fully functional through the **internal mock gateway** (900ms delay, fake `MOCK_TXN` id, no money); only the real-Razorpay plumbing is removed. Student identity uses **Mobile + OTP** dev-mock entry (register and login): `OTP_DEV_CODE` (default `123456`) is the accepted OTP, with the mobile as the login identity; it is active in ALL environments, including production, via `OTP_MOCK_ENABLED` (default `true`) — a user-directed deviation (2026-09-15) from the original "inert in production" rule. This is the ONLY allowed mock surface — it is time-boxed to credential acquisition and does not apply to DB, Valkey, or R2. See `doc/client-web-architecture.md` §6.1.
  
  ### 3.3 Fidelity
  - The Next.js client must render pixel-identical to the reference HTML.
@@ -32,7 +32,7 @@
    `components/role-shell.tsx` (themes in `lib/tokens.ts` `SHELL_THEMES`, config in
    `components/nav-config.ts`); `app-shell.tsx` dispatches by logged-in role +
    route. Console areas use `?tab=` deep links via `lib/use-tab-param.ts`.
- - See `doc/client-architecture.md` §6.1a for the full deviation record.
+ - See `doc/client-web-architecture.md` §6.1a for the full deviation record.
 
  ---
 

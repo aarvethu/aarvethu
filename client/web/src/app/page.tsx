@@ -2,7 +2,7 @@
 //
 // §6.1c user-directed deviation (home ditto redesign #2, 2026-09-11): the home
 // page is a DITTO of an uploaded image, superseding the §6.1b hero. Every region
-// of the image maps to code (see doc/client-architecture.md §6.1c for the full
+// of the image maps to code (see doc/client-web-architecture.md §6.1c for the full
 // region→implementation→data-source mapping table):
 //
 //   Hero bg        → navy gradient overlay + url('/images/hero-campus.webp')
@@ -28,8 +28,9 @@
 'use client';
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import { T, C } from '@/lib/tokens';
-import { Btn, Card, CardRail, Skeleton, EmptyState, SectionHeader } from '@/components/ui';
+import { CardRail, Skeleton, EmptyState, SectionHeader } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { useColleges } from '@/hooks/use-colleges';
 import { usePlatformStats } from '@/hooks/use-platform-stats';
@@ -65,12 +66,24 @@ const QUICK_ACTIONS: { label: string; icon: React.ReactNode; href: string }[] = 
   { label: 'Verify', icon: <I.ShieldCheck size={20} />, href: '/about' },
 ];
 
-// §6.1c static brand copy: "Why Choose AARVETHU?" feature columns.
-const WHY = [
-  { icon: <I.ShieldCheck size={20} />, title: 'Verified institutions' },
-  { icon: <I.IndianRupee size={20} />, title: 'Transparent fees' },
-  { icon: <I.TrendingUp size={20} />, title: 'Honest outcomes' },
-  { icon: <I.Zap size={20} />, title: 'One connected journey' },
+// §6.1f user-directed deviation (Founding 100+ landing update, 2026-09-15): the
+// "Why Choose AARVETHU?" section is replaced with two compact partner rails —
+// Learning Partners (2 tiles) and Career Partners (4 tiles) — using temporary
+// brand-neutral 640×360 WebP placeholders (object-contain so real logos can
+// replace them without cropping). See doc/client-web-architecture.md §6.1f.
+
+// §6.1f Learning Partners rail — exactly 2 placeholder tiles (16:9, 640×360).
+const LEARNING_PARTNERS = [
+  { label: 'Learning Partner A', src: '/images/founding-learning-01.webp' },
+  { label: 'Learning Partner B', src: '/images/founding-learning-02.webp' },
+];
+
+// §6.1f Career Partners rail — exactly 4 placeholder tiles (16:9, 640×360).
+const CAREER_PARTNERS = [
+  { label: 'Career Partner 1', src: '/images/founding-career-01.webp' },
+  { label: 'Career Partner 2', src: '/images/founding-career-02.webp' },
+  { label: 'Career Partner 3', src: '/images/founding-career-03.webp' },
+  { label: 'Career Partner 4', src: '/images/founding-career-04.webp' },
 ];
 
 // §6.1c campus photo pool + deterministic pick now live in @/lib/campus-photo.ts
@@ -276,6 +289,38 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* ═══ Founding 100+ Partners — campaign section above Popular Colleges (§6.1f) ═══ */}
+      {/* Temporary campaign copy only — no new data source. CTA routes to
+          /partner/founding100, which reuses the existing college-registration
+          flow. */}
+      <section className="py-10">
+        <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6">
+          <div className="rounded-3xl px-6 py-8 md:px-10 md:py-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6"
+            style={{ background: `linear-gradient(120deg, ${T.trust} 0%, #1D36BE 100%)` }}>
+            <div className="max-w-xl">
+              <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.85)' }}>
+                Founding 100+ Partners
+              </p>
+              <h2 className="mt-2 text-2xl md:text-3xl font-black tracking-tight text-white">
+                Be among the first 100+ institutions on AARVETHU.
+              </h2>
+              <p className="mt-3 text-sm md:text-base leading-relaxed" style={{ color: 'rgba(255,255,255,0.85)' }}>
+                Join as a founding learning or career partner and establish your place on the
+                platform from day one.
+              </p>
+            </div>
+            <button
+              onClick={() => router.push('/partner/founding100')}
+              className="shrink-0 h-12 rounded-full px-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition hover:opacity-90"
+              style={{ background: T.action }}
+            >
+              Partner With Us
+              <I.ArrowR size={15} />
+            </button>
+          </div>
+        </div>
+      </section>
+
       {/* ═══ Popular Colleges — rich cards (ditto §6.1c redesign) ═══ */}
       <section className="py-6">
         <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6">
@@ -401,44 +446,71 @@ export default function LandingPage() {
         )}
       </section>
 
-      {/* ═══ Why Choose AARVETHU? ═══ */}
+      {/* ═══ Partner rails — Learning + Career (§6.1f, replaces Why Choose) ═══ */}
       <section className="py-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6 flex flex-col gap-6">
+        <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6 flex flex-col gap-8">
+          {/* Learning Partners rail — exactly 2 placeholder tiles */}
           <div>
-            <SectionHeader title="Why Choose AARVETHU?" />
-            <div className="grid sm:grid-cols-2 gap-4">
-              {WHY.map((f) => (
-                <Card key={f.title} className="p-4">
-                  <div className="w-9 h-9 rounded-lg flex items-center justify-center mb-3" style={{ background: `${T.trust}14`, color: T.trust }}>
-                    {f.icon}
+            <SectionHeader
+              title="Learning Partners"
+              subtitle="Founding academic institutions joining the platform"
+            />
+            <CardRail>
+              <div className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-6xl mx-auto pb-3 snap-x">
+                {LEARNING_PARTNERS.map((p) => (
+                  <div
+                    key={p.src}
+                    className="shrink-0 snap-start w-[220px]"
+                    style={{ border: `1px solid ${C.border}`, borderRadius: 16, background: T.surface }}
+                  >
+                    <div className="rounded-t-2xl overflow-hidden aspect-video" style={{ background: C.bubble }}>
+                      <Image
+                        src={p.src}
+                        alt={p.label}
+                        width={640}
+                        height={360}
+                        className="h-full w-full object-contain"
+                      />
+                    </div>
+                    <p className="px-3 py-2.5 text-xs font-semibold truncate" style={{ color: T.body }}>
+                      {p.label}
+                    </p>
                   </div>
-                  <p className="font-bold text-sm" style={{ color: T.ink }}>{f.title}</p>
-                </Card>
-              ))}
-            </div>
-            <button onClick={() => router.push('/about')} className="mt-4 text-sm font-semibold hover:opacity-80" style={{ color: T.trust }}>
-              Learn more about AARVETHU →
-            </button>
+                ))}
+              </div>
+            </CardRail>
           </div>
 
-          {/* Promo card — future-starts.webp (below the features). Stretched to
-              the image's own aspect ratio, no overlay, no CTA on the image. The
-              Get Started button sits BELOW the image, centered. */}
-          <div
-            className="rounded-3xl overflow-hidden aspect-[1932/814]"
-            style={{
-              backgroundImage: `url('/images/future-starts.webp')`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-            }}
-          />
-          <div className="flex justify-center">
-            <Btn
-              tone="action"
-              onClick={() => router.push('/login')}
-            >
-              Get Started →
-            </Btn>
+          {/* Career Partners rail — exactly 4 placeholder tiles */}
+          <div>
+            <SectionHeader
+              title="Career Partners"
+              subtitle="Founding employers and career-development partners"
+            />
+            <CardRail>
+              <div className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-6xl mx-auto pb-3 snap-x">
+                {CAREER_PARTNERS.map((p) => (
+                  <div
+                    key={p.src}
+                    className="shrink-0 snap-start w-[220px]"
+                    style={{ border: `1px solid ${C.border}`, borderRadius: 16, background: T.surface }}
+                  >
+                    <div className="rounded-t-2xl overflow-hidden aspect-video" style={{ background: C.bubble }}>
+                      <Image
+                        src={p.src}
+                        alt={p.label}
+                        width={640}
+                        height={360}
+                        className="h-full w-full object-contain"
+                      />
+                    </div>
+                    <p className="px-3 py-2.5 text-xs font-semibold truncate" style={{ color: T.body }}>
+                      {p.label}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </CardRail>
           </div>
         </div>
       </section>

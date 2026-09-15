@@ -1,11 +1,13 @@
  // TopBar — ported from reference TopBar() function (lines 683–690).
  // The single shared sticky header rendered once in root layout.tsx
- // (client-architecture.md §6.2 line 285: "Root: providers, TopBar, ChatWidget").
+ // (client-web-architecture.md §6.2 line 285: "Root: providers, TopBar, ChatWidget").
  //
  // Reference structure: sticky navy <header> → max-w-6xl flex row →
  //   Left: logo button (gradient "A" box + "AARVETHU") → home
  //   Right (logged in):  student nav links + bell w/ notif dropdown + Terms + name/role + logout
- //   Right (logged out): About + Terms + Partner With Us + copper "Log in" button
+ //   Right (logged out): About + Terms + Founding 100+ + copper "Log in" button
+//   (§6.1f: the public CTA was relabelled from "Partner With Us" to "Founding 100+"
+//   and re-routed from /partner to /partner/founding100 — user-directed deviation).
  //
  // Auth is not yet wired (P3). Until useSession exists this renders logged-out
  // mode. The logged-in branch is structured to accept a session prop so it can
@@ -230,7 +232,7 @@ export function TopBar({
                 <I.Menu size={22} />
               </button>
               {/* Home page (§6.1c) shows the richer logged-out nav; other
-                  public routes keep the compact About/Terms/Partner set. */}
+                  public routes keep the compact About/Terms/Founding 100+ set. */}
               {isPill ? (
                 <>
                   <button onClick={() => router.push('/search')} className={`hidden lg:block ${linkCls}`}>
@@ -260,10 +262,10 @@ export function TopBar({
                 </>
               )}
               <button
-                onClick={() => router.push('/partner')}
+                onClick={() => router.push('/partner/founding100')}
                 className={`hidden sm:block ${linkCls}`}
               >
-                Partner With Us
+                Founding 100+
               </button>
               <button
                 onClick={onLogin}

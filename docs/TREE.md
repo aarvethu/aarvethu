@@ -29,7 +29,7 @@ doc/
 ├── ARCHITECTURE.md                # Requirements + behavior spec + trust rules + workflows
 ├── db-schema.md                   # Database design (38 tables, 6 schemas, RLS policies)
 ├── server-architecture.md         # Go backend structure (chi/v5 router)
-├── client-architecture.md        # Next.js frontend structure
+├── client-web-architecture.md        # Next.js frontend structure
 └── implementation-plan.md         # Execution plan (phases P0–P8)
 ```
 

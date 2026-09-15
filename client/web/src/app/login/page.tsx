@@ -1,5 +1,5 @@
 // login page — AARVETHU two-tab login (user-directed migration of the
-// LoginModal to a dedicated route). See doc/client-architecture.md §6.1.
+// LoginModal to a dedicated route). See doc/client-web-architecture.md §6.1.
 // Tab 1 "Student (OTP)": mobile → Send OTP (dev mock) → OTP → POST /auth/otp/verify.
 // Tab 2 "Staff": email + password + remember-me → real POST /auth/login.
 // Right: brand image panel (login_image.webp), hidden on mobile. Post-login

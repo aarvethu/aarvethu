@@ -1,5 +1,5 @@
  // QueryProvider — TanStack Query context for the client.
- // client-architecture.md §5.1: TanStack Query replaces the reference's db object.
+ // client-web-architecture.md §5.1: TanStack Query replaces the reference's db object.
  'use client';
  import React, { useState } from 'react';
  import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

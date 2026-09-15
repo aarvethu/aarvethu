@@ -1,8 +1,10 @@
 // site-footer.tsx — full-width footer rendered on public routes (/, /about,
-// /terms, /refund-policy, /partner). Never on console routes or /login.
+// /terms, /refund-policy, /partner, /partner/founding100). Never on console
+// routes or /login.
 // Redesigned for the §6.1c home ditto: logo + tagline, link columns (About /
-// Terms / Refund Policy / Partner With Us / Contact), and 4 social brand icons
-// linking to external brand URLs (target=_blank rel=noopener).
+// Terms / Refund Policy / Founding 100+ / Contact), and 4 social brand icons
+// linking to external brand URLs (target=_blank rel=noopener). The partner link
+// is relabelled "Founding 100+" and routed to /partner/founding100 (§6.1f).
 'use client';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
@@ -24,7 +26,7 @@ export function SiteFooter() {
     { label: 'About', onClick: () => router.push('/about') },
     { label: 'Terms', onClick: () => router.push('/terms') },
     { label: 'Refund Policy', onClick: () => router.push('/refund-policy') },
-    { label: 'Partner With Us', onClick: () => router.push('/partner') },
+    { label: 'Founding 100+', onClick: () => router.push('/partner/founding100') },
     {
       label: 'Contact',
       onClick: () => {

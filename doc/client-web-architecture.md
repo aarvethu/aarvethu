@@ -247,7 +247,10 @@ the hero file; flip to a baked-in script if the hero is re-exported with it.
 | Popular Colleges | 4 rich cards `useColleges({limit:4, sort:'rating'})` (ditto redesign): title **"Popular Colleges"** `text-2xl font-bold` + muted subtitle + blue **"View all colleges →"** → `/search`; floating white circular arrows anchored to the `max-w-6xl` rail (near the carousel, not the screen edge); card = `h-40` photo + white **badge pill overlaid top-left ON the photo** (colored icon + label), bold name, blue-pin location, ownership pill (lavender/blue) + **real NAAC pill**, two-column **stat grid** (Courses + Reviews, icon in soft tint square, bold value over muted label), **orange** outline `View Details →` → `/colleges/:id` | real `GET /api/colleges` |
 | Card photo slot | the college's **own uploaded building image** (`image_url`, migration 032, presigned R2/MinIO URL) via `collegeImage()` — falls back to representative stock Unsplash campus photos when not uploaded (deterministic by college id hash — same college → same photo; §6.1c precedent). Uploaded photos propagate to every card + public profile at once. Requires `images.unsplash.com` + MinIO/R2 hostnames in `next.config.js` `images.remotePatterns` (dev `localhost:9000`, prod `**.r2.cloudflarestorage.com` — the real R2 presigned URL host, not `cloudflaredomain.com`) | real upload + honest stock fallback |
 | Explore by Category | title **"Explore by Category"** + blue **"View all categories →"** → `/search`; **floating white circular arrows** anchored to the `max-w-6xl` rail (image ditto, same as Popular Colleges); tiles `useCollegeCategories()` (**only categories present in verified data, exact real counts — no `+`, no fabricated figures**) → `/search?institutionType=…`; per-category **react-icons** FA5 glyph in a soft-tint square + accent color + short display name (trailing `College` stripped) via `lib/category-icons.tsx` (`categoryVisual`/`categoryDisplayName`). **Documented deviation:** the image's static emoji glyphs and fabricated 600+/800+/200+ counts are replaced with real react-icons and exact real counts (`lib/category-icons.tsx`) | real `GET /api/colleges/categories` |
-| Why Choose AARVETHU? | 4 static feature columns + `Learn more → /about`; right promo card `future-starts.webp` + navy `Get Started → /login` | static copy + asset |
+| Founding 100+ Partners | campaign banner above Popular Colleges (navy trust gradient, "Founding 100+ Partners" eyebrow, "Be among the first 100+ institutions…" + orange `Partner With Us` → `/partner/founding100`) | static copy + real route |
+| Learning Partners rail | exactly 2 placeholder tiles (`founding-learning-01/02.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain` | static asset |
+| Career Partners rail | exactly 4 placeholder tiles (`founding-career-01..04.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain` | static asset |
+| Why Choose AARVETHU? | **REPLACED** by the two partner rails (§6.1f); the feature columns, `future-starts.webp` promo card and `Get Started → /login` were removed | — |
 | CTA band | navy rounded band + orange `Explore Colleges → /search` | real route |
 
 **Badges** are derived from real card fields (not static) and render as a
@@ -699,6 +702,57 @@ image's own figure computed honestly). No server changes — the fields all land
 `FutureCard`); one-line edit to `features/college/college-area.tsx` (`<OverviewTab c={c} />`).
 Read-only tab — no new mutations, no token/RLS/shell changes. Deep links reuse the `?tab=` param
 via `router.push('?tab=…', { scroll: false })` (§3.7).
+
+### §6.1m Founding 100+ Partners landing update (user-directed deviation, 2026-09-15)
+A temporary campaign ("Founding 100+ Partners") layered onto the landing page,
+header, and footer. Campaign copy only — **no new partner database model, no new
+backend endpoint, no mock submission path** (§3.5 single mutation path is kept).
+
+**Landing page (`app/page.tsx`):**
+- A static **founding-partner banner** is added *above* "Popular Colleges": a navy
+  trust gradient band with a "Founding 100+ Partners" eyebrow, campaign H2, short
+  description, and an orange `Partner With Us` CTA → `/partner/founding100`.
+- The old **"Why Choose AARVETHU?"** section (4 feature columns, `future-starts.webp`
+  promo card, `Get Started → /login`) is **removed** and replaced with two compact
+  **partner rails**, each a `SectionHeader` + `CardRail`:
+  - **Learning Partners** — exactly 2 placeholder tiles.
+  - **Career Partners** — exactly 4 placeholder tiles.
+- Each tile is a stable `220px`-wide 16:9 card (desktop frame **220 × 124 px**), with
+  the WebP rendered via `next/image` at **`object-contain`** so a real partner logo can
+  replace the placeholder later **without cropping**. Tiles are keyboard-focusable
+  buttons, mobile rails scroll horizontally (CardRail snap-x), widths/container +
+  token usage match the existing Popular/Explore conventions.
+
+**Temporary assets (`client/web/public/images/`)** — six brand-neutral 640×360 WebP
+placeholders (16:9), abstract neutral brand blocks with replaceable labels (NOT
+fabricated institution logos):
+- `founding-learning-01.webp`, `founding-learning-02.webp`
+- `founding-career-01.webp`, `founding-career-02.webp`, `founding-career-03.webp`, `founding-career-04.webp`
+
+Keep filenames and 640×360 dimensions unchanged when replacing the placeholders.
+
+**Route `/partner/founding100` (`app/partner/founding100/page.tsx`):** reuses the
+existing authenticated college-registration flow via the shared
+`<PartnerRegistrationForm>` (`components/partner-registration-form.tsx`) — the exact
+same `POST /auth/register` with `role=college` as `/partner`, same validation, same
+redirect to `/college/onboarding`. The page adds founding-program copy and a
+"temporary founding program" notice. No new API/table/mock.
+
+**Shared form refactor:** the 19-field registration form + validation + `register()`
+mutation were extracted from `/partner` into `components/partner-registration-form.tsx`
+(exported `PartnerRegistrationForm({ submitLabel })`). Both `/partner` and
+`/partner/founding100` render it, so validation/mutation logic is never duplicated
+(§3.5). `/partner` keeps its enterprise header + benefits strip; `/partner/founding100`
+keeps its founding header + temporary-notice + benefits strip.
+
+**Header / footer labels (traceability):**
+- `components/top-bar.tsx` — the public CTA was relabelled from "Partner With Us" to
+  **"Founding 100+"** and re-routed from `/partner` to `/partner/founding100`.
+- `components/site-footer.tsx` — the company-link row item was relabelled to
+  **"Founding 100+"** and re-routed to `/partner/founding100`.
+- `components/app-shell.tsx` — `/partner/founding100` added to `PUBLIC_ROUTES` so it
+  renders the standard public header + footer. `/partner` stays public as the general
+  registration route (no redirect).
 
 ### §6.3a Shared panels live once
 `features/shared/shared-panels.tsx` holds `TicketsPanel`, `ReviewModerationPanel`,
