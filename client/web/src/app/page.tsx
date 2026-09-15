@@ -305,7 +305,7 @@ export default function LandingPage() {
                 Be among the first 100+ institutions on AARVETHU.
               </h2>
               <p className="mt-3 text-sm md:text-base leading-relaxed" style={{ color: 'rgba(255,255,255,0.85)' }}>
-                Join as a founding learning or career partner and establish your place on the
+                Join as a college partner and establish your place on the
                 platform from day one.
               </p>
             </div>

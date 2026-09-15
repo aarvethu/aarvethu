@@ -24,7 +24,7 @@
              Be among the first 100+ institutions on AARVETHU.
            </h1>
            <p className="mt-3 text-sm md:text-base leading-relaxed" style={{ color: T.body }}>
-             Join as a founding learning or career partner and establish your place
+              Join as a college partner and establish your place
              on the platform from day one. Registration is quick — the same
              college-partner flow as always, no separate sign-up.
            </p>
