@@ -108,8 +108,8 @@ NEXT_PUBLIC_APP_ENV=development
 NEXT_PUBLIC_WS_URL= # empty = derived from NEXT_PUBLIC_API_URL (http→ws, append /ws)
 ```
 
-Production: `NEXT_PUBLIC_API_URL=https://aarvethu-api.onrender.com/api`,
-`NEXT_PUBLIC_APP_ENV=production`. (The Render service is named `aarvethu-api`;
+Production: `NEXT_PUBLIC_API_URL=https://aarvethu.onrender.com/api`,
+`NEXT_PUBLIC_APP_ENV=production`. (The Render service is named `aarvethu`;
 confirm the exact onrender.com hostname once Render assigns it and set the
 Vercel dashboard var accordingly.)
 
