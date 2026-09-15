@@ -448,7 +448,7 @@ export default function LandingPage() {
 
       {/* ═══ Partner rails — Learning + Career (§6.1f, replaces Why Choose) ═══ */}
       <section className="py-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6 flex flex-col gap-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6 flex flex-col gap-8">
           {/* Learning Partners rail — exactly 2 placeholder tiles */}
           <div>
             <SectionHeader
@@ -456,11 +456,11 @@ export default function LandingPage() {
               subtitle="Founding academic institutions joining the platform"
             />
             <CardRail>
-              <div className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-6xl mx-auto pb-3 snap-x">
+              <div className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-7xl mx-auto pb-3 snap-x">
                 {LEARNING_PARTNERS.map((p) => (
                   <div
                     key={p.src}
-                    className="shrink-0 snap-start w-[420px]"
+                    className="shrink-0 snap-start w-[560px]"
                     style={{ border: `1px solid ${C.border}`, borderRadius: 16, background: T.surface }}
                   >
                     <div className="rounded-2xl overflow-hidden aspect-video" style={{ background: C.bubble }}>
@@ -485,11 +485,11 @@ export default function LandingPage() {
               subtitle="Founding employers and career-development partners"
             />
             <CardRail>
-              <div className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-6xl mx-auto pb-3 snap-x">
+              <div className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-7xl mx-auto pb-3 snap-x">
                 {CAREER_PARTNERS.map((p) => (
                   <div
                     key={p.src}
-                    className="shrink-0 snap-start w-[420px]"
+                    className="shrink-0 snap-start w-[560px]"
                     style={{ border: `1px solid ${C.border}`, borderRadius: 16, background: T.surface }}
                   >
                     <div className="rounded-2xl overflow-hidden aspect-video" style={{ background: C.bubble }}>
