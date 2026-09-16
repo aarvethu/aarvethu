@@ -22,8 +22,8 @@ export function DocumentsTab() {
   return (
     <div className="space-y-2">
       {docs.map((d, i) => (
-        <Card key={d.id + i} className="p-3 flex items-center justify-between">
-          <span className="text-xs">{d.name} — {d.student}</span>
+        <Card key={d.id + i} className="p-3 flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-xs min-w-0">{d.name} — {d.student}</span>
           <div className="flex items-center gap-2">
             <button onClick={() => view.mutate(d.id, { onError: () => { /* view is R2-signed; fall back to open */ } })} className="text-xs underline font-medium" style={{ color: T.growth }}>View</button>
             <Pill color={T.action}>{d.status}</Pill>

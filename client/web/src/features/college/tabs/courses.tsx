@@ -64,14 +64,14 @@ export function CoursesTab({ c, notify }: { c: CollegeDetail; notify: (m: string
             </div>
           ) : (
             <>
-              <div className="flex items-start justify-between gap-2">
-                <div>
+              <div className="flex items-start justify-between gap-2 flex-wrap">
+                <div className="min-w-0">
                   <p className="font-semibold text-sm">{co.name} · {co.degree}{co.archived && <span style={{ color: C.faint }}> (archived)</span>}</p>
                   <p className="text-xs mt-0.5" style={{ color: '#475569' }}>
                     {co.department} · {co.duration} · {fmtMoney(co.fees.tuition)}/yr · Entrance: {co.exam || 'None'}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <Btn variant="ghost" className="!text-xs" onClick={() => startEdit(co)}>Edit</Btn>
                   {co.archived ? (
                     <button onClick={() => restoreCourse(co)} className="text-xs underline font-medium" style={{ color: T.growth }}>Restore</button>

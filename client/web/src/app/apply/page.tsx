@@ -128,7 +128,10 @@
    const [twelfthPct, setTwelfthPct] = useState('');
    const [tenthYear, setTenthYear] = useState('');
    const [twelfthYear, setTwelfthYear] = useState('');
- 
+
+   // Files staged for upload (keyed by checklist key).
+   const [files, setFiles] = useState<Record<string, File>>({});
+
    // Restore from draft once loaded.
    useEffect(() => {
      if (!draftLoaded || !draft || Object.keys(draft).length === 0) return;
@@ -303,10 +306,9 @@
      }
    }
  
-   // Files staged for upload (keyed by checklist key).
-   const [files, setFiles] = useState<Record<string, File>>({});
-   const filesRef = files;
-   function stageFile(key: string, f: File | null) {
+    // Files staged for upload (keyed by checklist key).
+    const filesRef = files;
+    function stageFile(key: string, f: File | null) {
      if (!f) return;
      setFiles((prev) => ({ ...prev, [key]: f }));
      setDocs((prev) => ({ ...prev, [key]: true }));
@@ -356,30 +358,30 @@
          {/* Step 0 — Course */}
          {step === 0 && (
            <div className="space-y-3">
-             {activeCourses.map((co) => (
-               <label
-                 key={co.id}
-                 className="flex items-center justify-between rounded-xl p-3 cursor-pointer"
-                 style={{
-                   background: courseId === co.id ? `${T.growth}14` : T.sand,
-                   border: courseId === co.id ? `1px solid ${T.growth}` : '1px solid transparent',
-                 }}
-               >
-                 <div>
-                   <input
-                     type="radio"
-                     name="course"
-                     className="mr-2"
-                     checked={courseId === co.id}
-                     onChange={() => setCourseId(co.id)}
-                   />
-                   <span className="text-sm font-medium">{co.name}</span>
-                 </div>
-                 <span className="text-xs" style={{ color: C.body }}>
-                   {fmtMoney(co.fees.tuition)}/yr
-                 </span>
-               </label>
-             ))}
+              {activeCourses.map((co) => (
+                <label
+                  key={co.id}
+                  className="flex items-center justify-between gap-3 flex-wrap rounded-xl p-3 cursor-pointer"
+                  style={{
+                    background: courseId === co.id ? `${T.growth}14` : T.sand,
+                    border: courseId === co.id ? `1px solid ${T.growth}` : '1px solid transparent',
+                  }}
+                >
+                  <div className="min-w-0">
+                    <input
+                      type="radio"
+                      name="course"
+                      className="mr-2"
+                      checked={courseId === co.id}
+                      onChange={() => setCourseId(co.id)}
+                    />
+                    <span className="text-sm font-medium">{co.name}</span>
+                  </div>
+                  <span className="text-xs shrink-0" style={{ color: C.body }}>
+                    {fmtMoney(co.fees.tuition)}/yr
+                  </span>
+                </label>
+              ))}
            </div>
          )}
  
@@ -577,19 +579,19 @@
                  Document checklist
                </p>
                {checklist.map((d) => (
-                 <div
-                   key={d.key}
-                   className="flex items-center justify-between text-xs py-1.5 border-b gap-2"
-                   style={{ borderColor: C.bubble }}
-                 >
-                   <span className="flex-1">
-                     {d.name}{' '}
-                     {d.required ? (
-                       <span style={{ color: C.danger }}>*</span>
-                     ) : (
-                       <span style={{ color: C.faint }}>(optional)</span>
-                     )}
-                   </span>
+                  <div
+                    key={d.key}
+                    className="flex items-center justify-between text-xs py-1.5 border-b gap-2 flex-wrap"
+                    style={{ borderColor: C.bubble }}
+                  >
+                    <span className="flex-1 min-w-0">
+                      {d.name}{' '}
+                      {d.required ? (
+                        <span style={{ color: C.danger }}>*</span>
+                      ) : (
+                        <span style={{ color: C.faint }}>(optional)</span>
+                      )}
+                    </span>
                    {docs[d.key] ? (
                      <span className="flex items-center gap-2">
                        <I.Check size={14} color={T.growth} />
@@ -709,24 +711,24 @@
          )}
        </Card>
  
-       {/* Footer nav (reference L1159) */}
-       <div className="flex justify-between mt-5">
-         <Btn
-           variant="ghost"
-           onClick={() => (step === 0 ? router.push(`/colleges/${collegeId}`) : setStep(step - 1))}
-         >
-           Back
-         </Btn>
-         {step < STEPS.length - 1 ? (
-           <Btn disabled={continueDisabled} onClick={() => setStep(step + 1)}>
-             Continue
-           </Btn>
-         ) : (
-           <Btn disabled={!confirmAccuracy || submitting} onClick={submit}>
-             {submitting ? 'Submitting…' : 'Confirm & Submit'}
-           </Btn>
-         )}
-       </div>
+        {/* Footer nav (reference L1159) */}
+        <div className="aur-action-group md:flex-row md:justify-between mt-5">
+          <Btn
+            variant="ghost"
+            onClick={() => (step === 0 ? router.push(`/colleges/${collegeId}`) : setStep(step - 1))}
+          >
+            Back
+          </Btn>
+          {step < STEPS.length - 1 ? (
+            <Btn disabled={continueDisabled} onClick={() => setStep(step + 1)}>
+              Continue
+            </Btn>
+          ) : (
+            <Btn disabled={!confirmAccuracy || submitting} onClick={submit}>
+              {submitting ? 'Submitting…' : 'Confirm & Submit'}
+            </Btn>
+          )}
+        </div>
      </div>
    );
  }

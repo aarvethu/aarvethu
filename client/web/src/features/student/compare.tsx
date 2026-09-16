@@ -373,13 +373,20 @@ function CompareBody() {
         </div>
       </div>
 
-      {/* Comparison table */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm border-separate" style={{ borderSpacing: 0 }}>
+      {/* Mobile horizontal-scroll affordance (hidden on md+) */}
+      <div className="md:hidden flex items-center gap-1.5 text-xs font-medium" style={{ color: C.muted }}>
+        <I.Columns size={13} /> Swipe to compare all colleges →
+      </div>
+
+      {/* Comparison table — a deliberate bounded horizontal-scroll surface.
+          Minimum width lives inside the scroller only, never on the page root,
+          so the document never widens. A hint is shown on phones. */}
+      <div className="overflow-x-auto aur-scroll-x">
+        <table className="w-full text-sm border-separate" style={{ borderSpacing: 0, minWidth: '720px' }}>
           <thead>
             <tr>
               <th
-                className="text-left sticky left-0 z-20"
+                className="text-left sticky left-0 z-20 min-w-[140px]"
                 style={{ background: C.bubble, borderTopLeftRadius: 12, borderBottomLeftRadius: 12 }}
               >
                 <div className="px-4 py-4 font-bold text-xs uppercase tracking-wide" style={{ color: C.body }}>
@@ -397,7 +404,7 @@ function CompareBody() {
             {DISPLAY_ROWS.map((row) => (
               <tr key={row.label}>
                 <td
-                  className="sticky left-0 z-10 p-3 text-[13px] font-medium"
+                  className="sticky left-0 z-10 p-3 text-[13px] font-medium min-w-[140px]"
                   style={{ background: C.bubble, color: T.body, borderBottom: `1px solid ${C.border}` }}
                 >
                   <span className="flex items-center gap-2">

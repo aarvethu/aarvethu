@@ -243,7 +243,7 @@ import { collegeImage } from '@/lib/campus-photo';
                </span>
              </div>
            </div>
-           <div className="flex gap-2 flex-wrap">
+           <div className="aur-action-group md:flex-row flex-wrap md:shrink-0">
              <Btn
                variant="outline"
                tone="trust"

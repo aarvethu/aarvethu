@@ -171,7 +171,7 @@ export function TopBar({
                 </button>
                 {notifOpen && (
                   <div
-                    className="absolute right-0 mt-2 w-72 rounded-xl shadow-2xl overflow-hidden"
+                    className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl shadow-2xl overflow-hidden"
                     style={{ background: '#fff' }}
                   >
                     <p

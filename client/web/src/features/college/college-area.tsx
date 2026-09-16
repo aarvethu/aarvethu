@@ -11,7 +11,7 @@
 // is the thin orchestrator: status banner + tab switch driven by ?tab=.
 'use client';
 import { useState } from 'react';
-import { T, C } from '@/lib/tokens';
+import { T, C, SHELL_CONTAINER } from '@/lib/tokens';
 import { Btn, Card } from '@/components/ui';
 import { useCollegePortal, useSubmitVerification } from '@/features/college/hooks';
 import { useToast } from '@/lib/toast-context';
@@ -51,7 +51,7 @@ export function CollegeArea() {
 
   if (isLoading) {
     return (
-      <div className="max-w-[1600px] mx-auto px-5 py-8">
+      <div className={SHELL_CONTAINER + ' py-8'}>
         <p className="text-sm" style={{ color: C.faint }}>Loading your portal…</p>
       </div>
     );
@@ -59,7 +59,7 @@ export function CollegeArea() {
 
   if (error || !data) {
     return (
-      <div className="max-w-[1600px] mx-auto px-5 py-8">
+      <div className={SHELL_CONTAINER + ' py-8'}>
         <Card className="p-6">
           <p className="font-bold mb-2" style={{ color: T.trust }}>Unable to load your college portal</p>
           <p className="text-sm mb-4" style={{ color: C.body }}>
@@ -86,7 +86,7 @@ export function CollegeArea() {
   }
 
   return (
-    <div className="max-w-[1600px] mx-auto px-5 py-8">
+    <div className={SHELL_CONTAINER + ' py-8'}>
       {notVerified && (
         <Card
           className="p-4 mb-5 flex items-center justify-between flex-wrap gap-3"

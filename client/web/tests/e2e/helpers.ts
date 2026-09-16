@@ -48,3 +48,39 @@ export async function loginStudentOtp(page: Page, mobile: string, otp: string) {
    await page.goto('/');
    await page.waitForLoadState('domcontentloaded');
  }
+
+/**
+ * Assert the document has no unintended horizontal overflow at the current
+ * viewport. The ONLY permitted exception is the intentionally bounded college
+ * comparison scroller — pass `allowCompare: true` on /compare to skip that
+ * route's page-level assertion (the scroller itself is capped by aur-scroll-x,
+ * so the document still must not overflow, but this helper lets the caller
+ * opt in where an exception is documented).
+ */
+export async function assertNoHorizontalOverflow(page: Page, opts: { allowCompare?: boolean } = {}) {
+  const overflow = await page.evaluate(() => {
+    const doc = document.documentElement;
+    return {
+      scrollWidth: doc.scrollWidth,
+      innerWidth: window.innerWidth,
+      // Elements that extend past the right viewport edge (the likely culprits).
+      offenders: Array.from(document.querySelectorAll('body *'))
+        .filter((el) => {
+          const r = (el as HTMLElement).getBoundingClientRect();
+          const style = getComputedStyle(el);
+          // Ignore intentionally off-screen (drawer/backdrop) and clipped/scrollable wrappers.
+          if (style.position === 'fixed') return false;
+          return r.width > 0 && r.right > window.innerWidth + 1;
+        })
+        .slice(0, 8)
+        .map((el) => {
+          const e = el as HTMLElement;
+          const r = e.getBoundingClientRect();
+          return `${e.tagName}.${e.className} (right=${Math.round(r.right)}>${window.innerWidth})`;
+        }),
+    };
+  });
+  expect(overflow.scrollWidth, `page overflow: ${overflow.offenders.join(', ') || 'unknown'}`).toBeLessThanOrEqual(
+    overflow.innerWidth,
+  );
+}

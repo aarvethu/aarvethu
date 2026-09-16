@@ -28,12 +28,12 @@ import { T, C } from '@/lib/tokens';
      <div className="space-y-3">
        {tickets.map((t) => (
          <Card key={t.id} className="p-4">
-           <div className="flex items-center justify-between">
-             <p className="font-semibold text-sm">
-               {t.subject} ({t.category})
-             </p>
-             <Pill color={t.status === 'open' ? T.action : '#10B981'}>{t.status}</Pill>
-           </div>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <p className="font-semibold text-sm min-w-0">
+                {t.subject} ({t.category})
+              </p>
+              <Pill color={t.status === 'open' ? T.action : '#10B981'}>{t.status}</Pill>
+            </div>
            <p className="text-xs mt-1" style={{ color: C.body }}>
              {t.message}
            </p>
@@ -69,16 +69,16 @@ import { T, C } from '@/lib/tokens';
      <div className="space-y-3">
        {reviews.map((r) => (
          <Card key={r.id} className="p-4">
-           <div className="flex items-center justify-between">
-             <p className="font-semibold text-sm">{r.college}</p>
-             <Pill
-               color={
-                 r.status === 'approved' ? T.growth : r.status === 'hidden' ? '#94A3B8' : '#E11D48'
-               }
-             >
-               {r.status}
-             </Pill>
-           </div>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <p className="font-semibold text-sm min-w-0">{r.college}</p>
+              <Pill
+                color={
+                  r.status === 'approved' ? T.growth : r.status === 'hidden' ? '#94A3B8' : '#E11D48'
+                }
+              >
+                {r.status}
+              </Pill>
+            </div>
            <p className="text-xs mt-1">{r.text}</p>
            <div className="flex gap-2 mt-2">
              <Btn className="!text-xs !py-1" onClick={() => moderate.mutate({ id: r.id, status: 'approved' })}>
@@ -113,12 +113,12 @@ import { T, C } from '@/lib/tokens';
    return (
      <div className="space-y-2">
        {docs.map((d, i) => (
-         <Card key={d.id + i} className="p-3 flex items-center justify-between">
-           <span className="text-xs">
-             {d.name} — {d.college_name}
-           </span>
-           <Pill color={d.status === 'verified' ? T.growth : T.action}>{d.status}</Pill>
-         </Card>
+          <Card key={d.id + i} className="p-3 flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-xs min-w-0">
+              {d.name} — {d.college_name}
+            </span>
+            <Pill color={d.status === 'verified' ? T.growth : T.action}>{d.status}</Pill>
+          </Card>
        ))}
      </div>
    );

@@ -156,7 +156,7 @@ export function StudentSearch() {
           </div>
           <button
             onClick={goSearch}
-            className="h-11 shrink-0 rounded-full px-5 flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition hover:opacity-90"
+            className="h-11 shrink-0 rounded-full px-5 flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition hover:opacity-90 w-full md:w-auto"
             style={{ background: T.trust }}
           >
             Search

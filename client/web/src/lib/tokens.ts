@@ -53,6 +53,19 @@ export const PAGE_CONTAINER = 'max-w-7xl mx-auto px-4 sm:px-5 lg:px-6';
 // floating card width (§ user-directed widening of the post-login areas).
 export const SHELL_CONTAINER = 'max-w-[1600px] mx-auto px-4 sm:px-5 lg:px-6';
 
+// iOS safe-area padding (env safe-area-inset). Applied to fixed chrome
+// (mobile shell header, drawer) so notched devices stay clear of the UI.
+export const SAFE_TOP = 'env(safe-area-inset-top)';
+export const SAFE_BOTTOM = 'env(safe-area-inset-bottom)';
+
+// Responsive horizontal-scroll surface (mobile-responsive plan §1): a bounded
+// scroller that never widens the page. Use for comparison tables, tab strips,
+// and card rails on phones.
+export const SCROLL_X = 'aur-scroll-x';
+
+// Responsive action-group (buttons stack full-width on phones, row on md+).
+export const ACTION_GROUP = 'aur-action-group';
+
 // Extended color roles (not part of the five-token theme).
  export const C = {
    // Slate text scale

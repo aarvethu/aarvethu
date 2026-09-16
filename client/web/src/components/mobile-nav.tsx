@@ -20,28 +20,29 @@
    links: MobileNavLink[];
    footer?: React.ReactNode;
  }> = ({ open, onClose, brand, links, footer }) => {
-   // Close on Escape (mobile drawer accessibility) + lock body scroll while open.
-   useEffect(() => {
-     if (!open) return;
-     const onKey = (e: KeyboardEvent) => {
-       if (e.key === 'Escape') onClose();
-     };
-     document.addEventListener('keydown', onKey);
-     document.body.style.overflow = 'hidden';
-     return () => {
-       document.removeEventListener('keydown', onKey);
-       document.body.style.overflow = '';
-     };
-   }, [open, onClose]);
+    // Close on Escape (mobile drawer accessibility) + lock body scroll while open.
+    useEffect(() => {
+      if (!open) return;
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') onClose();
+      };
+      document.addEventListener('keydown', onKey);
+      const prev = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.removeEventListener('keydown', onKey);
+        document.body.style.overflow = prev;
+      };
+    }, [open, onClose]);
  
    if (!open) return null;
    return (
      <div className="fixed inset-0 z-50 md:hidden" style={{ background: '#00000066' }} onClick={onClose}>
-       <div
-         className="absolute inset-y-0 left-0 w-72 max-w-[80%] flex flex-col"
-         style={{ background: T.surface }}
-         onClick={(e) => e.stopPropagation()}
-       >
+        <div
+          className="absolute inset-y-0 left-0 w-[min(288px,80vw)] flex flex-col"
+          style={{ background: T.surface }}
+          onClick={(e) => e.stopPropagation()}
+        >
          <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: T.border }}>
            <span className="font-bold tracking-tight text-lg" style={{ color: T.trust }}>
              {brand}

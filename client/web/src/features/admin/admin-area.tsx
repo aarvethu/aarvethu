@@ -20,7 +20,7 @@ import { useTabParam } from '@/lib/use-tab-param';
  import { useSupportTickets } from '../support/hooks';
  import { Card, Pill, Btn, Modal, TInput } from '@/components/ui';
  import { I } from '@/components/ui/icons';
- import { T, C } from '@/lib/tokens';
+  import { T, C, SHELL_CONTAINER } from '@/lib/tokens';
  import { STATUS_LABEL, STATUS_COLOR, COLLEGE_STATUS_LABEL, COLLEGE_STATUS_COLOR, fmtMoney } from '@/lib/admissions-constants';
  
  const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'reviews', 'questions', 'documents', 'analytics', 'auditlogs'] as const;
@@ -81,7 +81,7 @@ export function AdminArea() {
    const tabTitle = (t: string) => (t === 'auditlogs' ? 'Audit Logs' : t);
  
    return (
-     <div className="max-w-[1600px] mx-auto px-5 py-8">
+      <div className={SHELL_CONTAINER + ' py-8'}>
        <h1 className="text-2xl font-bold mb-1" style={{ color: T.trust }}>
          AARVETHU Super Admin
        </h1>

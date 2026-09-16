@@ -34,7 +34,7 @@ export const Card: React.FC<{
   children: React.ReactNode;
 }> = ({ className = '', style, onClick, hover = false, children }) => (
   <div
-    className={`rounded-2xl shadow-sm ${hover ? 'transition-shadow hover:shadow-lg hover:-translate-y-0.5' : ''} ${className}`}
+    className={`rounded-2xl shadow-sm min-w-0 ${hover ? 'transition-shadow hover:shadow-lg hover:-translate-y-0.5' : ''} ${className}`}
     style={{ background: T.surface, border: `1px solid ${C.border}`, ...style }}
     onClick={onClick}
   >
@@ -86,42 +86,49 @@ export const Btn: React.FC<{
   );
 };
  
- // Modal — overlay dialog. Reference lines 497–501.
- export const Modal: React.FC<{
-   open: boolean;
-   onClose: () => void;
-   title: string;
-   wide?: boolean;
-   children: React.ReactNode;
- }> = ({ open, onClose, title, wide, children }) => {
-   if (!open) return null;
-   return (
-     <div
-       className="fixed inset-0 z-50 flex items-center justify-center p-4"
-       style={{ background: '#00000066' }}
-       onClick={onClose}
-     >
-       <div
-         className={`rounded-2xl w-full ${wide ? 'max-w-2xl' : 'max-w-md'} max-h-[90vh] overflow-y-auto`}
-         style={{ background: '#fff' }}
-         onClick={(e) => e.stopPropagation()}
-       >
-         <div
-           className="flex items-center justify-between px-5 py-4 border-b sticky top-0"
-           style={{ background: '#fff', borderColor: C.border }}
-         >
-           <p className="font-bold text-sm" style={{ color: T.midnight }}>
-             {title}
-           </p>
-           <button onClick={onClose}>
-             <I.X size={18} color={C.muted} />
-           </button>
-         </div>
-         <div className="p-5">{children}</div>
-       </div>
-     </div>
-   );
- };
+// Modal — overlay dialog. Reference lines 497–501.
+// Mobile: viewport-safe height (calc(100dvh - spacing)), padded container so
+// the sheet never exceeds the visible screen on notched phones; the header
+// stays sticky while the body scrolls.
+export const Modal: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  wide?: boolean;
+  children: React.ReactNode;
+}> = ({ open, onClose, title, wide, children }) => {
+  if (!open) return null;
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ background: '#00000066' }}
+      onClick={onClose}
+    >
+      <div
+        className="rounded-2xl w-full overflow-hidden flex flex-col"
+        style={{
+          background: '#fff',
+          maxWidth: wide ? '42rem' : '28rem',
+          maxHeight: 'calc(100dvh - 2rem)',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div
+          className="flex items-center justify-between px-5 py-4 border-b shrink-0"
+          style={{ background: '#fff', borderColor: C.border }}
+        >
+          <p className="font-bold text-sm" style={{ color: T.midnight }}>
+            {title}
+          </p>
+          <button onClick={onClose} aria-label="Close dialog">
+            <I.X size={18} color={C.muted} />
+          </button>
+        </div>
+        <div className="p-5 overflow-y-auto min-h-0">{children}</div>
+      </div>
+    </div>
+  );
+};
  
  // Field — labeled form field wrapper.
  export const Field: React.FC<{ label?: string; children: React.ReactNode }> = ({ label, children }) => (
@@ -497,3 +504,14 @@ export const ExpandableDescription: React.FC<{
     </div>
   );
 };
+
+// ActionGroup — a responsive button cluster (mobile-responsive plan §1): stacks
+// full-width on phones, becomes a horizontal row from md up. Add a `right` prop
+// to align the cluster to the right edge on desktop.
+export const ActionGroup: React.FC<{
+  right?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}> = ({ right, className = '', children }) => (
+  <div className={`aur-action-group ${right ? 'md:justify-end' : ''} ${className}`}>{children}</div>
+);

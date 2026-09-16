@@ -383,7 +383,7 @@ export const StudentApplicationCard: React.FC<{
         >
           <I.PartyPopper size={16} color={T.growth} />
           <p className="text-sm font-semibold" style={{ color: T.ink }}>
-            Congratulations! You've received an offer.
+            Congratulations! You&apos;ve received an offer.
           </p>
         </div>
       )}

@@ -23,7 +23,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
-import { T, C, SHELL_THEMES } from '@/lib/tokens';
+import { T, C, SHELL_THEMES, SAFE_TOP, SAFE_BOTTOM } from '@/lib/tokens';
 import { I } from '@/components/ui/icons';
 import { NotificationBell } from '@/components/notification-bell';
 import type { ShellNavItem } from '@/components/nav-config';
@@ -112,6 +112,16 @@ export function RoleShell({
     return () => document.removeEventListener('keydown', onKey);
   }, [mobileNavOpen, isMobile]);
 
+  // Lock body scroll while the mobile drawer is open (restore the prior value).
+  useEffect(() => {
+    if (!mobileNavOpen || !isMobile) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [mobileNavOpen, isMobile]);
+
   // Collapse applies on desktop only; the mobile drawer is always expanded.
   const sidebarCollapsed = !isMobile && collapsed;
   const sidebarWidth = sidebarCollapsed ? COLLAPSED : EXPANDED;
@@ -131,8 +141,11 @@ export function RoleShell({
       <aside
         className={`flex fixed inset-y-0 left-0 flex-col transition-[width,transform] duration-300 ease-in-out overflow-hidden z-50 md:z-30 ${mounted ? '' : 'hidden md:flex'} ${isMobile && !mobileNavOpen ? 'pointer-events-none' : ''}`}
         style={{
-          width: sidebarWidth,
+          // On mobile the drawer width derives from the viewport (never larger
+          // than the screen), on desktop it is the fixed sidebar width.
+          width: isMobile ? 'min(224px, 80vw)' : sidebarWidth,
           transform: isMobile ? (mobileNavOpen ? 'translateX(0)' : 'translateX(-100%)') : 'translateX(0)',
+          paddingTop: isMobile ? SAFE_TOP : undefined,
         }}
       >
         {/* Brand header + collapse/close toggle */}
@@ -222,11 +235,25 @@ export function RoleShell({
       {/* ===== Content card ===== */}
       <main
         className={`bg-white md:bg-white/90 md:backdrop-blur-md md:rounded-2xl md:border md:shadow-sm md:fixed md:inset-y-0 overflow-y-auto ${isMobile ? 'h-[100dvh] rounded-none border-0' : 'min-h-full md:min-h-0'}`}
-        style={isMobile ? undefined : { left: sidebarWidth, right: 12, top: 12, bottom: 12, borderColor: T.border }}
+        style={
+          isMobile
+            ? { paddingBottom: SAFE_BOTTOM }
+            : { left: sidebarWidth, right: 12, top: 12, bottom: 12, borderColor: T.border }
+        }
       >
         <div className="min-h-full flex flex-col">
           {/* Sticky top row: mobile hamburger (left) + notification pill (right) */}
-          <div className="sticky top-0 z-20 flex items-center justify-between gap-3 px-4 pt-3">
+          <div
+            className="sticky top-0 z-20 flex items-center justify-between gap-3 px-4 pt-3 pb-2"
+            style={{
+              // Opaque so page content never shows through behind the Menu and
+              // notification controls; safe-area top keeps it clear of notches.
+              background: isMobile ? 'rgba(255,255,255,0.96)' : 'transparent',
+              backdropFilter: isMobile ? 'blur(6px)' : undefined,
+              WebkitBackdropFilter: isMobile ? 'blur(6px)' : undefined,
+              paddingTop: `calc(0.75rem + ${SAFE_TOP})`,
+            }}
+          >
             <button
               onClick={() => setMobileNavOpen(true)}
               className="md:hidden flex items-center gap-1.5 rounded-full px-3 py-2 shadow-md border"

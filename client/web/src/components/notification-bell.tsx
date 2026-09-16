@@ -46,11 +46,11 @@
              {unread > 0 ? unread : '0'}
            </span>
          </button>
-         {open && (
-           <div
-             className="absolute right-0 mt-2 w-72 rounded-xl shadow-2xl overflow-hidden z-40"
-             style={{ background: '#fff' }}
-           >
+          {open && (
+            <div
+              className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl shadow-2xl overflow-hidden z-40"
+              style={{ background: '#fff' }}
+            >
              <p
                className="px-4 py-2.5 text-xs font-bold border-b"
                style={{ color: T.ink, borderColor: C.border }}
@@ -100,11 +100,11 @@
            </span>
          )}
        </button>
-       {open && (
-         <div
-           className="absolute right-0 mt-2 w-72 rounded-xl shadow-2xl overflow-hidden"
-           style={{ background: '#fff' }}
-         >
+        {open && (
+          <div
+            className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl shadow-2xl overflow-hidden"
+            style={{ background: '#fff' }}
+          >
            <p
              className="px-4 py-2.5 text-xs font-bold border-b"
              style={{ color: T.midnight, borderColor: C.border }}

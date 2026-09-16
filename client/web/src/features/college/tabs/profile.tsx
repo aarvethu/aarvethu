@@ -119,11 +119,11 @@ function ProfileHero({ c }: { c: CollegeDetail }) {
         {/* Text block — right, directly on the image (no shade). */}
         <div className="flex-1 min-w-0 flex flex-col justify-center">
           <h2 className="text-2xl font-bold leading-tight" style={{ color: T.ink }}>{c.name}</h2>
-          <div className="flex items-center gap-2 mt-1.5 text-xs" style={{ color: C.body }}>
+          <div className="flex items-center gap-2 mt-1.5 text-xs flex-wrap" style={{ color: C.body }}>
             <I.MapPin size={13} style={{ color: T.trust }} />
-            <span>{[c.city, c.state].filter(Boolean).join(', ') || '—'}</span>
+            <span className="min-w-0">{[c.city, c.state].filter(Boolean).join(', ') || '—'}</span>
             <span style={{ color: C.muted }}>·</span>
-            <span className="font-mono">{c.college_code}</span>
+            <span className="font-mono min-w-0">{c.college_code}</span>
           </div>
           <div className="flex flex-wrap gap-x-5 gap-y-0.5 mt-2">
             {accreditation.map((a) => {

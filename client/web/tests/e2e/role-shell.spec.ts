@@ -28,12 +28,27 @@ async function activeNav(page: Page) {
   });
 }
 
+/**
+ * On mobile the role-shell sidebar is an off-screen drawer: open it via the
+ * "Open menu" hamburger so nav buttons are clickable. No-op on desktop/tablet
+ * where the sidebar is always visible.
+ */
+async function openNavDrawerIfMobile(page: Page) {
+  const menuBtn = page.getByRole('button', { name: 'Open menu' });
+  if (await menuBtn.count()) {
+    await menuBtn.click();
+  }
+}
+
 test('college console renders the orange shell and ?tab= navigation', async ({ page }) => {
   await login(page, DEMO.college.email, DEMO.college.password);
   await expect(page).toHaveURL(/\/college\/dashboard/);
 
   // Orange continuous backdrop (#FFF7ED → #FFEDD5).
   await expect.poll(() => shellBackdrop(page)).toContain('rgb(255, 237, 213)');
+
+  // On mobile the sidebar is an off-screen drawer — open it to reach the nav.
+  await openNavDrawerIfMobile(page);
 
   // The sidebar groups the college nav (Portal group present).
   await expect(page.getByRole('button', { name: 'Overview' })).toBeVisible();
@@ -58,6 +73,9 @@ test('admin console renders the purple shell and ?tab= navigation', async ({ pag
     label: 'Overview',
     color: 'rgb(91, 33, 182)',
   });
+
+  // On mobile the sidebar is an off-screen drawer — open it to reach the nav.
+  await openNavDrawerIfMobile(page);
 
   await page.getByRole('button', { name: 'Colleges', exact: true }).click();
   await expect(page).toHaveURL(/tab=colleges/);
