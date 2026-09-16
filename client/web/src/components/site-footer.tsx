@@ -91,7 +91,7 @@ export function SiteFooter() {
             © {new Date().getFullYear()} AARVETHU. All rights reserved.
           </p>
           <p className="text-xs" style={{ color: C.faint }}>
-            Operated by Garden Greens Private Limited
+            Product of Garden Greens Private Limited
           </p>
         </div>
       </div>

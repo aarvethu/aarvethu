@@ -37,6 +37,8 @@ import { usePlatformStats } from '@/hooks/use-platform-stats';
 import { useCollegeCategories } from '@/hooks/use-college-categories';
 import { categoryVisual, categoryDisplayName } from '@/lib/category-icons';
 import { CollegePhotoCard } from '@/components/college-photo-card';
+import ImageMarquee from '@/components/ImageMarquee';
+import '@/components/marquee.css';
 
 // Hero background — the campus image only (the navy gradient/building is baked
 // into the webp), right-anchored. If the image file is missing, the browser
@@ -72,18 +74,20 @@ const QUICK_ACTIONS: { label: string; icon: React.ReactNode; href: string }[] = 
 // brand-neutral 640×360 WebP placeholders (object-contain so real logos can
 // replace them without cropping). See doc/client-web-architecture.md §6.1f.
 
-// §6.1f Learning Partners rail — exactly 2 placeholder tiles (16:9, 640×360).
+// §6.1f Learning Partners rail — 2 placeholder tiles (16:9, 640×360) rendered
+// as an auto-scrolling ImageMarquee (two rows: left→right + right→left).
 const LEARNING_PARTNERS = [
-  { label: 'Learning Partner A', src: '/images/founding-learning-01.webp' },
-  { label: 'Learning Partner B', src: '/images/founding-learning-02.webp' },
+  { image: '/images/founding-learning-01.webp', title: 'Learning Partner A', subtitle: 'Founding academic institution', icon: <I.GraduationCap size={16} /> },
+  { image: '/images/founding-learning-02.webp', title: 'Learning Partner B', subtitle: 'Founding academic institution', icon: <I.BookOpen size={16} /> },
 ];
 
-// §6.1f Career Partners rail — exactly 4 placeholder tiles (16:9, 640×360).
+// §6.1f Career Partners rail — 4 placeholder tiles (16:9, 640×360) rendered
+// as an auto-scrolling ImageMarquee (single row: left→right).
 const CAREER_PARTNERS = [
-  { label: 'Career Partner 1', src: '/images/founding-career-01.webp' },
-  { label: 'Career Partner 2', src: '/images/founding-career-02.webp' },
-  { label: 'Career Partner 3', src: '/images/founding-career-03.webp' },
-  { label: 'Career Partner 4', src: '/images/founding-career-04.webp' },
+  { image: '/images/founding-career-01.webp', title: 'Career Partner 1', subtitle: 'Founding employer', icon: <I.Briefcase size={16} /> },
+  { image: '/images/founding-career-02.webp', title: 'Career Partner 2', subtitle: 'Founding employer', icon: <I.Briefcase size={16} /> },
+  { image: '/images/founding-career-03.webp', title: 'Career Partner 3', subtitle: 'Founding employer', icon: <I.Briefcase size={16} /> },
+  { image: '/images/founding-career-04.webp', title: 'Career Partner 4', subtitle: 'Founding employer', icon: <I.Briefcase size={16} /> },
 ];
 
 // §6.1c campus photo pool + deterministic pick now live in @/lib/campus-photo.ts
@@ -295,9 +299,9 @@ export default function LandingPage() {
           /partner/founding100, which reuses the existing college-registration
           flow. */}
       <section className="py-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6">
           <div className="rounded-3xl px-6 py-8 md:px-10 md:py-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6"
-            style={{ background: `linear-gradient(120deg, ${T.trust} 0%, #1D36BE 100%)` }}>
+            style={{ background: `linear-gradient(120deg, #F5B041 0%, #D4880F 100%)` }}>
             <div className="max-w-xl">
               <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.85)' }}>
                 Founding 100+ Partners
@@ -324,7 +328,7 @@ export default function LandingPage() {
 
       {/* ═══ Popular Colleges — rich cards (ditto §6.1c redesign) ═══ */}
       <section className="py-6">
-        <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6">
           <SectionHeader
             title="Popular Colleges"
             viewAllLabel="View all colleges →"
@@ -333,23 +337,23 @@ export default function LandingPage() {
         </div>
 
         {isLoading ? (
-          <div className="flex gap-4 px-4 sm:px-5 lg:px-6 max-w-6xl mx-auto">
+          <div className="flex gap-4 px-4 sm:px-5 lg:px-6 max-w-7xl mx-auto">
             {[0, 1, 2].map((i) => (
               <Skeleton key={i} className="h-[340px] w-[270px] shrink-0" />
             ))}
           </div>
         ) : error ? (
-          <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6">
+          <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6">
             <EmptyState title="Unable to load colleges" description="Please try again later." />
           </div>
         ) : colleges.length === 0 ? (
-          <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6">
+          <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6">
             <EmptyState title="No verified colleges available yet" />
           </div>
         ) : (
-          <div className="relative max-w-6xl mx-auto">
+          <div className="relative max-w-7xl mx-auto">
             {/* Floating scroll arrows — white circular chips pinned to the rail's
-                vertical middle. Anchored to the max-w-6xl rail (not the full
+                vertical middle. Anchored to the max-w-7xl rail (not the full
                 section width) so they sit right beside the cards, not at the
                 screen edge. Half-overlapping the card edges (image ditto). */}
             <button
@@ -369,7 +373,7 @@ export default function LandingPage() {
               <I.ArrowR size={16} color={T.ink} />
             </button>
             <CardRail>
-              <div ref={railRef} className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-6xl mx-auto pb-3 snap-x">
+              <div ref={railRef} className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-7xl mx-auto pb-3 snap-x">
                 {colleges.map((c, i) => (
                   <CollegePhotoCard
                     key={c.id}
@@ -387,7 +391,7 @@ export default function LandingPage() {
 
       {/* ═══ Explore by Category — real categories (ditto §6.1c redesign) ═══ */}
       <section className="py-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6">
           <SectionHeader
             title="Explore by Category"
             viewAllLabel="View all categories →"
@@ -395,7 +399,7 @@ export default function LandingPage() {
           />
         </div>
         {categories && categories.length > 0 ? (
-          <div className="relative max-w-6xl mx-auto">
+          <div className="relative max-w-7xl mx-auto">
             {/* Floating scroll arrows — white circular chips pinned to the rail's
                 vertical middle (image ditto, same as Popular Colleges). */}
             <button
@@ -415,7 +419,7 @@ export default function LandingPage() {
               <I.ArrowR size={16} color={T.ink} />
             </button>
             <CardRail>
-              <div ref={catRef} className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-6xl mx-auto pb-3 snap-x">
+              <div ref={catRef} className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-7xl mx-auto pb-3 snap-x">
                 {categories.map((cat) => {
                   const { Icon, color } = categoryVisual(cat.category);
                   return (
@@ -441,7 +445,7 @@ export default function LandingPage() {
             </CardRail>
           </div>
         ) : (
-          <div className="max-w-6xl mx-auto px-4 sm:px-5 lg:px-6">
+          <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6">
             <EmptyState title="No categories yet" description="Categories appear as verified colleges are added." />
           </div>
         )}
@@ -450,82 +454,35 @@ export default function LandingPage() {
       {/* ═══ Partner rails — Learning + Career (§6.1f, replaces Why Choose) ═══ */}
       <section className="py-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6 flex flex-col gap-8">
-          {/* Learning Partners rail — exactly 2 placeholder tiles */}
-          <div>
-            <SectionHeader
-              title="Learning Partners"
-              subtitle="Founding academic institutions joining the platform"
-            />
-            <CardRail>
-              <div className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 pb-3 snap-x">
-                {LEARNING_PARTNERS.map((p) => (
-                  <div
-                    key={p.src}
-                    className="shrink-0 snap-start w-[85vw] max-w-[420px] md:w-[420px]"
-                    style={{ border: `1px solid ${C.border}`, borderRadius: 16, background: T.surface }}
-                  >
-                    <div className="rounded-2xl overflow-hidden aspect-video" style={{ background: C.bubble }}>
-                      <Image
-                        src={p.src}
-                        alt={p.label}
-                        width={640}
-                        height={360}
-                        className="h-full w-full object-contain"
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardRail>
+          {/* Learning Partners rail — 2 placeholder tiles as an auto-scrolling
+              ImageMarquee (single row: left→right, §6.1f) */}
+          <div className="flex flex-col gap-6">
+            <SectionHeader title="Aarvethu's Learning Partners" />
+            <ImageMarquee direction="left" items={LEARNING_PARTNERS} />
           </div>
 
-          {/* Career Partners rail — exactly 4 placeholder tiles */}
-          <div>
-            <SectionHeader
-              title="Career Partners"
-              subtitle="Founding employers and career-development partners"
-            />
-            <CardRail>
-              <div className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 pb-3 snap-x">
-                {CAREER_PARTNERS.map((p) => (
-                  <div
-                    key={p.src}
-                    className="shrink-0 snap-start w-[85vw] max-w-[420px] md:w-[420px]"
-                    style={{ border: `1px solid ${C.border}`, borderRadius: 16, background: T.surface }}
-                  >
-                    <div className="rounded-2xl overflow-hidden aspect-video" style={{ background: C.bubble }}>
-                      <Image
-                        src={p.src}
-                        alt={p.label}
-                        width={640}
-                        height={360}
-                        className="h-full w-full object-contain"
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardRail>
+          {/* Career Partners rail — 4 placeholder tiles as an auto-scrolling
+              ImageMarquee (single row: left→right, §6.1f) */}
+          <div className="flex flex-col gap-6">
+            <SectionHeader title="Aarvethu's Career Partners" />
+            <ImageMarquee direction="right" items={CAREER_PARTNERS} />
           </div>
 
-          {/* Dashboard hero image + Explore Colleges CTA (user request 2026-09-16):
-              shows dashboard-hero.webp below Career Partners with the reference
-              copper "Explore Colleges" button → /search. */}
-          <div
-            className="rounded-3xl overflow-hidden relative"
-            style={{
-              backgroundImage: `url('/images/dashboard-hero.webp')`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-            }}
-          >
-            <div
-              className="px-6 sm:px-10 py-12 sm:py-16 max-w-2xl"
-              style={{
-                backgroundImage:
-                  'linear-gradient(90deg, rgba(10,16,50,0.85) 0%, rgba(10,16,50,0.55) 55%, rgba(10,16,50,0) 100%)',
-              }}
-            >
+          {/* Future-starts image + Explore Colleges CTA (user request 2026-09-16):
+              shows future-starts.webp below Career Partners with the reference
+              copper "Explore Colleges" button → /search. On mobile the image is
+              zoomed in (taller cover crop) and the button sits below it; no shade. */}
+          <div className="rounded-3xl overflow-hidden relative">
+            <div className="relative aspect-[4/3] sm:aspect-[16/7]">
+              <Image
+                src="/images/future-starts.webp"
+                alt="Your future starts at AARVETHU"
+                fill
+                priority
+                className="object-cover object-right sm:object-center"
+              />
+            </div>
+            <div className="flex justify-center p-6 sm:px-10 sm:py-8">
               <button
                 onClick={() => router.push('/search')}
                 className="h-12 shrink-0 rounded-full px-8 flex items-center justify-center gap-2 text-sm font-semibold text-white shadow-lg transition hover:opacity-90"
