@@ -23,8 +23,7 @@ aarvethu-recovered/
 ├── client/                        # Next.js frontend (Vercel root directory = client/web)
 ├── server/                        # Go backend
 ├── docs/                          # All architecture documentation (single source of truth)
-├── reference/                     # Source-of-truth HTML prototype (aarvethu-app-v8.html — do not modify)
-└── docker/                        # Local container support files (postgres init)
+└── reference/                     # Source-of-truth HTML prototype (aarvethu-app-v8.html — do not modify)
 ```
 
 ---
@@ -335,16 +334,6 @@ server/
 | `integration/r2/service.go` | R2 storage | Real SigV4 Put + PresignGet, endpoint override |
 | `integration/payment/service.go` | Payment | Mock-only (MOCK_TXN), Razorpay disabled — AGENTS.md §3.2 |
 | `integration/digilocker/*` | DigiLocker | DISABLED (not mounted) — AGENTS.md §3.2 |
-
----
-
-## docker/
-
-```
-docker/
-└── postgres/
-    └── init.sql                   # On first creation: citext + pgcrypto + aarvethu_app role
-```
 
 ---
 
