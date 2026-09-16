@@ -19,11 +19,15 @@
 //            'tab'    — active by ?tab= search param, nav pushes '?tab=<id>'
 //                       with scroll:false (college/admin/support consoles; deep
 //                       linkable). Defaults active to the first nav item.
+//
+//   bottomNav (optional, §6.1o): a fixed bottom tab bar (student, <md). When
+//   present the mobile content <main> is padded by BOTTOM_NAV + SAFE_BOTTOM so
+//   the last row clears the bar; desktop padding is untouched.
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
-import { T, C, SHELL_THEMES, SAFE_TOP, SAFE_BOTTOM } from '@/lib/tokens';
+import { T, C, SHELL_THEMES, SAFE_TOP, SAFE_BOTTOM, BOTTOM_NAV } from '@/lib/tokens';
 import { I } from '@/components/ui/icons';
 import { NotificationBell } from '@/components/notification-bell';
 import type { ShellNavItem } from '@/components/nav-config';
@@ -46,6 +50,7 @@ export function RoleShell({
   storageKey,
   user,
   onLogout,
+  bottomNav,
   children,
 }: {
   theme: 'blue' | 'orange' | 'purple';
@@ -56,6 +61,10 @@ export function RoleShell({
   storageKey: string;
   user?: ShellUser | null;
   onLogout: () => void;
+  // Optional fixed bottom tab bar (student, <md). When present, the mobile
+  // content <main> is padded by BOTTOM_NAV + SAFE_BOTTOM so the last row
+  // clears the bar (§6.1o). Desktop padding is untouched.
+  bottomNav?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -237,7 +246,7 @@ export function RoleShell({
         className={`bg-white md:bg-white/90 md:backdrop-blur-md md:rounded-2xl md:border md:shadow-sm md:fixed md:inset-y-0 overflow-y-auto ${isMobile ? 'h-[100dvh] rounded-none border-0' : 'min-h-full md:min-h-0'}`}
         style={
           isMobile
-            ? { paddingBottom: SAFE_BOTTOM }
+            ? { paddingBottom: bottomNav ? `calc(${BOTTOM_NAV} + ${SAFE_BOTTOM})` : SAFE_BOTTOM }
             : { left: sidebarWidth, right: 12, top: 12, bottom: 12, borderColor: T.border }
         }
       >
@@ -268,6 +277,9 @@ export function RoleShell({
           <div className="flex-1">{children}</div>
         </div>
       </main>
+
+      {/* Fixed bottom tab bar (student, <md) — fixed, so a sibling of <main>. */}
+      {bottomNav}
     </div>
   );
 }

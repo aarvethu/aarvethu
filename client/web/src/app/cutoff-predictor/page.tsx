@@ -122,7 +122,7 @@
              {results.length} college{results.length > 1 ? 's' : ''} accept {exam}
            </p>
            {results.map(({ c, threshold, scoreBased, verdict }) => (
-             <Card key={c.college_id} className="p-4 flex items-start justify-between gap-3">
+              <Card key={c.college_id} className="p-4 flex flex-wrap items-start justify-between gap-3">
                <div className="min-w-0">
                  <p className="font-semibold text-sm" style={{ color: T.ink }}>{c.name}</p>
                  <p className="text-xs" style={{ color: C.body }}>

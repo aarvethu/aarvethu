@@ -202,7 +202,7 @@ import { collegeImage } from '@/lib/campus-photo';
         {/* Hero header card (Phase E restructure) */}
         <Card className="p-4 sm:p-6 mb-4">
           {c.image_url && (
-            <div className="rounded-xl overflow-hidden mb-4" style={{ aspectRatio: '4 / 3' }}>
+            <div className="rounded-xl overflow-hidden mb-4 aur-hero-media">
               <img
                 src={collegeImage(c.id, c.image_url)}
                 alt={`${c.name} building`}
@@ -284,8 +284,8 @@ import { collegeImage } from '@/lib/campus-photo';
          </div>
        </Card>
  
-       {/* Tabs */}
-       <div className="flex gap-2 mt-6 border-b overflow-x-auto" style={{ borderColor: C.border }}>
+        {/* Tabs */}
+        <div className="aur-tab-strip gap-2 mt-6 border-b" style={{ borderColor: C.border }}>
          {TABS.map((t) => (
            <button
              key={t}

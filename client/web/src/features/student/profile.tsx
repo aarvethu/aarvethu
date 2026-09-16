@@ -164,43 +164,67 @@ function ProfileBody() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* ═══ Left rail (3 cols) ═══ */}
-        <div className="lg:col-span-3 space-y-4">
-          {/* Avatar card */}
-          <Card className="p-5 text-center">
-            <div
-              className="h-20 w-20 rounded-full mx-auto flex items-center justify-center text-white font-extrabold text-2xl"
-              style={{ background: HERO_BG, backgroundSize: 'cover' }}
+      {/* Mobile section chips (<lg) — the horizontal chip-strip pattern every
+          mobile app uses for section switching (G10). Desktop keeps the left-rail
+          vertical nav (hidden below lg). */}
+      <div className="aur-tab-strip gap-1 lg:hidden">
+        {SECTIONS.map((s) => {
+          const activeSec = active === s;
+          return (
+            <button
+              key={s}
+              onClick={() => setTab(s)}
+              className="whitespace-nowrap px-3.5 py-2 text-sm font-semibold rounded-xl"
+              style={{
+                color: activeSec ? T.trust : C.muted,
+                background: activeSec ? `${T.trust}14` : 'transparent',
+                border: activeSec ? `1px solid ${T.trust}33` : '1px solid transparent',
+              }}
             >
-              {initials(user?.name || '')}
-            </div>
-            <p className="font-bold mt-3" style={{ color: T.ink }}>{user?.name || '—'}</p>
-            <p className="text-xs mt-0.5" style={{ color: C.body }}>Student</p>
-            <p className="text-xs mt-1 truncate" style={{ color: C.muted }}>{user?.email}</p>
-            <p className="text-[11px] mt-1 font-mono font-semibold" style={{ color: T.trust }}>
-              ID: {user?.student_id || '—'}
-            </p>
-          </Card>
+              {SECTION_META[s].label}
+            </button>
+          );
+        })}
+      </div>
 
-          {/* Completion card */}
-          <Card className="p-5 flex gap-3 items-center">
-            <CompletionRing pct={completion} />
-            <div>
-              <p className="font-bold text-sm" style={{ color: T.ink }}>Complete your profile</p>
-              <p className="text-xs mt-1" style={{ color: C.body }}>{completionHint}</p>
-              <button
-                onClick={() => setTab('academic')}
-                className="text-xs font-semibold mt-2 hover:opacity-80"
-                style={{ color: T.trust }}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* ═══ Left rail (3 cols) — order 2 on phones (form first), 1 on lg ═══ */}
+        <div className="lg:col-span-3 order-2 lg:order-1 space-y-4">
+          {/* Avatar + completion two-up on tablet (sm), stacked phone/desktop */}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-1 gap-4">
+            <Card className="p-5 text-center">
+              <div
+                className="h-20 w-20 rounded-full mx-auto flex items-center justify-center text-white font-extrabold text-2xl"
+                style={{ background: HERO_BG, backgroundSize: 'cover' }}
               >
-                Go to Academic →
-              </button>
-            </div>
-          </Card>
+                {initials(user?.name || '')}
+              </div>
+              <p className="font-bold mt-3" style={{ color: T.ink }}>{user?.name || '—'}</p>
+              <p className="text-xs mt-0.5" style={{ color: C.body }}>Student</p>
+              <p className="text-xs mt-1 truncate" style={{ color: C.muted }}>{user?.email}</p>
+              <p className="text-[11px] mt-1 font-mono font-semibold" style={{ color: T.trust }}>
+                ID: {user?.student_id || '—'}
+              </p>
+            </Card>
 
-          {/* Section nav */}
-          <Card className="p-2">
+            <Card className="p-5 flex gap-3 items-center">
+              <CompletionRing pct={completion} />
+              <div>
+                <p className="font-bold text-sm" style={{ color: T.ink }}>Complete your profile</p>
+                <p className="text-xs mt-1" style={{ color: C.body }}>{completionHint}</p>
+                <button
+                  onClick={() => setTab('academic')}
+                  className="text-xs font-semibold mt-2 hover:opacity-80"
+                  style={{ color: T.trust }}
+                >
+                  Go to Academic →
+                </button>
+              </div>
+            </Card>
+          </div>
+
+          {/* Section nav — desktop only (<lg uses the chip strip above) */}
+          <Card className="p-2 hidden lg:block">
             {SECTIONS.map((s) => {
               const activeSec = active === s;
               return (
@@ -221,8 +245,8 @@ function ProfileBody() {
           </Card>
         </div>
 
-        {/* ═══ Center panel (6 cols) ═══ */}
-        <div className="lg:col-span-6">
+        {/* ═══ Center panel (6 cols) — order 1 on phones (form first) ═══ */}
+        <div className="lg:col-span-6 order-1 lg:order-2">
           {active === 'personal' && (
             <PersonalSection
               userName={user?.name || ''}
@@ -250,12 +274,14 @@ function ProfileBody() {
           {active === 'account' && <AccountSection />}
         </div>
 
-        {/* ═══ Right rail (3 cols) ═══ */}
-        <div className="lg:col-span-3 space-y-4">
-          <LocationCard onResolve={(loc) => setPersonal((p) => ({ ...p, ...loc }))} />
-          <WhyImportant />
-          <DataSafe />
-          <NeedHelp />
+        {/* ═══ Right rail (3 cols) — order 3; two-up on tablet, stacked desktop ═══ */}
+        <div className="lg:col-span-3 order-3">
+          <div className="grid sm:grid-cols-2 lg:block lg:space-y-4 gap-4">
+            <LocationCard onResolve={(loc) => setPersonal((p) => ({ ...p, ...loc }))} />
+            <WhyImportant />
+            <DataSafe />
+            <NeedHelp />
+          </div>
         </div>
       </div>
     </div>

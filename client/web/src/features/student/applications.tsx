@@ -89,7 +89,7 @@ export function ApplicationsTracker() {
 
       {/* Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div className="flex gap-1 overflow-x-auto pb-1">
+        <div className="aur-tab-strip gap-1 pb-1">
           {APP_TABS.map((t) => {
             const isActive = active === t.id;
             return (
@@ -108,7 +108,7 @@ export function ApplicationsTracker() {
             );
           })}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
           <div className="relative flex-1 lg:w-64">
             <div className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: C.muted }}>
               <I.Search size={14} />
@@ -123,7 +123,7 @@ export function ApplicationsTracker() {
           <TSelect
             value={sort}
             onChange={(e) => setSort(e.target.value as SortKey)}
-            className="!py-2 !min-h-[40px] w-auto"
+            className="!py-2 !min-h-[40px] w-full sm:w-auto"
             aria-label="Sort by"
           >
             <option value="latest">Sort by: Latest</option>

@@ -271,7 +271,7 @@ export function StudentSearch() {
               icon={<I.Alert size={22} />}
             />
           ) : isLoading ? (
-            <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }}>
+            <div className="aur-card-grid">
               {[0, 1, 2, 3, 4, 5].map((i) => (
                 <Skeleton key={i} className="h-[150px] w-full" />
               ))}
@@ -282,7 +282,7 @@ export function StudentSearch() {
               description="Try adjusting or clearing your filters."
             />
           ) : view === 'grid' ? (
-            <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }}>
+            <div className="aur-card-grid">
               {results.map((c) => (
                 <CollegePhotoCard
                   key={c.id}

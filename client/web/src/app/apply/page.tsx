@@ -337,10 +337,10 @@
      (step === 4 && !payDone);
  
    return (
-     <div className="max-w-2xl mx-auto px-5 py-8">
-       <h1 className="text-2xl font-bold mb-1" style={{ color: T.trust }}>
-         Apply — {college.name}
-       </h1>
+      <div className="max-w-2xl mx-auto px-4 sm:px-5 py-8">
+        <h1 className="text-2xl font-bold mb-1" style={{ color: T.trust }}>
+          Apply — {college.name}
+        </h1>
        <p className="text-sm mb-6" style={{ color: C.body }}>
          {STEPS[step]} ({step + 1} of {STEPS.length})
        </p>

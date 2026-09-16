@@ -58,7 +58,7 @@ function DashboardHero({
       }}
     >
       <div
-        className="px-6 sm:px-8 py-10 sm:py-12 max-w-xl"
+        className="px-5 sm:px-8 py-7 sm:py-12 max-w-xl"
         style={{
           backgroundImage:
             'linear-gradient(90deg, rgba(10,16,50,0.88) 0%, rgba(10,16,50,0.6) 55%, rgba(10,16,50,0) 100%)',
@@ -126,9 +126,9 @@ function StatCards({
     { label: 'Profile Completeness', value: `${completion}%`, icon: <I.PieChart size={18} />, accent: T.action, action: 'Complete now', href: '/profile?tab=personal' },
   ];
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
       {cards.map((c) => (
-        <Card key={c.label} className="p-4" style={{ background: `${c.accent}14` }}>
+        <Card key={c.label} className="p-3 sm:p-4" style={{ background: `${c.accent}14` }}>
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-xl shrink-0 flex items-center justify-center" style={{ background: `${c.accent}1F`, color: c.accent }}>
               {c.icon}
@@ -346,11 +346,11 @@ export function StudentDashboard() {
 
       <StatCards activeApps={activeApps} savedCount={savedCount} offers={offers} completion={completion} />
 
-      <div className="grid lg:grid-cols-8 gap-6">
-        <div className="lg:col-span-5 space-y-6">
+      <div className="grid md:grid-cols-2 lg:grid-cols-8 gap-6">
+        <div className="md:col-span-1 lg:col-span-5 space-y-6">
           <ApplicationsCard apps={myApps} />
         </div>
-        <div className="lg:col-span-3 space-y-6">
+        <div className="md:col-span-1 lg:col-span-3 space-y-6">
           <JourneyCard steps={journeySteps} />
         </div>
       </div>

@@ -19,19 +19,24 @@
   await expect(drawerAbout).toHaveCount(0);
  });
  
- test('student opens the full sidebar drawer (hamburger → sidebar, not a bottom nav) on mobile', async ({ page }) => {
-   await gotoLogin(page);
-   await login(page, DEMO.student.email, DEMO.student.password);
- 
-   // The student shell shows a sticky "Menu" hamburger inside the content card.
-   const menuBtn = page.getByRole('button', { name: 'Open menu' });
-   await expect(menuBtn).toBeVisible();
- 
-   // No bottom nav anymore.
-   await expect(page.locator('nav.md\\:hidden.fixed.bottom-0')).toHaveCount(0);
- 
-  // Open the drawer — it is the SAME sidebar, with an item the old bottom nav
-  // never had ("Cutoff Predictor") and the footer Logout.
+test('student has a bottom tab bar AND the full sidebar drawer on mobile (§6.1o)', async ({ page }) => {
+  await gotoLogin(page);
+  await login(page, DEMO.student.email, DEMO.student.password);
+
+  // The student shell shows a sticky "Menu" hamburger inside the content card.
+  const menuBtn = page.getByRole('button', { name: 'Open menu' });
+  await expect(menuBtn).toBeVisible();
+
+  // The bottom tab bar (aria-label="Primary") holds the 5 primary destinations.
+  const bar = page.getByRole('navigation', { name: 'Primary' });
+  await expect(bar).toBeVisible();
+  for (const label of ['Home', 'Search', 'Compare', 'Applications', 'Profile']) {
+    await expect(bar.getByRole('button', { name: label })).toBeVisible();
+  }
+
+  // Open the drawer — it is the SAME sidebar, with the secondary items the
+  // bottom bar never had ("Cutoff Predictor", "Saved Colleges", "Guidelines")
+  // and the footer Logout — nothing is lost.
   await menuBtn.click();
   await expect(page.getByRole('button', { name: 'Cutoff Predictor' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();

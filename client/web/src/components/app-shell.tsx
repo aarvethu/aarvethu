@@ -18,6 +18,7 @@ import { TopBar } from '@/components/top-bar';
 import { RoleShell } from '@/components/role-shell';
 import { SiteFooter } from '@/components/site-footer';
 import { MobileNav } from '@/components/mobile-nav';
+import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { UIContext } from '@/lib/ui-context';
 import { I } from '@/components/ui/icons';
 import { STUDENT_SHELL, ROLE_SHELLS } from '@/components/nav-config';
@@ -74,7 +75,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           openRegister: () => router.push('/login'),
         }}
       >
-        <RoleShell {...STUDENT_SHELL} navMode="route" user={user} onLogout={handleLogout}>
+        <RoleShell {...STUDENT_SHELL} navMode="route" user={user} onLogout={handleLogout} bottomNav={<MobileTabBar />}>
           {children}
         </RoleShell>
       </UIContext.Provider>

@@ -277,7 +277,7 @@ export const StudentApplicationCard: React.FC<{
       style={focused ? { borderColor: T.trust, boxShadow: `0 0 0 3px ${T.trust}22` } : {}}
     >
       {/* ─── Top row: photo | identity | right rail + kebab ─────────────────── */}
-      <div className="flex gap-3 sm:gap-4">
+      <div className="flex flex-wrap gap-3 sm:gap-4">
         <img
           src={collegeImage(app.college_id)}
           alt={app.college_name}
@@ -322,7 +322,7 @@ export const StudentApplicationCard: React.FC<{
             ) : null
           ) : (
             <div
-              className="rounded-xl px-3 py-2 text-right min-w-[132px]"
+              className="rounded-xl px-3 py-2 text-right min-w-0 sm:min-w-[132px]"
               style={{ background: `${T.trust}0D`, border: `1px solid ${T.trust}26` }}
             >
               <p className="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 justify-end" style={{ color: T.trust }}>
@@ -341,7 +341,7 @@ export const StudentApplicationCard: React.FC<{
             <div className="relative">
               <button
                 onClick={() => setMenuOpen((v) => !v)}
-                className="p-1.5 rounded-lg hover:opacity-80"
+                className="p-2 sm:p-1.5 rounded-lg hover:opacity-80"
                 style={{ color: C.muted }}
                 aria-label="More actions"
               >
@@ -390,7 +390,7 @@ export const StudentApplicationCard: React.FC<{
 
       {/* ─── 5-stage stepper (dates from real timeline) ────────────────────── */}
       <div className="mt-5">
-        <div className="flex items-center">
+        <div className="flex items-center gap-1 sm:gap-2">
           {stages.map((s, i) => {
             const isLast = i === stages.length - 1;
             return (

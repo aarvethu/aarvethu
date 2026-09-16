@@ -48,6 +48,18 @@ export const STUDENT_SHELL: RoleShellConfig = {
   ],
 };
 
+// Bottom tab bar config for the student area (§6.1o). Single source of truth
+// for the <md fixed tab bar (mobile-tab-bar.tsx) — same target routes as the
+// student shell's top-level items. The drawer keeps the secondary items
+// (Cutoff Predictor / Saved Colleges / Guidelines / Logout).
+export const STUDENT_BOTTOM_TABS: ShellNavItem[] = [
+  { id: '/dashboard', label: 'Home', icon: I.Home },
+  { id: '/search', label: 'Search', icon: I.Search },
+  { id: '/compare', label: 'Compare', icon: I.Columns },
+  { id: '/applications', label: 'Applications', icon: I.File },
+  { id: '/profile', label: 'Profile', icon: I.Users, target: '/profile?tab=personal' },
+];
+
 // College console — 16 tabs, grouped Portal / Operations / Insights.
 // Ids match CollegeArea TABS exactly.
 export const COLLEGE_SHELL: RoleShellConfig = {

@@ -53,13 +53,17 @@ export const FilterSheet: React.FC<{
 }) => {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 md:hidden" style={{ background: '#00000066' }} onClick={onClose}>
+    <div className="fixed inset-0 z-50 lg:hidden" style={{ background: '#00000066' }} onClick={onClose}>
       <div
         className="absolute bottom-0 inset-x-0 rounded-t-2xl max-h-[85vh] overflow-y-auto pb-[env(safe-area-inset-bottom)]"
         style={{ background: T.surface }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 px-5 py-4 border-b flex items-center justify-between" style={{ background: T.surface, borderColor: T.border }}>
+        {/* Drag handle affordance */}
+        <div className="flex justify-center pt-3 pb-1">
+          <div className="w-10 h-1.5 rounded-full" style={{ background: C.border }} />
+        </div>
+        <div className="sticky top-0 px-5 py-3 border-b flex items-center justify-between" style={{ background: T.surface, borderColor: T.border }}>
           <p className="font-bold text-sm" style={{ color: T.ink }}>
             Filters
           </p>
@@ -170,6 +174,10 @@ export const FilterSheet: React.FC<{
               </label>
             ))}
           </div>
+        </div>
+
+        {/* Sticky footer with the primary action */}
+        <div className="sticky bottom-0 px-5 py-4 border-t" style={{ background: T.surface, borderColor: T.border }}>
           <Btn tone="trust" full onClick={onApply}>
             Apply filters
           </Btn>

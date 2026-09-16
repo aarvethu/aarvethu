@@ -66,24 +66,24 @@
                    <Btn className="flex-1 !text-xs" onClick={() => router.push(`/colleges/${c.id}`)}>
                      View profile
                    </Btn>
-                   <button
-                     onClick={() => toggleCompare.mutate(c.id)}
-                     className="rounded-xl px-3 text-xs"
-                     style={{
-                       background: inCompare ? T.action : 'transparent',
-                       color: inCompare ? '#fff' : T.trust,
-                       border: `1px solid ${inCompare ? T.action : T.border}`,
-                     }}
-                   >
-                     {inCompare ? 'In compare' : 'Compare'}
-                   </button>
-                   <button
-                     onClick={() => toggleSave.mutate(c.id)}
-                     className="rounded-xl px-3 text-xs"
-                     style={{ background: T.action, color: '#fff' }}
-                   >
-                     Unsave
-                   </button>
+                    <button
+                      onClick={() => toggleCompare.mutate(c.id)}
+                      className="rounded-xl px-3 text-xs min-h-[44px] sm:min-h-0"
+                      style={{
+                        background: inCompare ? T.action : 'transparent',
+                        color: inCompare ? '#fff' : T.trust,
+                        border: `1px solid ${inCompare ? T.action : T.border}`,
+                      }}
+                    >
+                      {inCompare ? 'In compare' : 'Compare'}
+                    </button>
+                    <button
+                      onClick={() => toggleSave.mutate(c.id)}
+                      className="rounded-xl px-3 text-xs min-h-[44px] sm:min-h-0"
+                      style={{ background: T.action, color: '#fff' }}
+                    >
+                      Unsave
+                    </button>
                  </div>
                </Card>
              );

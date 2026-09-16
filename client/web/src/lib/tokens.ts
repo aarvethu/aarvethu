@@ -58,6 +58,10 @@ export const SHELL_CONTAINER = 'max-w-[1600px] mx-auto px-4 sm:px-5 lg:px-6';
 export const SAFE_TOP = 'env(safe-area-inset-top)';
 export const SAFE_BOTTOM = 'env(safe-area-inset-bottom)';
 
+// Bottom tab-bar height (§6.1o). The student RoleShell pads its mobile content
+// by this + SAFE_BOTTOM so the last row clears the fixed bar.
+export const BOTTOM_NAV = '56px';
+
 // Responsive horizontal-scroll surface (mobile-responsive plan §1): a bounded
 // scroller that never widens the page. Use for comparison tables, tab strips,
 // and card rails on phones.

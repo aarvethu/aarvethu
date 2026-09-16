@@ -789,6 +789,82 @@ hero grows), and regression (hero input + "Open menu" still visible).
 already clip slightly today; per the desktop-stays-exact instruction this is left
 as-is (a one-line follow-up could grow the floor there if ever requested).
 
+### §6.1o Student-area mobile & tablet responsive pass (user-directed deviation, 2026-09-16)
+
+A coherent app-like mobile/tablet pass for the student area, complementing the
+landing pass (§6.1n). **Goal:** keep desktop (≥1024px) pixel-identical; rebuild the
+phone layout (<768px) as a coherent bottom-tab app; fix the tablet band (768–1023px).
+Breakpoints are Tailwind defaults used everywhere: **phone = base (<768) / tablet =
+`md` (768–1023) / desktop = `lg` (≥1024)**. Every change is gated at base or `md:`;
+**nothing at `lg+` changes.**
+
+**Breakpoint contract (non-negotiable):**
+1. Every change is gated at base or `md:` — nothing at `lg+` changes.
+2. Fidelity (§3.3): where an inline style must differ by breakpoint, the desktop
+   value moves verbatim into a `globals.css` utility with media queries — the exact
+   §6.1n `.landing-hero` precedent.
+3. No logic/data changes: hooks, TanStack mutations (single mutation path §3.5),
+   routing, `?tab=` deep links (`use-tab-param.ts`), and trust rules untouched. Only
+   classNames, style→class moves, JSX ordering, one new component, and CSS additions.
+4. Every change keeps `assertNoHorizontalOverflow` green at 360/390/430/768.
+
+**Design-system additions (`src/styles/globals.css` + `src/lib/tokens.ts`):**
+
+| Utility | What |
+|---|---|
+| `.aur-tab-strip` | One consistent horizontal tab-strip (college tabs / applications tabs / profile section chips). Bounded scroller; the mobile niceties — scroll-snap, negative-margin bleed so the active pill isn't clipped, edge fade via `mask-image`, hidden scrollbar — apply **only below `lg`**, so desktop stays byte-identical to the plain `flex … overflow-x-auto` it replaces. Never sets a gap (callers keep their own). |
+| `.aur-card-grid` | `grid-template-columns: repeat(auto-fill, minmax(min(240px,100%), 1fr))` — replaces the search inline style; `min(240px,100%)` is overflow-proof below 272px; desktop math identical. |
+| `.aur-hero-media` | `aspect-ratio: 16/9` below `md`, `4/3` at `md+` (verbatim current inline value) — college hero not taller than the viewport on phones. |
+| `.aur-scroll-fade` | Soft right-edge fade for any bounded scroller (compare table). |
+| `.aur-hide-scrollbar` | `scrollbar-width:none` + webkit — clean strips on touch. |
+| `.aur-bottom-nav` | Fixed bottom bar, `padding-bottom: env(safe-area-inset-bottom)`, z-30 (below Modal/drawer z-50). |
+| `BOTTOM_NAV` (`tokens.ts`) | `'56px'` — shell pads mobile content by this + `SAFE_BOTTOM`. |
+
+**Bottom tab bar (your chosen app-like nav):** new `components/mobile-tab-bar.tsx` —
+a fixed `md:hidden` bar with 5 items (Home `/dashboard`, Search `/search`, Compare
+`/compare`, Applications `/applications`, Profile `/profile?tab=personal`), icon +
+10px label, active = trust-blue soft pill. Items come from `STUDENT_BOTTOM_TABS`
+(`nav-config.ts`, single source like every nav config). `RoleShell` accepts an
+optional `bottomNav?: React.ReactNode`; when present it pads the mobile `<main>` by
+`calc(BOTTOM_NAV + SAFE_BOTTOM)` (the existing `isMobile` style branch). `app-shell.tsx`
+passes `<MobileTabBar/>` only for the student branch. The sidebar drawer (Menu
+hamburger) remains for the secondary items (Cutoff Predictor / Saved Colleges /
+Guidelines / Logout) — nothing is lost.
+
+**Per-page notes:**
+
+| Page | Change | Why |
+|---|---|---|
+| `components/filter-sheet.tsx` | Root `md:hidden` → `lg:hidden`; drag handle; sticky "Apply filters" footer | Fixes the **dead Filters button on tablets** (the Filters button shows below `lg` but the sheet was `md:hidden`). Neater sheet. |
+| `features/student/application-card.tsx` | Deadline rail `min-w-[132px]` → `min-w-0 sm:min-w-[132px]`; top row `flex-wrap`; kebab `p-2 sm:p-1.5`; stepper `gap-1 sm:gap-2` | 360px college-name squeeze + tap target; desktop values preserved via `sm:` restores. |
+| `features/student/dashboard.tsx` | StatCards `md:grid-cols-4` (from `lg:`), card `p-3 sm:p-4`; hero `py-7 sm:py-12`/`px-5 sm:px-8`; Applications/Journey side-by-side from `md` | 4 stats fit at `md`; roomier phone hero; tablet two-up. |
+| `features/student/search.tsx` | Both inline `gridTemplateColumns` → `.aur-card-grid` | Overflow-proof card grid (G3). Sort stays hidden `<sm` — intentional: the filter sheet carries sort (documented mobile-only sort location). |
+| `app/colleges/[id]/page.tsx` | Hero inline `aspectRatio` → `.aur-hero-media`; tabs → `.aur-tab-strip` | Oversized hero on phones (G3); consistent tab strip (G2). |
+| `app/apply/page.tsx` | Container `px-5` → `px-4 sm:px-5` | Minimal mobile breathing room; footer already `.aur-action-group`. |
+| `features/student/compare.tsx` | Header actions + bottom-banner CTA → `.aur-action-group md:flex-row`; table adds `.aur-scroll-fade` | Full-width stacked CTAs on phones (G12); scroll affordance. |
+| `features/student/applications.tsx` | Tabs → `.aur-tab-strip`; toolbar right `flex-col sm:flex-row`, input `w-full sm:w-64`, select `w-full sm:w-auto` | Consistent tabs (G2); search/sort stack below `sm` (G9). |
+| `features/student/profile.tsx` | Mobile section chips (`.aur-tab-strip lg:hidden`) under the header; left-rail vertical nav `hidden lg:block`; grid `order`: center `order-1 lg:order-2`, left `order-2 lg:order-1`, right `order-3`; avatar+completion two-up `sm:grid-cols-2 lg:grid-cols-1`; right-rail cards `sm:grid-cols-2 lg:block lg:space-y-4` | Horizontal chip strip on mobile (G10); the active form is first on phones (G7); tablet two-up. |
+| `app/saved-colleges/page.tsx` | Compare/Unsave `min-h-[44px] sm:min-h-0` | Tap target on phone, zero desktop height change (G4). |
+| `app/cutoff-predictor/page.tsx` | Result card `flex-wrap` | Verdict pill drops under text instead of squeezing (G11). |
+| `app/guidelines/page.tsx` | **No change** (audited clean — pills wrap, `flex-col sm:flex-row` buttons). |
+
+**Desktop-preservation strategy** mirrors §6.1n: every inline style that had to
+differ by breakpoint moved into a `globals.css` utility where the `lg+` (or `md+`)
+media query applies the **same property, same value** (e.g. `.aur-hero-media`
+`4/3` at md+, `.aur-card-grid` identical minmax at all sizes). No data, hook, route,
+token-value, or trust-rule changes.
+
+**Tests:** `tests/e2e/responsive.spec.ts` extended — student routes add
+`/cutoff-predictor`, `/guidelines`, `/apply?collegeId=<first>`; new asserts: bottom
+bar visible `<768` / absent `≥768`; FilterSheet opens at 768 (B1 regression); on
+`/profile` at 390 the form appears before the avatar card (order check). Plus the
+existing 360/390/430/768/desktop overflow projects, `mobile-nav.spec.ts`,
+`role-shell.spec.ts`, `student-search.spec.ts`, and a `npm run build` (type check).
+
+**Documented intentional mobile-only sort location:** on `/search` the sort control
+is hidden below `sm` (as before) because the FilterSheet carries the sort on phones;
+on `/applications` the sort select is full-width on phones and inline at `sm+`.
+
 ### §6.3a Shared panels live once
 `features/shared/shared-panels.tsx` holds `TicketsPanel`, `ReviewModerationPanel`,
 `DocumentsList` — imported by BOTH `features/admin` and `features/support`

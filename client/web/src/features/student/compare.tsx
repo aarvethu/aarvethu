@@ -363,7 +363,7 @@ function CompareBody() {
             {colleges.length} of 5 colleges
           </p>
         </div>
-        <div className="flex gap-2 flex-wrap">
+        <div className="aur-action-group md:flex-row flex-wrap">
           <Btn variant="outline" tone="trust" onClick={() => router.push('/search')}>
             <I.Plus size={14} className="inline mr-1" /> Add another college
           </Btn>
@@ -381,7 +381,7 @@ function CompareBody() {
       {/* Comparison table — a deliberate bounded horizontal-scroll surface.
           Minimum width lives inside the scroller only, never on the page root,
           so the document never widens. A hint is shown on phones. */}
-      <div className="overflow-x-auto aur-scroll-x">
+      <div className="overflow-x-auto aur-scroll-x aur-scroll-fade">
         <table className="w-full text-sm border-separate" style={{ borderSpacing: 0, minWidth: '720px' }}>
           <thead>
             <tr>
@@ -472,9 +472,11 @@ function CompareBody() {
             </p>
           </div>
         </div>
-        <Btn variant="outline" tone="trust" onClick={() => router.push('/dashboard')}>
-          Get Recommendation →
-        </Btn>
+        <div className="aur-action-group md:flex-row w-full md:w-auto">
+          <Btn variant="outline" tone="trust" onClick={() => router.push('/dashboard')}>
+            Get Recommendation →
+          </Btn>
+        </div>
       </div>
     </div>
   );
