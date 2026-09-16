@@ -68,3 +68,17 @@ type OTPVerifyRequest struct {
 	OTP        string `json:"otp"`
 	RememberMe bool   `json:"rememberMe"`
 }
+
+// EmailCheckRequest is the body for POST /auth/email/check — the pre-login
+// email existence probe used by the /login partner flow to branch between
+// "reveal password box" (registered) and "open partner registration" (new).
+// Unauthenticated by design, so it is CSRF-exempt like /auth/login.
+type EmailCheckRequest struct {
+	Email string `json:"email"`
+}
+
+// EmailCheckResponse returns ONLY the boolean — no account details — to keep
+// the enumeration surface minimal.
+type EmailCheckResponse struct {
+	Registered bool `json:"registered"`
+}

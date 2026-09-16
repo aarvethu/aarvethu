@@ -27,6 +27,7 @@
  |---|---|---|---|---|---|---|
  | POST | `/auth/register` | Public | `{email, password, mobile, role, name, dob?, otp?, ...}` | `{user}` + `Set-Cookie: aarvethu_at, aarvethu_rt` (httpOnly) | `auth_service.Register` | §14.3 S-1, §2.1 |
   | POST | `/auth/login` | Public | `{email, password, rememberMe}` | `{user}` + `Set-Cookie: aarvethu_at, aarvethu_rt` (httpOnly) | `auth_service.Login` | §14.6 X-1 (staff + legacy clients) |
+  | POST | `/auth/email/check` | Public | `{email}` | `{registered: boolean}` | `identity.Service.CheckEmailRegistered` | `/login` partner email-existence probe — boolean only, no account metadata (single-surface login, client-web-architecture.md §6.1g) |
   | POST | `/auth/otp/request` | Public | `{mobile}` | `{status:"sent"}` | `identity.Service.RequestOTP` | Student OTP login — dev mock (AGENTS.md §3.2) |
   | POST | `/auth/otp/verify` | Public | `{mobile, otp, rememberMe}` | `{user}` + `Set-Cookie: aarvethu_at, aarvethu_rt` (httpOnly) | `identity.Service.VerifyOTP` | Student OTP login — dev mock (AGENTS.md §3.2) |
   | POST | `/auth/refresh` | Public | (reads `aarvethu_rt` cookie) | `{accessToken, refreshToken}` + rotates `Set-Cookie` | `auth_service.Refresh` | Token rotation |
@@ -39,9 +40,10 @@
 
   > **CSRF double-submit — exemptions (`platform/middleware/csrf.go`, `isCSRFExempt`).**
   > All POST/PATCH/DELETE require `aarvethu_csrf` cookie == `X-CSRF-Token` header,
-  > except six pre-session / session-recovery routes that must not require the
-  > pair: **login, register, otp/request, otp/verify** (session bootstrap — the
-  > response *is* the csrf issuer), **refresh** (session recovery — already
+  > except seven pre-session / session-recovery routes that must not require the
+  > pair: **login, register, email/check, otp/request, otp/verify** (session
+  > bootstrap — the response *is* the csrf issuer; email/check is a pre-credential
+  > probe with no session yet), **refresh** (session recovery — already
   > protected by `SameSite=Lax` + one-time rotation; it re-issues the csrf cookie
   > on rotation), and **logout** (logout-CSRF is nuisance-class; it must never be
   > blockable). The csrf cookie is re-issued on every session bootstrap *and* on

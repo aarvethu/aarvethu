@@ -1,7 +1,10 @@
-// login page — AARVETHU two-tab login (user-directed migration of the
-// LoginModal to a dedicated route). See doc/client-web-architecture.md §6.1.
-// Tab 1 "Student (OTP)": mobile → Send OTP (dev mock) → OTP → POST /auth/otp/verify.
-// Tab 2 "Staff": email + password + remember-me → real POST /auth/login.
+// login page — AARVETHU single-surface login (user-directed migration of the
+// LoginModal to a dedicated route). See doc/client-web-architecture.md §6.1g.
+// MODE A "Student (OTP)" (default): mobile → Send OTP (dev mock) → OTP →
+// POST /auth/otp/verify.
+// MODE B "Partner" (via "Continue as partner"): email → server email-existence
+// probe (POST /auth/email/check) → registered: reveal password box → real
+// POST /auth/login; unregistered: open the PartnerRegisterModal.
 // Right: brand image panel (login_image.webp), hidden on mobile. Post-login
 // redirection uses the internal pending-redirect store (auth-redirect.ts) —
 // never a URL parameter.
@@ -13,7 +16,7 @@ import { T, C } from '@/lib/tokens';
 import { Btn, Field, TInput } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { useAuth } from '@/lib/auth-context';
-import { RegisterModal } from '@/components/auth-modals';
+import { PartnerRegisterModal } from '@/components/auth-modals';
 import { consumePendingRedirect } from '@/lib/auth-redirect';
 import logoUrl from '@/assets/logo.webp';
 import loginImageUrl from '@/assets/login_image.webp';
@@ -25,21 +28,31 @@ const roleHome: Record<string, string> = {
   support: '/support/dashboard',
 };
 
+// Demo/sandbox partner credentials — tap a chip to autofill email AND password
+// AND jump straight to the password-revealed state (reference parity).
+const PARTNER_DEMO = [
+  { label: 'College Partner', email: 'admin@demo.college.com', password: 'Demo@123' },
+  { label: 'Support/Admin', email: 'support@aarvethu.com', password: 'Demo@123' },
+  { label: 'Super Admin', email: 'superadmin@aarvethu.com', password: 'SuperAdmin@123' },
+];
+
 export default function LoginPage() {
   const router = useRouter();
-  const { user, loading, login, loginWithOtp } = useAuth();
-  const [tab, setTab] = useState<'student' | 'staff'>('student');
-  // Student (OTP) tab state.
+  const { user, loading, login, loginWithOtp, checkEmailRegistered } = useAuth();
+  const [mode, setMode] = useState<'student' | 'partner'>('student');
+  // Student (OTP) mode state.
   const [mobile, setMobile] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
-  // Staff (email+password) tab state.
+  // Partner (email+password) mode state.
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordRevealed, setPasswordRevealed] = useState(false);
+  const [prefillEmail, setPrefillEmail] = useState('');
+  const [partnerModalOpen, setPartnerModalOpen] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-   const [registerOpen, setRegisterOpen] = useState(false);
 
   // Already authenticated → bounce to the role home (fresh entry).
   useEffect(() => {
@@ -97,6 +110,32 @@ export default function LoginPage() {
     }
   };
 
+  // Partner email probe: server-verified branch between "reveal password box"
+  // (registered) and "open partner registration" (new account). Trust rule
+  // §3.4 — the branch is decided server-side, never client-side.
+  const continuePartnerEmail = async () => {
+    setError('');
+    if (!/^[^@]+@[^@]+\.[^@]+$/.test(email)) {
+      setError('Enter a valid email address.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const registered = await checkEmailRegistered(email);
+      if (registered) {
+        setPassword('');
+        setPasswordRevealed(true);
+      } else {
+        setPrefillEmail(email);
+        setPartnerModalOpen(true);
+      }
+    } catch (e) {
+      setError((e as { body?: { error?: string } })?.body?.error || 'Could not verify email');
+    } finally {
+      setBusy(false);
+    }
+  };
+
    return (
      <div className="min-h-screen flex relative">
        {/* Top-left: logo */}
@@ -127,27 +166,9 @@ export default function LoginPage() {
            <h1 className="text-2xl font-bold text-center" style={{ color: T.ink }}>
             Welcome back
           </h1>
-          <p className="text-sm text-center mt-1 mb-6" style={{ color: C.body }}>
-            Log in to continue to your dashboard.
-          </p>
-
-           {/* Tab switcher */}
-           <div className="grid grid-cols-2 gap-1 mb-6 rounded-xl p-1" style={{ background: T.surface, border: `1px solid ${C.border}` }}>
-             <button
-               onClick={() => { setTab('student'); setError(''); }}
-               className="rounded-lg py-2 text-sm font-semibold"
-               style={tab === 'student' ? { background: T.trust, color: '#fff' } : { color: C.body }}
-             >
-               Student (OTP)
-             </button>
-             <button
-               onClick={() => { setTab('staff'); setError(''); }}
-               className="rounded-lg py-2 text-sm font-semibold"
-               style={tab === 'staff' ? { background: T.trust, color: '#fff' } : { color: C.body }}
-             >
-               Staff
-             </button>
-           </div>
+           <p className="text-sm text-center mt-1 mb-6" style={{ color: C.body }}>
+             Log in to continue to your dashboard.
+           </p>
 
            {error && (
              <p className="text-xs mb-3 text-center" style={{ color: C.danger }}>
@@ -155,7 +176,7 @@ export default function LoginPage() {
              </p>
            )}
 
-           {tab === 'student' ? (
+           {mode === 'student' ? (
              <div className="space-y-4">
                {/* Demo/sandbox — tap to autofill the demo student (reference parity) */}
                <div className="mb-2">
@@ -196,7 +217,7 @@ export default function LoginPage() {
                      />
                    </Field>
                    <p className="text-[11px]" style={{ color: C.body }}>
-                      Demo OTP: 123456
+                     Demo OTP: 123456
                    </p>
                  </>
                )}
@@ -219,6 +240,14 @@ export default function LoginPage() {
                    {busy ? 'Logging in…' : 'Log in'}
                  </Btn>
                )}
+
+               <button
+                 onClick={() => { setMode('partner'); setError(''); }}
+                 className="text-sm font-medium block mx-auto pt-4"
+                 style={{ color: T.trust }}
+               >
+                 Continue as partner →
+               </button>
              </div>
            ) : (
              <div className="space-y-4">
@@ -228,14 +257,10 @@ export default function LoginPage() {
                    Demo/sandbox build — tap a role to autofill its demo credentials.
                  </p>
                  <div className="grid grid-cols-2 gap-2">
-                   {[
-                     { label: 'College Partner', email: 'admin@demo.college.com', password: 'Demo@123' },
-                     { label: 'Support/Admin', email: 'support@aarvethu.com', password: 'Demo@123' },
-                     { label: 'Super Admin', email: 'superadmin@aarvethu.com', password: 'SuperAdmin@123' },
-                   ].map((a) => (
+                   {PARTNER_DEMO.map((a) => (
                      <button
                        key={a.email}
-                       onClick={() => { setEmail(a.email); setPassword(a.password); setError(''); }}
+                       onClick={() => { setEmail(a.email); setPassword(a.password); setPasswordRevealed(true); setError(''); }}
                        className="rounded-xl px-3 py-2.5 text-left text-xs font-semibold border"
                        style={{ background: T.bg, color: T.trust, borderColor: T.border }}
                      >
@@ -251,45 +276,56 @@ export default function LoginPage() {
                <Field label="Email">
                  <TInput
                    value={email}
-                   onChange={(e) => setEmail(e.target.value)}
+                   onChange={(e) => { setEmail(e.target.value); setPasswordRevealed(false); setError(''); }}
                    placeholder="you@example.com"
                    type="email"
                    autoComplete="email"
                  />
                </Field>
-               <Field label="Password">
-                 <TInput
-                   value={password}
-                   onChange={(e) => setPassword(e.target.value)}
-                   placeholder="••••••••"
-                   type="password"
-                   autoComplete="current-password"
-                   onKeyDown={(e) => e.key === 'Enter' && submitStaff()}
-                 />
-               </Field>
 
-               <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: C.body }}>
-                 <input
-                   type="checkbox"
-                   checked={rememberMe}
-                   onChange={(e) => setRememberMe(e.target.checked)}
-                 />
-                 Keep me signed in for 30 days
-               </label>
+               {passwordRevealed && (
+                 <>
+                   <Field label="Password">
+                     <TInput
+                       value={password}
+                       onChange={(e) => setPassword(e.target.value)}
+                       placeholder="••••••••"
+                       type="password"
+                       autoComplete="current-password"
+                       onKeyDown={(e) => e.key === 'Enter' && submitStaff()}
+                     />
+                   </Field>
 
-               <Btn full className="min-h-[44px]" onClick={submitStaff} disabled={busy}>
-                 {busy ? 'Logging in…' : 'Log in'}
-               </Btn>
+                   <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: C.body }}>
+                     <input
+                       type="checkbox"
+                       checked={rememberMe}
+                       onChange={(e) => setRememberMe(e.target.checked)}
+                     />
+                     Keep me signed in for 30 days
+                   </label>
+
+                   <Btn full className="min-h-[44px]" onClick={submitStaff} disabled={busy}>
+                     {busy ? 'Logging in…' : 'Log in'}
+                   </Btn>
+                 </>
+               )}
+
+               {!passwordRevealed && (
+                 <Btn full className="min-h-[44px]" onClick={continuePartnerEmail} disabled={busy}>
+                   {busy ? 'Checking…' : 'Continue'}
+                 </Btn>
+               )}
+
+               <button
+                 onClick={() => { setMode('student'); setError(''); }}
+                 className="text-sm font-medium block mx-auto pt-4"
+                 style={{ color: T.trust }}
+               >
+                 ← Log in with mobile (student)
+               </button>
              </div>
            )}
-
-           <button
-             onClick={() => setRegisterOpen(true)}
-             className="text-sm font-medium block mx-auto pt-4"
-             style={{ color: T.trust }}
-           >
-             Register new applicant profile →
-           </button>
          </div>
        </div>
 
@@ -305,11 +341,11 @@ export default function LoginPage() {
          />
        </div>
 
-      <RegisterModal
-        open={registerOpen}
-        onClose={() => setRegisterOpen(false)}
-        onLogin={() => setRegisterOpen(false)}
-      />
+       <PartnerRegisterModal
+         open={partnerModalOpen}
+         initialEmail={prefillEmail}
+         onClose={() => setPartnerModalOpen(false)}
+       />
     </div>
   );
 }

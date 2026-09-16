@@ -1,13 +1,20 @@
-// auth-modals.tsx — RegisterModal (the new-student registration dialog).
-// Ported from the reference (reference lines 692–709). Themed via tokens
-// (navy/white per Phase 0 §0.10). Login moved to a dedicated /login page, so
-// only registration lives here; RegisterModal is mounted by app/login/page.tsx.
+// auth-modals.tsx — auth dialogs.
+// RegisterModal: the new-student registration dialog. Ported from the reference
+// (reference lines 692–709). Themed via tokens (navy/white per Phase 0 §0.10).
+// Login moved to a dedicated /login page; RegisterModal was historically
+// mounted by app/login/page.tsx but is unmounted from there per the single-
+// surface /login rework (doc/client-web-architecture.md §6.1g) — the component
+// is retained and trivially re-mountable.
+// PartnerRegisterModal: the college-partner registration dialog, wrapping the
+// shared PartnerRegistrationForm — opened from /login partner mode when the
+// email probe reports an unregistered account.
 'use client';
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { C } from '@/lib/tokens';
 import { Modal, Btn, Field, TInput } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
+import { PartnerRegistrationForm } from '@/components/partner-registration-form';
 
 export function RegisterModal({
   open,
@@ -190,6 +197,33 @@ export function RegisterModal({
           {busy ? 'Creating…' : 'Create account'}
         </Btn>
       </div>
+    </Modal>
+  );
+}
+
+// PartnerRegisterModal — the college-partner registration dialog, opened from
+// the /login partner mode when the email-existence probe reports an
+// unregistered account. It reuses the shared PartnerRegistrationForm (single
+// mutation path §3.5), seeding its login email with the email typed on the
+// login page and closing on success. Post-registration the form's register()
+// sets the auth user; the login page's authed-bounce effect then redirects.
+export function PartnerRegisterModal({
+  open,
+  onClose,
+  initialEmail,
+}: {
+  open: boolean;
+  onClose: () => void;
+  initialEmail?: string;
+}) {
+  if (!open) return null;
+  return (
+    <Modal open onClose={onClose} title="Partner with AARVETHU" wide>
+      <PartnerRegistrationForm
+        submitLabel="Continue"
+        initialLoginEmail={initialEmail}
+        onSuccess={onClose}
+      />
     </Modal>
   );
 }

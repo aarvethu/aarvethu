@@ -31,7 +31,7 @@ route/role dispatch work (§6.1a), and the trust/fidelity rules that govern it
 │   ├── notification-bell.tsx     # Bell pill/dropdown — shell + TopBar (accent)
 │   ├── need-login.tsx            # RoleGate + login-capture/denial card
 │   ├── site-footer.tsx           # Public-route footer
-│   ├── auth-modals.tsx           # RegisterModal only (registration on /login)
+│   ├── auth-modals.tsx           # RegisterModal (retained) + PartnerRegisterModal (on /login partner flow)
 │   ├── payment-modal.tsx         # Application-fee demo payment via internal mock gateway (Razorpay disabled — AGENTS.md §3.2)
 │   ├── college-card.tsx          # Reused in search/landing/saved
 │   ├── filter-sheet.tsx          # Mobile search filter drawer
@@ -72,7 +72,7 @@ route/role dispatch work (§6.1a), and the trust/fidelity rules that govern it
 ├── lib/
 │   ├── tokens.ts                 # Design tokens (§3.1) + SHELL_THEMES (§6.1a)
 │   ├── use-tab-param.ts          # useTabParam — console ?tab= state (§6.1a)
-│   ├── auth-context.tsx          # /auth/me session provider + login / loginWithOtp (OTP) / register / logout
+│   ├── auth-context.tsx          # /auth/me session provider + login / loginWithOtp (OTP) / register / checkEmailRegistered / logout
 │   ├── api-client.ts             # Fetch wrapper: base URL, auth header
 │   ├── realtime.ts               # Singleton WS manager + realtimeHealthy() (§5.6a)
 │   ├── realtime-bridge.tsx       # Renders nothing; maps WS events → QueryClient (§5.6a)
@@ -122,11 +122,12 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
 - **RoleGate** (`need-login.tsx`) captures `pathname + search` as the intent →
   the user returns exactly where they were headed (fixes the lost-deep-link flaw).
 - **TopBar** login → `/login` with **no** intent (fresh-entry policy → role home).
-- **`/login` page**: email + password + "Keep me signed in for 30 days"
-  (remember-me) → real `POST /auth/login`; success → `consumePendingRedirect(roleHome)`;
-  already-authed visitors bounce to their role home; suspended accounts show the
-  403 inline; `RegisterModal` is mounted locally via "Register new applicant
-  profile →".
+- **`/login` page**: single surface, two modes (§6.1g) — **Student (OTP)** default
+  (mobile → Send OTP → OTP → `POST /auth/otp/verify`) and **Partner** (email →
+  `POST /auth/email/check` probe → registered: reveal password box → `POST /auth/login`;
+  unregistered: `PartnerRegisterModal`). Success →
+  `consumePendingRedirect(roleHome)`; already-authed visitors bounce to their role
+  home; suspended accounts show the 403 inline.
 - **Remember-me is real**: `LoginRequest.rememberMe` sets the refresh/session TTL —
   24h when unchecked, the full configured refresh TTL (default 720h / 30 days)
   when checked. The server keeps the refresh cookie `MaxAge` and the session row's
@@ -140,13 +141,10 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   `auth-context.tsx` always clears the local user even if the request fails, so a
   dead session never leaves ghost UI.
 - **Student Mobile + OTP entry (2026-09-15, user-directed deviation §6.1):**
-  the `/login` page is now two-tab — **Student (OTP)** (mobile → Send OTP (dev
-  mock) → OTP with "Demo OTP: 123456" hint → `POST /auth/otp/verify`) and
-  **Staff** (unchanged email+password → `POST /auth/login`). The student
-  `RegisterModal` requires a valid 10-digit Indian mobile and an OTP (Aadhaar
-  removed), shown only when `NEXT_PUBLIC_APP_ENV !== 'production'`. The server
-  (identity `RequestOTP`/`VerifyOTP`, and `Register` student path) accepts the
-  mobile when the OTP matches the configured `OTP_DEV_CODE`; the check is inert
+  the student `RegisterModal` requires a valid 10-digit Indian mobile and an OTP
+  (Aadhaar removed), shown only when `NEXT_PUBLIC_APP_ENV !== 'production'`. The
+  server (identity `RequestOTP`/`VerifyOTP`, and `Register` student path) accepts
+  the mobile when the OTP matches the configured `OTP_DEV_CODE`; the check is inert
   in production. **DigiLocker is disabled end-to-end** (server routes not
   mounted, UI/hooks commented out) and **Razorpay is disabled** (mock-only
   payments). Same time-boxed dev-mock surface (AGENTS.md §3.2). Other roles are
@@ -872,6 +870,47 @@ on phones — are part of the §6.1o record and are checked manually.
 **Documented intentional mobile-only sort location:** on `/search` the sort control
 is hidden below `sm` (as before) because the FilterSheet carries the sort on phones;
 on `/applications` the sort select is full-width on phones and inline at `sm+`.
+
+### §6.1p Single-surface `/login` — student OTP + partner email-check flow (user-directed deviation, 2026-09-16)
+The `/login` page drops its two-tab switcher for **one page, two modes** — no tabs:
+
+- **MODE A — Student (OTP), default.** Unchanged mobile → Send OTP (dev mock) →
+  OTP → `POST /auth/otp/verify`. Below the primary button a **"Continue as partner
+  →"** link switches to MODE B.
+- **MODE B — Partner.** Demo chips (College Partner / Support-Admin / Super Admin —
+  copied verbatim from the old Staff tab) autofill email **and** password **and**
+  jump straight to the password-revealed state. Email → **`POST /auth/email/check`**
+  (new server probe) → **registered**: reveal password box + remember-me → real
+  `POST /auth/login` (reuses `submitStaff`); **unregistered**: open the
+  `PartnerRegisterModal`. A symmetric **"← Log in with mobile (student)"** link
+  returns to MODE A. Editing the email after the password box appears resets back
+  to email-only + Continue (prevents a stale "registered" branch).
+- **New server endpoint `POST /auth/email/check`** (`identity.Service.CheckEmailRegistered`):
+  returns **only** `{registered: boolean}` — never account metadata (enumeration
+  surface minimal). It is unauthanted and CSRF-exempt (pre-session, like
+  `/auth/login`), and scopes `app.auth_email` on the tx exactly like `Login` so the
+  `users_auth_lookup` RLS policy matches (db-schema.md §11). Trust rule §3.4: the
+  registered/unregistered branch is decided **server-side**, never by the client.
+- **`PartnerRegisterModal`** (new in `auth-modals.tsx`) wraps the shared
+  `PartnerRegistrationForm` (single mutation path §3.5), seeding its login email
+  with the email typed on `/login` and closing on success. The form gains a
+  **T&C consent checkbox** (submit disabled until checked; server-enforced
+  `consent` instead of the old hardcoded `true`) plus optional `initialLoginEmail`
+  / `onSuccess` props — this also gives `/partner` and `/partner/founding100` the
+  same consent UX. After registration the form's `register()` sets the auth user;
+  the login page's authed-bounce effect redirects (`/college/onboarding` vs
+  `/college/dashboard` render the same overview, so the benign race is acceptable).
+- **`RegisterModal` (student self-registration) is unmounted from `/login`** — the
+  "Register new applicant profile →" entry point is removed. The component is
+  retained and trivially re-mountable; this is a **documented gap** (OTP verify
+  does not auto-provision unknown mobiles — server `VerifyOTP` → 401 "no student
+  account found for this mobile"). A future `/register` route or entry link can
+  restore it.
+- **Email enumeration** is inherent to the requested UX — accepted, mitigated by
+  the boolean-only response, the global rate limiter, and the RLS-scoped lookup.
+
+**Verification:** `go build/vet/test` (server), `npx tsc --noEmit` + `npm run build`
+(client), plus manual UI walkthrough of both modes and the probe branch.
 
 ### §6.3a Shared panels live once
 `features/shared/shared-panels.tsx` holds `TicketsPanel`, `ReviewModerationPanel`,

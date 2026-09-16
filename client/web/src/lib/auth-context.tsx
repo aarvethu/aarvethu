@@ -74,6 +74,7 @@
     login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthUser>;
     loginWithOtp: (mobile: string, otp: string, rememberMe?: boolean) => Promise<AuthUser>;
     register: (input: RegisterInput) => Promise<AuthUser>;
+    checkEmailRegistered: (email: string) => Promise<boolean>;
     logout: () => Promise<void>;
     refresh: () => Promise<AuthUser | null>;
   }
@@ -129,15 +130,28 @@
      []
    );
  
-   const register = useCallback(async (input: RegisterInput) => {
-     const { role, ...rest } = input;
-     const res = await api<AuthResponse>('/auth/register', {
-       method: 'POST',
-       body: JSON.stringify({ ...rest, role: role || 'student' }),
-     });
-     setUser(res.user);
-     return res.user;
-   }, []);
+    const register = useCallback(async (input: RegisterInput) => {
+      const { role, ...rest } = input;
+      const res = await api<AuthResponse>('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ ...rest, role: role || 'student' }),
+      });
+      setUser(res.user);
+      return res.user;
+    }, []);
+
+    // Email-existence probe used by the /login partner flow to branch between
+    // "reveal password box" (registered) and "open partner registration" (new).
+    // A probe is NOT a session change — it never touches user state. The
+    // /auth/email/check route is CSRF-exempt (pre-session), so the first call
+    // passes; the api() wrapper still builds the header defensively.
+    const checkEmailRegistered = useCallback(async (email: string) => {
+      const res = await api<{ registered: boolean }>('/auth/email/check', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      });
+      return res.registered;
+    }, []);
  
     const logout = useCallback(async () => {
       // setUser(null) always runs — even if the logout request 403/401s or the
@@ -161,7 +175,7 @@
    }, []);
  
    return (
-      <AuthContext.Provider value={{ user, loading, login, loginWithOtp, register, logout, refresh }}>
+      <AuthContext.Provider value={{ user, loading, login, loginWithOtp, register, checkEmailRegistered, logout, refresh }}>
        {children}
      </AuthContext.Provider>
    );

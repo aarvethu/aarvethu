@@ -33,6 +33,7 @@ func TestCSRFExemptPaths(t *testing.T) {
 	exempt := []string{
 		"/api/auth/login",
 		"/api/auth/register",
+		"/api/auth/email/check",
 		"/api/auth/otp/request",
 		"/api/auth/otp/verify",
 		"/api/auth/refresh",

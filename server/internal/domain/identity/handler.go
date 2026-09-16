@@ -1,6 +1,7 @@
- // Package identity — HTTP handler.
- // Routes: POST /auth/register, /login, /refresh, /logout, GET /auth/me.
- package identity
+// Package identity — HTTP handler.
+// Routes: POST /auth/register, /login, /email/check, /otp/request, /otp/verify,
+// /refresh, /logout, GET /auth/me.
+package identity
  
  import (
  	"net"
@@ -218,15 +219,42 @@ func (h *Handler) VerifyOTP(w http.ResponseWriter, r *http.Request) {
  	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
  }
  
- // Routes registers the identity routes on the chi router.
- func (h *Handler) Routes(r chi.Router) {
+// CheckEmail handles POST /auth/email/check — the pre-login, pre-credential
+// email existence probe used by the /login partner flow to branch between
+// "reveal password box" (registered) and "open partner registration" (new).
+// Mirrors VerifyOTP's pre-session tx usage.
+func (h *Handler) CheckEmail(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+
+	var req EmailCheckRequest
+	if err := phttp.Decode(r, &req); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	registered, err := h.svc.CheckEmailRegistered(r.Context(), tx, req.Email)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+
+	phttp.JSON(w, http.StatusOK, EmailCheckResponse{Registered: registered})
+}
+
+// Routes registers the identity routes on the chi router.
+func (h *Handler) Routes(r chi.Router) {
 	r.Route("/auth", func(r chi.Router) {
 		r.Post("/register", h.Register)
 		r.Post("/login", h.Login)
+		r.Post("/email/check", h.CheckEmail)
 		r.Post("/otp/request", h.RequestOTP)
 		r.Post("/otp/verify", h.VerifyOTP)
 		r.Post("/refresh", h.Refresh)
 		r.Post("/logout", h.Logout)
 		r.Get("/me", h.Me)
 	})
- }
+}

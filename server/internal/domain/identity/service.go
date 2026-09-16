@@ -275,6 +275,28 @@ const shortSessionTTL = 24 * time.Hour
 	return user, accessToken, refreshToken, nil
 }
 
+// CheckEmailRegistered reports whether any user account exists for email.
+// Unauthenticated by design (the /login page needs it before credentials), so
+// it follows the exact Login RLS pattern: scope app.auth_email to the tx first
+// so the users_auth_lookup policy matches (db-schema.md §11). Returns only a
+// boolean — never account metadata — keeping the enumeration surface minimal.
+func (s *Service) CheckEmailRegistered(ctx context.Context, tx pgx.Tx, email string) (bool, error) {
+	if email == "" || !emailRegex.MatchString(email) {
+		return false, phttp.NewBadRequest("valid email is required")
+	}
+	if err := s.repo.SetAuthEmail(ctx, tx, email); err != nil {
+		return false, fmt.Errorf("set auth email: %w", err)
+	}
+	_, err := s.repo.GetUserByEmail(ctx, tx, email)
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return false, fmt.Errorf("check email: %w", err)
+}
+
 // loginRefreshTTL returns the session/refresh lifetime for a login request:
 // the full configured refresh TTL (30d) when "Remember me" is checked, else a
 // short 24h browser session. Both the session row and the refresh cookie use

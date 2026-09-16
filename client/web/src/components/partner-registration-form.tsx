@@ -21,11 +21,20 @@ const EMAIL_RE = /^[^@]+@[^@]+\.[^@]+$/;
 const PASSWORD_OK = (p: string) => p.length >= 8 && /[a-zA-Z]/.test(p) && /[0-9]/.test(p);
 
 /** Button label shown while submitting. Defaults to 'Register institution'. */
-export function PartnerRegistrationForm({ submitLabel = 'Register institution' }: { submitLabel?: string }) {
+export function PartnerRegistrationForm({
+  submitLabel = 'Register institution',
+  initialLoginEmail,
+  onSuccess,
+}: {
+  submitLabel?: string;
+  initialLoginEmail?: string;
+  onSuccess?: () => void;
+}) {
   const router = useRouter();
   const { register } = useAuth();
   const { notify } = useToast();
   const [submitting, setSubmitting] = useState(false);
+  const [consent, setConsent] = useState(false);
 
   const blank = {
     institutionType: '',
@@ -45,13 +54,17 @@ export function PartnerRegistrationForm({ submitLabel = 'Register institution' }
     city: '',
     pin: '',
     address: '',
-    loginEmail: '',
+    loginEmail: initialLoginEmail || '',
     loginPassword: '',
   };
   const [form, setForm] = useState(blank);
   const set = (k: keyof typeof blank) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   async function submit() {
+    if (!consent) {
+      notify('Please agree to the terms to continue.');
+      return;
+    }
     const errors: string[] = [];
     if (!form.institutionType) errors.push('Select an institution type.');
     if (!form.ownership) errors.push('Select an ownership type.');
@@ -73,7 +86,7 @@ export function PartnerRegistrationForm({ submitLabel = 'Register institution' }
         password: form.loginPassword,
         name: form.name,
         role: 'college',
-        consent: true,
+        consent,
         institutionType: form.institutionType,
         ownership: form.ownership,
         shortName: form.shortName,
@@ -92,6 +105,7 @@ export function PartnerRegistrationForm({ submitLabel = 'Register institution' }
         address: form.address,
       });
       notify('Institution registered — complete your profile to submit for verification.');
+      onSuccess?.();
       router.push('/college/onboarding');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Registration failed.');
@@ -236,7 +250,19 @@ export function PartnerRegistrationForm({ submitLabel = 'Register institution' }
         masked from institutions until consent.
       </p>
 
-      <Btn className="w-full" onClick={submit} disabled={submitting}>
+      <label className="flex items-start gap-2 text-xs" style={{ color: C.body }}>
+        <input
+          type="checkbox"
+          checked={consent}
+          onChange={(e) => setConsent(e.target.checked)}
+        />
+        <span>
+          I agree to AARVETHU&apos;s Terms of Service and Privacy Policy, and confirm I am
+          authorised to represent this institution.
+        </span>
+      </label>
+
+      <Btn className="w-full" onClick={submit} disabled={submitting || !consent}>
         {submitting ? 'Registering…' : submitLabel}
       </Btn>
     </div>
