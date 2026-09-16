@@ -2,7 +2,7 @@
 // LoginModal to a dedicated route). See docs/client-web-architecture.md §6.1g.
 // MODE A "Student (OTP)" (default): mobile → Send OTP (dev mock) → OTP →
 // POST /auth/otp/verify.
-// MODE B "Partner" (via "Continue as partner"): email → server email-existence
+// MODE B "Partner" (via "Continue with partner login"): email → server email-existence
 // probe (POST /auth/email/check) → registered: reveal password box → real
 // POST /auth/login; unregistered: open the PartnerRegisterModal.
 // Right: brand image panel (login_image.webp), hidden on mobile. Post-login
@@ -246,7 +246,7 @@ export default function LoginPage() {
                  className="text-sm font-medium block mx-auto pt-4"
                  style={{ color: T.trust }}
                >
-                 Continue as partner →
+                 Continue with partner login
                </button>
              </div>
            ) : (

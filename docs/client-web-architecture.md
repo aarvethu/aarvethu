@@ -875,8 +875,8 @@ on `/applications` the sort select is full-width on phones and inline at `sm+`.
 The `/login` page drops its two-tab switcher for **one page, two modes** — no tabs:
 
 - **MODE A — Student (OTP), default.** Unchanged mobile → Send OTP (dev mock) →
-  OTP → `POST /auth/otp/verify`. Below the primary button a **"Continue as partner
-  →"** link switches to MODE B.
+  OTP → `POST /auth/otp/verify`. Below the primary button a **"Continue with
+  partner login"** link switches to MODE B.
 - **MODE B — Partner.** Demo chips (College Partner / Support-Admin / Super Admin —
   copied verbatim from the old Staff tab) autofill email **and** password **and**
   jump straight to the password-revealed state. Email → **`POST /auth/email/check`**

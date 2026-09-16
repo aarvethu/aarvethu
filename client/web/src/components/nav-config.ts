@@ -60,7 +60,8 @@ export const STUDENT_BOTTOM_TABS: ShellNavItem[] = [
   { id: '/profile', label: 'Profile', icon: I.Users, target: '/profile?tab=personal' },
 ];
 
-// College console — 16 tabs, grouped Portal / Operations / Insights.
+// College console — 16 tabs, grouped Insights / Portal / Operations.
+// Insights→Analytics sits at the top, above Portal→Overview (user-directed).
 // Ids match CollegeArea TABS exactly.
 export const COLLEGE_SHELL: RoleShellConfig = {
   theme: 'orange',
@@ -68,6 +69,7 @@ export const COLLEGE_SHELL: RoleShellConfig = {
   homePath: '/college/dashboard',
   storageKey: 'sidebar-collapsed:college',
   nav: [
+    { id: 'analytics', label: 'Analytics', icon: I.TrendingUp, group: 'Insights' },
     { id: 'overview', label: 'Overview', icon: I.Home, group: 'Portal' },
     { id: 'profile', label: 'Profile', icon: I.Users, group: 'Portal' },
     { id: 'courses', label: 'Courses', icon: I.File, group: 'Portal' },
@@ -83,7 +85,6 @@ export const COLLEGE_SHELL: RoleShellConfig = {
     { id: 'reviews', label: 'Reviews', icon: I.Star, group: 'Operations' },
     { id: 'questions', label: 'Questions', icon: I.Chat, group: 'Operations' },
     { id: 'documents', label: 'Documents', icon: I.Upload, group: 'Operations' },
-    { id: 'analytics', label: 'Analytics', icon: I.TrendingUp, group: 'Insights' },
   ],
 };
 
