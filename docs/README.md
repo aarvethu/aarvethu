@@ -25,9 +25,6 @@ actual source code, not from memory or design docs.
 | [`implementation-plan.md`](./implementation-plan.md) | Traceability map — every file ↔ the requirement/deviation it implements | You need "why does this exist" or want the source-of-truth file-to-requirement trace |
 | [`DEPLOYMENT.md`](./DEPLOYMENT.md) | Deployment topology — local (docker-compose) vs cloud (Vercel/Render/Neon/R2/Valkey), ports, env-var matrix, startup sequences, Neon migration/seed | You are setting up local dev, deploying, or need to know which services run where and on which ports |
 | [`TREE.md`](./TREE.md) | Complete file map of the entire monorepo — every source file, config, migration, and script with its purpose | You need to find where something lives, or want a bird's-eye view of the repository layout |
-| [`CHI-MIGRATION-PLAN.md`](./CHI-MIGRATION-PLAN.md) | Historical record of the migration to the chi router | You want the rationale/history behind the `net/http` → chi change |
-| [`REMEDIATION-PLAN.md`](./REMEDIATION-PLAN.md) | Historical backlog of remediation items (largely resolved) | You are auditing old open items or want the remediation history |
-| [`backend/ARCHITECTURE.md`](./backend/ARCHITECTURE.md) | Mermaid topology diagram of the client ↔ server ↔ infra request flow | You want a quick visual of how a request flows end-to-end |
 
 ---
 
@@ -61,28 +58,23 @@ These facts were verified by reading actual files on **2026-09-16**.
 These are real problems found in the code, not speculation. This section is a
 living list — items are removed once resolved.
 
-1. **`docs/backend/ARCHITECTURE.md` is only a mermaid stub.** It holds the
-   request-flow topology diagram but no prose. The substantive server
-   architecture lives in `./server-architecture.md`. Either expand the
-   stub or treat it as diagram-only.
-
-2. **`docs/CONTRACTS.md` does not exist**, and the cross-app contract surface
+1. **`docs/CONTRACTS.md` does not exist**, and the cross-app contract surface
    it was meant to capture is currently documented inline (DTOs in
    `server/internal/domain/*/dto.go`, `client/web/src/lib/api-client.ts`,
    `client/web/src/lib/auth-context.tsx`) rather than in one place. If a
    standalone contracts doc is wanted, it needs to be created.
 
-3. **`docs/frontend/ARCHITECTURE.md` does not exist.** Client architecture is
+2. **`docs/frontend/ARCHITECTURE.md` does not exist.** Client architecture is
    fully covered by `./client-web-architecture.md`; the separate frontend
    doc referenced by the old index was never migrated. No action needed unless
    a split is desired.
 
-4. **`admissions` and `engagement` domains had empty handler/service/repository
+3. **`admissions` and `engagement` domains had empty handler/service/repository
    subdirectories** in an earlier snapshot. As of the chi migration they are
    mounted with real handlers (`admissionsHandler.Routes`, `engagementHandler.Routes`
    in `router.go`); verify their implementation depth before relying on them.
 
-5. **DigiLocker integration is disabled end-to-end** (routes not mounted,
+4. **DigiLocker integration is disabled end-to-end** (routes not mounted,
    `dlHandler` commented out in `router.go`, client UI/hooks commented out) and
    **Razorpay is disabled** (mock-only `MOCK_TXN` payments) — both are
    intentional time-boxed dev-mock surfaces pending real credentials
