@@ -8,7 +8,7 @@
 -- only the superuser maintenance connection (seed / admin tooling) can write.
 --
 -- Traceability: dashboard "Important Dates" image region → this table
--- (doc/client-web-architecture.md §6.1e). Every row is a real calendar entry.
+-- (docs/client-web-architecture.md §6.1e). Every row is a real calendar entry.
 
 CREATE TABLE system.important_dates (
     id          UUID        DEFAULT gen_random_uuid() NOT NULL,

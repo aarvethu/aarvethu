@@ -6,13 +6,12 @@ This folder contains the architecture documentation for the AARVETHU college
 admissions platform. Every fact in these files was verified by reading the
 actual source code, not from memory or design docs.
 
-> **Where the canonical architecture docs live.** The primary architecture
-> references are the four files in the repo-root `doc/` folder
-> (`client-web-architecture.md`, `server-architecture.md`, `db-schema.md`,
-> `implementation-plan.md`) — they are the living documents updated in the
-> same session as each code change (AGENTS.md §3.6 traceability). The files in
-> this `docs/` folder are a supporting index plus deployment/tree/migration
-> plans.
+> **Single source of truth.** All architecture documentation lives in this
+> `docs/` folder (consolidated 2026-09-16). The four canonical living docs —
+> `client-web-architecture.md`, `server-architecture.md`, `db-schema.md`,
+> `implementation-plan.md` — are updated in the same session as each code
+> change (AGENTS.md §3.6 traceability), alongside the supporting index,
+> deployment, tree, and migration/history plans.
 
 ---
 
@@ -20,10 +19,10 @@ actual source code, not from memory or design docs.
 
 | File | Scope | When to read it |
 |---|---|---|
-| [`../doc/client-web-architecture.md`](../doc/client-web-architecture.md) | Next.js client — App Router structure, role shells, feature folder layout, design tokens, login page + all §6.1x user-directed deviations | You are working on the client: adding a page, hook, or component, or need the provider nesting, routing, or design-token rules |
-| [`../doc/server-architecture.md`](../doc/server-architecture.md) | Go server — chi domain modules, middleware chain, RLS transaction model, config, integrations, the `/api/*` endpoint catalog | You are working on the server: adding a domain, writing a handler/service/repository, or need the request lifecycle or RLS enforcement |
-| [`../doc/db-schema.md`](../doc/db-schema.md) | Full database schema — every table, column, constraint, RLS policy, and SECURITY DEFINER function | You are adding or changing a table, migration, or RLS policy |
-| [`../doc/implementation-plan.md`](../doc/implementation-plan.md) | Traceability map — every file ↔ the requirement/deviation it implements | You need "why does this exist" or want the source-of-truth file-to-requirement trace |
+| [`client-web-architecture.md`](./client-web-architecture.md) | Next.js client — App Router structure, role shells, feature folder layout, design tokens, login page + all §6.1x user-directed deviations | You are working on the client: adding a page, hook, or component, or need the provider nesting, routing, or design-token rules |
+| [`server-architecture.md`](./server-architecture.md) | Go server — chi domain modules, middleware chain, RLS transaction model, config, integrations, the `/api/*` endpoint catalog | You are working on the server: adding a domain, writing a handler/service/repository, or need the request lifecycle or RLS enforcement |
+| [`db-schema.md`](./db-schema.md) | Full database schema — every table, column, constraint, RLS policy, and SECURITY DEFINER function | You are adding or changing a table, migration, or RLS policy |
+| [`implementation-plan.md`](./implementation-plan.md) | Traceability map — every file ↔ the requirement/deviation it implements | You need "why does this exist" or want the source-of-truth file-to-requirement trace |
 | [`DEPLOYMENT.md`](./DEPLOYMENT.md) | Deployment topology — local (docker-compose) vs cloud (Vercel/Render/Neon/R2/Valkey), ports, env-var matrix, startup sequences, Neon migration/seed | You are setting up local dev, deploying, or need to know which services run where and on which ports |
 | [`TREE.md`](./TREE.md) | Complete file map of the entire monorepo — every source file, config, migration, and script with its purpose | You need to find where something lives, or want a bird's-eye view of the repository layout |
 | [`CHI-MIGRATION-PLAN.md`](./CHI-MIGRATION-PLAN.md) | Historical record of the migration to the chi router | You want the rationale/history behind the `net/http` → chi change |
@@ -54,7 +53,7 @@ These facts were verified by reading actual files on **2026-09-16**.
 | Cloud host: Render (Go API, region Singapore, health `/healthz`) + Vercel (client, root `client/web`, same-origin rewrite proxy) + Aiven managed Valkey (TLS, hard startup dep) | `server/Dockerfile`, `render.yaml`, `docs/DEPLOYMENT.md` | 2026-09-15 |
 | Object storage: real Cloudflare R2 (`R2_ENDPOINT` empty → default endpoint); `next.config.js` whitelists `**.r2.cloudflarestorage.com` for presigned URLs | `server/internal/integration/r2/service.go`, `client/web/next.config.js` | 2026-09-15 |
 | Dev-mock identity (user-directed deviation 2026-09-15): student mobile+OTP register **and** login via `/auth/otp/*` (`OTP_DEV_CODE` `123456`), active in **all** environments incl. production via `OTP_MOCK_ENABLED` (default true); DigiLocker disabled end-to-end; Razorpay disabled (internal mock gateway, `MOCK_TXN`) | `server/internal/domain/identity/{service,handler,repository}.go`, `server/internal/platform/config/config.go`, `server/migrations/033_student_mobile_otp_login.sql`, `client/web/src/{app/login,components/auth-modals}.tsx` | 2026-09-16 |
-| Single-surface `/login` (user-directed deviation 2026-09-16): student OTP default + partner email-check flow; new `POST /auth/email/check` probe | `doc/client-web-architecture.md` §6.1p, `server/internal/domain/identity/{dto,service,handler}.go`, `client/web/src/app/login/page.tsx` | 2026-09-16 |
+| Single-surface `/login` (user-directed deviation 2026-09-16): student OTP default + partner email-check flow; new `POST /auth/email/check` probe | `docs/client-web-architecture.md` §6.1p, `server/internal/domain/identity/{dto,service,handler}.go`, `client/web/src/app/login/page.tsx` | 2026-09-16 |
 | Repo is a git repository, pushed to `origin/main` | `git rev-parse --is-inside-work-tree` | 2026-09-16 |
 
 ### Known discrepancies / smells
@@ -64,7 +63,7 @@ living list — items are removed once resolved.
 
 1. **`docs/backend/ARCHITECTURE.md` is only a mermaid stub.** It holds the
    request-flow topology diagram but no prose. The substantive server
-   architecture lives in `../doc/server-architecture.md`. Either expand the
+   architecture lives in `./server-architecture.md`. Either expand the
    stub or treat it as diagram-only.
 
 2. **`docs/CONTRACTS.md` does not exist**, and the cross-app contract surface
@@ -74,7 +73,7 @@ living list — items are removed once resolved.
    standalone contracts doc is wanted, it needs to be created.
 
 3. **`docs/frontend/ARCHITECTURE.md` does not exist.** Client architecture is
-   fully covered by `../doc/client-web-architecture.md`; the separate frontend
+   fully covered by `./client-web-architecture.md`; the separate frontend
    doc referenced by the old index was never migrated. No action needed unless
    a split is desired.
 

@@ -1,5 +1,5 @@
 // login page — AARVETHU single-surface login (user-directed migration of the
-// LoginModal to a dedicated route). See doc/client-web-architecture.md §6.1g.
+// LoginModal to a dedicated route). See docs/client-web-architecture.md §6.1g.
 // MODE A "Student (OTP)" (default): mobile → Send OTP (dev mock) → OTP →
 // POST /auth/otp/verify.
 // MODE B "Partner" (via "Continue as partner"): email → server email-existence

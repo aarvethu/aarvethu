@@ -20,7 +20,7 @@ package main
 // touch the append-only audit log or any RLS policy — it only toggles the
 // FORCE flag around deliberate seed runs.
 //
-// AGENTS.md §3.4 / doc/db-schema.md §11.
+// AGENTS.md §3.4 / docs/db-schema.md §11.
 
 import (
 	"context"

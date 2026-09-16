@@ -3,14 +3,14 @@
  > **Created:** 2026-08-26
  > **Parent plan:** `docs/REMEDIATION-PLAN.md` (ISS-3, Option B)
  > **Goal:** Replace `net/http.ServeMux` with `github.com/go-chi/chi/v5` to align
- > the implementation with `doc/server-architecture.md`, which describes chi
+ > the implementation with `docs/server-architecture.md`, which describes chi
  > throughout (§1 title, §3.2 router, §5 route tables with `:id` URL params).
  
  ---
  
  ## Why
  
- The design docs (`doc/server-architecture.md`) specify chi as the router for:
+ The design docs (`docs/server-architecture.md`) specify chi as the router for:
  middleware composition, route groups, and URL params (`:id`, `:cid`,
  `:collegeId`). The current code uses `net/http.ServeMux` with manual path/method
  routing inside each handler's `handleAuth`/`handleColleges` switch statements.

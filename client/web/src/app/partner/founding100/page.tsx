@@ -1,5 +1,5 @@
  // /partner/founding100 — the temporary "Founding 100+ Partners" campaign page
- // (user-directed deviation, see doc/client-web-architecture.md §6.1f). Campaign copy
+ // (user-directed deviation, see docs/client-web-architecture.md §6.1f). Campaign copy
  // only: it reuses the existing authenticated college-registration mutation via
  // the shared <PartnerRegistrationForm> (components/partner-registration-form.tsx)
  // — the exact same POST /auth/register with role=college as /partner, with the

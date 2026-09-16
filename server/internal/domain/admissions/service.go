@@ -137,7 +137,7 @@ func (s *Service) GetTimeline(ctx context.Context, tx pgx.Tx, applicationID, stu
 // EligibilityCheckResult is the POST /applications/eligibility-check response:
 // eligible plus blocking reasons and non-blocking notes. Apply-flow step 1
 // (micro-commitment) — a real student-vs-course evaluation, never a checkbox
-// decoration (doc/implementation-plan.md line 41).
+// decoration (docs/implementation-plan.md line 41).
 type EligibilityCheckResult struct {
 	Eligible bool     `json:"eligible"`
 	Reasons  []string `json:"reasons"`

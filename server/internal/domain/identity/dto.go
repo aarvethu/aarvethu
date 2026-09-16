@@ -16,7 +16,7 @@
 	// Dev-mock identity verification (student role only): the OTP must match
 	// the configured OTP_DEV_CODE. Aadhaar is removed (user-directed deviation,
 	// 2026-09-15) — mobile is the student identity. AGENTS.md §3.2 /
-	// doc/client-web-architecture.md §6.1 deviation record.
+	// docs/client-web-architecture.md §6.1 deviation record.
 	// Aadhaar string `json:"aadhaar,omitempty"`
 	OTP     string `json:"otp,omitempty"`
  

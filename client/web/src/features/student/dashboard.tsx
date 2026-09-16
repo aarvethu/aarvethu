@@ -1,7 +1,7 @@
 // features/student/dashboard.tsx — student dashboard (role feature module, §6).
 //
 // Redesign mirroring the reference dashboard image (§6.1e deviation record in
-// doc/client-web-architecture.md). Every number is a REAL count or REAL data from a
+// docs/client-web-architecture.md). Every number is a REAL count or REAL data from a
 // traced endpoint — no fabricated figures:
 //
 //   Hero            → real first name + time-of-day eyebrow; CTAs → real routes

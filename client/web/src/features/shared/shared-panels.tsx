@@ -3,7 +3,7 @@
 // uses the exact same TicketsPanel, ReviewModerationPanel and documents flat
 // list in BOTH areas, so they live here once and both areas import them —
 // single source of truth (§3.5), no duplicated UI.
-// Moved from features/admin/ (doc/implementation-plan.md line 25).
+// Moved from features/admin/ (docs/implementation-plan.md line 25).
 'use client';
 import { useAdminReviews, useModerateReview, ReviewRow } from '@/features/admin/hooks';
 import { useSupportTickets, useCloseTicket, useSupportDocuments, SupportTicket, SupportDoc } from '@/features/support/hooks';

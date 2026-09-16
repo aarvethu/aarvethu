@@ -3,7 +3,7 @@
 // (reference lines 692–709). Themed via tokens (navy/white per Phase 0 §0.10).
 // Login moved to a dedicated /login page; RegisterModal was historically
 // mounted by app/login/page.tsx but is unmounted from there per the single-
-// surface /login rework (doc/client-web-architecture.md §6.1g) — the component
+// surface /login rework (docs/client-web-architecture.md §6.1g) — the component
 // is retained and trivially re-mountable.
 // PartnerRegisterModal: the college-partner registration dialog, wrapping the
 // shared PartnerRegistrationForm — opened from /login partner mode when the

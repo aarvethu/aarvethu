@@ -2,7 +2,7 @@
 //
 // §6.1c user-directed deviation (home ditto redesign #2, 2026-09-11): the home
 // page is a DITTO of an uploaded image, superseding the §6.1b hero. Every region
-// of the image maps to code (see doc/client-web-architecture.md §6.1c for the full
+// of the image maps to code (see docs/client-web-architecture.md §6.1c for the full
 // region→implementation→data-source mapping table):
 //
 //   Hero bg        → navy gradient overlay + url('/images/hero-campus.webp')
@@ -72,7 +72,7 @@ const QUICK_ACTIONS: { label: string; icon: React.ReactNode; href: string }[] = 
 // "Why Choose AARVETHU?" section is replaced with two compact partner rails —
 // Learning Partners (2 tiles) and Career Partners (4 tiles) — using temporary
 // brand-neutral 640×360 WebP placeholders (object-contain so real logos can
-// replace them without cropping). See doc/client-web-architecture.md §6.1f.
+// replace them without cropping). See docs/client-web-architecture.md §6.1f.
 
 // §6.1f Learning Partners rail — 2 placeholder tiles (16:9, 640×360) rendered
 // as an auto-scrolling ImageMarquee (two rows: left→right + right→left).

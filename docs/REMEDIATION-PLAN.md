@@ -303,7 +303,7 @@
  **Status: RESOLVED (Option B — code migrated to chi).**
  
  **Problem:** `AGENTS.md` §4 "Tech Stack" lists "Go + chi router".
- `doc/server-architecture.md` describes chi throughout. The actual code used
+ `docs/server-architecture.md` describes chi throughout. The actual code used
  `net/http.ServeMux` — there was no chi dependency in `go.mod`.
  
  **Resolution:** Switched the code to chi/v5 (v5.0.12). This aligns the
@@ -407,7 +407,7 @@ pass.
  Expected: build succeeds, no stray binaries in `server/`.
  
  ### Gate 4 — Docs (after Step 7)
- Read `AGENTS.md` §4 and `doc/server-architecture.md` §3 — confirm no chi
+ Read `AGENTS.md` §4 and `docs/server-architecture.md` §3 — confirm no chi
  claims remain without a clarifying note.
  
  ---
@@ -425,7 +425,7 @@ pass.
  | `server/migrate` (delete) | Remove binary | ISS-8 |
  | 9 empty directories (delete) | Remove empty handler/service/repo dirs | ISS-7 |
  | `AGENTS.md` | chi → ServeMux note | ISS-3 |
- | `doc/server-architecture.md` | chi → ServeMux note | ISS-3 |
+ | `docs/server-architecture.md` | chi → ServeMux note | ISS-3 |
  
  No changes for ISS-4 (R2 stub — deferred to P7) or ISS-9 (tests — deferred to P8).
  
