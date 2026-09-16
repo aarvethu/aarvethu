@@ -1,10 +1,11 @@
 # AARVETHU — Proprietary Software License
 
-**Copyright © 2026 AARVETHU. All rights reserved.**
+**Copyright © 2026 GARDEN GREENSS PVT LTD. All rights reserved.**
 
-This software and its associated source code, documentation, assets, design,
-and related materials (collectively, the "Software") are the exclusive
-property of AARVETHU ("the Licensor").
+AARVETHU is a product of **GARDEN GREENSS PVT LTD.** This software and its
+associated source code, documentation, assets, design, and related materials
+(collectively, the "Software") are the exclusive property of
+**GARDEN GREENSS PVT LTD.** ("the Licensor").
 
 ## Grant of License
 
@@ -63,5 +64,5 @@ is established, without regard to conflict-of-law principles.
 
 ---
 
-**Contact:** For licensing, partnership, or permission inquiries, contact the
-AARVETHU team.
+**Contact:** For licensing, partnership, or permission inquiries, contact
+GARDEN GREENSS PVT LTD. (the maker of AARVETHU).
