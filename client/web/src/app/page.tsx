@@ -134,20 +134,21 @@ export default function LandingPage() {
   return (
     <>
       {/* ═══ Hero — right-anchored campus image (bg baked into the webp) ═══ */}
-      {/* The hero is sized to the background image's proportions (1983×793 webp)
-          with a taller effective aspect ratio so the section height responds to
-          the image's visual height. Content is vertically centered; a modest top
-          offset clears the fixed pill header that floats over the top. */}
+      {/* The hero's box is sized by the responsive .landing-hero class (§6.1n):
+          below lg it grows with its stacked content (min-height floors keep the
+          image's visual proportion); at lg+ it uses the exact §6.1c aspect-ratio
+          box (1983/1100) so desktop pixels are unchanged. Content is vertically
+          centered; below lg a top pad clears the fixed pill header that floats
+          over the top (lg keeps the original zero padding). */}
       <section
         style={{
           backgroundImage: `${HERO_SHADE}, ${HERO_BG}`,
           backgroundPosition: 'center, center right',
           backgroundSize: 'cover',
-          aspectRatio: '1983 / 1100',
         }}
-        className="text-white flex"
+        className="landing-hero text-white flex"
       >
-        <div className="w-full h-full max-w-7xl mx-auto px-4 sm:px-5 lg:px-6 flex flex-col justify-center">
+        <div className="w-full h-full max-w-7xl mx-auto px-4 sm:px-5 lg:px-6 flex flex-col justify-center pt-24 pb-12 md:pt-16 md:pb-12 lg:pt-0 lg:pb-0">
           {/* Cursive tagline — rendered as a styled text layer (the hero image
               file is not present, so the script is not baked in) */}
           <p
@@ -168,7 +169,7 @@ export default function LandingPage() {
           </p>
 
           {/* White search pill — input + location + Search → */}
-          <div className="mt-6 max-w-3xl bg-white rounded-full p-2">
+          <div className="mt-6 max-w-3xl bg-white rounded-3xl md:rounded-full p-2">
             <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-0">
               <div className="flex-1 flex items-center gap-2 px-3">
                 <I.Search size={18} className="shrink-0" color={C.muted} />
@@ -231,7 +232,7 @@ export default function LandingPage() {
           {/* Quick actions — below the search bar: white tiles on the hero
               (Find Colleges / Compare / Courses / Fees / Trends / Verify) →
               real routes. */}
-          <div className="mt-8 grid grid-cols-3 sm:grid-cols-6 gap-3 max-w-4xl">
+          <div className="mt-8 grid grid-cols-3 md:grid-cols-6 gap-3 max-w-4xl">
             {QUICK_ACTIONS.map((a) => (
               <button
                 key={a.label}
@@ -353,7 +354,7 @@ export default function LandingPage() {
                 screen edge. Half-overlapping the card edges (image ditto). */}
             <button
               onClick={() => scroll(railRef, -1)}
-              className="absolute left-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full flex items-center justify-center shadow-md transition hover:shadow-lg"
+              className="absolute left-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full hidden md:flex items-center justify-center shadow-md transition hover:shadow-lg"
               style={{ background: '#fff', border: `1px solid ${C.border}` }}
               aria-label="Scroll left"
             >
@@ -361,7 +362,7 @@ export default function LandingPage() {
             </button>
             <button
               onClick={() => scroll(railRef, 1)}
-              className="absolute right-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full flex items-center justify-center shadow-md transition hover:shadow-lg"
+              className="absolute right-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full hidden md:flex items-center justify-center shadow-md transition hover:shadow-lg"
               style={{ background: '#fff', border: `1px solid ${C.border}` }}
               aria-label="Scroll right"
             >
@@ -399,7 +400,7 @@ export default function LandingPage() {
                 vertical middle (image ditto, same as Popular Colleges). */}
             <button
               onClick={() => scroll(catRef, -1)}
-              className="absolute left-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full flex items-center justify-center shadow-md transition hover:shadow-lg"
+              className="absolute left-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full hidden md:flex items-center justify-center shadow-md transition hover:shadow-lg"
               style={{ background: '#fff', border: `1px solid ${C.border}` }}
               aria-label="Scroll left"
             >
@@ -407,7 +408,7 @@ export default function LandingPage() {
             </button>
             <button
               onClick={() => scroll(catRef, 1)}
-              className="absolute right-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full flex items-center justify-center shadow-md transition hover:shadow-lg"
+              className="absolute right-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full hidden md:flex items-center justify-center shadow-md transition hover:shadow-lg"
               style={{ background: '#fff', border: `1px solid ${C.border}` }}
               aria-label="Scroll right"
             >
@@ -460,7 +461,7 @@ export default function LandingPage() {
                 {LEARNING_PARTNERS.map((p) => (
                   <div
                     key={p.src}
-                    className="shrink-0 snap-start w-[420px]"
+                    className="shrink-0 snap-start w-[85vw] max-w-[420px] md:w-[420px]"
                     style={{ border: `1px solid ${C.border}`, borderRadius: 16, background: T.surface }}
                   >
                     <div className="rounded-2xl overflow-hidden aspect-video" style={{ background: C.bubble }}>
@@ -489,7 +490,7 @@ export default function LandingPage() {
                 {CAREER_PARTNERS.map((p) => (
                   <div
                     key={p.src}
-                    className="shrink-0 snap-start w-[420px]"
+                    className="shrink-0 snap-start w-[85vw] max-w-[420px] md:w-[420px]"
                     style={{ border: `1px solid ${C.border}`, borderRadius: 16, background: T.surface }}
                   >
                     <div className="rounded-2xl overflow-hidden aspect-video" style={{ background: C.bubble }}>

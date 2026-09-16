@@ -393,7 +393,7 @@ export const SectionHeader: React.FC<{
   viewAllLabel?: string;
   onViewAll?: () => void;
 }> = ({ title, subtitle, viewAllLabel = 'View all →', onViewAll }) => (
-  <div className="flex items-center justify-between mb-4">
+  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-4">
     <div>
       <h2 className="text-2xl font-bold tracking-tight" style={{ color: T.ink }}>{title}</h2>
       {subtitle && (

@@ -754,6 +754,41 @@ keeps its founding header + temporary-notice + benefits strip.
   renders the standard public header + footer. `/partner` stays public as the general
   registration route (no redirect).
 
+### §6.1n Landing responsive layout (user-directed deviation, 2026-09-16)
+Mobile/tablet layout fixes for the landing page (`app/page.tsx`). Root cause: the
+hero's **fixed `aspectRatio: '1983 / 1100'` inline style** locked the section's height
+to `width × 0.5547` (~216px at 390px, ~427px at 768px) while the stacked mobile
+content needs ~800–900px. A plain block box does **not** grow from an aspect-ratio
+(that content-based minimum only applies to flex/grid items), so the hero overflowed
+over the fixed pill header above and the Founding 100+ band below — the "randomized
+sizing/positioning". All changes are scoped **below `lg`** so desktop (≥1024px)
+computed layout stays byte-identical.
+
+| Region | Fix | File |
+|---|---|---|
+| Hero box | Inline `aspectRatio` removed; new `.landing-hero` class (below): `<lg` content-driven `min-height` (600px; `55.5vw` tablet floor ≈ image proportion); `≥1024px` **exact** `aspect-ratio: 1983/1100` | `src/styles/globals.css` |
+| Hero inner | Below `lg` only: `pt-24 pb-12 md:pt-16 md:pb-12 lg:pt-0 lg:pb-0` clearance under the floating pill header (lg = original zero padding) | `app/page.tsx` |
+| Search pill | `rounded-full` → `rounded-3xl md:rounded-full` (stacked rows become a neat 24px card; desktop keeps the stadium) | `app/page.tsx` |
+| Quick actions | `sm:grid-cols-6` → `md:grid-cols-6` (640–767 becomes a roomy 3×2; ≥768 unchanged) | `app/page.tsx` |
+| Partner tiles (Learning + Career) | `w-[420px]` → `w-[85vw] max-w-[420px] md:w-[420px]` (phone = ~85vw card with a peek; ≥768 = exactly 420px) | `app/page.tsx` |
+| Rail arrows (Popular + Category, 4 buttons) | `flex` → `hidden md:flex` (phones scroll by touch; tablets/desktop keep them) | `app/page.tsx` |
+| `SectionHeader` | `justify-between` → `flex-wrap items-center justify-between gap-x-4 gap-y-2` (lets "View all →" wrap on narrow widths; a no-op when the row fits) | `components/ui/index.tsx` |
+
+**Desktop-preservation strategy:** the aspect lock moved out of the inline style into
+`.landing-hero`, where the `≥1024px` media query applies the **same property, same
+value** (`aspect-ratio: 1983 / 1100`) — desktop computed CSS is identical to the
+previous inline style. No data, hook, route, or token changes; the `640×360
+object-contain` §6.1m partner-image contract is untouched.
+
+**Tests:** `tests/e2e/landing-responsive.spec.ts` pins desktop fidelity (hero ratio ≈
+1.803, stadium radius ≈ 9999px), mobile (hero bottom > 500px → no clipping, pill
+radius < 32px, tile ≤ 86vw, arrows count 0), tablet (arrows visible, tile = 420px,
+hero grows), and regression (hero input + "Open menu" still visible).
+
+**Known caveat (documented):** at 1024–1279px desktop windows the aspect box can
+already clip slightly today; per the desktop-stays-exact instruction this is left
+as-is (a one-line follow-up could grow the floor there if ever requested).
+
 ### §6.3a Shared panels live once
 `features/shared/shared-panels.tsx` holds `TicketsPanel`, `ReviewModerationPanel`,
 `DocumentsList` — imported by BOTH `features/admin` and `features/support`
