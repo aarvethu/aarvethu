@@ -1,7 +1,7 @@
  // Package catalog — service layer.
  // Business logic for the catalog domain: college search, filtering, sorting.
  // This is the read path — handler calls service, service calls repo.
- // server-architecture.md §5.2, implementation-plan.md §4.4.2.
+ // server-architecture.md §5.2.
  package catalog
  
 import (

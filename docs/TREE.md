@@ -36,7 +36,6 @@ docs/
 ├── client-web-architecture.md     # Next.js client — App Router, role shells, features layout, tokens, §6.1x deviations
 ├── server-architecture.md         # Go backend — chi domains, middleware chain, RLS model, /api/* catalog
 ├── db-schema.md                   # Database design — tables, schemas, RLS policies, SECURITY DEFINER functions
-├── implementation-plan.md         # Traceability map — file ↔ requirement/deviation
 ├── DEPLOYMENT.md                  # Local vs cloud topology, ports, env-var matrix, Neon migration/seed
 └── TREE.md                        # This file — complete file map
 ```

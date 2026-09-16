@@ -2,7 +2,7 @@
  
  > **Status:** Design / Planning phase — no implementation yet.
  > **Source of truth:** `reference/aarvethu-app-v8.html` (seed data, §3 of `ARCHITECTURE.md`).
- > **Bindings:** This file is referenced by `AGENTS.md`, `docs/client-web-architecture.md`, `docs/server-architecture.md`, and `docs/implementation-plan.md`.
+ > **Bindings:** This file is referenced by `AGENTS.md`, `docs/client-web-architecture.md`, and `docs/server-architecture.md`.
  
  ---
  

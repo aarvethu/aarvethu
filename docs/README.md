@@ -7,11 +7,10 @@ admissions platform. Every fact in these files was verified by reading the
 actual source code, not from memory or design docs.
 
 > **Single source of truth.** All architecture documentation lives in this
-> `docs/` folder (consolidated 2026-09-16). The four canonical living docs —
-> `client-web-architecture.md`, `server-architecture.md`, `db-schema.md`,
-> `implementation-plan.md` — are updated in the same session as each code
-> change (AGENTS.md §3.6 traceability), alongside the supporting index,
-> deployment, tree, and migration/history plans.
+> `docs/` folder (consolidated 2026-09-16). The three canonical living docs —
+> `client-web-architecture.md`, `server-architecture.md`, `db-schema.md` — are
+> updated in the same session as each code change (AGENTS.md §3.6 traceability),
+> alongside the supporting index, deployment, and tree plans.
 
 ---
 
@@ -22,7 +21,6 @@ actual source code, not from memory or design docs.
 | [`client-web-architecture.md`](./client-web-architecture.md) | Next.js client — App Router structure, role shells, feature folder layout, design tokens, login page + all §6.1x user-directed deviations | You are working on the client: adding a page, hook, or component, or need the provider nesting, routing, or design-token rules |
 | [`server-architecture.md`](./server-architecture.md) | Go server — chi domain modules, middleware chain, RLS transaction model, config, integrations, the `/api/*` endpoint catalog | You are working on the server: adding a domain, writing a handler/service/repository, or need the request lifecycle or RLS enforcement |
 | [`db-schema.md`](./db-schema.md) | Full database schema — every table, column, constraint, RLS policy, and SECURITY DEFINER function | You are adding or changing a table, migration, or RLS policy |
-| [`implementation-plan.md`](./implementation-plan.md) | Traceability map — every file ↔ the requirement/deviation it implements | You need "why does this exist" or want the source-of-truth file-to-requirement trace |
 | [`DEPLOYMENT.md`](./DEPLOYMENT.md) | Deployment topology — local (docker-compose) vs cloud (Vercel/Render/Neon/R2/Valkey), ports, env-var matrix, startup sequences, Neon migration/seed | You are setting up local dev, deploying, or need to know which services run where and on which ports |
 | [`TREE.md`](./TREE.md) | Complete file map of the entire monorepo — every source file, config, migration, and script with its purpose | You need to find where something lives, or want a bird's-eye view of the repository layout |
 

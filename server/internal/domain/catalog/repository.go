@@ -20,7 +20,6 @@
  func NewRepository() *Repository { return &Repository{} }
  
 // CollegeCard is the lightweight DTO returned by the search/list endpoint.
-// Mirrors the CollegeCard DTO in implementation-plan.md §4.4.2 #5.
 // The Phase C social-proof metrics (applications_30d, views_30d,
 // courses_count, has_open_drive) are hydrated from the SECURITY DEFINER
 // aggregate platform.fn_public_college_metrics (migration 023).

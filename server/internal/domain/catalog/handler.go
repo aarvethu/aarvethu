@@ -1,6 +1,6 @@
  // Package catalog — HTTP handler.
  // Routes: GET /colleges (public read of verified colleges, with filters).
- // server-architecture.md §5.2, implementation-plan.md §4.4.2.
+ // server-architecture.md §5.2.
  package catalog
  
  import (
@@ -161,7 +161,7 @@ func (h *Handler) GetCutoffs(w http.ResponseWriter, r *http.Request) {
  // SearchColleges handles GET /colleges with query params.
  // Public endpoint — no auth required. RLS policy colleges_public_read (§11.2)
  // ensures only verified colleges are returned (trust rule §12.2).
- // Query params (implementation-plan.md §4.4.2 #5):
+ // Query params:
  //
  //	query, state, ownership, institutionType, sort, hostel, openOnly, availOnly, maxFee, limit
  func (h *Handler) SearchColleges(w http.ResponseWriter, r *http.Request) {
