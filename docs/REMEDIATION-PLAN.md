@@ -339,13 +339,13 @@
  
  ### ISS-9: No tests exist
  
- **Problem:** No `_test.go` files in `server/`, no `*.test.ts`/`*.spec.ts` in
- `client/web/`. The `cmd/rls_test` is a manual CLI tool, not a Go test.
- 
- **Fix:** This is a P8 task (implementation-plan.md phase map: "P8: E2E
- verification + fidelity audit"). Writing tests now would be premature — the
- test strategy should be designed as part of P8, not bolted on during a bug-fix
- pass.
+**Problem:** No `_test.go` files in `server/` and no automated client test
+suites in `client/web/`. The `cmd/rls_test` is a manual CLI tool, not a Go test.
+
+**Fix:** This is a P8 task (implementation-plan.md phase map: "P8: verification
++ fidelity audit"). Writing tests now would be premature — the
+test strategy should be designed as part of P8, not bolted on during a bug-fix
+pass.
  
  **Action:** No code change. Confirm `docs/README.md` discrepancy #9 documents
  this. Close this issue.

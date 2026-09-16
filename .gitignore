@@ -18,6 +18,3 @@ server/migrate
 server/bin/
 *.test
 *.out
-
-# ---- Playwright MCP capture artifacts ----
-.playwright-mcp/

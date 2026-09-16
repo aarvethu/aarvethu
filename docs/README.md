@@ -76,7 +76,7 @@
     `server/migrate` and `server/server` are binary files in the `server/` directory. These appear to be build artifacts that should be gitignored (though there is no git repo yet).
  
  9. **No tests exist anywhere in the codebase.**
-    There are no `_test.go` files in `server/` and no `*.test.ts`/`*.spec.ts` files in `client/web/`. The `rls_test` command is a manual CLI tool, not a Go test file.
+    There are no `_test.go` files in `server/` and no automated test suites in `client/web/`. The `rls_test` command is a manual CLI tool, not a Go test file.
  
  ---
  
