@@ -33,29 +33,47 @@
    };
  }
  
- async function tryRefresh(): Promise<boolean> {
-   try {
-     const res = await fetch(`${API_BASE}/auth/refresh`, {
-       method: 'POST',
-       credentials: 'include',
-     });
-     return res.ok;
-   } catch {
-     return false;
-   }
- }
- 
- export async function api<T>(path: string, options?: RequestInit): Promise<T> {
-   const res = await fetch(`${API_BASE}${path}`, {
-     ...options,
-     credentials: 'include',
-     cache: 'no-store',
-     headers: buildHeaders(options),
-   });
- 
-   if (res.status === 401) {
-     const refreshed = await tryRefresh();
-     if (!refreshed) throw new ApiError(401, { error: 'Unauthorized' });
+  async function tryRefresh(): Promise<boolean> {
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: buildHeaders({ method: 'POST' }),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  // Single-flight guard: the server rotates the refresh token on use, so
+  // concurrent 401s (bootstrap: me + profile + notifications) must share ONE
+  // refresh call — the first to run wins, the rest await its outcome. Without
+  // this, racing refreshes invalidate each other's one-time tokens.
+  let refreshInFlight: Promise<boolean> | null = null;
+
+  function refreshOnce(): Promise<boolean> {
+    if (!refreshInFlight) {
+      refreshInFlight = tryRefresh().finally(() => {
+        refreshInFlight = null;
+      });
+    }
+    return refreshInFlight;
+  }
+
+  export async function api<T>(path: string, options?: RequestInit): Promise<T> {
+    const res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      credentials: 'include',
+      cache: 'no-store',
+      headers: buildHeaders(options),
+    });
+
+    if (res.status === 401) {
+      // Do not attempt a nested refresh when the failing request is itself the
+      // refresh call — that would double-rotate the one-time token.
+      const refreshed = path === '/auth/refresh' ? false : await refreshOnce();
+      if (!refreshed) throw new ApiError(401, { error: 'Unauthorized' });
      const retry = await fetch(`${API_BASE}${path}`, {
        ...options,
        credentials: 'include',

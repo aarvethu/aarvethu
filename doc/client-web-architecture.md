@@ -131,6 +131,14 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   24h when unchecked, the full configured refresh TTL (default 720h / 30 days)
   when checked. The server keeps the refresh cookie `MaxAge` and the session row's
   `expires_at` on the same TTL (`server-architecture.md` §5.1).
+- **Silent session recovery (`lib/api-client.ts`)** is single-flight: when a
+  request 401s (expired 15-min `aarvethu_at`), `api()` shares ONE in-flight
+  `POST /auth/refresh` across all concurrent 401s (`refreshOnce()`) — the server
+  rotates the refresh token on use, so racing refreshes would otherwise
+  invalidate each other. It never re-refreshes the refresh call itself (nested
+  guard), and it attaches `X-CSRF-Token` defensively. `logout()` in
+  `auth-context.tsx` always clears the local user even if the request fails, so a
+  dead session never leaves ghost UI.
 - **Student Mobile + OTP entry (2026-09-15, user-directed deviation §6.1):**
   the `/login` page is now two-tab — **Student (OTP)** (mobile → Send OTP (dev
   mock) → OTP with "Demo OTP: 123456" hint → `POST /auth/otp/verify`) and

@@ -170,7 +170,9 @@ func (h *Handler) VerifyOTP(w http.ResponseWriter, r *http.Request) {
  		return
  	}
  
-	// Set rotated cookies
+	// Re-issue CSRF token (keeps the csrf cookie alive as the session rolls) +
+	// rotate cookies. Mirrors Login/VerifyOTP.
+	pmw.IssueCSRFToken(w, h.isProduction)
 	h.svc.SetAuthCookies(w, access, refresh, h.svc.cfg.RefreshTTL, h.isProduction)
  
  	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})

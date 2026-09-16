@@ -9,20 +9,33 @@
  	"github.com/valkey-io/valkey-go"
  )
  
- // CSRF implements the double-submit token pattern (server-architecture.md §4.5).
- // Applies to POST, PATCH, DELETE only. GET/HEAD/OPTIONS pass through.
- //
- // On login/register, the auth service calls IssueCSRFToken to set the aarvethu_csrf cookie.
- // The client reads this non-HttpOnly cookie and sends it as the X-CSRF-Token header.
- // The server compares the header value with the cookie value.
- //
- // Login and register are exempt: they are the first mutation a client makes and
- // carry no prior session, so no CSRF token exists yet. The aarvethu_csrf cookie
- // is issued in their response (§4.5), and all subsequent mutations require it.
- func CSRF(client valkey.Client) func(http.Handler) http.Handler {
- 	return func(next http.Handler) http.Handler {
- 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
- 			if isMutationMethod(r.Method) && !isAuthPath(r.URL.Path) {
+// CSRF implements the double-submit token pattern (server-architecture.md §5.1,
+// auth endpoints). Applies to POST, PATCH, DELETE only. GET/HEAD/OPTIONS pass
+// through.
+//
+// On login/register/otp-verify, the auth service calls IssueCSRFToken to set the
+// aarvethu_csrf cookie. The client reads this non-HttpOnly cookie and sends it as
+// the X-CSRF-Token header. The server compares the header value with the cookie
+// value.
+//
+// A small set of pre-session and session-recovery routes is exempt (isCSRFExempt)
+// because the double-submit pair cannot exist or must not be required there:
+//   - login, register, otp/request, otp/verify — the first mutations a client
+//     makes; they carry no prior session, so no CSRF token exists yet. The
+//     aarvethu_csrf cookie is issued in their response, and all subsequent
+//     mutations require it.
+//   - refresh — session recovery. It is already protected by SameSite=Lax (a
+//     cross-site POST carries no aarvethu_rt httpOnly cookie) plus one-time
+//     rotation; requiring a JS-readable pair adds no security and breaks session
+//     recovery after the csrf cookie ages out. Refresh re-issues the csrf cookie
+//     on rotation (identity handler).
+//   - logout — logout-CSRF is a nuisance-class attack (it only ever signs a user
+//     out); blocking it would strand users with dead sessions. Clearing the
+//     session requires no CSRF pair.
+func CSRF(client valkey.Client) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if isMutationMethod(r.Method) && !isCSRFExempt(r.URL.Path) {
  				cookieValue := readCSRFCookie(r)
  				headerValue := r.Header.Get("X-CSRF-Token")
  				if cookieValue == "" || headerValue == "" || cookieValue != headerValue {
@@ -35,11 +48,23 @@
  	}
  }
  
- // isAuthPath reports whether the request targets a route that issues the CSRF
- // token in its response (login/register) and therefore must not require one.
- func isAuthPath(path string) bool {
- 	return path == "/api/auth/login" || path == "/api/auth/register"
- }
+// isCSRFExempt reports whether the request targets a pre-session or
+// session-recovery route that must not require the double-submit pair.
+// login/register/otp/request/otp/verify are the bootstrap routes that issue the
+// aarvethu_csrf cookie in their response; refresh re-issues it on rotation;
+// logout must never be CSRF-blockable. See the CSRF doc comment above.
+func isCSRFExempt(path string) bool {
+	switch path {
+	case "/api/auth/login",
+		"/api/auth/register",
+		"/api/auth/otp/request",
+		"/api/auth/otp/verify",
+		"/api/auth/refresh",
+		"/api/auth/logout":
+		return true
+	}
+	return false
+}
  
  func isMutationMethod(method string) bool {
  	return method == http.MethodPost || method == http.MethodPatch || method == http.MethodDelete
@@ -53,8 +78,9 @@
  	return cookie.Value
  }
  
- // IssueCSRFToken generates a random 32-byte CSRF token and sets it as a
- // non-HttpOnly cookie. Called by the auth service on login/register.
+// IssueCSRFToken generates a random 32-byte CSRF token and sets it as a
+// non-HttpOnly cookie. Called by the identity service on login/register/otp-verify
+// (session bootstrap) and on refresh (session recovery / rotation).
  func IssueCSRFToken(w http.ResponseWriter, isProduction bool) {
  	b := make([]byte, 32)
  	_, _ = rand.Read(b)

@@ -35,7 +35,17 @@
 
  > **Token delivery — httpOnly cookies, not response-body strings.** Login/register/refresh set two httpOnly, Secure, SameSite=Lax cookies: `aarvethu_at` (access token, 15m) and `aarvethu_rt` (refresh token, 30d). The response body returns only the `user` object — the tokens never appear in JS-readable space. The reference (line 692) kept `session` in `localStorage`; this is the deliberate security upgrade (removes the XSS token-leak vector). See `client-web-architecture.md` §5.5 for the client side and §4.1/§4.4 for the server middleware.
  
- > **Student identity = mobile + OTP (user-directed deviation, 2026-09-15, AGENTS.md §3.2).** Student registration requires a valid 10-digit Indian `mobile` (the login identity — the Aadhaar field is removed) and an `otp` matching `OTP_DEV_CODE` (default `123456`). Student login uses `/auth/otp/*` (dev mock — no SMS is sent); `/auth/login` (email+password) remains for staff roles and legacy API clients. Both OTP paths and the student register check are gated by `OTP_MOCK_ENABLED` (default `true`) and are **active in ALL environments, including production** — a user-directed deviation (2026-09-15) from the original "inert in production" rule.
+  > **Student identity = mobile + OTP (user-directed deviation, 2026-09-15, AGENTS.md §3.2).** Student registration requires a valid 10-digit Indian `mobile` (the login identity — the Aadhaar field is removed) and an `otp` matching `OTP_DEV_CODE` (default `123456`). Student login uses `/auth/otp/*` (dev mock — no SMS is sent); `/auth/login` (email+password) remains for staff roles and legacy API clients. Both OTP paths and the student register check are gated by `OTP_MOCK_ENABLED` (default `true`) and are **active in ALL environments, including production** — a user-directed deviation (2026-09-15) from the original "inert in production" rule.
+
+  > **CSRF double-submit — exemptions (`platform/middleware/csrf.go`, `isCSRFExempt`).**
+  > All POST/PATCH/DELETE require `aarvethu_csrf` cookie == `X-CSRF-Token` header,
+  > except six pre-session / session-recovery routes that must not require the
+  > pair: **login, register, otp/request, otp/verify** (session bootstrap — the
+  > response *is* the csrf issuer), **refresh** (session recovery — already
+  > protected by `SameSite=Lax` + one-time rotation; it re-issues the csrf cookie
+  > on rotation), and **logout** (logout-CSRF is nuisance-class; it must never be
+  > blockable). The csrf cookie is re-issued on every session bootstrap *and* on
+  > refresh so it never ages out while `aarvethu_rt` still rolls.
  
  ### 5.2 Colleges (`/api/colleges`)
  

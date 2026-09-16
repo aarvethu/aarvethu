@@ -139,10 +139,15 @@
      return res.user;
    }, []);
  
-   const logout = useCallback(async () => {
-     await api<void>('/auth/logout', { method: 'POST' });
-     setUser(null);
-   }, []);
+    const logout = useCallback(async () => {
+      // setUser(null) always runs — even if the logout request 403/401s or the
+      // network fails — so a failed logout never leaves ghost session UI.
+      try {
+        await api<void>('/auth/logout', { method: 'POST' });
+      } finally {
+        setUser(null);
+      }
+    }, []);
  
    const refresh = useCallback(async () => {
      try {
