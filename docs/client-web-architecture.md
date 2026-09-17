@@ -255,7 +255,7 @@ the hero file; flip to a baked-in script if the hero is re-exported with it.
 | Explore by Category | title **"Explore by Category"** + blue **"View all categories →"** → `/search`; **floating white circular arrows** anchored to the `max-w-6xl` rail (image ditto, same as Popular Colleges); tiles `useCollegeCategories()` (**only categories present in verified data, exact real counts — no `+`, no fabricated figures**) → `/search?institutionType=…`; per-category **react-icons** FA5 glyph in a soft-tint square + accent color + short display name (trailing `College` stripped) via `lib/category-icons.tsx` (`categoryVisual`/`categoryDisplayName`). **Documented deviation:** the image's static emoji glyphs and fabricated 600+/800+/200+ counts are replaced with real react-icons and exact real counts (`lib/category-icons.tsx`) | real `GET /api/colleges/categories` |
 | Founding 100+ Partners | campaign banner above Popular Colleges (navy trust gradient, "Founding 100+ Partners" eyebrow, "Be among the first 100+ institutions…" + orange `Partner With Us` → `/partner/founding100`) | static copy + real route |
 | Learning Partners rail | exactly 2 placeholder tiles (`founding-learning-01/02.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain` | static asset |
-| Career Partners rail | exactly 4 placeholder tiles (`founding-career-01..04.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain` | static asset |
+| Career Partners rail | exactly 5 placeholder tiles (`founding-career-01..05.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain` | static asset |
 | Why Choose AARVETHU? | **REPLACED** by the two partner rails (§6.1f); the feature columns, `future-starts.webp` promo card and `Get Started → /login` were removed | — |
 | CTA band | navy rounded band + orange `Explore Colleges → /search` | real route |
 
@@ -721,7 +721,7 @@ backend endpoint, no mock submission path** (§3.5 single mutation path is kept)
   promo card, `Get Started → /login`) is **removed** and replaced with two compact
   **partner rails**, each a `SectionHeader` + `CardRail`:
   - **Learning Partners** — exactly 2 placeholder tiles.
-  - **Career Partners** — exactly 4 placeholder tiles.
+  - **Career Partners** — exactly 5 placeholder tiles.
 - Each tile is a stable `220px`-wide 16:9 card (desktop frame **220 × 124 px**), with
   the WebP rendered via `next/image` at **`object-contain`** so a real partner logo can
   replace the placeholder later **without cropping**. Tiles are keyboard-focusable
@@ -732,7 +732,7 @@ backend endpoint, no mock submission path** (§3.5 single mutation path is kept)
 placeholders (16:9), abstract neutral brand blocks with replaceable labels (NOT
 fabricated institution logos):
 - `founding-learning-01.webp`, `founding-learning-02.webp`
-- `founding-career-01.webp`, `founding-career-02.webp`, `founding-career-03.webp`, `founding-career-04.webp`
+- `founding-career-01.webp`, `founding-career-02.webp`, `founding-career-03.webp`, `founding-career-04.webp`, `founding-career-05.webp`
 
 Keep filenames and 640×360 dimensions unchanged when replacing the placeholders.
 

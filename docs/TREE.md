@@ -64,7 +64,7 @@ client/web/
 │       ├── future-starts.webp          # Landing "Your Future Starts" promo card
 │       ├── dashboard-hero.webp         # Student dashboard hero band
 │       ├── college-profile-hero.webp   # College portal profile hero (wide 2170×353)
-│       ├── founding-career-01..04.webp # Founding 100+ campaign career imagery (§6.1m)
+│       ├── founding-career-01..05.webp # Founding 100+ campaign career imagery (§6.1m)
 │       └── founding-learning-01..02.webp # Founding 100+ campaign learning imagery (§6.1m)
 └── src/
     ├── assets/

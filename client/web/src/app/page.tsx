@@ -70,7 +70,7 @@ const QUICK_ACTIONS: { label: string; icon: React.ReactNode; href: string }[] = 
 
 // §6.1f user-directed deviation (Founding 100+ landing update, 2026-09-15): the
 // "Why Choose AARVETHU?" section is replaced with two compact partner rails —
-// Learning Partners (2 tiles) and Career Partners (4 tiles) — using temporary
+// Learning Partners (2 tiles) and Career Partners (5 tiles) — using temporary
 // brand-neutral 640×360 WebP placeholders (object-contain so real logos can
 // replace them without cropping). See docs/client-web-architecture.md §6.1f.
 
@@ -81,13 +81,14 @@ const LEARNING_PARTNERS = [
   { image: '/images/founding-learning-02.webp', title: 'Learning Partner B', subtitle: 'Founding academic institution', icon: <I.BookOpen size={16} /> },
 ];
 
-// §6.1f Career Partners rail — 4 placeholder tiles (16:9, 640×360) rendered
+// §6.1f Career Partners rail — 5 placeholder tiles (16:9, 640×360) rendered
 // as an auto-scrolling ImageMarquee (single row: left→right).
 const CAREER_PARTNERS = [
   { image: '/images/founding-career-01.webp', title: 'Career Partner 1', subtitle: 'Founding employer', icon: <I.Briefcase size={16} /> },
   { image: '/images/founding-career-02.webp', title: 'Career Partner 2', subtitle: 'Founding employer', icon: <I.Briefcase size={16} /> },
   { image: '/images/founding-career-03.webp', title: 'Career Partner 3', subtitle: 'Founding employer', icon: <I.Briefcase size={16} /> },
   { image: '/images/founding-career-04.webp', title: 'Career Partner 4', subtitle: 'Founding employer', icon: <I.Briefcase size={16} /> },
+  { image: '/images/founding-career-05.webp', title: 'Career Partner 5', subtitle: 'Founding employer', icon: <I.Briefcase size={16} /> },
 ];
 
 // §6.1c campus photo pool + deterministic pick now live in @/lib/campus-photo.ts
@@ -461,7 +462,7 @@ export default function LandingPage() {
             <ImageMarquee direction="left" items={LEARNING_PARTNERS} />
           </div>
 
-          {/* Career Partners rail — 4 placeholder tiles as an auto-scrolling
+          {/* Career Partners rail — 5 placeholder tiles as an auto-scrolling
               ImageMarquee (single row: left→right, §6.1f) */}
           <div className="flex flex-col gap-6">
             <SectionHeader title="Aarvethu's Career Partners" />
