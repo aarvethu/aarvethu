@@ -267,6 +267,8 @@ export function TopBar({
               >
                 Founding 100+
               </button>
+              {/* Temporarily hidden per request; restore when the public login CTA is ready. */}
+              {/*
               <button
                 onClick={onLogin}
                 className="text-sm font-semibold px-4 py-2 rounded-full"
@@ -274,6 +276,7 @@ export function TopBar({
               >
                 Log in
               </button>
+              */}
             </div>
           )}
         </div>
