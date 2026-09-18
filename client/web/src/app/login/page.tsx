@@ -16,6 +16,7 @@ import { T, C } from '@/lib/tokens';
 import { Btn, Field, TInput } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { useAuth } from '@/lib/auth-context';
+import { ApiTransportError } from '@/lib/api-client';
 import { PartnerRegisterModal } from '@/components/auth-modals';
 import { consumePendingRedirect } from '@/lib/auth-redirect';
 import logoUrl from '@/assets/logo.webp';
@@ -36,9 +37,18 @@ const PARTNER_DEMO = [
   { label: 'Super Admin', email: 'superadmin@aarvethu.com', password: 'SuperAdmin@123' },
 ];
 
+function requestError(error: unknown, fallback: string): string {
+  if (error instanceof ApiTransportError) {
+    return error.kind === 'timeout'
+      ? 'The service took too long to respond. Please try again.'
+      : 'The service is unavailable. Check your connection and try again.';
+  }
+  return (error as { body?: { error?: string } })?.body?.error || fallback;
+}
+
 export default function LoginPage() {
   const router = useRouter();
-  const { user, loading, login, loginWithOtp, checkEmailRegistered } = useAuth();
+  const { user, loading, connection, login, loginWithOtp, checkEmailRegistered } = useAuth();
   const [mode, setMode] = useState<'student' | 'partner'>('student');
   // Student (OTP) mode state.
   const [mobile, setMobile] = useState('');
@@ -93,7 +103,7 @@ export default function LoginPage() {
       const authed = await loginWithOtp(mobile, otp, rememberMe);
       finish(authed);
     } catch (e) {
-      setError((e as { body?: { error?: string } })?.body?.error || 'Login failed');
+      setError(requestError(e, 'Login failed'));
       setBusy(false);
     }
   };
@@ -105,7 +115,7 @@ export default function LoginPage() {
       const authed = await login(email, password, rememberMe);
       finish(authed);
     } catch (e) {
-      setError((e as { body?: { error?: string } })?.body?.error || 'Login failed');
+      setError(requestError(e, 'Login failed'));
       setBusy(false);
     }
   };
@@ -130,7 +140,7 @@ export default function LoginPage() {
         setPartnerModalOpen(true);
       }
     } catch (e) {
-      setError((e as { body?: { error?: string } })?.body?.error || 'Could not verify email');
+      setError(requestError(e, 'Could not verify email'));
     } finally {
       setBusy(false);
     }
@@ -171,8 +181,13 @@ export default function LoginPage() {
            </p>
 
            {error && (
-             <p className="text-xs mb-3 text-center" style={{ color: C.danger }}>
+             <p className="text-xs mb-3 text-center" style={{ color: C.danger }} role="alert">
                {error}
+             </p>
+           )}
+           {!error && connection === 'unavailable' && (
+             <p className="text-xs mb-3 text-center" style={{ color: C.danger }} role="status">
+               The service is unavailable. Check your connection and try again.
              </p>
            )}
 

@@ -87,6 +87,9 @@ class Realtime {
   // connect() opens the socket if not already connected or connecting.
   // The caller (RealtimeBridge) gates this on an authenticated user.
   connect() {
+    // disconnect() is used while anonymous and on logout. A later successful
+    // login must be able to revive this singleton rather than leave it sealed.
+    this.disposed = false;
     if (this.socket && this.socket.readyState <= WebSocket.OPEN) return;
     if (this.connectInFlight) return;
     this.connectInFlight = true;
@@ -126,6 +129,7 @@ class Realtime {
     };
 
     ws.onclose = () => {
+      if (this.socket !== ws) return;
       setHealthy(false);
       this.stopHeartbeat();
       this.socket = null;

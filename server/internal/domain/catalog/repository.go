@@ -1,47 +1,58 @@
- // Package catalog — repository layer.
- // SQL queries for catalog.colleges, courses, and fees.
- // Uses the pgx.Tx from the RLS middleware context.
- // RLS enforces: only partner_status='verified' colleges are visible publicly (db-schema.md §11.2).
- package catalog
- 
- import (
- 	"context"
- 	"errors"
- 	"fmt"
- 
- 	"github.com/jackc/pgx/v5"
- )
- 
- var ErrNotFound = errors.New("catalog: not found")
- 
- // Repository handles all SQL for the catalog domain.
- type Repository struct{}
- 
- func NewRepository() *Repository { return &Repository{} }
- 
+// Package catalog — repository layer.
+// SQL queries for catalog.colleges, courses, and fees.
+// Uses the pgx.Tx from the RLS middleware context.
+// RLS enforces: only partner_status='verified' colleges are visible publicly (db-schema.md §11.2).
+package catalog
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+var ErrNotFound = errors.New("catalog: not found")
+
+// Repository handles all SQL for the catalog domain.
+type Repository struct{}
+
+func NewRepository() *Repository { return &Repository{} }
+
 // CollegeCard is the lightweight DTO returned by the search/list endpoint.
 // The Phase C social-proof metrics (applications_30d, views_30d,
 // courses_count, has_open_drive) are hydrated from the SECURITY DEFINER
 // aggregate platform.fn_public_college_metrics (migration 023).
 type CollegeCard struct {
-	ID              string   `json:"id"`
-	Name            string   `json:"name"`
-	ShortName       string   `json:"short_name"`
-	City            string   `json:"city"`
-	State           string   `json:"state"`
-	Ownership       string   `json:"ownership"`
-	InstitutionType string   `json:"institution_type"`
-	Rating          float64  `json:"rating"`
-	ReviewsCount    int      `json:"reviews_count"`
-	Score           int      `json:"score"`
-	Sponsored       bool     `json:"sponsored"`
-	MinTuition      *float64 `json:"min_tuition,omitempty"`
-	Applications30d int      `json:"applications_30d"`
-	Views30d        int      `json:"views_30d"`
-	CoursesCount    int      `json:"courses_count"`
-	HasOpenDrive    bool     `json:"has_open_drive"`
-	Naac            string   `json:"naac,omitempty"`
-	ImageURL        string   `json:"image_url,omitempty"`
+	ID              string    `json:"id"`
+	SEOSlug         string    `json:"seo_slug"`
+	Name            string    `json:"name"`
+	ShortName       string    `json:"short_name"`
+	City            string    `json:"city"`
+	State           string    `json:"state"`
+	Ownership       string    `json:"ownership"`
+	InstitutionType string    `json:"institution_type"`
+	Rating          float64   `json:"rating"`
+	ReviewsCount    int       `json:"reviews_count"`
+	Score           int       `json:"score"`
+	Sponsored       bool      `json:"sponsored"`
+	MinTuition      *float64  `json:"min_tuition,omitempty"`
+	Applications30d int       `json:"applications_30d"`
+	Views30d        int       `json:"views_30d"`
+	CoursesCount    int       `json:"courses_count"`
+	HasOpenDrive    bool      `json:"has_open_drive"`
+	Naac            string    `json:"naac,omitempty"`
+	ImageURL        string    `json:"image_url,omitempty"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+// SitemapEntry is the minimal, public-only shape used by the web application
+// to build the canonical college sitemap. It deliberately carries no profile
+// or student data.
+type SitemapEntry struct {
+	SEOSlug   string    `json:"seo_slug"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // PlatformStats mirrors platform.fn_public_platform_stats() — the landing page
@@ -77,72 +88,72 @@ type SearchFacets struct {
 	Ownership   []SearchFacetCount `json:"ownership"`
 	CourseLevel []SearchFacetCount `json:"course_level"`
 }
- 
- // SearchFilters holds the query parameters for college search.
- // Mirrors the reference SearchPage filters (lines 948–991).
- type SearchFilters struct {
- 	Query     string
- 	State     string
- 	Ownership string
- 	Type      string
- 	Sort      string
- 	Hostel    bool
- 	OpenOnly  bool
- 	AvailOnly bool
- 	MaxFee    int
- 	MinFee    int
- 	CourseLevel string
- 	Limit     int
- }
- 
- // SearchColleges returns verified colleges matching the given filters.
- // RLS policy colleges_public_read (§11.2) ensures only partner_status='verified'
- // rows are returned, matching trust rule §12.2.
- // Sponsored listings are disclosed via the sponsored flag and never sorted
- // higher than non-sponsored (trust rule §12.3).
- func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilters) ([]CollegeCard, error) {
- 	if f.Limit <= 0 || f.Limit > 100 {
- 		f.Limit = 100
- 	}
- 
- 	// Base query — defense-in-depth: explicitly filter partner_status='verified'
- 	// in addition to RLS (colleges_public_read, §11.2). The table owner bypasses
- 	// RLS unless FORCE ROW LEVEL SECURITY is set, so this WHERE clause is the
- 	// authoritative filter. Trust rule §12.2: only verified in search.
+
+// SearchFilters holds the query parameters for college search.
+// Mirrors the reference SearchPage filters (lines 948–991).
+type SearchFilters struct {
+	Query       string
+	State       string
+	Ownership   string
+	Type        string
+	Sort        string
+	Hostel      bool
+	OpenOnly    bool
+	AvailOnly   bool
+	MaxFee      int
+	MinFee      int
+	CourseLevel string
+	Limit       int
+}
+
+// SearchColleges returns verified colleges matching the given filters.
+// RLS policy colleges_public_read (§11.2) ensures only partner_status='verified'
+// rows are returned, matching trust rule §12.2.
+// Sponsored listings are disclosed via the sponsored flag and never sorted
+// higher than non-sponsored (trust rule §12.3).
+func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilters) ([]CollegeCard, error) {
+	if f.Limit <= 0 || f.Limit > 100 {
+		f.Limit = 100
+	}
+
+	// Base query — defense-in-depth: explicitly filter partner_status='verified'
+	// in addition to RLS (colleges_public_read, §11.2). The table owner bypasses
+	// RLS unless FORCE ROW LEVEL SECURITY is set, so this WHERE clause is the
+	// authoritative filter. Trust rule §12.2: only verified in search.
 	// min_tuition is a denormalized column maintained by trigger (db-schema.md §12.4).
 	// naac is joined from catalog.college_legal (optional 1:1, DISTINCT-safe via
 	// LEFT JOIN on the PK) — the home page shows a real NAAC grade pill per card.
-	query := `SELECT c.id, c.name, coalesce(c.short_name, ''), c.city, c.state,
+	query := `SELECT c.id, coalesce(c.seo_slug, ''), c.name, coalesce(c.short_name, ''), c.city, c.state,
 	                c.ownership, c.institution_type, c.rating, c.reviews_count,
 	                c.score, c.sponsored, c.min_tuition, coalesce(l.naac, ''),
-	                coalesce(c.image_url, '')
+	                coalesce(c.image_url, ''), c.updated_at
 	         FROM catalog.colleges c
 	         LEFT JOIN catalog.college_legal l ON l.college_id = c.id
 	         WHERE c.deleted_at IS NULL AND c.partner_status = 'verified'`
- 	args := []interface{}{}
- 	argIdx := 1
- 
- 	// Text search across name, city, state.
- 	if f.Query != "" {
- 		query += fmt.Sprintf(" AND (name ILIKE $%d OR city ILIKE $%d OR state ILIKE $%d)", argIdx, argIdx, argIdx)
- 		args = append(args, "%"+f.Query+"%")
- 		argIdx++
- 	}
- 	if f.State != "" {
- 		query += fmt.Sprintf(" AND state = $%d", argIdx)
- 		args = append(args, f.State)
- 		argIdx++
- 	}
- 	if f.Ownership != "" {
- 		query += fmt.Sprintf(" AND ownership = $%d", argIdx)
- 		args = append(args, f.Ownership)
- 		argIdx++
- 	}
- 	if f.Type != "" {
- 		query += fmt.Sprintf(" AND institution_type = $%d", argIdx)
- 		args = append(args, f.Type)
- 		argIdx++
- 	}
+	args := []interface{}{}
+	argIdx := 1
+
+	// Text search across name, city, state.
+	if f.Query != "" {
+		query += fmt.Sprintf(" AND (name ILIKE $%d OR city ILIKE $%d OR state ILIKE $%d)", argIdx, argIdx, argIdx)
+		args = append(args, "%"+f.Query+"%")
+		argIdx++
+	}
+	if f.State != "" {
+		query += fmt.Sprintf(" AND state = $%d", argIdx)
+		args = append(args, f.State)
+		argIdx++
+	}
+	if f.Ownership != "" {
+		query += fmt.Sprintf(" AND ownership = $%d", argIdx)
+		args = append(args, f.Ownership)
+		argIdx++
+	}
+	if f.Type != "" {
+		query += fmt.Sprintf(" AND institution_type = $%d", argIdx)
+		args = append(args, f.Type)
+		argIdx++
+	}
 	if f.MaxFee > 0 {
 		query += fmt.Sprintf(" AND (min_tuition IS NULL OR min_tuition <= $%d)", argIdx)
 		args = append(args, f.MaxFee)
@@ -171,7 +182,7 @@ type SearchFacets struct {
 		argIdx++
 	}
 	// Reference search checkboxes (L1002): hostel available / admission open /
- 	// seats available — implemented as EXISTS subqueries on the 1:1/N:1 tables.
+	// seats available — implemented as EXISTS subqueries on the 1:1/N:1 tables.
 	if f.Hostel {
 		query += ` AND EXISTS (SELECT 1 FROM catalog.college_infra ci
 			WHERE ci.college_id = c.id AND (ci.hostel_boys OR ci.hostel_girls))`
@@ -185,41 +196,41 @@ type SearchFacets struct {
 			WHERE co3.college_id = c.id AND NOT co3.archived
 			AND co3.seats_remaining > 0)`
 	}
- 
- 	// Ordering — sponsored first (trust rule §12.3: disclosed, never ranked higher),
- 	// then by the chosen sort within sponsored/non-sponsored groups.
- 	switch f.Sort {
- 	case "rating":
- 		query += " ORDER BY sponsored DESC, rating DESC, name ASC"
- 	case "fees_low":
- 		query += " ORDER BY sponsored DESC, min_tuition ASC NULLS LAST, name ASC"
- 	case "fees_high":
- 		query += " ORDER BY sponsored DESC, min_tuition DESC NULLS LAST, name ASC"
- 	case "score":
- 		query += " ORDER BY sponsored DESC, score DESC, name ASC"
+
+	// Ordering — sponsored first (trust rule §12.3: disclosed, never ranked higher),
+	// then by the chosen sort within sponsored/non-sponsored groups.
+	switch f.Sort {
+	case "rating":
+		query += " ORDER BY sponsored DESC, rating DESC, name ASC"
+	case "fees_low":
+		query += " ORDER BY sponsored DESC, min_tuition ASC NULLS LAST, name ASC"
+	case "fees_high":
+		query += " ORDER BY sponsored DESC, min_tuition DESC NULLS LAST, name ASC"
+	case "score":
+		query += " ORDER BY sponsored DESC, score DESC, name ASC"
 	case "placement":
 		query += ` ORDER BY sponsored DESC, (
 			SELECT cp.percentage FROM catalog.college_placement cp
 			WHERE cp.college_id = c.id) DESC NULLS LAST, name ASC`
- 	default: // relevance
- 		query += " ORDER BY sponsored DESC, rating DESC, name ASC"
- 	}
- 
- 	query += fmt.Sprintf(" LIMIT $%d", argIdx)
- 	args = append(args, f.Limit)
- 
- 	rows, err := tx.Query(ctx, query, args...)
- 	if err != nil {
- 		return nil, err
- 	}
- 	defer rows.Close()
- 
+	default: // relevance
+		query += " ORDER BY sponsored DESC, rating DESC, name ASC"
+	}
+
+	query += fmt.Sprintf(" LIMIT $%d", argIdx)
+	args = append(args, f.Limit)
+
+	rows, err := tx.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
 	var cards []CollegeCard
 	for rows.Next() {
 		var c CollegeCard
-		if err := rows.Scan(&c.ID, &c.Name, &c.ShortName, &c.City, &c.State,
+		if err := rows.Scan(&c.ID, &c.SEOSlug, &c.Name, &c.ShortName, &c.City, &c.State,
 			&c.Ownership, &c.InstitutionType, &c.Rating, &c.ReviewsCount,
-			&c.Score, &c.Sponsored, &c.MinTuition, &c.Naac, &c.ImageURL); err != nil {
+			&c.Score, &c.Sponsored, &c.MinTuition, &c.Naac, &c.ImageURL, &c.UpdatedAt); err != nil {
 			return nil, err
 		}
 		cards = append(cards, c)
@@ -273,12 +284,37 @@ func (r *Repository) hydrateCardMetrics(ctx context.Context, tx pgx.Tx, cards []
 	}
 	return rows.Err()
 }
- 
- // ListColleges returns verified colleges for the landing page "Popular colleges" section.
- // Mirrors the reference's featured = db.colleges.filter(c => c.partnerStatus === "verified").slice(0, 4).
- func (r *Repository) ListColleges(ctx context.Context, tx pgx.Tx, limit int) ([]CollegeCard, error) {
- 	return r.SearchColleges(ctx, tx, SearchFilters{Limit: limit})
- }
+
+// ListColleges returns verified colleges for the landing page "Popular colleges" section.
+// Mirrors the reference's featured = db.colleges.filter(c => c.partnerStatus === "verified").slice(0, 4).
+func (r *Repository) ListColleges(ctx context.Context, tx pgx.Tx, limit int) ([]CollegeCard, error) {
+	return r.SearchColleges(ctx, tx, SearchFilters{Limit: limit})
+}
+
+// ListSitemapEntries returns every verified, non-deleted public college. The
+// explicit filter mirrors SearchColleges so unpublished partner records can
+// never enter a crawler-facing sitemap.
+func (r *Repository) ListSitemapEntries(ctx context.Context, tx pgx.Tx) ([]SitemapEntry, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT seo_slug, updated_at
+		FROM catalog.colleges
+		WHERE deleted_at IS NULL AND partner_status = 'verified'
+		ORDER BY seo_slug ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	entries := make([]SitemapEntry, 0)
+	for rows.Next() {
+		var entry SitemapEntry
+		if err := rows.Scan(&entry.SEOSlug, &entry.UpdatedAt); err != nil {
+			return nil, err
+		}
+		entries = append(entries, entry)
+	}
+	return entries, rows.Err()
+}
 
 // ListPlatformStats returns the landing-page trust aggregates (verified
 // colleges / students / courses / applications) from the SECURITY DEFINER
@@ -357,21 +393,23 @@ func (r *Repository) ListSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFac
 	}
 	return f, nil
 }
- 
- // GetCollegeByID returns the full read-side profile of a single verified college.
- // It is the backend for GET /colleges/:id. Defense-in-depth: the base query
- // filters partner_status='verified' in addition to the RLS colleges_public_read
- // policy (trust rule §12.2), so a non-verified or missing id returns ErrNotFound.
- // All extension tables are optional 1:1 rows — a missing row yields a nil pointer
- // (omitted from JSON) / empty slice, never a hard error. This mirrors the
- // reference's read-side CollegeProfile.
- func (r *Repository) GetCollegeByID(ctx context.Context, tx pgx.Tx, id string) (*CollegeDetail, error) {
+
+// GetCollegeByID returns the full read-side profile of one verified college.
+// The identifier can be the legacy UUID or the canonical SEO slug, so existing
+// saved links remain valid while crawler-facing URLs stay human-readable.
+// It is the backend for GET /colleges/:id. Defense-in-depth: the base query
+// filters partner_status='verified' in addition to the RLS colleges_public_read
+// policy (trust rule §12.2), so a non-verified or missing id returns ErrNotFound.
+// All extension tables are optional 1:1 rows — a missing row yields a nil pointer
+// (omitted from JSON) / empty slice, never a hard error. This mirrors the
+// reference's read-side CollegeProfile.
+func (r *Repository) GetCollegeByID(ctx context.Context, tx pgx.Tx, id string) (*CollegeDetail, error) {
 	// ── Base college (authoritative verified filter). ──
 	var d CollegeDetail
 	var est *int
 	var minTuition *float64
 	var students *int
-	err := tx.QueryRow(ctx, `SELECT id::text, college_code, name, coalesce(short_name,''),
+	err := tx.QueryRow(ctx, `SELECT id::text, coalesce(seo_slug,''), college_code, name, coalesce(short_name,''),
 		institution_type, ownership::text, state, city, coalesce(district,''), coalesce(locality,''),
 		coalesce(pin,''), coalesce(address,''), coalesce(website,''), coalesce(official_email,''),
 		coalesce(official_phone,''), coalesce(alt_phone,''), established_year, partner_status::text,
@@ -380,17 +418,17 @@ func (r *Repository) ListSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFac
 		coalesce(correction_note,''),
 		coalesce(description,''), students_count, coalesce(image_url,''),
 		coalesce(linkedin_url,''), coalesce(twitter_url,''), coalesce(instagram_url,''),
-		coalesce(youtube_url,''), coalesce(facebook_url,'')
+		coalesce(youtube_url,''), coalesce(facebook_url,''), updated_at
 		FROM catalog.colleges
-		WHERE deleted_at IS NULL AND partner_status='verified' AND id=$1`, id).
-		Scan(&d.ID, &d.CollegeCode, &d.Name, &d.ShortName,
+		WHERE deleted_at IS NULL AND partner_status='verified' AND (id::text=$1 OR seo_slug=$1)`, id).
+		Scan(&d.ID, &d.SEOSlug, &d.CollegeCode, &d.Name, &d.ShortName,
 			&d.InstitutionType, &d.Ownership, &d.State, &d.City, &d.District, &d.Locality,
 			&d.Pin, &d.Address, &d.Website, &d.OfficialEmail,
 			&d.OfficialPhone, &d.AltPhone, &est, &d.PartnerStatus,
 			&d.Rating, &d.ReviewsCount, &d.Score, &d.Sponsored, &minTuition, &d.StartupFlags,
 			&d.CareerFlags, &d.IndustryFlags, &d.PanoramaScenes, &d.Scholarships, &d.CorrectionNote,
 			&d.Description, &students, &d.ImageURL,
-			&d.LinkedInURL, &d.TwitterURL, &d.InstagramURL, &d.YouTubeURL, &d.FacebookURL)
+			&d.LinkedInURL, &d.TwitterURL, &d.InstagramURL, &d.YouTubeURL, &d.FacebookURL, &d.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
@@ -401,7 +439,7 @@ func (r *Repository) ListSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFac
 	d.MinTuition = minTuition
 	d.StudentsCount = students
 
-	if err := r.loadCollegeExtensions(ctx, tx, id, &d); err != nil {
+	if err := r.loadCollegeExtensions(ctx, tx, d.ID, &d, false); err != nil {
 		return nil, err
 	}
 	if err := r.hydrateDetailMetrics(ctx, tx, &d); err != nil {
@@ -437,17 +475,17 @@ func (r *Repository) hydrateDetailMetrics(ctx context.Context, tx pgx.Tx, d *Col
 }
 
 // GetCollegeByIDAnyStatus returns the full profile of a single college without
- // the partner_status='verified' filter. Used ONLY by the college's own portal
- // (college-role, RLS-scoped to app.current_college_id), so a draft/under-review
- // college can render its own portal while still being hidden from public search.
- // Mirrors GetCollegeByID but drops the verified WHERE clause (db-schema.md §11.2:
- // colleges_own scopes reads to the caller's own college).
- func (r *Repository) GetCollegeByIDAnyStatus(ctx context.Context, tx pgx.Tx, id string) (*CollegeDetail, error) {
+// the partner_status='verified' filter. Used ONLY by the college's own portal
+// (college-role, RLS-scoped to app.current_college_id), so a draft/under-review
+// college can render its own portal while still being hidden from public search.
+// Mirrors GetCollegeByID but drops the verified WHERE clause (db-schema.md §11.2:
+// colleges_own scopes reads to the caller's own college).
+func (r *Repository) GetCollegeByIDAnyStatus(ctx context.Context, tx pgx.Tx, id string) (*CollegeDetail, error) {
 	var d CollegeDetail
 	var est *int
 	var minTuition *float64
 	var students *int
-	err := tx.QueryRow(ctx, `SELECT id::text, college_code, name, coalesce(short_name,''),
+	err := tx.QueryRow(ctx, `SELECT id::text, coalesce(seo_slug,''), college_code, name, coalesce(short_name,''),
 		institution_type, ownership::text, state, city, coalesce(district,''), coalesce(locality,''),
 		coalesce(pin,''), coalesce(address,''), coalesce(website,''), coalesce(official_email,''),
 		coalesce(official_phone,''), coalesce(alt_phone,''), established_year, partner_status::text,
@@ -456,17 +494,17 @@ func (r *Repository) hydrateDetailMetrics(ctx context.Context, tx pgx.Tx, d *Col
 		coalesce(correction_note,''),
 		coalesce(description,''), students_count, coalesce(image_url,''),
 		coalesce(linkedin_url,''), coalesce(twitter_url,''), coalesce(instagram_url,''),
-		coalesce(youtube_url,''), coalesce(facebook_url,'')
+		coalesce(youtube_url,''), coalesce(facebook_url,''), updated_at
 		FROM catalog.colleges
 		WHERE deleted_at IS NULL AND id=$1`, id).
-		Scan(&d.ID, &d.CollegeCode, &d.Name, &d.ShortName,
+		Scan(&d.ID, &d.SEOSlug, &d.CollegeCode, &d.Name, &d.ShortName,
 			&d.InstitutionType, &d.Ownership, &d.State, &d.City, &d.District, &d.Locality,
 			&d.Pin, &d.Address, &d.Website, &d.OfficialEmail,
 			&d.OfficialPhone, &d.AltPhone, &est, &d.PartnerStatus,
 			&d.Rating, &d.ReviewsCount, &d.Score, &d.Sponsored, &minTuition, &d.StartupFlags,
 			&d.CareerFlags, &d.IndustryFlags, &d.PanoramaScenes, &d.Scholarships, &d.CorrectionNote,
 			&d.Description, &students, &d.ImageURL,
-			&d.LinkedInURL, &d.TwitterURL, &d.InstagramURL, &d.YouTubeURL, &d.FacebookURL)
+			&d.LinkedInURL, &d.TwitterURL, &d.InstagramURL, &d.YouTubeURL, &d.FacebookURL, &d.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
@@ -476,259 +514,261 @@ func (r *Repository) hydrateDetailMetrics(ctx context.Context, tx pgx.Tx, d *Col
 	d.EstablishedYear = est
 	d.MinTuition = minTuition
 	d.StudentsCount = students
- 
- 	if err := r.loadCollegeExtensions(ctx, tx, id, &d); err != nil {
- 		return nil, err
- 	}
- 	if err := r.hydrateDetailMetrics(ctx, tx, &d); err != nil {
+
+	if err := r.loadCollegeExtensions(ctx, tx, d.ID, &d, true); err != nil {
+		return nil, err
+	}
+	if err := r.hydrateDetailMetrics(ctx, tx, &d); err != nil {
 		return nil, err
 	}
 
- 	return &d, nil
- }
- 
- // loadCollegeExtensions populates the optional 1:1 extension tables, courses,
- // and reviews for a college detail. Shared by GetCollegeByID (public, verified)
- // and GetCollegeByIDAnyStatus (college portal, own college).
- func (r *Repository) loadCollegeExtensions(ctx context.Context, tx pgx.Tx, id string, d *CollegeDetail) error {
- 	var err error
- 	d.Legal, err = r.queryLegal(ctx, tx, id)
- 	if err != nil {
- 		return err
- 	}
- 	d.Representative, err = r.queryRepresentative(ctx, tx, id)
- 	if err != nil {
- 		return err
- 	}
- 	d.BankDetails, err = r.queryBankDetails(ctx, tx, id)
- 	if err != nil {
- 		return err
- 	}
- 	d.Infra, err = r.queryInfra(ctx, tx, id)
- 	if err != nil {
- 		return err
- 	}
- 	d.Admission, err = r.queryAdmission(ctx, tx, id)
- 	if err != nil {
- 		return err
- 	}
- 	d.Placement, err = r.queryPlacement(ctx, tx, id)
- 	if err != nil {
- 		return err
- 	}
- 	d.Hostel, err = r.queryHostel(ctx, tx, id)
- 	if err != nil {
- 		return err
- 	}
- 	d.Food, err = r.queryFood(ctx, tx, id)
- 	if err != nil {
- 		return err
- 	}
- 	d.Courses, err = r.queryCourses(ctx, tx, id)
- 	if err != nil {
- 		return err
- 	}
- 	d.Reviews, err = r.queryReviews(ctx, tx, id)
- 	if err != nil {
- 		return err
- 	}
- 
- 	return nil
- }
- 
- // queryLegal loads catalog.college_legal for a college, or nil when absent.
- func (r *Repository) queryLegal(ctx context.Context, tx pgx.Tx, id string) (*CollegeLegal, error) {
- 	var l CollegeLegal
- 	err := tx.QueryRow(ctx, `SELECT coalesce(aishe,''), coalesce(ugc,''), coalesce(aicte,''),
+	return &d, nil
+}
+
+// loadCollegeExtensions populates the optional 1:1 extension tables, courses,
+// and reviews for a college detail. Shared by GetCollegeByID (public, verified)
+// and GetCollegeByIDAnyStatus (college portal, own college).
+func (r *Repository) loadCollegeExtensions(ctx context.Context, tx pgx.Tx, id string, d *CollegeDetail, includePrivate bool) error {
+	var err error
+	d.Legal, err = r.queryLegal(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if includePrivate {
+		d.Representative, err = r.queryRepresentative(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		d.BankDetails, err = r.queryBankDetails(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+	}
+	d.Infra, err = r.queryInfra(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	d.Admission, err = r.queryAdmission(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	d.Placement, err = r.queryPlacement(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	d.Hostel, err = r.queryHostel(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	d.Food, err = r.queryFood(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	d.Courses, err = r.queryCourses(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	d.Reviews, err = r.queryReviews(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// queryLegal loads catalog.college_legal for a college, or nil when absent.
+func (r *Repository) queryLegal(ctx context.Context, tx pgx.Tx, id string) (*CollegeLegal, error) {
+	var l CollegeLegal
+	err := tx.QueryRow(ctx, `SELECT coalesce(aishe,''), coalesce(ugc,''), coalesce(aicte,''),
  		coalesce(naac,''), coalesce(nba,''), coalesce(nirf,''), coalesce(affiliation_number,''),
  		coalesce(validity,'') FROM catalog.college_legal WHERE college_id=$1`, id).
- 		Scan(&l.Aishe, &l.UGC, &l.AICTE, &l.NAAC, &l.NBA, &l.NIRF, &l.AffiliationNumber, &l.Validity)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return nil, nil
- 	}
- 	if err != nil {
- 		return nil, err
- 	}
- 	return &l, nil
- }
- 
- // queryRepresentative loads catalog.college_representative, or nil when absent.
- func (r *Repository) queryRepresentative(ctx context.Context, tx pgx.Tx, id string) (*CollegeRepresentative, error) {
- 	var v CollegeRepresentative
- 	err := tx.QueryRow(ctx, `SELECT coalesce(name,''), coalesce(designation,''), coalesce(email,''),
+		Scan(&l.Aishe, &l.UGC, &l.AICTE, &l.NAAC, &l.NBA, &l.NIRF, &l.AffiliationNumber, &l.Validity)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &l, nil
+}
+
+// queryRepresentative loads catalog.college_representative, or nil when absent.
+func (r *Repository) queryRepresentative(ctx context.Context, tx pgx.Tx, id string) (*CollegeRepresentative, error) {
+	var v CollegeRepresentative
+	err := tx.QueryRow(ctx, `SELECT coalesce(name,''), coalesce(designation,''), coalesce(email,''),
  		coalesce(mobile,''), coalesce(department,'') FROM catalog.college_representative WHERE college_id=$1`, id).
- 		Scan(&v.Name, &v.Designation, &v.Email, &v.Mobile, &v.Department)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return nil, nil
- 	}
- 	if err != nil {
- 		return nil, err
- 	}
- 	return &v, nil
- }
- 
- // queryBankDetails loads catalog.college_bank_details, or nil when absent.
- func (r *Repository) queryBankDetails(ctx context.Context, tx pgx.Tx, id string) (*CollegeBankDetails, error) {
- 	var v CollegeBankDetails
- 	err := tx.QueryRow(ctx, `SELECT coalesce(account_name,''), coalesce(account_number,''),
+		Scan(&v.Name, &v.Designation, &v.Email, &v.Mobile, &v.Department)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &v, nil
+}
+
+// queryBankDetails loads catalog.college_bank_details, or nil when absent.
+func (r *Repository) queryBankDetails(ctx context.Context, tx pgx.Tx, id string) (*CollegeBankDetails, error) {
+	var v CollegeBankDetails
+	err := tx.QueryRow(ctx, `SELECT coalesce(account_name,''), coalesce(account_number,''),
  		coalesce(ifsc,'') FROM catalog.college_bank_details WHERE college_id=$1`, id).
- 		Scan(&v.AccountName, &v.AccountNumber, &v.IFSC)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return nil, nil
- 	}
- 	if err != nil {
- 		return nil, err
- 	}
- 	return &v, nil
- }
- 
- // queryInfra loads catalog.college_infra, or nil when absent.
- func (r *Repository) queryInfra(ctx context.Context, tx pgx.Tx, id string) (*CollegeInfra, error) {
- 	var v CollegeInfra
- 	var buildings, classrooms, labs *int
- 	err := tx.QueryRow(ctx, `SELECT coalesce(campus_area,''), buildings, classrooms, labs,
+		Scan(&v.AccountName, &v.AccountNumber, &v.IFSC)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &v, nil
+}
+
+// queryInfra loads catalog.college_infra, or nil when absent.
+func (r *Repository) queryInfra(ctx context.Context, tx pgx.Tx, id string) (*CollegeInfra, error) {
+	var v CollegeInfra
+	var buildings, classrooms, labs *int
+	err := tx.QueryRow(ctx, `SELECT coalesce(campus_area,''), buildings, classrooms, labs,
  		library, hostel_boys, hostel_girls, cafeteria, sports, gym, auditorium, medical,
  		transport, wifi, accessibility, parking
  		FROM catalog.college_infra WHERE college_id=$1`, id).
- 		Scan(&v.CampusArea, &buildings, &classrooms, &labs,
- 			&v.Library, &v.HostelBoys, &v.HostelGirls, &v.Cafeteria, &v.Sports, &v.Gym,
- 			&v.Auditorium, &v.Medical, &v.Transport, &v.Wifi, &v.Accessibility, &v.Parking)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return nil, nil
- 	}
- 	if err != nil {
- 		return nil, err
- 	}
- 	v.Buildings = buildings
- 	v.Classrooms = classrooms
- 	v.Labs = labs
- 	return &v, nil
- }
- 
- // queryAdmission loads catalog.college_admission, or nil when absent.
- func (r *Repository) queryAdmission(ctx context.Context, tx pgx.Tx, id string) (*CollegeAdmission, error) {
- 	var v CollegeAdmission
- 	var fee *float64
- 	var cancellationDays *int
- 	err := tx.QueryRow(ctx, `SELECT coalesce(eligibility,''), coalesce(entrance_exam,''),
+		Scan(&v.CampusArea, &buildings, &classrooms, &labs,
+			&v.Library, &v.HostelBoys, &v.HostelGirls, &v.Cafeteria, &v.Sports, &v.Gym,
+			&v.Auditorium, &v.Medical, &v.Transport, &v.Wifi, &v.Accessibility, &v.Parking)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	v.Buildings = buildings
+	v.Classrooms = classrooms
+	v.Labs = labs
+	return &v, nil
+}
+
+// queryAdmission loads catalog.college_admission, or nil when absent.
+func (r *Repository) queryAdmission(ctx context.Context, tx pgx.Tx, id string) (*CollegeAdmission, error) {
+	var v CollegeAdmission
+	var fee *float64
+	var cancellationDays *int
+	err := tx.QueryRow(ctx, `SELECT coalesce(eligibility,''), coalesce(entrance_exam,''),
  		coalesce(merit_criteria,''), coalesce(cutoff,''), coalesce(counselling,''),
  		coalesce(required_documents,''), application_fee, coalesce(selection_process,''),
  		coalesce(interview,''), coalesce(deadline::text,''), coalesce(refund_cancellation,''),
  		admission_cancellation_days
  		FROM catalog.college_admission WHERE college_id=$1`, id).
- 		Scan(&v.Eligibility, &v.EntranceExam, &v.MeritCriteria, &v.Cutoff, &v.Counselling,
- 			&v.RequiredDocuments, &fee, &v.SelectionProcess, &v.Interview, &v.Deadline,
- 			&v.RefundCancellation, &cancellationDays)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return nil, nil
- 	}
- 	if err != nil {
- 		return nil, err
- 	}
- 	v.ApplicationFee = fee
- 	v.AdmissionCancellationDays = cancellationDays
- 	return &v, nil
- }
- 
- // queryPlacement loads catalog.college_placement, or nil when absent.
- func (r *Repository) queryPlacement(ctx context.Context, tx pgx.Tx, id string) (*CollegePlacement, error) {
- 	var v CollegePlacement
- 	var avg, median, highest, lowest *float64
- 	var studentsPlaced *int
- 	err := tx.QueryRow(ctx, `SELECT coalesce(percentage,0), avg_package, median_package,
+		Scan(&v.Eligibility, &v.EntranceExam, &v.MeritCriteria, &v.Cutoff, &v.Counselling,
+			&v.RequiredDocuments, &fee, &v.SelectionProcess, &v.Interview, &v.Deadline,
+			&v.RefundCancellation, &cancellationDays)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	v.ApplicationFee = fee
+	v.AdmissionCancellationDays = cancellationDays
+	return &v, nil
+}
+
+// queryPlacement loads catalog.college_placement, or nil when absent.
+func (r *Repository) queryPlacement(ctx context.Context, tx pgx.Tx, id string) (*CollegePlacement, error) {
+	var v CollegePlacement
+	var avg, median, highest, lowest *float64
+	var studentsPlaced *int
+	err := tx.QueryRow(ctx, `SELECT coalesce(percentage,0), avg_package, median_package,
  		highest_package, lowest_package, students_placed,
  		coalesce(recruiters, ARRAY[]::text[]), coalesce(year,''),
  		training_mock_interviews, training_resume_support, training_aptitude,
  		training_soft_skills, training_industry_interaction
  		FROM catalog.college_placement WHERE college_id=$1`, id).
- 		Scan(&v.Percentage, &avg, &median, &highest, &lowest, &studentsPlaced,
- 			&v.Recruiters, &v.Year,
- 			&v.TrainingMockInterviews, &v.TrainingResumeSupport, &v.TrainingAptitude,
- 			&v.TrainingSoftSkills, &v.TrainingIndustryInteraction)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return nil, nil
- 	}
- 	if err != nil {
- 		return nil, err
- 	}
- 	v.AvgPackage = avg
- 	v.MedianPackage = median
- 	v.HighestPackage = highest
- 	v.LowestPackage = lowest
- 	v.StudentsPlaced = studentsPlaced
- 	return &v, nil
- }
- 
- // queryHostel loads catalog.college_hostel, or nil when absent.
- func (r *Repository) queryHostel(ctx context.Context, tx pgx.Tx, id string) (*CollegeHostel, error) {
- 	var v CollegeHostel
- 	var boysCap, girlsCap *int
- 	var fee, deposit, messFee *float64
- 	err := tx.QueryRow(ctx, `SELECT boys_available, boys_capacity, coalesce(boys_room_types, ARRAY[]::text[]),
+		Scan(&v.Percentage, &avg, &median, &highest, &lowest, &studentsPlaced,
+			&v.Recruiters, &v.Year,
+			&v.TrainingMockInterviews, &v.TrainingResumeSupport, &v.TrainingAptitude,
+			&v.TrainingSoftSkills, &v.TrainingIndustryInteraction)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	v.AvgPackage = avg
+	v.MedianPackage = median
+	v.HighestPackage = highest
+	v.LowestPackage = lowest
+	v.StudentsPlaced = studentsPlaced
+	return &v, nil
+}
+
+// queryHostel loads catalog.college_hostel, or nil when absent.
+func (r *Repository) queryHostel(ctx context.Context, tx pgx.Tx, id string) (*CollegeHostel, error) {
+	var v CollegeHostel
+	var boysCap, girlsCap *int
+	var fee, deposit, messFee *float64
+	err := tx.QueryRow(ctx, `SELECT boys_available, boys_capacity, coalesce(boys_room_types, ARRAY[]::text[]),
  		girls_available, girls_capacity, coalesce(girls_room_types, ARRAY[]::text[]),
  		fee, deposit, mess_fee, coalesce(electricity,''), laundry,
  		coalesce(amenities, ARRAY[]::text[]), coalesce(visitor_rules,''), coalesce(curfew,''),
  		coalesce(distance_from_academic,''), coalesce(last_updated::text,''), coalesce(verification_status,'')
  		FROM catalog.college_hostel WHERE college_id=$1`, id).
- 		Scan(&v.BoysAvailable, &boysCap, &v.BoysRoomTypes,
- 			&v.GirlsAvailable, &girlsCap, &v.GirlsRoomTypes,
- 			&fee, &deposit, &messFee, &v.Electricity, &v.Laundry,
- 			&v.Amenities, &v.VisitorRules, &v.Curfew, &v.DistanceFromAcademic,
- 			&v.LastUpdated, &v.VerificationStatus)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return nil, nil
- 	}
- 	if err != nil {
- 		return nil, err
- 	}
- 	v.BoysCapacity = boysCap
- 	v.GirlsCapacity = girlsCap
- 	v.Fee = fee
- 	v.Deposit = deposit
- 	v.MessFee = messFee
- 	return &v, nil
- }
- 
- // queryFood loads catalog.college_food plus its weekly menu rows, or nil when absent.
- func (r *Repository) queryFood(ctx context.Context, tx pgx.Tx, id string) (*CollegeFood, error) {
- 	var f CollegeFood
- 	var lastUpdated string
- 	err := tx.QueryRow(ctx, `SELECT coalesce(options, ARRAY[]::text[]), coalesce(last_updated::text,'')
+		Scan(&v.BoysAvailable, &boysCap, &v.BoysRoomTypes,
+			&v.GirlsAvailable, &girlsCap, &v.GirlsRoomTypes,
+			&fee, &deposit, &messFee, &v.Electricity, &v.Laundry,
+			&v.Amenities, &v.VisitorRules, &v.Curfew, &v.DistanceFromAcademic,
+			&v.LastUpdated, &v.VerificationStatus)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	v.BoysCapacity = boysCap
+	v.GirlsCapacity = girlsCap
+	v.Fee = fee
+	v.Deposit = deposit
+	v.MessFee = messFee
+	return &v, nil
+}
+
+// queryFood loads catalog.college_food plus its weekly menu rows, or nil when absent.
+func (r *Repository) queryFood(ctx context.Context, tx pgx.Tx, id string) (*CollegeFood, error) {
+	var f CollegeFood
+	var lastUpdated string
+	err := tx.QueryRow(ctx, `SELECT coalesce(options, ARRAY[]::text[]), coalesce(last_updated::text,'')
  		FROM catalog.college_food WHERE college_id=$1`, id).
- 		Scan(&f.Options, &lastUpdated)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return nil, nil
- 	}
- 	if err != nil {
- 		return nil, err
- 	}
- 	f.LastUpdated = lastUpdated
- 	f.Menu = make([]CollegeFoodMenu, 0)
- 
- 	rows, err := tx.Query(ctx, `SELECT day, coalesce(breakfast,''), coalesce(lunch,''),
+		Scan(&f.Options, &lastUpdated)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	f.LastUpdated = lastUpdated
+	f.Menu = make([]CollegeFoodMenu, 0)
+
+	rows, err := tx.Query(ctx, `SELECT day, coalesce(breakfast,''), coalesce(lunch,''),
  		coalesce(snacks,''), coalesce(dinner,'') FROM catalog.college_food_menu
  		WHERE college_id=$1 ORDER BY day`, id)
- 	if err != nil {
- 		return nil, err
- 	}
- 	defer rows.Close()
- 	for rows.Next() {
- 		var m CollegeFoodMenu
- 		if err := rows.Scan(&m.Day, &m.Breakfast, &m.Lunch, &m.Snacks, &m.Dinner); err != nil {
- 			return nil, err
- 		}
- 		f.Menu = append(f.Menu, m)
- 	}
- 	if err := rows.Err(); err != nil {
- 		return nil, err
- 	}
- 	return &f, nil
- }
- 
- // queryCourses loads all non-archived courses for a college, each joined with
- // its catalog.course_fees row (LEFT JOIN — fees may be the zero value).
- func (r *Repository) queryCourses(ctx context.Context, tx pgx.Tx, id string) ([]CourseDetail, error) {
- 	rows, err := tx.Query(ctx, `SELECT c.id::text, c.college_id::text, c.course_code, c.name,
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var m CollegeFoodMenu
+		if err := rows.Scan(&m.Day, &m.Breakfast, &m.Lunch, &m.Snacks, &m.Dinner); err != nil {
+			return nil, err
+		}
+		f.Menu = append(f.Menu, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return &f, nil
+}
+
+// queryCourses loads all non-archived courses for a college, each joined with
+// its catalog.course_fees row (LEFT JOIN — fees may be the zero value).
+func (r *Repository) queryCourses(ctx context.Context, tx pgx.Tx, id string) ([]CourseDetail, error) {
+	rows, err := tx.Query(ctx, `SELECT c.id::text, c.college_id::text, c.course_code, c.name,
  		c.degree, coalesce(c.department,''), coalesce(c.specialization,''), c.duration,
  		c.study_mode, coalesce(c.eligibility,''), coalesce(c.exam,''), coalesce(c.admission_route,''),
  		c.seats_total, c.seats_remaining, c.seat_status::text, c.admission_open,
@@ -740,80 +780,80 @@ func (r *Repository) hydrateDetailMetrics(ctx context.Context, tx pgx.Tx, d *Col
  		LEFT JOIN catalog.course_fees f ON f.course_id = c.id
  		WHERE c.college_id=$1 AND c.archived=false
  		ORDER BY c.name`, id)
- 	if err != nil {
- 		return nil, err
- 	}
- 	defer rows.Close()
- 
- 	courses := make([]CourseDetail, 0)
- 	for rows.Next() {
- 		var co CourseDetail
- 		if err := rows.Scan(&co.ID, &co.CollegeID, &co.CourseCode, &co.Name, &co.Degree,
- 			&co.Department, &co.Specialization, &co.Duration, &co.StudyMode, &co.Eligibility,
- 			&co.Exam, &co.AdmissionRoute, &co.SeatsTotal, &co.SeatsRemaining, &co.SeatStatus,
- 			&co.AdmissionOpen, &co.AppStart, &co.AppDeadline, &co.CourseStart, &co.Archived,
- 			&co.Fees.Tuition, &co.Fees.Admission, &co.Fees.Exam, &co.Fees.Hostel, &co.Fees.Mess,
- 			&co.Fees.Other, &co.Fees.Total, &co.Fees.Installments, &co.Fees.RefundPolicy,
- 			&co.Fees.Scholarship); err != nil {
- 			return nil, err
- 		}
- 		courses = append(courses, co)
- 	}
- 	return courses, rows.Err()
- }
- 
- // queryReviews loads approved reviews for a college (mirrors the reference,
- // which only shows reviews with status === "approved").
- func (r *Repository) queryReviews(ctx context.Context, tx pgx.Tx, id string) ([]ReviewDetail, error) {
- 	rows, err := tx.Query(ctx, `SELECT id::text, college_id::text, student_email::text, status::text,
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	courses := make([]CourseDetail, 0)
+	for rows.Next() {
+		var co CourseDetail
+		if err := rows.Scan(&co.ID, &co.CollegeID, &co.CourseCode, &co.Name, &co.Degree,
+			&co.Department, &co.Specialization, &co.Duration, &co.StudyMode, &co.Eligibility,
+			&co.Exam, &co.AdmissionRoute, &co.SeatsTotal, &co.SeatsRemaining, &co.SeatStatus,
+			&co.AdmissionOpen, &co.AppStart, &co.AppDeadline, &co.CourseStart, &co.Archived,
+			&co.Fees.Tuition, &co.Fees.Admission, &co.Fees.Exam, &co.Fees.Hostel, &co.Fees.Mess,
+			&co.Fees.Other, &co.Fees.Total, &co.Fees.Installments, &co.Fees.RefundPolicy,
+			&co.Fees.Scholarship); err != nil {
+			return nil, err
+		}
+		courses = append(courses, co)
+	}
+	return courses, rows.Err()
+}
+
+// queryReviews loads approved reviews for a college (mirrors the reference,
+// which only shows reviews with status === "approved").
+func (r *Repository) queryReviews(ctx context.Context, tx pgx.Tx, id string) ([]ReviewDetail, error) {
+	rows, err := tx.Query(ctx, `SELECT id::text, college_id::text, student_email::text, status::text,
  		rating_academics, rating_faculty, rating_infrastructure, rating_hostel, rating_food,
  		rating_placement, rating_campus_life, rating_value,
  		coalesce(text,''), coalesce(college_response,''), date::text
  		FROM catalog.reviews
  		WHERE college_id=$1 AND status='approved'
  		ORDER BY date DESC`, id)
- 	if err != nil {
- 		return nil, err
- 	}
- 	defer rows.Close()
- 
- 	reviews := make([]ReviewDetail, 0)
- 	for rows.Next() {
- 		var rv ReviewDetail
- 		if err := rows.Scan(&rv.ID, &rv.CollegeID, &rv.StudentEmail, &rv.Status,
- 			&rv.RatingAcademics, &rv.RatingFaculty, &rv.RatingInfrastructure, &rv.RatingHostel,
- 			&rv.RatingFood, &rv.RatingPlacement, &rv.RatingCampusLife, &rv.RatingValue,
- 			&rv.Text, &rv.CollegeResponse, &rv.Date); err != nil {
- 			return nil, err
- 		}
- 		reviews = append(reviews, rv)
- 	}
- 	return reviews, rows.Err()
- }
- 
- // StudentHasApplication reports whether the student holds any application at
- // the college (reference ReviewForm eligibility, L1076). RLS apps_student
- // scopes the rows to the caller.
- func (r *Repository) StudentHasApplication(ctx context.Context, tx pgx.Tx, studentEmail, collegeID string) (bool, error) {
- 	var one int
- 	err := tx.QueryRow(ctx, `
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	reviews := make([]ReviewDetail, 0)
+	for rows.Next() {
+		var rv ReviewDetail
+		if err := rows.Scan(&rv.ID, &rv.CollegeID, &rv.StudentEmail, &rv.Status,
+			&rv.RatingAcademics, &rv.RatingFaculty, &rv.RatingInfrastructure, &rv.RatingHostel,
+			&rv.RatingFood, &rv.RatingPlacement, &rv.RatingCampusLife, &rv.RatingValue,
+			&rv.Text, &rv.CollegeResponse, &rv.Date); err != nil {
+			return nil, err
+		}
+		reviews = append(reviews, rv)
+	}
+	return reviews, rows.Err()
+}
+
+// StudentHasApplication reports whether the student holds any application at
+// the college (reference ReviewForm eligibility, L1076). RLS apps_student
+// scopes the rows to the caller.
+func (r *Repository) StudentHasApplication(ctx context.Context, tx pgx.Tx, studentEmail, collegeID string) (bool, error) {
+	var one int
+	err := tx.QueryRow(ctx, `
  		SELECT 1 FROM admissions.applications
  		WHERE student_email = $1 AND college_id = $2::uuid
  		LIMIT 1`, studentEmail, collegeID).Scan(&one)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return false, nil
- 	}
- 	if err != nil {
- 		return false, err
- 	}
- 	return true, nil
- }
- 
- // InsertReview creates a student review (reference ReviewForm submit, L1077).
- // Sandbox parity: status='approved' (auto-approved, matches the reference).
- func (r *Repository) InsertReview(ctx context.Context, tx pgx.Tx, studentEmail, collegeID string, ratings map[string]int, text string) (*ReviewDetail, error) {
- 	var rv ReviewDetail
- 	err := tx.QueryRow(ctx, `
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// InsertReview creates a student review (reference ReviewForm submit, L1077).
+// Sandbox parity: status='approved' (auto-approved, matches the reference).
+func (r *Repository) InsertReview(ctx context.Context, tx pgx.Tx, studentEmail, collegeID string, ratings map[string]int, text string) (*ReviewDetail, error) {
+	var rv ReviewDetail
+	err := tx.QueryRow(ctx, `
  		INSERT INTO catalog.reviews (college_id, student_email,
  			rating_academics, rating_faculty, rating_infrastructure, rating_hostel,
  			rating_food, rating_placement, rating_campus_life, rating_value,
@@ -823,16 +863,16 @@ func (r *Repository) hydrateDetailMetrics(ctx context.Context, tx pgx.Tx, d *Col
  			rating_academics, rating_faculty, rating_infrastructure, rating_hostel,
  			rating_food, rating_placement, rating_campus_life, rating_value,
  			COALESCE(text,''), COALESCE(college_response,''), date::text`,
- 		collegeID, studentEmail,
- 		ratings["academics"], ratings["faculty"], ratings["infrastructure"], ratings["hostel"],
- 		ratings["food"], ratings["placement"], ratings["campusLife"], ratings["value"],
- 		text,
- 	).Scan(&rv.ID, &rv.CollegeID, &rv.StudentEmail, &rv.Status,
- 		&rv.RatingAcademics, &rv.RatingFaculty, &rv.RatingInfrastructure, &rv.RatingHostel,
- 		&rv.RatingFood, &rv.RatingPlacement, &rv.RatingCampusLife, &rv.RatingValue,
- 		&rv.Text, &rv.CollegeResponse, &rv.Date)
- 	if err != nil {
- 		return nil, err
- 	}
- 	return &rv, nil
- }
+		collegeID, studentEmail,
+		ratings["academics"], ratings["faculty"], ratings["infrastructure"], ratings["hostel"],
+		ratings["food"], ratings["placement"], ratings["campusLife"], ratings["value"],
+		text,
+	).Scan(&rv.ID, &rv.CollegeID, &rv.StudentEmail, &rv.Status,
+		&rv.RatingAcademics, &rv.RatingFaculty, &rv.RatingInfrastructure, &rv.RatingHostel,
+		&rv.RatingFood, &rv.RatingPlacement, &rv.RatingCampusLife, &rv.RatingValue,
+		&rv.Text, &rv.CollegeResponse, &rv.Date)
+	if err != nil {
+		return nil, err
+	}
+	return &rv, nil
+}

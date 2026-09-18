@@ -5,14 +5,19 @@
  // This replaces the reference's plaintext session (aarvethu_session_v2) with
  // real cookie-auth. Session shape mirrors server identity.User.
  'use client';
- import React, {
+import React, {
    createContext,
    useCallback,
    useContext,
    useEffect,
    useState,
- } from 'react';
- import { api } from '@/lib/api-client';
+} from 'react';
+import { api } from '@/lib/api-client';
+import {
+  apiConnectivity,
+  type ApiConnectivity,
+  subscribeApiConnectivity,
+} from '@/lib/api-connectivity';
  
  // Server identity.User (filtered — no password_hash ever).
  export interface AuthUser {
@@ -68,9 +73,10 @@
    repMobile?: string;
  }
  
-  interface AuthContextValue {
+ interface AuthContextValue {
     user: AuthUser | null;
     loading: boolean; // true while initial /me resolves
+    connection: ApiConnectivity;
     login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthUser>;
     loginWithOtp: (mobile: string, otp: string, rememberMe?: boolean) => Promise<AuthUser>;
     register: (input: RegisterInput) => Promise<AuthUser>;
@@ -81,9 +87,12 @@
  
  const AuthContext = createContext<AuthContextValue | null>(null);
  
- export function AuthProvider({ children }: { children: React.ReactNode }) {
-   const [user, setUser] = useState<AuthUser | null>(null);
-   const [loading, setLoading] = useState(true);
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [connection, setConnection] = useState<ApiConnectivity>(apiConnectivity);
+
+  useEffect(() => subscribeApiConnectivity(setConnection), []);
  
    // On mount, attempt to restore an existing session via GET /auth/me.
    useEffect(() => {
@@ -175,7 +184,7 @@
    }, []);
  
    return (
-      <AuthContext.Provider value={{ user, loading, login, loginWithOtp, register, checkEmailRegistered, logout, refresh }}>
+      <AuthContext.Provider value={{ user, loading, connection, login, loginWithOtp, register, checkEmailRegistered, logout, refresh }}>
        {children}
      </AuthContext.Provider>
    );

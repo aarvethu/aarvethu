@@ -33,9 +33,14 @@ and `docs/server-architecture.md`. If your change touches a documented behavior,
    - `server/.env` — `DB_DSN`, `DB_MAINT_DSN`, `JWT_*`, Valkey, R2, `OTP_DEV_CODE`, `OTP_MOCK_ENABLED`
    - `client/web/.env` — `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WS_URL`, `APP_NAME`, `APP_ENV`
 2. Start the stack: `./start-dev.sh` (brings up Docker Postgres/Valkey/MinIO,
-   the Go API, and the Next.js client)
+   then waits for the Go API health check before starting the Next.js client).
+   It writes host-process logs to `/tmp/aarvethu-api.log` and
+   `/tmp/aarvethu-web.log`. The launcher supplies the documented local Docker
+   endpoints even if your ignored `.env` files contain cloud deployment values.
 3. Run migrations + seed: `cd server && go run ./cmd/migrate`
-4. Run the client: `cd client/web && npm install && npm run dev`
+4. For client-only UI work, run `cd client/web && npm install && npm run dev`.
+   Do not use this as a full-stack launcher: `/api/*` requires the Go API on
+   `:8080`.
 
 > **Dev-mock note (AGENTS.md §3.2):** student identity is mobile + OTP
 > (`OTP_DEV_CODE`, default `123456`) in all environments. DigiLocker is

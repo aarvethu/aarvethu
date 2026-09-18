@@ -9,34 +9,29 @@
 // topics (notif:<email>, chats:student:<email> / chats:college:<collegeID>).
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
-import { realtime } from '@/lib/realtime';
+import { realtime, realtimeHealthy, subscribeHealthy } from '@/lib/realtime';
+import { subscribeApiSuccess } from '@/lib/api-connectivity';
 
 export function RealtimeBridge() {
   const { user } = useAuth();
   const pathname = usePathname();
   const qc = useQueryClient();
-  const subscribed = useRef(false);
 
   useEffect(() => {
     // No authenticated user → tear the socket down (logout / anonymous).
     if (!user) {
       realtime.disconnect();
-      subscribed.current = false;
       return;
     }
     // On the login page there is no console to push to; leave it disconnected.
     if (pathname === '/login') {
+      realtime.disconnect();
       return;
     }
-
-    realtime.connect();
-
-    if (subscribed.current) return;
-    subscribed.current = true;
 
     const email = user.email;
     const collegeId = user.college_id;
@@ -62,9 +57,27 @@ export function RealtimeBridge() {
       }),
     );
 
+    // A successful HTTP response proves the API is reachable. If the WS
+    // transport was degraded, retry it immediately instead of waiting for the
+    // next exponential-backoff interval. Auth and mutations remain HTTP-only.
+    const stopApiRecovery = subscribeApiSuccess(() => realtime.connect());
+
+    // Events can be missed while polling is active. When the socket returns,
+    // revalidate the read-side caches once before polling is disabled again.
+    const stopRealtimeRecovery = subscribeHealthy(() => {
+      if (!realtimeHealthy()) return;
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+      qc.invalidateQueries({ queryKey: ['notifications-unread'] });
+      qc.invalidateQueries({ queryKey: ['chats'] });
+      qc.invalidateQueries({ queryKey: ['chat-messages'] });
+    });
+
+    realtime.connect();
+
     return () => {
       unsubs.forEach((u) => u());
-      subscribed.current = false;
+      stopApiRecovery();
+      stopRealtimeRecovery();
     };
   }, [user, pathname, qc]);
 

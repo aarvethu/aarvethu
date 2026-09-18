@@ -45,7 +45,7 @@ export const CollegePhotoCard: React.FC<{
   const saved = (profileData?.saved_colleges || []).includes(college.id);
   const inCompare = (profileData?.compare_list || []).includes(college.id);
   const badge = cardBadge(college);
-  const goView = onView ?? (() => router.push(`/colleges/${college.id}`));
+  const goView = onView ?? (() => router.push(`/colleges/${college.seo_slug || college.id}`));
 
   const onSave = (e: React.MouseEvent) => {
     e.stopPropagation();
