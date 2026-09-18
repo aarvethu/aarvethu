@@ -96,7 +96,9 @@ route/role dispatch work (§6.1a), and the trust/fidelity rules that govern it
 > `features/engagement/hooks.ts` subscribes to the open `chat:<id>` topic and appends
 > incoming `Message` payloads via `setQueryData`. The polled hooks use function-form
 > `refetchInterval` — `realtimeHealthy() ? false : <old>` — so today's short-interval
-> polling resumes automatically if the socket can't connect.
+> polling resumes automatically if the socket can't connect. An HTTP success prompts
+> an immediate authenticated WS reconnect; recovery invalidates affected caches once
+> so events missed while degraded are refetched.
 
 ## §3 Design tokens
 
@@ -140,6 +142,11 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   guard), and it attaches `X-CSRF-Token` defensively. `logout()` in
   `auth-context.tsx` always clears the local user even if the request fails, so a
   dead session never leaves ghost UI.
+- **Transport recovery (`lib/api-client.ts`)** bounds every request at 10 seconds.
+  GET/HEAD retries at most twice with jittered backoff; login, OTP, refresh, and
+  every other mutation never retry automatically, so users explicitly retry an
+  ambiguous mutation. A terminal network/timeout result marks the API unavailable
+  for auth UI messaging; any HTTP response marks it reachable again.
 - **Student Mobile + OTP entry (2026-09-15, user-directed deviation §6.1):**
   the student `RegisterModal` requires a valid 10-digit Indian mobile and an OTP
   (Aadhaar removed), shown only when `NEXT_PUBLIC_APP_ENV !== 'production'`. The

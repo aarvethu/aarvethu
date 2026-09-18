@@ -31,6 +31,25 @@ const nextConfig = {
       },
     ];
   },
+  async headers() {
+    const noIndex = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }];
+    return [
+      { source: '/api/:path*', headers: noIndex },
+      { source: '/admin/:path*', headers: noIndex },
+      { source: '/college/:path*', headers: noIndex },
+      { source: '/support/:path*', headers: noIndex },
+      { source: '/dashboard', headers: noIndex },
+      { source: '/applications', headers: noIndex },
+      { source: '/apply', headers: noIndex },
+      { source: '/compare', headers: noIndex },
+      { source: '/cutoff-predictor', headers: noIndex },
+      { source: '/guidelines', headers: noIndex },
+      { source: '/login', headers: noIndex },
+      { source: '/profile', headers: noIndex },
+      { source: '/saved-colleges', headers: noIndex },
+      { source: '/search', headers: noIndex },
+    ];
+  },
 };
 
 module.exports = nextConfig;

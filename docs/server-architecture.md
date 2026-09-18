@@ -58,6 +58,7 @@
 | GET | `/colleges/stats` | Public | — | `{stats:{verified_colleges, students, courses, applications}}` | `catalog.Service.GetPlatformStats` (migration 028) | Home trust-strip aggregates (doc §6.1c) — real counts, supersedes 026's "no landing aggregates" rationale |
 | GET | `/colleges/categories` | Public | — | `{categories:[{category,count}]}` | `catalog.Service.GetCategoryCounts` | Home "Explore by Category" tiles — only categories present in verified data |
 | GET | `/colleges/facets` | Public | — | `{facets:{ownership:[{value,count}], course_level:[{value,count}]}}` | `catalog.Service.GetSearchFacets` (migration 030) | Search sidebar option counts (redesign §6.1f) — real counts over verified colleges |
+| GET | `/colleges/sitemap` | Public | — | `{colleges:[{seo_slug,updated_at}]}` | `catalog.Service.ListSitemapEntries` | Next.js sitemap source — verified, non-deleted canonical URLs only; no profile or applicant data |
  | GET | `/colleges/:id` | Public | — | `College` (full profile) | `college_service.GetProfile` | §14.3 S-6 |
  | PATCH | `/colleges/:id` | College (own) | Partial college fields | `College` | `college_service.Update` | §14.4 C-2 |
  | POST | `/colleges/:id/submit-verification` | College (own) | — | `College` | `college_service.SubmitVerification` | §14.4 C-3, §7.2 |
@@ -198,7 +199,9 @@ strict `WS_ORIGINS` allowlist (WS CSRF defense; CORS alone does not block GET up
 `realtimeHealthy() ? false : <old interval>` — so if the socket cannot connect (proxy
 refuses the upgrade, Valkey outage), today's short-interval polling resumes
 automatically, then reconnects when the socket returns. `NEXT_PUBLIC_WS_URL` overrides
-the derived endpoint for proxies that block upgrades.
+the derived endpoint for proxies that block upgrades. A successful authenticated REST
+response prompts a fresh client reconnect attempt, but REST remains the authoritative
+read/mutation/auth path; WebSocket never carries login or mutation RPC.
 
 **Why not DB polling (unchanged rationale):** 500 users → 1000 open chats would exhaust
 a 25-conn pgxpool with DB polling. Valkey pub/sub holds zero DB connections during the

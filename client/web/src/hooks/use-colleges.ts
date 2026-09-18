@@ -6,8 +6,9 @@
  import { api } from '@/lib/api-client';
  
  // CollegeCard mirrors the backend catalog.CollegeCard DTO.
- export interface CollegeCard {
-   id: string;
+export interface CollegeCard {
+  id: string;
+  seo_slug: string;
    name: string;
    short_name: string;
    city: string;
@@ -25,6 +26,7 @@
     has_open_drive?: boolean;
     naac?: string;
     image_url?: string;
+    updated_at: string;
   }
  
  interface CollegesResponse {
@@ -78,4 +80,3 @@
     queryFn: () => api<CollegesResponse>(`/colleges${params}`),
   });
 }
-

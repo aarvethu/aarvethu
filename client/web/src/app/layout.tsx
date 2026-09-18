@@ -1,26 +1,52 @@
-import type { Metadata } from 'next';
+ import type { Metadata } from 'next';
+ import type { Viewport } from 'next';
 import { QueryProvider } from '@/lib/query-provider';
 import { AuthProvider } from '@/lib/auth-context';
 import { ToastProvider } from '@/lib/toast-context';
 import { RealtimeBridge } from '@/lib/realtime-bridge';
 import { AppShell } from '@/components/app-shell';
-import '@/styles/globals.css';
+ import '@/styles/globals.css';
+import { siteUrl } from '@/lib/site-url';
+
+const organizationSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: 'AARVETHU',
+  url: siteUrl.toString(),
+  description: 'A trusted college admissions platform for discovering, comparing, verifying and applying to colleges across India.',
+};
  
  export const metadata: Metadata = {
-   title: 'AARVETHU — College Admissions Platform',
+   metadataBase: siteUrl,
+   title: {
+     default: 'AARVETHU | Trusted College Admissions Platform',
+     template: '%s | AARVETHU',
+   },
    description: 'Discover, compare, verify and apply to colleges across India — all in one trusted platform.',
+   applicationName: 'AARVETHU',
+   keywords: ['college admissions India', 'college courses and fees', 'verified colleges', 'college applications'],
+   openGraph: {
+     type: 'website',
+     siteName: 'AARVETHU',
+     title: 'AARVETHU | Trusted College Admissions Platform',
+     description: 'Discover, compare, verify and apply to colleges across India — all in one trusted platform.',
+     locale: 'en_IN',
+   },
+   twitter: { card: 'summary_large_image' },
  };
  
- export const viewport = {
+ export const viewport: Viewport = {
    width: 'device-width',
    initialScale: 1,
    viewportFit: 'cover',
+   themeColor: '#062B52',
  };
  
  export default function RootLayout({ children }: { children: React.ReactNode }) {
    return (
      <html lang="en">
        <body>
+          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema).replace(/</g, '\\u003c') }} />
           <QueryProvider>
             <AuthProvider>
               <RealtimeBridge />

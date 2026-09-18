@@ -26,6 +26,7 @@ Vercel (client)  ──rewrite──▶  Render (Go API, :8080)
 
 - **Client (Vercel):** root directory `client/web`, auto-detected Next.js. Env vars
   in the Vercel dashboard: `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_APP_NAME`,
+  `NEXT_PUBLIC_SITE_URL` (the one canonical custom HTTPS origin, without a trailing slash),
   `NEXT_PUBLIC_APP_ENV=production`. The `next.config.js` rewrite keeps browser
   API traffic same-origin → `SameSite=Lax` httpOnly cookies work unchanged
   (no `SameSite=None` needed).
@@ -106,6 +107,7 @@ OTP_MOCK_ENABLED=true # dev mock OTP active in ALL envs incl. production (user-d
 NEXT_PUBLIC_API_URL=http://localhost:8080/api
 NEXT_PUBLIC_APP_NAME=AARVETHU
 NEXT_PUBLIC_APP_ENV=development
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
 NEXT_PUBLIC_WS_URL= # empty = derived from same-origin (http→ws, append /ws)
 ```
 
@@ -114,13 +116,14 @@ Production: `NEXT_PUBLIC_API_URL=https://aarvethu.onrender.com/api`,
 confirm the exact onrender.com hostname once Render assigns it and set the
 Vercel dashboard var accordingly.)
 
-> **`NEXT_PUBLIC_API_URL` is rewrite-destination-only.** The browser bundle
+> **`NEXT_PUBLIC_API_URL` is server-side only in practice.** The browser bundle
 > **never** reads it: `api-client.ts` and `realtime.ts` call relative `/api/*`
 > (same-origin), so `SameSite=Lax` cookies + the CSRF double-submit work
-> unchanged and there is no CORS / Private-Network-Access surface. The var is
-> consumed **server-side at build** by `next.config.js` to form the rewrite
-> destination pointing at the Render API. Do not point it at a browser-visible
-> absolute URL — doing so would break auth cookies (see §1).
+> unchanged and there is no CORS / Private-Network-Access surface. Next.js uses
+> it for the rewrite destination and for public catalog Server Components that
+> render crawlable college pages. Set optional `INTERNAL_API_URL` to override
+> that server-to-server catalog origin. Do not point browser requests at an
+> absolute API URL (see §1).
 
 ---
 
@@ -219,7 +222,7 @@ handshake's Origin check passes.
 
 ---
 
-## 7. Local dev (unchanged)
+## 7. Local dev
 
 ```bash
 ./start-dev.sh
@@ -228,6 +231,15 @@ handshake's Origin check passes.
 `docker-compose.yml` is local-dev only — PostgreSQL 16 + Valkey 8 + MinIO
 (standing in for R2 via `R2_ENDPOINT=http://localhost:9000/aarvethu-documents`).
 See its header comment. Cloud topology is this document.
+
+`start-dev.sh` owns the host Go API and Next.js processes. It waits for
+Postgres, Valkey, `/healthz`, and the frontend in that order; it exits rather
+than leaving a frontend proxying to an absent `:8080` API. Host logs are written
+to `/tmp/aarvethu-api.log` and `/tmp/aarvethu-web.log`. Stop an existing process
+on ports `3000` or `8080` before invoking it. Because this command starts local
+Docker dependencies, it supplies local DB, Valkey, MinIO, and client rewrite
+values as process environment overrides; it does not modify cloud values stored
+in ignored `.env` files.
 
 > **Note:** `server/.env` currently holds the cloud placeholders. To restore
 > **local dev**, the migrate tool needs working local DSNs (the file is

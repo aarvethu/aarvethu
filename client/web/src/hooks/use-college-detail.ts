@@ -168,8 +168,9 @@
    date: string;
  }
  
- export interface CollegeDetail {
-   id: string;
+export interface CollegeDetail {
+  id: string;
+  seo_slug: string;
    college_code: string;
    name: string;
    short_name: string;
@@ -212,6 +213,7 @@
   youtube_url: string;
   facebook_url: string;
   image_url: string;
+  updated_at: string;
  
    legal?: CollegeLegal;
    representative?: CollegeRepresentative;
@@ -228,13 +230,14 @@
  // useCollegeDetail fetches the full profile for one college.
  // When the college does not resolve (404), the query errors and the page shows
  // the "not found" state.
- export function useCollegeDetail(id: string) {
-   return useQuery<CollegeDetail>({
-     queryKey: ['college', id],
+export function useCollegeDetail(id: string, initialData?: CollegeDetail) {
+  return useQuery<CollegeDetail>({
+    queryKey: ['college', id],
      queryFn: async () => {
        const res = await api<{ college: CollegeDetail }>(`/colleges/${encodeURIComponent(id)}`);
        return res.college;
-     },
-     enabled: !!id,
-   });
- }
+    },
+    enabled: !!id,
+    initialData,
+  });
+}
