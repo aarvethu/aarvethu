@@ -194,6 +194,12 @@ the server's `RLS` middleware sets `app.current_user_*` context that the policie
 read. Do **not** point `DB_DSN` at `neondb_owner` for the runtime — its
 `BYPASSRLS` would neutralize every policy.
 
+**Deployment ordering:** whenever a server commit adds a
+`migrations/NNN_*.sql` file, run the owner-role `--migrations-only` command
+against Neon before or together with the Render deployment. The API binary and
+its database schema must ship as one release; deploying the binary first can
+leave current SQL querying objects that do not exist yet.
+
 Verification: the migrate tool's `printSummary` prints row counts (expect
 `users: 5`, `colleges: 3`, etc.), then:
 
