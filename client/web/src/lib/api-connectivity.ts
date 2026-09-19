@@ -7,10 +7,12 @@ export type ApiConnectivity = 'unknown' | 'available' | 'unavailable';
 
 type Listener = (state: ApiConnectivity) => void;
 type SuccessListener = () => void;
+type AuthFailureListener = () => void;
 
 let state: ApiConnectivity = 'unknown';
 const listeners = new Set<Listener>();
 const successListeners = new Set<SuccessListener>();
+const authFailureListeners = new Set<AuthFailureListener>();
 
 export function apiConnectivity(): ApiConnectivity {
   return state;
@@ -28,12 +30,27 @@ export function subscribeApiSuccess(listener: SuccessListener): () => void {
   return () => successListeners.delete(listener);
 }
 
-export function markApiAvailable() {
+// Emitted once a request has received 401 and the single-flight refresh has
+// failed. AuthProvider consumes this to clear stale in-memory identity, which
+// also tears down realtime and prevents an anonymous browser from retrying
+// ticket/refresh forever.
+export function subscribeAuthFailure(listener: AuthFailureListener): () => void {
+  authFailureListeners.add(listener);
+  return () => authFailureListeners.delete(listener);
+}
+
+export function markAuthFailure() {
+  for (const listener of [...authFailureListeners]) listener();
+}
+
+export function markApiAvailable(notifySuccess = true) {
   if (state !== 'available') {
     state = 'available';
     for (const listener of listeners) listener(state);
   }
-  for (const listener of successListeners) listener();
+  if (notifySuccess) {
+    for (const listener of successListeners) listener();
+  }
 }
 
 export function markApiUnavailable() {

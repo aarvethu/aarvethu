@@ -16,6 +16,7 @@ import { api } from '@/lib/api-client';
 import {
   apiConnectivity,
   type ApiConnectivity,
+  subscribeAuthFailure,
   subscribeApiConnectivity,
 } from '@/lib/api-connectivity';
  
@@ -93,6 +94,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [connection, setConnection] = useState<ApiConnectivity>(apiConnectivity);
 
   useEffect(() => subscribeApiConnectivity(setConnection), []);
+
+  useEffect(() => subscribeAuthFailure(() => setUser(null)), []);
  
    // On mount, attempt to restore an existing session via GET /auth/me.
    useEffect(() => {

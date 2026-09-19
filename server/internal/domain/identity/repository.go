@@ -1,25 +1,25 @@
- // Package identity — repository layer.
- // SQL queries for platform.users and platform.sessions.
- // Uses the pgx.Tx from the RLS middleware context.
- package identity
- 
- import (
- 	"context"
- 	"crypto/sha256"
- 	"encoding/hex"
- 	"errors"
- 	"time"
- 
- 	"github.com/jackc/pgx/v5"
- )
- 
- var ErrNotFound = errors.New("identity: not found")
- 
- // Repository handles all SQL for the identity domain.
- type Repository struct{}
- 
- func NewRepository() *Repository { return &Repository{} }
- 
+// Package identity — repository layer.
+// SQL queries for platform.users and platform.sessions.
+// Uses the pgx.Tx from the RLS middleware context.
+package identity
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+var ErrNotFound = errors.New("identity: not found")
+
+// Repository handles all SQL for the identity domain.
+type Repository struct{}
+
+func NewRepository() *Repository { return &Repository{} }
+
 // SetAuthEmail scopes the app.auth_email RLS session variable to the current
 // transaction so the users_auth_lookup policy can match during the
 // unauthenticated login credential check (set_config is_local=true).
@@ -33,6 +33,15 @@ func (r *Repository) SetAuthEmail(ctx context.Context, tx pgx.Tx, email string) 
 // unauthenticated student OTP-login check (set_config is_local=true).
 func (r *Repository) SetAuthMobile(ctx context.Context, tx pgx.Tx, mobile string) error {
 	_, err := tx.Exec(ctx, "SELECT set_config('app.auth_mobile', $1, true)", mobile)
+	return err
+}
+
+// SetRefreshUserID scopes the refresh-only user lookup to the user referenced
+// by an already validated platform.sessions row. The value is set only after
+// the refresh-token hash has been found, and the matching RLS policy is
+// transaction-local (migration 035).
+func (r *Repository) SetRefreshUserID(ctx context.Context, tx pgx.Tx, userID string) error {
+	_, err := tx.Exec(ctx, "SELECT set_config('app.refresh_user_id', $1, true)", userID)
 	return err
 }
 
@@ -70,106 +79,106 @@ func (r *Repository) GetUserByMobile(ctx context.Context, tx pgx.Tx, mobile stri
 	}
 	return &u, nil
 }
- 
- // GetUserByEmail looks up a user by case-insensitive email.
- func (r *Repository) GetUserByEmail(ctx context.Context, tx pgx.Tx, email string) (*User, error) {
- 	row := tx.QueryRow(ctx,
- 		`SELECT id, email, password_hash, role, name, mobile,
+
+// GetUserByEmail looks up a user by case-insensitive email.
+func (r *Repository) GetUserByEmail(ctx context.Context, tx pgx.Tx, email string) (*User, error) {
+	row := tx.QueryRow(ctx,
+		`SELECT id, email, password_hash, role, name, mobile,
  		        student_id, college_id, suspended, suspend_reason, created_at
  		 FROM platform.users
  		 WHERE email = $1 AND deleted_at IS NULL`, email)
- 
- 	var u User
- 	var passwordHash string
- 	var suspendReason *string
- 	var studentID, collegeID, mobile *string
- 	var createdAt time.Time
- 
- 	if err := row.Scan(&u.ID, &u.Email, &passwordHash, &u.Role, &u.Name,
- 		&mobile, &studentID, &collegeID, &u.Suspended, &suspendReason, &createdAt); err != nil {
- 		if errors.Is(err, pgx.ErrNoRows) {
- 			return nil, ErrNotFound
- 		}
- 		return nil, err
- 	}
- 	u.CreatedAt = createdAt.Format(time.RFC3339)
- 	u.PasswordHash = passwordHash
- 	if mobile != nil {
- 		u.Mobile = *mobile
- 	}
- 	if studentID != nil {
- 		u.StudentID = *studentID
- 	}
- 	if collegeID != nil {
- 		u.CollegeID = *collegeID
- 	}
- 	return &u, nil
- }
- 
- // GetUserByID looks up a user by UUID.
- func (r *Repository) GetUserByID(ctx context.Context, tx pgx.Tx, id string) (*User, error) {
- 	row := tx.QueryRow(ctx,
- 		`SELECT id, email, password_hash, role, name, mobile,
+
+	var u User
+	var passwordHash string
+	var suspendReason *string
+	var studentID, collegeID, mobile *string
+	var createdAt time.Time
+
+	if err := row.Scan(&u.ID, &u.Email, &passwordHash, &u.Role, &u.Name,
+		&mobile, &studentID, &collegeID, &u.Suspended, &suspendReason, &createdAt); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	u.CreatedAt = createdAt.Format(time.RFC3339)
+	u.PasswordHash = passwordHash
+	if mobile != nil {
+		u.Mobile = *mobile
+	}
+	if studentID != nil {
+		u.StudentID = *studentID
+	}
+	if collegeID != nil {
+		u.CollegeID = *collegeID
+	}
+	return &u, nil
+}
+
+// GetUserByID looks up a user by UUID.
+func (r *Repository) GetUserByID(ctx context.Context, tx pgx.Tx, id string) (*User, error) {
+	row := tx.QueryRow(ctx,
+		`SELECT id, email, password_hash, role, name, mobile,
  		        student_id, college_id, suspended, suspend_reason, created_at
  		 FROM platform.users
  		 WHERE id = $1 AND deleted_at IS NULL`, id)
- 
- 	var u User
- 	var passwordHash string
- 	var suspendReason *string
- 	var studentID, collegeID, mobile *string
- 	var createdAt time.Time
- 
- 	if err := row.Scan(&u.ID, &u.Email, &passwordHash, &u.Role, &u.Name,
- 		&mobile, &studentID, &collegeID, &u.Suspended, &suspendReason, &createdAt); err != nil {
- 		if errors.Is(err, pgx.ErrNoRows) {
- 			return nil, ErrNotFound
- 		}
- 		return nil, err
- 	}
- 	u.CreatedAt = createdAt.Format(time.RFC3339)
- 	u.PasswordHash = passwordHash
- 	if mobile != nil {
- 		u.Mobile = *mobile
- 	}
- 	if studentID != nil {
- 		u.StudentID = *studentID
- 	}
- 	if collegeID != nil {
- 		u.CollegeID = *collegeID
- 	}
- 	return &u, nil
- }
- 
- // CreateUser inserts a new user and returns the generated UUID.
- func (r *Repository) CreateUser(ctx context.Context, tx pgx.Tx, u *User) error {
- 	var createdAt time.Time
- 	err := tx.QueryRow(ctx,
- 		`INSERT INTO platform.users (email, password_hash, role, name, mobile, student_id, college_id)
+
+	var u User
+	var passwordHash string
+	var suspendReason *string
+	var studentID, collegeID, mobile *string
+	var createdAt time.Time
+
+	if err := row.Scan(&u.ID, &u.Email, &passwordHash, &u.Role, &u.Name,
+		&mobile, &studentID, &collegeID, &u.Suspended, &suspendReason, &createdAt); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	u.CreatedAt = createdAt.Format(time.RFC3339)
+	u.PasswordHash = passwordHash
+	if mobile != nil {
+		u.Mobile = *mobile
+	}
+	if studentID != nil {
+		u.StudentID = *studentID
+	}
+	if collegeID != nil {
+		u.CollegeID = *collegeID
+	}
+	return &u, nil
+}
+
+// CreateUser inserts a new user and returns the generated UUID.
+func (r *Repository) CreateUser(ctx context.Context, tx pgx.Tx, u *User) error {
+	var createdAt time.Time
+	err := tx.QueryRow(ctx,
+		`INSERT INTO platform.users (email, password_hash, role, name, mobile, student_id, college_id)
  		 VALUES ($1, $2, $3, $4, $5, $6, $7)
  		 RETURNING id, created_at`,
- 		u.Email, u.PasswordHash, u.Role, u.Name, nullIfEmpty(u.Mobile),
- 		nullIfEmpty(u.StudentID), nullIfEmpty(u.CollegeID),
- 	).Scan(&u.ID, &createdAt)
- 	if err != nil {
- 		return err
- 	}
- 	u.CreatedAt = createdAt.Format(time.RFC3339)
- 	return nil
- }
- 
- // CreateStudentProfile inserts the 1:1 profile + stub sub-tables for a new student.
- // Registration is unauthenticated (no RLS user context), so the forced-RLS
- // student tables cannot be written directly by the app role. The inserts run
- // through the SECURITY DEFINER function platform.fn_create_student_profile
- // (019) — the same pattern as fn_decrement_seat (017). db-schema.md §11.
- func (r *Repository) CreateStudentProfile(ctx context.Context, tx pgx.Tx, userID string, prefs *StudentSeedPrefs) error {
- 	_, err := tx.Exec(ctx,
- 		`SELECT platform.fn_create_student_profile($1, $2, $3, $4)`,
- 		userID, nullIfEmpty(prefs.State), nullIfEmpty(prefs.City), nullIfEmpty(prefs.Course))
- 	return err
- }
- 
+		u.Email, u.PasswordHash, u.Role, u.Name, nullIfEmpty(u.Mobile),
+		nullIfEmpty(u.StudentID), nullIfEmpty(u.CollegeID),
+	).Scan(&u.ID, &createdAt)
+	if err != nil {
+		return err
+	}
+	u.CreatedAt = createdAt.Format(time.RFC3339)
+	return nil
+}
+
+// CreateStudentProfile inserts the 1:1 profile + stub sub-tables for a new student.
+// Registration is unauthenticated (no RLS user context), so the forced-RLS
+// student tables cannot be written directly by the app role. The inserts run
+// through the SECURITY DEFINER function platform.fn_create_student_profile
+// (019) — the same pattern as fn_decrement_seat (017). db-schema.md §11.
+func (r *Repository) CreateStudentProfile(ctx context.Context, tx pgx.Tx, userID string, prefs *StudentSeedPrefs) error {
+	_, err := tx.Exec(ctx,
+		`SELECT platform.fn_create_student_profile($1, $2, $3, $4)`,
+		userID, nullIfEmpty(prefs.State), nullIfEmpty(prefs.City), nullIfEmpty(prefs.Course))
+	return err
+}
+
 // CollegeSeed is the partner-registration payload for a new draft college.
 type CollegeSeed struct {
 	Name            string
@@ -192,14 +201,14 @@ type CollegeSeed struct {
 	RepEmail        string
 	RepMobile       string
 }
- 
- // CreateCollege registers a partner's draft college + representative row.
- // Partner registration is UNAUTHENTICATED, so the FORCE-RLS catalog.colleges
- // write policy (colleges_own, db-schema.md §11.2) would reject a direct INSERT
- // by the app role. It runs through the SECURITY DEFINER function
- // platform.fn_create_college (020) — the same pattern as fn_create_student_profile
- // (019). Returns the new college id and generated college_code.
- func (r *Repository) CreateCollege(ctx context.Context, tx pgx.Tx, c *CollegeSeed) (string, string, error) {
+
+// CreateCollege registers a partner's draft college + representative row.
+// Partner registration is UNAUTHENTICATED, so the FORCE-RLS catalog.colleges
+// write policy (colleges_own, db-schema.md §11.2) would reject a direct INSERT
+// by the app role. It runs through the SECURITY DEFINER function
+// platform.fn_create_college (020) — the same pattern as fn_create_student_profile
+// (019). Returns the new college id and generated college_code.
+func (r *Repository) CreateCollege(ctx context.Context, tx pgx.Tx, c *CollegeSeed) (string, string, error) {
 	var id, code string
 	err := tx.QueryRow(ctx,
 		`SELECT college_id, college_code
@@ -212,80 +221,80 @@ type CollegeSeed struct {
 		c.EstablishedYear, c.RepName,
 		nullIfEmpty(c.RepDesignation), nullIfEmpty(c.RepEmail), nullIfEmpty(c.RepMobile),
 	).Scan(&id, &code)
- 	if err != nil {
- 		return "", "", err
- 	}
- 	return id, code, nil
- }
- 
- // CreateSession inserts a refresh-token session row.
- func (r *Repository) CreateSession(ctx context.Context, tx pgx.Tx, userID, tokenHash, ip, ua string, expiresAt time.Time) error {
- 	_, err := tx.Exec(ctx,
- 		`INSERT INTO platform.sessions (user_id, token_hash, ip_address, user_agent, expires_at)
+	if err != nil {
+		return "", "", err
+	}
+	return id, code, nil
+}
+
+// CreateSession inserts a refresh-token session row.
+func (r *Repository) CreateSession(ctx context.Context, tx pgx.Tx, userID, tokenHash, ip, ua string, expiresAt time.Time) error {
+	_, err := tx.Exec(ctx,
+		`INSERT INTO platform.sessions (user_id, token_hash, ip_address, user_agent, expires_at)
  		 VALUES ($1, $2, $3, $4, $5)`,
- 		userID, tokenHash, nullIfEmpty(ip), nullIfEmpty(ua), expiresAt)
- 	return err
- }
- 
- // RevokeSession marks a session as revoked by token hash.
- func (r *Repository) RevokeSession(ctx context.Context, tx pgx.Tx, tokenHash string) error {
- 	_, err := tx.Exec(ctx,
- 		`UPDATE platform.sessions SET revoked_at = now()
+		userID, tokenHash, nullIfEmpty(ip), nullIfEmpty(ua), expiresAt)
+	return err
+}
+
+// RevokeSession marks a session as revoked by token hash.
+func (r *Repository) RevokeSession(ctx context.Context, tx pgx.Tx, tokenHash string) error {
+	_, err := tx.Exec(ctx,
+		`UPDATE platform.sessions SET revoked_at = now()
  		 WHERE token_hash = $1 AND revoked_at IS NULL`, tokenHash)
- 	return err
- }
- 
- // GetSessionByHash looks up an active session by its token hash.
- func (r *Repository) GetSessionByHash(ctx context.Context, tx pgx.Tx, tokenHash string) (*Session, error) {
- 	row := tx.QueryRow(ctx,
- 		`SELECT id, user_id, token_hash, expires_at, revoked_at, created_at
+	return err
+}
+
+// GetSessionByHash looks up an active session by its token hash.
+func (r *Repository) GetSessionByHash(ctx context.Context, tx pgx.Tx, tokenHash string) (*Session, error) {
+	row := tx.QueryRow(ctx,
+		`SELECT id, user_id, token_hash, expires_at, revoked_at, created_at
  		 FROM platform.sessions
  		 WHERE token_hash = $1`, tokenHash)
- 
- 	var s Session
- 	var revokedAt *time.Time
- 	var expiresAt, createdAt time.Time
- 	if err := row.Scan(&s.ID, &s.UserID, &s.RefreshHash, &expiresAt, &revokedAt, &createdAt); err != nil {
- 		if errors.Is(err, pgx.ErrNoRows) {
- 			return nil, ErrNotFound
- 		}
- 		return nil, err
- 	}
- 	s.ExpiresAt = expiresAt.Format(time.RFC3339)
- 	s.CreatedAt = createdAt.Format(time.RFC3339)
- 	if revokedAt != nil {
- 		s.RevokedAt = ptrStr(revokedAt.Format(time.RFC3339))
- 	}
- 	return &s, nil
- }
- 
- // InsertAuditLog writes an audit entry.
- func (r *Repository) InsertAuditLog(ctx context.Context, tx pgx.Tx, email, role, action, resource string) error {
- 	_, err := tx.Exec(ctx,
- 		`INSERT INTO system.audit_log (user_email, role, action, resource, result)
+
+	var s Session
+	var revokedAt *time.Time
+	var expiresAt, createdAt time.Time
+	if err := row.Scan(&s.ID, &s.UserID, &s.RefreshHash, &expiresAt, &revokedAt, &createdAt); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	s.ExpiresAt = expiresAt.Format(time.RFC3339)
+	s.CreatedAt = createdAt.Format(time.RFC3339)
+	if revokedAt != nil {
+		s.RevokedAt = ptrStr(revokedAt.Format(time.RFC3339))
+	}
+	return &s, nil
+}
+
+// InsertAuditLog writes an audit entry.
+func (r *Repository) InsertAuditLog(ctx context.Context, tx pgx.Tx, email, role, action, resource string) error {
+	_, err := tx.Exec(ctx,
+		`INSERT INTO system.audit_log (user_email, role, action, resource, result)
  		 VALUES ($1, $2, $3, $4, 'success')`,
- 		nullIfEmpty(email), nullIfEmpty(role), action, resource)
- 	return err
- }
- 
- // HashToken computes a SHA-256 hex digest of a token for storage.
- func HashToken(token string) string {
- 	h := sha256.Sum256([]byte(token))
- 	return hex.EncodeToString(h[:])
- }
- 
- func nullIfEmpty(s string) interface{} {
- 	if s == "" {
- 		return nil
- 	}
- 	return s
- }
- 
- func ptrStr(s string) *string { return &s }
- 
- // StudentSeedPrefs holds optional student profile data at registration.
- type StudentSeedPrefs struct {
- 	State  string
- 	City   string
- 	Course string
- }
+		nullIfEmpty(email), nullIfEmpty(role), action, resource)
+	return err
+}
+
+// HashToken computes a SHA-256 hex digest of a token for storage.
+func HashToken(token string) string {
+	h := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(h[:])
+}
+
+func nullIfEmpty(s string) interface{} {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+func ptrStr(s string) *string { return &s }
+
+// StudentSeedPrefs holds optional student profile data at registration.
+type StudentSeedPrefs struct {
+	State  string
+	City   string
+	Course string
+}

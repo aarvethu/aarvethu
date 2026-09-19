@@ -112,6 +112,7 @@ NEXT_PUBLIC_WS_URL= # empty = derived from same-origin (http→ws, append /ws)
 ```
 
 Production: `NEXT_PUBLIC_API_URL=https://aarvethu.onrender.com/api`,
+`NEXT_PUBLIC_WS_URL=wss://aarvethu.onrender.com/api/ws`,
 `NEXT_PUBLIC_APP_ENV=production`. (The Render service is named `aarvethu`;
 confirm the exact onrender.com hostname once Render assigns it and set the
 Vercel dashboard var accordingly.)
@@ -160,9 +161,14 @@ by the server).
 
 ```bash
 cd server
-# Migrate + seed: run DDL as the owner role (override DB_DSN), seed as owner.
+# Cloud schema upgrade: run DDL as the owner role (override DB_DSN).
 DB_DSN='postgresql://neondb_owner:...@...pooler.../neondb?sslmode=require' \
-  go run ./cmd/migrate/
+  go run ./cmd/migrate/ --migrations-only
+# Local development schema upgrades are explicit and never run from server startup
+# (with the local DB_DSN from server/.env):
+go run ./cmd/migrate/ --migrations-only
+# Apply seed data separately when a fresh local database needs it:
+go run ./cmd/migrate/
 # --reset: nukes schemas on Neon, re-applies from scratch (same override).
 DB_DSN='postgresql://neondb_owner:...@...pooler.../neondb?sslmode=require' \
   go run ./cmd/migrate/ --reset
