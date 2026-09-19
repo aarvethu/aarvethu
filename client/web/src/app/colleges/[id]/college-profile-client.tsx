@@ -4,6 +4,7 @@
  // reference's read-side CollegeProfile (aarvethu-app-v8.html) tab structure.
  'use client';
  import { useState } from 'react';
+ import Image from 'next/image';
  import { useRouter } from 'next/navigation';
  import { T, C } from '@/lib/tokens';
  import { Btn, Card, Pill, ExpandableDescription, Skeleton, EmptyState } from '@/components/ui';
@@ -203,12 +204,13 @@ import { collegeImage } from '@/lib/campus-photo';
         {/* Hero header card (Phase E restructure) */}
         <Card className="p-4 sm:p-6 mb-4">
           {c.image_url && (
-            <div className="rounded-xl overflow-hidden mb-4 aur-hero-media">
-              <img
+            <div className="relative rounded-xl overflow-hidden mb-4 aur-hero-media">
+              <Image
                 src={collegeImage(c.id, c.image_url)}
                 alt={`${c.name} building`}
-                className="w-full h-full object-cover"
-                loading="lazy"
+                fill
+                sizes="(max-width: 768px) 100vw, 896px"
+                className="object-cover"
               />
             </div>
           )}

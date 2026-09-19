@@ -620,13 +620,13 @@ function DocumentsSection() {
   const viewDoc = useDocumentView();
   const { notify } = useToast();
   const { data: appsData } = useApplications();
-  const apps = appsData?.applications || [];
+  const applications = appsData?.applications;
 
   const [docs, setDocs] = useState<Array<{ id: string; name: string; status: string; college: string }>>([]);
   useEffect(() => {
     (async () => {
       const all: Array<{ id: string; name: string; status: string; college: string }> = [];
-      for (const a of apps) {
+      for (const a of applications ?? []) {
         try {
           const res = await api<{ documents: Array<{ id: string; name: string; status: string }> }>(
             `/applications/${a.id}/documents`,
@@ -638,7 +638,7 @@ function DocumentsSection() {
       }
       setDocs(all);
     })();
-  }, [apps]);
+  }, [applications]);
 
   return (
     <Card className="p-5">

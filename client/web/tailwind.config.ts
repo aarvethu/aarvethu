@@ -9,6 +9,7 @@ import type { Config } from 'tailwindcss';
 // same color as the inline-style tokens. The codebase uses inline T./C. tokens;
 // this palette exists so Tailwind classes can never diverge from them again.
 const config: Config = {
+  darkMode: 'class',
   content: [
     './src/app/**/*.{js,ts,jsx,tsx}',
     './src/components/**/*.{js,ts,jsx,tsx}',
@@ -41,10 +42,32 @@ const config: Config = {
           success: '#10B981',
           faint: '#94A3B8',
         },
+        // Lumina Learning student-content palette. These resolve to scoped
+        // HSL channels in globals.css so the four-role shell and public pages
+        // keep the reference AARVETHU palette above.
+        lumina: {
+          background: 'hsl(var(--lumina-background) / <alpha-value>)',
+          foreground: 'hsl(var(--lumina-foreground) / <alpha-value>)',
+          card: 'hsl(var(--lumina-card) / <alpha-value>)',
+          muted: 'hsl(var(--lumina-muted) / <alpha-value>)',
+          'muted-foreground': 'hsl(var(--lumina-muted-foreground) / <alpha-value>)',
+          border: 'hsl(var(--lumina-border) / <alpha-value>)',
+          primary: 'hsl(var(--lumina-primary) / <alpha-value>)',
+          secondary: 'hsl(var(--lumina-secondary) / <alpha-value>)',
+          success: 'hsl(var(--lumina-success) / <alpha-value>)',
+          warning: 'hsl(var(--lumina-warning) / <alpha-value>)',
+          info: 'hsl(var(--lumina-info) / <alpha-value>)',
+          destructive: 'hsl(var(--lumina-destructive) / <alpha-value>)',
+        },
       },
       fontFamily: {
         // Phase 0 §0.2: system-ui only, no Inter import.
         sans: ['system-ui', 'sans-serif'],
+      },
+      screens: {
+        '2k': '1920px',
+        qhd: '2560px',
+        '4k': '3840px',
       },
     },
   },
