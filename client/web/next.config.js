@@ -18,11 +18,9 @@ const nextConfig = {
   // API proxy for development — avoids CORS issues during local dev.
   // In production, the client talks to the server directly via NEXT_PUBLIC_API_URL.
   //
-  // Realtime: the WebSocket endpoint GET /api/ws rides this same /api/:path*
-  // rewrite (Next.js proxies WS upgrades through rewrites). If a proxy refuses
-  // the upgrade, point NEXT_PUBLIC_WS_URL directly at the Render origin
-  // (server-architecture §5.6a, docs/DEPLOYMENT.md §6) — ticket auth makes that
-  // work without SameSite changes.
+  // REST stays same-origin through this rewrite so SameSite=Lax auth cookies
+  // work. Production realtime uses NEXT_PUBLIC_WS_URL directly at Render;
+  // the one-time ticket keeps that cross-origin WebSocket authenticated.
   async rewrites() {
     return [
       {

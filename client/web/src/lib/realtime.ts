@@ -12,7 +12,7 @@
 // the wire and validated server-side (RLS).
 'use client';
 
-import { api } from '@/lib/api-client';
+import { ApiError, api } from '@/lib/api-client';
 
 const API_BASE = '/api';
 
@@ -83,6 +83,7 @@ class Realtime {
   private lastMessageAt = 0;
   private connectInFlight = false;
   private disposed = false;
+  private authBlocked = false;
 
   // connect() opens the socket if not already connected or connecting.
   // The caller (RealtimeBridge) gates this on an authenticated user.
@@ -90,6 +91,7 @@ class Realtime {
     // disconnect() is used while anonymous and on logout. A later successful
     // login must be able to revive this singleton rather than leave it sealed.
     this.disposed = false;
+    if (this.authBlocked) return;
     if (this.socket && this.socket.readyState <= WebSocket.OPEN) return;
     if (this.connectInFlight) return;
     this.connectInFlight = true;
@@ -103,7 +105,14 @@ class Realtime {
     try {
       const res = await api<{ ticket: string }>('/ws/ticket', { method: 'POST' });
       ticket = res.ticket;
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+        // The auth provider will clear the user through the shared session
+        // failure signal. Until then, suppress all ticket/refresh retries.
+        this.authBlocked = true;
+        setHealthy(false);
+        return;
+      }
       this.scheduleReconnect();
       return;
     }
@@ -224,6 +233,7 @@ class Realtime {
   // disconnect() tears down the socket and stops reconnecting (logout).
   disconnect() {
     this.disposed = true;
+    this.authBlocked = false;
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;

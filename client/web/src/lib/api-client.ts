@@ -1,7 +1,7 @@
 // api-client.ts — Phase 0 §0.11 + server-architecture.md §4.5 CSRF.
 // The single fetch wrapper used by all TanStack Query hooks.
 // Sends credentials (httpOnly auth cookie) + X-CSRF-Token on mutations.
-import { markApiAvailable, markApiUnavailable } from '@/lib/api-connectivity';
+import { markApiAvailable, markApiUnavailable, markAuthFailure } from '@/lib/api-connectivity';
 
 const API_BASE = '/api';
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -79,7 +79,10 @@ async function fetchWithDeadline(path: string, options?: RequestInit): Promise<R
       headers: buildHeaders(options),
       signal: controller.signal,
     });
-    markApiAvailable();
+    // A response proves the API is reachable, but only 2xx responses should
+    // wake realtime recovery. Treating 401/403/500 as "success" creates a
+    // ticket → refresh → ticket loop while a session is dead.
+    markApiAvailable(response.ok);
     return response;
   } catch (error) {
     if (signal?.aborted && !timedOut) throw error;
@@ -140,7 +143,10 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
     // Do not attempt a nested refresh when the failing request is itself the
     // refresh call — that would double-rotate the one-time token.
     const refreshed = path === '/auth/refresh' ? false : await refreshOnce();
-    if (!refreshed) throw new ApiError(401, { error: 'Unauthorized' });
+    if (!refreshed) {
+      markAuthFailure();
+      throw new ApiError(401, { error: 'Unauthorized' });
+    }
     const retry = await requestWithReadRetry(path, options);
     if (!retry.ok) throw new ApiError(retry.status, await retry.json());
     return retry.json() as Promise<T>;

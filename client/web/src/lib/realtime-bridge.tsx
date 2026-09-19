@@ -14,7 +14,6 @@ import { usePathname } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
 import { realtime, realtimeHealthy, subscribeHealthy } from '@/lib/realtime';
-import { subscribeApiSuccess } from '@/lib/api-connectivity';
 
 export function RealtimeBridge() {
   const { user } = useAuth();
@@ -57,11 +56,6 @@ export function RealtimeBridge() {
       }),
     );
 
-    // A successful HTTP response proves the API is reachable. If the WS
-    // transport was degraded, retry it immediately instead of waiting for the
-    // next exponential-backoff interval. Auth and mutations remain HTTP-only.
-    const stopApiRecovery = subscribeApiSuccess(() => realtime.connect());
-
     // Events can be missed while polling is active. When the socket returns,
     // revalidate the read-side caches once before polling is disabled again.
     const stopRealtimeRecovery = subscribeHealthy(() => {
@@ -76,7 +70,6 @@ export function RealtimeBridge() {
 
     return () => {
       unsubs.forEach((u) => u());
-      stopApiRecovery();
       stopRealtimeRecovery();
     };
   }, [user, pathname, qc]);
