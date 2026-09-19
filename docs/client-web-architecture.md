@@ -919,6 +919,43 @@ The `/login` page drops its two-tab switcher for **one page, two modes** — no 
 **Verification:** `go build/vet/test` (server), `npx tsc --noEmit` + `npm run build`
 (client), plus manual UI walkthrough of both modes and the probe branch.
 
+### §6.1q Lumina student-content foundation (user-directed deviation, 2026-09-19)
+
+The logged-in student's **right-side content only** adopts the Lumina Learning
+visual language: a 97% neutral canvas, borderless white floating cards, 32px
+outer radii, 16px inset-tile radii, low-opacity wide-blur elevation, emerald
+content accents, semantic status tints, and compact uppercase/micro labels. The
+shared `RoleShell`, public pages, and college/admin/support consoles retain the
+AARVETHU reference design and role colors.
+
+The port is deliberately scoped rather than replacing the global AARVETHU
+tokens. `globals.css` defines `--lumina-*` HSL channels and light/dark pairs;
+`tailwind.config.ts` exposes them under the `lumina` namespace and adds the
+`2k`/`qhd`/`4k` screens. This preserves opacity modifiers without allowing the
+new emerald primary to leak into conversion CTAs or the trust-blue shell.
+
+Primitive ownership stays under `components/ui/`, which is an allowed import
+surface for every role feature:
+
+| Primitive | Responsibility |
+|---|---|
+| `student-page-shell.tsx` | `max-w-[1600px]` canvas, responsive gutters, page padding and bottom-dock clearance |
+| `student-card.tsx` | 32px borderless floating card plus header/title/content composition |
+| `student-feedback.tsx` | semantic badges, accessible progress and token-based skeleton |
+| `student-stats.tsx` | gradient hero stat, pastel stat tile, progress row and five-entry subject visual wheel |
+
+The dashboard is the first migrated page: loading placeholders, four real stat
+counts, Applications, and Journey now consume the scoped primitives. The hero,
+data hooks, mutations, routing, recommendation cards, and all honesty rules from
+§6.1e are unchanged. Subsequent student pages can opt in through
+`StudentPageShell` without affecting another role.
+
+**Font decision:** the source style guide permits “Quicksand (or your font)”,
+while AGENTS.md §3.3 requires `system-ui` for reference fidelity. The port keeps
+`system-ui` and does not add a global fluid root-font clamp, since either global
+change would alter every non-student surface. Large-screen breakpoints are still
+available for explicit student-page scaling where a migrated page needs it.
+
 ### §6.3a Shared panels live once
 `features/shared/shared-panels.tsx` holds `TicketsPanel`, `ReviewModerationPanel`,
 `DocumentsList` — imported by BOTH `features/admin` and `features/support`

@@ -51,7 +51,7 @@ export function StudentSearch() {
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const { data: allData } = useColleges({ limit: 100 });
-  const allColleges = allData?.colleges ?? [];
+  const allColleges = useMemo(() => allData?.colleges ?? [], [allData?.colleges]);
 
   const states = useMemo(
     () => [...new Set(allColleges.map((c) => c.state))].sort(),

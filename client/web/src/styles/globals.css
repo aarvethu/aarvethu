@@ -3,6 +3,71 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Lumina Learning — scoped student-content tokens (student UI port,
+   docs/client-web-architecture.md §6.1q). The names are intentionally
+   prefixed: AARVETHU's public and role-shell tokens remain the source of truth
+   outside `.student-page-canvas`. HSL channels preserve Tailwind opacity
+   modifiers such as bg-lumina-primary/10. */
+:root {
+  --lumina-background: 0 0% 97%;
+  --lumina-foreground: 220 9% 13%;
+  --lumina-card: 0 0% 100%;
+  --lumina-muted: 220 14% 93%;
+  --lumina-muted-foreground: 220 6% 38%;
+  --lumina-border: 220 13% 85%;
+  --lumina-primary: 160 84% 39%;
+  --lumina-secondary: 220 14% 93%;
+  --lumina-success: 142 76% 36%;
+  --lumina-warning: 47 96% 53%;
+  --lumina-info: 199 89% 48%;
+  --lumina-destructive: 0 84.2% 60.2%;
+  --lumina-card-shadow: 0 10px 40px -15px rgba(0, 0, 0, 0.09);
+  --lumina-radius: 0.625rem;
+}
+
+.dark {
+  --lumina-background: 220 7% 9%;
+  --lumina-foreground: 220 9% 93%;
+  --lumina-card: 220 7% 13%;
+  --lumina-muted: 220 7% 18%;
+  --lumina-muted-foreground: 220 5% 56%;
+  --lumina-border: 220 7% 23%;
+  --lumina-primary: 160 84% 45%;
+  --lumina-secondary: 220 7% 18%;
+  --lumina-card-shadow: 0 10px 40px -15px rgba(0, 0, 0, 0.3);
+}
+
+.student-page-canvas {
+  background: hsl(var(--lumina-background));
+  color: hsl(var(--lumina-foreground));
+}
+
+:where(.student-page-shell *) {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.student-card-hover {
+  transition-property: transform, box-shadow;
+}
+.student-card-hover:hover {
+  transform: translateY(-2px);
+}
+
+/* Compress desktop-scale utility spacing inside student content on phones. */
+@media (max-width: 639.98px) {
+  .student-page-shell .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 1rem;
+  }
+  .student-page-shell .p-6 {
+    padding: 1rem;
+  }
+  .student-page-shell .gap-6 {
+    gap: 1rem;
+  }
+}
+
 /* Mobile-responsive foundation (mobile-responsive plan §1):
    border-box everywhere, layout children can shrink below their content
    width, and page-level horizontal overflow is clamped unless a component

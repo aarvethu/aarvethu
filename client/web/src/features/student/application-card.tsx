@@ -8,6 +8,7 @@
 // per-app college chat, PaymentModal, and the offer-review modal.
 'use client';
 import { useState } from 'react';
+import Image from 'next/image';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { T, C } from '@/lib/tokens';
@@ -278,11 +279,13 @@ export const StudentApplicationCard: React.FC<{
     >
       {/* ─── Top row: photo | identity | right rail + kebab ─────────────────── */}
       <div className="flex flex-wrap gap-3 sm:gap-4">
-        <img
+        <Image
           src={collegeImage(app.college_id)}
           alt={app.college_name}
+          width={112}
+          height={84}
+          sizes="112px"
           className="w-28 h-[84px] rounded-xl object-cover shrink-0 hidden sm:block"
-          loading="lazy"
         />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">

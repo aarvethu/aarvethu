@@ -4,6 +4,7 @@
 // Cards sit on the light page background with black text; see marquee.css for
 // the keyframes.
 'use client';
+import Image from 'next/image';
 
 interface MarqueeItem {
   image: string;
@@ -50,10 +51,12 @@ export default function ImageMarquee({
             className="flex flex-col gap-3 shrink-0 group cursor-pointer w-[min(88vw,420px)] sm:w-[280px]"
           >
             <div className="w-full aspect-[16/10] rounded-2xl overflow-hidden bg-white border border-gray-200 relative transition-transform duration-500 group-hover:scale-[1.02]">
-              <img
+              <Image
                 src={item.image}
                 alt={item.title}
-                className="w-full h-full object-cover opacity-100 transition-opacity duration-500"
+                fill
+                sizes="(max-width: 640px) 88vw, 280px"
+                className="object-cover opacity-100 transition-opacity duration-500"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/10 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
             </div>

@@ -10,6 +10,7 @@
 // PATCH /college/{section}. Social rides useUpdateProfile → PATCH /college/profile.
 'use client';
 import { useState, useRef } from 'react';
+import Image from 'next/image';
 import { Btn, Card, Field, TInput, SearchSelect, Unavailable, Pill } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { T, C } from '@/lib/tokens';
@@ -221,11 +222,12 @@ export function MediaPanel({ c }: { c: CollegeDetail }) {
       {/* Building photo — empty state shows the upload CTA; else 4:3 preview + Replace. */}
       <div className="flex flex-col sm:flex-row items-start gap-4">
         <div className="relative rounded-xl overflow-hidden w-full sm:w-56 shrink-0" style={{ aspectRatio: '4 / 3' }}>
-          <img
+          <Image
             src={collegeImage(c.id, imageUrl)}
             alt={`${c.name} building`}
-            className="w-full h-full object-cover"
-            loading="lazy"
+            fill
+            sizes="(max-width: 640px) 100vw, 224px"
+            className="object-cover"
           />
           {imageUrl && (
             <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold shadow-sm"

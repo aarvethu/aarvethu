@@ -34,7 +34,7 @@
    const { data: cutoffsData, isLoading } = useCollegeCutoffs();
    const { data: profileData } = useStudentProfile();
  
-   const cutoffs = cutoffsData?.cutoffs || [];
+   const cutoffs = useMemo(() => cutoffsData?.cutoffs ?? [], [cutoffsData?.cutoffs]);
    const twelfth = profileData?.profile.academic?.twelfth;
    const prefilledScore = profileData?.profile.academic?.marks;
  

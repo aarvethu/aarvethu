@@ -8,6 +8,7 @@
 // deep link and the college sidebar stay unchanged.
 'use client';
 import { useState, useRef } from 'react';
+import Image from 'next/image';
 import { I } from '@/components/ui/icons';
 import { Btn, Modal } from '@/components/ui';
 import { T, C } from '@/lib/tokens';
@@ -99,11 +100,12 @@ function ProfileHero({ c }: { c: CollegeDetail }) {
             style={{ aspectRatio: '4 / 3' }}
             aria-label={`${imageUrl ? 'Change' : 'Upload'} ${c.name} building photo`}
           >
-            <img
+            <Image
               src={collegeImage(c.id, imageUrl)}
               alt={`${c.name} building`}
-              className="w-full h-full object-cover"
-              loading="lazy"
+              fill
+              sizes="(max-width: 640px) 100vw, (max-width: 768px) 224px, 256px"
+              className="object-cover"
             />
             <span
               className="absolute inset-0 flex items-center justify-center gap-1.5 text-xs font-semibold"

@@ -15,9 +15,13 @@
 // Single mutation path: heart-save goes through useToggleSave → api() → server.
 'use client';
 import { useRouter } from 'next/navigation';
-import { T, C, SHELL_CONTAINER } from '@/lib/tokens';
-import { Btn, Card, Pill, Skeleton, EmptyState } from '@/components/ui';
+import { T, C } from '@/lib/tokens';
+import { Btn, Card, Pill, EmptyState } from '@/components/ui';
 import { I } from '@/components/ui/icons';
+import { StudentPageShell } from '@/components/ui/student-page-shell';
+import { StudentCard } from '@/components/ui/student-card';
+import { StudentSkeleton } from '@/components/ui/student-feedback';
+import { PastelStatTile } from '@/components/ui/student-stats';
 import { useAuth } from '@/lib/auth-context';
 import { useStudentProfile } from '@/features/student/hooks';
 import { useApplications, type ApplicationListItem, useDrafts } from '@/features/admissions/hooks';
@@ -119,33 +123,24 @@ function StatCards({
   completion: number;
 }) {
   const router = useRouter();
-  const cards: { label: string; value: string; icon: React.ReactNode; accent: string; action: string; href: string }[] = [
-    { label: 'Active Applications', value: String(activeApps), icon: <I.File size={18} />, accent: T.trust, action: 'View all', href: '/applications' },
-    { label: 'Saved Colleges', value: String(savedCount), icon: <I.Heart size={18} />, accent: T.growth, action: 'Browse', href: '/saved-colleges' },
-    { label: 'Offers Received', value: String(offers), icon: <I.Tag size={18} />, accent: '#7C3AED', action: 'View details', href: '/applications' },
-    { label: 'Profile Completeness', value: `${completion}%`, icon: <I.PieChart size={18} />, accent: T.action, action: 'Complete now', href: '/profile?tab=personal' },
+  const cards: { label: string; value: string; icon: React.ReactNode; tone: 'indigo' | 'teal' | 'violet' | 'orange'; action: string; href: string }[] = [
+    { label: 'Active Applications', value: String(activeApps), icon: <I.File size={18} />, tone: 'indigo', action: 'View all', href: '/applications' },
+    { label: 'Saved Colleges', value: String(savedCount), icon: <I.Heart size={18} />, tone: 'teal', action: 'Browse', href: '/saved-colleges' },
+    { label: 'Offers Received', value: String(offers), icon: <I.Tag size={18} />, tone: 'violet', action: 'View details', href: '/applications' },
+    { label: 'Profile Completeness', value: `${completion}%`, icon: <I.PieChart size={18} />, tone: 'orange', action: 'Complete now', href: '/profile?tab=personal' },
   ];
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
       {cards.map((c) => (
-        <Card key={c.label} className="p-3 sm:p-4" style={{ background: `${c.accent}14` }}>
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl shrink-0 flex items-center justify-center" style={{ background: `${c.accent}1F`, color: c.accent }}>
-              {c.icon}
-            </div>
-            <div className="min-w-0">
-              <p className="text-2xl font-extrabold leading-none" style={{ color: T.ink }}>{c.value}</p>
-              <p className="text-xs mt-1 truncate" style={{ color: C.body }}>{c.label}</p>
-            </div>
-          </div>
-          <button
-            onClick={() => router.push(c.href)}
-            className="mt-3 text-[11px] font-semibold hover:opacity-80"
-            style={{ color: T.trust }}
-          >
-            {c.action} →
-          </button>
-        </Card>
+        <PastelStatTile
+          key={c.label}
+          tone={c.tone}
+          icon={c.icon}
+          value={c.value}
+          label={c.label}
+          action={c.action}
+          onClick={() => router.push(c.href)}
+        />
       ))}
     </div>
   );
@@ -177,7 +172,7 @@ function ApplicationRow({ app }: { app: ApplicationListItem }) {
 function ApplicationsCard({ apps }: { apps: ApplicationListItem[] }) {
   const router = useRouter();
   return (
-    <Card className="p-1">
+    <StudentCard className="p-1">
       <div className="flex items-center justify-between px-4 pt-4 pb-2">
         <h2 className="text-lg font-extrabold" style={{ color: T.ink }}>Your Applications</h2>
         <button onClick={() => router.push('/applications')} className="text-xs font-semibold hover:opacity-80" style={{ color: T.trust }}>
@@ -196,7 +191,7 @@ function ApplicationsCard({ apps }: { apps: ApplicationListItem[] }) {
           action={<Btn tone="trust" className="!text-xs" onClick={() => router.push('/search')}>Explore colleges</Btn>}
         />
       )}
-    </Card>
+    </StudentCard>
   );
 }
 
@@ -260,7 +255,7 @@ function JourneyCard({ steps }: { steps: JourneyStep[] }) {
   const router = useRouter();
   const pct = Math.round((steps.filter((s) => s.done).length / steps.length) * 100);
   return (
-    <Card className="p-5">
+    <StudentCard className="p-5">
       <h2 className="text-base font-bold" style={{ color: T.ink }}>Your Journey</h2>
       <p className="text-xs mt-0.5" style={{ color: C.body }}>Track your admission progress</p>
       <div className="flex items-center gap-4 mt-4">
@@ -288,7 +283,7 @@ function JourneyCard({ steps }: { steps: JourneyStep[] }) {
           ))}
         </div>
       </div>
-    </Card>
+    </StudentCard>
   );
 }
 
@@ -326,17 +321,20 @@ export function StudentDashboard() {
 
   if (loading) {
     return (
-      <div className={SHELL_CONTAINER + ' py-8 space-y-4'}>
-        <Skeleton className="h-40 rounded-2xl" />
+      <StudentPageShell className="space-y-4">
+        <StudentSkeleton className="h-40 rounded-[32px]" />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <Skeleton className="h-28" /><Skeleton className="h-28" /><Skeleton className="h-28" /><Skeleton className="h-28" />
+          <StudentSkeleton className="h-28 rounded-2xl" />
+          <StudentSkeleton className="h-28 rounded-2xl" />
+          <StudentSkeleton className="h-28 rounded-2xl" />
+          <StudentSkeleton className="h-28 rounded-2xl" />
         </div>
-      </div>
+      </StudentPageShell>
     );
   }
 
   return (
-    <div className={SHELL_CONTAINER + ' py-8 space-y-6'}>
+    <StudentPageShell className="space-y-6">
       <DashboardHero
         firstName={firstName}
         hasDraft={!!latestDraft}
@@ -355,6 +353,6 @@ export function StudentDashboard() {
         </div>
       </div>
       <RecommendedGrid colleges={recommended} />
-    </div>
+    </StudentPageShell>
   );
 }
