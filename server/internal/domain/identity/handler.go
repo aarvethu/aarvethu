@@ -220,6 +220,10 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 
 	user, err := h.svc.repo.GetUserByID(r.Context(), tx, userID)
 	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			phttp.Error(w, http.StatusUnauthorized, "not authenticated")
+			return
+		}
 		phttp.WriteError(w, err)
 		return
 	}

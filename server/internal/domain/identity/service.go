@@ -410,6 +410,9 @@ func (s *Service) Refresh(ctx context.Context, tx pgx.Tx, refreshToken string, i
 
 	user, err := s.repo.GetUserByID(ctx, tx, session.UserID)
 	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil, "", "", phttp.NewUnauthorized("invalid refresh token")
+		}
 		return nil, "", "", fmt.Errorf("get user: %w", err)
 	}
 
