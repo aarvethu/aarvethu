@@ -25,6 +25,7 @@ type SelectionSlotProps = {
   college?: CollegeDetail;
   onRemove: (id: string) => void;
   onChoose: () => void;
+  compact?: boolean;
 };
 
 function trayCopy(count: number) {
@@ -56,13 +57,13 @@ function compareLabel(count: number): string {
   return `Compare ${count} colleges`;
 }
 
-function SelectionSlot({ id, college, onRemove, onChoose }: SelectionSlotProps) {
+function SelectionSlot({ id, college, onRemove, onChoose, compact = false }: SelectionSlotProps) {
   if (!id) {
     return (
       <button
         type="button"
         onClick={onChoose}
-        className="flex min-h-[58px] w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-lumina-border px-3 text-xs font-semibold text-lumina-muted-foreground hover:border-lumina-primary hover:text-lumina-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumina-primary"
+        className={`flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-lumina-border px-2 text-xs font-semibold text-lumina-muted-foreground hover:border-lumina-primary hover:text-lumina-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumina-primary ${compact ? 'min-h-[52px]' : 'min-h-[58px]'}`}
       >
         <I.Plus size={15} /> Choose college
       </button>
@@ -72,24 +73,27 @@ function SelectionSlot({ id, college, onRemove, onChoose }: SelectionSlotProps) 
   if (!college) return <StudentSkeleton className="h-[58px] rounded-2xl" />;
 
   return (
-    <div className="flex min-h-[58px] items-center gap-2 rounded-2xl bg-lumina-secondary/55 p-2">
-      <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl">
+    <div className={`flex items-center gap-2 rounded-2xl bg-lumina-secondary/55 p-2 ${compact ? 'min-h-[52px]' : 'min-h-[58px]'}`}>
+      <div className={`relative shrink-0 overflow-hidden rounded-xl ${compact ? 'h-8 w-8' : 'h-10 w-10'}`}>
         <Image
           src={collegeImage(college.id, college.image_url)}
           alt=""
           fill
-          sizes="40px"
+          sizes={compact ? '32px' : '40px'}
           className="object-cover"
         />
       </div>
-      <span className="min-w-0 flex-1 truncate text-xs font-semibold text-lumina-foreground">
+      <span
+        className="min-w-0 flex-1 truncate text-xs font-semibold text-lumina-foreground"
+        title={college.name}
+      >
         {college.name}
       </span>
       <button
         type="button"
         onClick={() => onRemove(id)}
         aria-label={`Remove ${college.name} from comparison`}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lumina-muted-foreground hover:bg-lumina-muted hover:text-lumina-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumina-primary"
+        className={`flex shrink-0 items-center justify-center rounded-full text-lumina-muted-foreground hover:bg-lumina-muted hover:text-lumina-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumina-primary ${compact ? 'h-8 w-8' : 'h-9 w-9'}`}
       >
         <I.X size={14} />
       </button>
@@ -115,11 +119,51 @@ export function CompareSelectionTray({
   const optionalSelectionCount = Math.max(0, selectedIds.length - 2);
   const showOptional = optionalExpanded || optionalSelectionCount > 0;
 
+  if (compact) {
+    const compactIds = selectedIds.length >= 2
+      ? selectedIds
+      : [selectedIds[0], selectedIds[1]];
+    const compactMessage = selectedIds.length === 0
+      ? 'Pick two colleges to unlock side-by-side results.'
+      : selectedIds.length === 1
+        ? 'One more college is needed to compare.'
+        : 'Ready to compare. You can still add up to 5.';
+
+    return (
+      <StudentCard className="p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-lumina-foreground">Your comparison</h2>
+            <p className="mt-0.5 text-xs text-lumina-muted-foreground">{compactMessage}</p>
+          </div>
+          <span className="shrink-0 rounded-full bg-lumina-primary/10 px-2.5 py-1 text-[11px] font-semibold text-lumina-primary">
+            {selectedIds.length}/5
+          </span>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {compactIds.map((id, index) => (
+            <SelectionSlot
+              key={id || `compact-${index}`}
+              id={id}
+              college={id ? collegeMap.get(id) : undefined}
+              onRemove={onRemove}
+              onChoose={onChoose}
+              compact
+            />
+          ))}
+        </div>
+        <p className="sr-only" role="status" aria-live="polite">
+          {selectedIds.length} of 5 colleges selected
+        </p>
+      </StudentCard>
+    );
+  }
+
   return (
-    <StudentCard className={compact ? 'p-4' : 'p-5'}>
+    <StudentCard className="p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className={compact ? 'text-base font-semibold' : 'text-2xl font-semibold'}>
+          <h2 className="text-2xl font-semibold">
             {copy.title}
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-lumina-muted-foreground">{copy.message}</p>
@@ -129,7 +173,7 @@ export function CompareSelectionTray({
         </span>
       </div>
 
-      <div className={`mt-4 grid gap-2 ${compact ? 'sm:grid-cols-2' : ''}`}>
+      <div className="mt-4 grid gap-2">
         {primaryIds.map((id, index) => (
           <SelectionSlot
             key={id || `primary-${index}`}
@@ -157,7 +201,7 @@ export function CompareSelectionTray({
       </button>
 
       {showOptional ? (
-        <div className={`mt-3 grid gap-2 ${compact ? 'sm:grid-cols-3' : ''}`}>
+        <div className="mt-3 grid gap-2">
           {[0, 1, 2].map((index) => {
             const id = selectedIds[index + 2];
             return (
@@ -178,17 +222,15 @@ export function CompareSelectionTray({
       </p>
       <p className="mt-1 text-[11px] text-lumina-muted-foreground">{copy.hint}</p>
 
-      {!compact ? (
-        <Btn
-          tone="trust"
-          full
-          className="mt-4"
-          disabled={selectedIds.length < 2}
-          onClick={onCompare}
-        >
-          {compareLabel(selectedIds.length)}
-        </Btn>
-      ) : null}
+      <Btn
+        tone="trust"
+        full
+        className="mt-4"
+        disabled={selectedIds.length < 2}
+        onClick={onCompare}
+      >
+        {compareLabel(selectedIds.length)}
+      </Btn>
     </StudentCard>
   );
 }

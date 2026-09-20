@@ -43,13 +43,13 @@ export const MobileTabBar: React.FC = () => {
               onClick={() => router.push(tab.target ?? tab.id)}
               aria-current={active ? 'page' : undefined}
               className="flex-1 flex flex-col items-center justify-center gap-1 min-w-0"
-              style={{ color: active ? T.trust : C.muted }}
+              style={{ color: active ? T.trust : C.body }}
             >
               <span
                 className="flex items-center justify-center rounded-full px-3 py-1"
                 style={{ background: active ? `${T.trust}14` : 'transparent' }}
               >
-                <Icon size={20} color={active ? T.trust : C.muted} />
+                <Icon size={20} color={active ? T.trust : C.body} />
               </span>
               <span className="text-[10px] font-semibold leading-none truncate max-w-full">
                 {tab.label}

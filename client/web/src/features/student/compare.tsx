@@ -391,7 +391,12 @@ function CompareBuilder({ profileData }: { profileData: ProfileResponse }) {
         </div>
         <div className="aur-action-group md:flex-row flex-wrap">
           {compareList.length >= 2 ? (
-            <Btn variant="outline" tone="trust" onClick={expandPicker}>
+            <Btn
+              variant="outline"
+              tone="trust"
+              className="hidden md:inline-flex"
+              onClick={expandPicker}
+            >
               <I.Plus size={14} className="inline mr-1" /> Add another college
             </Btn>
           ) : null}

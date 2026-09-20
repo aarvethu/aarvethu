@@ -7,6 +7,8 @@
 //   ONE <aside> serves both the ≥md sidebar AND the <md overlay drawer (HiCore
 //   pattern): always mounted, fixed inset-y-0 left-0, slides with a pure-CSS
 //   transform on mobile; the same nav + brand + footer highlight in both.
+//   Desktop preserves the continuous role backdrop; mobile paints an opaque
+//   surface so page content never shows through the open navigation drawer.
 //   Collapse (72px) applies on desktop only; the mobile drawer is always 224px
 //   expanded with labels. A sticky hamburger (top-left inside the content card)
 //   opens the drawer on <md; a real backdrop button + Escape close it.
@@ -148,6 +150,9 @@ export function RoleShell({
     <div className="aur-shell-backdrop h-[100dvh] overflow-hidden" style={{ background: th.backdrop }}>
       {/* ===== Single aside: ≥md sidebar AND <md overlay drawer ===== */}
       <aside
+        id="role-navigation-drawer"
+        aria-label={`${roleLabel} navigation`}
+        inert={isMobile && !mobileNavOpen ? true : undefined}
         className={`flex fixed inset-y-0 left-0 flex-col transition-[width,transform] duration-300 ease-in-out overflow-hidden z-50 md:z-30 ${mounted ? '' : 'hidden md:flex'} ${isMobile && !mobileNavOpen ? 'pointer-events-none' : ''}`}
         style={{
           // On mobile the drawer width derives from the viewport (never larger
@@ -155,6 +160,9 @@ export function RoleShell({
           width: isMobile ? 'min(224px, 80vw)' : sidebarWidth,
           transform: isMobile ? (mobileNavOpen ? 'translateX(0)' : 'translateX(-100%)') : 'translateX(0)',
           paddingTop: isMobile ? SAFE_TOP : undefined,
+          background: isMobile ? T.surface : 'transparent',
+          borderRight: isMobile ? `1px solid ${T.border}` : undefined,
+          boxShadow: isMobile ? '12px 0 36px rgba(15, 23, 42, 0.18)' : undefined,
         }}
       >
         {/* Brand header + collapse/close toggle */}
@@ -268,6 +276,8 @@ export function RoleShell({
               className="md:hidden flex items-center gap-1.5 rounded-full px-3 py-2 shadow-md border"
               style={{ background: '#fff', color: T.ink, borderColor: T.border }}
               aria-label="Open menu"
+              aria-controls="role-navigation-drawer"
+              aria-expanded={mobileNavOpen}
             >
               <I.Menu size={16} />
               <span className="text-sm font-semibold">Menu</span>
