@@ -28,7 +28,7 @@ import { useTabParam } from '@/lib/use-tab-param';
  
  const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'reviews', 'questions', 'documents', 'analytics', 'auditlogs'] as const;
  const TAB_LABEL: Record<string, string> = { auditlogs: 'Audit Logs' };
- const FUNNEL_STAGES = ['submitted', 'under_review', 'document_verification', 'shortlisted', 'offer', 'confirmed'];
+ const FUNNEL_STAGES = ['submitted', 'under_review', 'shortlisted', 'offer', 'confirmed'];
  
 export function AdminArea() {
   const { user } = useAuth();

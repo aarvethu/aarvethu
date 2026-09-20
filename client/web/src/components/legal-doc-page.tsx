@@ -1,6 +1,6 @@
 // legal-doc-page.tsx — shared layout for the Terms & Conditions and Refund
 // Policy pages (home-page standard §6.1d). One layout for both docs guarantees
-// identical polish: version/effective meta as a TrustBadge row, Skeleton shimmer
+// identical polish: version/effective metadata row, Skeleton shimmer
 // while loading, EmptyState with retry on error, and a "Related documents"
 // cross-link card (Terms ↔ Refund).
 import React from 'react';

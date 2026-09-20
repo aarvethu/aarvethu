@@ -91,8 +91,7 @@
      ('sla_hours', '24', 'Application review SLA in hours'),
      ('app_fee_formula', '{"rate": 0.005, "base": 300}', 'Application fee = round(tuition * rate) + base'),
      ('admission_fee_pct', '0.1', 'Admission fee = round(tuition * pct)'),
-     ('compare_max', '5', 'Max colleges in compare list'),
-     ('digilocker_mode', '"sandbox"', 'DigiLocker integration mode');
+     ('compare_max', '5', 'Max colleges in compare list');
  
  -- ═══ Colleges ═══
  INSERT INTO catalog.colleges (id, name, short_name, college_code, institution_type, ownership, state, city, district, locality, pin, address, website, official_email, official_phone, alt_phone, established_year, partner_status, rating, reviews_count, score, sponsored, startup_flags, career_flags, industry_flags, panorama_scenes, scholarships, correction_note, description, students_count, linkedin_url, twitter_url, instagram_url, youtube_url, facebook_url, image_url, suspend_reason)
@@ -255,21 +254,20 @@
      ('a0000000-0000-0000-0000-000000000002', 'ARV-APP-00000002', 'aaaa1111-0000-0000-0000-000000000001', 'student@demo.aarvethu.com', '11111111-0000-0000-0000-000000000001', 'a1a1a1a1-0000-0000-0000-0000000000c1', 'under_review', NULL, '2026-07-08 00:00:00+00');
  
  -- ═══ Application Documents ═══
- INSERT INTO admissions.application_documents (application_id, name, status, r2_object_key, digilocker_ref) VALUES
-     ('a0000000-0000-0000-0000-000000000001', 'Passport photo', 'verified', 'docs/app1/d1-photo.jpg', ''),
-     ('a0000000-0000-0000-0000-000000000001', 'Government ID', 'verified', 'docs/app1/d2-govid.pdf', ''),
-     ('a0000000-0000-0000-0000-000000000001', '10th Marksheet', 'verified', 'docs/app1/d3-10th.pdf', 'digilocker:10th/ABCDE'),
-     ('a0000000-0000-0000-0000-000000000001', '12th Marksheet', 'verified', 'docs/app1/d4-12th.pdf', 'digilocker:12th/FGHIJ'),
-     ('a0000000-0000-0000-0000-000000000002', 'Passport photo', 'verified', 'docs/app2/d5-photo.jpg', ''),
-     ('a0000000-0000-0000-0000-000000000002', 'Government ID', 'verified', 'docs/app2/d6-govid.pdf', ''),
-     ('a0000000-0000-0000-0000-000000000002', '10th Marksheet', 'verified', 'docs/app2/d7-10th.pdf', ''),
-     ('a0000000-0000-0000-0000-000000000002', '12th Marksheet', 'uploaded', 'docs/app2/d8-12th.pdf', '');
+ INSERT INTO admissions.application_documents (application_id, name, status, r2_object_key) VALUES
+     ('a0000000-0000-0000-0000-000000000001', 'Passport photo', 'verified', 'docs/app1/d1-photo.jpg'),
+     ('a0000000-0000-0000-0000-000000000001', 'Government ID', 'verified', 'docs/app1/d2-govid.pdf'),
+     ('a0000000-0000-0000-0000-000000000001', '10th Marksheet', 'verified', 'docs/app1/d3-10th.pdf'),
+     ('a0000000-0000-0000-0000-000000000001', '12th Marksheet', 'verified', 'docs/app1/d4-12th.pdf'),
+     ('a0000000-0000-0000-0000-000000000002', 'Passport photo', 'verified', 'docs/app2/d5-photo.jpg'),
+     ('a0000000-0000-0000-0000-000000000002', 'Government ID', 'verified', 'docs/app2/d6-govid.pdf'),
+     ('a0000000-0000-0000-0000-000000000002', '10th Marksheet', 'verified', 'docs/app2/d7-10th.pdf'),
+     ('a0000000-0000-0000-0000-000000000002', '12th Marksheet', 'uploaded', 'docs/app2/d8-12th.pdf');
  
  -- ═══ Application Timeline ═══
  INSERT INTO admissions.application_timeline (application_id, status, note, actor_email, actor_role, created_at) VALUES
      ('a0000000-0000-0000-0000-000000000001', 'submitted', 'Application submitted', 'student@demo.aarvethu.com', 'student', '2026-07-01 00:00:00+00'),
      ('a0000000-0000-0000-0000-000000000001', 'under_review', 'Under admissions review', 'admin@demo.college.com', 'college', '2026-07-03 00:00:00+00'),
-     ('a0000000-0000-0000-0000-000000000001', 'document_verification', 'Documents verified', 'admin@demo.college.com', 'college', '2026-07-05 00:00:00+00'),
      ('a0000000-0000-0000-0000-000000000001', 'shortlisted', 'Shortlisted for CSE', 'admin@demo.college.com', 'college', '2026-07-10 00:00:00+00'),
      ('a0000000-0000-0000-0000-000000000001', 'offer', 'Offer issued — awaiting admission fee', 'admin@demo.college.com', 'college', '2026-07-15 00:00:00+00'),
      ('a0000000-0000-0000-0000-000000000002', 'submitted', 'Application submitted', 'student@demo.aarvethu.com', 'student', '2026-07-08 00:00:00+00'),
@@ -314,13 +312,13 @@
 
 3. College responsibilities: Colleges are responsible for the accuracy of data they submit and for timely review of applications.
 
-4. Document verification: Document and DigiLocker verification in this build may run in sandbox/demo mode and does not constitute official government verification unless explicitly stated otherwise.
+4. Documents: Documents you upload are stored in secure object storage and reviewed by the college; no government verification is performed in this build.
 
 5. Payments: Demo/sandbox payments involve no real money. Production payments, where enabled, are processed by a licensed payment gateway; AARVETHU does not store raw card details.
 
 6. Privacy & data usage: Student mobile numbers are never shared in full with colleges. Documents are private and access-controlled.
 
-7. Third-party integrations: Maps, DigiLocker and payment integrations are provided by third parties under their own terms.
+7. Third-party integrations: Maps and payment integrations are provided by third parties under their own terms.
 
 8. Account security & suspension: Accounts may be suspended for violations of these Terms, with reasons recorded.
 

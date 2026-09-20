@@ -52,14 +52,13 @@ export function ApplicationsTab() {
             </div>
             <div className="flex flex-wrap gap-2 mt-3">
               {a.status === 'submitted' && <Btn className="!text-xs !py-1.5" onClick={() => changeStatus(a.id, 'under_review')}>Start review</Btn>}
-              {a.status === 'under_review' && <Btn className="!text-xs !py-1.5" onClick={() => changeStatus(a.id, 'document_verification')}>Verify documents</Btn>}
-              {a.status === 'document_verification' && (
+              {a.status === 'under_review' && (
                 <>
                   <Btn className="!text-xs !py-1.5" onClick={() => changeStatus(a.id, 'shortlisted')}>Shortlist</Btn>
                   <Btn variant="outline" tone="copper" className="!text-xs !py-1.5" onClick={() => changeStatus(a.id, 'correction_required')}>Request correction</Btn>
                 </>
               )}
-              {a.status === 'correction_required' && <Btn className="!text-xs !py-1.5" onClick={() => changeStatus(a.id, 'document_verification')}>Mark corrected</Btn>}
+              {a.status === 'correction_required' && <Btn className="!text-xs !py-1.5" onClick={() => changeStatus(a.id, 'under_review')}>Mark corrected</Btn>}
               {a.status === 'shortlisted' && <Btn className="!text-xs !py-1.5" onClick={() => changeStatus(a.id, 'offer')}>Issue offer</Btn>}
               {a.status !== 'confirmed' && a.status !== 'rejected' && (
                 <Btn variant="outline" tone="danger" className="!text-xs !py-1.5" onClick={() => changeStatus(a.id, 'rejected')}>Reject</Btn>

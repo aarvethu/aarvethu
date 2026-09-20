@@ -104,24 +104,6 @@
    required: boolean;
  }
  
-// DigiLocker integration disabled (AGENTS.md §3.2) — interfaces commented out.
-// export interface DigiLockerDoc {
-//   doc_type: string;
-//   title: string;
-//   issued_by: string;
-//   issue_date: string;
-//   percentage: number;
-//   year: number;
-//   fetched_at: string;
-//   source: string;
-// }
-
-// export interface DigiLockerConnectResult {
-//   mode: string; // mock | sandbox | production
-//   tenth: DigiLockerDoc;
-//   twelfth: DigiLockerDoc;
-// }
-
  
  // ─── List ────────────────────────────────────────────────────────────────────
  
@@ -333,27 +315,6 @@ export function useDrafts() {
    });
  }
  
-// DigiLocker integration disabled (AGENTS.md §3.2) — hooks commented out.
-// export function useDigiLockerConnect() {
-//   return useMutation({
-//     mutationFn: () => api<DigiLockerConnectResult>(`/digilocker/connect`, { method: 'POST' }),
-//   });
-// }
-
-// // GET /digilocker/status — the active integration mode + label so the client
-// // renders the honest Demo Sandbox tag or the full trust badge.
-// export interface DigiLockerStatus {
-//   mode: string;
-//   label: string;
-// }
-
-// export function useDigiLockerStatus() {
-//   return useQuery<DigiLockerStatus>({
-//     queryKey: ['digilocker-status'],
-//     queryFn: () => api(`/digilocker/status`),
-//   });
-// }
-
 // POST /applications/eligibility-check {college_id, course_id} — apply-flow
 // step 1 (micro-commitment): the server evaluates the student's real academic
 // record against the course's criteria. Never a checkbox decoration.

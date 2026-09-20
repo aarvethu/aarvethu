@@ -457,35 +457,6 @@ export const StatCard: React.FC<{
   </Card>
 );
 
-// TrustBadge — DigiLocker integration badge (apply-flow documents step).
-// mode 'live' renders the full trust badge; 'sandbox' renders the honest
-// Demo/Sandbox tag (AGENTS.md mock-mode disclosure).
-export const TrustBadge: React.FC<{
-  mode?: 'live' | 'sandbox';
-  label?: string;
-}> = ({ mode = 'sandbox', label }) => {
-  if (mode === 'live') {
-    return (
-      <span
-        className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full"
-        style={{ background: `${T.trust}14`, color: T.trust }}
-      >
-        <I.ShieldCheck size={13} />
-        {label || 'Secured by DigiLocker · API Setu'}
-      </span>
-    );
-  }
-  return (
-    <span
-      className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full"
-      style={{ background: `${C.danger}22`, color: C.danger }}
-    >
-      <I.Info size={13} />
-      {label || 'Demo DigiLocker Sandbox'}
-    </span>
-  );
-};
-
 // ExpandableDescription — clamps long text to N lines with a show more/less
 // toggle (college detail eligibility + review cards).
 export const ExpandableDescription: React.FC<{

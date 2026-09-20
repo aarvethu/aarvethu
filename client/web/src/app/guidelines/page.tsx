@@ -60,11 +60,11 @@
           <ul className="space-y-2 text-sm" style={{ color: C.body }}>
            <li className="flex items-start gap-2">
              <I.Check size={15} color={T.growth} className="mt-0.5 shrink-0" />
-             10th and 12th mark sheets (or your DigiLocker copy).
+             10th and 12th mark sheets.
            </li>
            <li className="flex items-start gap-2">
              <I.Check size={15} color={T.growth} className="mt-0.5 shrink-0" />
-             Identity proof (Aadhaar / DigiLocker), where the college requires it.
+             Identity proof (Aadhaar or any government-issued ID).
            </li>
            <li className="flex items-start gap-2">
              <I.Check size={15} color={T.growth} className="mt-0.5 shrink-0" />
@@ -76,8 +76,7 @@
            </li>
          </ul>
          <p className="text-xs mt-3" style={{ color: C.muted }}>
-           Uploads are stored in secure object storage and tied to your
-           application. Verified documents carry a trust badge.
+           Documents are stored securely and tied to your application.
          </p>
        </Card>
  

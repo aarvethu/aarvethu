@@ -154,9 +154,10 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   (Aadhaar removed), shown only when `NEXT_PUBLIC_APP_ENV !== 'production'`. The
   server (identity `RequestOTP`/`VerifyOTP`, and `Register` student path) accepts
   the mobile when the OTP matches the configured `OTP_DEV_CODE`; the check is inert
-  in production. **DigiLocker is disabled end-to-end** (server routes not
-  mounted, UI/hooks commented out) and **Razorpay is disabled** (mock-only
-  payments). Same time-boxed dev-mock surface (AGENTS.md §3.2). Other roles are
+  in production. The former document-verification integration is fully removed;
+  only the historical `document_verification` enum value remains for append-only
+  timeline rows. **Razorpay is disabled** (mock-only payments). Same time-boxed
+  dev-mock surface (AGENTS.md §3.2). Other roles are
   unaffected — staff log in with seeded credentials.
 - The `/login` right panel is static brand copy (same non-functional precedent as
   the landing marketing copy — no data, no state).
@@ -555,8 +556,8 @@ is preserved verbatim via the same handlers.
 | View Details | expandable panel: full real timeline (status + note + date), payments, refund pills | `useTimeline`, `usePayments`, `useRefunds` |
 | Kebab "…" | withdraw & refund / view+download receipts / view+download admission letter / request cancellation (verbatim) | existing handlers |
 
-**Stepper derivation (display-only, no data change):** the 8 real statuses map to 5
-display stages — `submitted`→1; `under_review`/`document_verification`/`correction_required`→2
+**Stepper derivation (display-only, no data change):** the active statuses map to 5
+display stages — `submitted`→1; `under_review`/`correction_required`→2
 ("Documents Under Review"); `shortlisted`→3 ("Interview / Counselling"); `offer`/`fee_pending`→4
 ("Offer Received"); `confirmed`→5 ("Admission Confirmation"). A stage is *done* once a real
 `useTimeline` entry for any of its statuses exists; the earliest non-done stage is *current*

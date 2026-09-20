@@ -1,7 +1,7 @@
  // tokens.ts — AARVETHU design system tokens (single source of truth).
  //
  // New color roles (supersede Phase 0 §0.10 — user-directed amendment, AGENTS.md §3.3):
- //   trust  #0052CC  — TopBar/header bg, links, focus rings, verified badges, DigiLocker/API Setu zone,
+//   trust  #0052CC  — TopBar/header bg, links, focus rings, verified badges,
  //                     primary buttons that are not conversion CTAs
  //   action #FF6600  — ONLY high-value CTAs: "Apply Now", "Check Eligibility", "Top-Up Credits",
  //                     "Sponsor Profile", "Log in"
