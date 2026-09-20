@@ -31,7 +31,6 @@ import {
   AcademicInfo,
   PreferenceInfo,
 } from '@/features/student/hooks';
-import { useApplications, useDocumentView } from '@/features/admissions/hooks';
 import { useCollegeDetail } from '@/hooks/use-college-detail';
 import { api } from '@/lib/api-client';
 import { INDIA_STATES, DISTRICTS_BY_STATE, STREAM_DEGREE_COURSE } from '@/lib/india';
@@ -40,14 +39,13 @@ import { useTabParam } from '@/lib/use-tab-param';
 import { StudentPageShell } from '@/components/ui/student-page-shell';
 import { StudentCard } from '@/components/ui/student-card';
 
-const SECTIONS = ['personal', 'academic', 'preferences', 'documents', 'account'] as const;
+const SECTIONS = ['personal', 'academic', 'preferences', 'account'] as const;
 type Section = (typeof SECTIONS)[number];
 
 const SECTION_META: Record<Section, { label: string; mobileLabel: string; icon: React.ReactNode }> = {
   personal: { label: 'Personal Information', mobileLabel: 'Personal', icon: <I.UserRound size={18} /> },
   academic: { label: 'Academic Information', mobileLabel: 'Academic', icon: <I.GraduationCap size={18} /> },
   preferences: { label: 'Preferences', mobileLabel: 'Preferences', icon: <I.Sliders size={18} /> },
-  documents: { label: 'Documents', mobileLabel: 'Documents', icon: <I.File size={18} /> },
   account: { label: 'Account Settings', mobileLabel: 'Account', icon: <I.Settings size={18} /> },
 };
 
@@ -292,7 +290,6 @@ function ProfileBody() {
               onSave={() => save('preferences')}
             />
           )}
-          {active === 'documents' && <DocumentsSection />}
           {active === 'account' && <AccountSection />}
         </div>
 
@@ -632,79 +629,6 @@ function PreferencesSection({
           <Btn tone="trust" onClick={onSave}>Save changes</Btn>
           <Btn variant="outline" tone="trust" onClick={onSave}>Cancel</Btn>
         </div>
-      </div>
-    </StudentCard>
-  );
-}
-
-// ═══ Documents ═══
-function DocumentsSection() {
-  const viewDoc = useDocumentView();
-  const { notify } = useToast();
-  const { data: appsData } = useApplications();
-  const applications = appsData?.applications;
-
-  const [docs, setDocs] = useState<Array<{ id: string; name: string; status: string; college: string }>>([]);
-  useEffect(() => {
-    (async () => {
-      const all: Array<{ id: string; name: string; status: string; college: string }> = [];
-      for (const a of applications ?? []) {
-        try {
-          const res = await api<{ documents: Array<{ id: string; name: string; status: string }> }>(
-            `/applications/${a.id}/documents`,
-          );
-          res.documents.forEach((d) => all.push({ ...d, college: a.college_name }));
-        } catch {
-          // Skip apps whose documents are unavailable.
-        }
-      }
-      setDocs(all);
-    })();
-  }, [applications]);
-
-  return (
-    <StudentCard className="p-5">
-      <h2 className="text-lg font-bold" style={{ color: T.ink }}>Documents</h2>
-      <p className="text-sm mt-0.5" style={{ color: C.body }}>
-        Documents you&apos;ve uploaded as part of your applications.
-      </p>
-      <div className="mt-5">
-        {docs.length === 0 ? (
-          <p className="text-sm" style={{ color: C.faint }}>
-            No documents uploaded yet — upload during an application.
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {docs.map((d) => (
-              <div key={d.id} className="p-4 flex items-center justify-between rounded-xl" style={{ border: `1px solid ${C.border}` }}>
-                <div className="flex items-center gap-3">
-                  <I.File size={18} color={T.trust} />
-                  <div>
-                    <p className="text-sm font-medium">{d.name}</p>
-                    <p className="text-xs" style={{ color: C.faint }}>{d.college}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <button
-                    onClick={() =>
-                      viewDoc.mutate(d.id, {
-                        onSuccess: (res) => window.open(res.url, '_blank'),
-                        onError: (err) => notify(err.message),
-                      })
-                    }
-                    className="text-xs underline font-medium"
-                    style={{ color: T.trust }}
-                  >
-                    View
-                  </button>
-                  <StudentBadge variant={studentStatusVariant(d.status)}>
-                    {d.status}
-                  </StudentBadge>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </StudentCard>
   );

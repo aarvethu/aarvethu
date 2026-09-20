@@ -2,9 +2,9 @@
 // (student applications tracker, doc §6.1i). A DITTO of the reference tracker
 // image, replacing the retired components/application-card.tsx (its only prior
 // consumer). Every visible value is REAL — status, college/city/pin, course,
-// app number, deadline, timeline dates, document count, offer date — no invented
+// app number, deadline, timeline dates, offer date — no invented
 // figures (AGENTS.md §3.4). All prior behavior is preserved verbatim: withdraw,
-// receipts + admission letter (jspdf), cancel-admission window, documents panel,
+// receipts + admission letter (jspdf), cancel-admission window,
 // per-app college chat, PaymentModal, and the offer-review modal.
 'use client';
 import { useState } from 'react';
@@ -20,14 +20,12 @@ import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
 import {
   useApplications,
-  useDocuments,
   usePayments,
   useRefunds,
   useWithdraw,
   useCancelAdmission,
   useAcceptOffer,
   useTimeline,
-  useDocumentView,
   type ApplicationListItem,
   type Payment,
   type TimelineEntry,
@@ -63,13 +61,11 @@ export const StudentApplicationCard: React.FC<{
   const { notify } = useToast();
   const [payOpen, setPayOpen] = useState<PayOpen | null>(null);
   const [offerModalOpen, setOfferModalOpen] = useState(false);
-  const [docOpen, setDocOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
   const { data: college } = useCollegeDetail(app.college_id);
-  const { data: docsData } = useDocuments(app.id);
   const { data: payData } = usePayments(app.id);
   const { data: refundsData } = useRefunds();
   const { data: chatsData } = useChats();
@@ -77,14 +73,12 @@ export const StudentApplicationCard: React.FC<{
   const withdraw = useWithdraw();
   const cancelAdmission = useCancelAdmission();
   const acceptOffer = useAcceptOffer();
-  const viewDoc = useDocumentView();
   const sendChat = useSendChat();
 
   const { data: refundDoc } = useLegalDoc('refund_policy');
   const { data: termsDoc } = useLegalDoc('terms');
 
   const course = college?.courses.find((x) => x.id === app.course_id);
-  const documents = docsData?.documents || [];
   const payments = payData?.payments || [];
   const timeline: TimelineEntry[] = timelineData?.timeline || [];
   const refunds = (refundsData?.refund_requests || []).filter(
@@ -216,13 +210,6 @@ export const StudentApplicationCard: React.FC<{
         setOfferModalOpen(false);
         setPayOpen({ type: 'admission_fee', amount: admissionFee, applicationId: app.id });
       },
-      onError: (err) => notify(err.message),
-    });
-  }
-
-  function handleViewDoc(docId: string) {
-    viewDoc.mutate(docId, {
-      onSuccess: (res) => window.open(res.url, '_blank'),
       onError: (err) => notify(err.message),
     });
   }
@@ -449,15 +436,6 @@ export const StudentApplicationCard: React.FC<{
       {/* ─── Footer row: chip buttons + status CTA + View Details + kebab ───── */}
       <div className="mt-5 pt-4 border-t flex flex-wrap items-center gap-2" style={{ borderColor: C.border }}>
         <button
-          onClick={() => setDocOpen((v) => !v)}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-xl px-3 py-2 min-h-[40px] hover:opacity-80"
-          style={{ background: C.bubble, color: T.ink }}
-        >
-          <I.File size={13} color={C.muted} />
-          Documents / {documents.length} uploaded
-          <I.ChevronRight size={13} color={C.muted} />
-        </button>
-        <button
           onClick={() => setChatOpen((v) => !v)}
           className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-xl px-3 py-2 min-h-[40px] hover:opacity-80"
           style={{ background: C.bubble, color: T.ink }}
@@ -582,31 +560,6 @@ export const StudentApplicationCard: React.FC<{
                 ))}
               </div>
             </>
-          )}
-        </div>
-      )}
-
-      {/* ─── Documents panel (preserved verbatim) ──────────────────────────── */}
-      {docOpen && (
-        <div className="mt-4 pt-4 border-t space-y-2" style={{ borderColor: C.border }}>
-          {documents.map((d) => (
-            <div key={d.id} className="flex items-center justify-between text-xs">
-              <span className="flex items-center gap-2">
-                <I.File size={13} color={C.faint} />
-                {d.name}
-              </span>
-              <div className="flex items-center gap-2">
-                <button onClick={() => handleViewDoc(d.id)} className="underline font-medium" style={{ color: T.jade }}>
-                  View
-                </button>
-                <StudentBadge variant={studentStatusVariant(d.status)}>{d.status}</StudentBadge>
-              </div>
-            </div>
-          ))}
-          {documents.length === 0 && (
-            <p className="text-xs" style={{ color: C.faint }}>
-              No documents uploaded for this application.
-            </p>
           )}
         </div>
       )}

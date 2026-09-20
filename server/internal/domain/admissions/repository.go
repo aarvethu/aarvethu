@@ -1,97 +1,97 @@
- // Package admissions — repository layer.
- // SQL queries for admissions.applications, application_timeline, and
- // application_drafts. Uses the pgx.Tx from the RLS middleware context.
- // RLS policies (§11.3, §11.10) scope every read/write to the current user's
- // student_email; we also pass the authenticated identity in for correctness.
- package admissions
- 
- import (
- 	"context"
- 	"crypto/rand"
- 	"errors"
- 	"fmt"
- 	"time"
- 
- 	"github.com/jackc/pgx/v5"
- )
- 
- var ErrNotFound = errors.New("admissions: not found")
- 
- // Repository handles all SQL for the admissions domain.
- type Repository struct{}
- 
- func NewRepository() *Repository { return &Repository{} }
- 
- // codeAlphabet is the reference genCode alphabet (L341).
- const codeAlphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
- 
- // genCode implements the reference code generator (L340–346):
- // "ARV-" + prefix + "-" + 8 random chars from the alphabet — e.g.
- // ARV-APP-A1B2C3D4. Random (not sequential) by design: works under RLS where
- // each student only sees their own rows, and matches seed values like
- // ARV-APP-00000001 / ARV-STU-A1B2C3D4.
- func genCode(prefix string) string {
- 	b := make([]byte, 8)
- 	if _, err := rand.Read(b); err != nil {
- 		// crypto/rand failure is unrecoverable; fall back deterministically.
- 		return fmt.Sprintf("ARV-%s-%08d", prefix, time.Now().UnixNano()%1e8)
- 	}
- 	for i, v := range b {
- 		b[i] = codeAlphabet[int(v)%len(codeAlphabet)]
- 	}
- 	return fmt.Sprintf("ARV-%s-%s", prefix, string(b))
- }
- 
- // nextAppNumber returns the application number for a new application
- // (reference: genCode("APP")).
- func (r *Repository) nextAppNumber(ctx context.Context, tx pgx.Tx) (string, error) {
- 	return genCode("APP"), nil
- }
- 
- // CourseBelongsToCollege verifies a course exists and belongs to the given college.
- func (r *Repository) CourseBelongsToCollege(ctx context.Context, tx pgx.Tx, collegeID, courseID string) (bool, error) {
- 	var one int
- 	if err := tx.QueryRow(ctx, `
+// Package admissions — repository layer.
+// SQL queries for admissions.applications, application_timeline, and
+// application_drafts. Uses the pgx.Tx from the RLS middleware context.
+// RLS policies (§11.3, §11.10) scope every read/write to the current user's
+// student_email; we also pass the authenticated identity in for correctness.
+package admissions
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+var ErrNotFound = errors.New("admissions: not found")
+
+// Repository handles all SQL for the admissions domain.
+type Repository struct{}
+
+func NewRepository() *Repository { return &Repository{} }
+
+// codeAlphabet is the reference genCode alphabet (L341).
+const codeAlphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+// genCode implements the reference code generator (L340–346):
+// "ARV-" + prefix + "-" + 8 random chars from the alphabet — e.g.
+// ARV-APP-A1B2C3D4. Random (not sequential) by design: works under RLS where
+// each student only sees their own rows, and matches seed values like
+// ARV-APP-00000001 / ARV-STU-A1B2C3D4.
+func genCode(prefix string) string {
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		// crypto/rand failure is unrecoverable; fall back deterministically.
+		return fmt.Sprintf("ARV-%s-%08d", prefix, time.Now().UnixNano()%1e8)
+	}
+	for i, v := range b {
+		b[i] = codeAlphabet[int(v)%len(codeAlphabet)]
+	}
+	return fmt.Sprintf("ARV-%s-%s", prefix, string(b))
+}
+
+// nextAppNumber returns the application number for a new application
+// (reference: genCode("APP")).
+func (r *Repository) nextAppNumber(ctx context.Context, tx pgx.Tx) (string, error) {
+	return genCode("APP"), nil
+}
+
+// CourseBelongsToCollege verifies a course exists and belongs to the given college.
+func (r *Repository) CourseBelongsToCollege(ctx context.Context, tx pgx.Tx, collegeID, courseID string) (bool, error) {
+	var one int
+	if err := tx.QueryRow(ctx, `
  		SELECT 1 FROM catalog.courses
  		WHERE id = $1 AND college_id = $2 AND archived = false`, courseID, collegeID).Scan(&one); err != nil {
- 		if errors.Is(err, pgx.ErrNoRows) {
- 			return false, nil
- 		}
- 		return false, err
- 	}
- 	return true, nil
- }
- 
- // FindActiveApplication returns the student's non-terminal application for the
- // college+course pair, if any. Reference duplicate rule (L1117/L1127): an
- // existing application blocks a new one unless it is rejected or withdrawn.
- func (r *Repository) FindActiveApplication(ctx context.Context, tx pgx.Tx, studentEmail, collegeID, courseID string) (*Application, error) {
- 	row := tx.QueryRow(ctx, `
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
+// FindActiveApplication returns the student's non-terminal application for the
+// college+course pair, if any. Reference duplicate rule (L1117/L1127): an
+// existing application blocks a new one unless it is rejected or withdrawn.
+func (r *Repository) FindActiveApplication(ctx context.Context, tx pgx.Tx, studentEmail, collegeID, courseID string) (*Application, error) {
+	row := tx.QueryRow(ctx, `
  		SELECT id::text, app_number, student_id, student_email,
  		       college_id::text, course_id::text, status,
  		       COALESCE(admission_number,''), created_at::text, updated_at::text
  		FROM admissions.applications
  		WHERE student_email = $1 AND college_id = $2::uuid AND course_id = $3::uuid
  		  AND status NOT IN ('rejected', 'withdrawn')`,
- 		studentEmail, collegeID, courseID)
- 
- 	var a Application
- 	err := row.Scan(&a.ID, &a.AppNumber, &a.StudentID, &a.StudentEmail,
- 		&a.CollegeID, &a.CourseID, &a.Status, &a.AdmissionNumber, &a.CreatedAt, &a.UpdatedAt)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return nil, nil
- 	}
- 	if err != nil {
- 		return nil, err
- 	}
- 	return &a, nil
- }
- 
- // ListApplicationsForCollege returns applications for the caller's college
- // (RLS apps_college policy scopes visibility; college portal review tab).
- // Includes student name/mobile for the reference college portal display.
- func (r *Repository) ListApplicationsForCollege(ctx context.Context, tx pgx.Tx, collegeID string) ([]ApplicationListItem, error) {
- 	rows, err := tx.Query(ctx, `
+		studentEmail, collegeID, courseID)
+
+	var a Application
+	err := row.Scan(&a.ID, &a.AppNumber, &a.StudentID, &a.StudentEmail,
+		&a.CollegeID, &a.CourseID, &a.Status, &a.AdmissionNumber, &a.CreatedAt, &a.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &a, nil
+}
+
+// ListApplicationsForCollege returns applications for the caller's college
+// (RLS apps_college policy scopes visibility; college portal review tab).
+// Includes student name/mobile for the reference college portal display.
+func (r *Repository) ListApplicationsForCollege(ctx context.Context, tx pgx.Tx, collegeID string) ([]ApplicationListItem, error) {
+	rows, err := tx.Query(ctx, `
  		SELECT a.id::text, a.app_number, a.college_id::text, c.name, COALESCE(c.short_name,''),
  		       a.course_id::text, co.name, co.degree, a.status::text,
  		       COALESCE(a.admission_number,''), a.created_at::text, a.updated_at::text,
@@ -102,43 +102,43 @@
  		LEFT JOIN platform.users u ON u.email = a.student_email
  		WHERE a.college_id = $1::uuid
  		ORDER BY a.created_at DESC`, collegeID)
- 	if err != nil {
- 		return nil, err
- 	}
- 	defer rows.Close()
- 
- 	var items []ApplicationListItem
- 	for rows.Next() {
- 		var it ApplicationListItem
- 		if err := rows.Scan(&it.ID, &it.AppNumber, &it.CollegeID, &it.CollegeName, &it.CollegeShort,
- 			&it.CourseID, &it.CourseName, &it.CourseDegree, &it.Status,
- 			&it.AdmissionNumber, &it.CreatedAt, &it.UpdatedAt,
- 			&it.StudentEmail, &it.StudentName); err != nil {
- 			return nil, err
- 		}
- 		items = append(items, it)
- 	}
- 	if err := rows.Err(); err != nil {
- 		return nil, err
- 	}
- 
- 	// Attach the latest timeline entry for each application.
- 	for i := range items {
- 		latest, err := r.LatestTimeline(ctx, tx, items[i].ID)
- 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
- 			return nil, err
- 		}
- 		if latest != nil {
- 			items[i].LatestEntry = latest
- 		}
- 	}
- 	return items, nil
- }
- 
- // ListApplications returns the current student's applications with college/course
- // display info and their latest timeline entry.
- func (r *Repository) ListApplications(ctx context.Context, tx pgx.Tx, studentEmail string) ([]ApplicationListItem, error) {
- 	rows, err := tx.Query(ctx, `
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var items []ApplicationListItem
+	for rows.Next() {
+		var it ApplicationListItem
+		if err := rows.Scan(&it.ID, &it.AppNumber, &it.CollegeID, &it.CollegeName, &it.CollegeShort,
+			&it.CourseID, &it.CourseName, &it.CourseDegree, &it.Status,
+			&it.AdmissionNumber, &it.CreatedAt, &it.UpdatedAt,
+			&it.StudentEmail, &it.StudentName); err != nil {
+			return nil, err
+		}
+		items = append(items, it)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Attach the latest timeline entry for each application.
+	for i := range items {
+		latest, err := r.LatestTimeline(ctx, tx, items[i].ID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		if latest != nil {
+			items[i].LatestEntry = latest
+		}
+	}
+	return items, nil
+}
+
+// ListApplications returns the current student's applications with college/course
+// display info and their latest timeline entry.
+func (r *Repository) ListApplications(ctx context.Context, tx pgx.Tx, studentEmail string) ([]ApplicationListItem, error) {
+	rows, err := tx.Query(ctx, `
  		SELECT a.id::text, a.app_number, a.college_id::text, c.name, COALESCE(c.short_name,''),
  		       a.course_id::text, co.name, co.degree, a.status::text,
  		       COALESCE(a.admission_number,''), a.offer_accepted_at::text, a.created_at::text, a.updated_at::text
@@ -147,158 +147,158 @@
  		JOIN catalog.courses co ON co.id = a.course_id
  		WHERE a.student_email = $1
  		ORDER BY a.created_at DESC`, studentEmail)
- 	if err != nil {
- 		return nil, err
- 	}
- 	defer rows.Close()
- 
- 	var items []ApplicationListItem
- 	for rows.Next() {
- 		var it ApplicationListItem
- 		if err := rows.Scan(&it.ID, &it.AppNumber, &it.CollegeID, &it.CollegeName, &it.CollegeShort,
- 			&it.CourseID, &it.CourseName, &it.CourseDegree, &it.Status,
- 			&it.AdmissionNumber, &it.OfferAcceptedAt, &it.CreatedAt, &it.UpdatedAt); err != nil {
- 			return nil, err
- 		}
- 		items = append(items, it)
- 	}
- 	if err := rows.Err(); err != nil {
- 		return nil, err
- 	}
- 
- 	// Attach the latest timeline entry for each application.
- 	for i := range items {
- 		latest, err := r.LatestTimeline(ctx, tx, items[i].ID)
- 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
- 			return nil, err
- 		}
- 		if latest != nil {
- 			items[i].LatestEntry = latest
- 		}
- 	}
- 	if items == nil {
- 		items = []ApplicationListItem{}
- 	}
- 	return items, nil
- }
- 
- // CreateApplication inserts a new application (initial status 'submitted') plus
- // its initial timeline entry, and returns the created application.
- func (r *Repository) CreateApplication(ctx context.Context, tx pgx.Tx, studentEmail string, studentID, collegeID, courseID string) (*Application, error) {
- 	appNumber, err := r.nextAppNumber(ctx, tx)
- 	if err != nil {
- 		return nil, err
- 	}
- 
- 	var id, createdAt, updatedAt string
- 	err = tx.QueryRow(ctx, `
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var items []ApplicationListItem
+	for rows.Next() {
+		var it ApplicationListItem
+		if err := rows.Scan(&it.ID, &it.AppNumber, &it.CollegeID, &it.CollegeName, &it.CollegeShort,
+			&it.CourseID, &it.CourseName, &it.CourseDegree, &it.Status,
+			&it.AdmissionNumber, &it.OfferAcceptedAt, &it.CreatedAt, &it.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, it)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Attach the latest timeline entry for each application.
+	for i := range items {
+		latest, err := r.LatestTimeline(ctx, tx, items[i].ID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		if latest != nil {
+			items[i].LatestEntry = latest
+		}
+	}
+	if items == nil {
+		items = []ApplicationListItem{}
+	}
+	return items, nil
+}
+
+// CreateApplication inserts a new application (initial status 'submitted') plus
+// its initial timeline entry, and returns the created application.
+func (r *Repository) CreateApplication(ctx context.Context, tx pgx.Tx, studentEmail string, studentID, collegeID, courseID string) (*Application, error) {
+	appNumber, err := r.nextAppNumber(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+
+	var id, createdAt, updatedAt string
+	err = tx.QueryRow(ctx, `
  		INSERT INTO admissions.applications (app_number, student_id, student_email, college_id, course_id, status)
  		VALUES ($1, $2, $3, $4, $5, 'submitted')
  		RETURNING id::text, created_at::text, updated_at::text`,
- 		appNumber, studentID, studentEmail, collegeID, courseID,
- 	).Scan(&id, &createdAt, &updatedAt)
- 	if err != nil {
- 		return nil, err
- 	}
- 
- 	app := &Application{
- 		ID:           id,
- 		AppNumber:    appNumber,
- 		StudentID:    studentID,
- 		StudentEmail: studentEmail,
- 		CollegeID:    collegeID,
- 		CourseID:     courseID,
- 		Status:       "submitted",
- 		CreatedAt:    createdAt,
- 		UpdatedAt:    updatedAt,
- 	}
- 
- 	// Initial timeline entry.
- 	if _, err := tx.Exec(ctx, `
+		appNumber, studentID, studentEmail, collegeID, courseID,
+	).Scan(&id, &createdAt, &updatedAt)
+	if err != nil {
+		return nil, err
+	}
+
+	app := &Application{
+		ID:           id,
+		AppNumber:    appNumber,
+		StudentID:    studentID,
+		StudentEmail: studentEmail,
+		CollegeID:    collegeID,
+		CourseID:     courseID,
+		Status:       "submitted",
+		CreatedAt:    createdAt,
+		UpdatedAt:    updatedAt,
+	}
+
+	// Initial timeline entry.
+	if _, err := tx.Exec(ctx, `
  		INSERT INTO admissions.application_timeline (application_id, status, note, actor_email, actor_role)
  		VALUES ($1, 'submitted', 'Application submitted', $2, 'student')`,
- 		id, studentEmail); err != nil {
- 		return nil, err
- 	}
- 
- 	return app, nil
- }
- 
- // GetDraft returns the current user's draft for a college+course (or the first/
- // all drafts when ids are empty — handler decides). Returns nil when not found.
- func (r *Repository) GetDraft(ctx context.Context, tx pgx.Tx, studentEmail, collegeID, courseID string) (*ApplicationDraft, error) {
- 	query := `
+		id, studentEmail); err != nil {
+		return nil, err
+	}
+
+	return app, nil
+}
+
+// GetDraft returns the current user's draft for a college+course (or the first/
+// all drafts when ids are empty — handler decides). Returns nil when not found.
+func (r *Repository) GetDraft(ctx context.Context, tx pgx.Tx, studentEmail, collegeID, courseID string) (*ApplicationDraft, error) {
+	query := `
  		SELECT id::text, student_email, college_id::text, course_id::text,
  		       step::int, form_data, created_at::text, updated_at::text
  		FROM admissions.application_drafts
  		WHERE student_email = $1`
- 	args := []interface{}{studentEmail}
- 	if collegeID != "" && courseID != "" {
- 		query += ` AND college_id = $2 AND course_id = $3`
- 		args = append(args, collegeID, courseID)
- 	} else {
- 		// If filtering by college only, fall back to that college.
- 		if collegeID != "" {
- 			query += ` AND college_id = $2`
- 			args = append(args, collegeID)
- 		}
- 	}
- 	query += ` ORDER BY updated_at DESC LIMIT 1`
- 
- 	row := tx.QueryRow(ctx, query, args...)
- 	var d ApplicationDraft
- 	if err := row.Scan(&d.ID, &d.StudentEmail, &d.CollegeID, &d.CourseID,
- 		&d.Step, &d.FormData, &d.CreatedAt, &d.UpdatedAt); err != nil {
- 		if errors.Is(err, pgx.ErrNoRows) {
- 			return nil, nil
- 		}
- 		return nil, err
- 	}
- 	return &d, nil
- }
- 
- // ListDrafts returns all of the current user's drafts.
- func (r *Repository) ListDrafts(ctx context.Context, tx pgx.Tx, studentEmail string) ([]ApplicationDraft, error) {
- 	rows, err := tx.Query(ctx, `
+	args := []interface{}{studentEmail}
+	if collegeID != "" && courseID != "" {
+		query += ` AND college_id = $2 AND course_id = $3`
+		args = append(args, collegeID, courseID)
+	} else {
+		// If filtering by college only, fall back to that college.
+		if collegeID != "" {
+			query += ` AND college_id = $2`
+			args = append(args, collegeID)
+		}
+	}
+	query += ` ORDER BY updated_at DESC LIMIT 1`
+
+	row := tx.QueryRow(ctx, query, args...)
+	var d ApplicationDraft
+	if err := row.Scan(&d.ID, &d.StudentEmail, &d.CollegeID, &d.CourseID,
+		&d.Step, &d.FormData, &d.CreatedAt, &d.UpdatedAt); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &d, nil
+}
+
+// ListDrafts returns all of the current user's drafts.
+func (r *Repository) ListDrafts(ctx context.Context, tx pgx.Tx, studentEmail string) ([]ApplicationDraft, error) {
+	rows, err := tx.Query(ctx, `
  		SELECT id::text, student_email, college_id::text, course_id::text,
  		       step::int, form_data, created_at::text, updated_at::text
  		FROM admissions.application_drafts
  		WHERE student_email = $1
  		ORDER BY updated_at DESC`, studentEmail)
- 	if err != nil {
- 		return nil, err
- 	}
- 	defer rows.Close()
- 	var drafts []ApplicationDraft
- 	for rows.Next() {
- 		var d ApplicationDraft
- 		if err := rows.Scan(&d.ID, &d.StudentEmail, &d.CollegeID, &d.CourseID,
- 			&d.Step, &d.FormData, &d.CreatedAt, &d.UpdatedAt); err != nil {
- 			return nil, err
- 		}
- 		drafts = append(drafts, d)
- 	}
- 	if drafts == nil {
- 		drafts = []ApplicationDraft{}
- 	}
- 	return drafts, rows.Err()
- }
- 
- // DeleteDraft clears the current user's draft for a college+course
- // (reference: delete d.drafts[draftKey] on submit). Only deletes when the row
- // belongs to the caller — RLS also enforces this.
- func (r *Repository) DeleteDraft(ctx context.Context, tx pgx.Tx, studentEmail, collegeID, courseID string) error {
- 	_, err := tx.Exec(ctx, `
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var drafts []ApplicationDraft
+	for rows.Next() {
+		var d ApplicationDraft
+		if err := rows.Scan(&d.ID, &d.StudentEmail, &d.CollegeID, &d.CourseID,
+			&d.Step, &d.FormData, &d.CreatedAt, &d.UpdatedAt); err != nil {
+			return nil, err
+		}
+		drafts = append(drafts, d)
+	}
+	if drafts == nil {
+		drafts = []ApplicationDraft{}
+	}
+	return drafts, rows.Err()
+}
+
+// DeleteDraft clears the current user's draft for a college+course
+// (reference: delete d.drafts[draftKey] on submit). Only deletes when the row
+// belongs to the caller — RLS also enforces this.
+func (r *Repository) DeleteDraft(ctx context.Context, tx pgx.Tx, studentEmail, collegeID, courseID string) error {
+	_, err := tx.Exec(ctx, `
  		DELETE FROM admissions.application_drafts
  		WHERE student_email = $1 AND college_id = $2::uuid AND course_id = $3::uuid`,
- 		studentEmail, collegeID, courseID)
- 	return err
- }
- 
- // UpsertDraft inserts or updates the current user's draft for a college+course.
- func (r *Repository) UpsertDraft(ctx context.Context, tx pgx.Tx, studentEmail, collegeID, courseID string, step int, formData []byte) (*ApplicationDraft, error) {
- 	var id, createdAt, updatedAt string
- 	err := tx.QueryRow(ctx, `
+		studentEmail, collegeID, courseID)
+	return err
+}
+
+// UpsertDraft inserts or updates the current user's draft for a college+course.
+func (r *Repository) UpsertDraft(ctx context.Context, tx pgx.Tx, studentEmail, collegeID, courseID string, step int, formData []byte) (*ApplicationDraft, error) {
+	var id, createdAt, updatedAt string
+	err := tx.QueryRow(ctx, `
  		INSERT INTO admissions.application_drafts (student_email, college_id, course_id, step, form_data)
  		VALUES ($1, $2, $3, $4, $5)
  		ON CONFLICT (student_email, college_id, course_id) DO UPDATE SET
@@ -306,55 +306,55 @@
  			form_data = EXCLUDED.form_data,
  			updated_at = now()
  		RETURNING id::text, created_at::text, updated_at::text`,
- 		studentEmail, collegeID, courseID, step, formData,
- 	).Scan(&id, &createdAt, &updatedAt)
- 	if err != nil {
- 		return nil, err
- 	}
- 	return &ApplicationDraft{
- 		ID:           id,
- 		StudentEmail: studentEmail,
- 		CollegeID:    collegeID,
- 		CourseID:     courseID,
- 		Step:         step,
- 		FormData:     formData,
- 		CreatedAt:    createdAt,
- 		UpdatedAt:    updatedAt,
- 	}, nil
- }
- 
- // ListTimeline returns the full timeline for the given application (scoped to
- // the current student by RLS on applications).
- func (r *Repository) ListTimeline(ctx context.Context, tx pgx.Tx, applicationID string) ([]TimelineEntry, error) {
- 	rows, err := tx.Query(ctx, `
+		studentEmail, collegeID, courseID, step, formData,
+	).Scan(&id, &createdAt, &updatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return &ApplicationDraft{
+		ID:           id,
+		StudentEmail: studentEmail,
+		CollegeID:    collegeID,
+		CourseID:     courseID,
+		Step:         step,
+		FormData:     formData,
+		CreatedAt:    createdAt,
+		UpdatedAt:    updatedAt,
+	}, nil
+}
+
+// ListTimeline returns the full timeline for the given application (scoped to
+// the current student by RLS on applications).
+func (r *Repository) ListTimeline(ctx context.Context, tx pgx.Tx, applicationID string) ([]TimelineEntry, error) {
+	rows, err := tx.Query(ctx, `
  		SELECT t.id::text, t.application_id::text, t.status::text,
  		       COALESCE(t.note,''), COALESCE(t.actor_email,''), COALESCE(t.actor_role::text,''),
  		       t.created_at::text
  		FROM admissions.application_timeline t
  		WHERE t.application_id = $1
  		ORDER BY t.created_at ASC`, applicationID)
- 	if err != nil {
- 		return nil, err
- 	}
- 	defer rows.Close()
- 	var entries []TimelineEntry
- 	for rows.Next() {
- 		var e TimelineEntry
- 		if err := rows.Scan(&e.ID, &e.ApplicationID, &e.Status, &e.Note,
- 			&e.ActorEmail, &e.ActorRole, &e.CreatedAt); err != nil {
- 			return nil, err
- 		}
- 		entries = append(entries, e)
- 	}
- 	if entries == nil {
- 		entries = []TimelineEntry{}
- 	}
- 	return entries, rows.Err()
- }
- 
- // LatestTimeline returns the most recent timeline entry for an application, or nil.
- func (r *Repository) LatestTimeline(ctx context.Context, tx pgx.Tx, applicationID string) (*TimelineEntry, error) {
- 	row := tx.QueryRow(ctx, `
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var entries []TimelineEntry
+	for rows.Next() {
+		var e TimelineEntry
+		if err := rows.Scan(&e.ID, &e.ApplicationID, &e.Status, &e.Note,
+			&e.ActorEmail, &e.ActorRole, &e.CreatedAt); err != nil {
+			return nil, err
+		}
+		entries = append(entries, e)
+	}
+	if entries == nil {
+		entries = []TimelineEntry{}
+	}
+	return entries, rows.Err()
+}
+
+// LatestTimeline returns the most recent timeline entry for an application, or nil.
+func (r *Repository) LatestTimeline(ctx context.Context, tx pgx.Tx, applicationID string) (*TimelineEntry, error) {
+	row := tx.QueryRow(ctx, `
  		SELECT t.id::text, t.application_id::text, t.status::text,
  		       COALESCE(t.note,''), COALESCE(t.actor_email,''), COALESCE(t.actor_role::text,''),
  		       t.created_at::text
@@ -362,54 +362,54 @@
  		WHERE t.application_id = $1
  		ORDER BY t.created_at DESC NULLS LAST
  		LIMIT 1`, applicationID)
- 	var e TimelineEntry
- 	if err := row.Scan(&e.ID, &e.ApplicationID, &e.Status, &e.Note,
- 		&e.ActorEmail, &e.ActorRole, &e.CreatedAt); err != nil {
- 		if errors.Is(err, pgx.ErrNoRows) {
- 			return nil, nil
- 		}
- 		return nil, err
- 	}
- 	return &e, nil
- }
- 
- // ApplicationExistsByID checks whether an application belongs to the current student.
- func (r *Repository) ApplicationOwnedBy(ctx context.Context, tx pgx.Tx, applicationID, studentEmail string) (bool, error) {
- 	var one int
- 	if err := tx.QueryRow(ctx, `
+	var e TimelineEntry
+	if err := row.Scan(&e.ID, &e.ApplicationID, &e.Status, &e.Note,
+		&e.ActorEmail, &e.ActorRole, &e.CreatedAt); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &e, nil
+}
+
+// ApplicationExistsByID checks whether an application belongs to the current student.
+func (r *Repository) ApplicationOwnedBy(ctx context.Context, tx pgx.Tx, applicationID, studentEmail string) (bool, error) {
+	var one int
+	if err := tx.QueryRow(ctx, `
  		SELECT 1 FROM admissions.applications WHERE id = $1 AND student_email = $2`,
- 		applicationID, studentEmail).Scan(&one); err != nil {
- 		if errors.Is(err, pgx.ErrNoRows) {
- 			return false, nil
- 		}
- 		return false, err
- 	}
- 	return true, nil
- }
- 
- // GetApplicationByID fetches one application (RLS scopes visibility to the
- // caller — students see own, colleges see own-college, admin sees all).
- // Returns nil when not found or not visible.
- func (r *Repository) GetApplicationByID(ctx context.Context, tx pgx.Tx, applicationID string) (*Application, error) {
- 	row := tx.QueryRow(ctx, `
+		applicationID, studentEmail).Scan(&one); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
+// GetApplicationByID fetches one application (RLS scopes visibility to the
+// caller — students see own, colleges see own-college, admin sees all).
+// Returns nil when not found or not visible.
+func (r *Repository) GetApplicationByID(ctx context.Context, tx pgx.Tx, applicationID string) (*Application, error) {
+	row := tx.QueryRow(ctx, `
  		SELECT id::text, app_number, student_id, student_email,
  		       college_id::text, course_id::text, status,
  		       COALESCE(admission_number,''), created_at::text, updated_at::text
  		FROM admissions.applications
  		WHERE id = $1::uuid`, applicationID)
- 	var a Application
- 	err := row.Scan(&a.ID, &a.AppNumber, &a.StudentID, &a.StudentEmail,
- 		&a.CollegeID, &a.CourseID, &a.Status, &a.AdmissionNumber, &a.CreatedAt, &a.UpdatedAt)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return nil, nil
- 	}
- 	if err != nil {
- 		return nil, err
- 	}
- 	return &a, nil
- }
- 
- // ─── Eligibility check (micro-commitment, apply-flow step 1) ─────────────────
+	var a Application
+	err := row.Scan(&a.ID, &a.AppNumber, &a.StudentID, &a.StudentEmail,
+		&a.CollegeID, &a.CourseID, &a.Status, &a.AdmissionNumber, &a.CreatedAt, &a.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &a, nil
+}
+
+// ─── Eligibility check (micro-commitment, apply-flow step 1) ─────────────────
 
 // EligibilityCheckCourse fetches the course fields needed for the eligibility
 // check: name, free-text eligibility, exam, and admission flags.
@@ -464,495 +464,410 @@ type EligibilityStudent struct {
 	EntranceExam string
 }
 
-// ─── Documents (M1) ──────────────────────────────────────────────────────────
- 
- // CourseExam returns the course's entrance exam ("None" or empty when none).
- // Drives the reference scorecard rule (L1118–1119).
- func (r *Repository) CourseExam(ctx context.Context, tx pgx.Tx, courseID string) (string, error) {
- 	var exam *string
- 	if err := tx.QueryRow(ctx, `
- 		SELECT exam FROM catalog.courses WHERE id = $1::uuid`, courseID).Scan(&exam); err != nil {
- 		if errors.Is(err, pgx.ErrNoRows) {
- 			return "", nil
- 		}
- 		return "", err
- 	}
- 	if exam == nil {
- 		return "", nil
- 	}
- 	return *exam, nil
- }
- 
- const docColumns = `id::text, application_id::text, name, status,
- 	COALESCE(r2_object_key,''), COALESCE(r2_bucket,''),
- 	COALESCE(content_type,''), COALESCE(size_bytes,0), created_at::text`
- 
- func scanDocument(row pgx.Row) (*Document, error) {
- 	var d Document
- 	err := row.Scan(&d.ID, &d.ApplicationID, &d.Name, &d.Status,
- 		&d.R2ObjectKey, &d.R2Bucket, &d.ContentType, &d.SizeBytes, &d.CreatedAt)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return nil, nil
- 	}
- 	if err != nil {
- 		return nil, err
- 	}
- 	return &d, nil
- }
- 
- // InsertDocument creates a document row with status 'uploaded' (reference
- // L1136–1140 — docs are never 'verified' at submit time). checklistName is
- // stored in name (schema has no doc_key column; db-schema.md §7.2).
- func (r *Repository) InsertDocument(ctx context.Context, tx pgx.Tx, applicationID, checklistName, filename, contentType, bucket string, sizeBytes int64) (*Document, error) {
- 	row := tx.QueryRow(ctx, `
- 		INSERT INTO admissions.application_documents
- 			(application_id, name, status, content_type, size_bytes, r2_bucket)
- 		VALUES ($1::uuid, $2, 'uploaded', $3, $4, $5)
- 		RETURNING `+docColumns,
- 		applicationID, checklistName, nullIfEmpty(contentType), sizeBytes, nullIfEmpty(bucket))
- 	return scanDocument(row)
- }
- 
- // SetDocumentObjectKey records the stored object key after a successful Put.
- func (r *Repository) SetDocumentObjectKey(ctx context.Context, tx pgx.Tx, documentID, key string) error {
- 	_, err := tx.Exec(ctx, `
- 		UPDATE admissions.application_documents SET r2_object_key = $2 WHERE id = $1::uuid`,
- 		documentID, key)
- 	return err
- }
- 
- // GetDocument fetches one document (RLS scopes visibility to the caller).
- func (r *Repository) GetDocument(ctx context.Context, tx pgx.Tx, documentID string) (*Document, error) {
- 	return scanDocument(tx.QueryRow(ctx,
- 		`SELECT `+docColumns+` FROM admissions.application_documents WHERE id = $1::uuid`, documentID))
- }
- 
- // ListDocuments returns all documents for an application (RLS-scoped).
- func (r *Repository) ListDocuments(ctx context.Context, tx pgx.Tx, applicationID string) ([]Document, error) {
- 	rows, err := tx.Query(ctx,
- 		`SELECT `+docColumns+`
- 		 FROM admissions.application_documents
- 		 WHERE application_id = $1::uuid ORDER BY created_at`, applicationID)
- 	if err != nil {
- 		return nil, err
- 	}
- 	defer rows.Close()
- 	var docs []Document
- 	for rows.Next() {
- 		var d Document
- 		if err := rows.Scan(&d.ID, &d.ApplicationID, &d.Name, &d.Status,
- 			&d.R2ObjectKey, &d.R2Bucket, &d.ContentType, &d.SizeBytes, &d.CreatedAt); err != nil {
- 			return nil, err
- 		}
- 		docs = append(docs, d)
- 	}
- 	return docs, rows.Err()
- }
- 
- // InsertAuditLog appends to the append-only audit trail (trust rule §12.8).
- func (r *Repository) InsertAuditLog(ctx context.Context, tx pgx.Tx, email, role, action, resource string) error {
- 	_, err := tx.Exec(ctx, `
+// InsertAuditLog appends to the append-only audit trail (trust rule §12.8).
+func (r *Repository) InsertAuditLog(ctx context.Context, tx pgx.Tx, email, role, action, resource string) error {
+	_, err := tx.Exec(ctx, `
  		INSERT INTO system.audit_log (user_email, role, action, resource, result)
  		VALUES ($1, $2, $3, $4, 'success')`,
- 		nullIfEmpty(email), nullIfEmpty(role), action, resource)
- 	return err
- }
- 
- // nullIfEmpty maps "" to SQL NULL.
- func nullIfEmpty(s string) interface{} {
- 	if s == "" {
- 		return nil
- 	}
- 	return s
- }
- 
- // ─── Status machine (M2) ─────────────────────────────────────────────────────
- 
- // LockApplicationForCollege fetches an application FOR UPDATE (row lock for
- // the status transition), RLS-scoped to the college caller. Returns nil when
- // not found or not the college's application.
- func (r *Repository) LockApplicationForCollege(ctx context.Context, tx pgx.Tx, applicationID, collegeID string) (*Application, error) {
- 	row := tx.QueryRow(ctx, `
+		nullIfEmpty(email), nullIfEmpty(role), action, resource)
+	return err
+}
+
+// nullIfEmpty maps "" to SQL NULL.
+func nullIfEmpty(s string) interface{} {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+// ─── Status machine (M2) ─────────────────────────────────────────────────────
+
+// LockApplicationForCollege fetches an application FOR UPDATE (row lock for
+// the status transition), RLS-scoped to the college caller. Returns nil when
+// not found or not the college's application.
+func (r *Repository) LockApplicationForCollege(ctx context.Context, tx pgx.Tx, applicationID, collegeID string) (*Application, error) {
+	row := tx.QueryRow(ctx, `
  		SELECT id::text, app_number, student_id, student_email,
  		       college_id::text, course_id::text, status,
  		       COALESCE(admission_number,''), created_at::text, updated_at::text
  		FROM admissions.applications
  		WHERE id = $1::uuid AND college_id = $2::uuid
  		FOR UPDATE`, applicationID, collegeID)
- 	var a Application
- 	err := row.Scan(&a.ID, &a.AppNumber, &a.StudentID, &a.StudentEmail,
- 		&a.CollegeID, &a.CourseID, &a.Status, &a.AdmissionNumber, &a.CreatedAt, &a.UpdatedAt)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return nil, nil
- 	}
- 	if err != nil {
- 		return nil, err
- 	}
- 	return &a, nil
- }
- 
- // LockApplicationForStudent fetches an application FOR UPDATE, RLS-scoped to
- // the student caller.
- func (r *Repository) LockApplicationForStudent(ctx context.Context, tx pgx.Tx, applicationID, studentEmail string) (*Application, error) {
- 	row := tx.QueryRow(ctx, `
+	var a Application
+	err := row.Scan(&a.ID, &a.AppNumber, &a.StudentID, &a.StudentEmail,
+		&a.CollegeID, &a.CourseID, &a.Status, &a.AdmissionNumber, &a.CreatedAt, &a.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &a, nil
+}
+
+// LockApplicationForStudent fetches an application FOR UPDATE, RLS-scoped to
+// the student caller.
+func (r *Repository) LockApplicationForStudent(ctx context.Context, tx pgx.Tx, applicationID, studentEmail string) (*Application, error) {
+	row := tx.QueryRow(ctx, `
  		SELECT id::text, app_number, student_id, student_email,
  		       college_id::text, course_id::text, status,
  		       COALESCE(admission_number,''), created_at::text, updated_at::text
  		FROM admissions.applications
  		WHERE id = $1::uuid AND student_email = $2
  		FOR UPDATE`, applicationID, studentEmail)
- 	var a Application
- 	err := row.Scan(&a.ID, &a.AppNumber, &a.StudentID, &a.StudentEmail,
- 		&a.CollegeID, &a.CourseID, &a.Status, &a.AdmissionNumber, &a.CreatedAt, &a.UpdatedAt)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return nil, nil
- 	}
- 	if err != nil {
- 		return nil, err
- 	}
- 	return &a, nil
- }
- 
- // UpdateApplicationStatus sets the status (updated_at handled by trigger).
- func (r *Repository) UpdateApplicationStatus(ctx context.Context, tx pgx.Tx, applicationID, status string) error {
- 	_, err := tx.Exec(ctx, `
+	var a Application
+	err := row.Scan(&a.ID, &a.AppNumber, &a.StudentID, &a.StudentEmail,
+		&a.CollegeID, &a.CourseID, &a.Status, &a.AdmissionNumber, &a.CreatedAt, &a.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &a, nil
+}
+
+// UpdateApplicationStatus sets the status (updated_at handled by trigger).
+func (r *Repository) UpdateApplicationStatus(ctx context.Context, tx pgx.Tx, applicationID, status string) error {
+	_, err := tx.Exec(ctx, `
  		UPDATE admissions.applications SET status = $2 WHERE id = $1::uuid`,
- 		applicationID, status)
- 	return err
- }
- 
- // InsertTimeline appends a timeline entry (append-only via trigger, §12.8).
- func (r *Repository) InsertTimeline(ctx context.Context, tx pgx.Tx, applicationID, status, note, actorEmail, actorRole string) error {
- 	_, err := tx.Exec(ctx, `
+		applicationID, status)
+	return err
+}
+
+// InsertTimeline appends a timeline entry (append-only via trigger, §12.8).
+func (r *Repository) InsertTimeline(ctx context.Context, tx pgx.Tx, applicationID, status, note, actorEmail, actorRole string) error {
+	_, err := tx.Exec(ctx, `
  		INSERT INTO admissions.application_timeline (application_id, status, note, actor_email, actor_role)
  		VALUES ($1::uuid, $2, $3, $4, $5)`,
- 		applicationID, status, note, nullIfEmpty(actorEmail), nullIfEmpty(actorRole))
- 	return err
- }
- 
- // InsertNotification creates a student notification (reference record shape:
- // {userEmail, text, read:false}, L1142/L1237).
- func (r *Repository) InsertNotification(ctx context.Context, tx pgx.Tx, userEmail, text string) error {
- 	_, err := tx.Exec(ctx, `
+		applicationID, status, note, nullIfEmpty(actorEmail), nullIfEmpty(actorRole))
+	return err
+}
+
+// InsertNotification creates a student notification (reference record shape:
+// {userEmail, text, read:false}, L1142/L1237).
+func (r *Repository) InsertNotification(ctx context.Context, tx pgx.Tx, userEmail, text string) error {
+	_, err := tx.Exec(ctx, `
  		INSERT INTO engagement.notifications (user_email, text) VALUES ($1, $2)`,
- 		userEmail, text)
- 	return err
- }
- 
- // InsertPayment records a completed payment with the consent snapshot
- // (reference: {termsVersion, refundPolicyVersion, acceptedAt}, L935).
- func (r *Repository) InsertPayment(ctx context.Context, tx pgx.Tx, applicationID string, ptype, method, txnID, gatewayRef, termsVersion, refundVersion string, amount float64) error {
- 	_, err := tx.Exec(ctx, `
+		userEmail, text)
+	return err
+}
+
+// InsertPayment records a completed payment with the consent snapshot
+// (reference: {termsVersion, refundPolicyVersion, acceptedAt}, L935).
+func (r *Repository) InsertPayment(ctx context.Context, tx pgx.Tx, applicationID string, ptype, method, txnID, gatewayRef, termsVersion, refundVersion string, amount float64) error {
+	_, err := tx.Exec(ctx, `
  		INSERT INTO admissions.payments
  			(application_id, type, amount, method, status, txn_id, gateway_ref,
  			 consent_terms_version, consent_refund_version, consent_accepted_at)
  		VALUES ($1::uuid, $2::payment_type, $3, $4::payment_method, 'paid', $5, $6, $7, $8, now())`,
- 		applicationID, ptype, amount, method, txnID, nullIfEmpty(gatewayRef),
- 		nullIfEmpty(termsVersion), nullIfEmpty(refundVersion))
- 	return err
- }
- 
- // FindPayment returns the student's first payment of the given type for an
- // application (reference: payments.find(p => p.type === ...)).
- func (r *Repository) FindPayment(ctx context.Context, tx pgx.Tx, applicationID, ptype string) (*Payment, error) {
- 	row := tx.QueryRow(ctx, `
+		applicationID, ptype, amount, method, txnID, nullIfEmpty(gatewayRef),
+		nullIfEmpty(termsVersion), nullIfEmpty(refundVersion))
+	return err
+}
+
+// FindPayment returns the student's first payment of the given type for an
+// application (reference: payments.find(p => p.type === ...)).
+func (r *Repository) FindPayment(ctx context.Context, tx pgx.Tx, applicationID, ptype string) (*Payment, error) {
+	row := tx.QueryRow(ctx, `
  		SELECT id::text, application_id::text, type::text, amount, status::text,
  		       COALESCE(txn_id,''), COALESCE(gateway_ref,''), created_at::text
  		FROM admissions.payments
  		WHERE application_id = $1::uuid AND type = $2::payment_type
  		ORDER BY created_at LIMIT 1`, applicationID, ptype)
- 	var p Payment
- 	err := row.Scan(&p.ID, &p.ApplicationID, &p.Type, &p.Amount, &p.Status,
- 		&p.TxnID, &p.GatewayRef, &p.CreatedAt)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return nil, nil
- 	}
- 	if err != nil {
- 		return nil, err
- 	}
- 	return &p, nil
- }
- 
- // ListPayments returns every payment for an application (reference
- // ApplicationCard: app.payments — receipts per application). RLS scopes rows.
- func (r *Repository) ListPayments(ctx context.Context, tx pgx.Tx, applicationID string) ([]Payment, error) {
- 	rows, err := tx.Query(ctx, `
+	var p Payment
+	err := row.Scan(&p.ID, &p.ApplicationID, &p.Type, &p.Amount, &p.Status,
+		&p.TxnID, &p.GatewayRef, &p.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+// ListPayments returns every payment for an application (reference
+// ApplicationCard: app.payments — receipts per application). RLS scopes rows.
+func (r *Repository) ListPayments(ctx context.Context, tx pgx.Tx, applicationID string) ([]Payment, error) {
+	rows, err := tx.Query(ctx, `
  		SELECT id::text, application_id::text, type::text, amount, method::text, status::text,
  		       COALESCE(txn_id,''), COALESCE(gateway_ref,''), created_at::text
  		FROM admissions.payments
  		WHERE application_id = $1::uuid
  		ORDER BY created_at`, applicationID)
- 	if err != nil {
- 		return nil, err
- 	}
- 	defer rows.Close()
- 	var out []Payment
- 	for rows.Next() {
- 		var p Payment
- 		if err := rows.Scan(&p.ID, &p.ApplicationID, &p.Type, &p.Amount, &p.Method, &p.Status,
- 			&p.TxnID, &p.GatewayRef, &p.CreatedAt); err != nil {
- 			return nil, err
- 		}
- 		out = append(out, p)
- 	}
- 	return out, rows.Err()
- }
- 
- // GetCancellationDays returns the college's admission cancellation window
- // (reference: college.admission.admissionCancellationDays, L156/L181; nil when
- // the college has not configured one).
- func (r *Repository) GetCancellationDays(ctx context.Context, tx pgx.Tx, collegeID string) (*int, error) {
- 	var days *int
- 	err := tx.QueryRow(ctx, `
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Payment
+	for rows.Next() {
+		var p Payment
+		if err := rows.Scan(&p.ID, &p.ApplicationID, &p.Type, &p.Amount, &p.Method, &p.Status,
+			&p.TxnID, &p.GatewayRef, &p.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// GetCancellationDays returns the college's admission cancellation window
+// (reference: college.admission.admissionCancellationDays, L156/L181; nil when
+// the college has not configured one).
+func (r *Repository) GetCancellationDays(ctx context.Context, tx pgx.Tx, collegeID string) (*int, error) {
+	var days *int
+	err := tx.QueryRow(ctx, `
  		SELECT admission_cancellation_days FROM catalog.college_admission
  		WHERE college_id = $1::uuid`, collegeID).Scan(&days)
- 	if err != nil {
- 		if errors.Is(err, pgx.ErrNoRows) {
- 			return nil, nil
- 		}
- 		return nil, err
- 	}
- 	return days, nil
- }
- 
- // GetCollegeName returns the college's display name (for notifications —
- // reference template uses the college name, L1237).
- func (r *Repository) GetCollegeName(ctx context.Context, tx pgx.Tx, collegeID string) (string, error) {
- 	var name string
- 	err := tx.QueryRow(ctx, `
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return days, nil
+}
+
+// GetCollegeName returns the college's display name (for notifications —
+// reference template uses the college name, L1237).
+func (r *Repository) GetCollegeName(ctx context.Context, tx pgx.Tx, collegeID string) (string, error) {
+	var name string
+	err := tx.QueryRow(ctx, `
  		SELECT name FROM catalog.colleges WHERE id = $1::uuid`, collegeID).Scan(&name)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return "", nil
- 	}
- 	return name, err
- }
- 
- // ─── Refunds (M2) ───────────────────────────────────────────────────────────
- 
- const refundJoinColumns = `
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return name, err
+}
+
+// ─── Refunds (M2) ───────────────────────────────────────────────────────────
+
+const refundJoinColumns = `
  	rr.id::text, rr.application_id::text, a.student_email,
  	COALESCE(c.name, ''), rr.type::text, rr.pct,
  	rr.reason, rr.amount, rr.status::text,
  	COALESCE(rr.decision_note,''), COALESCE(rr.decided_by,''),
  	COALESCE(rr.decided_at::text,''), rr.created_at::text`
- 
- func scanRefund(row pgx.Row) (*RefundRequest, error) {
- 	var rr RefundRequest
- 	err := row.Scan(&rr.ID, &rr.ApplicationID, &rr.StudentEmail, &rr.CollegeName,
- 		&rr.Type, &rr.RefundPercent, &rr.Reason, &rr.Amount, &rr.Status,
- 		&rr.DecisionNote, &rr.DecidedBy, &rr.DecidedAt, &rr.CreatedAt)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return nil, nil
- 	}
- 	if err != nil {
- 		return nil, err
- 	}
- 	return &rr, nil
- }
- 
- // GetRefundByID fetches one refund request (RLS-scoped: admin sees all,
- // students see own via the join through their applications).
- func (r *Repository) GetRefundByID(ctx context.Context, tx pgx.Tx, refundID string) (*RefundRequest, error) {
- 	return scanRefund(tx.QueryRow(ctx, `
+
+func scanRefund(row pgx.Row) (*RefundRequest, error) {
+	var rr RefundRequest
+	err := row.Scan(&rr.ID, &rr.ApplicationID, &rr.StudentEmail, &rr.CollegeName,
+		&rr.Type, &rr.RefundPercent, &rr.Reason, &rr.Amount, &rr.Status,
+		&rr.DecisionNote, &rr.DecidedBy, &rr.DecidedAt, &rr.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &rr, nil
+}
+
+// GetRefundByID fetches one refund request (RLS-scoped: admin sees all,
+// students see own via the join through their applications).
+func (r *Repository) GetRefundByID(ctx context.Context, tx pgx.Tx, refundID string) (*RefundRequest, error) {
+	return scanRefund(tx.QueryRow(ctx, `
  		SELECT `+refundJoinColumns+`
  		FROM admissions.refund_requests rr
  		JOIN admissions.applications a ON a.id = rr.application_id
  		JOIN catalog.colleges c ON c.id = a.college_id
  		WHERE rr.id = $1::uuid`, refundID))
- }
- 
- // ListRefundsForStudent returns the student's refund requests.
- func (r *Repository) ListRefundsForStudent(ctx context.Context, tx pgx.Tx, studentEmail string) ([]RefundRequest, error) {
- 	rows, err := tx.Query(ctx, `
+}
+
+// ListRefundsForStudent returns the student's refund requests.
+func (r *Repository) ListRefundsForStudent(ctx context.Context, tx pgx.Tx, studentEmail string) ([]RefundRequest, error) {
+	rows, err := tx.Query(ctx, `
  		SELECT `+refundJoinColumns+`
  		FROM admissions.refund_requests rr
  		JOIN admissions.applications a ON a.id = rr.application_id
  		JOIN catalog.colleges c ON c.id = a.college_id
  		WHERE a.student_email = $1
  		ORDER BY rr.created_at DESC`, studentEmail)
- 	if err != nil {
- 		return nil, err
- 	}
- 	defer rows.Close()
- 	var out []RefundRequest
- 	for rows.Next() {
- 		rr := RefundRequest{}
- 		if err := rows.Scan(&rr.ID, &rr.ApplicationID, &rr.StudentEmail, &rr.CollegeName,
- 			&rr.Type, &rr.RefundPercent, &rr.Reason, &rr.Amount, &rr.Status,
- 			&rr.DecisionNote, &rr.DecidedBy, &rr.DecidedAt, &rr.CreatedAt); err != nil {
- 			return nil, err
- 		}
- 		out = append(out, rr)
- 	}
- 	return out, rows.Err()
- }
- 
- // ListAllRefunds returns every refund request with context (admin panel,
- // reference RefundRequestsPanel L1383–1398).
- func (r *Repository) ListAllRefunds(ctx context.Context, tx pgx.Tx) ([]RefundRequest, error) {
- 	rows, err := tx.Query(ctx, `
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []RefundRequest
+	for rows.Next() {
+		rr := RefundRequest{}
+		if err := rows.Scan(&rr.ID, &rr.ApplicationID, &rr.StudentEmail, &rr.CollegeName,
+			&rr.Type, &rr.RefundPercent, &rr.Reason, &rr.Amount, &rr.Status,
+			&rr.DecisionNote, &rr.DecidedBy, &rr.DecidedAt, &rr.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, rr)
+	}
+	return out, rows.Err()
+}
+
+// ListAllRefunds returns every refund request with context (admin panel,
+// reference RefundRequestsPanel L1383–1398).
+func (r *Repository) ListAllRefunds(ctx context.Context, tx pgx.Tx) ([]RefundRequest, error) {
+	rows, err := tx.Query(ctx, `
  		SELECT `+refundJoinColumns+`
  		FROM admissions.refund_requests rr
  		JOIN admissions.applications a ON a.id = rr.application_id
  		JOIN catalog.colleges c ON c.id = a.college_id
  		ORDER BY rr.created_at DESC`)
- 	if err != nil {
- 		return nil, err
- 	}
- 	defer rows.Close()
- 	var out []RefundRequest
- 	for rows.Next() {
- 		rr := RefundRequest{}
- 		if err := rows.Scan(&rr.ID, &rr.ApplicationID, &rr.StudentEmail, &rr.CollegeName,
- 			&rr.Type, &rr.RefundPercent, &rr.Reason, &rr.Amount, &rr.Status,
- 			&rr.DecisionNote, &rr.DecidedBy, &rr.DecidedAt, &rr.CreatedAt); err != nil {
- 			return nil, err
- 		}
- 		out = append(out, rr)
- 	}
- 	return out, rows.Err()
- }
- 
- // SetRefundDecision records the admin decision (reference L1385–1395).
- func (r *Repository) SetRefundDecision(ctx context.Context, tx pgx.Tx, refundID, decision, adminEmail string) error {
- 	_, err := tx.Exec(ctx, `
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []RefundRequest
+	for rows.Next() {
+		rr := RefundRequest{}
+		if err := rows.Scan(&rr.ID, &rr.ApplicationID, &rr.StudentEmail, &rr.CollegeName,
+			&rr.Type, &rr.RefundPercent, &rr.Reason, &rr.Amount, &rr.Status,
+			&rr.DecisionNote, &rr.DecidedBy, &rr.DecidedAt, &rr.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, rr)
+	}
+	return out, rows.Err()
+}
+
+// SetRefundDecision records the admin decision (reference L1385–1395).
+func (r *Repository) SetRefundDecision(ctx context.Context, tx pgx.Tx, refundID, decision, adminEmail string) error {
+	_, err := tx.Exec(ctx, `
  		UPDATE admissions.refund_requests
  		SET status = $2::refund_status, decided_by = $3, decided_at = now()
  		WHERE id = $1::uuid`, refundID, decision, adminEmail)
- 	return err
- }
- 
- // InsertRefundRequest creates a refund request (reference shapes: withdraw
- // 50% L902; auto 70% L858; admission cancellation pct NULL L913).
- // Schema columns: type (refund_type enum), pct (smallint, nullable) — no
- // payment_id column (db-schema.md §7.5).
- func (r *Repository) InsertRefundRequest(ctx context.Context, tx pgx.Tx, applicationID, rtype, reason string, pct *int, amount float64) (*RefundRequest, error) {
- 	var id, createdAt string
- 	var pctVal interface{}
- 	if pct != nil {
- 		pctVal = *pct
- 	}
- 	err := tx.QueryRow(ctx, `
+	return err
+}
+
+// InsertRefundRequest creates a refund request (reference shapes: withdraw
+// 50% L902; auto 70% L858; admission cancellation pct NULL L913).
+// Schema columns: type (refund_type enum), pct (smallint, nullable) — no
+// payment_id column (db-schema.md §7.5).
+func (r *Repository) InsertRefundRequest(ctx context.Context, tx pgx.Tx, applicationID, rtype, reason string, pct *int, amount float64) (*RefundRequest, error) {
+	var id, createdAt string
+	var pctVal interface{}
+	if pct != nil {
+		pctVal = *pct
+	}
+	err := tx.QueryRow(ctx, `
  		INSERT INTO admissions.refund_requests
  			(application_id, type, pct, reason, amount, status)
  		VALUES ($1::uuid, $2::refund_type, $3, $4, $5, 'requested')
  		RETURNING id::text, created_at::text`,
- 		applicationID, rtype, pctVal, reason, amount).Scan(&id, &createdAt)
- 	if err != nil {
- 		return nil, err
- 	}
- 	pctCopy := pct
- 	return &RefundRequest{
- 		ID:            id,
- 		ApplicationID: applicationID,
- 		Type:          rtype,
- 		RefundPercent: pctCopy,
- 		Reason:        reason,
- 		Amount:        amount,
- 		Status:        "requested",
- 		CreatedAt:     createdAt,
- 	}, nil
- }
- 
- // HasRefundOfType reports whether the application already has a refund
- // request of the given type (reference: !other.refundRequests / the cancel
- // window block, L424).
- func (r *Repository) HasRefundOfType(ctx context.Context, tx pgx.Tx, applicationID, rtype string) (bool, error) {
- 	var one int
- 	err := tx.QueryRow(ctx, `
+		applicationID, rtype, pctVal, reason, amount).Scan(&id, &createdAt)
+	if err != nil {
+		return nil, err
+	}
+	pctCopy := pct
+	return &RefundRequest{
+		ID:            id,
+		ApplicationID: applicationID,
+		Type:          rtype,
+		RefundPercent: pctCopy,
+		Reason:        reason,
+		Amount:        amount,
+		Status:        "requested",
+		CreatedAt:     createdAt,
+	}, nil
+}
+
+// HasRefundOfType reports whether the application already has a refund
+// request of the given type (reference: !other.refundRequests / the cancel
+// window block, L424).
+func (r *Repository) HasRefundOfType(ctx context.Context, tx pgx.Tx, applicationID, rtype string) (bool, error) {
+	var one int
+	err := tx.QueryRow(ctx, `
  		SELECT 1 FROM admissions.refund_requests
  		WHERE application_id = $1::uuid AND type = $2::refund_type LIMIT 1`,
- 		applicationID, rtype).Scan(&one)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return false, nil
- 	}
- 	if err != nil {
- 		return false, err
- 	}
- 	return true, nil
- }
- 
- // ─── Course seats (M2) ──────────────────────────────────────────────────────
- 
- // DecrementSeat atomically decrements seats_remaining, floored at 0
- // (reference: co.seatsRemaining = Math.max(0, seatsRemaining - 1), L851).
- // Runs via the SECURITY DEFINER function platform.fn_decrement_seat (017) —
- // the caller is the student's payment transaction, which must not hold
- // UPDATE rights on college-owned catalog rows.
- func (r *Repository) DecrementSeat(ctx context.Context, tx pgx.Tx, courseID string) (int, error) {
- 	var remaining int
- 	err := tx.QueryRow(ctx, `SELECT platform.fn_decrement_seat($1::uuid)`, courseID).Scan(&remaining)
- 	return remaining, err
- }
- 
- // GetCourseTuition returns the course tuition for fee computation
- // (application fee = 0.5% + 300; admission fee = 10%, reference L1133/L892).
- func (r *Repository) GetCourseTuition(ctx context.Context, tx pgx.Tx, courseID string) (float64, error) {
- 	var tuition float64
- 	err := tx.QueryRow(ctx, `
+		applicationID, rtype).Scan(&one)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// ─── Course seats (M2) ──────────────────────────────────────────────────────
+
+// DecrementSeat atomically decrements seats_remaining, floored at 0
+// (reference: co.seatsRemaining = Math.max(0, seatsRemaining - 1), L851).
+// Runs via the SECURITY DEFINER function platform.fn_decrement_seat (017) —
+// the caller is the student's payment transaction, which must not hold
+// UPDATE rights on college-owned catalog rows.
+func (r *Repository) DecrementSeat(ctx context.Context, tx pgx.Tx, courseID string) (int, error) {
+	var remaining int
+	err := tx.QueryRow(ctx, `SELECT platform.fn_decrement_seat($1::uuid)`, courseID).Scan(&remaining)
+	return remaining, err
+}
+
+// GetCourseTuition returns the course tuition for fee computation
+// (application fee = 0.5% + 300; admission fee = 10%, reference L1133/L892).
+func (r *Repository) GetCourseTuition(ctx context.Context, tx pgx.Tx, courseID string) (float64, error) {
+	var tuition float64
+	err := tx.QueryRow(ctx, `
  		SELECT cf.tuition FROM catalog.course_fees cf WHERE cf.course_id = $1::uuid`,
- 		courseID).Scan(&tuition)
- 	return tuition, err
- }
- 
- // SetAdmissionNumber stores the generated admission number on confirmation.
- func (r *Repository) SetAdmissionNumber(ctx context.Context, tx pgx.Tx, applicationID, admissionNumber string) error {
- 	_, err := tx.Exec(ctx, `
+		courseID).Scan(&tuition)
+	return tuition, err
+}
+
+// SetAdmissionNumber stores the generated admission number on confirmation.
+func (r *Repository) SetAdmissionNumber(ctx context.Context, tx pgx.Tx, applicationID, admissionNumber string) error {
+	_, err := tx.Exec(ctx, `
  		UPDATE admissions.applications SET admission_number = $2 WHERE id = $1::uuid`,
- 		applicationID, admissionNumber)
- 	return err
- }
- 
- // SetOfferAccepted records offer acceptance metadata (reference L918 — does
- // NOT change status).
- func (r *Repository) SetOfferAccepted(ctx context.Context, tx pgx.Tx, applicationID, email string) error {
- 	_, err := tx.Exec(ctx, `
+		applicationID, admissionNumber)
+	return err
+}
+
+// SetOfferAccepted records offer acceptance metadata (reference L918 — does
+// NOT change status).
+func (r *Repository) SetOfferAccepted(ctx context.Context, tx pgx.Tx, applicationID, email string) error {
+	_, err := tx.Exec(ctx, `
  		UPDATE admissions.applications
  		SET offer_accepted_at = now(), offer_accepted_by = $2
  		WHERE id = $1::uuid`, applicationID, email)
- 	return err
- }
- 
- // StudentHasConfirmedElsewhere checks the one-active-admission invariant
- // (reference L836–839: any other application with status confirmed).
- func (r *Repository) StudentHasConfirmedElsewhere(ctx context.Context, tx pgx.Tx, studentEmail, excludeApplicationID string) (bool, error) {
- 	var one int
- 	err := tx.QueryRow(ctx, `
+	return err
+}
+
+// StudentHasConfirmedElsewhere checks the one-active-admission invariant
+// (reference L836–839: any other application with status confirmed).
+func (r *Repository) StudentHasConfirmedElsewhere(ctx context.Context, tx pgx.Tx, studentEmail, excludeApplicationID string) (bool, error) {
+	var one int
+	err := tx.QueryRow(ctx, `
  		SELECT 1 FROM admissions.applications
  		WHERE student_email = $1 AND id != $2::uuid AND status = 'confirmed'
  		LIMIT 1`, studentEmail, excludeApplicationID).Scan(&one)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return false, nil
- 	}
- 	if err != nil {
- 		return false, err
- 	}
- 	return true, nil
- }
- 
- // ListOffersElsewhere returns the student's other applications currently in
- // status 'offer' (targets of the auto offer_unavailable + 70% refund rule,
- // reference L852–861).
- func (r *Repository) ListOffersElsewhere(ctx context.Context, tx pgx.Tx, studentEmail, excludeApplicationID string) ([]Application, error) {
- 	rows, err := tx.Query(ctx, `
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// ListOffersElsewhere returns the student's other applications currently in
+// status 'offer' (targets of the auto offer_unavailable + 70% refund rule,
+// reference L852–861).
+func (r *Repository) ListOffersElsewhere(ctx context.Context, tx pgx.Tx, studentEmail, excludeApplicationID string) ([]Application, error) {
+	rows, err := tx.Query(ctx, `
  		SELECT id::text, app_number, student_id, student_email,
  		       college_id::text, course_id::text, status,
  		       COALESCE(admission_number,''), created_at::text, updated_at::text
  		FROM admissions.applications
  		WHERE student_email = $1 AND id != $2::uuid AND status = 'offer'`,
- 		studentEmail, excludeApplicationID)
- 	if err != nil {
- 		return nil, err
- 	}
- 	defer rows.Close()
- 	var apps []Application
- 	for rows.Next() {
- 		var a Application
- 		if err := rows.Scan(&a.ID, &a.AppNumber, &a.StudentID, &a.StudentEmail,
- 			&a.CollegeID, &a.CourseID, &a.Status, &a.AdmissionNumber, &a.CreatedAt, &a.UpdatedAt); err != nil {
- 			return nil, err
- 		}
- 		apps = append(apps, a)
- 	}
- 	return apps, rows.Err()
- }
+		studentEmail, excludeApplicationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var apps []Application
+	for rows.Next() {
+		var a Application
+		if err := rows.Scan(&a.ID, &a.AppNumber, &a.StudentID, &a.StudentEmail,
+			&a.CollegeID, &a.CourseID, &a.Status, &a.AdmissionNumber, &a.CreatedAt, &a.UpdatedAt); err != nil {
+			return nil, err
+		}
+		apps = append(apps, a)
+	}
+	return apps, rows.Err()
+}

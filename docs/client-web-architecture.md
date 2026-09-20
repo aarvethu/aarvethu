@@ -49,10 +49,10 @@ route/role dispatch work (§6.1a), and the trust/fidelity rules that govern it
 │   │   ├── admin-area.tsx        # 10 tabs + global search + modals
 │   │   └── hooks.ts              # /admin/* endpoints
 │   ├── support/                  # ← Support / Admin console
-│   │   ├── support-area.tsx      # 3 tabs: questions/reviews/documents
-│   │   └── hooks.ts              # /support/tickets, /support/documents
+│   │   ├── support-area.tsx      # 2 tabs: questions/reviews
+│   │   └── hooks.ts              # /support/tickets
 │   ├── shared/                   # Shared across role consoles (§6.3a)
-│   │   └── shared-panels.tsx     # TicketsPanel, ReviewModerationPanel, DocumentsList
+│   │   └── shared-panels.tsx     # TicketsPanel, ReviewModerationPanel
 │   ├── student/                  # ← student domain hooks + console pages
 │   │   ├── hooks.ts
 │   │   ├── dashboard.tsx         # Student dashboard (§6.1e)
@@ -239,7 +239,7 @@ existed before):
 - `hero-campus.webp` — landscape ≥1920×900, campus on the right, ≤400KB
 - `future-starts.webp` — portrait/square ~800×800, grad-cap-on-books, ≤200KB
 
-R2 is NOT used for these — R2 is strictly the *user-documents* pipeline
+R2 is NOT used for these — R2 is used for college profile media only
 (`server/internal/integration/r2`, admissions domain), not a static-site CDN. The
 hero background is `url('/images/hero-campus.webp')` — the **navy gradient is baked
 into the webp**, so no CSS overlay is layered on top; if the file is missing the
@@ -489,7 +489,7 @@ preserved. Sections are deep-linkable via `?tab=` using the shared `useTabParam`
 |---|---|---|
 | Avatar | 80px circle, `HERO_BG` gradient + white initials from `user.name` | `useAuth` |
 | Completion ring | SVG ring (green `T.growth`) showing `profileCompletionPct(profile)` (5 checks × 20%) + dynamic sub-line ("Add academic details…" when tenth/twelfth missing) | `lib/profile-completion.ts` (existing) |
-| Section nav | Personal / Academic / Preferences / Documents / Account Settings; active = soft trust pill + trust text (matches RoleShell) | `useTabParam` |
+| Section nav | Personal / Academic / Preferences / Account Settings; active = soft trust pill + trust text (matches RoleShell) | `useTabParam` |
 | Full name | **read-only** prefilled from `users.name` (no name-update endpoint exists — honest) | `useAuth` |
 | Email address | read-only, `C.bubble` bg | `useAuth` |
 | State / District / City | `SearchSelect` cascades via `INDIA_STATES` / `DISTRICTS_BY_STATE` | real, **district now persists server-side** (fix A) |
@@ -513,7 +513,7 @@ preserved. Sections are deep-linkable via `?tab=` using the shared `useTabParam`
    is specced.
 3. **No camera/upload badge on the avatar** — no photo storage exists; a dead button is a fake
    action. Omitted until avatar upload is specced.
-4. **Academic / Preferences / Documents tabs** keep their existing field logic verbatim — only
+4. **Academic / Preferences tabs** keep their existing field logic verbatim — only
    the surrounding chrome changed.
 
 **New client files:** `features/student/profile.tsx` (page, role-local per §6). `app/profile/page.tsx`
@@ -531,9 +531,9 @@ status + institution-type pills, college name/location/course/app-id, a deadline
 mini-card (or "Offer issued on {date}"), a congratulations chip, a 5-stage
 stepper with real per-stage dates, and footer chips + status CTA + kebab.
 **Every visible value is REAL — status, city/state/pin, course, app number,
-deadline, timeline dates, document count, offer date — no invented figures**
+deadline, timeline dates, offer date — no invented figures**
 (AGENTS.md §3.4). All prior behavior (withdraw, receipts + admission letter,
-cancel-admission window, documents panel, chat, PaymentModal, offer-review modal)
+cancel-admission window, chat, PaymentModal, offer-review modal)
 is preserved verbatim via the same handlers.
 
 **Region → implementation → data-source mapping:**
@@ -551,14 +551,14 @@ is preserved verbatim via the same handlers.
 | "Offer issued on {date}" | growth-tinted card replacing the deadline card for offer/fee_pending apps | `useTimeline` entry `status='offer'` |
 | Congratulations chip | green-soft `PartyPopper` chip — **only when `status==='offer'`** | real status |
 | 5-stage stepper | 5 nodes (done = green fill + check, current = trust ring / amber ring for `correction_required`, pending = grey) + per-node label/date | `stageState(app.status, timelineDates)` from `useTimeline` |
-| Footer chips | `File` "Documents / {n} uploaded ›" (toggles docs panel), `Mail` "Contact College ›" (toggles chat) | real `useDocuments` count |
+| Footer chips | `Mail` "Contact College ›" (toggles chat) | chat panel state |
 | Status CTA | "Review & Accept Offer" / "Pay admission fee" → offer modal → `PaymentModal` (verbatim) | existing `useAcceptOffer` / `usePay` |
 | View Details | expandable panel: full real timeline (status + note + date), payments, refund pills | `useTimeline`, `usePayments`, `useRefunds` |
 | Kebab "…" | withdraw & refund / view+download receipts / view+download admission letter / request cancellation (verbatim) | existing handlers |
 
 **Stepper derivation (display-only, no data change):** the active statuses map to 5
 display stages — `submitted`→1; `under_review`/`correction_required`→2
-("Documents Under Review"); `shortlisted`→3 ("Interview / Counselling"); `offer`/`fee_pending`→4
+("Under Review"); `shortlisted`→3 ("Interview / Counselling"); `offer`/`fee_pending`→4
 ("Offer Received"); `confirmed`→5 ("Admission Confirmation"). A stage is *done* once a real
 `useTimeline` entry for any of its statuses exists; the earliest non-done stage is *current*
 (amber ring when `app.status==='correction_required'`). Dates come from the real
@@ -605,9 +605,9 @@ path (§3.5) preserved: component → `useUpdateProfile` → `PATCH /college/pro
 - **D3 — Bank Details survives as a 7th sub-nav item** (`Wallet`). The mockup shows 6 sections;
   the previous profile also edits bank details (a working, traced feature). Deleting it to match a
   mockup would violate §3.6 traceability, so it joins after "Social & Online Presence".
-- **D4 — "Documents & Media" is honest, not fake.** No college-media upload infra exists (R2 is
-  student-documents only), so the panel renders the stock campus photo + real `panorama_scenes` +
-  an `Unavailable` note (no pretend upload buttons) + a "View student documents →" pointer.
+- **D4 — "Media" is honest, not fake.** The panel renders the stock campus photo + real
+  `panorama_scenes` and the real college-media upload control; application document uploads are
+  not part of this build.
 - **D5 — "All changes saved" is made truthful.** Pixel-similar green ✓ status line, but the copy
   is driven by a real dirty flag: "All changes saved" (green) ↔ "Unsaved changes" (amber), and the
   About panel has an explicit Save button (matching the mockup's real behavior) disabled until
@@ -675,7 +675,7 @@ application DTO doesn't carry `image_url` — a secondary slot, documented scopi
 **Decisions recorded:**
 - **D8** — `tagline` dropped at the data layer (user-directed "completely remove"), not just hidden.
 - **D9** — accreditation text driven by real data, not hardcoded (§3.4).
-- **D10** — real R2/MinIO upload (same path as student documents), not a mock or base64.
+- **D10** — real R2/MinIO upload for college media, not a mock or base64.
 - **D11** — `application-card` keeps the stock fallback (admissions DTO has no image column); the
   uploaded image propagates to the primary college cards + public page + profile.
 
@@ -1052,7 +1052,7 @@ or new color token is introduced.
 
 ### §6.3a Shared panels live once
 `features/shared/shared-panels.tsx` holds `TicketsPanel`, `ReviewModerationPanel`,
-`DocumentsList` — imported by BOTH `features/admin` and `features/support`
+`TicketsPanel` and `ReviewModerationPanel` — imported by BOTH `features/admin` and `features/support`
 (§6.3a mandate: single source, no duplication). It lives under `features/shared/`,
 not inside a role folder, because two roles consume it.
 

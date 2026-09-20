@@ -97,10 +97,8 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		studentHandler := student.NewHandler(studentSvc)
 		studentHandler.Routes(r)
 
-		// Admissions domain — /api/applications (list/create/draft/timeline),
-		// /api/applications/{id}/documents + /api/documents/{id}/view
-		// (M1 document pipeline: real R2/MinIO storage via the SigV4 path),
-		// the M2 status machine, payments, withdraw/cancel-admission, refunds.
+		// Admissions domain — applications, drafts, timeline, the M2 status
+		// machine, payments, withdraw/cancel-admission, and refunds.
 		admissionsRepo := admissions.NewRepository()
 		admissionsSvc := admissions.NewService(admissionsRepo)
 		statusSvc := admissions.NewStatusService(admissionsRepo, publisher)
@@ -109,10 +107,6 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		lifeSvc := admissions.NewLifecycleService(admissionsRepo, publisher)
 		admissionsHandler := admissions.NewHandler(admissionsSvc, statusSvc, paySvc, lifeSvc)
 		admissionsHandler.Routes(r)
-
-		docSvc := admissions.NewDocumentService(admissionsRepo, r2Svc, cfg.R2.Bucket)
-		docHandler := admissions.NewDocumentHandler(docSvc)
-		docHandler.Routes(r)
 
 		// Engagement domain — /api/notifications (list/unread/read-all) and
 		// /api/chats (student↔college threads). M4.
@@ -130,8 +124,8 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		adminHandler := admin.NewHandler(adminSvc, adminRepo, adminConsole)
 		adminHandler.Routes(r)
 
-		// Support domain — /api/support (tickets list/close, flat documents
-		// list). Backs the SupportArea console; review moderation is shared
+		// Support domain — /api/support (tickets list/close). Backs the
+		// SupportArea console; review moderation is shared
 		// with the admin endpoints. P7.
 		supportRepo := support.NewRepository()
 		supportHandler := support.NewHandler(supportRepo)

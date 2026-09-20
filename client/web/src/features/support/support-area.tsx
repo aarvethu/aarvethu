@@ -1,15 +1,15 @@
  // features/support/support-area.tsx — the Support / Admin console (reference
- // SupportArea L1376–1383): 3 tabs (questions, reviews, documents) sharing the
+ // SupportArea L1376–1383): 2 tabs (questions, reviews) sharing the
  // panels in features/shared/shared-panels.tsx. P7.
  // Support-role only (reference dispatch: role === "support" → SupportArea).
  'use client';
  import { useAuth } from '@/lib/auth-context';
  import { useTabParam } from '@/lib/use-tab-param';
- import { TicketsPanel, ReviewModerationPanel, DocumentsList } from '@/features/shared/shared-panels';
+ import { TicketsPanel, ReviewModerationPanel } from '@/features/shared/shared-panels';
   import { T, C } from '@/lib/tokens';
  import { LuminaPageShell } from '@/components/ui/student-page-shell';
 
- const TABS = ['questions', 'reviews', 'documents'] as const;
+ const TABS = ['questions', 'reviews'] as const;
 
  export function SupportArea() {
    const { user } = useAuth();
@@ -42,7 +42,6 @@
        </div>
        {tab === 'questions' && <TicketsPanel />}
        {tab === 'reviews' && <ReviewModerationPanel />}
-       {tab === 'documents' && <DocumentsList />}
      </LuminaPageShell>
    );
  }

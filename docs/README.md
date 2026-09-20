@@ -37,7 +37,7 @@ These facts were verified by reading actual files on **2026-09-16**.
 | Frontend framework: Next.js 14.2.x (App Router), React 18.3.1, TypeScript 5.6.2 | `client/web/package.json` (`next ^14.2.15`, `react ^18.3.1`, `typescript ^5.6.2`), `client/web/next.config.js` uses `rewrites()` (App Router) | 2026-09-16 |
 | Client state: TanStack Query v5.59.0 (QueryClientProvider in root layout) | `client/web/package.json`, `client/web/src/lib/query-provider.tsx` | 2026-09-16 |
 | Backend language: Go 1.22 on the **chi router** (`github.com/go-chi/chi/v5 v5.0.12`) | `server/go.mod`, `server/internal/router/router.go` (`chi.NewRouter()`, `r.Route("/api", …)`) | 2026-09-16 |
-| Router mounts **all** active domains: catalog, college-portal, identity (`/auth/*`), student, admissions, engagement, admin, system, realtime/WS, and documents | `server/internal/router/router.go` | 2026-09-20 |
+| Router mounts **all** active domains: catalog, college-portal, identity (`/auth/*`), student, admissions, engagement, admin, system, and realtime/WS | `server/internal/router/router.go` | 2026-09-20 |
 | Middleware chain (chi): Recover → Logger → CORS → RateLimit → CSRF → Auth → RLS → SecurityHeaders → RequestID → BodyLimit(10MB); plus `/healthz` | `server/internal/router/router.go` `r.Use(...)` block | 2026-09-16 |
 | DB driver: `pgx/v5` v5.7.1 (pool + a transaction per request via the RLS middleware) | `server/go.mod`, `server/internal/platform/db/postgres.go` | 2026-09-16 |
 | Database: PostgreSQL 16 (Docker `postgres:16-alpine`) | `docker-compose.yml` | 2026-09-16 |

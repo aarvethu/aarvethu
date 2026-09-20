@@ -1,10 +1,9 @@
  // features/admin/admin-area.tsx — the AARVETHU Super Admin console (reference
- // AdminArea L1409–1497): 10 tabs (overview, students, colleges, applications,
- // payments, reviews, questions, documents, analytics, auditlogs), global
+ // AdminArea L1409–1497): 9 tabs (overview, students, colleges, applications,
+ // payments, reviews, questions, analytics, auditlogs), global
  // search, suspend / raise-question / college-detail modals.
  // Admin-role only (reference dispatch: role === "admin" → AdminArea).
- // Reviews/questions/documents reuse the shared panels (features/admin/
- // shared-panels.tsx) — single source, no duplication (§6.3a).
+ // Reviews/questions reuse shared panels — single source, no duplication (§6.3a).
  'use client';
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
@@ -16,7 +15,7 @@ import { useTabParam } from '@/lib/use-tab-param';
    useVerifyCollege, useCorrectCollege, useSuspendCollege, useSuspendStudent,
    useRaiseQuestion, useDecideRefund, AdminAppRow, AdminPaymentRow, AdminRefundRow, AdminCollegeDetail,
  } from './hooks';
- import { TicketsPanel, ReviewModerationPanel, DocumentsList } from '@/features/shared/shared-panels';
+ import { TicketsPanel, ReviewModerationPanel } from '@/features/shared/shared-panels';
  import { useSupportTickets } from '../support/hooks';
  import { Card, Btn, Modal, TInput } from '@/components/ui';
  import { I } from '@/components/ui/icons';
@@ -26,7 +25,7 @@ import { useTabParam } from '@/lib/use-tab-param';
  import { LuminaPageShell } from '@/components/ui/student-page-shell';
  import { PastelStatTile } from '@/components/ui/student-stats';
  
- const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'reviews', 'questions', 'documents', 'analytics', 'auditlogs'] as const;
+ const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'reviews', 'questions', 'analytics', 'auditlogs'] as const;
  const TAB_LABEL: Record<string, string> = { auditlogs: 'Audit Logs' };
  const FUNNEL_STAGES = ['submitted', 'under_review', 'shortlisted', 'offer', 'confirmed'];
  
@@ -331,8 +330,6 @@ export function AdminArea() {
  
        {tab === 'reviews' && <ReviewModerationPanel />}
        {tab === 'questions' && <TicketsPanel />}
-       {tab === 'documents' && <DocumentsList />}
- 
        {tab === 'analytics' && (
          <div className="grid md:grid-cols-3 gap-3">
            <Card className="p-4">

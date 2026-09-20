@@ -5,7 +5,7 @@
 // analytics), PATCH /college/{section}, PATCH /college/profile, PUT
 // /college/food-menu/{day}, POST /college/submit-verification, course CRUD,
 // seats, review reply, GET /college/applications + status transitions, chats,
-// and document view.
+// and application review.
 //
 // College-role only. Each tab lives in features/college/tabs/*.tsx — this file
 // is the thin orchestrator: status banner + tab switch driven by ?tab=.
@@ -34,13 +34,12 @@ import { ApplicationsTab } from './tabs/applications';
 import { SeatsTab } from './tabs/seats';
 import { ReviewsTab } from './tabs/reviews';
 import { QuestionsTab } from './tabs/questions';
-import { DocumentsTab } from './tabs/documents';
 import { AnalyticsTab } from './tabs/analytics';
 
 const TABS = [
   'overview', 'profile', 'courses', 'admission', 'placement', 'startup', 'career',
   'hostel', 'food', 'infrastructure', 'applications', 'seats', 'reviews',
-  'questions', 'documents', 'analytics',
+  'questions', 'analytics',
 ] as const;
 
 export function CollegeArea() {
@@ -135,7 +134,6 @@ export function CollegeArea() {
       {tab === 'seats' && <SeatsTab c={c} />}
       {tab === 'reviews' && <ReviewsTab c={c} notify={notify} />}
       {tab === 'questions' && <QuestionsTab />}
-      {tab === 'documents' && <DocumentsTab />}
       {tab === 'analytics' && <AnalyticsTab analytics={analytics} notify={notify} />}
     </LuminaPageShell>
   );

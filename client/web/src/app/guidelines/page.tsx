@@ -1,6 +1,6 @@
  // guidelines/page.tsx — Support Guidelines (student shell sidebar item).
  // Real content page: how the application process works (real statuses from
- // lib/admissions-constants.ts), real refund/cancellation rules, document rules,
+ // lib/admissions-constants.ts), real refund/cancellation rules,
  // and links to the two real legal docs (GET /legal/terms?type=terms|refund_policy).
  // NOTE: there is NO student-facing ticket-creation API (engagement.support_tickets
  // has only the support console's endpoints) — so no ticket form is built here;
@@ -27,8 +27,7 @@
          Support Guidelines
        </h1>
        <p className="text-sm mt-1 mb-6" style={{ color: C.body }}>
-         How the AARVETHU application process works, what documents you need, and
-         where the rules come from.
+         How the AARVETHU application process works and where the rules come from.
        </p>
  
         {/* Application lifecycle */}
@@ -54,37 +53,11 @@
           </p>
         </Card>
  
-        {/* Documents */}
-        <Card className="p-5 mb-4">
-          <SectionHeader title="Documents you'll need" />
-          <ul className="space-y-2 text-sm" style={{ color: C.body }}>
-           <li className="flex items-start gap-2">
-             <I.Check size={15} color={T.growth} className="mt-0.5 shrink-0" />
-             10th and 12th mark sheets.
-           </li>
-           <li className="flex items-start gap-2">
-             <I.Check size={15} color={T.growth} className="mt-0.5 shrink-0" />
-             Identity proof (Aadhaar or any government-issued ID).
-           </li>
-           <li className="flex items-start gap-2">
-             <I.Check size={15} color={T.growth} className="mt-0.5 shrink-0" />
-             Entrance-exam score card, if your chosen course needs one.
-           </li>
-           <li className="flex items-start gap-2">
-             <I.Check size={15} color={T.growth} className="mt-0.5 shrink-0" />
-             Any additional documents the college lists for your course.
-           </li>
-         </ul>
-         <p className="text-xs mt-3" style={{ color: C.muted }}>
-           Documents are stored securely and tied to your application.
-         </p>
-       </Card>
- 
         {/* Refunds & cancellations */}
         <Card className="p-5 mb-4">
           <SectionHeader
             title="Fees, refunds & cancellations"
-            subtitle="Admission fees and refund/cancellation windows follow the college's published policy and AARVETHU's refund policy. The authoritative text is in the legal documents below."
+            subtitle="Admission fees and refund/cancellation windows follow the college's published policy and AARVETHU's refund policy. The authoritative text is in the legal policies below."
           />
           {refundDoc && (
             <p className="text-xs mt-1" style={{ color: C.muted }}>

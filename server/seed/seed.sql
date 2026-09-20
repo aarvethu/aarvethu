@@ -9,7 +9,7 @@
  TRUNCATE TABLE engagement.question_responses, engagement.questions, engagement.support_tickets,
      engagement.notifications, engagement.chat_messages, engagement.chats,
      admissions.application_drafts, admissions.refund_requests, admissions.payments,
-     admissions.application_timeline, admissions.application_documents, admissions.applications,
+     admissions.application_timeline, admissions.applications,
      student.compare_list, student.saved_colleges, student.student_preferences,
      student.student_academic, student.student_personal, student.student_profiles,
      catalog.college_food_menu, catalog.college_food, catalog.college_hostel,
@@ -183,7 +183,7 @@
  
  -- ═══ College Admission ═══
  INSERT INTO catalog.college_admission (college_id, eligibility, entrance_exam, merit_criteria, cutoff, counselling, required_documents, application_fee, selection_process, interview, deadline, refund_cancellation, admission_cancellation_days) VALUES
-     ('11111111-0000-0000-0000-000000000001', '10+2 with PCM, minimum 60% aggregate', 'JEE Main or College Entrance Test', '70% entrance score + 30% class 12 marks', 'JEE Main percentile 82+ (2025 intake, indicative)', 'Two rounds, on-campus', '10th/12th marksheets, entrance scorecard, transfer certificate', 750, 'Entrance score + document verification + counselling', 'Not required', '2026-08-30', 'Full refund if withdrawn before course start, per UGC norms', 7),
+     ('11111111-0000-0000-0000-000000000001', '10+2 with PCM, minimum 60% aggregate', 'JEE Main or College Entrance Test', '70% entrance score + 30% class 12 marks', 'JEE Main percentile 82+ (2025 intake, indicative)', 'Two rounds, on-campus', '10th/12th marksheets, entrance scorecard, transfer certificate', 750, 'Entrance score + counselling', 'Not required', '2026-08-30', 'Full refund if withdrawn before course start, per UGC norms', 7),
      ('22222222-0000-0000-0000-000000000002', '10+2 with PCM, minimum 60% aggregate (relaxation per government norms)', 'TNEA (Tamil Nadu Engineering Admissions)', 'TNEA merit rank', 'TNEA cutoff varies by category, published post-counselling', 'TNEA centralized counselling', '10th/12th marksheets, TNEA rank card, community certificate where applicable, transfer certificate', 500, 'TNEA centralized allotment', 'Not required', '2026-08-15', 'Per TNEA counselling refund rules', 14),
      ('33333333-0000-0000-0000-000000000003', '10+2 any stream, minimum 50%', 'None', 'Class 12 marks', '', '', '', 300, 'Merit-based', '', NULL, '', NULL),
      ('44444444-0000-0000-0000-000000000004', '10+2 PCM, minimum 55%', 'EAMCET', 'EAMCET rank', '', '', '', 600, '', '', NULL, '', NULL),
@@ -253,17 +253,6 @@
      ('a0000000-0000-0000-0000-000000000001', 'ARV-APP-00000001', 'aaaa1111-0000-0000-0000-000000000001', 'student@demo.aarvethu.com', '22222222-0000-0000-0000-000000000002', 'a3a3a3a3-0000-0000-0000-0000000000c3', 'offer', NULL, '2026-07-01 00:00:00+00'),
      ('a0000000-0000-0000-0000-000000000002', 'ARV-APP-00000002', 'aaaa1111-0000-0000-0000-000000000001', 'student@demo.aarvethu.com', '11111111-0000-0000-0000-000000000001', 'a1a1a1a1-0000-0000-0000-0000000000c1', 'under_review', NULL, '2026-07-08 00:00:00+00');
  
- -- ═══ Application Documents ═══
- INSERT INTO admissions.application_documents (application_id, name, status, r2_object_key) VALUES
-     ('a0000000-0000-0000-0000-000000000001', 'Passport photo', 'verified', 'docs/app1/d1-photo.jpg'),
-     ('a0000000-0000-0000-0000-000000000001', 'Government ID', 'verified', 'docs/app1/d2-govid.pdf'),
-     ('a0000000-0000-0000-0000-000000000001', '10th Marksheet', 'verified', 'docs/app1/d3-10th.pdf'),
-     ('a0000000-0000-0000-0000-000000000001', '12th Marksheet', 'verified', 'docs/app1/d4-12th.pdf'),
-     ('a0000000-0000-0000-0000-000000000002', 'Passport photo', 'verified', 'docs/app2/d5-photo.jpg'),
-     ('a0000000-0000-0000-0000-000000000002', 'Government ID', 'verified', 'docs/app2/d6-govid.pdf'),
-     ('a0000000-0000-0000-0000-000000000002', '10th Marksheet', 'verified', 'docs/app2/d7-10th.pdf'),
-     ('a0000000-0000-0000-0000-000000000002', '12th Marksheet', 'uploaded', 'docs/app2/d8-12th.pdf');
- 
  -- ═══ Application Timeline ═══
  INSERT INTO admissions.application_timeline (application_id, status, note, actor_email, actor_role, created_at) VALUES
      ('a0000000-0000-0000-0000-000000000001', 'submitted', 'Application submitted', 'student@demo.aarvethu.com', 'student', '2026-07-01 00:00:00+00'),
@@ -286,7 +275,7 @@
  -- ═══ Notifications ═══
  INSERT INTO engagement.notifications (user_email, text, read, created_at) VALUES
      ('student@demo.aarvethu.com', 'You received an offer from Government College of Engineering.', false, '2026-07-15 00:00:00+00'),
-     ('student@demo.aarvethu.com', 'Meridian Institute of Technology needs one more document.', false, '2026-07-09 00:00:00+00');
+     ('student@demo.aarvethu.com', 'Meridian Institute of Technology requested a correction.', false, '2026-07-09 00:00:00+00');
  
  -- ═══ Chats ═══
  INSERT INTO engagement.chats (id, college_id, student_email, created_at, updated_at) VALUES
@@ -312,11 +301,11 @@
 
 3. College responsibilities: Colleges are responsible for the accuracy of data they submit and for timely review of applications.
 
-4. Documents: Documents you upload are stored in secure object storage and reviewed by the college; no government verification is performed in this build.
+4. Application review: Colleges review the application information you submit and may request corrections before making an admissions decision.
 
 5. Payments: Demo/sandbox payments involve no real money. Production payments, where enabled, are processed by a licensed payment gateway; AARVETHU does not store raw card details.
 
-6. Privacy & data usage: Student mobile numbers are never shared in full with colleges. Documents are private and access-controlled.
+6. Privacy & data usage: Student mobile numbers are never shared in full with colleges. Application data is private and access-controlled.
 
 7. Third-party integrations: Maps and payment integrations are provided by third parties under their own terms.
 

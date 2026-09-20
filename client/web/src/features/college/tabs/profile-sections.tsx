@@ -3,7 +3,7 @@
 //
 // Panels: Legal & Recognition, Official Representative, Contact & Location,
 // Bank Details (D3 — preserved 7th section, see client-web-architecture §6.1j),
-// Social & Online Presence, Documents & Media (D4 — honest, no fake uploads).
+// Social & Online Presence, Media (D4 — honest, no fake uploads).
 //
 // Legal/Representative/Contact/Bank reuse the SAME form logic and mutation
 // paths as the previous profile editor (§3.5 single path): useUpdateSection →
@@ -11,7 +11,7 @@
 'use client';
 import { useState, useRef } from 'react';
 import Image from 'next/image';
-import { Btn, Card, Field, TInput, SearchSelect, Unavailable } from '@/components/ui';
+import { Btn, Card, Field, TInput, SearchSelect } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentBadge } from '@/components/ui/student-feedback';
 import { T, C } from '@/lib/tokens';
@@ -219,7 +219,7 @@ export function MediaPanel({ c }: { c: CollegeDetail }) {
   }
 
   return (
-    <SectionCard title="Documents & Media" subtitle="Upload your building photo and manage panoramas for your public profile.">
+    <SectionCard title="Media" subtitle="Upload your building photo and manage panoramas for your public profile.">
       {/* Building photo — empty state shows the upload CTA; else 4:3 preview + Replace. */}
       <div className="flex flex-col sm:flex-row items-start gap-4">
         <div className="relative rounded-xl overflow-hidden w-full sm:w-56 shrink-0" style={{ aspectRatio: '4 / 3' }}>
@@ -263,9 +263,6 @@ export function MediaPanel({ c }: { c: CollegeDetail }) {
           {scenes.map((s) => <StudentBadge key={s} variant="info">{s}</StudentBadge>)}
         </div>
       )}
-      <div className="pt-1">
-        <Unavailable label="Official document uploads for your public profile aren't available yet. Manage student documents in the Documents tab." />
-      </div>
     </SectionCard>
   );
 }

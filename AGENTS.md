@@ -78,6 +78,6 @@
    is `features/college` (NOT hidden in `catalog`); `catalog` keeps only public
    student-facing hooks.
  - `client/web/src/features/shared/` holds panels shared across roles
-   (`shared-panels.tsx` — Tickets/Reviews/Documents, consumed by admin + support).
+   (`shared-panels.tsx` — Tickets/Reviews, consumed by admin + support).
  - A role module imports only its own folder + `lib/` + `components/ui/` +
    exported hooks of other features — never cross-feature internals (§6.4).

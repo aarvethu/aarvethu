@@ -84,7 +84,6 @@ export const COLLEGE_SHELL: RoleShellConfig = {
     { id: 'seats', label: 'Seats', icon: I.CheckCircle, group: 'Operations' },
     { id: 'reviews', label: 'Reviews', icon: I.Star, group: 'Operations' },
     { id: 'questions', label: 'Questions', icon: I.Chat, group: 'Operations' },
-    { id: 'documents', label: 'Documents', icon: I.Upload, group: 'Operations' },
   ],
 };
 
@@ -102,7 +101,6 @@ export const ADMIN_SHELL: RoleShellConfig = {
     { id: 'payments', label: 'Payments', icon: I.Wallet },
     { id: 'reviews', label: 'Reviews', icon: I.Star },
     { id: 'questions', label: 'Questions', icon: I.Chat },
-    { id: 'documents', label: 'Documents', icon: I.Upload },
     { id: 'analytics', label: 'Analytics', icon: I.TrendingUp },
     { id: 'auditlogs', label: 'Audit Logs', icon: I.Lock },
   ],
@@ -117,7 +115,6 @@ export const SUPPORT_SHELL: RoleShellConfig = {
   nav: [
     { id: 'questions', label: 'Questions', icon: I.Chat },
     { id: 'reviews', label: 'Reviews', icon: I.Star },
-    { id: 'documents', label: 'Documents', icon: I.Upload },
   ],
 };
 

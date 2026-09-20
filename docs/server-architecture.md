@@ -73,7 +73,7 @@
  |---|---|---|---|---|---|---|
  | GET | `/applications` | Student/College/Admin | `?status&collegeId&page&limit` | `{applications[], total, page}` | `application_service.List` | §14.3 S-8, §14.4 C-2. Paginated (default page=1, limit=20). College sees own apps; student sees own; admin sees all. |
  | GET | `/applications/:id` | Student/College/Admin | — | `Application` (full) | `application_service.Get` | §14.3 S-9 |
- | POST | `/applications` | Student | `{collegeId, courseId, documents, payment}` | `Application` | `application_service.Submit` | §14.3 S-7 |
+ | POST | `/applications` | Student | `{collegeId, courseId, payment}` | `Application` | `application_service.Submit` | §14.3 S-7 |
  | PATCH | `/applications/:id/status` | College | `{action}` | `Application` | `application_service.Transition` | §7.1, §14.4 C-2 |
  | POST | `/applications/:id/withdraw` | Student | — | `Application` | `application_service.Withdraw` | §14.3 S-9 |
  | POST | `/applications/:id/cancel-admission` | Student | — | `Application` | `application_service.CancelAdmission` | §14.3 S-9 |
@@ -210,17 +210,13 @@ wait; the WebSocket holds one lightweight TCP connection per tab (~KB RAM, zero 
 **Traceability:** §14.3 S-11 (chat) and the TopBar bell are served by this channel;
 the REST endpoints above remain the fetch/fallback/mutation path.
  
- ### 5.7 Documents (`/api/documents`)
+ ### 5.7 Application document feature
 
- | Method | Path | Role | Body / Params | Returns | Service | Why |
- |---|---|---|---|---|---|---|
- | POST | `/documents` | Student | Multipart file + `{applicationId, name}` | `Document` | `document_service.Upload` | §14.3 S-7 step 3 |
- | GET | `/documents/:id` | Student/College/Admin | — | `{url}` (presigned, 15min) | `document_service.GetSignedURL` | §14.3 S-9, §12.5 |
- | PATCH | `/documents/:id/verify` | College | — | `Document` | `document_service.Verify` | §14.4 C-2 |
-
- > The manual document checklist upload (`/documents`, real R2-backed) is the sole active document path. The former government-document integration and its routes were removed; the historical application-status enum value is retained only for append-only timeline compatibility.
- 
- > **Document audit:** Every `GET /documents/:id` (signed URL generation) writes to `system.audit_log` with `action='Document viewed'`, `resource='document:<id>'`. Trust rule §12.5.
+ The application document upload, view, and verification feature has been removed. The
+ application API accepts only application details and payment information; R2 remains
+ available for college profile media. Historical migrations retain the old table and enum
+ definitions, while migration `037_drop_application_documents.sql` removes them from the
+ current schema.
  
  ### 5.8 Reviews (`/api/reviews`)
  

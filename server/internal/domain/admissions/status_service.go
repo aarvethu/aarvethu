@@ -11,7 +11,9 @@
 //
 // Every transition: update status, append a timeline entry with the reference
 // note, and notify the student:
+//
 //	`${college.name}: your application is now "${STATUS_LABEL[newStatus]}".`
+//
 // Illegal transitions are rejected server-side (never trust the client).
 //
 // SLA (L412–419): 24h from created_at, applies ONLY while status = submitted.
@@ -59,7 +61,7 @@ var statusTransitions = map[string]map[string]bool{
 // fixed: "Application rejected".
 var transitionNotes = map[string]string{
 	"shortlisted":         "Shortlisted",
-	"correction_required": "Document correction requested",
+	"correction_required": "Correction requested",
 	"under_review":        "Moved to review",
 	"offer":               "Offer issued",
 	"rejected":            "Application rejected",

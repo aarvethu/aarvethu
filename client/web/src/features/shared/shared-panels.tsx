@@ -1,12 +1,12 @@
 // features/shared/shared-panels.tsx — panels shared by the Support and Admin
 // consoles (reference SupportArea L1376–1383 / AdminArea L1479). The reference
-// uses the exact same TicketsPanel, ReviewModerationPanel and documents flat
-// list in BOTH areas, so they live here once and both areas import them —
+// uses the exact same TicketsPanel and ReviewModerationPanel in BOTH areas,
+// so they live here once and both areas import them —
 // single source of truth (§3.5), no duplicated UI.
 // Moved from features/admin/ (single source of truth).
 'use client';
 import { useAdminReviews, useModerateReview, ReviewRow } from '@/features/admin/hooks';
-import { useSupportTickets, useCloseTicket, useSupportDocuments, SupportTicket, SupportDoc } from '@/features/support/hooks';
+import { useSupportTickets, useCloseTicket, SupportTicket } from '@/features/support/hooks';
 import { Card, Btn } from '@/components/ui';
 import { C } from '@/lib/tokens';
 import { StudentBadge } from '@/components/ui/student-feedback';
@@ -51,7 +51,6 @@ import { StudentBadge } from '@/components/ui/student-feedback';
      </div>
    );
  }
- 
  // ─── Reviews tab: moderation (reference L1391 ReviewModerationPanel) ─────────
  export function ReviewModerationPanel() {
    const { data } = useAdminReviews();
@@ -89,33 +88,6 @@ import { StudentBadge } from '@/components/ui/student-feedback';
              </Btn>
            </div>
          </Card>
-       ))}
-     </div>
-   );
- }
- 
- // ─── Documents tab: flat list of all application documents (reference L1381) ─
- export function DocumentsList() {
-   const { data } = useSupportDocuments();
-   const docs: SupportDoc[] = data?.documents || [];
- 
-   if (docs.length === 0) {
-     return (
-       <p className="text-sm" style={{ color: C.faint }}>
-         No documents uploaded yet.
-       </p>
-     );
-   }
- 
-   return (
-     <div className="space-y-2">
-       {docs.map((d, i) => (
-          <Card key={d.id + i} className="p-3 flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-xs min-w-0">
-              {d.name} — {d.college_name}
-            </span>
-            <StudentBadge variant={d.status === 'verified' ? 'success' : 'warning'}>{d.status}</StudentBadge>
-          </Card>
        ))}
      </div>
    );

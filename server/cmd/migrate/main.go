@@ -213,7 +213,6 @@ func printSummary(ctx context.Context, pool *pgxpool.Pool) {
 		"colleges":        "SELECT count(*) FROM catalog.colleges",
 		"courses":         "SELECT count(*) FROM catalog.courses",
 		"applications":    "SELECT count(*) FROM admissions.applications",
-		"documents":       "SELECT count(*) FROM admissions.application_documents",
 		"payments":        "SELECT count(*) FROM admissions.payments",
 		"timeline":        "SELECT count(*) FROM admissions.application_timeline",
 		"reviews":         "SELECT count(*) FROM catalog.reviews",
