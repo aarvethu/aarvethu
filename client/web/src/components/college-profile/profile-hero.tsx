@@ -16,15 +16,21 @@ export function ProfileHero({
   onApply,
   onGallery,
   onTab,
+  variant = 'public',
+  editableLogo,
+  editableCover,
 }: {
   college: CollegeDetail;
-  saved: boolean;
-  comparing: boolean;
-  onSave: () => void;
-  onCompare: () => void;
-  onApply: () => void;
-  onGallery: () => void;
-  onTab: (tab: string) => void;
+  saved?: boolean;
+  comparing?: boolean;
+  onSave?: () => void;
+  onCompare?: () => void;
+  onApply?: () => void;
+  onGallery?: () => void;
+  onTab?: (tab: string) => void;
+  variant?: 'public' | 'self-edit';
+  editableLogo?: React.ReactNode;
+  editableCover?: React.ReactNode;
 }) {
   const photos = college.photos || [];
   const images = [college.image_url, ...photos.map((photo) => photo.url)].filter(Boolean);
@@ -43,11 +49,11 @@ export function ProfileHero({
       <div className="grid gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,1.08fr)_minmax(400px,0.92fr)] lg:items-stretch">
         <div className="flex min-w-0 flex-col justify-between gap-5">
           <div className="flex items-start gap-4">
-            <div className="relative flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-lumina-border bg-lumina-card text-2xl font-bold text-aarvethu-trust sm:h-32 sm:w-32">
+            {editableLogo || <div className="relative flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-lumina-border bg-lumina-card text-2xl font-bold text-aarvethu-trust sm:h-32 sm:w-32">
               {college.logo_url ? (
                 <Image src={college.logo_url} alt={`${college.name} logo`} fill sizes="128px" className="object-contain p-2" />
               ) : initials}
-            </div>
+            </div>}
             <div className="min-w-0 pt-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-semibold leading-tight text-lumina-foreground sm:text-3xl">{college.name}</h1>
@@ -71,14 +77,14 @@ export function ProfileHero({
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2 sm:pl-36">
+          {variant === 'public' && <div className="flex flex-wrap gap-2 sm:pl-36">
             <Btn variant="outline" tone="trust" onClick={onSave}><I.Bookmark size={15} className="mr-2 inline" />{saved ? 'Saved' : 'Save'}</Btn>
             <Btn variant="outline" tone="trust" onClick={onCompare}><I.Columns size={15} className="mr-2 inline" />{comparing ? 'Comparing' : 'Compare'}</Btn>
             <Btn tone="action" className="min-w-40" onClick={onApply}>Apply Now <span className="ml-2" aria-hidden>→</span></Btn>
-          </div>
+          </div>}
         </div>
 
-        <button type="button" onClick={onGallery} className="grid min-h-[220px] grid-cols-[2.35fr_1fr] grid-rows-2 gap-1.5 overflow-hidden rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aarvethu-trust" aria-label="Open college gallery">
+        {editableCover || <button type="button" onClick={onGallery} className="grid min-h-[220px] grid-cols-[2.35fr_1fr] grid-rows-2 gap-1.5 overflow-hidden rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aarvethu-trust" aria-label="Open college gallery">
           <span className="relative row-span-2">
             <Image src={display[0]} alt={`${college.name} campus`} fill priority sizes="(max-width:1024px) 70vw, 480px" className="object-cover" />
           </span>
@@ -92,9 +98,9 @@ export function ProfileHero({
               )}
             </span>
           ))}
-        </button>
+        </button>}
       </div>
-      <ProfileStatStrip college={college} onTab={onTab} />
+      <ProfileStatStrip college={college} onTab={onTab || (() => undefined)} />
     </StudentCard>
   );
 }

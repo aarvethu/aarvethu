@@ -86,6 +86,18 @@ export function useUpdateProfile() {
   });
 }
 
+export function useUpdateScholarships() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (scholarships: string) =>
+      api<{ message: string }>(`/college/scholarships`, {
+        method: 'PATCH',
+        body: JSON.stringify({ scholarships }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+  });
+}
+
 // useUploadCollegeImage uploads the college's building photo (multipart → R2,
 // §6.1k). api() auto-detects FormData and attaches the CSRF token. Returns the
 // presigned image_url for immediate display; invalidates the portal so the hero

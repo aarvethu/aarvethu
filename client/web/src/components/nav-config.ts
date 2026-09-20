@@ -60,7 +60,7 @@ export const STUDENT_BOTTOM_TABS: ShellNavItem[] = [
   { id: '/profile', label: 'Profile', icon: I.Users, target: '/profile?tab=personal' },
 ];
 
-// College console — 16 tabs, grouped Insights / Portal / Operations.
+// College console — unified editable profile plus operational consoles.
 // Insights→Analytics sits at the top, above Portal→Overview (user-directed).
 // Ids match CollegeArea TABS exactly.
 export const COLLEGE_SHELL: RoleShellConfig = {
@@ -71,15 +71,7 @@ export const COLLEGE_SHELL: RoleShellConfig = {
   nav: [
     { id: 'analytics', label: 'Analytics', icon: I.TrendingUp, group: 'Insights' },
     { id: 'overview', label: 'Overview', icon: I.Home, group: 'Portal' },
-    { id: 'profile', label: 'Profile', icon: I.Users, group: 'Portal' },
-    { id: 'courses', label: 'Courses', icon: I.File, group: 'Portal' },
-    { id: 'admission', label: 'Admission', icon: I.Clipboard, group: 'Portal' },
-    { id: 'placement', label: 'Placement', icon: I.Briefcase, group: 'Portal' },
-    { id: 'startup', label: 'Startup', icon: I.Rocket, group: 'Portal' },
-    { id: 'career', label: 'Career', icon: I.ShieldCheck, group: 'Portal' },
-    { id: 'hostel', label: 'Hostel', icon: I.Bed, group: 'Portal' },
-    { id: 'food', label: 'Food', icon: I.Utensils, group: 'Portal' },
-    { id: 'infrastructure', label: 'Infrastructure', icon: I.Building, group: 'Portal' },
+    { id: 'profile', label: 'My Profile', icon: I.Users, group: 'Portal' },
     { id: 'applications', label: 'Applications', icon: I.Send, group: 'Operations' },
     { id: 'seats', label: 'Seats', icon: I.CheckCircle, group: 'Operations' },
     { id: 'reviews', label: 'Reviews', icon: I.Star, group: 'Operations' },

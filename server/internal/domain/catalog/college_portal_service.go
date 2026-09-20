@@ -364,6 +364,17 @@ func (s *PortalService) UpdateBasicDetails(ctx context.Context, tx pgx.Tx, colle
 	return s.repo.UpdateCollegeFields(ctx, tx, collegeID, fields, allowed)
 }
 
+// UpdateScholarships updates only the public scholarship description. The
+// dedicated endpoint keeps this field out of the broader profile patch path.
+func (s *PortalService) UpdateScholarships(ctx context.Context, tx pgx.Tx, collegeID, scholarships string) error {
+	if len([]rune(scholarships)) > 4000 {
+		return phttp.NewBadRequest("scholarships must be 4000 characters or fewer")
+	}
+	return s.repo.UpdateCollegeFields(ctx, tx, collegeID,
+		map[string]interface{}{"scholarships": scholarships},
+		map[string]bool{"scholarships": true})
+}
+
 // allowedImageExt maps an allowed image extension to its HTTP content type.
 var allowedImageExt = map[string]string{
 	".jpg":  "image/jpeg",

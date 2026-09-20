@@ -21,15 +21,7 @@ import type { PortalAnalytics } from '@/features/college/hooks';
 import { LuminaPageShell } from '@/components/ui/student-page-shell';
 
 import { OverviewTab } from './tabs/overview';
-import { ProfileTab } from './tabs/profile';
-import { CoursesTab } from './tabs/courses';
-import { SectionEditorTab } from './tabs/admission';
-import { PlacementTab } from './tabs/placement';
-import { StartupTab } from './tabs/startup';
-import { CareerTab } from './tabs/career';
-import { HostelTab } from './tabs/hostel';
-import { FoodTab } from './tabs/food';
-import { InfraTab } from './tabs/infrastructure';
+import { CollegeProfileEditorPage } from './profile/profile-editor-page';
 import { ApplicationsTab } from './tabs/applications';
 import { SeatsTab } from './tabs/seats';
 import { ReviewsTab } from './tabs/reviews';
@@ -37,9 +29,7 @@ import { QuestionsTab } from './tabs/questions';
 import { AnalyticsTab } from './tabs/analytics';
 
 const TABS = [
-  'overview', 'profile', 'courses', 'admission', 'placement', 'startup', 'career',
-  'hostel', 'food', 'infrastructure', 'applications', 'seats', 'reviews',
-  'questions', 'analytics',
+  'overview', 'profile', 'applications', 'seats', 'reviews', 'questions', 'analytics',
 ] as const;
 
 export function CollegeArea() {
@@ -87,7 +77,7 @@ export function CollegeArea() {
 
   return (
     <LuminaPageShell>
-      {notVerified && (
+      {notVerified && tab !== 'profile' && (
         <Card
           className="p-4 mb-5 flex items-center justify-between flex-wrap gap-3"
           style={{ background: `${T.action}14`, borderColor: T.action }}
@@ -121,15 +111,18 @@ export function CollegeArea() {
       )}
 
       {tab === 'overview' && <OverviewTab c={c} />}
-      {tab === 'profile' && <ProfileTab c={c} />}
-      {tab === 'courses' && <CoursesTab c={c} notify={notify} />}
-      {tab === 'admission' && <SectionEditorTab c={c} section="admission" title="Admission process" />}
-      {tab === 'placement' && <PlacementTab c={c} />}
-      {tab === 'startup' && <StartupTab c={c} />}
-      {tab === 'career' && <CareerTab c={c} />}
-      {tab === 'hostel' && <HostelTab c={c} />}
-      {tab === 'food' && <FoodTab c={c} />}
-      {tab === 'infrastructure' && <InfraTab c={c} />}
+      {tab === 'profile' && (
+        <CollegeProfileEditorPage
+          college={c}
+          completion={data.completion}
+          arv={data.arv}
+          verificationAction={notVerified ? (
+            <Btn tone="action" className="!text-xs" onClick={handleSubmit} disabled={submitting || submit.isPending}>
+              {submitting || submit.isPending ? 'Submitting…' : status === 'correction_required' ? 'Resubmit for verification' : 'Submit for verification'}
+            </Btn>
+          ) : undefined}
+        />
+      )}
       {tab === 'applications' && <ApplicationsTab />}
       {tab === 'seats' && <SeatsTab c={c} />}
       {tab === 'reviews' && <ReviewsTab c={c} notify={notify} />}

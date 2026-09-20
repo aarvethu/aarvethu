@@ -143,8 +143,11 @@ client/web/
     │   │   └── application-card.tsx # Application card (§6.1i)
     │   ├── college/
     │   │   ├── hooks.ts           # useUpdateProfile, useUploadCollegeImage, … (college portal)
-    │   │   ├── college-area.tsx   # College console — 16 ?tab= sections (§6.1a)
-    │   │   └── tabs/              # admission, analytics, applications, career, courses, food,
+    │   │   ├── college-area.tsx   # College console — unified profile + operational ?tab= sections (§6.1j-a)
+    │   │   ├── profile/
+    │   │   │   ├── profile-editor-page.tsx # Stacked read/edit public-profile composition
+    │   │   │   └── editable-images.tsx # Real logo/cover/gallery mutations
+    │   │   └── tabs/              # Preserved editors: admission, analytics, applications, career, courses, food,
     │   │                          #   hostel, infrastructure, overview, placement, profile, profile-basic,
     │   │                          #   profile-sections, questions, reviews, seats, startup (§6.1j/k/l)
     │   ├── admin/
@@ -176,6 +179,7 @@ client/web/
     │   ├── toast-context.tsx      # useToast() notification provider
     │   ├── ui-context.tsx         # UI state provider
     │   ├── use-tab-param.ts       # useTabParam — console ?tab= state (§6.1a)
+    │   ├── use-section-param.ts   # Unified college profile ?s= + ?edit= state (§6.1j-a)
     │   └── tokens.ts              # T (5 core colors) + C (derived colors) + SHELL_THEMES
     └── styles/
         └── globals.css            # Tailwind base/components/utilities + body + scrollbar + responsive utils
@@ -193,9 +197,10 @@ client/web/
 | `lib/auth-context.tsx` | Auth state | login / loginWithOtp / register / checkEmailRegistered / logout / refresh |
 | `lib/api-client.ts` | Fetch wrapper | credentials: include, CSRF on mutations, single-flight 401 auto-refresh |
 | `lib/use-tab-param.ts` | Tab state | `?tab=` deep links for console areas (§6.1a) |
+| `lib/use-section-param.ts` | Profile section state | `?s=`/`?edit=` deep links (§6.1j-a) |
 | `features/student/dashboard.tsx` | Student console | Hero + stats + applications/recommended/journey/important-dates (§6.1e) |
 | `features/student/applications.tsx` | Student tracker | Tabs + search/sort + redesigned cards (§6.1i) |
-| `features/college/college-area.tsx` | College console | 16 `?tab=` sections, read/edit (§6.1j/k/l) |
+| `features/college/college-area.tsx` | College console | Unified profile plus operational `?tab=` sections (§6.1j-a/k/l) |
 | `features/admin/admin-area.tsx` / `features/support/support-area.tsx` | Consoles | Shared panels via features/shared (§6.3a) |
 
 ---
