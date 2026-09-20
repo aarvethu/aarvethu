@@ -6,7 +6,7 @@
  // Reviews/questions reuse shared panels — single source, no duplication (§6.3a).
  'use client';
 import { useState } from 'react';
-import { useAuth } from '@/lib/auth-context';
+import { useRoleGate } from '@/components/need-login';
 import { useTabParam } from '@/lib/use-tab-param';
  import {
    useAdminOverview, useAdminFunnel, useAdminRecentApps, useAdminColleges,
@@ -30,7 +30,8 @@ import { useTabParam } from '@/lib/use-tab-param';
  const FUNNEL_STAGES = ['submitted', 'under_review', 'shortlisted', 'offer', 'confirmed'];
  
 export function AdminArea() {
-  const { user } = useAuth();
+  const gate = useRoleGate('admin');
+  const queryEnabled = gate.user?.role === 'admin';
   // ?tab= is the single source of truth — the role-shell sidebar (navMode
   // 'tab') pushes ?tab=<id>, and the in-page tab bar writes the same param.
   const { active: tab, setTab } = useTabParam(TABS, 'overview');
@@ -47,18 +48,18 @@ export function AdminArea() {
    const [correctionNote, setCorrectionNote] = useState('');
  
    // Data
-   const { data: overview } = useAdminOverview();
-   const { data: funnel } = useAdminFunnel();
-   const { data: recent } = useAdminRecentApps();
-   const { data: colleges } = useAdminColleges();
-   const { data: students } = useAdminStudents();
-   const { data: applications } = useAdminApplications();
-   const { data: payments } = useAdminPayments();
-   const { data: refunds } = useAdminRefunds();
-   const { data: audit } = useAdminAuditLog();
-   const { data: supportTickets } = useSupportTickets();
-   const { data: reviews } = useAdminReviews();
-   const { data: globalResults } = useAdminSearch(globalQ);
+   const { data: overview } = useAdminOverview(queryEnabled);
+   const { data: funnel } = useAdminFunnel(queryEnabled);
+   const { data: recent } = useAdminRecentApps(queryEnabled);
+   const { data: colleges } = useAdminColleges(queryEnabled);
+   const { data: students } = useAdminStudents(queryEnabled);
+   const { data: applications } = useAdminApplications(queryEnabled);
+   const { data: payments } = useAdminPayments(queryEnabled);
+   const { data: refunds } = useAdminRefunds(queryEnabled);
+   const { data: audit } = useAdminAuditLog(queryEnabled);
+   const { data: supportTickets } = useSupportTickets(queryEnabled);
+   const { data: reviews } = useAdminReviews(queryEnabled);
+   const { data: globalResults } = useAdminSearch(globalQ, queryEnabled);
  
    const verifyCollege = useVerifyCollege();
    const correctCollege = useCorrectCollege();
@@ -81,6 +82,8 @@ export function AdminArea() {
    const setRefundStatus = (id: string, decision: string) => decideRefund.mutate({ id, decision });
  
    const tabTitle = (t: string) => (t === 'auditlogs' ? 'Audit Logs' : t);
+
+   if (!gate.ready) return gate.gateNode;
  
    return (
       <LuminaPageShell>
@@ -88,7 +91,7 @@ export function AdminArea() {
          AARVETHU Super Admin
        </h1>
        <p className="text-sm mb-4" style={{ color: C.body }}>
-         Full platform oversight — {user?.name}
+         Full platform oversight — {gate.user?.name}
        </p>
  
        {/* Global search (reference L1449–1455) */}

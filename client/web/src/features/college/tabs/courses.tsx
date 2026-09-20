@@ -55,7 +55,7 @@ export function CoursesTab({ c, notify }: { c: CollegeDetail; notify: (m: string
                 <TInput value={editForm.duration} onChange={(e) => setEditForm({ ...editForm, duration: e.target.value })} placeholder="Duration" />
                 <TInput value={editForm.eligibility} onChange={(e) => setEditForm({ ...editForm, eligibility: e.target.value })} placeholder="Eligibility" />
                 <TInput value={editForm.exam} onChange={(e) => setEditForm({ ...editForm, exam: e.target.value })} placeholder="Entrance exam" />
-                <TInput value={editForm.tuition} onChange={(e) => setEditForm({ ...editForm, tuition: e.target.value.replace(/\D/g, '') })} placeholder="Tuition fee (₹/yr)" />
+                <TInput inputMode="numeric" value={editForm.tuition} onChange={(e) => setEditForm({ ...editForm, tuition: e.target.value.replace(/\D/g, '') })} placeholder="Tuition fee (₹/yr)" />
               </div>
               <div className="flex gap-2">
                 <Btn className="!text-xs" onClick={() => saveEdit(co.id)}>Save</Btn>
@@ -95,10 +95,10 @@ export function CoursesTab({ c, notify }: { c: CollegeDetail; notify: (m: string
           <TInput placeholder="Duration (e.g. 4 years)" value={form.duration} onChange={(e) => setForm({ ...form, duration: e.target.value })} />
           <TInput placeholder="Eligibility" value={form.eligibility} onChange={(e) => setForm({ ...form, eligibility: e.target.value })} />
           <TInput placeholder="Entrance exam" value={form.exam} onChange={(e) => setForm({ ...form, exam: e.target.value })} />
-          <TInput placeholder="Sanctioned intake" value={form.seatsTotal} onChange={(e) => setForm({ ...form, seatsTotal: e.target.value.replace(/\D/g, '') })} />
-          <TInput placeholder="Tuition fee (₹/yr)" value={form.tuition} onChange={(e) => setForm({ ...form, tuition: e.target.value.replace(/\D/g, '') })} />
+          <TInput inputMode="numeric" placeholder="Sanctioned intake" value={form.seatsTotal} onChange={(e) => setForm({ ...form, seatsTotal: e.target.value.replace(/\D/g, '') })} />
+          <TInput inputMode="numeric" placeholder="Tuition fee (₹/yr)" value={form.tuition} onChange={(e) => setForm({ ...form, tuition: e.target.value.replace(/\D/g, '') })} />
         </div>
-        <Btn className="mt-3" onClick={addCourse}>Add course</Btn>
+        <Btn className="mt-3 w-full sm:w-auto" onClick={addCourse}>Add course</Btn>
       </Card>
     </div>
   );

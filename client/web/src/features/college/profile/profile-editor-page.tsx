@@ -39,6 +39,7 @@ export const PROFILE_SECTION_IDS = [
 type SectionId = (typeof PROFILE_SECTION_IDS)[number];
 
 const COMPLETION_SECTION: Record<string, SectionId> = {
+	'Hero & gallery': 'hero',
   'Basic details': 'basic',
   'Legal & recognition': 'legal',
   'Official representative': 'representative',
@@ -70,8 +71,8 @@ function SectionCard({ id, title, complete, editing, onEdit, children }: {
             {complete ? <><I.ShieldCheck size={13} /> Complete</> : 'Incomplete'}
           </StudentBadge>
         </div>
-        <Btn tone="action" variant={editing ? 'outline' : 'solid'} className="!text-xs" onClick={onEdit}>
-          {editing ? 'Done' : <><I.Pencil size={13} className="mr-1 inline" /> Edit</>}
+        <Btn tone="action" variant={editing || complete ? 'outline' : 'solid'} className="!text-xs" onClick={onEdit}>
+          {editing ? 'Done' : complete ? <><I.Pencil size={13} className="mr-1 inline" /> Edit</> : <>Complete now <I.ArrowR size={13} className="ml-1 inline" /></>}
         </Btn>
       </div>
       {children}
@@ -160,17 +161,20 @@ export function CollegeProfileEditorPage({ college, completion, arv, verificatio
         {college.correction_note && <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">Correction requested: {college.correction_note}</div>}
         {completion.missing_sections.length > 0 ? (
           <div className="mt-4 flex flex-wrap gap-2">
-            {completion.missing_sections.map((label) => (
-              <button key={label} type="button" onClick={() => setSection(COMPLETION_SECTION[label], true)} className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aarvethu-trust">
-                <StudentBadge variant="warning">Add {label}</StudentBadge>
-              </button>
-            ))}
+            {completion.missing_sections.map((label) => {
+              const target = COMPLETION_SECTION[label];
+              return target ? (
+                <button key={label} type="button" onClick={() => setSection(target, true)} className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-lumina-primary px-4 py-2 text-sm font-semibold text-lumina-primary-foreground outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 sm:w-auto">
+                  Complete {label} <I.ArrowR size={14} />
+                </button>
+              ) : <StudentBadge key={label} variant="warning">Missing: {label}</StudentBadge>;
+            })}
           </div>
         ) : <div className="mt-4"><StudentBadge variant="success"><I.ShieldCheck size={13} /> All profile checks complete</StudentBadge></div>}
         {verificationAction && <div className="mt-4 flex justify-end">{verificationAction}</div>}
       </StudentCard>
 
-      <SectionCard id="hero" title="Hero & gallery" complete={!!college.logo_url && !!college.image_url} editing={isEditing('hero')} onEdit={() => toggle('hero')}>
+      <SectionCard id="hero" title="Hero & gallery" complete={complete('Hero & gallery')} editing={isEditing('hero')} onEdit={() => toggle('hero')}>
         <ProfileHero college={college} variant="self-edit" editableLogo={<EditableLogo college={college} />} editableCover={<EditableCoverPhoto college={college} />} />
         {isEditing('hero') && <div className="mt-5"><h3 className="mb-3 text-sm font-bold uppercase tracking-wide">Gallery</h3><EditableGallery college={college} /></div>}
       </SectionCard>
@@ -216,7 +220,7 @@ export function CollegeProfileEditorPage({ college, completion, arv, verificatio
       </SectionCard>
 
       <SectionCard id="hostel" title="Hostel & food" complete={complete('Hostel') && complete('Food & mess')} editing={isEditing('hostel')} onEdit={() => toggle('hostel')}>
-        {isEditing('hostel') ? <div className="grid gap-4 xl:grid-cols-2"><HostelTab c={college} /><FoodTab c={college} /></div> : college.hostel || college.food ? <div className="space-y-5"><TileGrid rows={[["Boys hostel", college.hostel?.boys_available ? 'Available' : 'Not listed'], ["Girls hostel", college.hostel?.girls_available ? 'Available' : 'Not listed'], ["Hostel fee", college.hostel?.fee ? `₹${college.hostel.fee.toLocaleString('en-IN')}` : '—'], ["Food options", college.food?.options?.join(', ') || '—']]} />{college.food?.menu?.length ? <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-xs"><thead><tr className="border-b border-lumina-border">{['Day', 'Breakfast', 'Lunch', 'Snacks', 'Dinner'].map((label) => <th key={label} className="p-3 font-bold uppercase tracking-wide">{label}</th>)}</tr></thead><tbody>{college.food.menu.map((row) => <tr key={row.day} className="border-b border-lumina-border"><td className="p-3 font-semibold">{row.day}</td><td className="p-3">{row.breakfast || '—'}</td><td className="p-3">{row.lunch || '—'}</td><td className="p-3">{row.snacks || '—'}</td><td className="p-3">{row.dinner || '—'}</td></tr>)}</tbody></table></div> : null}</div> : <EmptyState title="Hostel and food details unavailable" description="Add facilities, fees and the weekly menu." icon={<I.Bed size={26} />} action={<Btn onClick={() => setSection('hostel', true)}>Add now</Btn>} />}
+        {isEditing('hostel') ? <div className="grid gap-4 xl:grid-cols-2"><HostelTab c={college} /><FoodTab c={college} /></div> : college.hostel || college.food ? <div className="space-y-5"><TileGrid rows={[["Boys hostel", college.hostel?.boys_available ? 'Available' : 'Not listed'], ["Girls hostel", college.hostel?.girls_available ? 'Available' : 'Not listed'], ["Hostel fee", college.hostel?.fee ? `₹${college.hostel.fee.toLocaleString('en-IN')}` : '—'], ["Food options", college.food?.options?.join(', ') || '—']]} />{college.food?.menu?.length ? <div><p className="mb-2 text-[11px] text-lumina-muted-foreground sm:hidden">Swipe to view the full weekly menu →</p><div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-xs"><thead><tr className="border-b border-lumina-border">{['Day', 'Breakfast', 'Lunch', 'Snacks', 'Dinner'].map((label) => <th key={label} className="p-3 font-bold uppercase tracking-wide">{label}</th>)}</tr></thead><tbody>{college.food.menu.map((row) => <tr key={row.day} className="border-b border-lumina-border"><td className="p-3 font-semibold">{row.day}</td><td className="p-3">{row.breakfast || '—'}</td><td className="p-3">{row.lunch || '—'}</td><td className="p-3">{row.snacks || '—'}</td><td className="p-3">{row.dinner || '—'}</td></tr>)}</tbody></table></div></div> : null}</div> : <EmptyState title="Hostel and food details unavailable" description="Add facilities, fees and the weekly menu." icon={<I.Bed size={26} />} action={<Btn onClick={() => setSection('hostel', true)}>Add now</Btn>} />}
       </SectionCard>
 
       <SectionCard id="scholarships" title="Scholarships" complete={!!college.scholarships} editing={isEditing('scholarships')} onEdit={() => toggle('scholarships')}>

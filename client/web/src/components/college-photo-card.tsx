@@ -9,6 +9,7 @@
 // useToggleSave — the single mutation path.
 'use client';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import { T, C } from '@/lib/tokens';
 import { Btn } from '@/components/ui';
@@ -17,6 +18,7 @@ import type { CollegeCard } from '@/hooks/use-colleges';
 import { collegeImage } from '@/lib/campus-photo';
 import { useStudentProfile, useToggleSave, useToggleCompare } from '@/features/student/hooks';
 import { useToast } from '@/lib/toast-context';
+import { fetchCollegeDetail } from '@/hooks/use-college-detail';
 
 const BADGE_VIOLET = '#7C3AED';
 
@@ -46,6 +48,7 @@ export const CollegePhotoCard: React.FC<{
   onView,
 }) => {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const toggleSave = useToggleSave();
   const toggleCompare = useToggleCompare();
   const { notify } = useToast();
@@ -54,6 +57,11 @@ export const CollegePhotoCard: React.FC<{
   const inCompare = (profileData?.compare_list || []).includes(college.id);
   const badge = cardBadge(college);
   const goView = onView ?? (() => router.push(`/colleges/${college.seo_slug || college.id}`));
+  const prefetch = () => queryClient.prefetchQuery({
+    queryKey: ['college', college.id],
+    queryFn: () => fetchCollegeDetail(college.id),
+    staleTime: 5 * 60_000,
+  });
 
   const onSave = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -77,6 +85,9 @@ export const CollegePhotoCard: React.FC<{
     <article
       className={`student-card-hover cursor-pointer overflow-hidden rounded-2xl border-0 bg-lumina-card text-lumina-foreground shadow-[var(--lumina-card-shadow)] outline-none hover:shadow-lg focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 ${className}`}
       onClick={goView}
+      onPointerEnter={prefetch}
+      onTouchStart={prefetch}
+      onFocus={prefetch}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
           event.preventDefault();

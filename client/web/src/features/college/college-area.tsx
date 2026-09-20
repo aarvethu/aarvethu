@@ -9,6 +9,7 @@
 //
 // College-role only. Each tab lives in features/college/tabs/*.tsx — this file
 // is the thin orchestrator: status banner + tab switch driven by ?tab=.
+// Analytics is the user-directed default (2026-09-20; reference was overview).
 'use client';
 import { useState } from 'react';
 import { T, C } from '@/lib/tokens';
@@ -19,6 +20,8 @@ import { useTabParam } from '@/lib/use-tab-param';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
 import type { PortalAnalytics } from '@/features/college/hooks';
 import { LuminaPageShell } from '@/components/ui/student-page-shell';
+import { StudentSkeleton } from '@/components/ui/student-feedback';
+import { hasSessionCookie, useRoleGate } from '@/components/need-login';
 
 import { OverviewTab } from './tabs/overview';
 import { CollegeProfileEditorPage } from './profile/profile-editor-page';
@@ -34,15 +37,19 @@ const TABS = [
 
 export function CollegeArea() {
   const { notify } = useToast();
-  const { data, isLoading, error } = useCollegePortal();
+  const gate = useRoleGate('college');
+  const { data, isLoading, error } = useCollegePortal(hasSessionCookie() || gate.user?.role === 'college');
   const submit = useSubmitVerification();
-  const { active: tab } = useTabParam(TABS, 'overview');
+  const { active: tab } = useTabParam(TABS, 'analytics');
   const [submitting, setSubmitting] = useState(false);
 
-  if (isLoading) {
+  if (!gate.ready && !gate.checking) return gate.gateNode;
+
+  if (gate.checking || isLoading) {
     return (
-      <LuminaPageShell>
-        <p className="text-sm" style={{ color: C.faint }}>Loading your portal…</p>
+      <LuminaPageShell className="space-y-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((item) => <StudentSkeleton key={item} className="h-28 rounded-2xl" />)}</div>
+        <StudentSkeleton className="h-[420px] rounded-[32px]" />
       </LuminaPageShell>
     );
   }
@@ -79,7 +86,7 @@ export function CollegeArea() {
     <LuminaPageShell>
       {notVerified && tab !== 'profile' && (
         <Card
-          className="p-4 mb-5 flex items-center justify-between flex-wrap gap-3"
+          className="mb-5 flex flex-col items-stretch gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
           style={{ background: `${T.action}14`, borderColor: T.action }}
         >
           <div>
@@ -97,7 +104,7 @@ export function CollegeArea() {
           </div>
           <Btn
             tone="copper"
-            className="!text-xs"
+            className="w-full !text-xs sm:w-auto"
             onClick={handleSubmit}
             disabled={submitting || submit.isPending}
           >
@@ -117,7 +124,7 @@ export function CollegeArea() {
           completion={data.completion}
           arv={data.arv}
           verificationAction={notVerified ? (
-            <Btn tone="action" className="!text-xs" onClick={handleSubmit} disabled={submitting || submit.isPending}>
+            <Btn tone="action" variant={data.completion.percent === 100 ? 'solid' : 'outline'} className="w-full !text-xs sm:w-auto" onClick={handleSubmit} disabled={submitting || submit.isPending}>
               {submitting || submit.isPending ? 'Submitting…' : status === 'correction_required' ? 'Resubmit for verification' : 'Submit for verification'}
             </Btn>
           ) : undefined}

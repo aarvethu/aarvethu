@@ -52,10 +52,11 @@ export interface PortalResponse {
   analytics: PortalAnalytics;
 }
 
-export function useCollegePortal() {
+export function useCollegePortal(enabled = true) {
   return useQuery<PortalResponse>({
     queryKey: ['college-portal'],
     queryFn: () => api(`/college/portal`),
+    enabled,
   });
 }
 

@@ -30,14 +30,14 @@ export function ApplicationsTab() {
         const sla = a.sla;
         return (
           <Card key={a.id} className="p-4">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
                 <p className="font-semibold text-sm">{a.student_name}</p>
                 <p className="text-xs" style={{ color: '#475569' }}>
                   {a.course_name} · Mobile: {maskMobile(a.student_mobile)}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {sla && (
                   <StudentBadge variant={sla.overdue ? 'danger' : 'warning'}>
                     {sla.overdue
@@ -50,18 +50,18 @@ export function ApplicationsTab() {
                 </StudentBadge>
               </div>
             </div>
-            <div className="flex flex-wrap gap-2 mt-3">
-              {a.status === 'submitted' && <Btn className="!text-xs !py-1.5" onClick={() => changeStatus(a.id, 'under_review')}>Start review</Btn>}
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              {a.status === 'submitted' && <Btn className="w-full !text-xs sm:w-auto" onClick={() => changeStatus(a.id, 'under_review')}>Start review</Btn>}
               {a.status === 'under_review' && (
                 <>
-                  <Btn className="!text-xs !py-1.5" onClick={() => changeStatus(a.id, 'shortlisted')}>Shortlist</Btn>
-                  <Btn variant="outline" tone="copper" className="!text-xs !py-1.5" onClick={() => changeStatus(a.id, 'correction_required')}>Request correction</Btn>
+                  <Btn className="w-full !text-xs sm:w-auto" onClick={() => changeStatus(a.id, 'shortlisted')}>Shortlist</Btn>
+                  <Btn variant="outline" tone="copper" className="w-full !text-xs sm:w-auto" onClick={() => changeStatus(a.id, 'correction_required')}>Request correction</Btn>
                 </>
               )}
-              {a.status === 'correction_required' && <Btn className="!text-xs !py-1.5" onClick={() => changeStatus(a.id, 'under_review')}>Mark corrected</Btn>}
-              {a.status === 'shortlisted' && <Btn className="!text-xs !py-1.5" onClick={() => changeStatus(a.id, 'offer')}>Issue offer</Btn>}
+              {a.status === 'correction_required' && <Btn className="w-full !text-xs sm:w-auto" onClick={() => changeStatus(a.id, 'under_review')}>Mark corrected</Btn>}
+              {a.status === 'shortlisted' && <Btn className="w-full !text-xs sm:w-auto" onClick={() => changeStatus(a.id, 'offer')}>Issue offer</Btn>}
               {a.status !== 'confirmed' && a.status !== 'rejected' && (
-                <Btn variant="outline" tone="danger" className="!text-xs !py-1.5" onClick={() => changeStatus(a.id, 'rejected')}>Reject</Btn>
+                <Btn variant="outline" tone="danger" className="w-full !text-xs sm:w-auto" onClick={() => changeStatus(a.id, 'rejected')}>Reject</Btn>
               )}
             </div>
           </Card>

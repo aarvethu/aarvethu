@@ -90,10 +90,11 @@
  
  // ─── List ────────────────────────────────────────────────────────────────────
  
- export function useApplications() {
+ export function useApplications(enabled = true) {
    return useQuery<{ applications: ApplicationListItem[]; count: number }>({
      queryKey: ['applications'],
      queryFn: () => api(`/applications`),
+     enabled,
    });
  }
  
@@ -165,10 +166,11 @@ export function useDraft(collegeId?: string, courseId?: string) {
 
 // All of the current user's drafts (resume banner / dashboard "Continue
 // Application" CTA). Backed by GET /applications/drafts (handler ListDrafts).
-export function useDrafts() {
+export function useDrafts(enabled = true) {
   return useQuery<{ drafts: ApplicationDraft[]; count: number }>({
     queryKey: ['drafts'],
     queryFn: () => api(`/applications/drafts`),
+    enabled,
   });
 }
  

@@ -31,7 +31,7 @@ export function PlacementTab({ c }: { c: CollegeDetail }) {
       <div className="grid md:grid-cols-3 gap-3">
         {stats.map(([k, l]) => (
           <Field key={k} label={l}>
-            <TInput value={p[k] == null ? '' : String(p[k])} onChange={(e) => setP({ ...p, [k]: e.target.value })} />
+            <TInput inputMode={k === 'year' ? 'numeric' : 'decimal'} value={p[k] == null ? '' : String(p[k])} onChange={(e) => setP({ ...p, [k]: e.target.value })} />
           </Field>
         ))}
       </div>

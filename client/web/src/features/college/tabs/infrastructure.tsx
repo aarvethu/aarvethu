@@ -33,9 +33,9 @@ export function InfraTab({ c }: { c: CollegeDetail }) {
     <Card className="p-4 space-y-3">
       <div className="grid md:grid-cols-2 gap-3">
         <Field label="Campus area"><TInput value={String(form.campus_area ?? '')} onChange={(e) => setForm({ ...form, campus_area: e.target.value })} /></Field>
-        <Field label="Buildings"><TInput value={String(form.buildings ?? '')} onChange={(e) => setForm({ ...form, buildings: e.target.value })} /></Field>
-        <Field label="Classrooms"><TInput value={String(form.classrooms ?? '')} onChange={(e) => setForm({ ...form, classrooms: e.target.value })} /></Field>
-        <Field label="Labs"><TInput value={String(form.labs ?? '')} onChange={(e) => setForm({ ...form, labs: e.target.value })} /></Field>
+        <Field label="Buildings"><TInput inputMode="numeric" value={String(form.buildings ?? '')} onChange={(e) => setForm({ ...form, buildings: e.target.value })} /></Field>
+        <Field label="Classrooms"><TInput inputMode="numeric" value={String(form.classrooms ?? '')} onChange={(e) => setForm({ ...form, classrooms: e.target.value })} /></Field>
+        <Field label="Labs"><TInput inputMode="numeric" value={String(form.labs ?? '')} onChange={(e) => setForm({ ...form, labs: e.target.value })} /></Field>
       </div>
       <p className="text-xs font-semibold" style={{ color: T.trust }}>Facilities available</p>
       <div className="flex flex-wrap gap-3">

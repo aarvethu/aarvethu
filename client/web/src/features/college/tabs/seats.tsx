@@ -26,9 +26,9 @@ function SeatsRow({ co, onSave }: { co: CourseDetail; onSave: (data: Record<stri
   return (
     <Card className="p-4">
       <p className="font-semibold text-sm mb-3">{co.name}</p>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-end">
-        <Field label="Total seats"><TInput type="number" value={total} onChange={(e) => setTotal(e.target.value)} /></Field>
-        <Field label="Remaining"><TInput type="number" value={remaining} onChange={(e) => setRemaining(e.target.value)} /></Field>
+      <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 md:grid-cols-4">
+        <Field label="Total seats"><TInput type="number" inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value)} /></Field>
+        <Field label="Remaining"><TInput type="number" inputMode="numeric" value={remaining} onChange={(e) => setRemaining(e.target.value)} /></Field>
         <Field label="Status">
           <TSelect value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="live_verified">Live verified</option>
@@ -36,7 +36,7 @@ function SeatsRow({ co, onSave }: { co: CourseDetail; onSave: (data: Record<stri
             <option value="information_only">Information only</option>
           </TSelect>
         </Field>
-        <Btn className="!text-xs !py-2" onClick={() => onSave({ seats_total: +total || 0, seats_remaining: +remaining || 0, seat_status: status })}>
+        <Btn className="w-full !text-xs" onClick={() => onSave({ seats_total: +total || 0, seats_remaining: +remaining || 0, seat_status: status })}>
           Save
         </Btn>
       </div>

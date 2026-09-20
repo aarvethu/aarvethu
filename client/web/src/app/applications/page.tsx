@@ -4,15 +4,12 @@
 // student role server-visible.
 'use client';
 import { Suspense } from 'react';
-import { RoleGate } from '@/components/need-login';
 import { ApplicationsTracker } from '@/features/student/applications';
 
 export default function ApplicationsPage() {
   return (
-    <RoleGate role="student">
-      <Suspense fallback={null}>
-        <ApplicationsTracker />
-      </Suspense>
-    </RoleGate>
+    <Suspense fallback={null}>
+      <ApplicationsTracker />
+    </Suspense>
   );
 }

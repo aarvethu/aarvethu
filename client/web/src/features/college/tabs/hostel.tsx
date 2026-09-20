@@ -54,11 +54,11 @@ export function HostelTab({ c }: { c: CollegeDetail }) {
             <option value="yes">Yes</option>
           </TSelect>
         </Field>
-        <Field label="Boys capacity"><TInput value={String(form.boys_capacity ?? '')} onChange={(e) => setForm({ ...form, boys_capacity: e.target.value })} /></Field>
-        <Field label="Girls capacity"><TInput value={String(form.girls_capacity ?? '')} onChange={(e) => setForm({ ...form, girls_capacity: e.target.value })} /></Field>
-        <Field label="Hostel fee (₹/yr)"><TInput value={String(form.fee ?? '')} onChange={(e) => setForm({ ...form, fee: e.target.value })} /></Field>
-        <Field label="Security deposit"><TInput value={String(form.deposit ?? '')} onChange={(e) => setForm({ ...form, deposit: e.target.value })} /></Field>
-        <Field label="Mess fee"><TInput value={String(form.mess_fee ?? '')} onChange={(e) => setForm({ ...form, mess_fee: e.target.value })} /></Field>
+        <Field label="Boys capacity"><TInput inputMode="numeric" value={String(form.boys_capacity ?? '')} onChange={(e) => setForm({ ...form, boys_capacity: e.target.value })} /></Field>
+        <Field label="Girls capacity"><TInput inputMode="numeric" value={String(form.girls_capacity ?? '')} onChange={(e) => setForm({ ...form, girls_capacity: e.target.value })} /></Field>
+        <Field label="Hostel fee (₹/yr)"><TInput inputMode="decimal" value={String(form.fee ?? '')} onChange={(e) => setForm({ ...form, fee: e.target.value })} /></Field>
+        <Field label="Security deposit"><TInput inputMode="decimal" value={String(form.deposit ?? '')} onChange={(e) => setForm({ ...form, deposit: e.target.value })} /></Field>
+        <Field label="Mess fee"><TInput inputMode="decimal" value={String(form.mess_fee ?? '')} onChange={(e) => setForm({ ...form, mess_fee: e.target.value })} /></Field>
         <Field label="Curfew"><TInput value={String(form.curfew ?? '')} onChange={(e) => setForm({ ...form, curfew: e.target.value })} /></Field>
         <Field label="Visitor rules"><TInput value={String(form.visitor_rules ?? '')} onChange={(e) => setForm({ ...form, visitor_rules: e.target.value })} /></Field>
         <Field label="Distance from academic block"><TInput value={String(form.distance_from_academic ?? '')} onChange={(e) => setForm({ ...form, distance_from_academic: e.target.value })} /></Field>

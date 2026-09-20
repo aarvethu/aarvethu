@@ -9,7 +9,7 @@
 // paths as the previous profile editor (§3.5 single path): useUpdateSection →
 // PATCH /college/{section}. Social rides useUpdateProfile → PATCH /college/profile.
 'use client';
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import Image from 'next/image';
 import { Btn, Card, Field, TInput, SearchSelect } from '@/components/ui';
 import { I } from '@/components/ui/icons';
@@ -21,13 +21,11 @@ import {
   useReorderCollegePhotos,
   useUpdateProfile,
   useUpdateSection,
-  useUploadCollegeImage,
-  useUploadCollegeLogo,
-  useUploadCollegePhoto,
 } from '@/features/college/hooks';
 import { useToast } from '@/lib/toast-context';
 import { INDIA_STATES, DISTRICTS_BY_STATE } from '@/lib/india';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
+import { MediaUploadDialog, type MediaUploadKind } from '../profile/media-upload-dialog';
 
 // SectionCard — shared card chrome: title + subtitle + optional right slot.
 function SectionCard({ title, subtitle, children, right, embedded = false }: {
@@ -207,50 +205,9 @@ export function SocialPanel({ c }: { c: CollegeDetail }) {
 
 export function MediaPanel({ c }: { c: CollegeDetail }) {
   const { notify } = useToast();
-  const uploadCover = useUploadCollegeImage();
-  const uploadLogo = useUploadCollegeLogo();
-  const uploadPhoto = useUploadCollegePhoto();
   const deletePhoto = useDeleteCollegePhoto();
   const reorderPhotos = useReorderCollegePhotos();
-  const coverRef = useRef<HTMLInputElement>(null);
-  const logoRef = useRef<HTMLInputElement>(null);
-  const galleryRef = useRef<HTMLInputElement>(null);
-
-  function onCover(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
-      notify('Only JPG, PNG or WEBP images are allowed.');
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      notify('Image must be 5MB or smaller.');
-      return;
-    }
-    uploadCover.mutate({ file }, { onSuccess: () => notify('Cover photo uploaded.') });
-  }
-
-  function onLogo(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (!/^image\/(jpeg|png|webp|svg\+xml)$/.test(file.type) || file.size > 2 * 1024 * 1024) {
-      notify('Use a JPG, PNG, WEBP or SVG logo up to 2MB.');
-      return;
-    }
-    uploadLogo.mutate({ file }, { onSuccess: () => notify('Logo uploaded.') });
-  }
-
-  function onGallery(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files || []);
-    e.target.value = '';
-    const valid = files.filter((file) => /^image\/(jpeg|png|webp)$/.test(file.type) && file.size <= 5 * 1024 * 1024);
-    if (valid.length !== files.length) notify('Some files were skipped. Gallery photos must be JPG, PNG or WEBP up to 5MB.');
-    valid.slice(0, Math.max(0, 20 - (c.photos?.length || 0))).forEach((file) =>
-      uploadPhoto.mutate({ file }, { onSuccess: () => notify('Gallery photo uploaded.') }),
-    );
-  }
+  const [uploadKind, setUploadKind] = useState<MediaUploadKind | null>(null);
 
   function movePhoto(index: number, direction: -1 | 1) {
     const ids = (c.photos || []).map((photo) => photo.id);
@@ -270,8 +227,7 @@ export function MediaPanel({ c }: { c: CollegeDetail }) {
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-lumina-foreground">College logo</p>
           <p className="mt-1 text-xs text-lumina-muted-foreground">Square artwork, at least 512×512px. JPG, PNG, WEBP or SVG; max 2MB.</p>
-          <input ref={logoRef} type="file" accept="image/jpeg,image/png,image/webp,image/svg+xml" className="hidden" onChange={onLogo} />
-          <Btn tone="trust" className="mt-3 !text-xs" disabled={uploadLogo.isPending} onClick={() => logoRef.current?.click()}>{uploadLogo.isPending ? 'Uploading…' : c.logo_url ? 'Replace logo' : 'Upload logo'}</Btn>
+          <Btn tone="trust" className="mt-3 !text-xs" onClick={() => setUploadKind('logo')}>{c.logo_url ? 'Replace logo' : 'Upload logo'}</Btn>
         </div>
       </div>
 
@@ -281,20 +237,19 @@ export function MediaPanel({ c }: { c: CollegeDetail }) {
         <div className="relative mt-3 aspect-video w-full max-w-md overflow-hidden rounded-2xl">
           <Image src={collegeImage(c.id, c.image_url || '')} alt={`${c.name} cover`} fill sizes="448px" className="object-cover" />
         </div>
-        <input ref={coverRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={onCover} />
-        <Btn tone="trust" className="mt-3 !text-xs" disabled={uploadCover.isPending} onClick={() => coverRef.current?.click()}>{uploadCover.isPending ? 'Uploading…' : c.image_url ? 'Replace cover' : 'Upload cover'}</Btn>
+        <Btn tone="trust" className="mt-3 !text-xs" onClick={() => setUploadKind('cover')}>{c.image_url ? 'Replace cover' : 'Upload cover'}</Btn>
       </div>
 
       <div className="border-t border-lumina-border pt-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><p className="text-sm font-semibold text-lumina-foreground">Gallery</p><p className="mt-1 text-xs text-lumina-muted-foreground">Up to 20 photos · 16:9, 1280×720px recommended.</p></div>
-          <input ref={galleryRef} type="file" multiple accept="image/jpeg,image/png,image/webp" className="hidden" onChange={onGallery} />
-          <Btn tone="trust" className="!text-xs" disabled={uploadPhoto.isPending || (c.photos?.length || 0) >= 20} onClick={() => galleryRef.current?.click()}><I.Upload size={13} className="mr-1 inline" /> Add photos</Btn>
+          <Btn tone="trust" className="!text-xs" disabled={(c.photos?.length || 0) >= 20} onClick={() => setUploadKind('gallery')}><I.Upload size={13} className="mr-1 inline" /> Add photos ({c.photos?.length || 0}/20)</Btn>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {(c.photos || []).map((photo, index) => <div key={photo.id} className="group relative aspect-video overflow-hidden rounded-2xl"><Image src={photo.url} alt="Campus gallery" fill sizes="240px" className="object-cover" /><div className="absolute bottom-2 left-2 flex gap-1"><button type="button" aria-label="Move photo earlier" disabled={index === 0 || reorderPhotos.isPending} onClick={() => movePhoto(index, -1)} className="rounded-full bg-lumina-card/90 p-2 text-lumina-primary shadow disabled:opacity-40"><I.ArrowL size={14} /></button><button type="button" aria-label="Move photo later" disabled={index === (c.photos?.length || 0) - 1 || reorderPhotos.isPending} onClick={() => movePhoto(index, 1)} className="rounded-full bg-lumina-card/90 p-2 text-lumina-primary shadow disabled:opacity-40"><I.ArrowR size={14} /></button></div><button type="button" aria-label="Delete photo" onClick={() => deletePhoto.mutate(photo.id)} className="absolute right-2 top-2 rounded-full bg-lumina-card/90 p-2 text-lumina-destructive shadow"><I.Trash2 size={14} /></button></div>)}
         </div>
       </div>
+      <MediaUploadDialog kind={uploadKind || 'cover'} open={uploadKind !== null} onClose={() => setUploadKind(null)} existingCount={c.photos?.length || 0} />
     </SectionCard>
   );
 }

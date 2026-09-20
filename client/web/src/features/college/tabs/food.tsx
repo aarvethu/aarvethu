@@ -51,9 +51,9 @@ export function FoodTab({ c }: { c: CollegeDetail }) {
           </label>
         ))}
       </div>
-      <div className="flex gap-2">
-        <Btn className="!text-xs" onClick={saveDay}>Save {day} menu</Btn>
-        <Btn variant="ghost" className="!text-xs" onClick={() => updateSection.mutate({ section: 'food', data: { options } }, { onSuccess: () => notify('Saved.') })}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <Btn className="w-full !text-xs sm:w-auto" onClick={saveDay}>Save {day} menu</Btn>
+        <Btn variant="ghost" className="w-full !text-xs sm:w-auto" onClick={() => updateSection.mutate({ section: 'food', data: { options } }, { onSuccess: () => notify('Saved.') })}>
           Save food options
         </Btn>
       </div>

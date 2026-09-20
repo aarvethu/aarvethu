@@ -426,7 +426,7 @@ export function OverviewTab({ c }: { c: CollegeDetail }) {
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-4 lg:items-start">
       {/* LEFT — scrollable content column */}
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
         <OverviewHero c={c} />
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -445,7 +445,7 @@ export function OverviewTab({ c }: { c: CollegeDetail }) {
       </div>
 
       {/* RIGHT — fixed sidebar (sticky, scrolls as one unit) */}
-      <div className="space-y-4 mt-4 lg:mt-0 lg:sticky lg:top-6 lg:order-2">
+      <div className="min-w-0 space-y-4 mt-4 lg:mt-0 lg:sticky lg:top-6 lg:order-2">
         <ValueInsight c={c} />
         <RecentUpdates c={c} />
       </div>
