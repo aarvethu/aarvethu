@@ -24,9 +24,6 @@
     usePay,
     useChecklist,
     useDocuments,
-    // DigiLocker integration disabled (AGENTS.md §3.2).
-    // useDigiLockerConnect,
-    // useDigiLockerStatus,
     useEligibilityCheck,
     type EligibilityCheckResult,
   } from '@/features/admissions/hooks';
@@ -49,7 +46,6 @@
     courseId?: string;
     step?: number;
     eligibilityChecked?: boolean;
-    // digilocker?: boolean; // DigiLocker disabled (AGENTS.md §3.2)
     docs?: Record<string, boolean>;
    payDone?: boolean;
    tenthPct?: string;
@@ -75,9 +71,6 @@
    const saveDraft = useSaveDraft();
    const uploadDoc = useUploadDocument();
     const pay = usePay();
-    // DigiLocker integration disabled (AGENTS.md §3.2).
-    // const digiConnect = useDigiLockerConnect();
-    // const digiStatus = useDigiLockerStatus();
     const eligCheck = useEligibilityCheck();
  
    const profile = profileData?.profile;
@@ -117,7 +110,6 @@
    const [eligibilityChecked, setEligibilityChecked] = useState(false);
    const [eligibilityResult, setEligibilityResult] = useState<EligibilityCheckResult | null>(null);
     const [eligibilityError, setEligibilityError] = useState<string | null>(null);
-    // const [digilocker, setDigilocker] = useState(false); // DigiLocker disabled (AGENTS.md §3.2)
     const [docs, setDocs] = useState<Record<string, boolean>>({});
    const [payDone, setPayDone] = useState(false);
    const [payConsent, setPayConsent] = useState(false);
@@ -140,7 +132,6 @@
      if (draft.step !== undefined) setStep(draft.step);
      if (draft.courseId) setCourseId(draft.courseId);
       if (draft.eligibilityChecked) setEligibilityChecked(true);
-      // if (draft.digilocker) setDigilocker(true); // DigiLocker disabled (AGENTS.md §3.2)
       if (draft.docs) setDocs(draft.docs);
      if (draft.payDone) setPayDone(true);
      if (draft.tenthPct) setTenthPct(draft.tenthPct);
@@ -192,7 +183,6 @@
     courseId,
     step,
     eligibilityChecked,
-    // digilocker, // DigiLocker disabled (AGENTS.md §3.2)
     docs,
     payDone,
      tenthPct,
@@ -515,66 +505,9 @@
            </div>
          )}
  
-          {/* Step 3 — Documents (manual upload checklist; DigiLocker trust zone
-              disabled — AGENTS.md §3.2) */}
+          {/* Step 3 — Documents (manual upload checklist, real R2-backed data). */}
           {step === 3 && (
             <div className="space-y-4">
-              {/* DigiLocker trust zone disabled (AGENTS.md §3.2). Re-enable when
-                  real credentials arrive. The manual document checklist below is
-                  the sole document-upload path (real R2-backed app data).
-              <div
-                className="rounded-2xl p-4 space-y-3"
-                style={{ background: `${T.trust}0a`, border: `1px solid ${T.trust}26` }}
-              >
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <TrustBadge
-                    mode={digiStatus.data?.mode === 'production' ? 'live' : 'sandbox'}
-                    label={digiStatus.data?.label}
-                  />
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium" style={{ color: T.trust }}>
-                    <I.Lock size={13} /> Encrypted in transit
-                  </span>
-                </div>
-                <button
-                  onClick={async () => {
-                    try {
-                      const res = await digiConnect.mutateAsync();
-                      setDigilocker(true);
-                      const nd = { ...docs };
-                      checklist.forEach((x) => {
-                        if (x.key === 'tenth' || x.key === 'twelfth') nd[x.key] = true;
-                      });
-                      setDocs(nd);
-                      setTenthPct(String(res.tenth.percentage));
-                      setTenthYear(String(res.tenth.year));
-                      setTwelfthPct(String(res.twelfth.percentage));
-                      setTwelfthYear(String(res.twelfth.year));
-                      notify(
-                        res.mode === 'mock'
-                          ? 'DigiLocker connected (Demo Sandbox).'
-                          : 'DigiLocker connected.',
-                      );
-                    } catch {
-                      notify('Could not connect DigiLocker. Please try again.');
-                    }
-                  }}
-                  className="w-full rounded-xl p-3 flex items-center justify-between"
-                  style={{ background: digilocker ? `${T.growth}14` : T.trust }}
-                >
-                  <span className="text-sm font-medium" style={{ color: digilocker ? T.growth : '#fff' }}>
-                    {digilocker
-                      ? `✓ ${digiStatus.data?.label ?? 'DigiLocker'} connected`
-                      : `Connect DigiLocker — ${digiStatus.data?.label ?? 'Demo Sandbox'}`}
-                  </span>
-                  {digiStatus.data && digiStatus.data.mode !== 'production' && <DemoTag />}
-                </button>
-                <p className="text-[11px]" style={{ color: C.muted }}>
-                  {digiStatus.data?.mode === 'production'
-                    ? 'Your 10th and 12th marksheets are fetched directly from DigiLocker via API Setu.'
-                    : 'Demo DigiLocker Sandbox — no real government data is accessed.'}
-                </p>
-              </div>
-              */}
               <div>
                <p className="text-xs font-semibold mb-2" style={{ color: C.body }}>
                  Document checklist

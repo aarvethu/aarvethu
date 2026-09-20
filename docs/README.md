@@ -37,7 +37,7 @@ These facts were verified by reading actual files on **2026-09-16**.
 | Frontend framework: Next.js 14.2.x (App Router), React 18.3.1, TypeScript 5.6.2 | `client/web/package.json` (`next ^14.2.15`, `react ^18.3.1`, `typescript ^5.6.2`), `client/web/next.config.js` uses `rewrites()` (App Router) | 2026-09-16 |
 | Client state: TanStack Query v5.59.0 (QueryClientProvider in root layout) | `client/web/package.json`, `client/web/src/lib/query-provider.tsx` | 2026-09-16 |
 | Backend language: Go 1.22 on the **chi router** (`github.com/go-chi/chi/v5 v5.0.12`) | `server/go.mod`, `server/internal/router/router.go` (`chi.NewRouter()`, `r.Route("/api", …)`) | 2026-09-16 |
-| Router mounts **all** domains: catalog, college-portal, identity (`/auth/*`), student, admissions, engagement, admin, system, realtime/WS, and documents; DigiLocker is intentionally not mounted | `server/internal/router/router.go` (`catalogHandler.Routes`, `identityHandler.Routes`, `admissionsHandler.Routes`, …, with `dlHandler` commented out) | 2026-09-16 |
+| Router mounts **all** active domains: catalog, college-portal, identity (`/auth/*`), student, admissions, engagement, admin, system, realtime/WS, and documents | `server/internal/router/router.go` | 2026-09-20 |
 | Middleware chain (chi): Recover → Logger → CORS → RateLimit → CSRF → Auth → RLS → SecurityHeaders → RequestID → BodyLimit(10MB); plus `/healthz` | `server/internal/router/router.go` `r.Use(...)` block | 2026-09-16 |
 | DB driver: `pgx/v5` v5.7.1 (pool + a transaction per request via the RLS middleware) | `server/go.mod`, `server/internal/platform/db/postgres.go` | 2026-09-16 |
 | Database: PostgreSQL 16 (Docker `postgres:16-alpine`) | `docker-compose.yml` | 2026-09-16 |
@@ -47,7 +47,7 @@ These facts were verified by reading actual files on **2026-09-16**.
 | Cloud host: Neon managed Postgres (no superuser, owner role has no `BYPASSRLS`); migrate tool toggles RLS `FORCE` off around each seed so the table-owning role can seed | `docs/DEPLOYMENT.md`, `server/cmd/migrate/rls_unforce.go` | 2026-09-15 |
 | Cloud host: Render (Go API, region Singapore, health `/healthz`) + Vercel (client, root `client/web`, same-origin rewrite proxy) + Aiven managed Valkey (TLS, hard startup dep) | `server/Dockerfile`, `render.yaml`, `docs/DEPLOYMENT.md` | 2026-09-15 |
 | Object storage: real Cloudflare R2 (`R2_ENDPOINT` empty → default endpoint); `next.config.js` whitelists `**.r2.cloudflarestorage.com` for presigned URLs | `server/internal/integration/r2/service.go`, `client/web/next.config.js` | 2026-09-15 |
-| Dev-mock identity (user-directed deviation 2026-09-15): student mobile+OTP register **and** login via `/auth/otp/*` (`OTP_DEV_CODE` `123456`), active in **all** environments incl. production via `OTP_MOCK_ENABLED` (default true); DigiLocker disabled end-to-end; Razorpay disabled (internal mock gateway, `MOCK_TXN`) | `server/internal/domain/identity/{service,handler,repository}.go`, `server/internal/platform/config/config.go`, `server/migrations/033_student_mobile_otp_login.sql`, `client/web/src/{app/login,components/auth-modals}.tsx` | 2026-09-16 |
+| Dev-mock identity (user-directed deviation 2026-09-15): student mobile+OTP register **and** login via `/auth/otp/*` (`OTP_DEV_CODE` `123456`), active in **all** environments incl. production via `OTP_MOCK_ENABLED` (default true); former document-verification integration removed; Razorpay disabled (internal mock gateway, `MOCK_TXN`) | `server/internal/domain/identity/{service,handler,repository}.go`, `server/internal/platform/config/config.go`, `server/migrations/033_student_mobile_otp_login.sql`, `client/web/src/{app/login,components/auth-modals}.tsx` | 2026-09-20 |
 | Single-surface `/login` (user-directed deviation 2026-09-16): student OTP default + partner email-check flow; new `POST /auth/email/check` probe | `docs/client-web-architecture.md` §6.1p, `server/internal/domain/identity/{dto,service,handler}.go`, `client/web/src/app/login/page.tsx` | 2026-09-16 |
 | Repo is a git repository, pushed to `origin/main` | `git rev-parse --is-inside-work-tree` | 2026-09-16 |
 
@@ -72,11 +72,9 @@ living list — items are removed once resolved.
    mounted with real handlers (`admissionsHandler.Routes`, `engagementHandler.Routes`
    in `router.go`); verify their implementation depth before relying on them.
 
-4. **DigiLocker integration is disabled end-to-end** (routes not mounted,
-   `dlHandler` commented out in `router.go`, client UI/hooks commented out) and
-   **Razorpay is disabled** (mock-only `MOCK_TXN` payments) — both are
-   intentional time-boxed dev-mock surfaces pending real credentials
-   (AGENTS.md §3.2). Keep them reversible.
+4. **The former document-verification integration has been removed**. The
+   historical status enum value remains only for append-only timeline rows.
+   **Razorpay is disabled** (mock-only `MOCK_TXN` payments) per AGENTS.md §3.2.
 
 ---
 

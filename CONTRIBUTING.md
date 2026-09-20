@@ -43,8 +43,10 @@ and `docs/server-architecture.md`. If your change touches a documented behavior,
    `:8080`.
 
 > **Dev-mock note (AGENTS.md §3.2):** student identity is mobile + OTP
-> (`OTP_DEV_CODE`, default `123456`) in all environments. DigiLocker is
-> disabled end-to-end and Razorpay is a mock gateway — don't try to "complete"
+> (`OTP_DEV_CODE`, default `123456`) in all environments. The former document-
+> verification integration has been fully removed; the historical
+> `document_verification` enum value remains only for append-only timeline rows.
+> Razorpay is a mock gateway — don't try to "complete"
 > them with fake credentials.
 
 ## Before you submit

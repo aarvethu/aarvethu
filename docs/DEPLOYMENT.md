@@ -93,7 +93,7 @@ WS_MAX_LIFETIME=30m
 WS_PING_INTERVAL=25s
 WS_MAX_MESSAGE_RATE=10
 WS_TICKET_TTL=30s
-# DigiLocker + Razorpay vars removed — both integrations disabled (AGENTS.md §3.2);
+# Razorpay vars removed — the gateway is disabled (AGENTS.md §3.2);
 # the payment step runs through the internal mock gateway only.
 BANK_ENCRYPTION_KEY=<openssl_rand_base64_32>
 CLEANUP_RUN_INTERVAL=24h

@@ -12,18 +12,13 @@ import (
 
 // Config holds all server configuration loaded from env vars.
 type Config struct {
-	Port               string
-	Env                string
-	DB                 DBConfig
-	Valkey             ValkeyConfig
-	R2                 R2Config
-	JWT                JWTConfig
-	CORS               CORSConfig
-	// DigiLocker integration is DISABLED (user-directed deviation, 2026-09-15):
-	// the config struct, Load() block, production check and router mount are
-	// commented out end-to-end. Re-enable by uncommenting these + the router
-	// block when real credentials arrive. See AGENTS.md §3.2.
-	// DigiLocker      DigiLockerConfig
+	Port   string
+	Env    string
+	DB     DBConfig
+	Valkey ValkeyConfig
+	R2     R2Config
+	JWT    JWTConfig
+	CORS   CORSConfig
 	// Payment gateway (Razorpay) is DISABLED as a gateway — the admissions
 	// payment flow stays functional through the internal mock gateway only.
 	// The real-Razorpay config fields + env reads are commented out (user-
@@ -104,13 +99,6 @@ type WSConfig struct {
 	TicketTTL time.Duration
 }
 
-// DigiLocker integration disabled — see AGENTS.md §3.2 / config.Config comment.
-// type DigiLockerConfig struct {
-// 	ClientID     string
-// 	ClientSecret string
-// 	Mode         string
-// }
-
 // Razorpay gateway disabled — see AGENTS.md §3.2 / config.Config comment.
 // type PaymentConfig struct {
 // 	Mode           string
@@ -152,12 +140,6 @@ func Load() (*Config, error) {
 		CORS: CORSConfig{
 			Origins: strings.Split(getEnv("CORS_ORIGINS", "http://localhost:3000"), ","),
 		},
-		// DigiLocker + Razorpay config disabled — see AGENTS.md §3.2.
-		// DigiLocker: DigiLockerConfig{
-		// 	ClientID:     getEnv("DIGILOCKER_CLIENT_ID", ""),
-		// 	ClientSecret: getEnv("DIGILOCKER_CLIENT_SECRET", ""),
-		// 	Mode:         getEnv("DIGILOCKER_MODE", "sandbox"),
-		// },
 		// Payment: PaymentConfig{
 		// 	Mode:           getEnv("PAYMENT_MODE", "sandbox"),
 		// 	RazorpayKeyID:  getEnv("RAZORPAY_KEY_ID", ""),
@@ -194,7 +176,7 @@ func (c *Config) validate() error {
 	if len(c.JWT.Secret) < 32 {
 		return fmt.Errorf("JWT_SECRET must be at least 32 bytes")
 	}
-	// In development, external integration keys (R2, DigiLocker, Razorpay,
+	// In development, external integration keys (R2, Razorpay,
 	// bank encryption) are optional — their services fall back to mock mode.
 	// In production, all keys are required.
 	if c.IsProduction() {
@@ -204,11 +186,6 @@ func (c *Config) validate() error {
 		if c.R2.AccessKey == "" || c.R2.SecretKey == "" {
 			return fmt.Errorf("R2 credentials are required in production")
 		}
-		// DigiLocker + Razorpay production-required checks removed (disabled —
-		// AGENTS.md §3.2).
-		// if c.DigiLocker.ClientID == "" {
-		// 	return fmt.Errorf("DIGILOCKER_CLIENT_ID is required in production")
-		// }
 		// if c.Payment.RazorpayKeyID == "" {
 		// 	return fmt.Errorf("RAZORPAY_KEY_ID is required in production")
 		// }

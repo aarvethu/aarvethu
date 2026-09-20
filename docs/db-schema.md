@@ -107,11 +107,12 @@
  CREATE TYPE review_status AS ENUM ('approved', 'hidden', 'reported');
  
  -- ═══ admissions ═══
- CREATE TYPE application_status AS ENUM (
+CREATE TYPE application_status AS ENUM (
    'submitted', 'under_review', 'document_verification', 'correction_required',
    'shortlisted', 'offer', 'fee_pending', 'confirmed',
    'rejected', 'withdrawn', 'offer_unavailable'
- );
+);
+-- `document_verification` is retired; it remains only for legacy timeline rows.
  CREATE TYPE payment_type AS ENUM ('application_fee', 'admission_fee');
  CREATE TYPE payment_method AS ENUM ('UPI', 'Card', 'Net Banking');
  CREATE TYPE payment_status AS ENUM ('pending', 'paid', 'failed');
@@ -912,7 +913,7 @@
  | 4 | `status` | `document_status` | NO | `'uploaded'` | | | `uploaded` / `verified` / `rejected` |
  | 5 | `r2_object_key` | TEXT | YES | | | | Cloudflare R2 object key (replaces in-memory blob store) |
  | 6 | `r2_bucket` | TEXT | YES | | | | R2 bucket name |
- | 7 | `digilocker_ref` | TEXT | YES | | | | DigiLocker document reference (if pulled via DigiLocker) — **DigiLocker disabled (AGENTS.md §3.2), column retained for future re-enable; no active writes** |
+ | 7 | `digilocker_ref` | TEXT | YES | | | | Retired legacy document reference column; retained for historical schema compatibility and no longer written |
  | 8 | `content_type` | TEXT | YES | | | | MIME type |
  | 9 | `size_bytes` | BIGINT | YES | | | | File size |
  | 10 | `verified_at` | TIMESTAMPTZ | YES | | | | |
@@ -926,13 +927,13 @@
  |---|---|---|---|---|---|
  | 1 | *(app1)* | Passport photo | verified | docs/app1/d1-photo.jpg | |
  | 2 | *(app1)* | Government ID | verified | docs/app1/d2-govid.pdf | |
- | 3 | *(app1)* | 10th Marksheet | verified | docs/app1/d3-10th.pdf | digilocker:10th/ABCDE |
- | 4 | *(app1)* | 12th Marksheet | verified | docs/app1/d4-12th.pdf | digilocker:12th/FGHIJ |
+ | 3 | *(app1)* | 10th Marksheet | verified | docs/app1/d3-10th.pdf | |
+ | 4 | *(app1)* | 12th Marksheet | verified | docs/app1/d4-12th.pdf | |
  | 5 | *(app2)* | 12th Marksheet | uploaded | docs/app2/d8-12th.pdf | |
  
  > Rows 1–4 from `seed()` app1 documents (line 251). Row 5 from app2 (line 261 — `d8` status `uploaded`).
  
- > **DigiLocker is disabled (user-directed deviation 2026-09-15, AGENTS.md §3.2).** The `digilocker_ref` column and the seeded `digilocker:*` sample values are retained for schema fidelity and future re-enable; no live code writes them today (the `/api/digilocker/*` routes are not mounted).
+ > The `digilocker_ref` column is a retired legacy field retained for schema compatibility. No active code or seed writes it.
  
  ---
  
@@ -959,7 +960,7 @@
  |---|---|---|---|---|---|---|
  | 1 | *(app1)* | submitted | Application submitted | student@demo… | student | 2026-07-01 |
  | 2 | *(app1)* | under_review | Under admissions review | admin@demo.college.com | college | 2026-07-03 |
- | 3 | *(app1)* | document_verification | Documents verified | admin@demo.college.com | college | 2026-07-05 |
+ | 3 | *(app1)* | under_review | Document verification stage retired — application returned to review | system@migrate | admin | migration |
  | 4 | *(app1)* | shortlisted | Shortlisted for CSE | admin@demo.college.com | college | 2026-07-10 |
  | 5 | *(app1)* | offer | Offer issued — awaiting admission fee | admin@demo.college.com | college | 2026-07-15 |
  

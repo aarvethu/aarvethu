@@ -6,7 +6,6 @@
  export const STATUS_FLOW = [
    'submitted',
    'under_review',
-   'document_verification',
    'correction_required',
    'shortlisted',
    'offer',
@@ -17,7 +16,6 @@
  export const STATUS_LABEL: Record<string, string> = {
    submitted: 'Submitted',
    under_review: 'Under Review',
-   document_verification: 'Document Verification',
    correction_required: 'Correction Required',
    shortlisted: 'Shortlisted',
    offer: 'Offer Issued',
@@ -31,7 +29,6 @@
  export const STATUS_COLOR: Record<string, string> = {
    submitted: '#8a8578',
    under_review: T.copper,
-   document_verification: T.copper,
    correction_required: '#c0553f',
    shortlisted: T.jade,
    offer: T.jade,
@@ -109,7 +106,6 @@
   export const CARD_STATUS_PILL: Record<string, { label: string; color: string }> = {
     submitted: { label: 'Submitted', color: C.muted },
     under_review: { label: 'In Progress', color: '#D97706' },
-    document_verification: { label: 'Documents Under Review', color: '#D97706' },
     correction_required: { label: 'Correction Required', color: C.danger },
     shortlisted: { label: 'Shortlisted', color: T.growth },
     offer: { label: 'Offer Received', color: T.growth },
@@ -124,7 +120,6 @@
   export const STATUS_GROUP: Record<string, string> = {
     submitted: 'progress',
     under_review: 'progress',
-    document_verification: 'progress',
     correction_required: 'progress',
     shortlisted: 'progress',
     offer: 'offers',
@@ -150,7 +145,7 @@
     {
       key: 'review',
       label: 'Documents Under Review',
-      matches: ['under_review', 'document_verification', 'correction_required'],
+      matches: ['under_review', 'correction_required'],
     },
     { key: 'shortlisted', label: 'Interview / Counselling', matches: ['shortlisted'] },
     { key: 'offer', label: 'Offer Received', matches: ['offer', 'fee_pending'] },

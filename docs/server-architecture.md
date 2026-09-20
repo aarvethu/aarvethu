@@ -210,17 +210,15 @@ wait; the WebSocket holds one lightweight TCP connection per tab (~KB RAM, zero 
 **Traceability:** §14.3 S-11 (chat) and the TopBar bell are served by this channel;
 the REST endpoints above remain the fetch/fallback/mutation path.
  
- ### 5.7 Documents & DigiLocker (`/api/documents`, `/api/digilocker`)
+ ### 5.7 Documents (`/api/documents`)
 
  | Method | Path | Role | Body / Params | Returns | Service | Why |
  |---|---|---|---|---|---|---|
  | POST | `/documents` | Student | Multipart file + `{applicationId, name}` | `Document` | `document_service.Upload` | §14.3 S-7 step 3 |
  | GET | `/documents/:id` | Student/College/Admin | — | `{url}` (presigned, 15min) | `document_service.GetSignedURL` | §14.3 S-9, §12.5 |
  | PATCH | `/documents/:id/verify` | College | — | `Document` | `document_service.Verify` | §14.4 C-2 |
- | POST | `/digilocker/fetch` | Student | `{applicationId, docType}` | `Document[]` | `digilocker_service.Fetch` | §14.3 S-7 step 3 — **DISABLED** |
- | GET | `/digilocker/status` | Authenticated | — | `{mode}` | `digilocker_service.Status` | UI display — **DISABLED** |
 
- > **DigiLocker is DISABLED (user-directed deviation, 2026-09-15, AGENTS.md §3.2):** the `/api/digilocker/*` routes are **not mounted** and the client UI/hooks are commented out. The two rows above are retained for documentation and future re-enable (the `digilocker` integration package still exists, unmodified, in `server/internal/integration/digilocker`). The **manual document checklist upload (`/documents`, real R2-backed)** is the sole active document-verification path.
+ > The manual document checklist upload (`/documents`, real R2-backed) is the sole active document path. The former government-document integration and its routes were removed; the historical application-status enum value is retained only for append-only timeline compatibility.
  
  > **Document audit:** Every `GET /documents/:id` (signed URL generation) writes to `system.audit_log` with `action='Document viewed'`, `resource='document:<id>'`. Trust rule §12.5.
  

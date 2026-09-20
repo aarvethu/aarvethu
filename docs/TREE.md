@@ -301,9 +301,6 @@ server/
 │   │   ├── handler.go              # Support routes
 │   │   └── repository.go
 │   └── integration/
-│       ├── digilocker/
-│       │   ├── service.go          # DISABLED (AGENTS.md §3.2) — not mounted; kept for re-enable
-│       │   └── handler.go
 │       ├── payment/
 │       │   └── service.go          # Mock-only: 900ms delay, MOCK_TXN (Razorpay disabled, AGENTS.md §3.2)
 │       └── r2/
@@ -328,7 +325,7 @@ server/
 | `cmd/server/main.go` | API server entry | config → pgxpool (aarvethu_app) → Valkey → router → graceful shutdown |
 | `cmd/migrate/main.go` | Migration runner | Migrations as app role, seed as superuser (MaintDSN); --reset |
 | `cmd/cleanup/main.go` | Cleanup job | Expired sessions, >30d drafts, >90d read notifications |
-| `router/router.go` | Router setup | chi/v5; mounts realtime, catalog, college-portal, identity, system, student, admissions, documents, engagement, admin, support (DigiLocker commented out) |
+| `router/router.go` | Router setup | chi/v5; mounts realtime, catalog, college-portal, identity, system, student, admissions, documents, engagement, admin, support |
 | `middleware/rls.go` | RLS enforcement | Per-request tx, SET LOCAL vars, commit on 2xx/3xx, rollback on 4xx/5xx |
 | `middleware/csrf.go` | CSRF | Double-submit token; exempts login/register/email/check/otp/refresh/logout |
 | `domain/identity/*` | Identity domain | Full auth incl. `/auth/email/check` + mobile+OTP dev-mock login |
@@ -338,7 +335,6 @@ server/
 | `domain/system/*` | System domain | Legal terms read |
 | `integration/r2/service.go` | R2 storage | Real SigV4 Put + PresignGet, endpoint override |
 | `integration/payment/service.go` | Payment | Mock-only (MOCK_TXN), Razorpay disabled — AGENTS.md §3.2 |
-| `integration/digilocker/*` | DigiLocker | DISABLED (not mounted) — AGENTS.md §3.2 |
 
 ---
 

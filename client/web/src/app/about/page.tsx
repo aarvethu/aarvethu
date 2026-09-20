@@ -4,7 +4,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { T, C } from '@/lib/tokens';
-import { Card, Btn, TrustBadge } from '@/components/ui';
+import { Card, Btn, DemoTag } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentBadge } from '@/components/ui/student-feedback';
 import { LuminaPageShell } from '@/components/ui/student-page-shell';
@@ -17,7 +17,7 @@ const FEATURE_GROUPS: { heading: string; icon: React.ReactNode; items: string[] 
       'College discovery & search',
       'Side-by-side comparison',
       'Guided application with autosave',
-      'Document upload & verification tracking',
+      'Document upload with application status tracking',
       'Application status tracking',
       'Demo payment & receipts',
       'AARVETHU Assistant chat support',
@@ -29,7 +29,7 @@ const FEATURE_GROUPS: { heading: string; icon: React.ReactNode; items: string[] 
     items: [
       'Self-service institution onboarding',
       'Course, fee, seat & placement management',
-      'Application review & document verification workflow',
+      'Application review & correction workflow',
       'Student query & correction workflow',
       'Profile completeness tracking toward verification',
     ],
@@ -90,7 +90,7 @@ export default function AboutPage() {
             <h2 className="text-lg font-bold" style={{ color: T.ink }}>
               Why AARVETHU is different
             </h2>
-            <TrustBadge mode="sandbox" />
+            <DemoTag />
           </div>
           <p className="text-sm mt-3 leading-relaxed" style={{ color: T.body }}>
             Most listing sites are funded by whichever college pays the most. AARVETHU&apos;s rule is
