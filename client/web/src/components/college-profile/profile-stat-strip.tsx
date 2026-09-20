@@ -19,8 +19,17 @@ export function ProfileStatStrip({ college, onTab }: { college: CollegeDetail; o
     { icon: <I.Landmark size={17} />, label: 'Campus Size', value: college.infra?.campus_area || '—', tab: 'campus' },
   ];
 
+  const separators = [
+    '',
+    'border-t sm:border-t-0 sm:border-l',
+    'border-t lg:border-t-0 lg:border-l',
+    'border-t xl:border-t-0 sm:border-l lg:border-l-0 xl:border-l',
+    'border-t xl:border-t-0 sm:border-l',
+    'border-t xl:border-t-0 sm:border-l',
+  ];
+
   return (
-    <div className="grid border-t border-lumina-border bg-lumina-muted/35 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+    <div className="grid border-t border-lumina-border bg-lumina-info/5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
       {stats.map((stat, index) => {
         const content = (
           <>
@@ -35,9 +44,9 @@ export function ProfileStatStrip({ college, onTab }: { college: CollegeDetail; o
             </span>
           </>
         );
-        const classes = `flex min-h-20 items-center gap-3 px-4 py-3 text-left ${index > 0 ? 'border-l border-lumina-border' : ''}`;
+        const classes = `flex min-h-16 items-center gap-3 px-4 py-3 text-left sm:min-h-20 ${separators[index]}`;
         return stat.tab ? (
-          <button key={stat.label} type="button" className={`${classes} transition-colors hover:bg-lumina-info/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aarvethu-trust`} onClick={() => onTab(stat.tab!)}>
+          <button key={stat.label} type="button" className={`${classes} transition-colors hover:bg-lumina-info/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aarvethu-trust`} onClick={() => onTab(stat.tab!)}>
             {content}
           </button>
         ) : <div key={stat.label} className={classes}>{content}</div>;
