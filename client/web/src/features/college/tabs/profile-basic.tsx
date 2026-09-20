@@ -53,7 +53,7 @@ function InfoTile({
   );
 }
 
-export function BasicInfoPanel({ c }: { c: CollegeDetail }) {
+export function BasicInfoPanel({ c, embedded = false }: { c: CollegeDetail; embedded?: boolean }) {
   const { notify } = useToast();
   const updateProfile = useUpdateProfile();
 
@@ -63,12 +63,16 @@ export function BasicInfoPanel({ c }: { c: CollegeDetail }) {
   const basicEmpty =
     !c.name && !c.short_name && !c.established_year && !c.website &&
     !c.official_email && !c.official_phone && !c.alt_phone && !c.description;
-  const [editing, setEditing] = useState(basicEmpty);
+  const [editing, setEditing] = useState(embedded || basicEmpty);
   const [basic, setBasic] = useState({
     name: c.name || '', short_name: c.short_name || '',
     established_year: String(c.established_year || ''),
     website: c.website || '', official_email: c.official_email || '',
     official_phone: c.official_phone || '', alt_phone: c.alt_phone || '',
+    students_count: c.students_count == null ? '' : String(c.students_count),
+    linkedin_url: c.linkedin_url || '', twitter_url: c.twitter_url || '',
+    instagram_url: c.instagram_url || '', youtube_url: c.youtube_url || '',
+    facebook_url: c.facebook_url || '',
   });
   const [about, setAbout] = useState(c.description || '');
 
@@ -102,7 +106,11 @@ export function BasicInfoPanel({ c }: { c: CollegeDetail }) {
   ];
 
   function saveBasic() {
-    updateProfile.mutate(basic as Record<string, string>, { onSuccess: () => { notify('All changes saved'); setEditing(false); } });
+    const payload: Record<string, string | number | null> = {
+      ...basic,
+      students_count: basic.students_count ? Number(basic.students_count) : null,
+    };
+    updateProfile.mutate(payload, { onSuccess: () => { notify('All changes saved'); if (!embedded) setEditing(false); } });
   }
 
   function saveAbout() {
@@ -111,9 +119,9 @@ export function BasicInfoPanel({ c }: { c: CollegeDetail }) {
   }
 
   return (
-    <Card className="p-5 space-y-5">
+    <Card className={embedded ? "space-y-5 !rounded-none !border-0 !bg-transparent !p-0 !shadow-none" : "p-5 space-y-5"}>
       {/* Panel header: title + saved-status indicator + Edit toggle */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      {!embedded && <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <p className="text-base font-bold" style={{ color: T.ink }}>Basic Information</p>
           <p className="text-xs mt-0.5" style={{ color: C.body }}>Your institution&apos;s core public details.</p>
@@ -128,10 +136,10 @@ export function BasicInfoPanel({ c }: { c: CollegeDetail }) {
             <I.Pencil size={13} className="mr-1 inline" /> {editing ? 'Cancel' : 'Edit'}
           </Btn>
         </div>
-      </div>
+      </div>}
 
       {/* Quick info stat tiles */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      {!embedded && <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {quick.map((q) => (
           <div key={q.label} className="rounded-xl border p-3.5"
             style={{ background: `${q.accent}0f`, borderColor: `${q.accent}26` }}>
@@ -143,7 +151,7 @@ export function BasicInfoPanel({ c }: { c: CollegeDetail }) {
             <p className="text-xl font-extrabold" style={{ color: T.ink }}>{q.value}</p>
           </div>
         ))}
-      </div>
+      </div>}
 
       {/* Basic details grid — read or edit mode */}
       {editing ? (
@@ -155,6 +163,12 @@ export function BasicInfoPanel({ c }: { c: CollegeDetail }) {
           <Field label="Official email"><TInput value={basic.official_email} onChange={(e) => setBasic({ ...basic, official_email: e.target.value })} /></Field>
           <Field label="Official phone"><TInput value={basic.official_phone} onChange={(e) => setBasic({ ...basic, official_phone: e.target.value })} /></Field>
           <Field label="Alt phone"><TInput value={basic.alt_phone} onChange={(e) => setBasic({ ...basic, alt_phone: e.target.value })} /></Field>
+          <Field label="Students"><TInput inputMode="numeric" value={basic.students_count} onChange={(e) => setBasic({ ...basic, students_count: e.target.value.replace(/\D/g, '') })} /></Field>
+          <Field label="LinkedIn"><TInput placeholder="https://…" value={basic.linkedin_url} onChange={(e) => setBasic({ ...basic, linkedin_url: e.target.value })} /></Field>
+          <Field label="Twitter / X"><TInput placeholder="https://…" value={basic.twitter_url} onChange={(e) => setBasic({ ...basic, twitter_url: e.target.value })} /></Field>
+          <Field label="Instagram"><TInput placeholder="https://…" value={basic.instagram_url} onChange={(e) => setBasic({ ...basic, instagram_url: e.target.value })} /></Field>
+          <Field label="YouTube"><TInput placeholder="https://…" value={basic.youtube_url} onChange={(e) => setBasic({ ...basic, youtube_url: e.target.value })} /></Field>
+          <Field label="Facebook"><TInput placeholder="https://…" value={basic.facebook_url} onChange={(e) => setBasic({ ...basic, facebook_url: e.target.value })} /></Field>
           <div className="md:col-span-2">
             <Btn tone="trust" className="!text-xs" onClick={saveBasic} disabled={updateProfile.isPending}>
               Save changes

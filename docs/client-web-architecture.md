@@ -42,9 +42,10 @@ route/role dispatch work (§6.1a), and the trust/fidelity rules that govern it
 │   ├── catalog/                  # ← public catalog domain (student-facing)
 │   │   └── hooks.ts              # usePostReview, useCollegeCutoffs
 │   ├── college/                  # ← college partner portal (moved out of catalog)
-│   │   ├── college-area.tsx      # Thin orchestrator: status banner + tab switch
+│   │   ├── college-area.tsx      # Unified profile + operational tab switch
 │   │   ├── hooks.ts              # Portal hooks + college-side admissions re-exports
-│   │   └── tabs/                 # 16 modules: overview, profile, courses, …
+│   │   ├── profile/              # Stacked profile orchestrator + editable media
+│   │   └── tabs/                 # Preserved editor/operation modules
 │   ├── admin/                    # ← Super Admin console
 │   │   ├── admin-area.tsx        # 10 tabs + global search + modals
 │   │   └── hooks.ts              # /admin/* endpoints
@@ -74,6 +75,7 @@ route/role dispatch work (§6.1a), and the trust/fidelity rules that govern it
 ├── lib/
 │   ├── tokens.ts                 # Design tokens (§3.1) + SHELL_THEMES (§6.1a)
 │   ├── use-tab-param.ts          # useTabParam — console ?tab= state (§6.1a)
+│   ├── use-section-param.ts      # College profile ?s= + ?edit= state (§6.1j-a)
 │   ├── auth-context.tsx          # /auth/me session provider + login / loginWithOtp (OTP) / register / checkEmailRegistered / logout
 │   ├── api-client.ts             # Fetch wrapper: base URL, auth header
 │   ├── realtime.ts               # Singleton WS manager + realtimeHealthy() (§5.6a)
@@ -630,6 +632,35 @@ preserved verbatim (only presentation changed). Additive icons (`Phone`, `Bookma
 `ExternalLink`, `Share2`) added to `components/ui/icons.tsx` (§6.1j group). `useUpdateProfile`
 mutation type widened to `Record<string, string | number | null>` for `students_count`.
 No token, RLS, or shell changes.
+
+#### §6.1j-a Unified editable college profile (user-directed deviation, 2026-09-20)
+
+`/college/dashboard?tab=profile` now mirrors the public college profile as one
+stacked, editable page instead of distributing profile content across sidebar
+tabs. `features/college/profile/profile-editor-page.tsx` composes the pure
+`components/college-profile/*` read views with the existing editors in
+`features/college/tabs/*`; edit mode swaps the content inside a Lumina
+`StudentCard`, so the established TanStack mutation paths remain authoritative.
+The former tab modules remain importable for rollback and reuse.
+
+The college shell now exposes one **My Profile** item. Applications, Seats,
+Reviews, Questions, and Analytics remain separate operational consoles. Inner
+sections use `?s=<section>&edit=1` through `lib/use-section-param.ts`; completion
+chips map the server's 12 `MissingSectionLabels` to these links, scroll the
+section into view, and open its editor. ARV remains server-computed and sponsored
+status does not affect it.
+
+Media editing lives in `features/college/profile/editable-images.tsx`: logo and
+cover overlays invoke the existing upload hooks, while gallery add/delete/order
+uses the existing photo mutations and server cap. The public `ProfileHero` gains
+only a `self-edit` presentation variant and injectable media slots; its public
+behavior is unchanged.
+
+The reference HTML includes a public Scholarships tab and a college-level
+`scholarships` field, so the unified page includes a thirteenth, non-completion
+section. It writes through the narrowly scoped `PATCH /college/scholarships`
+endpoint (`useUpdateScholarships` → service validation → repository whitelist).
+This uses the existing column and ownership RLS policy: no schema or RLS change.
 
 ### §6.1k College profile: editable media + hero redesign (user-directed deviation, 2026-09-12)
 **Historical contract; its media paths, expiry, and public-profile layout are superseded by §6.1u.**

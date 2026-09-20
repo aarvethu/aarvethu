@@ -5,6 +5,7 @@
 //	GET    /college/portal                    full portal payload (detail +
 //	                                           completion + ARV + analytics)
 //	PATCH  /college/profile                   basic-details editor
+//	PATCH  /college/scholarships              scholarship description editor
 //	PATCH  /college/{section}                 section editors: legal,
 //	                                           representative, bank, infra,
 //	                                           admission, placement, hostel, food
@@ -43,6 +44,7 @@ func (h *PortalHandler) Routes(r chi.Router) {
 		r.Get("/portal", h.GetPortal)
 		r.Get("/portal/motivation", h.GetMotivation)
 		r.Patch("/profile", h.UpdateProfile)
+		r.Patch("/scholarships", h.UpdateScholarships)
 		r.Post("/submit-verification", h.SubmitVerification)
 		r.Post("/media/image", h.UploadImage)
 		r.Post("/media/logo", h.UploadLogo)
@@ -62,6 +64,28 @@ func (h *PortalHandler) Routes(r chi.Router) {
 		r.Patch("/courses/{id}/seats", h.UpdateSeats)
 		r.Post("/reviews/{id}/reply", h.ReplyReview)
 	})
+}
+
+// UpdateScholarships handles PATCH /college/scholarships. Scholarships are a
+// first-class public profile section in the reference UI, but are deliberately
+// isolated from the broad basic-profile whitelist.
+func (h *PortalHandler) UpdateScholarships(w http.ResponseWriter, r *http.Request) {
+	collegeID, ok := h.requireCollege(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Scholarships string `json:"scholarships"`
+	}
+	if err := phttp.Decode(r, &body); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if err := h.svc.UpdateScholarships(r.Context(), pmw.GetTx(r.Context()), collegeID, body.Scholarships); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Scholarships saved."})
 }
 
 func (h *PortalHandler) UploadLogo(w http.ResponseWriter, r *http.Request) {

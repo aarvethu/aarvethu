@@ -30,9 +30,10 @@ import { INDIA_STATES, DISTRICTS_BY_STATE } from '@/lib/india';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
 
 // SectionCard — shared card chrome: title + subtitle + optional right slot.
-function SectionCard({ title, subtitle, children, right }: {
-  title: string; subtitle?: string; children: React.ReactNode; right?: React.ReactNode;
+function SectionCard({ title, subtitle, children, right, embedded = false }: {
+  title: string; subtitle?: string; children: React.ReactNode; right?: React.ReactNode; embedded?: boolean;
 }) {
+  if (embedded) return <div className="space-y-4">{children}</div>;
   return (
     <Card className="p-5 space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -47,7 +48,7 @@ function SectionCard({ title, subtitle, children, right }: {
   );
 }
 
-export function LegalPanel({ c }: { c: CollegeDetail }) {
+export function LegalPanel({ c, embedded = false }: { c: CollegeDetail; embedded?: boolean }) {
   const { notify } = useToast();
   const updateSection = useUpdateSection();
   const [legal, setLegal] = useState({
@@ -57,7 +58,7 @@ export function LegalPanel({ c }: { c: CollegeDetail }) {
   });
   const save = () => updateSection.mutate({ section: 'legal', data: legal as Record<string, unknown> }, { onSuccess: () => notify('All changes saved') });
   return (
-    <SectionCard title="Legal & Recognition" subtitle="Approvals, accreditations and registration codes.">
+    <SectionCard embedded={embedded} title="Legal & Recognition" subtitle="Approvals, accreditations and registration codes.">
       <div className="grid md:grid-cols-2 gap-3">
         {(
           [['aishe', 'AISHE Code'], ['ugc', 'UGC recognition'], ['aicte', 'AICTE approval'],
@@ -72,7 +73,7 @@ export function LegalPanel({ c }: { c: CollegeDetail }) {
   );
 }
 
-export function RepresentativePanel({ c }: { c: CollegeDetail }) {
+export function RepresentativePanel({ c, embedded = false }: { c: CollegeDetail; embedded?: boolean }) {
   const { notify } = useToast();
   const updateSection = useUpdateSection();
   const [rep, setRep] = useState({
@@ -82,7 +83,7 @@ export function RepresentativePanel({ c }: { c: CollegeDetail }) {
   });
   const save = () => updateSection.mutate({ section: 'representative', data: rep as Record<string, unknown> }, { onSuccess: () => notify('All changes saved') });
   return (
-    <SectionCard title="Official Representative" subtitle="The point of contact for admission and portal enquiries.">
+    <SectionCard embedded={embedded} title="Official Representative" subtitle="The point of contact for admission and portal enquiries.">
       <div className="grid md:grid-cols-2 gap-3">
         {(
           [['name', 'Name'], ['designation', 'Designation'], ['email', 'Official email'],
@@ -96,7 +97,7 @@ export function RepresentativePanel({ c }: { c: CollegeDetail }) {
   );
 }
 
-export function ContactPanel({ c }: { c: CollegeDetail }) {
+export function ContactPanel({ c, embedded = false }: { c: CollegeDetail; embedded?: boolean }) {
   const { notify } = useToast();
   const updateProfile = useUpdateProfile();
   const [loc, setLoc] = useState({
@@ -105,7 +106,7 @@ export function ContactPanel({ c }: { c: CollegeDetail }) {
   });
   const save = () => updateProfile.mutate(loc as Record<string, string>, { onSuccess: () => notify('All changes saved') });
   return (
-    <SectionCard title="Contact & Location" subtitle="Campus address and where your institution is located.">
+    <SectionCard embedded={embedded} title="Contact & Location" subtitle="Campus address and where your institution is located.">
       <div className="grid md:grid-cols-2 gap-3">
         <Field label="State">
           <SearchSelect
@@ -140,7 +141,7 @@ export function ContactPanel({ c }: { c: CollegeDetail }) {
   );
 }
 
-export function BankPanel({ c }: { c: CollegeDetail }) {
+export function BankPanel({ c, embedded = false }: { c: CollegeDetail; embedded?: boolean }) {
   const { notify } = useToast();
   const updateSection = useUpdateSection();
   const [bank, setBank] = useState({
@@ -149,7 +150,7 @@ export function BankPanel({ c }: { c: CollegeDetail }) {
   });
   const save = () => updateSection.mutate({ section: 'bank', data: bank as Record<string, unknown> }, { onSuccess: () => notify('All changes saved') });
   return (
-    <SectionCard title="Bank Details" subtitle="Where admission payments and refunds are settled (self-reported).">
+    <SectionCard embedded={embedded} title="Bank Details" subtitle="Where admission payments and refunds are settled (self-reported).">
       <div className="grid md:grid-cols-2 gap-3">
         <Field label="Account name"><TInput value={bank.account_name} onChange={(e) => setBank({ ...bank, account_name: e.target.value })} /></Field>
         <Field label="Account number"><TInput value={bank.account_number} onChange={(e) => setBank({ ...bank, account_number: e.target.value })} /></Field>
