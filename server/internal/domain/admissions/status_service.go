@@ -26,6 +26,7 @@ import (
 
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -83,7 +84,7 @@ func NewStatusService(repo *Repository, pub realtime.Publisher) *StatusService {
 // Reference changeStatus (L1232–1241): update, timeline entry with note,
 // student notification. The college must own the application (RLS enforces;
 // explicit check gives a clean 404).
-func (s *StatusService) ChangeStatus(ctx context.Context, tx pgx.Tx, collegeID, collegeName, applicationID, newStatus, actorEmail string) (*Application, error) {
+func (s *StatusService) ChangeStatus(ctx context.Context, tx pgx.Tx, collegeID, collegeName, applicationID, newStatus, actorEmail, requestedNote string) (*Application, error) {
 	// Validate the target status is known.
 	if _, ok := transitionNotes[newStatus]; !ok {
 		return nil, phttp.NewBadRequest("unknown status: " + newStatus)
@@ -110,6 +111,15 @@ func (s *StatusService) ChangeStatus(ctx context.Context, tx pgx.Tx, collegeID, 
 	}
 
 	note := transitionNotes[newStatus]
+	requestedNote = strings.TrimSpace(requestedNote)
+	if newStatus == "correction_required" {
+		if requestedNote == "" {
+			return nil, phttp.NewBadRequest("a correction reason is required")
+		}
+		note = "Correction required: " + requestedNote
+	} else if requestedNote != "" {
+		note = requestedNote
+	}
 
 	if err := s.repo.UpdateApplicationStatus(ctx, tx, applicationID, newStatus); err != nil {
 		return nil, err
@@ -120,6 +130,9 @@ func (s *StatusService) ChangeStatus(ctx context.Context, tx pgx.Tx, collegeID, 
 
 	// Student notification (reference template, L1237).
 	notifText := fmt.Sprintf("%s: your application is now \"%s\".", collegeName, StatusLabel(newStatus))
+	if newStatus == "correction_required" {
+		notifText = fmt.Sprintf("%s needs changes to your application.", collegeName)
+	}
 	if err := s.repo.InsertNotification(ctx, tx, app.StudentEmail, notifText); err != nil {
 		return nil, err
 	}

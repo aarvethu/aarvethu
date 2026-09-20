@@ -363,6 +363,7 @@ func (h *Handler) GetTimeline(w http.ResponseWriter, r *http.Request) {
  
  	var body struct {
  		Status string `json:"status"`
+		Note   string `json:"note"`
  	}
  	if err := phttp.Decode(r, &body); err != nil {
  		phttp.Error(w, http.StatusBadRequest, "invalid request body")
@@ -379,7 +380,7 @@ func (h *Handler) GetTimeline(w http.ResponseWriter, r *http.Request) {
  		phttp.WriteError(w, err)
  		return
  	}
- 	app, err := h.status.ChangeStatus(r.Context(), tx, collegeID, collegeName, id, body.Status, email)
+	app, err := h.status.ChangeStatus(r.Context(), tx, collegeID, collegeName, id, body.Status, email, body.Note)
  	if err != nil {
  		phttp.WriteError(w, err)
  		return

@@ -72,7 +72,7 @@ func (r *Repository) FindActiveApplication(ctx context.Context, tx pgx.Tx, stude
  		       COALESCE(admission_number,''), created_at::text, updated_at::text
  		FROM admissions.applications
  		WHERE student_email = $1 AND college_id = $2::uuid AND course_id = $3::uuid
- 		  AND status NOT IN ('rejected', 'withdrawn')`,
+		  AND status NOT IN ('rejected', 'withdrawn', 'offer_unavailable')`,
 		studentEmail, collegeID, courseID)
 
 	var a Application
@@ -85,6 +85,22 @@ func (r *Repository) FindActiveApplication(ctx context.Context, tx pgx.Tx, stude
 		return nil, err
 	}
 	return &a, nil
+}
+
+// HasPaidPayment checks the payment invariant while the caller holds the
+// application row lock. That lock serializes same-application attempts; this
+// check prevents a second gateway call, duplicate receipt, or seat decrement.
+func (r *Repository) HasPaidPayment(ctx context.Context, tx pgx.Tx, applicationID, ptype string) (bool, error) {
+	var paid bool
+	err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM admissions.payments
+			WHERE application_id = $1::uuid
+			  AND type = $2::payment_type
+			  AND status = 'paid'
+		)`, applicationID, ptype).Scan(&paid)
+	return paid, err
 }
 
 // ListApplicationsForCollege returns applications for the caller's college

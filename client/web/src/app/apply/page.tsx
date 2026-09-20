@@ -26,8 +26,9 @@
  import { fmtMoney, maskMobile, validPct } from '@/lib/admissions-constants';
  import { StudentPageShell } from '@/components/ui/student-page-shell';
  import { StudentCard } from '@/components/ui/student-card';
+ import { StudentSkeleton } from '@/components/ui/student-feedback';
  
- const STEPS = ['Course', 'Eligibility', 'Your details', 'Application fee', 'Review & submit'];
+ const STEPS = ['Course', 'Eligibility', 'Your details', 'Application fee', 'Review & finish'];
  
   interface DraftData {
     courseId?: string;
@@ -38,6 +39,7 @@
    twelfthPct?: string;
    tenthYear?: string;
    twelfthYear?: string;
+   confirmAccuracy?: boolean;
  }
  
  function ApplyBody() {
@@ -115,6 +117,7 @@
      if (draft.twelfthPct) setTwelfthPct(draft.twelfthPct);
      if (draft.tenthYear) setTenthYear(draft.tenthYear);
      if (draft.twelfthYear) setTwelfthYear(draft.twelfthYear);
+     if (draft.confirmAccuracy) setConfirmAccuracy(true);
    }, [draftLoaded, draft]);
  
    // Profile-academic defaults (reference L1103–1106).
@@ -140,7 +143,7 @@
      (a) =>
        a.college_id === collegeId &&
        a.course_id === courseId &&
-       !['rejected', 'withdrawn'].includes(a.status),
+       !['rejected', 'withdrawn', 'offer_unavailable'].includes(a.status),
    );
  
    // ─── Draft autosave (reference L1108–1110) ─────────────────────────────────
@@ -153,6 +156,7 @@
      twelfthPct,
      tenthYear,
      twelfthYear,
+     confirmAccuracy,
    });
    useEffect(() => {
      if (!collegeId || !courseId || submitting) return;
@@ -171,7 +175,11 @@
    // ─── Guards (reference L1111–1123) ────────────────────────────────────────
    if (collegeLoading) {
      return (
-       <StudentPageShell><p className="py-20 text-center text-sm text-lumina-muted-foreground">Loading…</p></StudentPageShell>
+       <StudentPageShell className="space-y-5">
+         <StudentSkeleton className="h-8 w-64" />
+         <StudentSkeleton className="h-3 w-full rounded-full" />
+         <StudentSkeleton className="h-[360px] rounded-[32px]" />
+       </StudentPageShell>
      );
    }
    if (!college) {
@@ -215,7 +223,7 @@
  
    // ─── Step 3 Pay: create app → pay fee (server-real path) ────
    async function handlePay() {
-     if (processing) return;
+     if (processing || !payConsent || !confirmAccuracy) return;
      setProcessing(true);
      try {
        // 1. Create the application (reference submit() creates it with the payment).
@@ -223,7 +231,8 @@
          method: 'POST',
          body: JSON.stringify({ college_id: collegeId, course_id: courseId }),
        });
-       // Pay the application fee (900ms simulated gateway is server-side).
+       // The wizard intentionally uses the single UPI mock path; the reusable
+       // tracker payment modal demonstrates all supported payment-method labels.
        const result = await api<{ status: string }>('/payments', {
          method: 'POST',
          body: JSON.stringify({
@@ -255,10 +264,10 @@
        await api(`/applications/draft?college_id=${collegeId}&course_id=${courseId}`, {
          method: 'DELETE',
        });
-       notify('Application submitted!');
+       notify('Application complete.');
        router.push('/applications');
      } catch {
-       notify('Application submitted!');
+       notify('Almost done — we could not clear your draft. You can ignore this.');
        router.push('/applications');
      }
    }
@@ -281,8 +290,7 @@
          {STEPS.map((s, i) => (
            <div
              key={s}
-             className="h-1.5 flex-1 rounded-full"
-             style={{ background: i <= step ? T.growth : C.border }}
+             className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-green-500' : 'bg-lumina-secondary'}`}
            />
          ))}
        </div>
@@ -294,11 +302,7 @@
               {activeCourses.map((co) => (
                 <label
                   key={co.id}
-                  className="flex items-center justify-between gap-3 flex-wrap rounded-xl p-3 cursor-pointer"
-                  style={{
-                    background: courseId === co.id ? `${T.growth}14` : T.sand,
-                    border: courseId === co.id ? `1px solid ${T.growth}` : '1px solid transparent',
-                  }}
+                  className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-2xl border p-3 ${courseId === co.id ? 'border-green-500 bg-green-50 dark:bg-green-950/40' : 'border-transparent bg-lumina-secondary'}`}
                 >
                   <div className="min-w-0">
                     <input
@@ -310,7 +314,7 @@
                     />
                     <span className="text-sm font-medium">{co.name}</span>
                   </div>
-                  <span className="text-xs shrink-0" style={{ color: C.body }}>
+                  <span className="shrink-0 text-xs text-lumina-muted-foreground">
                     {fmtMoney(co.fees.tuition)}/yr
                   </span>
                 </label>
@@ -323,7 +327,7 @@
            <div className="space-y-4">
              <div>
                <p className="text-sm font-medium">Eligibility for {course.name}:</p>
-               <p className="text-sm mt-1" style={{ color: C.body }}>
+               <p className="mt-1 text-sm text-lumina-muted-foreground">
                  {course.eligibility}
                </p>
              </div>
@@ -347,26 +351,20 @@
                  {eligCheck.isPending ? 'Checking…' : 'Check Eligibility'}
                </Btn>
              ) : (
-               <div
-                 className="rounded-xl p-4"
-                 style={{
-                   background: eligibilityResult.eligible ? `${T.growth}0f` : `${C.danger}0f`,
-                   border: `1px solid ${eligibilityResult.eligible ? T.growth : C.danger}`,
-                 }}
-               >
-                 <p className="text-sm font-semibold flex items-center gap-1.5" style={{ color: eligibilityResult.eligible ? T.growth : C.danger }}>
+               <div className={`rounded-2xl border p-4 ${eligibilityResult.eligible ? 'border-green-200 bg-green-50 dark:border-green-900 dark:bg-green-950/40' : 'border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/40'}`}>
+                 <p className={`flex items-center gap-1.5 text-sm font-semibold ${eligibilityResult.eligible ? 'text-green-700 dark:text-green-300' : 'text-red-700 dark:text-red-300'}`}>
                    {eligibilityResult.eligible ? <I.CheckCircle size={16} /> : <I.Info size={16} />}
                    {eligibilityResult.eligible
                      ? 'You meet this course\'s criteria'
                      : 'You do not meet this course\'s criteria yet'}
                  </p>
                  {eligibilityResult.reasons?.filter(Boolean).map((reason) => (
-                   <p key={reason} className="text-xs mt-1.5" style={{ color: C.body }}>
+                   <p key={reason} className="mt-1.5 text-xs text-lumina-muted-foreground">
                      {reason}
                    </p>
                  ))}
                  {eligibilityResult.notes?.filter(Boolean).map((note) => (
-                   <p key={note} className="text-xs mt-1" style={{ color: C.muted }}>
+                   <p key={note} className="mt-1 text-xs text-lumina-muted-foreground">
                      {note}
                    </p>
                  ))}
@@ -384,7 +382,7 @@
              )}
  
              {eligibilityError && (
-               <p className="text-xs" style={{ color: C.danger }}>
+               <p className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
                  {eligibilityError}
                </p>
              )}
@@ -433,14 +431,14 @@
                </Field>
              </div>
              {(tenthPct !== '' && !validPct(tenthPct)) || (twelfthPct !== '' && !validPct(twelfthPct)) ? (
-               <p className="text-xs" style={{ color: C.danger }}>
+               <p className="text-xs text-red-700">
                  Percentages must be between 0 and 100.
                </p>
              ) : null}
              <Field label="Entrance exam score (if applicable)">
                <TInput defaultValue={profile?.academic?.marks} />
              </Field>
-             <p className="text-xs" style={{ color: C.faint }}>
+             <p className="text-xs text-lumina-muted-foreground">
                10th and 12th percentages are mandatory and saved to your profile. Other fields pulled
                from your profile where available — update anytime in My Profile.
              </p>
@@ -451,7 +449,7 @@
          {step === 3 && (
            <div>
              <DemoTag />
-             <p className="text-xs font-semibold mt-2" style={{ color: C.danger }}>
+             <p className="mt-2 text-xs font-semibold text-red-700">
                Payment Sandbox — No Real Money
              </p>
              <p className="text-sm mt-3 mb-4">
@@ -461,8 +459,7 @@
                <div className="space-y-2">
                  <TInput placeholder="Card / UPI / Net Banking details (any value)" />
                  <label
-                   className="flex items-start gap-2 text-xs rounded-xl p-2"
-                   style={{ background: T.sand }}
+                   className="flex items-start gap-2 rounded-xl bg-lumina-secondary p-2 text-xs"
                  >
                    <input
                      type="checkbox"
@@ -472,21 +469,34 @@
                    />
                    I have read and agree to the Terms & Conditions and Refund Policy.
                  </label>
-                 <Btn className="w-full mt-2" disabled={!payConsent || processing} onClick={handlePay}>
+                 <label className="flex items-start gap-2 rounded-xl bg-lumina-secondary p-2 text-xs">
+                   <input
+                     type="checkbox"
+                     checked={confirmAccuracy}
+                     onChange={(e) => setConfirmAccuracy(e.target.checked)}
+                     className="mt-0.5"
+                   />
+                   I confirm that the information provided is accurate.
+                 </label>
+                 <Btn className="w-full mt-2" disabled={!payConsent || !confirmAccuracy || processing} onClick={handlePay}>
                    {processing ? 'Processing…' : `Pay ${fmtMoney(appFee)} (Demo)`}
                  </Btn>
                </div>
              ) : (
-               <p className="text-sm font-medium" style={{ color: T.growth }}>
+               <p className="text-sm font-medium text-green-700">
                  ✓ Payment complete — you can proceed.
                </p>
              )}
            </div>
          )}
  
-         {/* Step 4 — Review & submit */}
+         {/* Step 4 — Review & finish. Submission already happened with payment. */}
          {step === 4 && (
            <div className="space-y-3 text-sm">
+             <div className="rounded-2xl bg-lumina-secondary p-3 text-xs text-lumina-muted-foreground">
+               Your application was submitted when the fee was paid. Review the saved details below,
+               then finish to clear this local draft.
+             </div>
              <p>
                <b>Full name: </b>
                {user?.name}
@@ -519,14 +529,9 @@
                <b>Application fee: </b>
                {payDone ? 'Paid ✓' : 'Not paid'}
              </p>
-             <label className="flex items-start gap-2 pt-2 border-t" style={{ borderColor: C.border }}>
-               <input
-                 type="checkbox"
-                 checked={confirmAccuracy}
-                 onChange={(e) => setConfirmAccuracy(e.target.checked)}
-               />
-               I confirm that the information provided is accurate.
-             </label>
+             <p className="border-t border-lumina-border pt-2 text-xs text-lumina-muted-foreground">
+               Accuracy acknowledged before payment.
+             </p>
            </div>
          )}
        </StudentCard>
@@ -544,8 +549,8 @@
               Continue
             </Btn>
           ) : (
-            <Btn disabled={!confirmAccuracy || submitting} onClick={submit}>
-              {submitting ? 'Submitting…' : 'Confirm & Submit'}
+            <Btn disabled={submitting} onClick={submit}>
+              {submitting ? 'Finishing…' : 'Finish'}
             </Btn>
           )}
         </div>

@@ -73,8 +73,8 @@
  |---|---|---|---|---|---|---|
  | GET | `/applications` | Student/College/Admin | `?status&collegeId&page&limit` | `{applications[], total, page}` | `application_service.List` | §14.3 S-8, §14.4 C-2. Paginated (default page=1, limit=20). College sees own apps; student sees own; admin sees all. |
  | GET | `/applications/:id` | Student/College/Admin | — | `Application` (full) | `application_service.Get` | §14.3 S-9 |
- | POST | `/applications` | Student | `{collegeId, courseId, payment}` | `Application` | `application_service.Submit` | §14.3 S-7 |
- | PATCH | `/applications/:id/status` | College | `{action}` | `Application` | `application_service.Transition` | §7.1, §14.4 C-2 |
+ | POST | `/applications` | Student | `{college_id, course_id}` | `Application` | `admissions.Service.CreateApplication` | §14.3 S-7. Migration 039 enforces one non-terminal application with partial unique index `uq_apps_active`; `23505` maps to 409. |
+ | PATCH | `/applications/:id/status` | College | `{status, note?}` | `Application` | `admissions.StatusService.ChangeStatus` | §7.1, §14.4 C-2. `correction_required` requires a reason, stored in the append-only timeline and summarized in the student notification. |
  | POST | `/applications/:id/withdraw` | Student | — | `Application` | `application_service.Withdraw` | §14.3 S-9 |
  | POST | `/applications/:id/cancel-admission` | Student | — | `Application` | `application_service.CancelAdmission` | §14.3 S-9 |
  | GET | `/applications/:id/timeline` | Student/College/Admin | — | `TimelineEntry[]` | `application_service.GetTimeline` | §14.3 S-9 |
@@ -85,11 +85,18 @@
 
  | Method | Path | Role | Body / Params | Returns | Service | Why |
  |---|---|---|---|---|---|---|
- | POST | `/payments/admission-fee` | Student | `{applicationId, method, amount}` | `Payment` | `payment_service.PayAdmissionFee` | §14.3 S-10 |
+ | POST | `/payments` | Student | `{application_id, type, method, outcome, consent}` | `PayResult` | `admissions.PaymentService.Pay` | §14.3 S-7/S-10. Supports application/admission fee through the internal mock gateway. |
+ | GET | `/applications/:id/payments` | Student/College/Admin | — | `{payments[], count}` | `admissions.Repository.ListPayments` | §14.3 S-9 receipts. |
  | GET | `/payments` | Admin | `?page&limit` | `{payments[], total, page}` | `payment_service.List` | §14.5 SA-2 payments tab. Paginated. |
  | GET | `/payments/receipt/:id` | Student/Admin | — | PDF bytes or signed URL | `payment_service.Receipt` | §14.3 S-9 |
 
- > **Gateway is mock-only (user-directed deviation, 2026-09-15, AGENTS.md §3.2).** The real Razorpay gateway is disabled — `payment.New()` returns the internal mock gateway (900ms delay, fake `MOCK_TXN` id, no money). The payment *step* above (application fee → status machine → receipts → admin Payments tab) is fully functional through this mock. The real-gateway path is retained in `integration/payment/service.go` (commented) for re-enable when credentials arrive.
+> **Gateway is mock-only (user-directed deviation, 2026-09-15, AGENTS.md §3.2).** The real Razorpay gateway is disabled — `payment.New()` returns the internal mock gateway (900ms delay, fake `MOCK_TXN` id, no money). The payment *step* above (application fee → status machine → receipts → admin Payments tab) is fully functional through this mock. The real-gateway path is retained in `integration/payment/service.go` (commented) for re-enable when credentials arrive.
+
+> **Payment idempotency (migration-independent service invariant):** after locking the application
+> row, `PaymentService.Pay` checks for an existing paid row of the requested fee type. A repeat or
+> concurrently queued request returns 409 **before** gateway processing, receipt insertion, status
+> mutation, or seat decrement. The row lock serializes requests for the same application, and the
+> post-lock check closes the duplicate-payment race for both fee types.
  
  > **`PayAdmissionFee` is the most critical endpoint.** It enforces trust rule §12.1 and must be **fully atomic** to prevent seat overselling and double-confirmation under concurrent load:
  >

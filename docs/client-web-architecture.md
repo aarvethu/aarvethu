@@ -549,14 +549,15 @@ is preserved verbatim via the same handlers.
 | Status pill | "In Progress" (amber) / "Offer Received" / "Admission Confirmed" / "Fee Pending" / "Rejected" / "Withdrawn" | real `app.status` via `CARD_STATUS_PILL` |
 | Institution-type pill | `categoryDisplayName(college.institution_type)` | real `college.institution_type` |
 | Name / location / course | `college_name` + `MapPin` "City, State — pin" + `course_name` + "Application ID: {app_number}" | `ApplicationListItem` + `useCollegeDetail` |
-| Deadline mini-card | trust-tinted `Calendar` card: formatted deadline + "N days left" / "Deadline passed" | `course.app_deadline` → fallback `college.admission.deadline`; `daysUntil()` |
+| Deadline mini-card | Lumina secondary `Calendar` card for `submitted` / `under_review` / `correction_required` / `shortlisted`; a passed deadline explains that review may continue; confirmed apps show admission number instead | `course.app_deadline` → fallback `college.admission.deadline`; `daysUntil()` |
 | "Offer issued on {date}" | growth-tinted card replacing the deadline card for offer/fee_pending apps | `useTimeline` entry `status='offer'` |
 | Congratulations chip | green-soft `PartyPopper` chip — **only when `status==='offer'`** | real status |
 | 5-stage stepper | 5 nodes (done = green fill + check, current = trust ring / amber ring for `correction_required`, pending = grey) + per-node label/date | `stageState(app.status, timelineDates)` from `useTimeline` |
-| Footer chips | `Mail` "Contact College ›" (toggles chat) | chat panel state |
+| Correction guidance | amber Lumina banner with the college's required correction and honest "Contact College" response path (no retired document-resubmit action) | latest `correction_required` timeline note |
+| Footer chips | `Mail` "Contact College ›" opens an existing thread or creates it with the first message; hidden for closed terminal applications | `useChats` / `useOpenChat` / `useSendChat` |
 | Status CTA | "Review & Accept Offer" / "Pay admission fee" → offer modal → `PaymentModal` (verbatim) | existing `useAcceptOffer` / `usePay` |
 | View Details | expandable panel: full real timeline (status + note + date), payments, refund pills | `useTimeline`, `usePayments`, `useRefunds` |
-| Kebab "…" | withdraw & refund / view+download receipts / view+download admission letter / request cancellation (verbatim) | existing handlers |
+| Kebab "…" | withdraw & refund / view+download receipts / view+download admission letter / request cancellation; destructive actions use shared confirmation modals | existing handlers |
 
 **Stepper derivation (display-only, no data change):** the active statuses map to 5
 display stages — `submitted`→1; `under_review`/`correction_required`→2
@@ -572,15 +573,29 @@ and offer date refresh after a mutation (single mutation path §3.5 preserved).
 past relative to today, so the card honestly shows "Deadline passed" (never a fabricated "N days
 left"; the "days left" branch only renders for future dates). `rejected` / `offer_unavailable`
 appear under **All** with their real pills and are never misfiled. Withdrawn/rejected cards still
-render (stepper dimmed via `stageState` terminal handling; receipts/docs remain reachable).
+render; their stepper preserves stages backed by real timeline rows and a terminal line uses the
+latest append-only timeline note. Timeline/payment queries are gated until a state or expanded
+panel needs them, and the page passes `hasConfirmedElsewhere` into each card instead of subscribing
+to the full applications query once per card.
 Tab counts are always real.
+
+The application-fee step is the real commit point: the accuracy and legal acknowledgements gate
+payment before `POST /applications` + `POST /payments`. Step 5 is therefore labelled **Review &
+finish** and explains that it only clears the draft; draft-delete failure reports that narrow
+failure without pretending submission failed. The wizard's UPI-only mock path is an intentional
+demo simplification; the reusable payment modal retains all three method labels.
+
+The college Applications tab is rendered inside the parent college console's single
+`LuminaPageShell` and uses `PastelStatTile`, `StudentCard`, `StudentBadge`, `StudentSkeleton`,
+`EmptyState`, and `StudentInlineError`. Correction requests require a reason, sent as the optional
+status-transition `note`; that exact reason becomes the student timeline/banner content.
 
 **New client files:** `features/student/applications.tsx` (tracker body, role-local per §6),
 `features/student/application-card.tsx` (redesigned card). `app/applications/page.tsx` is now a
 thin orchestrator (`RoleGate role="student"` + `<ApplicationsTracker />`). `components/application-card.tsx`
 is **retired** (its only consumer was the old page; all logic ported — §3.6). Additive icons
 (`ChevronRight`, `MoreHorizontal`, `PartyPopper`) added to `components/ui/icons.tsx` (§6.1i group);
-pure helpers added to `lib/admissions-constants.ts`. No server, API, DB, or token changes.
+pure helpers added to `lib/admissions-constants.ts`.
 
 ### §6.1j College portal Profile tab rebuild (user-directed deviation, 2026-09-12)
 The college portal Profile tab (`features/college/tabs/profile.tsx` — previously a flat stack of

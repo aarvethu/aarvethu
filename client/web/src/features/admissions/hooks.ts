@@ -114,11 +114,11 @@
  
  // College status transition — reference changeStatus (L1232–1241). The server
  // enforces the status machine + timeline + student notification.
- export function useChangeApplicationStatus() {
+export function useChangeApplicationStatus() {
    const qc = useQueryClient();
    return useMutation({
-     mutationFn: ({ id, status }: { id: string; status: string }) =>
-       api<Application>(`/applications/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+    mutationFn: ({ id, status, note }: { id: string; status: string; note?: string }) =>
+      api<Application>(`/applications/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status, note }) }),
      onSuccess: () => {
        qc.invalidateQueries({ queryKey: ['college-applications'] });
        qc.invalidateQueries({ queryKey: ['applications'] });
@@ -134,19 +134,19 @@
    });
  }
  
- export function useTimeline(id: string) {
+ export function useTimeline(id: string, enabled = true) {
    return useQuery<{ application_id: string; timeline: TimelineEntry[]; count: number }>({
      queryKey: ['timeline', id],
      queryFn: () => api(`/applications/${id}/timeline`),
-     enabled: !!id,
+     enabled: !!id && enabled,
    });
  }
  
- export function usePayments(id: string) {
+ export function usePayments(id: string, enabled = true) {
    return useQuery<{ application_id: string; payments: Payment[]; count: number }>({
      queryKey: ['payments', id],
      queryFn: () => api(`/applications/${id}/payments`),
-     enabled: !!id,
+     enabled: !!id && enabled,
    });
  }
  

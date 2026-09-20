@@ -170,8 +170,7 @@
   } {
     const terminal = ['withdrawn', 'rejected', 'offer_unavailable'].includes(status);
     const stages: StageState[] = STAGES.map((s, i) => {
-      const done =
-        !terminal && s.matches.some((m) => m in timelineDates);
+      const done = s.matches.some((m) => m in timelineDates);
       const next = STAGES[i + 1];
       const current = !terminal && !done && !(next && next.matches.some((m) => m in timelineDates));
       const date = s.matches
