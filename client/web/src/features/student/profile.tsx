@@ -13,10 +13,10 @@
 //   • No camera/upload badge on the avatar (no photo storage exists — a dead
 //     button would be a fake action).
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { T, C, HERO_BG } from '@/lib/tokens';
+import { T, C, HERO_BG, SAFE_TOP } from '@/lib/tokens';
 import { Btn, Field, TInput, TSelect, SearchSelect } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentBadge, studentStatusVariant } from '@/components/ui/student-feedback';
@@ -43,12 +43,12 @@ import { StudentCard } from '@/components/ui/student-card';
 const SECTIONS = ['personal', 'academic', 'preferences', 'documents', 'account'] as const;
 type Section = (typeof SECTIONS)[number];
 
-const SECTION_META: Record<Section, { label: string; icon: React.ReactNode }> = {
-  personal: { label: 'Personal Information', icon: <I.UserRound size={18} /> },
-  academic: { label: 'Academic Information', icon: <I.GraduationCap size={18} /> },
-  preferences: { label: 'Preferences', icon: <I.Sliders size={18} /> },
-  documents: { label: 'Documents', icon: <I.File size={18} /> },
-  account: { label: 'Account Settings', icon: <I.Settings size={18} /> },
+const SECTION_META: Record<Section, { label: string; mobileLabel: string; icon: React.ReactNode }> = {
+  personal: { label: 'Personal Information', mobileLabel: 'Personal', icon: <I.UserRound size={18} /> },
+  academic: { label: 'Academic Information', mobileLabel: 'Academic', icon: <I.GraduationCap size={18} /> },
+  preferences: { label: 'Preferences', mobileLabel: 'Preferences', icon: <I.Sliders size={18} /> },
+  documents: { label: 'Documents', mobileLabel: 'Documents', icon: <I.File size={18} /> },
+  account: { label: 'Account Settings', mobileLabel: 'Account', icon: <I.Settings size={18} /> },
 };
 
 function initials(name: string): string {
@@ -101,6 +101,7 @@ function ProfileBody() {
   const { user } = useAuth();
   const { notify } = useToast();
   const { active, setTab } = useTabParam(SECTIONS, 'personal');
+  const activeMobileTabRef = useRef<HTMLButtonElement>(null);
 
   const { data: profileData } = useStudentProfile();
   const profile = profileData?.profile;
@@ -119,6 +120,14 @@ function ProfileBody() {
       setPrefs(profile.preferences || {});
     }
   }, [profile]);
+
+  useEffect(() => {
+    activeMobileTabRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'nearest',
+      inline: 'center',
+    });
+  }, [active]);
 
   const completion = profileCompletionPct(profile);
   const missingAcademic = !profile?.academic?.tenth || !profile?.academic?.twelfth;
@@ -162,32 +171,42 @@ function ProfileBody() {
             Manage your details, preferences and account settings.
           </p>
         </div>
-        <p className="text-xs font-medium" style={{ color: C.muted }}>
-          Dashboard <span style={{ color: C.border }}>/</span> Profile
+        <p className="text-xs font-medium" style={{ color: C.body }}>
+          Dashboard <span style={{ color: C.body }}>/</span> Profile
         </p>
       </div>
 
       {/* Mobile section chips (<lg) — the horizontal chip-strip pattern every
           mobile app uses for section switching (G10). Desktop keeps the left-rail
           vertical nav (hidden below lg). */}
-      <div className="aur-tab-strip gap-1 lg:hidden">
-        {SECTIONS.map((s) => {
-          const activeSec = active === s;
-          return (
-            <button
-              key={s}
-              onClick={() => setTab(s)}
-              className="whitespace-nowrap px-3.5 py-2 text-sm font-semibold rounded-xl"
-              style={{
-                color: activeSec ? T.trust : C.muted,
-                background: activeSec ? `${T.trust}14` : 'transparent',
-                border: activeSec ? `1px solid ${T.trust}33` : '1px solid transparent',
-              }}
-            >
-              {SECTION_META[s].label}
-            </button>
-          );
-        })}
+      <div
+        className="sticky z-10 -mx-1 rounded-2xl border border-lumina-border bg-lumina-card/95 p-1.5 shadow-sm backdrop-blur lg:hidden"
+        style={{ top: `calc(3.75rem + ${SAFE_TOP})` }}
+      >
+        <div className="aur-tab-strip gap-1" role="tablist" aria-label="Profile sections">
+          {SECTIONS.map((s) => {
+            const activeSec = active === s;
+            return (
+              <button
+                key={s}
+                ref={activeSec ? activeMobileTabRef : undefined}
+                type="button"
+                role="tab"
+                aria-selected={activeSec}
+                onClick={() => setTab(s)}
+                className="flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold"
+                style={{
+                  color: activeSec ? T.trust : C.body,
+                  background: activeSec ? `${T.trust}14` : 'transparent',
+                  border: activeSec ? `1px solid ${T.trust}33` : '1px solid transparent',
+                }}
+              >
+                <span aria-hidden="true">{SECTION_META[s].icon}</span>
+                {SECTION_META[s].mobileLabel}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

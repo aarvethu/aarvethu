@@ -1032,6 +1032,23 @@ for the documented trust-blue link/add controls. Catalog reads remain governed b
 verified-college trust rule §12.2. Selection persists through the student compare-list
 entity and the §3.5 mutation path.
 
+### §6.1t Mobile compare, drawer, and profile rail (user-directed amendment, 2026-09-20)
+
+The student phone layout received a focused interaction correction without changing
+desktop geometry or data paths:
+
+| Mobile region | Implementation | Reason |
+|---|---|---|
+| Role navigation drawer | `role-shell.tsx` paints `T.surface`, a border and elevation only while `<md`; it exposes `aria-controls`, `aria-expanded`, and hidden state | prevents page cards/text showing through the open drawer while preserving the continuous desktop role backdrop |
+| Compare selection summary | `CompareSelectionTray compact` renders a short instruction and a two-column set of real selected/empty slots; the fixed `CompareBottomBar` remains the sole phone CTA | surfaces actual college candidates in the first viewport instead of spending it on a desktop-height tray |
+| Compare images | the first deterministic representative campus fallback is local `public/images/hero-campus.webp` | a candidate never displays broken alt text when an external image host or optimizer rejects the request |
+| Profile section rail | sticky Lumina surface below shell controls; non-shrinking 44px icon tabs with short phone labels, `tablist` semantics, and active-tab auto-centering | removes overlapping nowrap labels and keeps section navigation reachable in long forms |
+| Profile form semantics | shared `Field` generates and connects control ids; profile breadcrumb and inactive bottom-nav items use readable body text | keeps visible labels available to assistive technology and restores mobile AA contrast |
+
+The compare picker, profile mutations, URL `?tab=` state, role navigation targets,
+verified catalog reads, and desktop layouts are unchanged. No server, API, database,
+or new color token is introduced.
+
 ### §6.3a Shared panels live once
 `features/shared/shared-panels.tsx` holds `TicketsPanel`, `ReviewModerationPanel`,
 `DocumentsList` — imported by BOTH `features/admin` and `features/support`

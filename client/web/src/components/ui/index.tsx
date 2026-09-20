@@ -130,17 +130,27 @@ export const Modal: React.FC<{
   );
 };
  
- // Field — labeled form field wrapper.
- export const Field: React.FC<{ label?: string; children: React.ReactNode }> = ({ label, children }) => (
-   <div>
-     {label && (
-       <label className="text-xs font-medium block mb-1" style={{ color: C.body }}>
-         {label}
-       </label>
-     )}
-     {children}
-   </div>
- );
+ // Field — labeled form field wrapper. The generated id connects the visible
+ // label to inputs/selects without requiring every caller to duplicate ids.
+ export const Field: React.FC<{ label?: string; children: React.ReactNode }> = ({ label, children }) => {
+   const generatedId = React.useId();
+   const controlId = React.isValidElement<{ id?: string }>(children)
+     ? children.props.id || generatedId
+     : generatedId;
+   const child = React.isValidElement<{ id?: string }>(children)
+     ? React.cloneElement(children, { id: controlId })
+     : children;
+   return (
+     <div>
+       {label && (
+         <label htmlFor={controlId} className="text-xs font-medium block mb-1" style={{ color: C.body }}>
+           {label}
+         </label>
+       )}
+       {child}
+     </div>
+   );
+ };
  
 // TInput — text input. Phase A fix: white surface bg + visible border +
 // trust-blue focus ring (the reported "mingles with bg" bug — never render an

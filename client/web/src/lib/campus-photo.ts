@@ -8,7 +8,9 @@
 // landing "Popular" rail and the student dashboard "Recommended" grid.
 
 export const CAMPUS_POOL = [
-  'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=600&q=80',
+  // Local first entry guarantees a renderable fallback when an external
+  // representative image is unavailable or blocked by an optimizer/CDN.
+  '/images/hero-campus.webp',
   'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=600&q=80',
   'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=600&q=80',
   'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=600&q=80',
