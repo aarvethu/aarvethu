@@ -12,7 +12,7 @@ export function StudentCard({
   return (
     <div
       className={classes(
-        'overflow-hidden rounded-[32px] border-0 bg-lumina-card text-lumina-foreground shadow-[var(--lumina-card-shadow)]',
+        'min-w-0 overflow-hidden rounded-[32px] border-0 bg-lumina-card text-lumina-foreground shadow-[var(--lumina-card-shadow)]',
         hover && 'student-card-hover hover:shadow-lg',
         className,
       )}

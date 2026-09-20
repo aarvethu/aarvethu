@@ -11,8 +11,9 @@
 'use client';
 import { useState, useRef } from 'react';
 import Image from 'next/image';
-import { Btn, Card, Field, TInput, SearchSelect, Unavailable, Pill } from '@/components/ui';
+import { Btn, Card, Field, TInput, SearchSelect, Unavailable } from '@/components/ui';
 import { I } from '@/components/ui/icons';
+import { StudentBadge } from '@/components/ui/student-feedback';
 import { T, C } from '@/lib/tokens';
 import { collegeImage } from '@/lib/campus-photo';
 import { useUpdateProfile, useUpdateSection, useUploadCollegeImage } from '@/features/college/hooks';
@@ -259,7 +260,7 @@ export function MediaPanel({ c }: { c: CollegeDetail }) {
       {/* Panorama scenes */}
       {scenes.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {scenes.map((s) => <Pill key={s} color={T.trust}>{s}</Pill>)}
+          {scenes.map((s) => <StudentBadge key={s} variant="info">{s}</StudentBadge>)}
         </div>
       )}
       <div className="pt-1">

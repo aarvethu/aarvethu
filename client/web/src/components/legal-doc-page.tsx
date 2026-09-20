@@ -5,10 +5,12 @@
 // cross-link card (Terms ↔ Refund).
 import React from 'react';
 import { useRouter } from 'next/navigation';
-import { T, C, PAGE_CONTAINER } from '@/lib/tokens';
-import { Card, Skeleton, EmptyState, Btn, Pill } from '@/components/ui';
+import { T, C } from '@/lib/tokens';
+import { Card, EmptyState, Btn } from '@/components/ui';
 import { I } from '@/components/ui/icons';
+import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
 import { useLegalDoc } from '@/hooks/use-legal-doc';
+import { LuminaPageShell } from '@/components/ui/student-page-shell';
 
 const DOC_META: Record<
   'terms' | 'refund_policy',
@@ -36,8 +38,7 @@ export const LegalDocPage: React.FC<{ docKey: 'terms' | 'refund_policy' }> = ({ 
   const meta = DOC_META[docKey];
 
   return (
-    <div>
-      <div className={`${PAGE_CONTAINER} py-10`}>
+    <LuminaPageShell maxWidth="page" dock={false}>
         {error ? (
           <EmptyState
             title={`Unable to load ${meta.title.toLowerCase()}`}
@@ -52,7 +53,7 @@ export const LegalDocPage: React.FC<{ docKey: 'terms' | 'refund_policy' }> = ({ 
         ) : isLoading ? (
           <div className="max-w-3xl space-y-3">
             {[0, 1, 2, 3, 4, 5].map((i) => (
-              <Skeleton key={i} className="h-4 w-full" />
+              <StudentSkeleton key={i} className="h-4 w-full" />
             ))}
           </div>
         ) : data ? (
@@ -67,9 +68,9 @@ export const LegalDocPage: React.FC<{ docKey: 'terms' | 'refund_policy' }> = ({ 
               </h1>
             </header>
             <div className="flex flex-wrap items-center gap-2 mb-5">
-              <Pill color={T.trust}>Version {data.version}</Pill>
-              <Pill color={C.muted}>Effective {data.effective_date}</Pill>
-              <Pill color={T.growth}>Current</Pill>
+              <StudentBadge variant="info">Version {data.version}</StudentBadge>
+              <StudentBadge variant="info">Effective {data.effective_date}</StudentBadge>
+              <StudentBadge variant="success">Current</StudentBadge>
             </div>
             <Card className="p-6 md:p-8">
               {data.content.split('\n\n').map((p, i) => (
@@ -95,7 +96,6 @@ export const LegalDocPage: React.FC<{ docKey: 'terms' | 'refund_policy' }> = ({ 
             </Card>
           </div>
         ) : null}
-      </div>
-    </div>
+    </LuminaPageShell>
   );
 };

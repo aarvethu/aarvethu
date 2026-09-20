@@ -6,7 +6,8 @@
  import { useAuth } from '@/lib/auth-context';
  import { useTabParam } from '@/lib/use-tab-param';
  import { TicketsPanel, ReviewModerationPanel, DocumentsList } from '@/features/shared/shared-panels';
-  import { T, C, SHELL_CONTAINER } from '@/lib/tokens';
+  import { T, C } from '@/lib/tokens';
+ import { LuminaPageShell } from '@/components/ui/student-page-shell';
 
  const TABS = ['questions', 'reviews', 'documents'] as const;
 
@@ -17,7 +18,7 @@
    const { active: tab, setTab } = useTabParam(TABS, 'questions');
  
    return (
-      <div className={SHELL_CONTAINER + ' py-8'}>
+      <LuminaPageShell>
        <h1 className="text-2xl font-bold mb-1" style={{ color: T.trust }}>
          Support / Admin
        </h1>
@@ -42,6 +43,6 @@
        {tab === 'questions' && <TicketsPanel />}
        {tab === 'reviews' && <ReviewModerationPanel />}
        {tab === 'documents' && <DocumentsList />}
-     </div>
+     </LuminaPageShell>
    );
  }

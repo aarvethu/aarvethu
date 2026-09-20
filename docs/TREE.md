@@ -1,6 +1,6 @@
 # File Map
 
-> **Last verified: 2026-09-16**
+> **Last verified: 2026-09-20**
 
 Complete map of every source file, config, migration, and script in the
 repository. Each entry is verified to exist by direct read / `find` / `ls`.
@@ -116,6 +116,10 @@ client/web/
     │   └── ui/
     │       ├── index.tsx          # Barrel: Card, Btn, Pill, Modal, Field, TInput, TSelect, SearchSelect, SectionHeader…
     │       ├── dual-range.tsx     # DualRange — accessible min/max slider (search Fee, §6.1f)
+    │       ├── student-page-shell.tsx # LuminaPageShell + StudentPageShell alias (§6.1r)
+    │       ├── student-card.tsx   # 32px borderless Lumina content-card primitives
+    │       ├── student-feedback.tsx # Lumina badges, progress, and loading skeleton
+    │       ├── student-stats.tsx  # Gradient/pastel/progress stats + SUBJECT_VISUALS
     │       └── icons.tsx          # Inline SVG icon components (I.Search, I.Bell, …)
     ├── features/                  # Domain/role-aligned feature folders (AGENTS.md §5, §6.4)
     │   ├── shared/

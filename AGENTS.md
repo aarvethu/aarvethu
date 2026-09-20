@@ -34,6 +34,43 @@
    route. Console areas use `?tab=` deep links via `lib/use-tab-param.ts`.
  - See `docs/client-web-architecture.md` §6.1a for the full deviation record.
 
+ ### 3.8 UI build system — Lumina, platform-wide (user-directed amendment 2026-09-19)
+ - **Lumina Learning is the content design language for every page**: student
+   content, college content, public pages, admin/support panels, and future
+   pages. Role shell chrome (sidebar, top bar, bottom dock, footer, role
+   gradients) keeps `SHELL_THEMES`; Lumina governs content canvases, cards,
+   stats, badges, forms, and states.
+ - **Tokens:** `globals.css` `--lumina-*` HSL channels and
+   `tailwind.config.ts`'s `lumina` namespace are the only palette for content
+   surfaces. `T`/`C` inline tokens are restricted to role-brand moments
+   (trust links/focus, action conversion CTAs, shell chrome). Do not introduce
+   new hex values in page code.
+ - **Containers:** content wraps in `LuminaPageShell`
+   (`components/ui/student-page-shell.tsx`). Consoles default to
+   `max-w-[1600px]` plus dock clearance; public pages pass `maxWidth="page"`
+   (`max-w-7xl`) and `dock={false}`. Do not hand-roll `mx-auto px-*` containers.
+ - **Cards:** outer content cards use `StudentCard` (32px, borderless,
+   `--lumina-card-shadow`); inner/stat tiles use `rounded-2xl`, icon boxes
+   `rounded-xl`, and pills `rounded-full`. College browse cards use
+   `CollegePhotoCard` only: 270px reference width, 4:3 photo at `sm+`, 16:9
+   below `sm`, approximately 340px tall, and 44px CTAs. Dense lists use
+   `CollegeCardRow`. Browse grids use `.aur-college-grid`; fixed-count previews
+   cap width so cards remain at most approximately 320px.
+ - **Stat colors:** use `student-stats.tsx` recipes and `SUBJECT_VISUALS`.
+   Status text uses `StudentBadge` tinted/solid variants. Never invent
+   per-page status colors.
+ - **Typography:** system-ui only (§3.3). Card titles are
+   `text-2xl font-semibold`, section headers `text-sm font-bold uppercase
+   tracking-wide`, stat values `text-3xl font-bold`, and micro-labels
+   `text-[10px]`/`text-[11px]`.
+ - **States:** loading uses `StudentSkeleton` laid out like real content; empty
+   uses the shared Lumina `EmptyState`; inline errors use
+   `border border-red-200 bg-red-50 text-red-700` inside a card. The shell owns
+   150ms color transitions and card-hover lift.
+ - **Traceability:** each page must identify its shell and primitives and
+   justify every non-Lumina content color. Hand-styled cards, badges, or
+   skeletons in new page code are review failures.
+
  ---
 
  ### 5. Client folder structure (role-aligned, user-directed)

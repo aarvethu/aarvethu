@@ -21,6 +21,8 @@ import { PartnerRegisterModal } from '@/components/auth-modals';
 import { consumePendingRedirect } from '@/lib/auth-redirect';
 import logoUrl from '@/assets/logo.webp';
 import loginImageUrl from '@/assets/login_image.webp';
+import { StudentCard } from '@/components/ui/student-card';
+import { StudentInlineError } from '@/components/ui/student-feedback';
 
 const roleHome: Record<string, string> = {
   student: '/dashboard',
@@ -147,7 +149,7 @@ export default function LoginPage() {
   };
 
    return (
-     <div className="min-h-screen flex relative">
+     <div className="student-page-canvas min-h-screen flex relative">
        {/* Top-left: logo */}
        <div className="absolute top-5 left-5 z-10">
          <Image
@@ -160,8 +162,8 @@ export default function LoginPage() {
        </div>
 
        {/* Left: form */}
-       <div className="flex-1 flex items-center justify-center px-4 py-12" style={{ background: T.bg }}>
-         <div className="w-full max-w-sm">
+       <div className="flex-1 flex items-center justify-center px-4 py-12">
+         <StudentCard className="lumina-page-shell w-full max-w-md p-6 sm:p-8">
            {/* Back button */}
            <button
              onClick={() => router.back()}
@@ -181,14 +183,14 @@ export default function LoginPage() {
            </p>
 
            {error && (
-             <p className="text-xs mb-3 text-center" style={{ color: C.danger }} role="alert">
+             <StudentInlineError className="mb-3 text-center text-xs">
                {error}
-             </p>
+             </StudentInlineError>
            )}
            {!error && connection === 'unavailable' && (
-             <p className="text-xs mb-3 text-center" style={{ color: C.danger }} role="status">
+             <StudentInlineError className="mb-3 text-center text-xs">
                The service is unavailable. Check your connection and try again.
-             </p>
+             </StudentInlineError>
            )}
 
            {mode === 'student' ? (
@@ -341,7 +343,7 @@ export default function LoginPage() {
                </button>
              </div>
            )}
-         </div>
+         </StudentCard>
        </div>
 
        {/* Right: brand image panel (hidden on mobile) */}

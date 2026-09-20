@@ -11,13 +11,14 @@
 // is the thin orchestrator: status banner + tab switch driven by ?tab=.
 'use client';
 import { useState } from 'react';
-import { T, C, SHELL_CONTAINER } from '@/lib/tokens';
+import { T, C } from '@/lib/tokens';
 import { Btn, Card } from '@/components/ui';
 import { useCollegePortal, useSubmitVerification } from '@/features/college/hooks';
 import { useToast } from '@/lib/toast-context';
 import { useTabParam } from '@/lib/use-tab-param';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
 import type { PortalAnalytics } from '@/features/college/hooks';
+import { LuminaPageShell } from '@/components/ui/student-page-shell';
 
 import { OverviewTab } from './tabs/overview';
 import { ProfileTab } from './tabs/profile';
@@ -51,15 +52,15 @@ export function CollegeArea() {
 
   if (isLoading) {
     return (
-      <div className={SHELL_CONTAINER + ' py-8'}>
+      <LuminaPageShell>
         <p className="text-sm" style={{ color: C.faint }}>Loading your portal…</p>
-      </div>
+      </LuminaPageShell>
     );
   }
 
   if (error || !data) {
     return (
-      <div className={SHELL_CONTAINER + ' py-8'}>
+      <LuminaPageShell>
         <Card className="p-6">
           <p className="font-bold mb-2" style={{ color: T.trust }}>Unable to load your college portal</p>
           <p className="text-sm mb-4" style={{ color: C.body }}>
@@ -67,7 +68,7 @@ export function CollegeArea() {
           </p>
           <Btn onClick={() => window.location.reload()}>Retry</Btn>
         </Card>
-      </div>
+      </LuminaPageShell>
     );
   }
 
@@ -86,7 +87,7 @@ export function CollegeArea() {
   }
 
   return (
-    <div className={SHELL_CONTAINER + ' py-8'}>
+    <LuminaPageShell>
       {notVerified && (
         <Card
           className="p-4 mb-5 flex items-center justify-between flex-wrap gap-3"
@@ -136,6 +137,6 @@ export function CollegeArea() {
       {tab === 'questions' && <QuestionsTab />}
       {tab === 'documents' && <DocumentsTab />}
       {tab === 'analytics' && <AnalyticsTab analytics={analytics} notify={notify} />}
-    </div>
+    </LuminaPageShell>
   );
 }

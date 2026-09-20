@@ -7,8 +7,9 @@
  import Image from 'next/image';
  import { useRouter } from 'next/navigation';
  import { T, C } from '@/lib/tokens';
- import { Btn, Card, Pill, ExpandableDescription, Skeleton, EmptyState } from '@/components/ui';
+ import { Btn, Card, ExpandableDescription, EmptyState } from '@/components/ui';
  import { I } from '@/components/ui/icons';
+ import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
 import { useCollegeDetail, CollegeDetail } from '@/hooks/use-college-detail';
 import { ApiError } from '@/lib/api-client';
 import { collegeImage } from '@/lib/campus-photo';
@@ -16,6 +17,8 @@ import { collegeImage } from '@/lib/campus-photo';
  import { usePostReview } from '@/features/catalog/hooks';
  import { useApplications } from '@/features/admissions/hooks';
  import { useToast } from '@/lib/toast-context';
+ import { LuminaPageShell } from '@/components/ui/student-page-shell';
+ import { PastelStatTile } from '@/components/ui/student-stats';
  
  function fmtMoney(n: number | null | undefined): string {
    if (n === null || n === undefined || n === 0) return '—';
@@ -36,16 +39,15 @@ import { collegeImage } from '@/lib/campus-photo';
  // YesNo — jade when true, grey when false.
  function YesNo({ value }: { value?: boolean }) {
    if (value === undefined) return <span className="text-xs" style={{ color: C.muted }}>Not provided</span>;
-   if (value) return <Pill color={T.growth}>Yes</Pill>;
-   return <Pill color={C.muted}>No</Pill>;
+   if (value) return <StudentBadge variant="success">Yes</StudentBadge>;
+   return <StudentBadge variant="info">No</StudentBadge>;
  }
  
  // ToggleAvail — startup availability status pill.
  function ToggleAvail({ value }: { value?: string }) {
    const v = value || 'not_provided';
    const label = v === 'available' ? 'Startup support available' : v === 'not_available' ? 'Not available' : 'Not provided';
-   const color = v === 'available' ? T.growth : C.muted;
-   return <Pill color={color}>{label}</Pill>;
+   return <StudentBadge variant={v === 'available' ? 'success' : 'info'}>{label}</StudentBadge>;
  }
  
  // FlagPills — renders a set of boolean flags as jade/grey pills.
@@ -57,9 +59,9 @@ import { collegeImage } from '@/lib/campus-photo';
      <Card className="p-4">
        <div className="flex flex-wrap gap-2">
          {items.map(([label, k]) => (
-           <Pill key={k} color={flags[k] ? T.growth : C.muted}>
+           <StudentBadge key={k} variant={flags[k] ? 'success' : 'info'}>
              {label}
-           </Pill>
+           </StudentBadge>
          ))}
        </div>
      </Card>
@@ -158,20 +160,20 @@ import { collegeImage } from '@/lib/campus-photo';
  
     if (isLoading) {
       return (
-        <div className="max-w-4xl mx-auto px-5 py-8">
-          <Skeleton className="h-8 w-64 mb-4" />
+        <LuminaPageShell maxWidth="page" dock={false}>
+          <StudentSkeleton className="h-8 w-64 mb-4" />
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-            {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
+            {[0, 1, 2, 3].map((i) => <StudentSkeleton key={i} className="h-16 w-full" />)}
           </div>
-          <Skeleton className="h-72 w-full" />
-        </div>
+          <StudentSkeleton className="h-72 w-full" />
+        </LuminaPageShell>
       );
     }
 
     if (error || !c) {
       const notFound = error instanceof ApiError && error.status === 404;
       return (
-        <div className="max-w-4xl mx-auto px-5 py-8">
+        <LuminaPageShell maxWidth="page" dock={false}>
           <EmptyState
             title={notFound ? 'College not found' : 'Something went wrong'}
             description={
@@ -186,12 +188,12 @@ import { collegeImage } from '@/lib/campus-photo';
               </Btn>
             }
           />
-        </div>
+        </LuminaPageShell>
       );
     }
  
    return (
-     <div className="max-w-4xl mx-auto px-5 py-8">
+     <LuminaPageShell maxWidth="page" dock={false}>
        <button
          onClick={() => router.push('/search')}
          className="flex items-center gap-1 text-xs font-medium mb-4"
@@ -221,11 +223,11 @@ import { collegeImage } from '@/lib/campus-photo';
                  {c.name}
                </h1>
                {c.partner_status === 'verified' && (
-                 <span className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: T.trust }}>
+                 <StudentBadge variant="success" className="gap-1">
                    <I.ShieldCheck size={14} /> Verified
-                 </span>
+                 </StudentBadge>
                )}
-               {c.sponsored && <Pill color={T.action}>Sponsored</Pill>}
+               {c.sponsored && <StudentBadge variant="warning">Sponsored</StudentBadge>}
              </div>
              <p className="text-sm mt-1 flex items-center gap-1" style={{ color: C.body }}>
                <I.MapPin size={13} />
@@ -238,12 +240,9 @@ import { collegeImage } from '@/lib/campus-photo';
                  <I.Star fill={T.action} color={T.action} size={13} />
                  {c.rating || '—'} ({c.reviews_count} reviews)
                </span>
-               <span
-                 className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                 style={{ background: T.trust, color: '#fff' }}
-               >
+               <StudentBadge variant="info" appearance="solid">
                  ARV {c.score}/100
-               </span>
+               </StudentBadge>
              </div>
            </div>
            <div className="aur-action-group md:flex-row flex-wrap md:shrink-0">
@@ -322,7 +321,7 @@ import { collegeImage } from '@/lib/campus-photo';
          {tab === 'legal' && <Legal c={c} />}
          {tab === 'representative' && <Representative c={c} />}
        </div>
-     </div>
+     </LuminaPageShell>
    );
  }
  
@@ -337,22 +336,10 @@ import { collegeImage } from '@/lib/campus-photo';
    return (
      <div className="space-y-4">
        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-         <Card className="p-3">
-           <p className="text-xs" style={{ color: C.body }}>Type</p>
-           <p className="font-semibold text-sm">{c.institution_type}</p>
-         </Card>
-         <Card className="p-3">
-           <p className="text-xs" style={{ color: C.body }}>Accreditation</p>
-           <p className="font-semibold text-sm">{c.legal?.naac || 'Not available'}</p>
-         </Card>
-         <Card className="p-3">
-           <p className="text-xs" style={{ color: C.body }}>AARVETHU Score</p>
-           <p className="font-semibold text-sm">{c.score}/100</p>
-         </Card>
-         <Card className="p-3">
-           <p className="text-xs" style={{ color: C.body }}>Hostel</p>
-           <p className="font-semibold text-sm">{hostelAvail ? 'Available' : 'Not available'}</p>
-         </Card>
+         <PastelStatTile tone="indigo" icon={<I.Building size={18} />} label="Type" value={c.institution_type} />
+         <PastelStatTile tone="violet" icon={<I.BadgeCheck size={18} />} label="Accreditation" value={c.legal?.naac || 'Not available'} />
+         <PastelStatTile tone="sky" icon={<I.TrendingUp size={18} />} label="AARVETHU Score" value={`${c.score}/100`} />
+         <PastelStatTile tone="teal" icon={<I.Home size={18} />} label="Hostel" value={hostelAvail ? 'Available' : 'Not available'} />
        </div>
  
        <SectionHeading>Profile</SectionHeading>
@@ -387,9 +374,9 @@ import { collegeImage } from '@/lib/campus-photo';
                      {co.degree} · {co.duration} · Entrance: {co.exam || 'None'}
                    </p>
                  </div>
-                 <Pill color={co.admission_open ? T.growth : C.muted}>
+                 <StudentBadge variant={co.admission_open ? 'success' : 'info'}>
                    {co.admission_open ? 'Admission open' : 'Admission closed'}
-                 </Pill>
+                 </StudentBadge>
                </div>
                <div className="text-xs mt-2" style={{ color: C.body }}>
                <ExpandableDescription text={`Eligibility: ${co.eligibility || 'Information not available yet.'}`} lines={2} />
@@ -418,9 +405,9 @@ import { collegeImage } from '@/lib/campus-photo';
                  {co.degree} · {co.duration} · {co.study_mode} · Entrance: {co.exam || 'None'}
                </p>
              </div>
-             <Pill color={co.admission_open ? T.growth : C.muted}>
+             <StudentBadge variant={co.admission_open ? 'success' : 'info'}>
                {co.admission_open ? 'Admission open' : 'Admission closed'}
-             </Pill>
+             </StudentBadge>
            </div>
            <div className="text-xs mt-2" style={{ color: C.body }}>
                <ExpandableDescription text={`Eligibility: ${co.eligibility || 'Information not available yet.'}`} lines={2} />
@@ -488,9 +475,9 @@ import { collegeImage } from '@/lib/campus-photo';
          <Card key={co.id} className="p-4">
            <div className="flex items-center justify-between">
              <p className="font-semibold text-sm">{co.name}</p>
-             <Pill color={co.seat_status === 'information_only' ? C.muted : T.growth}>
+             <StudentBadge variant={co.seat_status === 'information_only' ? 'info' : 'success'}>
                {co.seat_status === 'information_only' ? 'Information only' : co.seat_status.replace('_', ' ')}
-             </Pill>
+             </StudentBadge>
            </div>
            <p className="text-xs mt-2" style={{ color: C.body }}>
              {co.seat_status === 'information_only'
@@ -579,7 +566,7 @@ import { collegeImage } from '@/lib/campus-photo';
                ['Industry interaction', p.training_industry_interaction],
              ] as [string, boolean][]
            ).map(([l, v]) => (
-             <Pill key={l} color={v ? T.growth : C.muted}>{l}</Pill>
+             <StudentBadge key={l} variant={v ? 'success' : 'info'}>{l}</StudentBadge>
            ))}
          </div>
        </Card>
@@ -631,7 +618,7 @@ import { collegeImage } from '@/lib/campus-photo';
                ['Industry collaboration', 'collaboration'],
              ] as [string, string][]
            ).map(([l, k]) => (
-             <Pill key={k} color={s[k] ? T.growth : C.muted}>{l}</Pill>
+             <StudentBadge key={k} variant={s[k] ? 'success' : 'info'}>{l}</StudentBadge>
            ))}
          </div>
        )}
@@ -704,7 +691,7 @@ import { collegeImage } from '@/lib/campus-photo';
          <p className="font-semibold text-sm mb-2">Amenities & rules</p>
          <div className="flex flex-wrap gap-1.5 mb-2">
            {(h.amenities || []).map((a) => (
-             <Pill key={a} color={T.growth}>{a}</Pill>
+             <StudentBadge key={a} variant="success">{a}</StudentBadge>
            ))}
            {(!h.amenities || h.amenities.length === 0) && (
              <p className="text-xs" style={{ color: C.muted }}>None listed yet.</p>
@@ -751,7 +738,7 @@ import { collegeImage } from '@/lib/campus-photo';
          <p className="font-semibold text-sm mb-2">Food options</p>
          <div className="flex flex-wrap gap-1.5">
            {(f.options || []).map((o) => (
-             <Pill key={o} color={T.growth}>{o}</Pill>
+             <StudentBadge key={o} variant="success">{o}</StudentBadge>
            ))}
            {(!f.options || f.options.length === 0) && (
              <p className="text-xs" style={{ color: C.muted }}>None listed yet.</p>
@@ -783,7 +770,7 @@ import { collegeImage } from '@/lib/campus-photo';
                ['Parking', 'parking'],
              ] as [string, keyof NonNullable<CollegeDetail['infra']>][]
            ).map(([l, k]) => (
-             <Pill key={k} color={inf[k] ? T.growth : C.muted}>{l}</Pill>
+             <StudentBadge key={k} variant={inf[k] ? 'success' : 'info'}>{l}</StudentBadge>
            ))}
          </div>
        </Card>
@@ -950,7 +937,7 @@ import { collegeImage } from '@/lib/campus-photo';
  
    return (
      <Card className="p-4">
-       {eligible && <Pill color={T.growth}>Verified Student</Pill>}
+       {eligible && <StudentBadge variant="success">Verified Student</StudentBadge>}
        <textarea
          value={text}
          onChange={(e) => setText(e.target.value)}

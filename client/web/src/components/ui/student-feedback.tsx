@@ -16,13 +16,23 @@ const SOLID_BADGES = {
   purple: 'bg-purple-600 text-white',
 } as const;
 
+export type StudentBadgeVariant = keyof typeof SOLID_BADGES;
+
+export function studentStatusVariant(status: string): StudentBadgeVariant {
+  const normalized = status.toLowerCase();
+  if (/rejected|failed|withdrawn|cancelled|canceled|suspended|reported|overdue|unavailable/.test(normalized)) return 'danger';
+  if (/confirmed|verified|approved|paid|resolved|closed|active|offer|shortlisted/.test(normalized)) return 'success';
+  if (/pending|submitted|draft|review|correction|processing|requested/.test(normalized)) return 'warning';
+  return 'info';
+}
+
 export function StudentBadge({
   variant = 'info',
   appearance = 'tinted',
   className = '',
   children,
 }: {
-  variant?: keyof typeof SOLID_BADGES;
+  variant?: StudentBadgeVariant;
   appearance?: 'tinted' | 'solid';
   className?: string;
   children: ReactNode;
@@ -60,4 +70,21 @@ export function StudentProgress({
 
 export function StudentSkeleton({ className = '' }: { className?: string }) {
   return <div className={`animate-pulse rounded-md bg-lumina-muted ${className}`} aria-hidden="true" />;
+}
+
+export function StudentInlineError({
+  className = '',
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role="alert"
+      className={`rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300 ${className}`}
+    >
+      {children}
+    </div>
+  );
 }

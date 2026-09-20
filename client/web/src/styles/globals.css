@@ -37,12 +37,13 @@
   --lumina-card-shadow: 0 10px 40px -15px rgba(0, 0, 0, 0.3);
 }
 
-.student-page-canvas {
+.student-page-canvas,
+.lumina-page-canvas {
   background: hsl(var(--lumina-background));
   color: hsl(var(--lumina-foreground));
 }
 
-:where(.student-page-shell *) {
+:where(.student-page-shell *, .lumina-page-shell *) {
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
   transition-duration: 150ms;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
@@ -57,14 +58,52 @@
 
 /* Compress desktop-scale utility spacing inside student content on phones. */
 @media (max-width: 639.98px) {
-  .student-page-shell .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+  :is(.student-page-shell, .lumina-page-shell) .space-y-6 > :not([hidden]) ~ :not([hidden]) {
     margin-top: 1rem;
   }
-  .student-page-shell .p-6 {
+  :is(.student-page-shell, .lumina-page-shell) .p-6 {
     padding: 1rem;
   }
-  .student-page-shell .gap-6 {
+  :is(.student-page-shell, .lumina-page-shell) .gap-6 {
     gap: 1rem;
+  }
+}
+
+/* Existing traced Card panels adopt Lumina only after their page opts into the
+   generalized shell. CollegePhotoCard is a deliberate 16px browse-card
+   exception and does not use `.aur-card`. */
+.lumina-page-shell .aur-card {
+  background: hsl(var(--lumina-card));
+  border: 0 !important;
+  border-radius: 2rem;
+  box-shadow: var(--lumina-card-shadow);
+  color: hsl(var(--lumina-foreground));
+}
+
+.lumina-page-shell .aur-input {
+  background: hsl(var(--lumina-card));
+  border-color: hsl(var(--lumina-border));
+  color: hsl(var(--lumina-foreground));
+}
+.lumina-page-shell .aur-input:focus {
+  border-color: hsl(var(--lumina-primary));
+  box-shadow: 0 0 0 3px hsl(var(--lumina-primary) / 0.18);
+}
+
+/* Universal college browse grid: the landing rail's 270px reference width is
+   the minimum everywhere, collapsing safely to one column on narrow phones. */
+.aur-college-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+  gap: 1rem;
+}
+
+.college-card-media {
+  aspect-ratio: 16 / 9;
+}
+@media (min-width: 640px) {
+  .college-card-media {
+    aspect-ratio: 4 / 3;
   }
 }
 

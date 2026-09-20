@@ -3,9 +3,10 @@
 'use client';
 import { useToast } from '@/lib/toast-context';
 import { useCollegeApplications, useChangeApplicationStatus } from '@/features/college/hooks';
-import { Card, Btn, Pill } from '@/components/ui';
+import { Card, Btn } from '@/components/ui';
+import { StudentBadge, studentStatusVariant } from '@/components/ui/student-feedback';
 import { T, C } from '@/lib/tokens';
-import { STATUS_LABEL, STATUS_COLOR, maskMobile } from '@/lib/admissions-constants';
+import { STATUS_LABEL, maskMobile } from '@/lib/admissions-constants';
 
 export function ApplicationsTab() {
   const { notify } = useToast();
@@ -38,13 +39,15 @@ export function ApplicationsTab() {
               </div>
               <div className="flex items-center gap-2">
                 {sla && (
-                  <Pill color={sla.overdue ? '#E11D48' : T.action}>
+                  <StudentBadge variant={sla.overdue ? 'danger' : 'warning'}>
                     {sla.overdue
                       ? `⚠ SLA overdue (${sla.hours_elapsed}h)`
                       : `${Math.max(0, sla.hours_remaining)}h left to review`}
-                  </Pill>
+                  </StudentBadge>
                 )}
-                <Pill color={STATUS_COLOR[a.status]}>{STATUS_LABEL[a.status] || a.status}</Pill>
+                <StudentBadge variant={studentStatusVariant(a.status)}>
+                  {STATUS_LABEL[a.status] || a.status}
+                </StudentBadge>
               </div>
             </div>
             <div className="flex flex-wrap gap-2 mt-3">

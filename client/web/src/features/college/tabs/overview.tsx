@@ -9,11 +9,12 @@
 // with scroll:false.
 'use client';
 import { useRouter } from 'next/navigation';
-import { Card, Pill, Unavailable } from '@/components/ui';
+import { Card, Unavailable } from '@/components/ui';
 import { I } from '@/components/ui/icons';
+import { StudentBadge, studentStatusVariant } from '@/components/ui/student-feedback';
+import { PastelStatTile, type PastelStatTone } from '@/components/ui/student-stats';
 import { T, C } from '@/lib/tokens';
 import {
-  COLLEGE_STATUS_COLOR,
   COLLEGE_STATUS_LABEL,
   fmtMoney,
   fmtDateShort,
@@ -45,7 +46,6 @@ function OverviewHero({ c }: { c: CollegeDetail }) {
   if (c.legal?.naac) pills.push({ text: `NAAC ${c.legal.naac}`, color: T.growth, icon: 'CheckCircle' });
 
   const status = c.partner_status || 'draft';
-  const statusColor = COLLEGE_STATUS_COLOR[status] || C.muted;
   const statusLabel = COLLEGE_STATUS_LABEL[status] || status;
   const verified = status === 'verified';
 
@@ -56,15 +56,12 @@ function OverviewHero({ c }: { c: CollegeDetail }) {
           Welcome to your college portal
         </p>
         {verified ? (
-          <span
-            className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full"
-            style={{ background: `${T.growth}1f`, color: T.growth }}
-          >
+          <StudentBadge variant="success" className="gap-1.5">
             <I.ShieldCheck size={13} />
             Verified College
-          </span>
+          </StudentBadge>
         ) : (
-          <Pill color={statusColor}>{statusLabel}</Pill>
+          <StudentBadge variant={studentStatusVariant(status)}>{statusLabel}</StudentBadge>
         )}
       </div>
 
@@ -103,24 +100,14 @@ function FactTile({
   icon,
   label,
   value,
-  accent,
+  tone,
 }: {
   icon: React.ReactNode;
   label: string;
   value: React.ReactNode;
-  accent: string;
+  tone: PastelStatTone;
 }) {
-  return (
-    <Card className="p-4" style={{ background: `${accent}0f`, borderColor: `${accent}26` }}>
-      <div className="flex items-center gap-2 mb-2">
-        <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: accent, color: '#fff' }}>
-          {icon}
-        </div>
-        <p className="text-[11px] font-medium" style={{ color: C.body }}>{label}</p>
-      </div>
-      <p className="text-lg font-extrabold" style={{ color: T.ink }}>{value}</p>
-    </Card>
-  );
+  return <PastelStatTile tone={tone} icon={icon} label={label} value={value} />;
 }
 
 // Earned feature chips (D15) — each maps to real data; an empty college shows none.
@@ -324,7 +311,7 @@ function ValueInsight({ c }: { c: CollegeDetail }) {
     <Card className="p-5">
       <div className="flex items-center gap-2 flex-wrap">
         <SectionTitle icon={<I.BarChart size={16} />}>AARVETHU Value Insight</SectionTitle>
-        <Pill color={T.action}>Not a ranking</Pill>
+        <StudentBadge variant="warning">Not a ranking</StudentBadge>
       </div>
       {avg ? (
         <>
@@ -443,10 +430,10 @@ export function OverviewTab({ c }: { c: CollegeDetail }) {
         <OverviewHero c={c} />
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <FactTile icon={<I.GraduationCap size={17} />} label="Institution type" value={c.institution_type || '—'} accent={T.trust} />
-          <FactTile icon={<I.BadgeCheck size={17} />} label="Accreditation NAAC" value={c.legal?.naac || '—'} accent={T.growth} />
-          <FactTile icon={<I.BarChart size={17} />} label="AARVETHU Score" value={`${c.score}/100`} accent={T.action} />
-          <FactTile icon={<I.Bed size={17} />} label="Hostel facility" value={hostel ? 'Available' : 'Not available'} accent={VIOLET} />
+          <FactTile icon={<I.GraduationCap size={17} />} label="Institution type" value={c.institution_type || '—'} tone="indigo" />
+          <FactTile icon={<I.BadgeCheck size={17} />} label="Accreditation NAAC" value={c.legal?.naac || '—'} tone="teal" />
+          <FactTile icon={<I.BarChart size={17} />} label="AARVETHU Score" value={`${c.score}/100`} tone="orange" />
+          <FactTile icon={<I.Bed size={17} />} label="Hostel facility" value={hostel ? 'Available' : 'Not available'} tone="violet" />
         </div>
 
         <div className="grid lg:grid-cols-2 gap-4">

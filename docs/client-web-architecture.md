@@ -956,6 +956,23 @@ while AGENTS.md §3.3 requires `system-ui` for reference fidelity. The port keep
 change would alter every non-student surface. Large-screen breakpoints are still
 available for explicit student-page scaling where a migrated page needs it.
 
+### §6.1r Lumina platform-wide (user-directed amendment, 2026-09-19)
+
+This amendment supersedes §6.1q's student-only scope. Lumina Learning is the
+content design language for public pages and all four role areas; sidebar,
+top-bar, footer, bottom-dock, and role-gradient chrome keep `SHELL_THEMES`.
+The §6.1q primitives and token values are unchanged and are now consumed through
+the generalized `LuminaPageShell`. `StudentPageShell` remains a compatibility
+alias with console-width and dock-clearance defaults.
+
+College browse cards have one standard: `CollegePhotoCard`, a 270px reference
+width, 16:9 media below `sm`, 4:3 media at `sm+`, approximately 340px total
+height, and 44px actions. `.aur-college-grid` provides auto-fill columns with a
+270px minimum; dense comparison/application rows remain deliberate exceptions.
+Public pages use `maxWidth="page" dock={false}`; console areas use the shell
+defaults. Dark token pairs remain future-proofing only because no theme writer
+or toggle is shipped.
+
 ### §6.3a Shared panels live once
 `features/shared/shared-panels.tsx` holds `TicketsPanel`, `ReviewModerationPanel`,
 `DocumentsList` — imported by BOTH `features/admin` and `features/support`

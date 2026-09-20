@@ -9,7 +9,7 @@
  import { useRouter, useSearchParams } from 'next/navigation';
  import { Suspense } from 'react';
  import { T, C } from '@/lib/tokens';
-  import { Btn, Card, Field, TInput, DemoTag } from '@/components/ui';
+  import { Btn, Field, TInput, DemoTag } from '@/components/ui';
  import { I } from '@/components/ui/icons';
  import { RoleGate } from '@/components/need-login';
  import { useAuth } from '@/lib/auth-context';
@@ -32,6 +32,8 @@
   } from '@/features/admissions/hooks';
  import { api } from '@/lib/api-client';
  import { fmtMoney, maskMobile, validPct } from '@/lib/admissions-constants';
+ import { StudentPageShell } from '@/components/ui/student-page-shell';
+ import { StudentCard } from '@/components/ui/student-card';
  
  const DEFAULT_DOCS = [
    { key: 'photo', name: 'Passport photo', required: true },
@@ -215,17 +217,15 @@
    // ─── Guards (reference L1111–1123) ────────────────────────────────────────
    if (collegeLoading) {
      return (
-       <p className="text-sm text-center py-20" style={{ color: C.faint }}>
-         Loading…
-       </p>
+       <StudentPageShell><p className="py-20 text-center text-sm text-lumina-muted-foreground">Loading…</p></StudentPageShell>
      );
    }
    if (!college) {
-     return <p className="text-center py-20">College not found.</p>;
+     return <StudentPageShell><p className="py-20 text-center">College not found.</p></StudentPageShell>;
    }
    if (!course) {
      return (
-       <div className="max-w-md mx-auto text-center py-20 px-5">
+       <StudentPageShell className="text-center">
          <p className="font-bold mb-2" style={{ color: T.trust }}>
            This course is no longer available
          </p>
@@ -233,12 +233,12 @@
            It may have been archived by the college since you started this application.
          </p>
          <Btn onClick={() => router.push(`/colleges/${collegeId}`)}>Back to college profile</Btn>
-       </div>
+       </StudentPageShell>
      );
    }
    if (existingApp) {
      return (
-       <div className="max-w-md mx-auto text-center py-20 px-5">
+       <StudentPageShell className="text-center">
          <p className="font-bold mb-2" style={{ color: T.trust }}>
            You already have an application here
          </p>
@@ -253,7 +253,7 @@
          <Btn onClick={() => router.push(`/applications?focus=${existingApp.id}`)}>
            View this application
          </Btn>
-       </div>
+       </StudentPageShell>
      );
    }
  
@@ -337,11 +337,12 @@
      (step === 4 && !payDone);
  
    return (
-      <div className="max-w-2xl mx-auto px-4 sm:px-5 py-8">
-        <h1 className="text-2xl font-bold mb-1" style={{ color: T.trust }}>
+      <StudentPageShell>
+       <div className="mx-auto max-w-2xl">
+        <h1 className="mb-1 text-2xl font-bold text-lumina-foreground">
           Apply — {college.name}
         </h1>
-       <p className="text-sm mb-6" style={{ color: C.body }}>
+       <p className="mb-6 text-sm text-lumina-muted-foreground">
          {STEPS[step]} ({step + 1} of {STEPS.length})
        </p>
        <div className="flex gap-1 mb-6">
@@ -354,7 +355,7 @@
          ))}
        </div>
  
-       <Card className="p-5">
+       <StudentCard className="p-5">
          {/* Step 0 — Course */}
          {step === 0 && (
            <div className="space-y-3">
@@ -709,7 +710,7 @@
              </label>
            </div>
          )}
-       </Card>
+       </StudentCard>
  
         {/* Footer nav (reference L1159) */}
         <div className="aur-action-group md:flex-row md:justify-between mt-5">
@@ -729,7 +730,8 @@
             </Btn>
           )}
         </div>
-     </div>
+       </div>
+     </StudentPageShell>
    );
  }
  

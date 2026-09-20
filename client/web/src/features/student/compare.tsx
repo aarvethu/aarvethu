@@ -18,12 +18,14 @@
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { useQueries } from '@tanstack/react-query';
-import { T, C, SHELL_CONTAINER } from '@/lib/tokens';
-import { Btn, Pill, EmptyState, Skeleton } from '@/components/ui';
+import { T, C } from '@/lib/tokens';
+import { Btn, EmptyState } from '@/components/ui';
 import { I } from '@/components/ui/icons';
+import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
 import { useStudentProfile, useToggleCompare } from '@/features/student/hooks';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
 import { useToast } from '@/lib/toast-context';
+import { StudentPageShell } from '@/components/ui/student-page-shell';
 import { downloadPDF } from '@/lib/pdf';
 import { fmtMoney } from '@/lib/admissions-constants';
 import { collegeImage } from '@/lib/campus-photo';
@@ -127,7 +129,7 @@ const DISPLAY_ROWS: CompareRow[] = [
     text: (c) => c.legal?.naac || NA,
     node: (c) =>
       c.legal?.naac ? (
-        <Pill color={T.growth}>{c.legal.naac}</Pill>
+        <StudentBadge variant="success">{c.legal.naac}</StudentBadge>
       ) : (
         <span style={{ color: C.muted }}>{NA}</span>
       ),
@@ -256,8 +258,8 @@ function CollegeHeaderCard({ c, onRemove }: { c: CollegeDetail; onRemove: () => 
             {c.city}, {c.state}
           </p>
           <div className="flex flex-wrap gap-1 mt-1.5">
-            {c.ownership && <Pill color={T.trust}>{c.ownership}</Pill>}
-            {c.legal?.naac && <Pill color={T.growth}>NAAC {c.legal.naac}</Pill>}
+            {c.ownership && <StudentBadge variant="info">{c.ownership}</StudentBadge>}
+            {c.legal?.naac && <StudentBadge variant="success">NAAC {c.legal.naac}</StudentBadge>}
           </div>
         </div>
       </div>
@@ -305,26 +307,26 @@ function CompareBody() {
 
   if (isLoading) {
     return (
-      <div className={SHELL_CONTAINER + ' py-8'}>
-        <Skeleton className="h-5 w-40 mb-6" />
+      <StudentPageShell>
+        <StudentSkeleton className="h-5 w-40 mb-6" />
         <div className="flex items-end justify-between mb-5 flex-wrap gap-3">
           <div className="space-y-2">
-            <Skeleton className="h-9 w-64" />
-            <Skeleton className="h-4 w-72" />
+            <StudentSkeleton className="h-9 w-64" />
+            <StudentSkeleton className="h-4 w-72" />
           </div>
           <div className="flex gap-2">
-            <Skeleton className="h-11 w-44" />
-            <Skeleton className="h-11 w-36" />
+            <StudentSkeleton className="h-11 w-44" />
+            <StudentSkeleton className="h-11 w-36" />
           </div>
         </div>
-        <Skeleton className="h-72 w-full" />
-      </div>
+        <StudentSkeleton className="h-72 w-full" />
+      </StudentPageShell>
     );
   }
 
   if (compareList.length === 0) {
     return (
-      <div className={SHELL_CONTAINER + ' py-8'}>
+      <StudentPageShell>
         <EmptyState
           title="Nothing to compare yet"
           description="Add up to 5 colleges from search to compare them side by side."
@@ -335,12 +337,12 @@ function CompareBody() {
             </Btn>
           }
         />
-      </div>
+      </StudentPageShell>
     );
   }
 
   return (
-    <div className={SHELL_CONTAINER + ' py-8 space-y-6'}>
+    <StudentPageShell className="space-y-6">
       {/* Back link */}
       <button
         onClick={() => router.push('/search')}
@@ -353,10 +355,10 @@ function CompareBody() {
       {/* Header block */}
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-3xl font-extrabold" style={{ color: T.ink }}>
+          <h1 className="text-2xl font-bold text-lumina-foreground sm:text-3xl">
             Compare Colleges
           </h1>
-          <p className="text-sm mt-1" style={{ color: C.body }}>
+          <p className="mt-1 text-sm text-lumina-muted-foreground">
             Side-by-side comparison to help you choose better.
           </p>
           <p className="text-xs mt-1" style={{ color: C.muted }}>
@@ -448,7 +450,7 @@ function CompareBody() {
         </table>
         {loadingColleges.length > 0 && (
           <div className="mt-3">
-            <Skeleton className="h-10 w-full" />
+            <StudentSkeleton className="h-10 w-full" />
           </div>
         )}
       </div>
@@ -478,7 +480,7 @@ function CompareBody() {
           </Btn>
         </div>
       </div>
-    </div>
+    </StudentPageShell>
   );
 }
 

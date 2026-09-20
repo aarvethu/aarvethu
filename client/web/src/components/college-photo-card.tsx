@@ -11,7 +11,7 @@
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { T, C } from '@/lib/tokens';
-import { Btn, Card } from '@/components/ui';
+import { Btn } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import type { CollegeCard } from '@/hooks/use-colleges';
 import { collegeImage } from '@/lib/campus-photo';
@@ -36,7 +36,15 @@ export const CollegePhotoCard: React.FC<{
   sizes?: string;
   showHeart?: boolean;
   onView?: () => void;
-}> = ({ college, className = '', imgClassName = '', priority = false, sizes = '270px', showHeart = false, onView }) => {
+}> = ({
+  college,
+  className = '',
+  imgClassName = '',
+  priority = false,
+  sizes = '(max-width:640px) 100vw, (max-width:1024px) 50vw, 33vw',
+  showHeart = false,
+  onView,
+}) => {
   const router = useRouter();
   const toggleSave = useToggleSave();
   const toggleCompare = useToggleCompare();
@@ -66,8 +74,19 @@ export const CollegePhotoCard: React.FC<{
   };
 
   return (
-    <Card hover className={`p-0 overflow-hidden cursor-pointer ${className}`} onClick={goView}>
-      <div className="relative" style={{ aspectRatio: '4 / 3' }}>
+    <article
+      className={`student-card-hover cursor-pointer overflow-hidden rounded-2xl border-0 bg-lumina-card text-lumina-foreground shadow-[var(--lumina-card-shadow)] outline-none hover:shadow-lg focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 ${className}`}
+      onClick={goView}
+      onKeyDown={(event) => {
+        if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          goView();
+        }
+      }}
+      role="link"
+      tabIndex={0}
+    >
+      <div className="college-card-media relative">
         <Image
           src={collegeImage(college.id, college.image_url)}
           alt={college.name}
@@ -86,7 +105,7 @@ export const CollegePhotoCard: React.FC<{
         {showHeart && (
           <button
             onClick={onSave}
-            className="absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full flex items-center justify-center"
+            className="absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2"
             style={{ background: saved ? T.action : 'rgba(255,255,255,0.9)' }}
             aria-label={saved ? 'Remove from saved colleges' : 'Save college'}
           >
@@ -135,7 +154,7 @@ export const CollegePhotoCard: React.FC<{
           </Btn>
           <button
             onClick={onCompare}
-            className="text-xs font-medium rounded-xl px-2.5 min-h-[44px]"
+            className="text-xs font-medium rounded-xl px-2.5 min-h-[44px] outline-none focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2"
             style={{
               background: inCompare ? `${T.growth}22` : `${T.border}66`,
               color: inCompare ? T.growth : T.ink,
@@ -145,6 +164,6 @@ export const CollegePhotoCard: React.FC<{
           </button>
         </div>
       </div>
-    </Card>
+    </article>
   );
 };

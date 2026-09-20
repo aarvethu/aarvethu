@@ -10,12 +10,11 @@
  'use client';
   import { T } from '@/lib/tokens';
   import { PartnerRegistrationForm } from '@/components/partner-registration-form';
- import { PAGE_CONTAINER } from '@/lib/tokens';
+ import { LuminaPageShell } from '@/components/ui/student-page-shell';
 
   export default function PartnerPage() {
    return (
-     <div>
-       <div className={`${PAGE_CONTAINER} py-10`}>
+     <LuminaPageShell maxWidth="page" dock={false}>
          {/* Page header — enterprise style */}
          <header className="max-w-3xl mb-10">
            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: T.trust }}>
@@ -31,7 +30,6 @@
          </header>
 
           <PartnerRegistrationForm />
-       </div>
-     </div>
+     </LuminaPageShell>
    );
  }

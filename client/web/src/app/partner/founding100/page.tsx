@@ -9,12 +9,11 @@
   import { T } from '@/lib/tokens';
   import { I } from '@/components/ui/icons';
   import { PartnerRegistrationForm } from '@/components/partner-registration-form';
- import { PAGE_CONTAINER } from '@/lib/tokens';
+ import { LuminaPageShell } from '@/components/ui/student-page-shell';
 
   export default function Founding100Page() {
    return (
-     <div>
-       <div className={`${PAGE_CONTAINER} py-10`}>
+     <LuminaPageShell maxWidth="page" dock={false}>
          {/* Page header — founding campaign copy */}
          <header className="max-w-3xl mb-10">
            <p className="text-xs font-bold uppercase tracking-widest" style={{ color: T.trust }}>
@@ -47,7 +46,6 @@
          </div>
 
           <PartnerRegistrationForm submitLabel="Join as a Founding Partner" />
-       </div>
-     </div>
+     </LuminaPageShell>
    );
  }
