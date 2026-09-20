@@ -3,23 +3,101 @@
  // fee line, primary CTA + icon save/compare. Any metric that is zero is omitted
  // entirely (never fabricated — honest social proof from real DB aggregates).
  'use client';
+ import Image from 'next/image';
  import { T, C } from '@/lib/tokens';
  import { Card, Pill, Btn } from '@/components/ui';
  import { I } from '@/components/ui/icons';
  import type { CollegeCard as CollegeCardType } from '@/hooks/use-colleges';
  import { useStudentProfile, useToggleSave, useToggleCompare } from '@/features/student/hooks';
  import { useToast } from '@/lib/toast-context';
+ import { collegeImage } from '@/lib/campus-photo';
  
  function fmtMoney(n: number | null | undefined): string {
    if (n === null || n === undefined) return '—';
    return '₹' + Number(n).toLocaleString('en-IN');
  }
  
- export const CollegeCardRow: React.FC<{
+ type CollegeCardRowProps = {
    c: CollegeCardType;
    onView: () => void;
    showActions?: boolean;
- }> = ({ c, onView, showActions = true }) => {
+   mode?: 'default' | 'compare-picker';
+   onAddCompare?: () => void;
+   addPending?: boolean;
+   addDisabled?: boolean;
+ };
+
+ function ComparePickerRow({
+   c,
+   onView,
+   onAddCompare,
+   addPending = false,
+   addDisabled = false,
+ }: CollegeCardRowProps) {
+   const { data: profileData } = useStudentProfile();
+   const inCompare = (profileData?.compare_list || []).includes(c.id);
+   const disabled = addPending || (!inCompare && addDisabled) || !onAddCompare;
+
+   return (
+     <div className="flex min-h-[72px] items-center gap-3 rounded-2xl bg-lumina-secondary/55 p-2.5 sm:p-3">
+       <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg">
+         <Image
+           src={collegeImage(c.id, c.image_url)}
+           alt={c.name}
+           fill
+           sizes="56px"
+           className="object-cover"
+         />
+       </div>
+       <div className="min-w-0 flex-1">
+         <p className="flex items-center gap-1.5 text-sm font-semibold leading-tight text-lumina-foreground">
+           <span className="truncate">{c.name}</span>
+           <I.ShieldCheck size={14} color={T.trust} className="shrink-0" />
+         </p>
+         <p className="mt-1 truncate text-[11px] text-lumina-muted-foreground">
+           {c.city}, {c.state} · {c.ownership}
+         </p>
+         <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-lumina-muted-foreground">
+           <span>from {fmtMoney(c.min_tuition)}/yr</span>
+           <span className="rounded-full bg-lumina-card px-2 py-0.5 font-semibold text-lumina-foreground">
+             {c.score}/100
+           </span>
+           {c.rating > 0 ? (
+             <span className="flex items-center gap-1 font-medium">
+               <I.Star size={11} fill="currentColor" className="text-lumina-warning" />
+               {c.rating}
+             </span>
+           ) : null}
+         </div>
+       </div>
+       <div className="flex shrink-0 flex-col items-end gap-1">
+         <button
+           type="button"
+           onClick={onAddCompare}
+           disabled={disabled}
+           aria-pressed={inCompare}
+           className={`inline-flex min-h-[44px] min-w-[76px] items-center justify-center gap-1 rounded-xl px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 disabled:opacity-50 ${
+             inCompare
+               ? 'bg-lumina-primary/10 text-lumina-primary'
+               : 'bg-aarvethu-trust text-white'
+           }`}
+         >
+           {addPending ? <I.Rotate size={14} className="animate-spin" /> : null}
+           {inCompare ? 'Added ✓' : 'Add'}
+         </button>
+         <button
+           type="button"
+           onClick={onView}
+           className="min-h-[24px] text-[11px] font-medium text-aarvethu-trust underline-offset-2 hover:underline"
+         >
+           View profile
+         </button>
+       </div>
+     </div>
+   );
+ }
+
+ function DefaultCollegeCardRow({ c, onView, showActions = true }: CollegeCardRowProps) {
    const { data: profileData } = useStudentProfile();
    const toggleSave = useToggleSave();
    const toggleCompare = useToggleCompare();
@@ -153,4 +231,9 @@
        </div>
      </Card>
    );
- };
+ }
+
+ export function CollegeCardRow(props: CollegeCardRowProps) {
+   if (props.mode === 'compare-picker') return <ComparePickerRow {...props} />;
+   return <DefaultCollegeCardRow {...props} />;
+ }

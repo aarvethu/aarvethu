@@ -33,6 +33,11 @@ export interface CollegeCard {
    colleges: CollegeCard[];
    count: number;
  }
+
+ export interface UseCollegesOptions {
+   enabled?: boolean;
+   placeholderData?: (previousData: CollegesResponse | undefined) => CollegesResponse | undefined;
+ }
  
   // SearchFilters mirrors the backend catalog.SearchFilters.
   export interface SearchFilters {
@@ -72,11 +77,13 @@ export interface CollegeCard {
  // useColleges fetches the list of verified colleges.
  // Without filters: landing page "Popular colleges" (default limit=4).
  // With filters: search page with query/state/ownership/sort/maxFee.
- export function useColleges(filters?: SearchFilters) {
+ export function useColleges(filters?: SearchFilters, options?: UseCollegesOptions) {
    const limit = filters?.limit ?? 4;
    const params = buildQueryParams({ ...filters, limit });
   return useQuery<CollegesResponse>({
     queryKey: ['colleges', filters ?? { limit }],
     queryFn: () => api<CollegesResponse>(`/colleges${params}`),
+    enabled: options?.enabled,
+    placeholderData: options?.placeholderData,
   });
 }

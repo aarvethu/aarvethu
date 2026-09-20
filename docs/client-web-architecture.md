@@ -57,7 +57,9 @@ route/role dispatch work (§6.1a), and the trust/fidelity rules that govern it
 │   │   ├── hooks.ts
 │   │   ├── dashboard.tsx         # Student dashboard (§6.1e)
 │   │   ├── search.tsx            # Search page body (§6.1f)
-│   │   ├── compare.tsx           # Compare page body (§6.1g)
+│   │   ├── compare.tsx           # Comparison builder + table (§6.1s / §6.1g)
+│   │   ├── compare-picker.tsx    # Verified-college picker (§6.1s)
+│   │   ├── compare-tray.tsx      # Selection tray + mobile bar (§6.1s)
 │   │   ├── profile.tsx           # Profile page body (§6.1h)
 │   │   ├── applications.tsx      # Applications tracker body (§6.1i)
 │   │   └── application-card.tsx  # Redesigned application card (§6.1i)
@@ -418,6 +420,10 @@ hero pill search navigates. Two adjustments made during development:
   custom checkbox is genuinely clickable/keyboard-focusable.
 
 ### §6.1g Compare page image-fidelity redesign (user-directed deviation, 2026-09-12)
+**Superseded in part by §6.1s:** §6.1s replaces this section's empty state,
+Add-another routing, and recommendation banner; this section remains authoritative
+for the comparison table DITTO region and downloadable report rows.
+
 The student compare page (`app/compare/page.tsx` → `features/student/compare.tsx`) is a
 DITTO of the reference compare image: a "← Back to search" link + "Compare Colleges"
 title header with "Add another college" / "Download Report" actions, per-college header
@@ -972,6 +978,59 @@ height, and 44px actions. `.aur-college-grid` provides auto-fill columns with a
 Public pages use `maxWidth="page" dock={false}`; console areas use the shell
 defaults. Dark token pairs remain future-proofing only because no theme writer
 or toggle is shipped.
+
+### §6.1s Compare page: comparison builder (user-directed deviation, 2026-09-20)
+
+The student compare page is one continuous comparison builder rather than an empty
+state that redirects students to search. The header now renders at every selection
+count, and the page presents real verified colleges directly through
+`CompareCollegePicker`. The picker, selection tray, mobile action bar, and existing
+§6.1g table all read the same optimistic `student-profile.compare_list` cache. The
+service-level five-college check and database trigger remain authoritative; no API,
+server, schema, or route changed.
+
+**Region → implementation → data-source mapping:**
+
+| Builder region | Implementation | Data source |
+|---|---|---|
+| Always-visible header | `features/student/compare.tsx`; real `N of 5`, inline Add another and gated report download | `student-profile.compare_list` + loaded `CollegeDetail` rows |
+| Candidate search | `CompareCollegePicker`; deferred `query`, placeholder previous data, exact college/city/state placeholder | `GET /colleges?query=…&sort=rating&limit=8` |
+| Saved colleges | Picker section filtered by saved IDs | shared `GET /colleges?limit=100` cache + `saved_colleges` |
+| Similar choices | “Same state” when state exists, otherwise “Same institution type” | verified catalog `state` / `institutionType` filters, rating sort |
+| Popular verified colleges | Deduplicated picker section with unconditional verified label/shield | verified-only `GET /colleges?sort=rating&limit=8` |
+| Dense candidate row | `CollegeCardRow mode="compare-picker"`; 56px `collegeImage`, real fee/score/rating, 44px Add control | `CollegeCard` DTO; verified-only list contract |
+| Selection feedback | `CompareSelectionTray`; two primary slots, expandable three optional slots, polite live count | optimistic `compare_list` + `['college', id]` detail queries |
+| Mobile action | `CompareBottomBar`; fixed above the student dock using `BOTTOM_NAV` + `SAFE_BOTTOM` | derived selection count |
+| Comparison action | enabled at two selections; smooth-scrolls to `#compare-table` without auto-jumping on selection | client selection state only |
+| Comparison table / PDF | existing §6.1g DITTO table, rows, cards, and `PDF_ROWS` | real `CollegeDetail` queries |
+
+**Deliberate deviations and interaction decisions:**
+
+1. The misleading “personalized recommendations” banner is removed. The picker uses
+   only saved IDs, backend filters, and rating order; it does not claim a recommender.
+2. The header is visible at zero selections. “Add another college” expands and focuses
+   the inline picker and never routes to `/search`; the orientation-only Back link stays.
+3. `CollegeCardRow` gained a backward-compatible picker mode. Its existing default
+   search-page rendering and self-held save/compare actions are unchanged.
+4. `useToggleCompare` is the single mutation path. It cancels profile refetches,
+   snapshots the pre-mutation list, updates the shared cache optimistically, rolls back
+   on error, and invalidates on success. The pre-update add/remove intent is retained
+   separately because TanStack Query runs `onMutate` before `mutationFn`.
+5. The picker is expanded below two selections and initially collapsed for a page load
+   with two or more. It stays expanded after user interaction; choosing the second
+   college never auto-scrolls. The explicit Compare CTA initiates the transition.
+6. Download Report renders only after at least two college details have loaded. Query
+   and mutation failures use `StudentInlineError`; first loads use row-shaped
+   `StudentSkeleton` placeholders.
+7. The mobile bar uses the shared dock constants rather than duplicated pixel values:
+   `calc(BOTTOM_NAV + SAFE_BOTTOM + 12px)` below `md`, then `bottom-4` where the dock is absent.
+
+**Lumina and traceability:** `StudentPageShell` owns the console canvas;
+`StudentCard` owns picker/tray surfaces; `StudentSkeleton` and
+`StudentInlineError` own states; builder colors use the `lumina` namespace except
+for the documented trust-blue link/add controls. Catalog reads remain governed by
+verified-college trust rule §12.2. Selection persists through the student compare-list
+entity and the §3.5 mutation path.
 
 ### §6.3a Shared panels live once
 `features/shared/shared-panels.tsx` holds `TicketsPanel`, `ReviewModerationPanel`,
