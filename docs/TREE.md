@@ -80,7 +80,7 @@ client/web/
     │   ├── guidelines/page.tsx    # /guidelines — admissions guidelines
     │   ├── login/page.tsx         # /login — single-surface: student OTP + partner email-check (§6.1p)
     │   ├── search/page.tsx        # /search — thin orchestrator → features/student/search.tsx (§6.1f)
-    │   ├── compare/page.tsx       # /compare — thin orchestrator → features/student/compare.tsx (§6.1g)
+    │   ├── compare/page.tsx       # /compare — thin orchestrator → comparison builder (§6.1s)
     │   ├── cutoff-predictor/page.tsx # /cutoff-predictor — cutoff predictor (§6.1e)
     │   ├── saved-colleges/page.tsx   # /saved-colleges — student saved list
     │   ├── dashboard/page.tsx     # /dashboard — student console → features/student/dashboard.tsx (§6.1e)
@@ -135,7 +135,9 @@ client/web/
     │   │   ├── dashboard.tsx      # Student console (§6.1e)
     │   │   ├── search.tsx         # Student search page (§6.1f)
     │   │   ├── search-filters.tsx # Search sidebar filters (§6.1f)
-    │   │   ├── compare.tsx        # Compare page (§6.1g)
+    │   │   ├── compare.tsx        # Comparison builder + §6.1g table (§6.1s)
+    │   │   ├── compare-picker.tsx # Verified-college picker (§6.1s)
+    │   │   ├── compare-tray.tsx   # Selection tray + mobile action bar (§6.1s)
     │   │   ├── profile.tsx        # Profile page (§6.1h)
     │   │   ├── applications.tsx   # Applications tracker (§6.1i)
     │   │   └── application-card.tsx # Application card (§6.1i)

@@ -1,6 +1,7 @@
  // features/student/hooks.ts — TanStack Query hooks for the student profile domain
  // (profile sections, saved colleges, compare list). Exact backend json tags.
  'use client';
+ import { useRef } from 'react';
  import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
  import { api } from '@/lib/api-client';
  
@@ -123,20 +124,47 @@ export function useImportantDates() {
  
  export function useToggleCompare() {
    const qc = useQueryClient();
+   const intent = useRef(new Map<string, 'add' | 'remove' | 'full'>());
    return useMutation({
      mutationFn: async (collegeId: string) => {
-       const profile = qc.getQueryData<ProfileResponse>(['student-profile']);
-       const list = profile?.compare_list || [];
-       if (list.includes(collegeId)) {
+       const operation = intent.current.get(collegeId);
+       intent.current.delete(collegeId);
+       if (operation === 'remove') {
          await api<void>(`/student/compare-list/${collegeId}`, { method: 'DELETE' });
          return { removed: true };
        }
-       if (list.length >= 5) return { full: true };
+       if (operation === 'full') return { full: true };
        await api<{ status: string }>(`/student/compare-list`, {
          method: 'POST',
          body: JSON.stringify({ college_id: collegeId }),
        });
        return { added: true };
+     },
+     onMutate: async (collegeId) => {
+       await qc.cancelQueries({ queryKey: ['student-profile'] });
+       const prev = qc.getQueryData<ProfileResponse>(['student-profile']);
+       const list = prev?.compare_list || [];
+
+       if (list.includes(collegeId)) {
+         intent.current.set(collegeId, 'remove');
+         qc.setQueryData<ProfileResponse>(['student-profile'], (old) =>
+           old
+             ? { ...old, compare_list: old.compare_list.filter((id) => id !== collegeId) }
+             : old,
+         );
+       } else if (list.length >= 5) {
+         intent.current.set(collegeId, 'full');
+       } else {
+         intent.current.set(collegeId, 'add');
+         qc.setQueryData<ProfileResponse>(['student-profile'], (old) =>
+           old ? { ...old, compare_list: [...old.compare_list, collegeId] } : old,
+         );
+       }
+
+       return { prev };
+     },
+     onError: (_error, _collegeId, context) => {
+       if (context?.prev) qc.setQueryData(['student-profile'], context.prev);
      },
      onSuccess: () => qc.invalidateQueries({ queryKey: ['student-profile'] }),
    });

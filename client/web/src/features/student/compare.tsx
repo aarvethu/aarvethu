@@ -1,10 +1,10 @@
-// features/student/compare.tsx — student "Compare Colleges" page (redesign §6.1g).
+// features/student/compare.tsx — student comparison builder (§6.1s).
 // A DITTO of the reference compare image: a back link + title header with
 // "Add another college" / "Download Report" actions, per-college header cards
 // (campus photo + name + verified badge + pills + ✕ remove), a parameter column
 // with muted icons, rich cells (amber rating star, AARVETHU Score progress bar,
 // green NAAC / Hostel pills), per-column "View College Profile" + "Remove" CTAs,
-// and a bottom "Get Recommendation" banner.
+// inside a continuous picker → selection → comparison workflow.
 //
 // Everything is REAL (AGENTS.md §3.4): colleges come from compare_list →
 // GET /colleges/:id, the score bar color is a deterministic rule, and the
@@ -15,17 +15,31 @@
 // support* from the screen, but the downloadable PDF report keeps them so no
 // data is lost when a student exports the comparison.
 'use client';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { useQueries } from '@tanstack/react-query';
 import { T, C } from '@/lib/tokens';
-import { Btn, EmptyState } from '@/components/ui';
+import { Btn } from '@/components/ui';
 import { I } from '@/components/ui/icons';
-import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
-import { useStudentProfile, useToggleCompare } from '@/features/student/hooks';
+import {
+  StudentBadge,
+  StudentInlineError,
+  StudentSkeleton,
+} from '@/components/ui/student-feedback';
+import {
+  useStudentProfile,
+  useToggleCompare,
+  type ProfileResponse,
+} from '@/features/student/hooks';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
 import { useToast } from '@/lib/toast-context';
 import { StudentPageShell } from '@/components/ui/student-page-shell';
+import { CompareCollegePicker } from '@/features/student/compare-picker';
+import {
+  CompareBottomBar,
+  CompareSelectionTray,
+} from '@/features/student/compare-tray';
 import { downloadPDF } from '@/lib/pdf';
 import { fmtMoney } from '@/lib/admissions-constants';
 import { collegeImage } from '@/lib/campus-photo';
@@ -267,13 +281,17 @@ function CollegeHeaderCard({ c, onRemove }: { c: CollegeDetail; onRemove: () => 
   );
 }
 
-function CompareBody() {
+function CompareBuilder({ profileData }: { profileData: ProfileResponse }) {
   const router = useRouter();
-  const { data: profileData, isLoading } = useStudentProfile();
   const toggleCompare = useToggleCompare();
   const { notify } = useToast();
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [pickerExpanded, setPickerExpanded] = useState(
+    () => profileData.compare_list.length < 2,
+  );
+  const [mutationError, setMutationError] = useState<string | null>(null);
 
-  const compareList = profileData?.compare_list || [];
+  const compareList = profileData.compare_list;
 
   const collegeQueries = useQueries({
     queries: compareList.map((id) => ({
@@ -288,9 +306,51 @@ function CompareBody() {
     .map((q) => q.data)
     .filter((c): c is CollegeDetail => !!c);
   const loadingColleges = collegeQueries.filter((q) => q.isLoading);
+  const firstSelected = colleges.find((college) => college.id === compareList[0]);
+  const pendingId = toggleCompare.isPending ? toggleCompare.variables : null;
+
+  function mutationMessage(error: unknown): string {
+    return error instanceof Error
+      ? error.message
+      : 'Could not update your comparison. Please try again.';
+  }
+
+  function addOrRemove(id: string) {
+    const removing = compareList.includes(id);
+    setMutationError(null);
+    toggleCompare.mutate(id, {
+      onSuccess: (result) => {
+        if ('full' in result && result.full) {
+          notify('Up to 5 colleges can be compared.');
+        } else {
+          notify(removing ? 'Removed from comparison.' : 'Added to comparison.');
+        }
+      },
+      onError: (error) => {
+        setMutationError(mutationMessage(error));
+        notify('Could not update your comparison.');
+      },
+    });
+  }
 
   function remove(id: string) {
-    toggleCompare.mutate(id, { onSuccess: () => notify('Removed from comparison.') });
+    if (compareList.length <= 2) setPickerExpanded(true);
+    addOrRemove(id);
+  }
+
+  function expandPicker() {
+    setPickerExpanded(true);
+    window.requestAnimationFrame(() => {
+      searchInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      searchInputRef.current?.focus({ preventScroll: true });
+    });
+  }
+
+  function scrollToComparison() {
+    document.getElementById('compare-table')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
   }
 
   function downloadReport() {
@@ -305,7 +365,192 @@ function CompareBody() {
     downloadPDF('AARVETHU_Comparison_Report.pdf', 'AARVETHU — Comparison Report', lines);
   }
 
-  if (isLoading) {
+  return (
+    <StudentPageShell className="space-y-6">
+      {/* Back link */}
+      <button
+        onClick={() => router.push('/search')}
+        className="flex items-center gap-1 text-xs font-medium"
+        style={{ color: C.body }}
+      >
+        <I.ArrowL size={13} /> Back to search
+      </button>
+
+      {/* Header block — always visible, including the zero-selection state. */}
+      <div className="flex items-end justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-bold text-lumina-foreground sm:text-3xl">
+            Compare colleges
+          </h1>
+          <p className="mt-1 text-sm text-lumina-muted-foreground">
+            Choose 2 colleges to start. You can add up to 5.
+          </p>
+          <p className="mt-1 text-xs text-lumina-muted-foreground">
+            {compareList.length} of 5 colleges
+          </p>
+        </div>
+        <div className="aur-action-group md:flex-row flex-wrap">
+          {compareList.length >= 2 ? (
+            <Btn variant="outline" tone="trust" onClick={expandPicker}>
+              <I.Plus size={14} className="inline mr-1" /> Add another college
+            </Btn>
+          ) : null}
+          {colleges.length >= 2 ? (
+            <Btn tone="trust" onClick={downloadReport}>
+              <I.Download size={14} className="inline mr-1" /> Download Report
+            </Btn>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="lg:hidden">
+        <CompareSelectionTray
+          compact
+          selectedIds={compareList}
+          colleges={colleges}
+          onRemove={remove}
+          onChoose={expandPicker}
+          onCompare={scrollToComparison}
+        />
+      </div>
+
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
+        <CompareCollegePicker
+          ref={searchInputRef}
+          selected={compareList}
+          firstSelected={firstSelected}
+          addDisabled={compareList.length >= 5}
+          onAdd={addOrRemove}
+          mutationError={mutationError}
+          pendingId={pendingId}
+          expanded={pickerExpanded}
+          onExpand={expandPicker}
+        />
+        <aside className="sticky top-4 hidden lg:block">
+          <CompareSelectionTray
+            selectedIds={compareList}
+            colleges={colleges}
+            onRemove={remove}
+            onChoose={expandPicker}
+            onCompare={scrollToComparison}
+          />
+        </aside>
+      </div>
+
+      {compareList.length >= 2 ? (
+        <section id="compare-table" className="scroll-mt-24 space-y-3">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-semibold text-lumina-foreground">
+                Side-by-side comparison
+              </h2>
+              <p className="mt-1 text-sm text-lumina-muted-foreground">
+                {compareList.length} colleges selected
+              </p>
+            </div>
+            <div className="hidden items-center gap-1.5 text-xs font-medium text-lumina-muted-foreground md:flex">
+              <I.Columns size={13} /> Scroll to compare all colleges →
+            </div>
+          </div>
+
+          {/* Comparison table — the §6.1g DITTO region is unchanged. */}
+          <div className="overflow-x-auto aur-scroll-x aur-scroll-fade">
+            <table className="w-full text-sm border-separate" style={{ borderSpacing: 0, minWidth: '720px' }}>
+              <thead>
+                <tr>
+                  <th
+                    className="text-left sticky left-0 z-20 min-w-[140px]"
+                    style={{ background: C.bubble, borderTopLeftRadius: 12, borderBottomLeftRadius: 12 }}
+                  >
+                    <div className="px-4 py-4 font-bold text-xs uppercase tracking-wide" style={{ color: C.body }}>
+                      Parameter
+                    </div>
+                  </th>
+                  {colleges.map((c) => (
+                    <th key={c.id} className="p-2 align-top min-w-[300px]">
+                      <CollegeHeaderCard c={c} onRemove={() => remove(c.id)} />
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {DISPLAY_ROWS.map((row) => (
+                  <tr key={row.label}>
+                    <td
+                      className="sticky left-0 z-10 p-3 text-[13px] font-medium min-w-[140px]"
+                      style={{ background: C.bubble, color: T.body, borderBottom: `1px solid ${C.border}` }}
+                    >
+                      <span className="flex items-center gap-2">
+                        {row.icon}
+                        {row.label}
+                      </span>
+                    </td>
+                    {colleges.map((c) => (
+                      <td
+                        key={c.id}
+                        className="p-3"
+                        style={{ borderBottom: `1px solid ${C.border}` }}
+                      >
+                        {row.node ? row.node(c) : row.text(c)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+                <tr>
+                  <td className="sticky left-0 z-10" style={{ background: C.bubble, borderBottomLeftRadius: 12 }} />
+                  {colleges.map((c) => (
+                    <td key={c.id} className="p-3 align-bottom">
+                      <div className="flex flex-col gap-2">
+                        <Btn tone="trust" full onClick={() => router.push(`/colleges/${c.id}`)}>
+                          View College Profile →
+                        </Btn>
+                        <Btn
+                          variant="outline"
+                          tone="danger"
+                          full
+                          onClick={() => remove(c.id)}
+                        >
+                          <I.Trash2 size={14} className="inline mr-1" /> Remove from comparison
+                        </Btn>
+                      </div>
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+            {loadingColleges.length > 0 ? (
+              <div className="mt-3">
+                <StudentSkeleton className="h-10 w-full" />
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      <CompareBottomBar count={compareList.length} onCompare={scrollToComparison} />
+    </StudentPageShell>
+  );
+}
+
+function CompareBody() {
+  const { data: profileData, isLoading, isError, refetch } = useStudentProfile();
+
+  if (isError) {
+    return (
+      <StudentPageShell>
+        <StudentInlineError>
+          <div className="flex items-center justify-between gap-3">
+            <span>Couldn&apos;t load your comparison.</span>
+            <button type="button" onClick={() => void refetch()} className="min-h-[32px] font-semibold underline">
+              Retry
+            </button>
+          </div>
+        </StudentInlineError>
+      </StudentPageShell>
+    );
+  }
+
+  if (isLoading || !profileData) {
     return (
       <StudentPageShell>
         <StudentSkeleton className="h-5 w-40 mb-6" />
@@ -319,169 +564,12 @@ function CompareBody() {
             <StudentSkeleton className="h-11 w-36" />
           </div>
         </div>
-        <StudentSkeleton className="h-72 w-full" />
+        <StudentSkeleton className="h-72 w-full rounded-[32px]" />
       </StudentPageShell>
     );
   }
 
-  if (compareList.length === 0) {
-    return (
-      <StudentPageShell>
-        <EmptyState
-          title="Nothing to compare yet"
-          description="Add up to 5 colleges from search to compare them side by side."
-          icon={<I.Columns size={28} />}
-          action={
-            <Btn tone="trust" onClick={() => router.push('/search')}>
-              Add college
-            </Btn>
-          }
-        />
-      </StudentPageShell>
-    );
-  }
-
-  return (
-    <StudentPageShell className="space-y-6">
-      {/* Back link */}
-      <button
-        onClick={() => router.push('/search')}
-        className="flex items-center gap-1 text-xs font-medium"
-        style={{ color: C.body }}
-      >
-        <I.ArrowL size={13} /> Back to search
-      </button>
-
-      {/* Header block */}
-      <div className="flex items-end justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold text-lumina-foreground sm:text-3xl">
-            Compare Colleges
-          </h1>
-          <p className="mt-1 text-sm text-lumina-muted-foreground">
-            Side-by-side comparison to help you choose better.
-          </p>
-          <p className="text-xs mt-1" style={{ color: C.muted }}>
-            {colleges.length} of 5 colleges
-          </p>
-        </div>
-        <div className="aur-action-group md:flex-row flex-wrap">
-          <Btn variant="outline" tone="trust" onClick={() => router.push('/search')}>
-            <I.Plus size={14} className="inline mr-1" /> Add another college
-          </Btn>
-          <Btn tone="trust" onClick={downloadReport}>
-            <I.Download size={14} className="inline mr-1" /> Download Report
-          </Btn>
-        </div>
-      </div>
-
-      {/* Mobile horizontal-scroll affordance (hidden on md+) */}
-      <div className="md:hidden flex items-center gap-1.5 text-xs font-medium" style={{ color: C.muted }}>
-        <I.Columns size={13} /> Swipe to compare all colleges →
-      </div>
-
-      {/* Comparison table — a deliberate bounded horizontal-scroll surface.
-          Minimum width lives inside the scroller only, never on the page root,
-          so the document never widens. A hint is shown on phones. */}
-      <div className="overflow-x-auto aur-scroll-x aur-scroll-fade">
-        <table className="w-full text-sm border-separate" style={{ borderSpacing: 0, minWidth: '720px' }}>
-          <thead>
-            <tr>
-              <th
-                className="text-left sticky left-0 z-20 min-w-[140px]"
-                style={{ background: C.bubble, borderTopLeftRadius: 12, borderBottomLeftRadius: 12 }}
-              >
-                <div className="px-4 py-4 font-bold text-xs uppercase tracking-wide" style={{ color: C.body }}>
-                  Parameter
-                </div>
-              </th>
-              {colleges.map((c) => (
-                <th key={c.id} className="p-2 align-top min-w-[300px]">
-                  <CollegeHeaderCard c={c} onRemove={() => remove(c.id)} />
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {DISPLAY_ROWS.map((row) => (
-              <tr key={row.label}>
-                <td
-                  className="sticky left-0 z-10 p-3 text-[13px] font-medium min-w-[140px]"
-                  style={{ background: C.bubble, color: T.body, borderBottom: `1px solid ${C.border}` }}
-                >
-                  <span className="flex items-center gap-2">
-                    {row.icon}
-                    {row.label}
-                  </span>
-                </td>
-                {colleges.map((c) => (
-                  <td
-                    key={c.id}
-                    className="p-3"
-                    style={{ borderBottom: `1px solid ${C.border}` }}
-                  >
-                    {row.node ? row.node(c) : row.text(c)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-            {/* Action row */}
-            <tr>
-              <td className="sticky left-0 z-10" style={{ background: C.bubble, borderBottomLeftRadius: 12 }} />
-              {colleges.map((c) => (
-                <td key={c.id} className="p-3 align-bottom">
-                  <div className="flex flex-col gap-2">
-                    <Btn tone="trust" full onClick={() => router.push(`/colleges/${c.id}`)}>
-                      View College Profile →
-                    </Btn>
-                    <Btn
-                      variant="outline"
-                      tone="danger"
-                      full
-                      onClick={() => remove(c.id)}
-                    >
-                      <I.Trash2 size={14} className="inline mr-1" /> Remove from comparison
-                    </Btn>
-                  </div>
-                </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
-        {loadingColleges.length > 0 && (
-          <div className="mt-3">
-            <StudentSkeleton className="h-10 w-full" />
-          </div>
-        )}
-      </div>
-
-      {/* Bottom recommendation banner */}
-      <div
-        className="rounded-2xl p-5 flex items-center justify-between gap-4 flex-wrap"
-        style={{ background: 'rgba(0,82,204,0.06)', border: `1px solid ${T.trust}2e` }}
-      >
-        <div className="flex items-start gap-3">
-          <span
-            className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
-            style={{ background: `${T.trust}14`, color: T.trust }}
-          >
-            <I.Lightbulb size={18} />
-          </span>
-          <div>
-            <p className="font-bold" style={{ color: T.ink }}>Not sure which one to choose?</p>
-            <p className="text-sm mt-0.5" style={{ color: C.body }}>
-              See personalized recommendations based on your profile and preferences.
-            </p>
-          </div>
-        </div>
-        <div className="aur-action-group md:flex-row w-full md:w-auto">
-          <Btn variant="outline" tone="trust" onClick={() => router.push('/dashboard')}>
-            Get Recommendation →
-          </Btn>
-        </div>
-      </div>
-    </StudentPageShell>
-  );
+  return <CompareBuilder profileData={profileData} />;
 }
 
 export function StudentCompare() {
