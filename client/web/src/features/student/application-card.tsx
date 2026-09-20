@@ -19,7 +19,6 @@ import { StudentCard } from '@/components/ui/student-card';
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
 import {
-  useApplications,
   usePayments,
   useRefunds,
   useWithdraw,
@@ -30,7 +29,7 @@ import {
   type Payment,
   type TimelineEntry,
 } from '@/features/admissions/hooks';
-import { useChats, useChatMessages, useSendChat } from '@/features/engagement/hooks';
+import { useChats, useChatMessages, useOpenChat, useSendChat } from '@/features/engagement/hooks';
 import { useCollegeDetail } from '@/hooks/use-college-detail';
 import { PaymentModal, PayMeta } from '@/components/payment-modal';
 import {
@@ -56,7 +55,8 @@ interface PayOpen {
 export const StudentApplicationCard: React.FC<{
   app: ApplicationListItem;
   focused?: boolean;
-}> = ({ app, focused }) => {
+  hasConfirmedElsewhere?: boolean;
+}> = ({ app, focused, hasConfirmedElsewhere = false }) => {
   const { user } = useAuth();
   const { notify } = useToast();
   const [payOpen, setPayOpen] = useState<PayOpen | null>(null);
@@ -64,16 +64,25 @@ export const StudentApplicationCard: React.FC<{
   const [chatOpen, setChatOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'withdraw' | 'cancel' | null>(null);
 
   const { data: college } = useCollegeDetail(app.college_id);
-  const { data: payData } = usePayments(app.id);
+  const terminal = ['withdrawn', 'rejected', 'offer_unavailable'].includes(app.status);
+  const timelineNeeded =
+    detailsOpen ||
+    ['correction_required', 'offer', 'fee_pending', 'confirmed', 'withdrawn', 'rejected', 'offer_unavailable'].includes(
+      app.status,
+    );
+  const paymentsNeeded = detailsOpen || ['offer', 'fee_pending', 'confirmed'].includes(app.status);
+  const { data: payData } = usePayments(app.id, paymentsNeeded);
   const { data: refundsData } = useRefunds();
   const { data: chatsData } = useChats();
-  const { data: timelineData } = useTimeline(app.id);
+  const { data: timelineData } = useTimeline(app.id, timelineNeeded);
   const withdraw = useWithdraw();
   const cancelAdmission = useCancelAdmission();
   const acceptOffer = useAcceptOffer();
   const sendChat = useSendChat();
+  const openChat = useOpenChat();
 
   const { data: refundDoc } = useLegalDoc('refund_policy');
   const { data: termsDoc } = useLegalDoc('terms');
@@ -88,11 +97,6 @@ export const StudentApplicationCard: React.FC<{
   const chat = (chatsData?.chats || []).find((ch) => ch.college_id === app.college_id);
   const { data: messagesData } = useChatMessages(chatOpen ? chat?.id : undefined);
   const messages = messagesData?.messages || [];
-
-  const { data: appsData } = useApplications();
-  const hasConfirmedElsewhere = (appsData?.applications || []).some(
-    (x) => x.status === 'confirmed' && x.id !== app.id,
-  );
 
   // Cancel-admission window eligibility (reference slaCancelWindow L420–432).
   const { data: cancelEligibility, refetch: refetchCancelEligibility } = useQuery({
@@ -123,6 +127,10 @@ export const StudentApplicationCard: React.FC<{
 
   // Timeline date per real status (for stepper + offer date).
   const timelineDates: Record<string, string> = {};
+  timelineDates.submitted = app.created_at;
+  if (app.latest_timeline) {
+    timelineDates[app.latest_timeline.status] = app.latest_timeline.created_at;
+  }
   for (const t of timeline) {
     if (!(t.status in timelineDates)) timelineDates[t.status] = t.created_at;
   }
@@ -178,28 +186,19 @@ export const StudentApplicationCard: React.FC<{
     ];
   }
 
-  function handleWithdraw() {
-    if (
-      !confirm(
-        'Withdraw this application and request a refund of the application fee (50% per AARVETHU policy)? This cannot be undone.',
-      )
-    )
-      return;
+  function performWithdraw() {
     withdraw.mutate(app.id, {
+      onSuccess: () => setConfirmAction(null),
       onError: (err) => notify(err.message),
     });
   }
 
-  function handleCancelAdmission() {
-    const days = cancelEligibility?.cancellation_days;
-    if (
-      !confirm(
-        `Request admission cancellation? You are within ${days}-day cancellation window for ${app.college_name}.`,
-      )
-    )
-      return;
+  function performCancelAdmission() {
     cancelAdmission.mutate(app.id, {
-      onSuccess: () => notify('Cancellation & refund request submitted.'),
+      onSuccess: () => {
+        setConfirmAction(null);
+        notify('Cancellation & refund request submitted.');
+      },
       onError: (err) => notify(err.message),
     });
   }
@@ -215,17 +214,23 @@ export const StudentApplicationCard: React.FC<{
   }
 
   function handleSendChat(text: string) {
-    if (!chat) return;
-    sendChat.mutate({ chatId: chat.id, text }, { onError: (err) => notify(err.message) });
+    if (chat) {
+      sendChat.mutate({ chatId: chat.id, text }, { onError: (err) => notify(err.message) });
+      return;
+    }
+    openChat.mutate(
+      { collegeId: app.college_id, text },
+      { onError: (err) => notify(err.message) },
+    );
   }
 
   // Kebab actions — every item from the retired card, preserved verbatim.
   const menuItems: { label: string; onClick: () => void; danger?: boolean }[] = [];
   if (!['confirmed', 'rejected', 'withdrawn', 'offer_unavailable'].includes(app.status)) {
-    menuItems.push({ label: 'Withdraw & request refund', onClick: handleWithdraw, danger: true });
+    menuItems.push({ label: 'Withdraw & request refund', onClick: () => setConfirmAction('withdraw'), danger: true });
   }
   if (app.status === 'confirmed' && cancelEligibility?.eligible) {
-    menuItems.push({ label: 'Request admission cancellation', onClick: handleCancelAdmission });
+    menuItems.push({ label: 'Request admission cancellation', onClick: () => setConfirmAction('cancel') });
   }
   payments.forEach((p) => {
     menuItems.push({
@@ -259,6 +264,16 @@ export const StudentApplicationCard: React.FC<{
   const showWithdrawBtn = !['confirmed', 'rejected', 'withdrawn', 'offer_unavailable'].includes(
     app.status,
   );
+  const showContactCollege = !terminal;
+  const showDeadline = ['submitted', 'under_review', 'correction_required', 'shortlisted'].includes(
+    app.status,
+  );
+  const latestCorrection =
+    [...timeline].reverse().find((entry) => entry.status === 'correction_required') ||
+    (app.latest_timeline?.status === 'correction_required' ? app.latest_timeline : undefined);
+  const terminalEntry =
+    [...timeline].reverse().find((entry) => entry.status === app.status) ||
+    (app.latest_timeline?.status === app.status ? app.latest_timeline : undefined);
 
   return (
     <StudentCard
@@ -280,19 +295,19 @@ export const StudentApplicationCard: React.FC<{
             <StudentBadge variant={studentStatusVariant(app.status)}>{pill.label}</StudentBadge>
             {typeLabel && <StudentBadge variant="info">{typeLabel}</StudentBadge>}
           </div>
-          <p className="font-bold text-base mt-1.5 truncate" style={{ color: T.ink }}>
+          <p className="mt-1.5 truncate text-base font-bold text-lumina-foreground">
             {app.college_name}
           </p>
           {location && (
-            <p className="text-xs mt-0.5 flex items-center gap-1 truncate" style={{ color: C.body }}>
-              <I.MapPin size={12} color={C.muted} />
+            <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-lumina-muted-foreground">
+              <I.MapPin size={12} />
               {location}
             </p>
           )}
-          <p className="text-xs mt-0.5 truncate" style={{ color: C.body }}>
+          <p className="mt-0.5 truncate text-xs text-lumina-muted-foreground">
             {app.course_name}
           </p>
-          <p className="text-[11px] mt-0.5 font-medium" style={{ color: C.faint }}>
+          <p className="mt-0.5 text-[11px] font-medium text-lumina-muted-foreground">
             Application ID: {app.app_number}
             {app.admission_number && ` · Admission No: ${app.admission_number}`}
           </p>
@@ -302,38 +317,44 @@ export const StudentApplicationCard: React.FC<{
         <div className="flex flex-col items-end gap-2 shrink-0">
           {app.status === 'offer' || app.status === 'fee_pending' ? (
             offerEntry ? (
-              <div className="rounded-xl px-3 py-2 text-right" style={{ background: `${T.growth}0F`, border: `1px solid ${T.growth}33` }}>
-                <p className="text-[10px] font-bold uppercase tracking-wide" style={{ color: T.growth }}>
+              <div className="rounded-2xl bg-green-50 px-3 py-2 text-right dark:bg-green-950/40">
+                <p className="text-[10px] font-bold uppercase tracking-wide text-green-700 dark:text-green-300">
                   Offer issued on
                 </p>
-                <p className="text-sm font-extrabold" style={{ color: T.ink }}>
+                <p className="text-sm font-extrabold text-lumina-foreground">
                   {fmtDateShort(offerEntry.created_at)}
                 </p>
               </div>
             ) : null
-          ) : (
+          ) : app.status === 'confirmed' ? (
+            <StudentBadge variant="success" className="max-w-[220px] text-center">
+              Admission confirmed{app.admission_number ? ` · ${app.admission_number}` : ''}
+            </StudentBadge>
+          ) : showDeadline ? (
             <div
-              className="rounded-xl px-3 py-2 text-right min-w-0 sm:min-w-[132px]"
-              style={{ background: `${T.trust}0D`, border: `1px solid ${T.trust}26` }}
+              className="min-w-0 rounded-2xl bg-lumina-secondary px-3 py-2 text-right sm:min-w-[132px]"
             >
-              <p className="text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 justify-end" style={{ color: T.trust }}>
+              <p className="flex items-center justify-end gap-1 text-[10px] font-bold uppercase tracking-wide text-lumina-primary">
                 <I.Calendar size={11} /> Application deadline
               </p>
-              <p className="text-sm font-extrabold" style={{ color: T.ink }}>
+              <p className="text-sm font-extrabold text-lumina-foreground">
                 {deadline ? fmtDateShort(deadline) : '—'}
               </p>
-              <p className="text-[11px] font-medium" style={{ color: deadlinePassed ? C.danger : T.growth }}>
-                {dLeft === null ? 'Deadline not set' : deadlinePassed ? 'Deadline passed' : `${dLeft} days left`}
+              <p className={`text-[11px] font-medium ${deadlinePassed ? 'text-red-700' : 'text-green-700'}`}>
+                {dLeft === null
+                  ? 'Deadline not set'
+                  : deadlinePassed
+                    ? 'Deadline passed · review may continue'
+                    : `${dLeft} days left`}
               </p>
             </div>
-          )}
+          ) : null}
 
           {menuItems.length > 0 && (
             <div className="relative">
               <button
                 onClick={() => setMenuOpen((v) => !v)}
-                className="p-2 sm:p-1.5 rounded-lg hover:opacity-80"
-                style={{ color: C.muted }}
+                className="rounded-lg p-2 text-lumina-muted-foreground hover:opacity-80 sm:p-1.5"
                 aria-label="More actions"
               >
                 <I.MoreHorizontal size={18} />
@@ -341,10 +362,7 @@ export const StudentApplicationCard: React.FC<{
               {menuOpen && (
                 <>
                   <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-                  <div
-                    className="absolute right-0 z-20 mt-1 w-56 rounded-xl shadow-2xl py-1"
-                    style={{ background: '#fff', border: `1px solid ${C.border}` }}
-                  >
+                  <div className="absolute right-0 z-20 mt-1 w-56 rounded-xl border border-lumina-border bg-lumina-card py-1 shadow-2xl">
                     {menuItems.map((m, i) => (
                       <button
                         key={i}
@@ -352,8 +370,7 @@ export const StudentApplicationCard: React.FC<{
                           setMenuOpen(false);
                           m.onClick();
                         }}
-                        className="w-full text-left px-3 py-2 text-xs hover:opacity-80"
-                        style={{ color: m.danger ? C.danger : T.ink }}
+                        className={`w-full px-3 py-2 text-left text-xs hover:opacity-80 ${m.danger ? 'text-red-700' : 'text-lumina-foreground'}`}
                       >
                         {m.label}
                       </button>
@@ -368,13 +385,20 @@ export const StudentApplicationCard: React.FC<{
 
       {/* ─── Congratulations chip (only when a real offer exists) ──────────── */}
       {app.status === 'offer' && (
-        <div
-          className="mt-3 rounded-xl px-3 py-2 flex items-center gap-2"
-          style={{ background: `${T.growth}14`, border: `1px solid ${T.growth}33` }}
-        >
+        <div className="mt-3 flex items-center gap-2 rounded-2xl bg-green-50 px-3 py-2 text-green-800 dark:bg-green-950/40 dark:text-green-200">
           <I.PartyPopper size={16} color={T.growth} />
-          <p className="text-sm font-semibold" style={{ color: T.ink }}>
+          <p className="text-sm font-semibold">
             Congratulations! You&apos;ve received an offer.
+          </p>
+        </div>
+      )}
+
+      {app.status === 'correction_required' && (
+        <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+          <p className="text-sm font-semibold">The college has requested changes.</p>
+          {latestCorrection?.note && <p className="mt-1 text-xs">{latestCorrection.note}</p>}
+          <p className="mt-1 text-xs">
+            Use Contact College to respond — the college will re-review your application.
           </p>
         </div>
       )}
@@ -387,45 +411,34 @@ export const StudentApplicationCard: React.FC<{
             return (
               <div key={s.key} className={`flex items-center ${isLast ? '' : 'flex-1'}`}>
                 <div className="flex flex-col items-center">
-                  <div
-                    className="w-7 h-7 rounded-full flex items-center justify-center"
-                    style={{
-                      background: s.done ? T.growth : s.current ? '#fff' : C.bubble,
-                      border: s.done
-                        ? `2px solid ${T.growth}`
-                        : s.current
-                          ? `2px solid ${correction ? C.danger : T.trust}`
-                          : `2px solid ${C.border}`,
-                    }}
-                  >
+                  <div className={`flex h-7 w-7 items-center justify-center rounded-full border-2 ${
+                    s.done
+                      ? 'border-green-500 bg-green-500 text-white'
+                      : s.current
+                        ? correction
+                          ? 'border-amber-500 bg-lumina-card text-amber-600'
+                          : 'border-lumina-primary bg-lumina-card text-lumina-primary'
+                        : 'border-lumina-border bg-lumina-secondary text-lumina-muted-foreground'
+                  }`}>
                     {s.done ? (
-                      <I.Check size={14} color="#fff" />
+                      <I.Check size={14} />
                     ) : s.current ? (
-                      <span
-                        className="w-2 h-2 rounded-full"
-                        style={{ background: correction ? C.danger : T.trust }}
-                      />
+                      <span className="h-2 w-2 rounded-full bg-current" />
                     ) : (
-                      <span className="w-2 h-2 rounded-full" style={{ background: C.border }} />
+                      <span className="h-2 w-2 rounded-full bg-current" />
                     )}
                   </div>
-                  <p
-                    className="text-[10px] mt-1.5 font-semibold text-center leading-tight"
-                    style={{ color: s.done || s.current ? T.ink : C.muted }}
-                  >
+                  <p className={`mt-1.5 text-center text-[10px] font-semibold leading-tight ${s.done || s.current ? 'text-lumina-foreground' : 'text-lumina-muted-foreground'}`}>
                     {s.label}
                   </p>
                   {s.date && (
-                    <p className="text-[9px] mt-0.5" style={{ color: C.faint }}>
+                    <p className="mt-0.5 text-[9px] text-lumina-muted-foreground">
                       {fmtDateShort(s.date)}
                     </p>
                   )}
                 </div>
                 {!isLast && (
-                  <div
-                    className="flex-1 h-0.5 mx-1 mb-4"
-                    style={{ background: stages[i + 1]?.done || s.done ? T.growth : C.border }}
-                  />
+                  <div className={`mx-1 mb-4 h-0.5 flex-1 ${stages[i + 1]?.done || s.done ? 'bg-green-500' : 'bg-lumina-border'}`} />
                 )}
               </div>
             );
@@ -433,17 +446,27 @@ export const StudentApplicationCard: React.FC<{
         </div>
       </div>
 
+      {terminal && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-lumina-muted-foreground">
+          <StudentBadge variant={studentStatusVariant(app.status)}>
+            {STATUS_LABEL[app.status] || app.status}
+          </StudentBadge>
+          {terminalEntry?.note && <span>{terminalEntry.note}</span>}
+        </div>
+      )}
+
       {/* ─── Footer row: chip buttons + status CTA + View Details + kebab ───── */}
-      <div className="mt-5 pt-4 border-t flex flex-wrap items-center gap-2" style={{ borderColor: C.border }}>
-        <button
-          onClick={() => setChatOpen((v) => !v)}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-xl px-3 py-2 min-h-[40px] hover:opacity-80"
-          style={{ background: C.bubble, color: T.ink }}
-        >
-          <I.Mail size={13} color={C.muted} />
-          Contact College
-          <I.ChevronRight size={13} color={C.muted} />
-        </button>
+      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-lumina-border pt-4">
+        {showContactCollege && (
+          <button
+            onClick={() => setChatOpen((v) => !v)}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-lumina-secondary px-3 py-2 text-xs font-semibold text-lumina-foreground hover:opacity-80"
+          >
+            <I.Mail size={13} />
+            Contact College
+            <I.ChevronRight size={13} />
+          </button>
+        )}
 
         <div className="flex items-center gap-2 ml-auto flex-wrap">
           {showOfferCta && (
@@ -477,7 +500,8 @@ export const StudentApplicationCard: React.FC<{
               variant="outline"
               tone="danger"
               className="!text-xs !py-2 !min-h-[40px] hidden sm:inline-flex"
-              onClick={handleWithdraw}
+              disabled={withdraw.isPending}
+              onClick={() => setConfirmAction('withdraw')}
             >
               Withdraw & request refund
             </Btn>
@@ -487,7 +511,8 @@ export const StudentApplicationCard: React.FC<{
               variant="outline"
               tone="copper"
               className="!text-xs !py-2 !min-h-[40px] hidden sm:inline-flex"
-              onClick={handleCancelAdmission}
+              disabled={cancelAdmission.isPending}
+              onClick={() => setConfirmAction('cancel')}
             >
               Request admission cancellation
             </Btn>
@@ -497,13 +522,13 @@ export const StudentApplicationCard: React.FC<{
 
       {/* ─── View Details panel: full real timeline + payments + refunds ───── */}
       {detailsOpen && (
-        <div className="mt-4 pt-4 border-t" style={{ borderColor: C.border }}>
-          <p className="text-xs font-bold uppercase tracking-wide mb-2" style={{ color: C.muted }}>
+        <div className="mt-4 border-t border-lumina-border pt-4">
+          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
             Application timeline
           </p>
           <div className="space-y-2">
             {timeline.length === 0 && (
-              <p className="text-xs" style={{ color: C.faint }}>
+              <p className="text-xs text-lumina-muted-foreground">
                 No timeline events yet.
               </p>
             )}
@@ -513,8 +538,8 @@ export const StudentApplicationCard: React.FC<{
                   {STATUS_LABEL[t.status] || t.status}
                 </StudentBadge>
                 <div className="min-w-0">
-                  {t.note && <p className="truncate" style={{ color: T.ink }}>{t.note}</p>}
-                  <p className="text-[10px]" style={{ color: C.faint }}>
+                  {t.note && <p className="truncate text-lumina-foreground">{t.note}</p>}
+                  <p className="text-[10px] text-lumina-muted-foreground">
                     {fmtDateShort(t.created_at)}
                   </p>
                 </div>
@@ -524,18 +549,20 @@ export const StudentApplicationCard: React.FC<{
 
           {payments.length > 0 && (
             <>
-              <p className="text-xs font-bold uppercase tracking-wide mt-4 mb-2" style={{ color: C.muted }}>
+              <p className="mb-2 mt-4 text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
                 Payments
               </p>
               <div className="space-y-1.5">
                 {payments.map((p) => (
-                  <div key={p.id} className="flex items-center justify-between text-xs">
-                    <span style={{ color: T.ink }}>
+                  <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-lumina-foreground">
                       {p.type === 'application_fee' ? 'Application fee' : 'Admission fee'} · {fmtMoney(p.amount)}
                     </span>
                     <span className="flex items-center gap-2">
-                      <span className="font-mono" style={{ color: C.faint }}>{p.txn_id}</span>
+                      <span className="font-mono text-lumina-muted-foreground">{p.txn_id}</span>
                       <StudentBadge variant={studentStatusVariant(p.status)}>{p.status}</StudentBadge>
+                      <button className="font-semibold text-lumina-primary" onClick={() => viewPDF('AARVETHU — Payment Receipt', receiptLines(p))}>View</button>
+                      <button className="font-semibold text-lumina-primary" onClick={() => downloadPDF(`AARVETHU_Receipt_${p.txn_id}.pdf`, 'AARVETHU — Payment Receipt', receiptLines(p))}>Download</button>
                     </span>
                   </div>
                 ))}
@@ -545,7 +572,7 @@ export const StudentApplicationCard: React.FC<{
 
           {refunds.length > 0 && (
             <>
-              <p className="text-xs font-bold uppercase tracking-wide mt-4 mb-2" style={{ color: C.muted }}>
+              <p className="mb-2 mt-4 text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
                 Refunds
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -566,31 +593,65 @@ export const StudentApplicationCard: React.FC<{
 
       {/* ─── Chat panel (preserved verbatim) ───────────────────────────────── */}
       {chatOpen && (
-        <div className="mt-4 pt-4 border-t" style={{ borderColor: C.border }}>
+        <div className="mt-4 border-t border-lumina-border pt-4">
           <div className="max-h-40 overflow-y-auto space-y-2 mb-2">
             {messages.map((m) => (
               <div
                 key={m.id}
-                className={`text-xs max-w-[80%] rounded-xl px-3 py-1.5 ${m.sender === 'student' ? 'ml-auto' : ''}`}
-                style={{
-                  background: m.sender === 'student' ? T.jade : '#F1F5F9',
-                  color: m.sender === 'student' ? '#fff' : T.charcoal,
-                }}
+                className={`max-w-[80%] rounded-xl px-3 py-1.5 text-xs ${m.sender === 'student' ? 'ml-auto bg-green-600 text-white' : 'bg-lumina-secondary text-lumina-foreground'}`}
               >
                 {m.text}
               </div>
             ))}
             {messages.length === 0 && (
-              <p className="text-xs" style={{ color: C.faint }}>
+              <div className="rounded-2xl bg-lumina-secondary p-3 text-xs text-lumina-muted-foreground">
+                {!chat && <p className="font-semibold text-lumina-foreground">Start a conversation</p>}
+                <p className={!chat ? 'mt-1' : ''}>
                 {chat
                   ? 'No messages yet — ask the college a question.'
-                  : 'No messages yet — the thread opens when you send the first message.'}
-              </p>
+                  : 'Send your first message and a college chat thread will be created.'}
+                </p>
+              </div>
             )}
           </div>
           <ChatInput onSend={handleSendChat} />
         </div>
       )}
+
+      <Modal
+        open={confirmAction === 'withdraw'}
+        onClose={() => setConfirmAction(null)}
+        title="Withdraw application?"
+      >
+        <p className="text-sm text-lumina-muted-foreground">
+          Withdraw this application and request a refund of the application fee (50% per AARVETHU
+          policy)? This cannot be undone.
+        </p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Btn variant="ghost" onClick={() => setConfirmAction(null)}>Keep application</Btn>
+          <Btn tone="danger" disabled={withdraw.isPending} onClick={performWithdraw}>
+            {withdraw.isPending ? 'Withdrawing…' : 'Withdraw application'}
+          </Btn>
+        </div>
+      </Modal>
+
+      <Modal
+        open={confirmAction === 'cancel'}
+        onClose={() => setConfirmAction(null)}
+        title="Cancel admission?"
+      >
+        <p className="text-sm text-lumina-muted-foreground">
+          Request admission cancellation within the college&apos;s{' '}
+          {cancelEligibility?.cancellation_days ?? 'configured'}-day window? The admission-fee
+          refund request will follow the college policy.
+        </p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Btn variant="ghost" onClick={() => setConfirmAction(null)}>Keep admission</Btn>
+          <Btn tone="danger" disabled={cancelAdmission.isPending} onClick={performCancelAdmission}>
+            {cancelAdmission.isPending ? 'Submitting…' : 'Request cancellation'}
+          </Btn>
+        </div>
+      </Modal>
 
       {/* ─── Payment modal (preserved verbatim) ────────────────────────────── */}
       <PaymentModal
@@ -628,7 +689,7 @@ export const StudentApplicationCard: React.FC<{
               : 'Not specified by this college'}
           </p>
           {refundDoc?.content?.split('\n\n')[1] && (
-            <p className="text-xs pt-2 border-t" style={{ borderColor: C.border, color: C.body }}>
+            <p className="border-t border-lumina-border pt-2 text-xs text-lumina-muted-foreground">
               {refundDoc.content.split('\n\n')[1]}
             </p>
           )}

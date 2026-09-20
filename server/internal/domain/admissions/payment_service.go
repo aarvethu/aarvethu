@@ -115,6 +115,13 @@ func NewPaymentService(repo *Repository, gw *payment.Service, terms TermsProvide
  	if app == nil {
  		return nil, phttp.NewNotFound("application not found")
  	}
+	paid, err := s.repo.HasPaidPayment(ctx, tx, app.ID, req.Type)
+	if err != nil {
+		return nil, err
+	}
+	if paid {
+		return nil, phttp.NewConflict("This fee has already been paid.")
+	}
  
  	// Fee amount from the course tuition.
  	tuition, err := s.repo.GetCourseTuition(ctx, tx, app.CourseID)

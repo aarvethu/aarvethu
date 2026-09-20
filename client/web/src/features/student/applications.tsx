@@ -170,7 +170,13 @@ export function ApplicationsTracker() {
         <div className="space-y-4">
           {filtered.map((a) => (
             <div key={a.id} ref={focus === a.id ? focusRef : undefined}>
-              <StudentApplicationCard app={a} focused={focus === a.id} />
+              <StudentApplicationCard
+                app={a}
+                focused={focus === a.id}
+                hasConfirmedElsewhere={myApps.some(
+                  (candidate) => candidate.status === 'confirmed' && candidate.id !== a.id,
+                )}
+              />
             </div>
           ))}
         </div>

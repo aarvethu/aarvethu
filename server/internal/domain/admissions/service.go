@@ -6,6 +6,7 @@
  
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
  
  // Service holds the business logic for the admissions domain.
@@ -70,7 +72,15 @@ import (
  		// Reference message (L1127): "You already have an application for this course."
  		return nil, phttp.NewConflict("You already have an application for this course.")
  	}
- 	return s.repo.CreateApplication(ctx, tx, studentEmail, studentID, collegeID, courseID)
+	app, err := s.repo.CreateApplication(ctx, tx, studentEmail, studentID, collegeID, courseID)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "uq_apps_active" {
+			return nil, phttp.NewConflict("You already have an application for this course.")
+		}
+		return nil, err
+	}
+	return app, nil
  }
  
  // GetDraft returns the current user's draft, optionally filtered by college+course.
