@@ -45,6 +45,10 @@ func (h *PortalHandler) Routes(r chi.Router) {
 		r.Patch("/profile", h.UpdateProfile)
 		r.Post("/submit-verification", h.SubmitVerification)
 		r.Post("/media/image", h.UploadImage)
+		r.Post("/media/logo", h.UploadLogo)
+		r.Post("/media/photos", h.UploadPhoto)
+		r.Patch("/media/photos/order", h.ReorderPhotos)
+		r.Delete("/media/photos/{photoId}", h.DeletePhoto)
 
 		for _, section := range []string{"legal", "representative", "bank", "infra", "admission", "placement", "hostel", "food", "startup", "career"} {
 			r.Patch("/"+section, h.UpdateSection(section))
@@ -58,6 +62,94 @@ func (h *PortalHandler) Routes(r chi.Router) {
 		r.Patch("/courses/{id}/seats", h.UpdateSeats)
 		r.Post("/reviews/{id}/reply", h.ReplyReview)
 	})
+}
+
+func (h *PortalHandler) UploadLogo(w http.ResponseWriter, r *http.Request) {
+	collegeID, ok := h.requireCollege(w, r)
+	if !ok {
+		return
+	}
+	if err := r.ParseMultipartForm(MaxCollegeLogoSize); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid multipart form (max 2MB)")
+		return
+	}
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		phttp.Error(w, http.StatusBadRequest, "missing file field")
+		return
+	}
+	defer file.Close()
+	url, err := h.svc.UploadCollegeLogo(r.Context(), pmw.GetTx(r.Context()), collegeID, header.Filename, header.Header.Get("Content-Type"), file)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"logo_url": url, "message": "Logo uploaded."})
+}
+
+func (h *PortalHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
+	collegeID, ok := h.requireCollege(w, r)
+	if !ok {
+		return
+	}
+	if err := r.ParseMultipartForm(MaxCollegeImageSize); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid multipart form (max 5MB)")
+		return
+	}
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		phttp.Error(w, http.StatusBadRequest, "missing file field")
+		return
+	}
+	defer file.Close()
+	photo, err := h.svc.UploadCollegePhoto(r.Context(), pmw.GetTx(r.Context()), collegeID, header.Filename, header.Header.Get("Content-Type"), file)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusCreated, map[string]interface{}{"photo": photo, "message": "Photo uploaded."})
+}
+
+func (h *PortalHandler) DeletePhoto(w http.ResponseWriter, r *http.Request) {
+	collegeID, ok := h.requireCollege(w, r)
+	if !ok {
+		return
+	}
+	photoID := chi.URLParam(r, "photoId")
+	if !phttp.ValidUUID(photoID) {
+		phttp.Error(w, http.StatusBadRequest, "invalid photo id")
+		return
+	}
+	if err := h.svc.DeleteCollegePhoto(r.Context(), pmw.GetTx(r.Context()), collegeID, photoID); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Photo deleted."})
+}
+
+func (h *PortalHandler) ReorderPhotos(w http.ResponseWriter, r *http.Request) {
+	collegeID, ok := h.requireCollege(w, r)
+	if !ok {
+		return
+	}
+	var request struct {
+		PhotoIDs []string `json:"photo_ids"`
+	}
+	if err := phttp.Decode(r, &request); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	for _, id := range request.PhotoIDs {
+		if !phttp.ValidUUID(id) {
+			phttp.Error(w, http.StatusBadRequest, "invalid photo id")
+			return
+		}
+	}
+	if err := h.svc.ReorderCollegePhotos(r.Context(), pmw.GetTx(r.Context()), collegeID, request.PhotoIDs); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Gallery order updated."})
 }
 
 // requireCollege resolves the RLS transaction + college identity.

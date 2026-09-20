@@ -1,44 +1,45 @@
- // college_portal_service.go — college self-service portal API (M3).
- //
- // Reference rules (aarvethu-app-v8.html):
- //
- //   collegeCompletion (L436–453) — 12 equal-weight checks:
- //     basic details (name+institutionType+ownership+establishedYear),
- //     legal (any of aishe/ugc/naac/aicte), representative.name,
- //     location (state+city+address), infra (library|wifi|hostelBoys),
- //     courses.length > 0, admission.eligibility, placement.avgPackage,
- //     startup.available && != not_provided, career any true, hostel, food.
- //   missingSections (L455–471) labels (verbatim):
- //     "Basic details","Legal & recognition","Official representative",
- //     "Location","Infrastructure","Courses","Admission process",
- //     "Placement data","Startup & innovation","Career support","Hostel",
- //     "Food & mess".
- //
- //   computeARV (L478–487):
- //     ratingPts     = ROUND((rating / 5) * 40)   — max 40
- //     completePts   = ROUND((completion / 100) * 30) — max 30
- //     engagementPts = MIN(10, ROUND(reviewsCount / 20)) — max 10
- //     verifiedPts   = verified ? 20 : 0
- //     score = MIN(100, sum); levels Basic 0 / Standard 50 / Premium 70 /
- //     Elite 85. Sponsored NEVER affects the score (trust rule §12.2).
- //
- //   Submit for verification (L1249–1252):
- //     correction_required → under_verification; else → submitted.
- //
- //   Course rules (L1278–1335): add requires only name; new course gets
- //     seatStatus 'information_only', admissionOpen true, seatsRemaining =
- //     seatsTotal; archive (not delete) when applications are linked;
- //     restore flips archived back; fees.total = sum of components.
- //
- //   Analytics (L1264): conversion = ROUND(100 * confirmed/total)%; profile
- //   views (30d) and shortlists are REAL counters (migration 021 + timeline),
- //   replacing the reference's hardcoded demo values (implementation decision).
- package catalog
- 
+// college_portal_service.go — college self-service portal API (M3).
+//
+// Reference rules (aarvethu-app-v8.html):
+//
+//	collegeCompletion (L436–453) — 12 equal-weight checks:
+//	  basic details (name+institutionType+ownership+establishedYear),
+//	  legal (any of aishe/ugc/naac/aicte), representative.name,
+//	  location (state+city+address), infra (library|wifi|hostelBoys),
+//	  courses.length > 0, admission.eligibility, placement.avgPackage,
+//	  startup.available && != not_provided, career any true, hostel, food.
+//	missingSections (L455–471) labels (verbatim):
+//	  "Basic details","Legal & recognition","Official representative",
+//	  "Location","Infrastructure","Courses","Admission process",
+//	  "Placement data","Startup & innovation","Career support","Hostel",
+//	  "Food & mess".
+//
+//	computeARV (L478–487):
+//	  ratingPts     = ROUND((rating / 5) * 40)   — max 40
+//	  completePts   = ROUND((completion / 100) * 30) — max 30
+//	  engagementPts = MIN(10, ROUND(reviewsCount / 20)) — max 10
+//	  verifiedPts   = verified ? 20 : 0
+//	  score = MIN(100, sum); levels Basic 0 / Standard 50 / Premium 70 /
+//	  Elite 85. Sponsored NEVER affects the score (trust rule §12.2).
+//
+//	Submit for verification (L1249–1252):
+//	  correction_required → under_verification; else → submitted.
+//
+//	Course rules (L1278–1335): add requires only name; new course gets
+//	  seatStatus 'information_only', admissionOpen true, seatsRemaining =
+//	  seatsTotal; archive (not delete) when applications are linked;
+//	  restore flips archived back; fees.total = sum of components.
+//
+//	Analytics (L1264): conversion = ROUND(100 * confirmed/total)%; profile
+//	views (30d) and shortlists are REAL counters (migration 021 + timeline),
+//	replacing the reference's hardcoded demo values (implementation decision).
+package catalog
+
 import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"path/filepath"
 	"strings"
@@ -48,84 +49,84 @@ import (
 
 	phttp "github.com/aarvethu/server/internal/platform/http"
 )
- 
- // MissingSectionLabels are the reference MISSING_LABELS (L454), verbatim.
- var MissingSectionLabels = []string{
- 	"Basic details", "Legal & recognition", "Official representative",
- 	"Location", "Infrastructure", "Courses", "Admission process",
- 	"Placement data", "Startup & innovation", "Career support", "Hostel",
- 	"Food & mess",
- }
- 
- // ARVLevel is one reference ARV_LEVELS entry (L472–477).
- type ARVLevel struct {
- 	Name     string   `json:"name"`
- 	Min      int      `json:"min"`
- 	Benefits []string `json:"benefits"`
- }
- 
- // arvLevels mirrors the reference ARV_LEVELS, verbatim.
- var arvLevels = []ARVLevel{
- 	{Name: "Basic", Min: 0, Benefits: []string{"Standard platform listing"}},
- 	{Name: "Standard", Min: 50, Benefits: []string{"Standard listing", "Enhanced search visibility"}},
- 	{Name: "Premium", Min: 70, Benefits: []string{"Enhanced listing", "Priority placement in search results", "Extended profile promotion"}},
- 	{Name: "Elite", Min: 85, Benefits: []string{"Top visibility", "Priority support", "Full promotional features"}},
- }
- 
- // CollegeCompletion is the completion percentage plus missing sections.
- type CollegeCompletion struct {
- 	Percent         int      `json:"percent"`
- 	MissingSections []string `json:"missing_sections"`
- }
- 
- // ARVResult mirrors the reference computeARV return.
- type ARVResult struct {
- 	Score       int            `json:"score"`
- 	Breakdown   map[string]int `json:"breakdown"`
- 	Level       ARVLevel      `json:"level"`
- 	NextLevel   *ARVLevel      `json:"next_level,omitempty"`
- }
- 
- // PortalAnalytics mirrors the college analytics tab (L1264). All figures are
- // REAL counters: profile_views_30d from catalog.college_profile_views,
- // shortlists from the applications timeline, conversion = ROUND(100 *
- // confirmed/total).
- type PortalAnalytics struct {
- 	ProfileViews30d int `json:"profile_views_30d"`
- 	Shortlists      int `json:"shortlists"`
- 	ConversionRate  int `json:"conversion_rate"`
- 	TotalApps       int `json:"total_applications"`
- 	ConfirmedApps   int `json:"confirmed_applications"`
- }
- 
- // AddCourseRequest is the add-course payload (reference form: name, degree,
- // department, duration, eligibility, exam, seatsTotal, tuition).
- type AddCourseRequest struct {
- 	CourseCode  string `json:"course_code"` // optional; auto-generated when empty
- 	Name        string `json:"name"`
- 	Degree      string `json:"degree"`
- 	Department  string `json:"department"`
- 	Duration    string `json:"duration"`
- 	Eligibility string `json:"eligibility"`
- 	Exam        string `json:"exam"`
- 	SeatsTotal  int    `json:"seats_total"`
- 	Tuition     float64 `json:"tuition"`
- 	// AdmissionRoute is the image's "Admission mode" select (§6.1m); stored
- 	// as-is (free TEXT, empty allowed).
- 	AdmissionRoute string `json:"admission_route"`
- }
- 
- // UpdateCourseRequest carries the editable course fields (reference saveEdit).
- type UpdateCourseRequest struct {
- 	Name        string  `json:"name"`
- 	Degree      string  `json:"degree"`
- 	Department  string  `json:"department"`
- 	Duration    string  `json:"duration"`
- 	Eligibility string  `json:"eligibility"`
- 	Exam        string  `json:"exam"`
- 	Tuition     float64 `json:"tuition"`
- }
- 
+
+// MissingSectionLabels are the reference MISSING_LABELS (L454), verbatim.
+var MissingSectionLabels = []string{
+	"Basic details", "Legal & recognition", "Official representative",
+	"Location", "Infrastructure", "Courses", "Admission process",
+	"Placement data", "Startup & innovation", "Career support", "Hostel",
+	"Food & mess",
+}
+
+// ARVLevel is one reference ARV_LEVELS entry (L472–477).
+type ARVLevel struct {
+	Name     string   `json:"name"`
+	Min      int      `json:"min"`
+	Benefits []string `json:"benefits"`
+}
+
+// arvLevels mirrors the reference ARV_LEVELS, verbatim.
+var arvLevels = []ARVLevel{
+	{Name: "Basic", Min: 0, Benefits: []string{"Standard platform listing"}},
+	{Name: "Standard", Min: 50, Benefits: []string{"Standard listing", "Enhanced search visibility"}},
+	{Name: "Premium", Min: 70, Benefits: []string{"Enhanced listing", "Priority placement in search results", "Extended profile promotion"}},
+	{Name: "Elite", Min: 85, Benefits: []string{"Top visibility", "Priority support", "Full promotional features"}},
+}
+
+// CollegeCompletion is the completion percentage plus missing sections.
+type CollegeCompletion struct {
+	Percent         int      `json:"percent"`
+	MissingSections []string `json:"missing_sections"`
+}
+
+// ARVResult mirrors the reference computeARV return.
+type ARVResult struct {
+	Score     int            `json:"score"`
+	Breakdown map[string]int `json:"breakdown"`
+	Level     ARVLevel       `json:"level"`
+	NextLevel *ARVLevel      `json:"next_level,omitempty"`
+}
+
+// PortalAnalytics mirrors the college analytics tab (L1264). All figures are
+// REAL counters: profile_views_30d from catalog.college_profile_views,
+// shortlists from the applications timeline, conversion = ROUND(100 *
+// confirmed/total).
+type PortalAnalytics struct {
+	ProfileViews30d int `json:"profile_views_30d"`
+	Shortlists      int `json:"shortlists"`
+	ConversionRate  int `json:"conversion_rate"`
+	TotalApps       int `json:"total_applications"`
+	ConfirmedApps   int `json:"confirmed_applications"`
+}
+
+// AddCourseRequest is the add-course payload (reference form: name, degree,
+// department, duration, eligibility, exam, seatsTotal, tuition).
+type AddCourseRequest struct {
+	CourseCode  string  `json:"course_code"` // optional; auto-generated when empty
+	Name        string  `json:"name"`
+	Degree      string  `json:"degree"`
+	Department  string  `json:"department"`
+	Duration    string  `json:"duration"`
+	Eligibility string  `json:"eligibility"`
+	Exam        string  `json:"exam"`
+	SeatsTotal  int     `json:"seats_total"`
+	Tuition     float64 `json:"tuition"`
+	// AdmissionRoute is the image's "Admission mode" select (§6.1m); stored
+	// as-is (free TEXT, empty allowed).
+	AdmissionRoute string `json:"admission_route"`
+}
+
+// UpdateCourseRequest carries the editable course fields (reference saveEdit).
+type UpdateCourseRequest struct {
+	Name        string  `json:"name"`
+	Degree      string  `json:"degree"`
+	Department  string  `json:"department"`
+	Duration    string  `json:"duration"`
+	Eligibility string  `json:"eligibility"`
+	Exam        string  `json:"exam"`
+	Tuition     float64 `json:"tuition"`
+}
+
 // PortalService implements the college portal write side.
 type PortalService struct {
 	repo *Repository
@@ -151,6 +152,10 @@ func (s *PortalService) GetPortal(ctx context.Context, tx pgx.Tx, collegeID stri
 		return nil, phttp.NewNotFound("college not found")
 	}
 	detail.ImageURL = s.presignImageURL(ctx, detail.ImageURL)
+	detail.LogoURL = s.presignImageURL(ctx, detail.LogoURL)
+	for i := range detail.Photos {
+		detail.Photos[i].ObjectKey = s.presignImageURL(ctx, detail.Photos[i].ObjectKey)
+	}
 
 	completion := s.ComputeCompletion(detail)
 	arv := s.ComputeARV(detail, completion.Percent)
@@ -160,10 +165,10 @@ func (s *PortalService) GetPortal(ctx context.Context, tx pgx.Tx, collegeID stri
 	}
 
 	return map[string]interface{}{
-		"college":     detail,
-		"completion":  completion,
-		"arv":         arv,
-		"analytics":   analytics,
+		"college":    detail,
+		"completion": completion,
+		"arv":        arv,
+		"analytics":  analytics,
 	}, nil
 }
 
@@ -174,112 +179,112 @@ func (s *PortalService) presignImageURL(ctx context.Context, key string) string 
 	if key == "" || s.r2 == nil {
 		return key
 	}
-	u, err := s.r2.PresignGet(ctx, key, 15*time.Minute)
+	u, err := s.r2.PresignGet(ctx, key, time.Hour)
 	if err != nil {
 		return key
 	}
 	return u
 }
- 
- // ComputeCompletion applies the 12 reference checks to a CollegeDetail.
- func (s *PortalService) ComputeCompletion(d *CollegeDetail) CollegeCompletion {
- 	anyFlag := func(m map[string]any) bool {
- 		for _, v := range m {
- 			if b, ok := v.(bool); ok && b {
- 				return true
- 			}
- 		}
- 		return false
- 	}
- 	startupAvailable := ""
- 	if d.StartupFlags != nil {
- 		if v, ok := d.StartupFlags["available"].(string); ok {
- 			startupAvailable = v
- 		}
- 	}
- 	checks := []bool{
- 		// 1. Basic details
- 		d.Name != "" && d.InstitutionType != "" && d.Ownership != "" && d.EstablishedYear != nil && *d.EstablishedYear > 0,
- 		// 2. Legal & recognition (any)
- 		d.Legal != nil && (d.Legal.Aishe != "" || d.Legal.UGC != "" || d.Legal.NAAC != "" || d.Legal.AICTE != ""),
- 		// 3. Official representative
- 		d.Representative != nil && d.Representative.Name != "",
- 		// 4. Location
- 		d.State != "" && d.City != "" && d.Address != "",
- 		// 5. Infrastructure (any of library/wifi/hostelBoys)
- 		d.Infra != nil && (d.Infra.Library || d.Infra.Wifi || d.Infra.HostelBoys),
- 		// 6. Courses
- 		len(d.Courses) > 0,
- 		// 7. Admission process
- 		d.Admission != nil && d.Admission.Eligibility != "",
- 		// 8. Placement data
- 		d.Placement != nil && d.Placement.AvgPackage != nil && *d.Placement.AvgPackage > 0,
- 		// 9. Startup & innovation
- 		startupAvailable != "" && startupAvailable != "not_provided",
- 		// 10. Career support
- 		anyFlag(d.CareerFlags),
- 		// 11. Hostel
- 		d.Hostel != nil,
- 		// 12. Food & mess
- 		d.Food != nil,
- 	}
- 	done := 0
- 	missing := []string{}
- 	for i, ok := range checks {
- 		if ok {
- 			done++
- 		} else if i < len(MissingSectionLabels) {
- 			missing = append(missing, MissingSectionLabels[i])
- 		}
- 	}
- 	return CollegeCompletion{
- 		Percent:         (done * 100) / len(checks),
- 		MissingSections: missing,
- 	}
- }
- 
- // ComputeARV applies the reference formula (L478–487). Sponsored never
- // affects the score (trust rule §12.2).
- func (s *PortalService) ComputeARV(d *CollegeDetail, completionPct int) ARVResult {
- 	ratingPts := round(float64(d.Rating) / 5.0 * 40)
- 	completePts := round(float64(completionPct) / 100.0 * 30)
- 	engagementPts := min(10, round(float64(d.ReviewsCount)/20.0))
- 	verifiedPts := 0
- 	if d.PartnerStatus == "verified" {
- 		verifiedPts = 20
- 	}
- 	score := min(100, ratingPts+completePts+engagementPts+verifiedPts)
- 
- 	level := arvLevels[0]
- 	for i := len(arvLevels) - 1; i >= 0; i-- {
- 		if score >= arvLevels[i].Min {
- 			level = arvLevels[i]
- 			break
- 		}
- 	}
- 	var next *ARVLevel
- 	for i := range arvLevels {
- 		if arvLevels[i].Min > score {
- 			n := arvLevels[i]
- 			next = &n
- 			break
- 		}
- 	}
- 
- 	return ARVResult{
- 		Score: score,
- 		Breakdown: map[string]int{
- 			"rating":              ratingPts,     // /40
- 			"completeness":        completePts,   // /30
- 			"engagement":          engagementPts, // /10
- 			"verification":        verifiedPts,   // /20
- 		},
- 		Level:     level,
- 		NextLevel: next,
- 	}
- }
- 
- // GetMotivation returns the honest loss-aversion banner aggregates (Phase F):
+
+// ComputeCompletion applies the 12 reference checks to a CollegeDetail.
+func (s *PortalService) ComputeCompletion(d *CollegeDetail) CollegeCompletion {
+	anyFlag := func(m map[string]any) bool {
+		for _, v := range m {
+			if b, ok := v.(bool); ok && b {
+				return true
+			}
+		}
+		return false
+	}
+	startupAvailable := ""
+	if d.StartupFlags != nil {
+		if v, ok := d.StartupFlags["available"].(string); ok {
+			startupAvailable = v
+		}
+	}
+	checks := []bool{
+		// 1. Basic details
+		d.Name != "" && d.InstitutionType != "" && d.Ownership != "" && d.EstablishedYear != nil && *d.EstablishedYear > 0,
+		// 2. Legal & recognition (any)
+		d.Legal != nil && (d.Legal.Aishe != "" || d.Legal.UGC != "" || d.Legal.NAAC != "" || d.Legal.AICTE != ""),
+		// 3. Official representative
+		d.Representative != nil && d.Representative.Name != "",
+		// 4. Location
+		d.State != "" && d.City != "" && d.Address != "",
+		// 5. Infrastructure (any of library/wifi/hostelBoys)
+		d.Infra != nil && (d.Infra.Library || d.Infra.Wifi || d.Infra.HostelBoys),
+		// 6. Courses
+		len(d.Courses) > 0,
+		// 7. Admission process
+		d.Admission != nil && d.Admission.Eligibility != "",
+		// 8. Placement data
+		d.Placement != nil && d.Placement.AvgPackage != nil && *d.Placement.AvgPackage > 0,
+		// 9. Startup & innovation
+		startupAvailable != "" && startupAvailable != "not_provided",
+		// 10. Career support
+		anyFlag(d.CareerFlags),
+		// 11. Hostel
+		d.Hostel != nil,
+		// 12. Food & mess
+		d.Food != nil,
+	}
+	done := 0
+	missing := []string{}
+	for i, ok := range checks {
+		if ok {
+			done++
+		} else if i < len(MissingSectionLabels) {
+			missing = append(missing, MissingSectionLabels[i])
+		}
+	}
+	return CollegeCompletion{
+		Percent:         (done * 100) / len(checks),
+		MissingSections: missing,
+	}
+}
+
+// ComputeARV applies the reference formula (L478–487). Sponsored never
+// affects the score (trust rule §12.2).
+func (s *PortalService) ComputeARV(d *CollegeDetail, completionPct int) ARVResult {
+	ratingPts := round(float64(d.Rating) / 5.0 * 40)
+	completePts := round(float64(completionPct) / 100.0 * 30)
+	engagementPts := min(10, round(float64(d.ReviewsCount)/20.0))
+	verifiedPts := 0
+	if d.PartnerStatus == "verified" {
+		verifiedPts = 20
+	}
+	score := min(100, ratingPts+completePts+engagementPts+verifiedPts)
+
+	level := arvLevels[0]
+	for i := len(arvLevels) - 1; i >= 0; i-- {
+		if score >= arvLevels[i].Min {
+			level = arvLevels[i]
+			break
+		}
+	}
+	var next *ARVLevel
+	for i := range arvLevels {
+		if arvLevels[i].Min > score {
+			n := arvLevels[i]
+			next = &n
+			break
+		}
+	}
+
+	return ARVResult{
+		Score: score,
+		Breakdown: map[string]int{
+			"rating":       ratingPts,     // /40
+			"completeness": completePts,   // /30
+			"engagement":   engagementPts, // /10
+			"verification": verifiedPts,   // /20
+		},
+		Level:     level,
+		NextLevel: next,
+	}
+}
+
+// GetMotivation returns the honest loss-aversion banner aggregates (Phase F):
 // the college's own 30-day views vs its total applications, plus the
 // platform-wide weekly application count.
 func (s *PortalService) GetMotivation(ctx context.Context, tx pgx.Tx, collegeID string) (*MotivationBanner, error) {
@@ -287,27 +292,27 @@ func (s *PortalService) GetMotivation(ctx context.Context, tx pgx.Tx, collegeID 
 }
 
 // SubmitForVerification applies the reference status rule (L1249–1252):
- // correction_required → under_verification; otherwise → submitted.
- // Reference guard (L1254): the submit button only renders when the college is
- // NOT already verified — enforce the same server-side.
- func (s *PortalService) SubmitForVerification(ctx context.Context, tx pgx.Tx, collegeID string) (string, error) {
- 	current, err := s.repo.GetPartnerStatus(ctx, tx, collegeID)
- 	if err != nil {
- 		return "", err
- 	}
- 	if current == "verified" {
- 		return "", phttp.NewBadRequest("college is already verified")
- 	}
- 	next := "submitted"
- 	if current == "correction_required" {
- 		next = "under_verification"
- 	}
- 	if err := s.repo.SetPartnerStatus(ctx, tx, collegeID, next); err != nil {
- 		return "", err
- 	}
- 	return next, nil
- }
- 
+// correction_required → under_verification; otherwise → submitted.
+// Reference guard (L1254): the submit button only renders when the college is
+// NOT already verified — enforce the same server-side.
+func (s *PortalService) SubmitForVerification(ctx context.Context, tx pgx.Tx, collegeID string) (string, error) {
+	current, err := s.repo.GetPartnerStatus(ctx, tx, collegeID)
+	if err != nil {
+		return "", err
+	}
+	if current == "verified" {
+		return "", phttp.NewBadRequest("college is already verified")
+	}
+	next := "submitted"
+	if current == "correction_required" {
+		next = "under_verification"
+	}
+	if err := s.repo.SetPartnerStatus(ctx, tx, collegeID, next); err != nil {
+		return "", err
+	}
+	return next, nil
+}
+
 // UpdateBasicDetails patches the college's own basic fields (profile editor,
 // reference CollegeProfileEditor L1270–1277).
 func (s *PortalService) UpdateBasicDetails(ctx context.Context, tx pgx.Tx, collegeID string, fields map[string]interface{}) error {
@@ -365,10 +370,12 @@ var allowedImageExt = map[string]string{
 	".jpeg": "image/jpeg",
 	".png":  "image/png",
 	".webp": "image/webp",
+	".svg":  "image/svg+xml",
 }
 
 // MaxCollegeImageSize caps the uploaded building photo at 5MB.
 const MaxCollegeImageSize = 5 << 20
+const MaxCollegeLogoSize = 2 << 20
 
 // UploadCollegeImage stores the college's building photo in R2 and records its
 // object key in catalog.colleges.image_url. Single mutation path (§3.5) with
@@ -382,6 +389,9 @@ func (s *PortalService) UploadCollegeImage(ctx context.Context, tx pgx.Tx, colle
 	if !ok {
 		return "", phttp.NewBadRequest("only JPG, PNG or WEBP images are allowed")
 	}
+	if contentType != "" && contentType != ct {
+		return "", phttp.NewBadRequest("image content type does not match its extension")
+	}
 	limited := io.LimitReader(body, MaxCollegeImageSize+1)
 	data, err := io.ReadAll(limited)
 	if err != nil {
@@ -393,7 +403,7 @@ func (s *PortalService) UploadCollegeImage(ctx context.Context, tx pgx.Tx, colle
 	if len(data) == 0 {
 		return "", phttp.NewBadRequest("empty image file")
 	}
-	key := "colleges/" + collegeID + "/cover" + ext
+	key := "colleges/" + collegeID + "/cover/cover" + ext
 	if err := s.r2.Put(ctx, key, bytes.NewReader(data), ct); err != nil {
 		return "", err
 	}
@@ -402,152 +412,259 @@ func (s *PortalService) UploadCollegeImage(ctx context.Context, tx pgx.Tx, colle
 	}
 	return s.presignImageURL(ctx, key), nil
 }
- 
- // UpdateSection upserts a 1:1 extension table (legal, representative, bank,
- // infra, admission, placement, hostel, food) or the JSONB flag sets (startup,
- // career). Mirrors the reference CollegeProfileEditor section editors
- // (aarvethu-app-v8.html L1270–1374).
- func (s *PortalService) UpdateSection(ctx context.Context, tx pgx.Tx, collegeID, section string, fields map[string]interface{}) error {
- 	switch section {
- 	case "legal", "representative", "bank", "infra", "admission", "placement", "hostel", "food":
- 		return s.repo.UpsertSection(ctx, tx, collegeID, section, fields)
- 	case "startup":
- 		return s.repo.UpdateFlags(ctx, tx, collegeID, "startup_flags", fields, startupFlagKeys)
- 	case "career":
- 		return s.repo.UpdateFlags(ctx, tx, collegeID, "career_flags", fields, careerFlagKeys)
- 	default:
- 		return phttp.NewBadRequest("unknown section: " + section)
- 	}
- }
- 
- // startupFlagKeys are the reference CollegeStartupEditor fields (L1346–1350).
- // "available" is the only non-boolean key (not_provided/available/not_available).
- var startupFlagKeys = map[string]bool{
- 	"available": true, "incubation": true, "lab": true, "eCell": true,
- 	"mentorship": true, "funding": true, "hackathons": true, "programs": true,
- 	"collaboration": true,
- }
- 
- // careerFlagKeys are the reference CollegeCareerEditor fields (L1351–1355).
- var careerFlagKeys = map[string]bool{
- 	"counselling": true, "higherStudies": true, "examSupport": true,
- 	"internshipAssistance": true, "industryProjects": true, "alumniNetwork": true,
- }
- 
- // UpdateFoodMenu upserts one day's menu (reference CollegeFoodEditor L1363–1369,
- // stamps last_updated).
- func (s *PortalService) UpdateFoodMenu(ctx context.Context, tx pgx.Tx, collegeID, day string, meals map[string]interface{}) error {
- 	switch day {
- 	case "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday":
- 	default:
- 		return phttp.NewBadRequest("invalid day")
- 	}
- 	return s.repo.UpsertFoodMenu(ctx, tx, collegeID, day, meals)
- }
- 
- // AddCourse creates a course (reference addCourse L1289–1290: only the name
- // is required; defaults seatStatus=information_only, admissionOpen=true,
- // seatsRemaining=seatsTotal, fees.total=tuition).
- func (s *PortalService) AddCourse(ctx context.Context, tx pgx.Tx, collegeID string, req AddCourseRequest) (*CourseDetail, error) {
- 	if req.Name == "" {
- 		return nil, phttp.NewBadRequest("Course name is required.")
- 	}
- 	seatsTotal := req.SeatsTotal
- 	if seatsTotal < 0 {
- 		seatsTotal = 0
- 	}
- 	course := &CourseDetail{
- 		CourseCode:     req.CourseCode,
- 		Name:           req.Name,
- 		Degree:         req.Degree,
- 		Department:     req.Department,
- 		Duration:       req.Duration,
- 		Eligibility:    req.Eligibility,
- 		Exam:           orDefault(req.Exam, "None"),
- 		SeatsTotal:     seatsTotal,
- 		SeatsRemaining: seatsTotal,
- 		SeatStatus:     "information_only",
- 		AdmissionOpen:  true,
- 		AdmissionRoute: req.AdmissionRoute,
- 	}
- 	if err := s.repo.InsertCourse(ctx, tx, collegeID, course, req.Tuition); err != nil {
- 		return nil, err
- 	}
- 	return course, nil
- }
- 
- // UpdateCourse edits a course's editable fields (reference saveEdit L1297–1313:
- // name, degree, department, duration, eligibility, exam, tuition — with
- // fees.total recomputed as the sum of all components).
- func (s *PortalService) UpdateCourse(ctx context.Context, tx pgx.Tx, collegeID, courseID string, req UpdateCourseRequest) error {
- 	if req.Name == "" {
- 		return phttp.NewBadRequest("Course name is required.")
- 	}
- 	return s.repo.UpdateCourse(ctx, tx, collegeID, courseID, req)
- }
- 
- // RemoveCourse archives or deletes (reference removeCourse L1314–1328):
- // if any application references the course → archive; else hard delete.
- func (s *PortalService) RemoveCourse(ctx context.Context, tx pgx.Tx, collegeID, courseID string) (string, error) {
- 	linked, err := s.repo.CourseHasApplications(ctx, tx, courseID)
- 	if err != nil {
- 		return "", err
- 	}
- 	if linked {
- 		if err := s.repo.ArchiveCourse(ctx, tx, collegeID, courseID, true); err != nil {
- 			return "", err
- 		}
- 		return "archived", nil
- 	}
- 	if err := s.repo.DeleteCourse(ctx, tx, collegeID, courseID); err != nil {
- 		return "", err
- 	}
- 	return "deleted", nil
- }
- 
- // RestoreCourse un-archives (reference restoreCourse L1329–1332).
- func (s *PortalService) RestoreCourse(ctx context.Context, tx pgx.Tx, collegeID, courseID string) error {
- 	return s.repo.ArchiveCourse(ctx, tx, collegeID, courseID, false)
- }
- 
- // UpdateSeats edits seatsTotal/seatsRemaining/seatStatus (reference seats
- // editor L1261 — fields persist on change).
- func (s *PortalService) UpdateSeats(ctx context.Context, tx pgx.Tx, collegeID, courseID string, seatsTotal, seatsRemaining *int, seatStatus *string) error {
- 	if seatStatus != nil {
- 		switch *seatStatus {
- 		case "live_verified", "recently_verified", "information_only":
- 		default:
- 			return phttp.NewBadRequest("invalid seat status")
- 		}
- 	}
- 	return s.repo.UpdateSeats(ctx, tx, collegeID, courseID, seatsTotal, seatsRemaining, seatStatus)
- }
- 
- // ReplyReview appends the college response (reference L1266–1269 — no length
- // validation; response shown as "College response: <text>").
- func (s *PortalService) ReplyReview(ctx context.Context, tx pgx.Tx, collegeID, reviewID, response string) error {
- 	if response == "" {
- 		return phttp.NewBadRequest("response text is required")
- 	}
- 	return s.repo.SetReviewResponse(ctx, tx, collegeID, reviewID, response)
- }
- 
- // round mirrors Math.round (half away from zero for positives).
- func round(f float64) int {
- 	i := int(f)
- 	if f-float64(i) >= 0.5 {
- 		return i + 1
- 	}
- 	return i
- }
- 
- func min(a, b int) int {
- 	if a < b {
- 		return a
- 	}
- 	return b
- }
- 
+
+func (s *PortalService) UploadCollegeLogo(ctx context.Context, tx pgx.Tx, collegeID, filename, contentType string, body io.Reader) (string, error) {
+	if s.r2 == nil {
+		return "", phttp.NewBadRequest("image storage is not configured")
+	}
+	ext := strings.ToLower(filepath.Ext(filename))
+	ct, ok := allowedImageExt[ext]
+	if !ok {
+		return "", phttp.NewBadRequest("only JPG, PNG, WEBP or SVG logos are allowed")
+	}
+	if contentType != "" && contentType != ct {
+		return "", phttp.NewBadRequest("image content type does not match its extension")
+	}
+	data, err := readMedia(body, MaxCollegeLogoSize)
+	if err != nil {
+		return "", err
+	}
+	key := "colleges/" + collegeID + "/logo/logo" + ext
+	if err := s.r2.Put(ctx, key, bytes.NewReader(data), ct); err != nil {
+		return "", err
+	}
+	if err := s.repo.SetCollegeLogoURL(ctx, tx, collegeID, key); err != nil {
+		return "", err
+	}
+	return s.presignImageURL(ctx, key), nil
+}
+
+func (s *PortalService) UploadCollegePhoto(ctx context.Context, tx pgx.Tx, collegeID, filename, contentType string, body io.Reader) (CollegePhoto, error) {
+	var photo CollegePhoto
+	if s.r2 == nil {
+		return photo, phttp.NewBadRequest("image storage is not configured")
+	}
+	count, err := s.repo.CountCollegePhotos(ctx, tx, collegeID)
+	if err != nil {
+		return photo, err
+	}
+	if count >= 20 {
+		return photo, phttp.NewBadRequest("a gallery can contain at most 20 photos")
+	}
+	ext := strings.ToLower(filepath.Ext(filename))
+	if ext == ".svg" {
+		return photo, phttp.NewBadRequest("gallery photos must be JPG, PNG or WEBP")
+	}
+	ct, ok := allowedImageExt[ext]
+	if !ok {
+		return photo, phttp.NewBadRequest("only JPG, PNG or WEBP images are allowed")
+	}
+	if contentType != "" && contentType != ct {
+		return photo, phttp.NewBadRequest("image content type does not match its extension")
+	}
+	data, err := readMedia(body, MaxCollegeImageSize)
+	if err != nil {
+		return photo, err
+	}
+	key := "colleges/" + collegeID + "/gallery/" + time.Now().UTC().Format("20060102T150405.000000000") + "-" + fmt.Sprint(count+1) + ext
+	if err := s.r2.Put(ctx, key, bytes.NewReader(data), ct); err != nil {
+		return photo, err
+	}
+	photo, err = s.repo.InsertCollegePhoto(ctx, tx, collegeID, key, count)
+	if err != nil {
+		return CollegePhoto{}, err
+	}
+	photo.ObjectKey = s.presignImageURL(ctx, photo.ObjectKey)
+	return photo, nil
+}
+
+func readMedia(body io.Reader, max int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(body, max+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) == 0 {
+		return nil, phttp.NewBadRequest("empty image file")
+	}
+	if int64(len(data)) > max {
+		return nil, phttp.NewBadRequest("image is too large")
+	}
+	return data, nil
+}
+
+func (s *PortalService) DeleteCollegePhoto(ctx context.Context, tx pgx.Tx, collegeID, photoID string) error {
+	key, err := s.repo.DeleteCollegePhoto(ctx, tx, collegeID, photoID)
+	if err != nil {
+		return err
+	}
+	if s.r2 != nil {
+		_ = s.r2.Delete(ctx, key)
+	}
+	return nil
+}
+
+func (s *PortalService) ReorderCollegePhotos(ctx context.Context, tx pgx.Tx, collegeID string, photoIDs []string) error {
+	if len(photoIDs) > 20 {
+		return phttp.NewBadRequest("a gallery can contain at most 20 photos")
+	}
+	seen := make(map[string]bool, len(photoIDs))
+	for position, photoID := range photoIDs {
+		if seen[photoID] {
+			return phttp.NewBadRequest("photo ids must be unique")
+		}
+		seen[photoID] = true
+		if err := s.repo.SetCollegePhotoPosition(ctx, tx, collegeID, photoID, position); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// UpdateSection upserts a 1:1 extension table (legal, representative, bank,
+// infra, admission, placement, hostel, food) or the JSONB flag sets (startup,
+// career). Mirrors the reference CollegeProfileEditor section editors
+// (aarvethu-app-v8.html L1270–1374).
+func (s *PortalService) UpdateSection(ctx context.Context, tx pgx.Tx, collegeID, section string, fields map[string]interface{}) error {
+	switch section {
+	case "legal", "representative", "bank", "infra", "admission", "placement", "hostel", "food":
+		return s.repo.UpsertSection(ctx, tx, collegeID, section, fields)
+	case "startup":
+		return s.repo.UpdateFlags(ctx, tx, collegeID, "startup_flags", fields, startupFlagKeys)
+	case "career":
+		return s.repo.UpdateFlags(ctx, tx, collegeID, "career_flags", fields, careerFlagKeys)
+	default:
+		return phttp.NewBadRequest("unknown section: " + section)
+	}
+}
+
+// startupFlagKeys are the reference CollegeStartupEditor fields (L1346–1350).
+// "available" is the only non-boolean key (not_provided/available/not_available).
+var startupFlagKeys = map[string]bool{
+	"available": true, "incubation": true, "lab": true, "eCell": true,
+	"mentorship": true, "funding": true, "hackathons": true, "programs": true,
+	"collaboration": true,
+}
+
+// careerFlagKeys are the reference CollegeCareerEditor fields (L1351–1355).
+var careerFlagKeys = map[string]bool{
+	"counselling": true, "higherStudies": true, "examSupport": true,
+	"internshipAssistance": true, "industryProjects": true, "alumniNetwork": true,
+}
+
+// UpdateFoodMenu upserts one day's menu (reference CollegeFoodEditor L1363–1369,
+// stamps last_updated).
+func (s *PortalService) UpdateFoodMenu(ctx context.Context, tx pgx.Tx, collegeID, day string, meals map[string]interface{}) error {
+	switch day {
+	case "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday":
+	default:
+		return phttp.NewBadRequest("invalid day")
+	}
+	return s.repo.UpsertFoodMenu(ctx, tx, collegeID, day, meals)
+}
+
+// AddCourse creates a course (reference addCourse L1289–1290: only the name
+// is required; defaults seatStatus=information_only, admissionOpen=true,
+// seatsRemaining=seatsTotal, fees.total=tuition).
+func (s *PortalService) AddCourse(ctx context.Context, tx pgx.Tx, collegeID string, req AddCourseRequest) (*CourseDetail, error) {
+	if req.Name == "" {
+		return nil, phttp.NewBadRequest("Course name is required.")
+	}
+	seatsTotal := req.SeatsTotal
+	if seatsTotal < 0 {
+		seatsTotal = 0
+	}
+	course := &CourseDetail{
+		CourseCode:     req.CourseCode,
+		Name:           req.Name,
+		Degree:         req.Degree,
+		Department:     req.Department,
+		Duration:       req.Duration,
+		Eligibility:    req.Eligibility,
+		Exam:           orDefault(req.Exam, "None"),
+		SeatsTotal:     seatsTotal,
+		SeatsRemaining: seatsTotal,
+		SeatStatus:     "information_only",
+		AdmissionOpen:  true,
+		AdmissionRoute: req.AdmissionRoute,
+	}
+	if err := s.repo.InsertCourse(ctx, tx, collegeID, course, req.Tuition); err != nil {
+		return nil, err
+	}
+	return course, nil
+}
+
+// UpdateCourse edits a course's editable fields (reference saveEdit L1297–1313:
+// name, degree, department, duration, eligibility, exam, tuition — with
+// fees.total recomputed as the sum of all components).
+func (s *PortalService) UpdateCourse(ctx context.Context, tx pgx.Tx, collegeID, courseID string, req UpdateCourseRequest) error {
+	if req.Name == "" {
+		return phttp.NewBadRequest("Course name is required.")
+	}
+	return s.repo.UpdateCourse(ctx, tx, collegeID, courseID, req)
+}
+
+// RemoveCourse archives or deletes (reference removeCourse L1314–1328):
+// if any application references the course → archive; else hard delete.
+func (s *PortalService) RemoveCourse(ctx context.Context, tx pgx.Tx, collegeID, courseID string) (string, error) {
+	linked, err := s.repo.CourseHasApplications(ctx, tx, courseID)
+	if err != nil {
+		return "", err
+	}
+	if linked {
+		if err := s.repo.ArchiveCourse(ctx, tx, collegeID, courseID, true); err != nil {
+			return "", err
+		}
+		return "archived", nil
+	}
+	if err := s.repo.DeleteCourse(ctx, tx, collegeID, courseID); err != nil {
+		return "", err
+	}
+	return "deleted", nil
+}
+
+// RestoreCourse un-archives (reference restoreCourse L1329–1332).
+func (s *PortalService) RestoreCourse(ctx context.Context, tx pgx.Tx, collegeID, courseID string) error {
+	return s.repo.ArchiveCourse(ctx, tx, collegeID, courseID, false)
+}
+
+// UpdateSeats edits seatsTotal/seatsRemaining/seatStatus (reference seats
+// editor L1261 — fields persist on change).
+func (s *PortalService) UpdateSeats(ctx context.Context, tx pgx.Tx, collegeID, courseID string, seatsTotal, seatsRemaining *int, seatStatus *string) error {
+	if seatStatus != nil {
+		switch *seatStatus {
+		case "live_verified", "recently_verified", "information_only":
+		default:
+			return phttp.NewBadRequest("invalid seat status")
+		}
+	}
+	return s.repo.UpdateSeats(ctx, tx, collegeID, courseID, seatsTotal, seatsRemaining, seatStatus)
+}
+
+// ReplyReview appends the college response (reference L1266–1269 — no length
+// validation; response shown as "College response: <text>").
+func (s *PortalService) ReplyReview(ctx context.Context, tx pgx.Tx, collegeID, reviewID, response string) error {
+	if response == "" {
+		return phttp.NewBadRequest("response text is required")
+	}
+	return s.repo.SetReviewResponse(ctx, tx, collegeID, reviewID, response)
+}
+
+// round mirrors Math.round (half away from zero for positives).
+func round(f float64) int {
+	i := int(f)
+	if f-float64(i) >= 0.5 {
+		return i + 1
+	}
+	return i
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+
 func orDefault(v, d string) string {
 	if v == "" {
 		return d

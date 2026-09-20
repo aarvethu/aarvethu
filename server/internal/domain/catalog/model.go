@@ -1,4 +1,4 @@
-// Package catalog implements the catalog domain (13 tables: colleges, courses, fees, reviews, all college sub-profiles).
+// Package catalog implements the catalog domain (14 tables: colleges, photos, courses, fees, reviews, and college sub-profiles).
 // server-architecture.md §5.2.
 package catalog
 
@@ -101,8 +101,10 @@ type CollegeDetail struct {
 	FacebookURL   string `json:"facebook_url"`
 	// ImageURL is the R2 object key of the uploaded building photo (migration
 	// 032). Empty when the college has not uploaded one yet (empty state).
-	ImageURL  string    `json:"image_url"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ImageURL  string         `json:"image_url"`
+	LogoURL   string         `json:"logo_url"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	Photos    []CollegePhoto `json:"photos"`
 
 	Legal          *CollegeLegal          `json:"legal,omitempty"`
 	Representative *CollegeRepresentative `json:"representative,omitempty"`
@@ -114,6 +116,12 @@ type CollegeDetail struct {
 	Food           *CollegeFood           `json:"food,omitempty"`
 	Courses        []CourseDetail         `json:"courses"`
 	Reviews        []ReviewDetail         `json:"reviews"`
+}
+
+type CollegePhoto struct {
+	ID        string `json:"id"`
+	ObjectKey string `json:"url"`
+	Position  int    `json:"position"`
 }
 
 // CollegeLegal mirrors catalog.college_legal.

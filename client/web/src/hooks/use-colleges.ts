@@ -25,7 +25,8 @@ export interface CollegeCard {
     courses_count?: number;
     has_open_drive?: boolean;
     naac?: string;
-    image_url?: string;
+	    image_url?: string;
+	    logo_url?: string;
     updated_at: string;
   }
  

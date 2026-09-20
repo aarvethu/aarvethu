@@ -1,41 +1,41 @@
- // college_portal_repository.go — SQL for the college portal write side (M3).
- // All writes are RLS-scoped to the caller's college (app.current_college_id).
- package catalog
- 
- import (
- 	"context"
- 	"crypto/rand"
- 	"encoding/json"
- 	"errors"
- 	"fmt"
- 	"strings"
- 	"time"
+// college_portal_repository.go — SQL for the college portal write side (M3).
+// All writes are RLS-scoped to the caller's college (app.current_college_id).
+package catalog
 
- 	"github.com/jackc/pgx/v5"
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
 
- 	phttp "github.com/aarvethu/server/internal/platform/http"
- )
- 
- // GetPartnerStatus returns the college's current partner_status.
- func (r *Repository) GetPartnerStatus(ctx context.Context, tx pgx.Tx, collegeID string) (string, error) {
- 	var status string
- 	err := tx.QueryRow(ctx,
- 		`SELECT partner_status::text FROM catalog.colleges WHERE id = $1::uuid`, collegeID).Scan(&status)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return "", fmt.Errorf("college not found")
- 	}
- 	return status, err
- }
- 
- // SetPartnerStatus updates the college's partner status (college submit path;
- // admin verify/suspend path calls this too under the admin context).
- func (r *Repository) SetPartnerStatus(ctx context.Context, tx pgx.Tx, collegeID, status string) error {
- 	_, err := tx.Exec(ctx, `
+	"github.com/jackc/pgx/v5"
+
+	phttp "github.com/aarvethu/server/internal/platform/http"
+)
+
+// GetPartnerStatus returns the college's current partner_status.
+func (r *Repository) GetPartnerStatus(ctx context.Context, tx pgx.Tx, collegeID string) (string, error) {
+	var status string
+	err := tx.QueryRow(ctx,
+		`SELECT partner_status::text FROM catalog.colleges WHERE id = $1::uuid`, collegeID).Scan(&status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("college not found")
+	}
+	return status, err
+}
+
+// SetPartnerStatus updates the college's partner status (college submit path;
+// admin verify/suspend path calls this too under the admin context).
+func (r *Repository) SetPartnerStatus(ctx context.Context, tx pgx.Tx, collegeID, status string) error {
+	_, err := tx.Exec(ctx, `
  		UPDATE catalog.colleges SET partner_status = $2::college_status
  		WHERE id = $1::uuid`, collegeID, status)
- 	return err
- }
- 
+	return err
+}
+
 // UpdateCollegeFields patches whitelisted basic-detail columns.
 func (r *Repository) UpdateCollegeFields(ctx context.Context, tx pgx.Tx, collegeID string, fields map[string]interface{}, allowed map[string]bool) error {
 	var sets []string
@@ -65,325 +65,366 @@ func (r *Repository) SetCollegeImageURL(ctx context.Context, tx pgx.Tx, collegeI
 		`UPDATE catalog.colleges SET image_url = $2 WHERE id = $1::uuid`, collegeID, key)
 	return err
 }
- 
- // sectionTables maps section names to their tables + upsertable columns.
- var sectionTables = map[string]struct {
- 	table  string
- 	cols   map[string]string // json field -> column
- }{
- 	"legal": {table: "college_legal", cols: map[string]string{
- 		"aishe": "aishe", "ugc": "ugc", "aicte": "aicte", "naac": "naac",
- 		"nba": "nba", "nirf": "nirf", "affiliation_number": "affiliation_number", "validity": "validity",
- 	}},
- 	"representative": {table: "college_representative", cols: map[string]string{
- 		"name": "name", "designation": "designation", "email": "email",
- 		"mobile": "mobile", "department": "department",
- 	}},
- 	"bank": {table: "college_bank_details", cols: map[string]string{
- 		"account_name": "account_name", "account_number": "account_number", "ifsc": "ifsc",
- 	}},
- 	"infra": {table: "college_infra", cols: map[string]string{
- 		"campus_area": "campus_area", "buildings": "buildings", "classrooms": "classrooms", "labs": "labs",
- 		"library": "library", "hostel_boys": "hostel_boys", "hostel_girls": "hostel_girls",
- 		"cafeteria": "cafeteria", "sports": "sports", "gym": "gym", "auditorium": "auditorium",
- 		"medical": "medical", "transport": "transport", "wifi": "wifi",
- 		"accessibility": "accessibility", "parking": "parking",
- 	}},
- 	"admission": {table: "college_admission", cols: map[string]string{
- 		"eligibility": "eligibility", "entrance_exam": "entrance_exam", "merit_criteria": "merit_criteria",
- 		"cutoff": "cutoff", "counselling": "counselling", "required_documents": "required_documents",
- 		"application_fee": "application_fee", "selection_process": "selection_process",
- 		"interview": "interview", "deadline": "deadline", "refund_cancellation": "refund_cancellation",
- 		"admission_cancellation_days": "admission_cancellation_days",
- 	}},
- 	"placement": {table: "college_placement", cols: map[string]string{
- 		"percentage": "percentage", "avg_package": "avg_package", "median_package": "median_package",
- 		"highest_package": "highest_package", "lowest_package": "lowest_package",
- 		"students_placed": "students_placed", "recruiters": "recruiters", "year": "year",
- 		"training_mock_interviews": "training_mock_interviews", "training_resume_support": "training_resume_support",
- 		"training_aptitude": "training_aptitude", "training_soft_skills": "training_soft_skills",
- 		"training_industry_interaction": "training_industry_interaction",
- 	}},
- 	"hostel": {table: "college_hostel", cols: map[string]string{
- 		"boys_available": "boys_available", "boys_capacity": "boys_capacity", "boys_room_types": "boys_room_types",
- 		"girls_available": "girls_available", "girls_capacity": "girls_capacity", "girls_room_types": "girls_room_types",
- 		"fee": "fee", "deposit": "deposit", "mess_fee": "mess_fee", "electricity": "electricity",
- 		"laundry": "laundry", "amenities": "amenities", "visitor_rules": "visitor_rules",
- 		"curfew": "curfew", "distance_from_academic": "distance_from_academic",
- 	}},
- 	"food": {table: "college_food", cols: map[string]string{
- 		"options": "options",
- 	}},
- }
- 
- // UpsertSection INSERT ... ON CONFLICT (college_id) DO UPDATE for a 1:1
- // extension table, restricted to the whitelisted columns.
- func (r *Repository) UpsertSection(ctx context.Context, tx pgx.Tx, collegeID, section string, fields map[string]interface{}) error {
- 	cfg, ok := sectionTables[section]
- 	if !ok {
- 		return fmt.Errorf("unknown section: %s", section)
- 	}
- 	var colList, valList, updateList []string
- 	var args []interface{}
- 	for json, col := range cfg.cols {
- 		val, present := fields[json]
- 		if !present {
- 			continue
- 		}
- 		args = append(args, val)
- 		n := len(args)
- 		colList = append(colList, col)
- 		valList = append(valList, fmt.Sprintf("$%d", n))
- 		updateList = append(updateList, fmt.Sprintf("%s = EXCLUDED.%s", col, col))
- 	}
- 	if len(colList) == 0 {
- 		return nil
- 	}
- 	args = append(args, collegeID)
- 	query := fmt.Sprintf(`
+
+func (r *Repository) SetCollegeLogoURL(ctx context.Context, tx pgx.Tx, collegeID, key string) error {
+	_, err := tx.Exec(ctx, `UPDATE catalog.colleges SET logo_url=$2 WHERE id=$1::uuid`, collegeID, key)
+	return err
+}
+
+func (r *Repository) CountCollegePhotos(ctx context.Context, tx pgx.Tx, collegeID string) (int, error) {
+	var count int
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM catalog.college_photos WHERE college_id=$1::uuid`, collegeID).Scan(&count)
+	return count, err
+}
+
+func (r *Repository) InsertCollegePhoto(ctx context.Context, tx pgx.Tx, collegeID, key string, position int) (CollegePhoto, error) {
+	var photo CollegePhoto
+	err := tx.QueryRow(ctx, `INSERT INTO catalog.college_photos (college_id, object_key, position)
+		VALUES ($1::uuid, $2, $3) RETURNING id::text, object_key, position`, collegeID, key, position).
+		Scan(&photo.ID, &photo.ObjectKey, &photo.Position)
+	return photo, err
+}
+
+func (r *Repository) DeleteCollegePhoto(ctx context.Context, tx pgx.Tx, collegeID, photoID string) (string, error) {
+	var key string
+	err := tx.QueryRow(ctx, `DELETE FROM catalog.college_photos
+		WHERE id=$1::uuid AND college_id=$2::uuid RETURNING object_key`, photoID, collegeID).Scan(&key)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", phttp.NewNotFound("photo not found")
+	}
+	return key, err
+}
+
+func (r *Repository) SetCollegePhotoPosition(ctx context.Context, tx pgx.Tx, collegeID, photoID string, position int) error {
+	tag, err := tx.Exec(ctx, `UPDATE catalog.college_photos SET position=$3
+		WHERE id=$1::uuid AND college_id=$2::uuid`, photoID, collegeID, position)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return phttp.NewNotFound("photo not found")
+	}
+	return nil
+}
+
+// sectionTables maps section names to their tables + upsertable columns.
+var sectionTables = map[string]struct {
+	table string
+	cols  map[string]string // json field -> column
+}{
+	"legal": {table: "college_legal", cols: map[string]string{
+		"aishe": "aishe", "ugc": "ugc", "aicte": "aicte", "naac": "naac",
+		"nba": "nba", "nirf": "nirf", "affiliation_number": "affiliation_number", "validity": "validity",
+	}},
+	"representative": {table: "college_representative", cols: map[string]string{
+		"name": "name", "designation": "designation", "email": "email",
+		"mobile": "mobile", "department": "department",
+	}},
+	"bank": {table: "college_bank_details", cols: map[string]string{
+		"account_name": "account_name", "account_number": "account_number", "ifsc": "ifsc",
+	}},
+	"infra": {table: "college_infra", cols: map[string]string{
+		"campus_area": "campus_area", "buildings": "buildings", "classrooms": "classrooms", "labs": "labs",
+		"library": "library", "hostel_boys": "hostel_boys", "hostel_girls": "hostel_girls",
+		"cafeteria": "cafeteria", "sports": "sports", "gym": "gym", "auditorium": "auditorium",
+		"medical": "medical", "transport": "transport", "wifi": "wifi",
+		"accessibility": "accessibility", "parking": "parking",
+	}},
+	"admission": {table: "college_admission", cols: map[string]string{
+		"eligibility": "eligibility", "entrance_exam": "entrance_exam", "merit_criteria": "merit_criteria",
+		"cutoff": "cutoff", "counselling": "counselling", "required_documents": "required_documents",
+		"application_fee": "application_fee", "selection_process": "selection_process",
+		"interview": "interview", "deadline": "deadline", "refund_cancellation": "refund_cancellation",
+		"admission_cancellation_days": "admission_cancellation_days",
+	}},
+	"placement": {table: "college_placement", cols: map[string]string{
+		"percentage": "percentage", "avg_package": "avg_package", "median_package": "median_package",
+		"highest_package": "highest_package", "lowest_package": "lowest_package",
+		"students_placed": "students_placed", "recruiters": "recruiters", "year": "year",
+		"training_mock_interviews": "training_mock_interviews", "training_resume_support": "training_resume_support",
+		"training_aptitude": "training_aptitude", "training_soft_skills": "training_soft_skills",
+		"training_industry_interaction": "training_industry_interaction",
+	}},
+	"hostel": {table: "college_hostel", cols: map[string]string{
+		"boys_available": "boys_available", "boys_capacity": "boys_capacity", "boys_room_types": "boys_room_types",
+		"girls_available": "girls_available", "girls_capacity": "girls_capacity", "girls_room_types": "girls_room_types",
+		"fee": "fee", "deposit": "deposit", "mess_fee": "mess_fee", "electricity": "electricity",
+		"laundry": "laundry", "amenities": "amenities", "visitor_rules": "visitor_rules",
+		"curfew": "curfew", "distance_from_academic": "distance_from_academic",
+	}},
+	"food": {table: "college_food", cols: map[string]string{
+		"options": "options",
+	}},
+}
+
+// UpsertSection INSERT ... ON CONFLICT (college_id) DO UPDATE for a 1:1
+// extension table, restricted to the whitelisted columns.
+func (r *Repository) UpsertSection(ctx context.Context, tx pgx.Tx, collegeID, section string, fields map[string]interface{}) error {
+	cfg, ok := sectionTables[section]
+	if !ok {
+		return fmt.Errorf("unknown section: %s", section)
+	}
+	var colList, valList, updateList []string
+	var args []interface{}
+	for json, col := range cfg.cols {
+		val, present := fields[json]
+		if !present {
+			continue
+		}
+		args = append(args, val)
+		n := len(args)
+		colList = append(colList, col)
+		valList = append(valList, fmt.Sprintf("$%d", n))
+		updateList = append(updateList, fmt.Sprintf("%s = EXCLUDED.%s", col, col))
+	}
+	if len(colList) == 0 {
+		return nil
+	}
+	args = append(args, collegeID)
+	query := fmt.Sprintf(`
  		INSERT INTO catalog.%s (college_id, %s)
  		VALUES ($%d::uuid, %s)
  		ON CONFLICT (college_id) DO UPDATE SET %s`,
- 		cfg.table,
- 		strings.Join(colList, ", "),
- 		len(args), strings.Join(valList, ", "), strings.Join(updateList, ", "))
- 	_, err := tx.Exec(ctx, query, args...)
- 	return err
- }
- 
- // UpsertFoodMenu writes one day's meals and stamps last_updated (reference
- // CollegeFoodEditor sets last_updated = today).
- func (r *Repository) UpsertFoodMenu(ctx context.Context, tx pgx.Tx, collegeID, day string, meals map[string]interface{}) error {
- 	get := func(k string) interface{} {
- 		if v, ok := meals[k]; ok {
- 			return v
- 		}
- 		return nil
- 	}
- 	_, err := tx.Exec(ctx, `
+		cfg.table,
+		strings.Join(colList, ", "),
+		len(args), strings.Join(valList, ", "), strings.Join(updateList, ", "))
+	_, err := tx.Exec(ctx, query, args...)
+	return err
+}
+
+// UpsertFoodMenu writes one day's meals and stamps last_updated (reference
+// CollegeFoodEditor sets last_updated = today).
+func (r *Repository) UpsertFoodMenu(ctx context.Context, tx pgx.Tx, collegeID, day string, meals map[string]interface{}) error {
+	get := func(k string) interface{} {
+		if v, ok := meals[k]; ok {
+			return v
+		}
+		return nil
+	}
+	_, err := tx.Exec(ctx, `
  		INSERT INTO catalog.college_food_menu (college_id, day, breakfast, lunch, snacks, dinner)
  		VALUES ($1::uuid, $2, $3, $4, $5, $6)
  		ON CONFLICT (college_id, day) DO UPDATE SET
  			breakfast = EXCLUDED.breakfast, lunch = EXCLUDED.lunch,
  			snacks = EXCLUDED.snacks, dinner = EXCLUDED.dinner`,
- 		collegeID, day, get("breakfast"), get("lunch"), get("snacks"), get("dinner"))
- 	if err != nil {
- 		return err
- 	}
- 	_, err = tx.Exec(ctx, `
+		collegeID, day, get("breakfast"), get("lunch"), get("snacks"), get("dinner"))
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `
  		UPDATE catalog.college_food SET last_updated = CURRENT_DATE
  		WHERE college_id = $1::uuid`, collegeID)
- 	return err
- }
- 
- // InsertCourse creates a course + its fees row with the reference defaults.
- // course_code (NOT NULL) is generated as "CRS-" + 8 random chars when absent.
- func (r *Repository) InsertCourse(ctx context.Context, tx pgx.Tx, collegeID string, c *CourseDetail, tuition float64) error {
- 	code := c.CourseCode
- 	if code == "" {
- 		code = genCourseCode()
- 	}
- 	var id string
- 	err := tx.QueryRow(ctx, `
+	return err
+}
+
+// InsertCourse creates a course + its fees row with the reference defaults.
+// course_code (NOT NULL) is generated as "CRS-" + 8 random chars when absent.
+func (r *Repository) InsertCourse(ctx context.Context, tx pgx.Tx, collegeID string, c *CourseDetail, tuition float64) error {
+	code := c.CourseCode
+	if code == "" {
+		code = genCourseCode()
+	}
+	var id string
+	err := tx.QueryRow(ctx, `
  		INSERT INTO catalog.courses
  			(college_id, course_code, name, degree, department, specialization, duration,
  			 study_mode, eligibility, exam,
  			 seats_total, seats_remaining, seat_status, admission_open)
  		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, 'Full-time', $8, $9, $10, $10, 'information_only', true)
  		RETURNING id::text`,
- 		collegeID, code, c.Name, c.Degree, c.Department, c.Specialization, c.Duration, c.Eligibility, c.Exam, c.SeatsTotal,
- 	).Scan(&id)
- 	if err != nil {
- 		return err
- 	}
- 	c.ID = id
- 	c.CollegeID = collegeID
- 	c.CourseCode = code
- 	_, err = tx.Exec(ctx, `
+		collegeID, code, c.Name, c.Degree, c.Department, c.Specialization, c.Duration, c.Eligibility, c.Exam, c.SeatsTotal,
+	).Scan(&id)
+	if err != nil {
+		return err
+	}
+	c.ID = id
+	c.CollegeID = collegeID
+	c.CourseCode = code
+	_, err = tx.Exec(ctx, `
  		INSERT INTO catalog.course_fees (course_id, tuition, total)
  		VALUES ($1::uuid, $2, $2)`, id, tuition)
- 	return err
- }
- 
- // genCourseCode generates a course code in the reference genCode style:
- // "CRS-" + 8 chars from the reference alphabet.
- func genCourseCode() string {
- 	const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
- 	b := make([]byte, 8)
- 	if _, err := rand.Read(b); err != nil {
- 		return fmt.Sprintf("CRS-%08d", time.Now().UnixNano()%1e8)
- 	}
- 	for i, v := range b {
- 		b[i] = alphabet[int(v)%len(alphabet)]
- 	}
- 	return "CRS-" + string(b)
- }
- 
- // UpdateCourse edits the editable fields and recomputes fees.total as the sum
- // of all fee components (reference saveEdit L1313).
- func (r *Repository) UpdateCourse(ctx context.Context, tx pgx.Tx, collegeID, courseID string, req UpdateCourseRequest) error {
- 	tag, err := tx.Exec(ctx, `
+	return err
+}
+
+// genCourseCode generates a course code in the reference genCode style:
+// "CRS-" + 8 chars from the reference alphabet.
+func genCourseCode() string {
+	const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		return fmt.Sprintf("CRS-%08d", time.Now().UnixNano()%1e8)
+	}
+	for i, v := range b {
+		b[i] = alphabet[int(v)%len(alphabet)]
+	}
+	return "CRS-" + string(b)
+}
+
+// UpdateCourse edits the editable fields and recomputes fees.total as the sum
+// of all fee components (reference saveEdit L1313).
+func (r *Repository) UpdateCourse(ctx context.Context, tx pgx.Tx, collegeID, courseID string, req UpdateCourseRequest) error {
+	tag, err := tx.Exec(ctx, `
  		UPDATE catalog.courses SET
  			name = $3, degree = $4, department = $5, duration = $6,
  			eligibility = $7, exam = $8
  		WHERE id = $1::uuid AND college_id = $2::uuid`,
- 		courseID, collegeID, req.Name, req.Degree, req.Department, req.Duration, req.Eligibility, req.Exam)
- 	if err != nil {
- 		return err
- 	}
- 	if tag.RowsAffected() == 0 {
- 		return fmt.Errorf("course not found")
- 	}
- 	_, err = tx.Exec(ctx, `
+		courseID, collegeID, req.Name, req.Degree, req.Department, req.Duration, req.Eligibility, req.Exam)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("course not found")
+	}
+	_, err = tx.Exec(ctx, `
  		UPDATE catalog.course_fees SET
  			tuition = $2,
  			total = $2 + COALESCE(admission,0) + COALESCE(exam,0) + COALESCE(hostel,0)
  			         + COALESCE(mess,0) + COALESCE(other,0)
  		WHERE course_id = $1::uuid`, courseID, req.Tuition)
- 	return err
- }
- 
- // CourseHasApplications reports whether any application references the course
- // (reference removeCourse L1314: linked → archive, else delete).
- func (r *Repository) CourseHasApplications(ctx context.Context, tx pgx.Tx, courseID string) (bool, error) {
- 	var one int
- 	err := tx.QueryRow(ctx, `
+	return err
+}
+
+// CourseHasApplications reports whether any application references the course
+// (reference removeCourse L1314: linked → archive, else delete).
+func (r *Repository) CourseHasApplications(ctx context.Context, tx pgx.Tx, courseID string) (bool, error) {
+	var one int
+	err := tx.QueryRow(ctx, `
  		SELECT 1 FROM admissions.applications WHERE course_id = $1::uuid LIMIT 1`,
- 		courseID).Scan(&one)
- 	if errors.Is(err, pgx.ErrNoRows) {
- 		return false, nil
- 	}
- 	if err != nil {
- 		return false, err
- 	}
- 	return true, nil
- }
- 
- // ArchiveCourse sets archived = true/false on the college's own course.
- func (r *Repository) ArchiveCourse(ctx context.Context, tx pgx.Tx, collegeID, courseID string, archived bool) error {
- 	tag, err := tx.Exec(ctx, `
+		courseID).Scan(&one)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// ArchiveCourse sets archived = true/false on the college's own course.
+func (r *Repository) ArchiveCourse(ctx context.Context, tx pgx.Tx, collegeID, courseID string, archived bool) error {
+	tag, err := tx.Exec(ctx, `
  		UPDATE catalog.courses SET archived = $3
  		WHERE id = $1::uuid AND college_id = $2::uuid`,
- 		courseID, collegeID, archived)
- 	if err != nil {
- 		return err
- 	}
- 	if tag.RowsAffected() == 0 {
- 		return fmt.Errorf("course not found")
- 	}
- 	return nil
- }
- 
- // DeleteCourse removes the college's own course (only when unlinked).
- func (r *Repository) DeleteCourse(ctx context.Context, tx pgx.Tx, collegeID, courseID string) error {
- 	tag, err := tx.Exec(ctx, `
+		courseID, collegeID, archived)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("course not found")
+	}
+	return nil
+}
+
+// DeleteCourse removes the college's own course (only when unlinked).
+func (r *Repository) DeleteCourse(ctx context.Context, tx pgx.Tx, collegeID, courseID string) error {
+	tag, err := tx.Exec(ctx, `
  		DELETE FROM catalog.courses
  		WHERE id = $1::uuid AND college_id = $2::uuid`,
- 		courseID, collegeID)
- 	if err != nil {
- 		return err
- 	}
- 	if tag.RowsAffected() == 0 {
- 		return fmt.Errorf("course not found")
- 	}
- 	return nil
- }
- 
- // UpdateSeats patches seatsTotal/seatsRemaining/seatStatus on the college's
- // own course (nil params are skipped).
- func (r *Repository) UpdateSeats(ctx context.Context, tx pgx.Tx, collegeID, courseID string, seatsTotal, seatsRemaining *int, seatStatus *string) error {
- 	var sets []string
- 	var args []interface{}
- 	if seatsTotal != nil {
- 		args = append(args, *seatsTotal)
- 		sets = append(sets, fmt.Sprintf("seats_total = $%d", len(args)))
- 	}
- 	if seatsRemaining != nil {
- 		args = append(args, *seatsRemaining)
- 		sets = append(sets, fmt.Sprintf("seats_remaining = $%d", len(args)))
- 	}
- 	if seatStatus != nil {
- 		args = append(args, *seatStatus)
- 		sets = append(sets, fmt.Sprintf("seat_status = $%d::seat_status", len(args)))
- 	}
- 	if len(sets) == 0 {
- 		return nil
- 	}
- 	args = append(args, courseID, collegeID)
- 	query := fmt.Sprintf(`
+		courseID, collegeID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("course not found")
+	}
+	return nil
+}
+
+// UpdateSeats patches seatsTotal/seatsRemaining/seatStatus on the college's
+// own course (nil params are skipped).
+func (r *Repository) UpdateSeats(ctx context.Context, tx pgx.Tx, collegeID, courseID string, seatsTotal, seatsRemaining *int, seatStatus *string) error {
+	var sets []string
+	var args []interface{}
+	if seatsTotal != nil {
+		args = append(args, *seatsTotal)
+		sets = append(sets, fmt.Sprintf("seats_total = $%d", len(args)))
+	}
+	if seatsRemaining != nil {
+		args = append(args, *seatsRemaining)
+		sets = append(sets, fmt.Sprintf("seats_remaining = $%d", len(args)))
+	}
+	if seatStatus != nil {
+		args = append(args, *seatStatus)
+		sets = append(sets, fmt.Sprintf("seat_status = $%d::seat_status", len(args)))
+	}
+	if len(sets) == 0 {
+		return nil
+	}
+	args = append(args, courseID, collegeID)
+	query := fmt.Sprintf(`
  		UPDATE catalog.courses SET %s
  		WHERE id = $%d::uuid AND college_id = $%d::uuid`,
- 		strings.Join(sets, ", "), len(args)-1, len(args))
- 	tag, err := tx.Exec(ctx, query, args...)
- 	if err != nil {
- 		return err
- 	}
- 	if tag.RowsAffected() == 0 {
- 		return fmt.Errorf("course not found")
- 	}
- 	return nil
- }
- 
- // SetReviewResponse writes the college's response on its own review.
- func (r *Repository) SetReviewResponse(ctx context.Context, tx pgx.Tx, collegeID, reviewID, response string) error {
- 	tag, err := tx.Exec(ctx, `
+		strings.Join(sets, ", "), len(args)-1, len(args))
+	tag, err := tx.Exec(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("course not found")
+	}
+	return nil
+}
+
+// SetReviewResponse writes the college's response on its own review.
+func (r *Repository) SetReviewResponse(ctx context.Context, tx pgx.Tx, collegeID, reviewID, response string) error {
+	tag, err := tx.Exec(ctx, `
  		UPDATE catalog.reviews SET college_response = $3
  		WHERE id = $1::uuid AND college_id = $2::uuid`,
- 		reviewID, collegeID, response)
- 	if err != nil {
- 		return err
- 	}
- 	if tag.RowsAffected() == 0 {
- 		return fmt.Errorf("review not found")
- 	}
- 	return nil
- }
- 
- // PortalAnalytics computes the college's analytics tab numbers (reference
- // L1264: conversion = ROUND(100 * confirmed / total); views/shortlists are
- // demo constants supplied by the service layer).
- func (r *Repository) PortalAnalytics(ctx context.Context, tx pgx.Tx, collegeID string) (*PortalAnalytics, error) {
- 	var total, confirmed, shortlists int
- 	err := tx.QueryRow(ctx, `
+		reviewID, collegeID, response)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("review not found")
+	}
+	return nil
+}
+
+// PortalAnalytics computes the college's analytics tab numbers (reference
+// L1264: conversion = ROUND(100 * confirmed / total); views/shortlists are
+// demo constants supplied by the service layer).
+func (r *Repository) PortalAnalytics(ctx context.Context, tx pgx.Tx, collegeID string) (*PortalAnalytics, error) {
+	var total, confirmed, shortlists int
+	err := tx.QueryRow(ctx, `
  		SELECT count(*),
  		       count(*) FILTER (WHERE status = 'confirmed')
  		FROM admissions.applications WHERE college_id = $1::uuid`,
- 		collegeID).Scan(&total, &confirmed)
- 	if err != nil {
- 		return nil, err
- 	}
- 	conversion := 0
- 	if total > 0 {
- 		conversion = (confirmed * 100) / total
- 	}
+		collegeID).Scan(&total, &confirmed)
+	if err != nil {
+		return nil, err
+	}
+	conversion := 0
+	if total > 0 {
+		conversion = (confirmed * 100) / total
+	}
 
- 	// Real counters (implementation decision — replaces the reference's
- 	// hardcoded demo constants): views from catalog.college_profile_views
- 	// (migration 021), shortlists from the applications timeline.
- 	var views int
- 	if err := tx.QueryRow(ctx, `
+	// Real counters (implementation decision — replaces the reference's
+	// hardcoded demo constants): views from catalog.college_profile_views
+	// (migration 021), shortlists from the applications timeline.
+	var views int
+	if err := tx.QueryRow(ctx, `
  		SELECT count(*) FROM catalog.college_profile_views
  		WHERE college_id = $1::uuid AND viewed_on >= CURRENT_DATE - INTERVAL '30 days'`,
- 		collegeID).Scan(&views); err != nil {
- 		return nil, err
- 	}
- 	if err := tx.QueryRow(ctx, `
+		collegeID).Scan(&views); err != nil {
+		return nil, err
+	}
+	if err := tx.QueryRow(ctx, `
  		SELECT count(DISTINCT t.application_id)
  		FROM admissions.application_timeline t
  		JOIN admissions.applications a ON a.id = t.application_id
  		WHERE a.college_id = $1::uuid AND t.status = 'shortlisted'`,
- 		collegeID).Scan(&shortlists); err != nil {
- 		return nil, err
- 	}
+		collegeID).Scan(&shortlists); err != nil {
+		return nil, err
+	}
 
- 	return &PortalAnalytics{
- 		ProfileViews30d: views,
- 		Shortlists:      shortlists,
- 		ConversionRate:  conversion,
- 		TotalApps:       total,
- 		ConfirmedApps:   confirmed,
- 	}, nil
- }
+	return &PortalAnalytics{
+		ProfileViews30d: views,
+		Shortlists:      shortlists,
+		ConversionRate:  conversion,
+		TotalApps:       total,
+		ConfirmedApps:   confirmed,
+	}, nil
+}
 
 // UpdateFlags merges whitelisted fields into a JSONB flag column
 // (startup_flags / career_flags). The column is chosen from a fixed map —

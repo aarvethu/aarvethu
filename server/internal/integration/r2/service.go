@@ -120,6 +120,63 @@ func (s *Service) Put(ctx context.Context, key string, body io.Reader, contentTy
 	return nil
 }
 
+// Delete removes one object from the configured bucket.
+func (s *Service) Delete(ctx context.Context, key string) error {
+	if s.IsMock() {
+		return ErrNoCredentials
+	}
+	path := "/" + s.objectPath(key)
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, s.baseURL()+path, nil)
+	if err != nil {
+		return err
+	}
+	req.Host = s.hostOf()
+	payloadHash := sha256hex(nil)
+	req.Header.Set("x-amz-content-sha256", payloadHash)
+	if err := s.sign(req, payloadHash); err != nil {
+		return err
+	}
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("r2 delete: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 && resp.StatusCode != http.StatusNotFound {
+		return fmt.Errorf("r2 delete failed: status=%d", resp.StatusCode)
+	}
+	return nil
+}
+
+// Get downloads one object and returns its bytes and response content type.
+// It exists for explicit maintenance utilities such as legacy-key reorganization;
+// request-serving code should continue to use PresignGet.
+func (s *Service) Get(ctx context.Context, key string) ([]byte, string, error) {
+	if s.IsMock() {
+		return nil, "", ErrNoCredentials
+	}
+	path := "/" + s.objectPath(key)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.baseURL()+path, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	req.Host = s.hostOf()
+	payloadHash := sha256hex(nil)
+	req.Header.Set("x-amz-content-sha256", payloadHash)
+	if err := s.sign(req, payloadHash); err != nil {
+		return nil, "", err
+	}
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return nil, "", fmt.Errorf("r2 get: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return nil, "", fmt.Errorf("r2 get failed: status=%d", resp.StatusCode)
+	}
+	data, err := io.ReadAll(resp.Body)
+	return data, resp.Header.Get("Content-Type"), err
+}
+
 // PresignGet returns a presigned GET URL for an object, valid for the given
 // expiry (default 15 min matching server-architecture.md §8.3).
 func (s *Service) PresignGet(ctx context.Context, key string, expiry time.Duration) (string, error) {

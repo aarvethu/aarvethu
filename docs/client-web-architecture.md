@@ -632,6 +632,7 @@ mutation type widened to `Record<string, string | number | null>` for `students_
 No token, RLS, or shell changes.
 
 ### §6.1k College profile: editable media + hero redesign (user-directed deviation, 2026-09-12)
+**Historical contract; its media paths, expiry, and public-profile layout are superseded by §6.1u.**
 Follow-up to §6.1j, driven by the requirement that colleges "start with empty columns" and
 therefore every field (and media) must be editable from day one, plus a hero redesign.
 
@@ -1049,6 +1050,37 @@ desktop geometry or data paths:
 The compare picker, profile mutations, URL `?tab=` state, role navigation targets,
 verified catalog reads, and desktop layouts are unchanged. No server, API, database,
 or new color token is introduced.
+
+### §6.1u Public college profile, gallery media, and clean URLs (user-directed deviation, 2026-09-20)
+
+Migration 038 and the public `/colleges/[id]` route establish the current profile
+contract. Canonical URLs use a name-only `seo_slug`; deterministic numeric suffixes
+resolve duplicate names, UUID lookups still redirect to the canonical slug, and old
+UUID-suffixed slugs are deliberately not retained as aliases.
+
+The public page uses `LuminaPageShell maxWidth="page" dock={false}`, `StudentCard`,
+`PastelStatTile`, `StudentBadge`, `StudentSkeleton`, and the shared `EmptyState`.
+`components/college-profile/` owns the breadcrumb, identity/gallery hero, six-stat
+strip, nine-tab navigation, overview, detail tabs, gallery lightbox, and sticky
+decision sidebar. Tabs are URL-addressable through `useTabParam`; missing values are
+shown as unavailable and are never synthesized.
+
+College media is organized under stable UUID prefixes:
+
+```text
+colleges/<college_id>/logo/logo.<ext>
+colleges/<college_id>/cover/cover.<ext>
+colleges/<college_id>/gallery/<timestamp>-<n>.<ext>
+```
+
+`logo_url`, `image_url`, and `catalog.college_photos.object_key` store object keys.
+Both public and portal services presign them for one hour. College-role mutations are
+`POST /college/media/logo`, `POST /college/media/image`, `POST
+/college/media/photos`, `PATCH /college/media/photos/order`, and `DELETE
+/college/media/photos/{photoId}`; database RLS
+and repository ownership predicates enforce the write boundary. New writes use the
+organized prefixes. Existing pre-038 cover keys remain readable in place; there is
+no implicit bucket-wide move because migrations cannot establish external R2 state.
 
 ### §6.3a Shared panels live once
 `features/shared/shared-panels.tsx` holds `TicketsPanel`, `ReviewModerationPanel`,

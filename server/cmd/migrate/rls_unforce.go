@@ -32,12 +32,13 @@ import (
 
 // forceRLSTables is the authoritative list of tables that have FORCE ROW
 // LEVEL SECURITY applied across migrations. This includes the 34 tables from
-// 013_rls_force.sql plus two tables FORCEd in later migrations that 013 predates:
-// catalog.college_profile_views (021) and system.important_dates (029).
+// 013_rls_force.sql plus tables FORCEd in later migrations that 013 predates:
+// catalog.college_profile_views (021), system.important_dates (029), and
+// catalog.college_photos (038).
 // Kept in sync with those files. platform.users and platform.sessions are
 // deliberately excluded (013 rationale).
 var forceRLSTables = []string{
-	// Catalog (13)
+	// Catalog
 	"catalog.colleges",
 	"catalog.college_legal",
 	"catalog.college_representative",
@@ -52,6 +53,7 @@ var forceRLSTables = []string{
 	"catalog.course_fees",
 	"catalog.reviews",
 	"catalog.college_profile_views", // FORCEd in 021
+	"catalog.college_photos",        // FORCEd in 038
 	// Student (6)
 	"student.student_profiles",
 	"student.student_personal",

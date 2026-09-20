@@ -37,12 +37,21 @@ func main() {
 	// --migrations-only skips seed SQL so schema upgrades never mutate seed data.
 	reset := false
 	migrationsOnly := false
+	onlyMigration := ""
+	useMaintenance := false
 	for _, arg := range os.Args[1:] {
 		switch arg {
 		case "--reset":
 			reset = true
 		case "--migrations-only":
 			migrationsOnly = true
+		case "--maintenance":
+			useMaintenance = true
+		default:
+			if strings.HasPrefix(arg, "--only=") {
+				onlyMigration = filepath.Base(strings.TrimPrefix(arg, "--only="))
+				migrationsOnly = true
+			}
 		}
 	}
 	if reset && migrationsOnly {
@@ -132,6 +141,19 @@ func main() {
 	if migrationsOnly {
 		allFiles = migrationFiles
 	}
+	if onlyMigration != "" {
+		allFiles = nil
+		for _, file := range migrationFiles {
+			if filepath.Base(file) == onlyMigration {
+				allFiles = append(allFiles, file)
+				break
+			}
+		}
+		if len(allFiles) == 0 {
+			slog.Error("requested migration not found", "file", onlyMigration)
+			os.Exit(1)
+		}
+	}
 
 	for _, file := range allFiles {
 		// Seed files AND SECURITY DEFINER migrations run as the superuser
@@ -142,7 +164,7 @@ func main() {
 			strings.Contains(file, "/seed/") ||
 			strings.Contains(base, "security_definer")
 		target := pool
-		if needsSuperuser {
+		if needsSuperuser || useMaintenance {
 			target = seedPool
 		}
 
