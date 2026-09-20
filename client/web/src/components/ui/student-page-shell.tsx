@@ -1,24 +1,33 @@
 import type { ReactNode } from 'react';
 
-/**
- * Student content frame from the Lumina Learning port (§6.1q).
- * RoleShell continues to own navigation and scrolling; this component owns
- * only the right-side canvas, responsive gutters, max width and dock clearance.
- */
-export function StudentPageShell({
-  className = '',
-  children,
-}: {
+type LuminaPageShellProps = {
   className?: string;
+  dock?: boolean;
+  maxWidth?: 'shell' | 'page';
   children: ReactNode;
-}) {
+};
+
+/** One content painter for public pages and all role consoles (§6.1r). */
+export function LuminaPageShell({
+  className = '',
+  dock = true,
+  maxWidth = 'shell',
+  children,
+}: LuminaPageShellProps) {
+  const widthClass = maxWidth === 'page' ? 'max-w-7xl' : 'max-w-[1600px]';
+  const dockClass = dock ? 'pb-28 sm:pb-32 md:pb-36' : '';
   return (
-    <div className="student-page-canvas min-h-full px-2.5 py-3 sm:px-3.5 sm:py-4 md:px-5 md:py-6 lg:px-6">
+    <div className="student-page-canvas lumina-page-canvas min-h-full px-2.5 py-3 sm:px-3.5 sm:py-4 md:px-5 md:py-6 lg:px-6">
       <div
-        className={`student-page-shell mx-auto w-full max-w-[1600px] rounded-xl p-3 pb-28 sm:p-4 sm:pb-32 md:p-6 md:pb-36 ${className}`}
+        className={`student-page-shell lumina-page-shell mx-auto w-full ${widthClass} rounded-xl p-3 sm:p-4 md:p-6 ${dockClass} ${className}`}
       >
         {children}
       </div>
     </div>
   );
+}
+
+/** Student compatibility alias: console width with bottom-dock clearance. */
+export function StudentPageShell(props: Omit<LuminaPageShellProps, 'dock' | 'maxWidth'>) {
+  return <LuminaPageShell {...props} dock maxWidth="shell" />;
 }

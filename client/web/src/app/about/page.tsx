@@ -3,9 +3,11 @@
 // from reference AboutPage() (aarvethu-app-v8.html:578–585).
 'use client';
 import { useRouter } from 'next/navigation';
-import { T, C, PAGE_CONTAINER } from '@/lib/tokens';
-import { Card, Pill, Btn, TrustBadge } from '@/components/ui';
+import { T, C } from '@/lib/tokens';
+import { Card, Btn, TrustBadge } from '@/components/ui';
 import { I } from '@/components/ui/icons';
+import { StudentBadge } from '@/components/ui/student-feedback';
+import { LuminaPageShell } from '@/components/ui/student-page-shell';
 
 const FEATURE_GROUPS: { heading: string; icon: React.ReactNode; items: string[] }[] = [
   {
@@ -49,8 +51,7 @@ export default function AboutPage() {
   const router = useRouter();
 
   return (
-    <div>
-      <div className={`${PAGE_CONTAINER} py-12 space-y-12`}>
+    <LuminaPageShell maxWidth="page" dock={false} className="space-y-12">
         {/* Page header — enterprise style */}
         <header className="max-w-3xl">
           <p className="text-xs font-bold uppercase tracking-widest" style={{ color: T.trust }}>
@@ -99,9 +100,9 @@ export default function AboutPage() {
           </p>
           <div className="flex flex-wrap gap-2 mt-4">
             {['Discover', 'Compare', 'Verify', 'Apply', 'Track'].map((s) => (
-              <Pill key={s} color={T.growth}>
+              <StudentBadge key={s} variant="success">
                 {s}
-              </Pill>
+              </StudentBadge>
             ))}
           </div>
           <div className="mt-6">
@@ -126,7 +127,6 @@ export default function AboutPage() {
             </Btn>
           </div>
         </section>
-      </div>
-    </div>
+    </LuminaPageShell>
   );
 }

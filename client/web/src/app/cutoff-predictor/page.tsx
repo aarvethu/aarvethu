@@ -10,11 +10,14 @@
  import { useMemo, useState } from 'react';
  import { useAuth } from '@/lib/auth-context';
  import { T, C } from '@/lib/tokens';
- import { Btn, Card, Pill, EmptyState, Skeleton, Field, SearchSelect } from '@/components/ui';
+ import { Btn, EmptyState, Field, SearchSelect } from '@/components/ui';
  import { I } from '@/components/ui/icons';
+ import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
  import { RoleGate } from '@/components/need-login';
  import { useCollegeCutoffs } from '@/features/catalog/hooks';
  import { useStudentProfile } from '@/features/student/hooks';
+ import { StudentPageShell } from '@/components/ui/student-page-shell';
+ import { StudentCard } from '@/components/ui/student-card';
  
  // Extract a numeric threshold like "82", "82+", "≥ 75", "60%".
  function parseThreshold(text: string): number | null {
@@ -64,18 +67,18 @@
    }, [cutoffs, exam, score, checked]);
  
    return (
-     <div className="max-w-[1600px] mx-auto px-4 sm:px-5 lg:px-6 py-8">
-       <h1 className="text-2xl font-bold" style={{ color: T.ink }}>
+     <StudentPageShell className="space-y-6">
+       <h1 className="text-2xl font-bold text-lumina-foreground">
          Cutoff Predictor
        </h1>
-       <p className="text-sm mt-1 mb-6 max-w-2xl" style={{ color: C.body }}>
+       <p className="mb-6 mt-1 max-w-2xl text-sm text-lumina-muted-foreground">
          Compare your score against colleges&apos; <strong>published</strong> cutoffs.
          Any match is indicative only — the data comes from what colleges publish,
          not a statistical model.
        </p>
  
         {/* Input card */}
-        <Card className="p-5 mb-6">
+        <StudentCard className="p-5 mb-6">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Field label="Entrance exam">
               <SearchSelect
@@ -109,12 +112,12 @@
               {prefilledScore ? ` · saved score: ${prefilledScore}` : ''}
             </p>
           )}
-        </Card>
+        </StudentCard>
  
        {/* Results */}
        {isLoading ? (
          <div className="space-y-3">
-           {[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 w-full" />)}
+           {[0, 1, 2].map((i) => <StudentSkeleton key={i} className="h-20 w-full" />)}
          </div>
        ) : results.length ? (
          <div className="space-y-3">
@@ -122,7 +125,7 @@
              {results.length} college{results.length > 1 ? 's' : ''} accept {exam}
            </p>
            {results.map(({ c, threshold, scoreBased, verdict }) => (
-              <Card key={c.college_id} className="p-4 flex flex-wrap items-start justify-between gap-3">
+              <StudentCard key={c.college_id} className="p-4 flex flex-wrap items-start justify-between gap-3">
                <div className="min-w-0">
                  <p className="font-semibold text-sm" style={{ color: T.ink }}>{c.name}</p>
                  <p className="text-xs" style={{ color: C.body }}>
@@ -146,11 +149,11 @@
                  )}
                </div>
                {verdict !== 'unclear' && (
-                 <Pill color={verdict === 'above' ? T.growth : C.danger}>
+                 <StudentBadge variant={verdict === 'above' ? 'success' : 'danger'}>
                    {verdict === 'above' ? 'Likely above' : 'Below cutoff'}
-                 </Pill>
+                 </StudentBadge>
                )}
-             </Card>
+             </StudentCard>
            ))}
            <p className="text-xs" style={{ color: C.muted }}>
              Results are indicative, based on college-published cutoff text only.
@@ -169,7 +172,7 @@
            icon={<I.TrendingUp size={22} />}
          />
        )}
-     </div>
+     </StudentPageShell>
    );
  }
  

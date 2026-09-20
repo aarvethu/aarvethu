@@ -16,16 +16,16 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { T, C } from '@/lib/tokens';
-import { Btn, Card, Pill, EmptyState } from '@/components/ui';
+import { Btn, Card, EmptyState } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentPageShell } from '@/components/ui/student-page-shell';
 import { StudentCard } from '@/components/ui/student-card';
-import { StudentSkeleton } from '@/components/ui/student-feedback';
+import { StudentBadge, StudentSkeleton, studentStatusVariant } from '@/components/ui/student-feedback';
 import { PastelStatTile } from '@/components/ui/student-stats';
 import { useAuth } from '@/lib/auth-context';
 import { useStudentProfile } from '@/features/student/hooks';
 import { useApplications, type ApplicationListItem, useDrafts } from '@/features/admissions/hooks';
-import { STATUS_COLOR, STATUS_LABEL } from '@/lib/admissions-constants';
+import { STATUS_LABEL } from '@/lib/admissions-constants';
 import { profileCompletionPct } from '@/lib/profile-completion';
 import { useColleges, type CollegeCard } from '@/hooks/use-colleges';
 import { CollegePhotoCard } from '@/components/college-photo-card';
@@ -162,7 +162,9 @@ function ApplicationRow({ app }: { app: ApplicationListItem }) {
         <p className="text-[11px] mt-0.5" style={{ color: C.faint }}>{fmtDate(app.created_at)}</p>
       </div>
       <div className="flex items-center gap-2 shrink-0">
-        <Pill color={STATUS_COLOR[app.status]}>{STATUS_LABEL[app.status]}</Pill>
+        <StudentBadge variant={studentStatusVariant(app.status)}>
+          {STATUS_LABEL[app.status]}
+        </StudentBadge>
         <I.ChevronDown size={14} style={{ transform: 'rotate(-90deg)' }} color={C.faint} />
       </div>
     </button>
@@ -208,7 +210,7 @@ function RecommendedGrid({ colleges }: { colleges: CollegeCard[] }) {
         </button>
       </div>
       {colleges.length ? (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="aur-college-grid lg:max-w-[960px]">
           {colleges.slice(0, 3).map((c) => (
             <CollegePhotoCard key={c.id} college={c} showHeart sizes="(max-width:768px) 100vw, 33vw" />
           ))}

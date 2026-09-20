@@ -5,8 +5,8 @@
 // Deep links: ?tab= (active tab) and ?focus={id} (scrollIntoView + trust ring).
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { T, C, SHELL_CONTAINER } from '@/lib/tokens';
-import { Btn, Card, Skeleton, EmptyState, TInput, TSelect } from '@/components/ui';
+import { T, C } from '@/lib/tokens';
+import { Btn, EmptyState, TInput, TSelect } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { useApplications, type ApplicationListItem } from '@/features/admissions/hooks';
 import { APP_TABS, STATUS_GROUP } from '@/lib/admissions-constants';
@@ -14,6 +14,9 @@ import { useTabParam } from '@/lib/use-tab-param';
 import { useSearchParams } from 'next/navigation';
 import { useRouter } from 'next/navigation';
 import { StudentApplicationCard } from '@/features/student/application-card';
+import { StudentPageShell } from '@/components/ui/student-page-shell';
+import { StudentCard } from '@/components/ui/student-card';
+import { StudentSkeleton } from '@/components/ui/student-feedback';
 
 type SortKey = 'latest' | 'oldest' | 'az';
 
@@ -70,7 +73,7 @@ export function ApplicationsTracker() {
   }, [myApps, active, query, sort]);
 
   return (
-    <div className={SHELL_CONTAINER + ' py-8 space-y-5'}>
+    <StudentPageShell className="space-y-5">
       {/* Header */}
       <div>
         <p
@@ -79,10 +82,10 @@ export function ApplicationsTracker() {
         >
           My Applications
         </p>
-        <h1 className="text-2xl sm:text-3xl font-extrabold mt-1" style={{ color: T.ink }}>
+        <h1 className="mt-1 text-2xl font-bold text-lumina-foreground sm:text-3xl">
           Track your progress
         </h1>
-        <p className="text-sm mt-1.5" style={{ color: C.body }}>
+        <p className="mt-1.5 text-sm text-lumina-muted-foreground">
           Stay on top of all your college applications in one place.
         </p>
       </div>
@@ -136,8 +139,8 @@ export function ApplicationsTracker() {
       {/* Content */}
       {isLoading ? (
         <div className="space-y-4">
-          <Skeleton className="h-40 rounded-2xl" />
-          <Skeleton className="h-40 rounded-2xl" />
+          <StudentSkeleton className="h-40 rounded-2xl" />
+          <StudentSkeleton className="h-40 rounded-2xl" />
         </div>
       ) : filtered.length === 0 ? (
         myApps.length === 0 ? (
@@ -152,11 +155,11 @@ export function ApplicationsTracker() {
             }
           />
         ) : (
-          <Card className="p-8 text-center">
+          <StudentCard className="p-8 text-center">
             <p className="text-sm" style={{ color: C.faint }}>
               No applications match this filter.
             </p>
-          </Card>
+          </StudentCard>
         )
       ) : (
         <div className="space-y-4">
@@ -167,6 +170,6 @@ export function ApplicationsTracker() {
           ))}
         </div>
       )}
-    </div>
+    </StudentPageShell>
   );
 }

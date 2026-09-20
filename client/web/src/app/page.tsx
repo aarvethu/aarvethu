@@ -30,7 +30,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { T, C } from '@/lib/tokens';
-import { CardRail, Skeleton, EmptyState, SectionHeader } from '@/components/ui';
+import { CardRail, EmptyState, SectionHeader } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { useColleges } from '@/hooks/use-colleges';
 import { usePlatformStats } from '@/hooks/use-platform-stats';
@@ -39,6 +39,8 @@ import { categoryVisual, categoryDisplayName } from '@/lib/category-icons';
 import { CollegePhotoCard } from '@/components/college-photo-card';
 import ImageMarquee from '@/components/ImageMarquee';
 import '@/components/marquee.css';
+import { LuminaPageShell } from '@/components/ui/student-page-shell';
+import { StudentSkeleton } from '@/components/ui/student-feedback';
 
 // Hero background — the campus image only (the navy gradient/building is baked
 // into the webp), right-anchored. If the image file is missing, the browser
@@ -295,6 +297,8 @@ export default function LandingPage() {
         </div>
       </section>
 
+      <LuminaPageShell maxWidth="page" dock={false} className="!p-0">
+
       {/* ═══ Founding 100+ Partners — campaign section above Popular Colleges (§6.1f) ═══ */}
       {/* Temporary campaign copy only — no new data source. CTA routes to
           /partner/founding100, which reuses the existing college-registration
@@ -340,7 +344,7 @@ export default function LandingPage() {
         {isLoading ? (
           <div className="flex gap-4 px-4 sm:px-5 lg:px-6 max-w-7xl mx-auto">
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-[340px] w-[270px] shrink-0" />
+              <StudentSkeleton key={i} className="h-[340px] w-[270px] shrink-0" />
             ))}
           </div>
         ) : error ? (
@@ -496,6 +500,7 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+      </LuminaPageShell>
     </>
   );
 }

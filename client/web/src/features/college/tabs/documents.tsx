@@ -1,7 +1,8 @@
 // features/college/tabs/documents.tsx — the college portal Documents tab
 // (view-only student documents).
 'use client';
-import { Card, Pill } from '@/components/ui';
+import { Card } from '@/components/ui';
+import { StudentBadge, studentStatusVariant } from '@/components/ui/student-feedback';
 import { useCollegeApplications, useDocumentView } from '@/features/college/hooks';
 import { T } from '@/lib/tokens';
 
@@ -26,7 +27,7 @@ export function DocumentsTab() {
           <span className="text-xs min-w-0">{d.name} — {d.student}</span>
           <div className="flex items-center gap-2">
             <button onClick={() => view.mutate(d.id, { onError: () => { /* view is R2-signed; fall back to open */ } })} className="text-xs underline font-medium" style={{ color: T.growth }}>View</button>
-            <Pill color={T.action}>{d.status}</Pill>
+            <StudentBadge variant={studentStatusVariant(d.status)}>{d.status}</StudentBadge>
           </div>
         </Card>
       ))}

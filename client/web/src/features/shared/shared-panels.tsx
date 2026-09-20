@@ -7,8 +7,9 @@
 'use client';
 import { useAdminReviews, useModerateReview, ReviewRow } from '@/features/admin/hooks';
 import { useSupportTickets, useCloseTicket, useSupportDocuments, SupportTicket, SupportDoc } from '@/features/support/hooks';
-import { Card, Pill, Btn } from '@/components/ui';
-import { T, C } from '@/lib/tokens';
+import { Card, Btn } from '@/components/ui';
+import { C } from '@/lib/tokens';
+import { StudentBadge } from '@/components/ui/student-feedback';
  
  // ─── Questions tab: support tickets (reference L1381 TicketsPanel) ───────────
  export function TicketsPanel() {
@@ -32,7 +33,7 @@ import { T, C } from '@/lib/tokens';
               <p className="font-semibold text-sm min-w-0">
                 {t.subject} ({t.category})
               </p>
-              <Pill color={t.status === 'open' ? T.action : '#10B981'}>{t.status}</Pill>
+              <StudentBadge variant={t.status === 'open' ? 'warning' : 'success'}>{t.status}</StudentBadge>
             </div>
            <p className="text-xs mt-1" style={{ color: C.body }}>
              {t.message}
@@ -71,13 +72,9 @@ import { T, C } from '@/lib/tokens';
          <Card key={r.id} className="p-4">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <p className="font-semibold text-sm min-w-0">{r.college}</p>
-              <Pill
-                color={
-                  r.status === 'approved' ? T.growth : r.status === 'hidden' ? '#94A3B8' : '#E11D48'
-                }
-              >
+              <StudentBadge variant={r.status === 'approved' ? 'success' : r.status === 'hidden' ? 'info' : 'danger'}>
                 {r.status}
-              </Pill>
+              </StudentBadge>
             </div>
            <p className="text-xs mt-1">{r.text}</p>
            <div className="flex gap-2 mt-2">
@@ -117,7 +114,7 @@ import { T, C } from '@/lib/tokens';
             <span className="text-xs min-w-0">
               {d.name} — {d.college_name}
             </span>
-            <Pill color={d.status === 'verified' ? T.growth : T.action}>{d.status}</Pill>
+            <StudentBadge variant={d.status === 'verified' ? 'success' : 'warning'}>{d.status}</StudentBadge>
           </Card>
        ))}
      </div>

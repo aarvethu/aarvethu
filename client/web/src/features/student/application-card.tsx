@@ -12,8 +12,10 @@ import Image from 'next/image';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { T, C } from '@/lib/tokens';
-import { Btn, Card, Pill, Modal, ChatInput } from '@/components/ui';
+import { Btn, Modal, ChatInput } from '@/components/ui';
 import { I } from '@/components/ui/icons';
+import { StudentBadge, studentStatusVariant } from '@/components/ui/student-feedback';
+import { StudentCard } from '@/components/ui/student-card';
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
 import {
@@ -35,7 +37,6 @@ import { useCollegeDetail } from '@/hooks/use-college-detail';
 import { PaymentModal, PayMeta } from '@/components/payment-modal';
 import {
   STATUS_LABEL,
-  STATUS_COLOR,
   CARD_STATUS_PILL,
   stageState,
   fmtMoney,
@@ -273,7 +274,7 @@ export const StudentApplicationCard: React.FC<{
   );
 
   return (
-    <Card
+    <StudentCard
       className={`p-4 sm:p-5 ${focused ? 'ring-2' : ''}`}
       style={focused ? { borderColor: T.trust, boxShadow: `0 0 0 3px ${T.trust}22` } : {}}
     >
@@ -289,8 +290,8 @@ export const StudentApplicationCard: React.FC<{
         />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Pill color={pill.color}>{pill.label}</Pill>
-            {typeLabel && <Pill color={C.muted}>{typeLabel}</Pill>}
+            <StudentBadge variant={studentStatusVariant(app.status)}>{pill.label}</StudentBadge>
+            {typeLabel && <StudentBadge variant="info">{typeLabel}</StudentBadge>}
           </div>
           <p className="font-bold text-base mt-1.5 truncate" style={{ color: T.ink }}>
             {app.college_name}
@@ -530,7 +531,9 @@ export const StudentApplicationCard: React.FC<{
             )}
             {timeline.map((t) => (
               <div key={t.id} className="flex items-start gap-2 text-xs">
-                <Pill color={STATUS_COLOR[t.status] || C.muted}>{STATUS_LABEL[t.status] || t.status}</Pill>
+                <StudentBadge variant={studentStatusVariant(t.status)}>
+                  {STATUS_LABEL[t.status] || t.status}
+                </StudentBadge>
                 <div className="min-w-0">
                   {t.note && <p className="truncate" style={{ color: T.ink }}>{t.note}</p>}
                   <p className="text-[10px]" style={{ color: C.faint }}>
@@ -554,7 +557,7 @@ export const StudentApplicationCard: React.FC<{
                     </span>
                     <span className="flex items-center gap-2">
                       <span className="font-mono" style={{ color: C.faint }}>{p.txn_id}</span>
-                      <Pill color={p.status === 'paid' ? T.growth : C.muted}>{p.status}</Pill>
+                      <StudentBadge variant={studentStatusVariant(p.status)}>{p.status}</StudentBadge>
                     </span>
                   </div>
                 ))}
@@ -569,13 +572,13 @@ export const StudentApplicationCard: React.FC<{
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {refunds.map((r) => (
-                  <Pill
+                  <StudentBadge
                     key={r.id}
-                    color={r.status === 'approved' ? T.jade : r.status === 'rejected' ? C.danger : T.copper}
+                    variant={studentStatusVariant(r.status)}
                   >
                     {r.type === 'admission_fee' ? 'Admission cancellation' : 'Refund'}{' '}
                     {r.refund_percent ? `(${r.refund_percent}%)` : ''} — {r.status}
-                  </Pill>
+                  </StudentBadge>
                 ))}
               </div>
             </>
@@ -596,7 +599,7 @@ export const StudentApplicationCard: React.FC<{
                 <button onClick={() => handleViewDoc(d.id)} className="underline font-medium" style={{ color: T.jade }}>
                   View
                 </button>
-                <Pill color={d.status === 'verified' ? T.jade : T.copper}>{d.status}</Pill>
+                <StudentBadge variant={studentStatusVariant(d.status)}>{d.status}</StudentBadge>
               </div>
             </div>
           ))}
@@ -684,6 +687,6 @@ export const StudentApplicationCard: React.FC<{
           <Btn onClick={handleAcceptOffer}>Accept Offer & Continue</Btn>
         </div>
       </Modal>
-    </Card>
+    </StudentCard>
   );
 };

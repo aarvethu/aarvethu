@@ -15,6 +15,8 @@ const PASTELS = {
   orange: 'bg-orange-100 text-orange-600 dark:bg-orange-950/40 dark:text-orange-300',
 } as const;
 
+export type PastelStatTone = keyof typeof PASTELS;
+
 export const SUBJECT_VISUALS = [
   { accent: '#0d9488', background: '#ccfbf1', tone: 'teal' },
   { accent: '#4f46e5', background: '#e0e7ff', tone: 'indigo' },
@@ -56,13 +58,15 @@ export function PastelStatTile({
   icon,
   value,
   label,
+  hint,
   action,
   onClick,
 }: {
-  tone: keyof typeof PASTELS;
+  tone: PastelStatTone;
   icon: ReactNode;
   value: ReactNode;
   label: string;
+  hint?: string;
   action?: string;
   onClick?: () => void;
 }) {
@@ -75,6 +79,7 @@ export function PastelStatTile({
         <span className="min-w-0">
           <span className="block text-2xl font-bold leading-none text-lumina-foreground">{value}</span>
           <span className="mt-1 block truncate text-[11px] font-medium text-lumina-muted-foreground sm:text-xs">{label}</span>
+          {hint && <span className="mt-1 block text-[10px] text-lumina-muted-foreground">{hint}</span>}
         </span>
       </div>
       {action && <span className="mt-3 block text-[11px] font-semibold">{action} →</span>}

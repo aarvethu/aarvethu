@@ -34,7 +34,7 @@ export const Card: React.FC<{
   children: React.ReactNode;
 }> = ({ className = '', style, onClick, hover = false, children }) => (
   <div
-    className={`rounded-2xl shadow-sm min-w-0 ${hover ? 'transition-shadow hover:shadow-lg hover:-translate-y-0.5' : ''} ${className}`}
+    className={`aur-card rounded-2xl shadow-sm min-w-0 ${hover ? 'transition-shadow hover:shadow-lg hover:-translate-y-0.5' : ''} ${className}`}
     style={{ background: T.surface, border: `1px solid ${C.border}`, ...style }}
     onClick={onClick}
   >
@@ -76,7 +76,7 @@ export const Btn: React.FC<{
         : { background: C.bubble, color: T.charcoal };
   return (
     <button
-      className={`text-sm font-semibold rounded-xl px-4 py-2 min-h-[44px] transition-opacity hover:opacity-90 disabled:opacity-40 ${full ? 'w-full' : ''} ${className}`}
+      className={`text-sm font-semibold rounded-xl px-4 py-2 min-h-[44px] outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 disabled:opacity-40 ${full ? 'w-full' : ''} ${className}`}
       style={style}
       onClick={onClick}
       disabled={disabled}
@@ -360,8 +360,7 @@ export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = 
 // Skeleton — loading placeholder shimmer.
 export const Skeleton: React.FC<{ className?: string }> = ({ className = '' }) => (
   <div
-    className={`animate-pulse rounded-xl ${className}`}
-    style={{ background: C.bubble }}
+    className={`animate-pulse rounded-md bg-lumina-muted ${className}`}
   />
 );
 
@@ -373,12 +372,14 @@ export const EmptyState: React.FC<{
   action?: React.ReactNode;
 }> = ({ title, description, icon, action }) => (
   <Card className="p-10 text-center">
-    <div className="flex justify-center mb-3" style={{ color: T.trust }}>
-      {icon}
-    </div>
-    <p className="font-bold" style={{ color: T.ink }}>{title}</p>
+    {icon && (
+      <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-100 to-teal-100 text-lumina-primary dark:from-emerald-950/50 dark:to-teal-950/50">
+        {icon}
+      </div>
+    )}
+    <p className="font-bold text-lumina-foreground">{title}</p>
     {description && (
-      <p className="text-sm mt-1.5 max-w-sm mx-auto" style={{ color: C.body }}>{description}</p>
+      <p className="mx-auto mt-1.5 max-w-sm text-sm text-lumina-muted-foreground">{description}</p>
     )}
     {action && <div className="mt-5 flex justify-center">{action}</div>}
   </Card>

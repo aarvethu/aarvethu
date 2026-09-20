@@ -1,11 +1,13 @@
 // features/college/tabs/analytics.tsx — the college portal Analytics tab
 // (Phase F: reciprocity + honest loss aversion, real data).
 'use client';
-import { Card, Pill, StatCard, Btn } from '@/components/ui';
+import { Card, Btn } from '@/components/ui';
 import { I } from '@/components/ui/icons';
+import { StudentBadge } from '@/components/ui/student-feedback';
 import { T, C } from '@/lib/tokens';
 import { usePortalMotivation } from '@/features/college/hooks';
 import type { PortalAnalytics } from '@/features/college/hooks';
+import { PastelStatTile, ProgressStatRow } from '@/components/ui/student-stats';
 
 export function AnalyticsTab({ analytics, notify }: { analytics: PortalAnalytics; notify: (msg: string) => void }) {
   const { data: motivation } = usePortalMotivation();
@@ -23,7 +25,7 @@ export function AnalyticsTab({ analytics, notify }: { analytics: PortalAnalytics
             <I.TrendingUp size={16} color={T.growth} />
             Free insights — always free
           </p>
-          <Pill color={T.growth}>Included in every listing</Pill>
+          <StudentBadge variant="success">Included in every listing</StudentBadge>
         </div>
         <p className="text-xs mt-1.5" style={{ color: C.body }}>
           Your profile analytics below are real, permanently free, and never paywalled.
@@ -32,10 +34,10 @@ export function AnalyticsTab({ analytics, notify }: { analytics: PortalAnalytics
 
       {/* Metric tiles — all real counters */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard label="Views (30d)" value={analytics.profile_views_30d} icon={<I.Eye size={18} />} hint="Distinct profile visits" />
-        <StatCard label="Applications" value={analytics.total_applications} icon={<I.File size={18} />} accent={T.action} hint="All time" />
-        <StatCard label="Shortlists" value={analytics.shortlists} icon={<I.CheckCircle size={18} />} accent={T.action} hint="Ever shortlisted" />
-        <StatCard label="Confirmed" value={analytics.confirmed_applications} icon={<I.ShieldCheck size={18} />} accent={T.growth} hint={`${analytics.conversion_rate}% conversion`} />
+        <PastelStatTile tone="sky" label="Views (30d)" value={analytics.profile_views_30d} icon={<I.Eye size={18} />} hint="Distinct profile visits" />
+        <PastelStatTile tone="indigo" label="Applications" value={analytics.total_applications} icon={<I.File size={18} />} hint="All time" />
+        <PastelStatTile tone="orange" label="Shortlists" value={analytics.shortlists} icon={<I.CheckCircle size={18} />} hint="Ever shortlisted" />
+        <PastelStatTile tone="teal" label="Confirmed" value={analytics.confirmed_applications} icon={<I.ShieldCheck size={18} />} hint={`${analytics.conversion_rate}% conversion`} />
       </div>
 
       {/* Funnel — per-stage real COUNTs */}
@@ -45,13 +47,7 @@ export function AnalyticsTab({ analytics, notify }: { analytics: PortalAnalytics
           {stages.map((s) => {
             const pct = analytics.total_applications > 0 ? Math.round((s.n / analytics.total_applications) * 100) : 0;
             return (
-              <div key={s.label} className="flex items-center gap-3">
-                <span className="text-xs w-24 shrink-0" style={{ color: C.body }}>{s.label}</span>
-                <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ background: '#F1F5F9' }}>
-                  <div className="h-full rounded-full" style={{ width: `${pct}%`, background: T.trust }} />
-                </div>
-                <span className="text-xs font-semibold w-14 text-right shrink-0" style={{ color: T.ink }}>{s.n}</span>
-              </div>
+              <ProgressStatRow key={s.label} label={`${s.label} · ${s.n}`} value={pct} />
             );
           })}
         </div>

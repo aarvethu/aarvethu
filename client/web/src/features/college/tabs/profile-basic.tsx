@@ -11,8 +11,9 @@
 // PATCH /college/profile → UpdateBasicDetails whitelist (server-side).
 'use client';
 import { useState } from 'react';
-import { Btn, Card, Field, TInput, Pill } from '@/components/ui';
+import { Btn, Card, Field, TInput } from '@/components/ui';
 import { I } from '@/components/ui/icons';
+import { StudentBadge } from '@/components/ui/student-feedback';
 import { T, C } from '@/lib/tokens';
 import { useUpdateProfile } from '@/features/college/hooks';
 import { useToast } from '@/lib/toast-context';
@@ -201,9 +202,9 @@ export function BasicInfoPanel({ c }: { c: CollegeDetail }) {
           style={{ borderColor: C.border, color: T.ink, fontFamily: 'inherit' }}
         />
         <div className="flex items-center justify-between">
-          <Pill color={aboutSaved ? T.action : T.growth}>
+          <StudentBadge variant={aboutSaved ? 'warning' : 'success'}>
             {aboutSaved ? 'Unsaved changes' : aboutDirty && !aboutValid ? 'Over 500 characters' : 'All changes saved'}
-          </Pill>
+          </StudentBadge>
           <Btn tone="trust" className="!text-xs" onClick={saveAbout} disabled={!aboutSaved || updateProfile.isPending}>
             Save
           </Btn>

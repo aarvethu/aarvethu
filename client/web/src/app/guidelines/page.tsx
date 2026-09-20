@@ -8,11 +8,13 @@
  'use client';
  import { useRouter } from 'next/navigation';
  import { T, C } from '@/lib/tokens';
- import { Card, SectionHeader, Pill } from '@/components/ui';
+ import { Card, SectionHeader } from '@/components/ui';
  import { I } from '@/components/ui/icons';
+ import { StudentBadge } from '@/components/ui/student-feedback';
  import { RoleGate } from '@/components/need-login';
  import { STATUS_FLOW, STATUS_LABEL } from '@/lib/admissions-constants';
  import { useLegalDoc } from '@/hooks/use-legal-doc';
+ import { StudentPageShell } from '@/components/ui/student-page-shell';
  
  function GuidelinesBody() {
    const router = useRouter();
@@ -20,7 +22,7 @@
    const { data: refundDoc } = useLegalDoc('refund_policy');
  
    return (
-     <div className="max-w-3xl mx-auto px-4 sm:px-5 lg:px-6 py-8">
+     <StudentPageShell className="space-y-4">
        <h1 className="text-2xl font-bold" style={{ color: T.ink }}>
          Support Guidelines
        </h1>
@@ -40,7 +42,9 @@
                     <I.ArrowR size={13} />
                   </span>
                 )}
-                <Pill color={i === STATUS_FLOW.length - 1 ? T.growth : T.trust}>{STATUS_LABEL[s]}</Pill>
+                <StudentBadge variant={i === STATUS_FLOW.length - 1 ? 'success' : 'info'}>
+                  {STATUS_LABEL[s]}
+                </StudentBadge>
               </div>
             ))}
           </div>
@@ -118,7 +122,7 @@
            or write to us through the platform.
          </p>
        </Card>
-     </div>
+     </StudentPageShell>
    );
  }
  

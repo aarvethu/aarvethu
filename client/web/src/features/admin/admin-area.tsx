@@ -18,10 +18,13 @@ import { useTabParam } from '@/lib/use-tab-param';
  } from './hooks';
  import { TicketsPanel, ReviewModerationPanel, DocumentsList } from '@/features/shared/shared-panels';
  import { useSupportTickets } from '../support/hooks';
- import { Card, Pill, Btn, Modal, TInput } from '@/components/ui';
+ import { Card, Btn, Modal, TInput } from '@/components/ui';
  import { I } from '@/components/ui/icons';
-  import { T, C, SHELL_CONTAINER } from '@/lib/tokens';
- import { STATUS_LABEL, STATUS_COLOR, COLLEGE_STATUS_LABEL, COLLEGE_STATUS_COLOR, fmtMoney } from '@/lib/admissions-constants';
+ import { StudentBadge, studentStatusVariant } from '@/components/ui/student-feedback';
+  import { T, C } from '@/lib/tokens';
+ import { STATUS_LABEL, COLLEGE_STATUS_LABEL, fmtMoney } from '@/lib/admissions-constants';
+ import { LuminaPageShell } from '@/components/ui/student-page-shell';
+ import { PastelStatTile } from '@/components/ui/student-stats';
  
  const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'reviews', 'questions', 'documents', 'analytics', 'auditlogs'] as const;
  const TAB_LABEL: Record<string, string> = { auditlogs: 'Audit Logs' };
@@ -81,7 +84,7 @@ export function AdminArea() {
    const tabTitle = (t: string) => (t === 'auditlogs' ? 'Audit Logs' : t);
  
    return (
-      <div className={SHELL_CONTAINER + ' py-8'}>
+      <LuminaPageShell>
        <h1 className="text-2xl font-bold mb-1" style={{ color: T.trust }}>
          AARVETHU Super Admin
        </h1>
@@ -160,22 +163,10 @@ export function AdminArea() {
        {tab === 'overview' && (
          <div className="space-y-5">
            <div className="grid md:grid-cols-4 gap-3">
-             <Card className="p-4">
-               <p className="text-xs" style={{ color: C.body }}>Total colleges</p>
-               <p className="text-xl font-bold mt-1">{totalColleges}</p>
-             </Card>
-             <Card className="p-4">
-               <p className="text-xs" style={{ color: C.body }}>Verified colleges</p>
-               <p className="text-xl font-bold mt-1">{verifiedCount}</p>
-             </Card>
-             <Card className="p-4">
-               <p className="text-xs" style={{ color: C.body }}>Total applications</p>
-               <p className="text-xl font-bold mt-1">{overview?.total_applications ?? 0}</p>
-             </Card>
-             <Card className="p-4">
-               <p className="text-xs" style={{ color: C.body }}>Revenue</p>
-               <p className="text-xl font-bold mt-1">{fmtMoney(overview?.revenue ?? 0)}</p>
-             </Card>
+             <PastelStatTile tone="indigo" label="Total colleges" value={totalColleges} icon={<I.Building size={18} />} />
+             <PastelStatTile tone="teal" label="Verified colleges" value={verifiedCount} icon={<I.ShieldCheck size={18} />} />
+             <PastelStatTile tone="sky" label="Total applications" value={overview?.total_applications ?? 0} icon={<I.File size={18} />} />
+             <PastelStatTile tone="orange" label="Revenue" value={fmtMoney(overview?.revenue ?? 0)} icon={<I.IndianRupee size={18} />} />
            </div>
  
            <Card className="p-4">
@@ -208,7 +199,7 @@ export function AdminArea() {
                {(recent?.applications || []).map((a) => (
                  <p key={a.id} className="text-xs py-1 flex items-center justify-between">
                    <span>{a.student} → {a.college}</span>
-                   <Pill color={STATUS_COLOR[a.status]}>{STATUS_LABEL[a.status]}</Pill>
+                   <StudentBadge variant={studentStatusVariant(a.status)}>{STATUS_LABEL[a.status]}</StudentBadge>
                  </p>
                ))}
              </Card>
@@ -222,7 +213,7 @@ export function AdminArea() {
              <Card key={u.id} className="p-4 flex items-center justify-between flex-wrap gap-2">
                <div>
                  <p className="font-semibold text-sm">
-                   {u.name} {u.suspended && <Pill color="#E11D48">Suspended</Pill>}
+                   {u.name} {u.suspended && <StudentBadge variant="danger">Suspended</StudentBadge>}
                  </p>
                  <p className="text-xs" style={{ color: C.body }}>
                    {u.email} · {u.applications_count} application(s)
@@ -252,7 +243,9 @@ export function AdminArea() {
                  </p>
                </div>
                <div className="flex items-center gap-2 flex-wrap">
-                 <Pill color={COLLEGE_STATUS_COLOR[c.partner_status]}>{COLLEGE_STATUS_LABEL[c.partner_status]}</Pill>
+                 <StudentBadge variant={studentStatusVariant(c.partner_status)}>
+                   {COLLEGE_STATUS_LABEL[c.partner_status]}
+                 </StudentBadge>
                  <Btn variant="outline" tone="jade" className="!text-xs !py-1.5" onClick={() => { setDetailTarget(c.id); setShowBank(false); }}>
                    View details
                  </Btn>
@@ -286,7 +279,7 @@ export function AdminArea() {
                  <p className="font-semibold text-sm">{a.student} → {a.college}</p>
                  <p className="text-xs" style={{ color: C.body }}>{a.course}</p>
                </div>
-               <Pill color={STATUS_COLOR[a.status]}>{STATUS_LABEL[a.status]}</Pill>
+               <StudentBadge variant={studentStatusVariant(a.status)}>{STATUS_LABEL[a.status]}</StudentBadge>
              </Card>
            ))}
          </div>
@@ -320,7 +313,7 @@ export function AdminArea() {
                            {r.refund_percent ? ` (${r.refund_percent}%)` : ''} · {r.reason}
                          </p>
                        </div>
-                       <Pill color={r.status === 'approved' ? T.growth : r.status === 'rejected' ? '#E11D48' : T.action}>{r.status}</Pill>
+                       <StudentBadge variant={studentStatusVariant(r.status)}>{r.status}</StudentBadge>
                      </div>
                      {r.status === 'requested' && (
                        <div className="flex gap-2 mt-2">
@@ -452,7 +445,7 @@ export function AdminArea() {
  
        {/* College detail modal (reference L1491–1497) */}
        {detailTarget && <CollegeDetailModal id={detailTarget} onClose={() => setDetailTarget(null)} />}
-     </div>
+     </LuminaPageShell>
    );
  }
  
@@ -466,9 +459,11 @@ export function AdminArea() {
        {data && c && (
          <div className="space-y-4 text-sm">
            <div className="flex items-center gap-2 flex-wrap">
-             <Pill color={COLLEGE_STATUS_COLOR[c.partner_status]}>{COLLEGE_STATUS_LABEL[c.partner_status]}</Pill>
-             <Pill color={T.growth}>{data.arv.level} · ARV {data.arv.score}/100</Pill>
-             <Pill color="#94A3B8">{data.completion.percent}% profile complete</Pill>
+             <StudentBadge variant={studentStatusVariant(c.partner_status)}>
+               {COLLEGE_STATUS_LABEL[c.partner_status]}
+             </StudentBadge>
+             <StudentBadge variant="success">{data.arv.level} · ARV {data.arv.score}/100</StudentBadge>
+             <StudentBadge variant="info">{data.completion.percent}% profile complete</StudentBadge>
            </div>
            <div className="grid md:grid-cols-2 gap-3 text-xs">
              <p><b>Institution type: </b>{c.institution_type} · {c.ownership}</p>

@@ -16,9 +16,10 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { T, C, SHELL_CONTAINER, HERO_BG } from '@/lib/tokens';
-import { Btn, Card, Field, TInput, TSelect, SearchSelect, Pill } from '@/components/ui';
+import { T, C, HERO_BG } from '@/lib/tokens';
+import { Btn, Field, TInput, TSelect, SearchSelect } from '@/components/ui';
 import { I } from '@/components/ui/icons';
+import { StudentBadge, studentStatusVariant } from '@/components/ui/student-feedback';
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
 import {
@@ -36,6 +37,8 @@ import { api } from '@/lib/api-client';
 import { INDIA_STATES, DISTRICTS_BY_STATE, STREAM_DEGREE_COURSE } from '@/lib/india';
 import { profileCompletionPct } from '@/lib/profile-completion';
 import { useTabParam } from '@/lib/use-tab-param';
+import { StudentPageShell } from '@/components/ui/student-page-shell';
+import { StudentCard } from '@/components/ui/student-card';
 
 const SECTIONS = ['personal', 'academic', 'preferences', 'documents', 'account'] as const;
 type Section = (typeof SECTIONS)[number];
@@ -150,12 +153,12 @@ function ProfileBody() {
   );
 
   return (
-    <div className={SHELL_CONTAINER + ' py-6 sm:py-8 space-y-5'}>
+    <StudentPageShell className="space-y-5">
       {/* Header band */}
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold" style={{ color: T.ink }}>My Profile</h1>
-          <p className="text-sm mt-0.5" style={{ color: C.body }}>
+          <h1 className="text-2xl font-bold text-lumina-foreground">My Profile</h1>
+          <p className="mt-0.5 text-sm text-lumina-muted-foreground">
             Manage your details, preferences and account settings.
           </p>
         </div>
@@ -192,7 +195,7 @@ function ProfileBody() {
         <div className="lg:col-span-3 order-2 lg:order-1 space-y-4">
           {/* Avatar + completion two-up on tablet (sm), stacked phone/desktop */}
           <div className="grid sm:grid-cols-2 lg:grid-cols-1 gap-4">
-            <Card className="p-5 text-center">
+            <StudentCard className="p-5 text-center">
               <div
                 className="h-20 w-20 rounded-full mx-auto flex items-center justify-center text-white font-extrabold text-2xl"
                 style={{ background: HERO_BG, backgroundSize: 'cover' }}
@@ -205,9 +208,9 @@ function ProfileBody() {
               <p className="text-[11px] mt-1 font-mono font-semibold" style={{ color: T.trust }}>
                 ID: {user?.student_id || '—'}
               </p>
-            </Card>
+            </StudentCard>
 
-            <Card className="p-5 flex gap-3 items-center">
+            <StudentCard className="p-5 flex gap-3 items-center">
               <CompletionRing pct={completion} />
               <div>
                 <p className="font-bold text-sm" style={{ color: T.ink }}>Complete your profile</p>
@@ -220,11 +223,11 @@ function ProfileBody() {
                   Go to Academic →
                 </button>
               </div>
-            </Card>
+            </StudentCard>
           </div>
 
           {/* Section nav — desktop only (<lg uses the chip strip above) */}
-          <Card className="p-2 hidden lg:block">
+          <StudentCard className="p-2 hidden lg:block">
             {SECTIONS.map((s) => {
               const activeSec = active === s;
               return (
@@ -242,7 +245,7 @@ function ProfileBody() {
                 </button>
               );
             })}
-          </Card>
+          </StudentCard>
         </div>
 
         {/* ═══ Center panel (6 cols) — order 1 on phones (form first) ═══ */}
@@ -284,7 +287,7 @@ function ProfileBody() {
           </div>
         </div>
       </div>
-    </div>
+    </StudentPageShell>
   );
 }
 
@@ -307,7 +310,7 @@ function PersonalSection({
   onCancel: () => void;
 }) {
   return (
-    <Card className="p-5">
+    <StudentCard className="p-5">
       <h2 className="text-lg font-bold" style={{ color: T.ink }}>Personal Information</h2>
       <p className="text-sm mt-0.5" style={{ color: C.body }}>
         This information helps colleges and counselors understand you better.
@@ -400,7 +403,7 @@ function PersonalSection({
           Last updated: <span className="font-medium" style={{ color: T.ink }}>{fmtDateTime(updatedAt)}</span>
         </p>
       </div>
-    </Card>
+    </StudentCard>
   );
 }
 
@@ -415,7 +418,7 @@ function AcademicSection({
   onSave: () => void;
 }) {
   return (
-    <Card className="p-5">
+    <StudentCard className="p-5">
       <h2 className="text-lg font-bold" style={{ color: T.ink }}>Academic Information</h2>
       <p className="text-sm mt-0.5" style={{ color: C.body }}>
         Add your academic details to get better college recommendations.
@@ -482,7 +485,7 @@ function AcademicSection({
           <Btn variant="outline" tone="trust" onClick={onSave}>Cancel</Btn>
         </div>
       </div>
-    </Card>
+    </StudentCard>
   );
 }
 
@@ -501,7 +504,7 @@ function PreferencesSection({
   onSave: () => void;
 }) {
   return (
-    <Card className="p-5">
+    <StudentCard className="p-5">
       <h2 className="text-lg font-bold" style={{ color: T.ink }}>Preferences</h2>
       <p className="text-sm mt-0.5" style={{ color: C.body }}>
         Tell us what you&apos;re looking for so we can recommend the right colleges.
@@ -611,7 +614,7 @@ function PreferencesSection({
           <Btn variant="outline" tone="trust" onClick={onSave}>Cancel</Btn>
         </div>
       </div>
-    </Card>
+    </StudentCard>
   );
 }
 
@@ -641,7 +644,7 @@ function DocumentsSection() {
   }, [applications]);
 
   return (
-    <Card className="p-5">
+    <StudentCard className="p-5">
       <h2 className="text-lg font-bold" style={{ color: T.ink }}>Documents</h2>
       <p className="text-sm mt-0.5" style={{ color: C.body }}>
         Documents you&apos;ve uploaded as part of your applications.
@@ -675,16 +678,16 @@ function DocumentsSection() {
                   >
                     View
                   </button>
-                  <Pill color={d.status === 'verified' ? T.growth : d.status === 'rejected' ? C.danger : T.copper}>
+                  <StudentBadge variant={studentStatusVariant(d.status)}>
                     {d.status}
-                  </Pill>
+                  </StudentBadge>
                 </div>
               </div>
             ))}
           </div>
         )}
       </div>
-    </Card>
+    </StudentCard>
   );
 }
 
@@ -703,7 +706,7 @@ function AccountSection() {
     { label: 'Account status', value: user?.suspended ? 'Suspended' : 'Active' },
   ];
   return (
-    <Card className="p-5">
+    <StudentCard className="p-5">
       <h2 className="text-lg font-bold" style={{ color: T.ink }}>Account Settings</h2>
       <p className="text-sm mt-0.5" style={{ color: C.body }}>
         Your account details and session controls.
@@ -721,7 +724,7 @@ function AccountSection() {
           <I.LogOut size={14} className="inline mr-1" /> Log out
         </Btn>
       </div>
-    </Card>
+    </StudentCard>
   );
 }
 
@@ -769,7 +772,7 @@ function LocationCard({ onResolve }: { onResolve: (loc: { state: string; distric
   }
 
   return (
-    <Card className="p-5">
+    <StudentCard className="p-5">
       <div className="flex items-start gap-3">
         <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${T.trust}14`, color: T.trust }}>
           <I.LocateFixed size={18} />
@@ -785,7 +788,7 @@ function LocationCard({ onResolve }: { onResolve: (loc: { state: string; distric
         {status === 'locating' ? 'Detecting…' : 'Detect my location'}
       </Btn>
       {msg && <p className="text-xs mt-2" style={{ color: status === 'error' ? C.danger : T.growth }}>{msg}</p>}
-    </Card>
+    </StudentCard>
   );
 }
 
@@ -796,7 +799,7 @@ function WhyImportant() {
     { icon: <I.Bell size={16} />, text: 'Stay updated on opportunities' },
   ];
   return (
-    <Card className="p-5">
+    <StudentCard className="p-5">
       <p className="font-bold text-sm mb-3" style={{ color: T.ink }}>Why is this important?</p>
       <div className="space-y-3">
         {items.map((it, i) => (
@@ -808,14 +811,14 @@ function WhyImportant() {
           </div>
         ))}
       </div>
-    </Card>
+    </StudentCard>
   );
 }
 
 function DataSafe() {
   const router = useRouter();
   return (
-    <Card className="p-5" style={{ background: 'rgba(0,82,204,0.06)', borderColor: `${T.trust}2e` }}>
+    <StudentCard className="p-5" style={{ background: 'rgba(0,82,204,0.06)', borderColor: `${T.trust}2e` }}>
       <div className="flex items-start gap-3">
         <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${T.trust}14`, color: T.trust }}>
           <I.BadgeCheck size={18} />
@@ -830,14 +833,14 @@ function DataSafe() {
           </button>
         </div>
       </div>
-    </Card>
+    </StudentCard>
   );
 }
 
 function NeedHelp() {
   const router = useRouter();
   return (
-    <Card className="p-5">
+    <StudentCard className="p-5">
       <div className="flex items-start gap-3">
         <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${T.trust}14`, color: T.trust }}>
           <I.Headphones size={18} />
@@ -852,7 +855,7 @@ function NeedHelp() {
           </Btn>
         </div>
       </div>
-    </Card>
+    </StudentCard>
   );
 }
 

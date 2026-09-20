@@ -14,9 +14,9 @@
 'use client';
 import { useState, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { T, C, SHELL_CONTAINER } from '@/lib/tokens';
+import { T, C } from '@/lib/tokens';
 import { I } from '@/components/ui/icons';
-import { TSelect, Btn, EmptyState, Skeleton, Card } from '@/components/ui';
+import { TSelect, Btn, EmptyState } from '@/components/ui';
 import { FilterSheet } from '@/components/filter-sheet';
 import { useColleges } from '@/hooks/use-colleges';
 import { useSearchFacets } from '@/hooks/use-search-facets';
@@ -24,6 +24,8 @@ import { CollegePhotoCard } from '@/components/college-photo-card';
 import { CollegeCardRow } from '@/components/college-card';
 import { SearchFilters, FEE_MAX, COURSE_LEVELS } from '@/features/student/search-filters';
 import { OWNERSHIP_TYPES } from '@/lib/india';
+import { StudentPageShell } from '@/components/ui/student-page-shell';
+import { StudentSkeleton } from '@/components/ui/student-feedback';
 
 function fmtMoney(n: number | null | undefined): string {
   if (n === null || n === undefined) return '—';
@@ -118,7 +120,7 @@ export function StudentSearch() {
   };
 
   return (
-    <div className={SHELL_CONTAINER + ' py-6 sm:py-8 space-y-5'}>
+    <StudentPageShell className="space-y-5">
       {/* ═══ Search bar — input + location overlay + Search → ═══ */}
       <div className="rounded-2xl bg-white p-2 shadow-sm" style={{ border: `1px solid ${C.border}` }}>
         <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-0">
@@ -271,9 +273,9 @@ export function StudentSearch() {
               icon={<I.Alert size={22} />}
             />
           ) : isLoading ? (
-            <div className="aur-card-grid">
+            <div className="aur-college-grid">
               {[0, 1, 2, 3, 4, 5].map((i) => (
-                <Skeleton key={i} className="h-[150px] w-full" />
+                <StudentSkeleton key={i} className="h-[150px] w-full" />
               ))}
             </div>
           ) : results.length === 0 ? (
@@ -282,14 +284,14 @@ export function StudentSearch() {
               description="Try adjusting or clearing your filters."
             />
           ) : view === 'grid' ? (
-            <div className="aur-card-grid">
+            <div className="aur-college-grid">
               {results.map((c) => (
                 <CollegePhotoCard
                   key={c.id}
                   college={c}
                   showHeart
                   onView={() => router.push(`/colleges/${c.id}`)}
-                  sizes="(max-width:768px) 100vw, 25vw"
+                  sizes="(max-width:640px) 100vw, (max-width:1024px) 50vw, 33vw"
                 />
               ))}
             </div>
@@ -325,6 +327,6 @@ export function StudentSearch() {
         onApply={() => setSheetOpen(false)}
         onClear={() => { clearAll(); setSheetOpen(false); }}
       />
-    </div>
+    </StudentPageShell>
   );
 }
