@@ -44,6 +44,7 @@ type CollegeCard struct {
 	HasOpenDrive    bool      `json:"has_open_drive"`
 	Naac            string    `json:"naac,omitempty"`
 	ImageURL        string    `json:"image_url,omitempty"`
+	LogoURL         string    `json:"logo_url,omitempty"`
 	UpdatedAt       time.Time `json:"updated_at"`
 }
 
@@ -126,7 +127,7 @@ func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilt
 	query := `SELECT c.id, coalesce(c.seo_slug, ''), c.name, coalesce(c.short_name, ''), c.city, c.state,
 	                c.ownership, c.institution_type, c.rating, c.reviews_count,
 	                c.score, c.sponsored, c.min_tuition, coalesce(l.naac, ''),
-	                coalesce(c.image_url, ''), c.updated_at
+	                coalesce(c.image_url, ''), coalesce(c.logo_url, ''), c.updated_at
 	         FROM catalog.colleges c
 	         LEFT JOIN catalog.college_legal l ON l.college_id = c.id
 	         WHERE c.deleted_at IS NULL AND c.partner_status = 'verified'`
@@ -230,7 +231,7 @@ func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilt
 		var c CollegeCard
 		if err := rows.Scan(&c.ID, &c.SEOSlug, &c.Name, &c.ShortName, &c.City, &c.State,
 			&c.Ownership, &c.InstitutionType, &c.Rating, &c.ReviewsCount,
-			&c.Score, &c.Sponsored, &c.MinTuition, &c.Naac, &c.ImageURL, &c.UpdatedAt); err != nil {
+			&c.Score, &c.Sponsored, &c.MinTuition, &c.Naac, &c.ImageURL, &c.LogoURL, &c.UpdatedAt); err != nil {
 			return nil, err
 		}
 		cards = append(cards, c)
@@ -416,7 +417,7 @@ func (r *Repository) GetCollegeByID(ctx context.Context, tx pgx.Tx, id string) (
 		rating, reviews_count, score, sponsored, min_tuition, startup_flags, career_flags,
 		industry_flags, coalesce(panorama_scenes, ARRAY[]::text[]), coalesce(scholarships,''),
 		coalesce(correction_note,''),
-		coalesce(description,''), students_count, coalesce(image_url,''),
+		coalesce(description,''), students_count, coalesce(image_url,''), coalesce(logo_url,''),
 		coalesce(linkedin_url,''), coalesce(twitter_url,''), coalesce(instagram_url,''),
 		coalesce(youtube_url,''), coalesce(facebook_url,''), updated_at
 		FROM catalog.colleges
@@ -427,7 +428,7 @@ func (r *Repository) GetCollegeByID(ctx context.Context, tx pgx.Tx, id string) (
 			&d.OfficialPhone, &d.AltPhone, &est, &d.PartnerStatus,
 			&d.Rating, &d.ReviewsCount, &d.Score, &d.Sponsored, &minTuition, &d.StartupFlags,
 			&d.CareerFlags, &d.IndustryFlags, &d.PanoramaScenes, &d.Scholarships, &d.CorrectionNote,
-			&d.Description, &students, &d.ImageURL,
+			&d.Description, &students, &d.ImageURL, &d.LogoURL,
 			&d.LinkedInURL, &d.TwitterURL, &d.InstagramURL, &d.YouTubeURL, &d.FacebookURL, &d.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -492,7 +493,7 @@ func (r *Repository) GetCollegeByIDAnyStatus(ctx context.Context, tx pgx.Tx, id 
 		rating, reviews_count, score, sponsored, min_tuition, startup_flags, career_flags,
 		industry_flags, coalesce(panorama_scenes, ARRAY[]::text[]), coalesce(scholarships,''),
 		coalesce(correction_note,''),
-		coalesce(description,''), students_count, coalesce(image_url,''),
+		coalesce(description,''), students_count, coalesce(image_url,''), coalesce(logo_url,''),
 		coalesce(linkedin_url,''), coalesce(twitter_url,''), coalesce(instagram_url,''),
 		coalesce(youtube_url,''), coalesce(facebook_url,''), updated_at
 		FROM catalog.colleges
@@ -503,7 +504,7 @@ func (r *Repository) GetCollegeByIDAnyStatus(ctx context.Context, tx pgx.Tx, id 
 			&d.OfficialPhone, &d.AltPhone, &est, &d.PartnerStatus,
 			&d.Rating, &d.ReviewsCount, &d.Score, &d.Sponsored, &minTuition, &d.StartupFlags,
 			&d.CareerFlags, &d.IndustryFlags, &d.PanoramaScenes, &d.Scholarships, &d.CorrectionNote,
-			&d.Description, &students, &d.ImageURL,
+			&d.Description, &students, &d.ImageURL, &d.LogoURL,
 			&d.LinkedInURL, &d.TwitterURL, &d.InstagramURL, &d.YouTubeURL, &d.FacebookURL, &d.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -572,8 +573,30 @@ func (r *Repository) loadCollegeExtensions(ctx context.Context, tx pgx.Tx, id st
 	if err != nil {
 		return err
 	}
+	d.Photos, err = r.queryCollegePhotos(ctx, tx, id)
+	if err != nil {
+		return err
+	}
 
 	return nil
+}
+
+func (r *Repository) queryCollegePhotos(ctx context.Context, tx pgx.Tx, id string) ([]CollegePhoto, error) {
+	rows, err := tx.Query(ctx, `SELECT id::text, object_key, position FROM catalog.college_photos
+		WHERE college_id=$1::uuid ORDER BY position, created_at, id`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	photos := make([]CollegePhoto, 0)
+	for rows.Next() {
+		var photo CollegePhoto
+		if err := rows.Scan(&photo.ID, &photo.ObjectKey, &photo.Position); err != nil {
+			return nil, err
+		}
+		photos = append(photos, photo)
+	}
+	return photos, rows.Err()
 }
 
 // queryLegal loads catalog.college_legal for a college, or nil when absent.

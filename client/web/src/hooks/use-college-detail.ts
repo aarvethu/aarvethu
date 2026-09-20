@@ -167,6 +167,12 @@
    college_response?: string;
    date: string;
  }
+
+export interface CollegePhoto {
+  id: string;
+  url: string;
+  position: number;
+}
  
 export interface CollegeDetail {
   id: string;
@@ -212,7 +218,9 @@ export interface CollegeDetail {
   instagram_url: string;
   youtube_url: string;
   facebook_url: string;
-  image_url: string;
+	  image_url: string;
+	  logo_url: string;
+	  photos: CollegePhoto[];
   updated_at: string;
  
    legal?: CollegeLegal;

@@ -70,6 +70,11 @@
  - **Traceability:** each page must identify its shell and primitives and
    justify every non-Lumina content color. Hand-styled cards, badges, or
    skeletons in new page code are review failures.
+ - **Public college profile (§6.1u):** profile composition lives in
+   `components/college-profile/`, renders through `LuminaPageShell maxWidth="page"
+   dock={false}`, and uses the shared Lumina card/stat/badge/state primitives.
+   College media keys use stable UUID folders (`logo/`, `cover/`, `gallery/`);
+   canonical profile URLs use name-only slugs with numeric collision suffixes.
 
  ---
 

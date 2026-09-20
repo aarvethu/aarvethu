@@ -102,6 +102,46 @@ export function useUploadCollegeImage() {
   });
 }
 
+export function useUploadCollegeLogo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file }: { file: File }) => {
+      const fd = new FormData();
+      fd.append('file', file);
+      return api<{ logo_url: string; message: string }>(`/college/media/logo`, { method: 'POST', body: fd });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+  });
+}
+
+export function useUploadCollegePhoto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ file }: { file: File }) => {
+      const fd = new FormData();
+      fd.append('file', file);
+      return api<{ photo: { id: string; url: string; position: number }; message: string }>(`/college/media/photos`, { method: 'POST', body: fd });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+  });
+}
+
+export function useDeleteCollegePhoto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (photoId: string) => api<{ message: string }>(`/college/media/photos/${photoId}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+  });
+}
+
+export function useReorderCollegePhotos() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (photoIds: string[]) => api<{ message: string }>(`/college/media/photos/order`, { method: 'PATCH', body: JSON.stringify({ photo_ids: photoIds }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+  });
+}
+
 export function useSubmitVerification() {
   const qc = useQueryClient();
   return useMutation({

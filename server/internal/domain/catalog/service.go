@@ -28,6 +28,7 @@ type Service struct {
 type ImageStore interface {
 	PresignGet(ctx context.Context, key string, expiry time.Duration) (string, error)
 	Put(ctx context.Context, key string, body io.Reader, contentType string) error
+	Delete(ctx context.Context, key string) error
 }
 
 func NewService(repo *Repository, r2 ImageStore) *Service {
@@ -41,7 +42,7 @@ func (s *Service) presignImageURL(ctx context.Context, key string) string {
 	if key == "" || s.r2 == nil {
 		return key
 	}
-	u, err := s.r2.PresignGet(ctx, key, 15*time.Minute)
+	u, err := s.r2.PresignGet(ctx, key, time.Hour)
 	if err != nil {
 		return key
 	}
@@ -58,6 +59,7 @@ func (s *Service) ListColleges(ctx context.Context, tx pgx.Tx, limit int) ([]Col
 	}
 	for i := range cards {
 		cards[i].ImageURL = s.presignImageURL(ctx, cards[i].ImageURL)
+		cards[i].LogoURL = s.presignImageURL(ctx, cards[i].LogoURL)
 	}
 	return cards, nil
 }
@@ -72,6 +74,7 @@ func (s *Service) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilters
 	}
 	for i := range cards {
 		cards[i].ImageURL = s.presignImageURL(ctx, cards[i].ImageURL)
+		cards[i].LogoURL = s.presignImageURL(ctx, cards[i].LogoURL)
 	}
 	return cards, nil
 }
@@ -84,6 +87,10 @@ func (s *Service) GetCollegeByID(ctx context.Context, tx pgx.Tx, id string) (*Co
 		return nil, err
 	}
 	d.ImageURL = s.presignImageURL(ctx, d.ImageURL)
+	d.LogoURL = s.presignImageURL(ctx, d.LogoURL)
+	for i := range d.Photos {
+		d.Photos[i].ObjectKey = s.presignImageURL(ctx, d.Photos[i].ObjectKey)
+	}
 	return d, nil
 }
 
