@@ -7,7 +7,6 @@ import { StudentSkeleton } from '@/components/ui/student-feedback';
 import { LuminaPageShell } from '@/components/ui/student-page-shell';
 import { ProfileBreadcrumb } from '@/components/college-profile/profile-breadcrumb';
 import { ProfileHero } from '@/components/college-profile/profile-hero';
-import { ProfileStatStrip } from '@/components/college-profile/profile-stat-strip';
 import { ProfileTabs, PROFILE_TABS } from '@/components/college-profile/profile-tabs';
 import { ProfileOverview } from '@/components/college-profile/profile-overview';
 import { ProfileSidebar } from '@/components/college-profile/profile-sidebar';
@@ -43,10 +42,9 @@ export default function CollegeProfilePage({ params, initialCollege }: { params:
 
   return <LuminaPageShell maxWidth="page" dock={false}>
     <ProfileBreadcrumb name={college.name} city={college.city} state={college.state} onShare={async () => { try { if (navigator.share) await navigator.share({ title: college.name, url: window.location.href }); else { await navigator.clipboard.writeText(window.location.href); notify('Profile link copied.'); } } catch { /* sharing was cancelled */ } }} />
-    <ProfileHero college={college} saved={saved} comparing={comparing} onSave={save} onCompare={compare} onApply={apply} onGallery={() => setTab('gallery')} />
-    <ProfileStatStrip college={college} onTab={setTab} />
+    <ProfileHero college={college} saved={saved} comparing={comparing} onSave={save} onCompare={compare} onApply={apply} onGallery={() => setTab('gallery')} onTab={setTab} />
     <ProfileTabs active={active} onChange={setTab} />
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
       <main role="tabpanel">
         {active === 'overview' && <ProfileOverview college={college} onTab={setTab} />}
         {active === 'courses' && <CoursesTab college={college} />}
