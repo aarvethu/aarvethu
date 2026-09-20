@@ -1,7 +1,7 @@
 // features/college/hooks.ts — TanStack Query hooks for the college portal
 // (GET /college/portal + write endpoints). College role only. Moved out of
 // features/catalog (the portal is college-role code, not public catalog code).
-// Also re-exports the college-side application/document hooks from
+// Also re-exports the college-side application hooks from
 // features/admissions so college code imports from its own folder.
 'use client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -11,7 +11,6 @@ import type { CollegeDetail, CourseDetail } from '@/hooks/use-college-detail';
 export {
   useCollegeApplications,
   useChangeApplicationStatus,
-  useDocumentView,
 } from '@/features/admissions/hooks';
 
 export interface CollegeCompletion {

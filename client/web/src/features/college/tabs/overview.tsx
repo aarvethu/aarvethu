@@ -214,7 +214,7 @@ function QuickActions({ c }: { c: CollegeDetail }) {
           icon: 'Camera',
           label: 'View Photo Gallery',
           hint: 'No photos uploaded yet.',
-          onClick: () => notify('Upload a building photo under Profile → Documents & Media.'),
+          onClick: () => notify('Upload a building photo under Profile → Media.'),
         },
     address
       ? {

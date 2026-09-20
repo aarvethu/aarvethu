@@ -13,7 +13,7 @@
  AARVETHU is **not a classic multi-tenant SaaS**. It is a **marketplace/platform model**:
  
  - Students search and compare **across all colleges** — data must be queryable together, not isolated per-tenant.
- - Colleges see only **their own** applications, reviews, chats, documents — row-level scoping, not schema isolation.
+ - Colleges see only **their own** applications, reviews, and chats — row-level scoping, not schema isolation.
  - Admin/support see **everything**.
  
  **Decision: Schema-based modular separation (not tenant isolation) + Row-Level Security.**
@@ -25,7 +25,7 @@
  | `platform` | Auth, identity, sessions | All roles | All roles |
  | `catalog` | College directory, courses, fees, reviews | Public (search), students, colleges, admin | Colleges (own), admin |
  | `student` | Student profiles, preferences, saved/compare | Students (own), admin | Students (own) |
- | `admissions` | Applications, documents, payments, refunds | Students (own), colleges (own), admin | Students, colleges, admin |
+ | `admissions` | Applications, payments, refunds, drafts, timeline | Students (own), colleges (own), admin | Students, colleges, admin |
  | `engagement` | Chats, notifications, questions, tickets | Students, colleges, support, admin | All roles |
  | `system` | Audit log, legal docs, reference data, config | Admin, support | Admin, system |
  
@@ -64,7 +64,6 @@
  | `db.refundRequests` embedded in application | `admissions.refund_requests` table (1:N) | Queryable, admin panel needs flat list |
  | `db.drafts` keyed by `email::collegeId::courseId` | `admissions.application_drafts` table | Queryable, expiry, cleanup |
  | `uploadedFileStore` in-memory (not persisted) | Cloudflare R2 object keys | Persistence, signed URLs, access control |
- | No audit on document views | `system.audit_log` entry per view | Trust rule §12.5 |
  
  ---
  
@@ -75,7 +74,7 @@
  ├── platform       — users, sessions
  ├── catalog         — colleges, courses, fees, reviews, profiles
  ├── student         — student profiles, preferences, saved/compare
- ├── admissions      — applications, documents, payments, refunds, drafts, timeline
+ ├── admissions      — applications, payments, refunds, drafts, timeline
  ├── engagement      — chats, messages, notifications, questions, tickets
  └── system          — audit_log, terms_documents, reference data, config, important_dates
  ```
@@ -116,7 +115,6 @@ CREATE TYPE application_status AS ENUM (
  CREATE TYPE payment_type AS ENUM ('application_fee', 'admission_fee');
  CREATE TYPE payment_method AS ENUM ('UPI', 'Card', 'Net Banking');
  CREATE TYPE payment_status AS ENUM ('pending', 'paid', 'failed');
- CREATE TYPE document_status AS ENUM ('uploaded', 'verified', 'rejected');
  CREATE TYPE refund_status AS ENUM ('requested', 'approved', 'rejected');
  CREATE TYPE refund_type AS ENUM ('application_fee', 'admission_fee');
  
@@ -901,43 +899,7 @@ CREATE TYPE application_status AS ENUM (
  
  ---
  
- ### 7.2 `admissions.application_documents`
- 
- **Purpose:** Documents attached to an application. 1:N per application. Status tracks verification.
- 
- | # | Column | Type | Null | Default | Key | Constraints | Description |
- |---|---|---|---|---|---|---|---|
- | 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | |
- | 2 | `application_id` | UUID | NO | | **FK** → `admissions.applications(id)` ON DELETE CASCADE, **IDX** | | |
- | 3 | `name` | TEXT | NO | | | | "Passport photo", "10th Marksheet" etc. |
- | 4 | `status` | `document_status` | NO | `'uploaded'` | | | `uploaded` / `verified` / `rejected` |
- | 5 | `r2_object_key` | TEXT | YES | | | | Cloudflare R2 object key (replaces in-memory blob store) |
- | 6 | `r2_bucket` | TEXT | YES | | | | R2 bucket name |
- | 7 | `digilocker_ref` | TEXT | YES | | | | Retired legacy document reference column; retained for historical schema compatibility and no longer written |
- | 8 | `content_type` | TEXT | YES | | | | MIME type |
- | 9 | `size_bytes` | BIGINT | YES | | | | File size |
- | 10 | `verified_at` | TIMESTAMPTZ | YES | | | | |
- | 11 | `verified_by` | CITEXT | YES | | | | College user email who verified |
- | 12 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
- | 13 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
- 
- **Sample rows (5):**
- 
- | # | application_id | name | status | r2_object_key | digilocker_ref |
- |---|---|---|---|---|---|
- | 1 | *(app1)* | Passport photo | verified | docs/app1/d1-photo.jpg | |
- | 2 | *(app1)* | Government ID | verified | docs/app1/d2-govid.pdf | |
- | 3 | *(app1)* | 10th Marksheet | verified | docs/app1/d3-10th.pdf | |
- | 4 | *(app1)* | 12th Marksheet | verified | docs/app1/d4-12th.pdf | |
- | 5 | *(app2)* | 12th Marksheet | uploaded | docs/app2/d8-12th.pdf | |
- 
- > Rows 1–4 from `seed()` app1 documents (line 251). Row 5 from app2 (line 261 — `d8` status `uploaded`).
- 
- > The `digilocker_ref` column is a retired legacy field retained for schema compatibility. No active code or seed writes it.
- 
- ---
- 
- ### 7.3 `admissions.application_timeline`
+ ### 7.2 `admissions.application_timeline`
  
  **Purpose:** Append-only audit of application status changes. 1:N per application. Each college/student transition appends a row.
  

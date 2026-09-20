@@ -61,7 +61,6 @@ var forceRLSTables = []string{
 	"student.compare_list",
 	// Admissions (6)
 	"admissions.applications",
-	"admissions.application_documents",
 	"admissions.application_timeline",
 	"admissions.payments",
 	"admissions.refund_requests",

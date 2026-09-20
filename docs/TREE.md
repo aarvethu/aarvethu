@@ -123,7 +123,7 @@ client/web/
     │       └── icons.tsx          # Inline SVG icon components (I.Search, I.Bell, …)
     ├── features/                  # Domain/role-aligned feature folders (AGENTS.md §5, §6.4)
     │   ├── shared/
-    │   │   └── shared-panels.tsx  # TicketsPanel / ReviewModerationPanel / DocumentsList (admin + support) (§6.3a)
+    │   │   └── shared-panels.tsx  # TicketsPanel / ReviewModerationPanel (admin + support) (§6.3a)
     │   ├── catalog/
     │   │   └── hooks.ts           # Public college hooks
     │   ├── admissions/
@@ -144,7 +144,7 @@ client/web/
     │   ├── college/
     │   │   ├── hooks.ts           # useUpdateProfile, useUploadCollegeImage, … (college portal)
     │   │   ├── college-area.tsx   # College console — 16 ?tab= sections (§6.1a)
-    │   │   └── tabs/              # admission, analytics, applications, career, courses, documents, food,
+    │   │   └── tabs/              # admission, analytics, applications, career, courses, food,
     │   │                          #   hostel, infrastructure, overview, placement, profile, profile-basic,
     │   │                          #   profile-sections, questions, reviews, seats, startup (§6.1j/k/l)
     │   ├── admin/
@@ -270,8 +270,6 @@ server/
 │   │   │   └── dto.go              # RegisterRequest, LoginRequest, OTP*, EmailCheck*, AuthResponse
 │   │   ├── admissions/
 │   │   │   ├── handler.go          # /applications list/create/draft/timeline
-│   │   │   ├── document_handler.go # Document upload routes
-│   │   │   ├── document_service.go # Document service
 │   │   │   ├── lifecycle_service.go# Application lifecycle
 │   │   │   ├── status_service.go   # M2 status machine
 │   │   │   ├── payment_service.go  # Payment step (mock gateway)
@@ -325,12 +323,12 @@ server/
 | `cmd/server/main.go` | API server entry | config → pgxpool (aarvethu_app) → Valkey → router → graceful shutdown |
 | `cmd/migrate/main.go` | Migration runner | Migrations as app role, seed as superuser (MaintDSN); --reset |
 | `cmd/cleanup/main.go` | Cleanup job | Expired sessions, >30d drafts, >90d read notifications |
-| `router/router.go` | Router setup | chi/v5; mounts realtime, catalog, college-portal, identity, system, student, admissions, documents, engagement, admin, support |
+| `router/router.go` | Router setup | chi/v5; mounts realtime, catalog, college-portal, identity, system, student, admissions, engagement, admin, support |
 | `middleware/rls.go` | RLS enforcement | Per-request tx, SET LOCAL vars, commit on 2xx/3xx, rollback on 4xx/5xx |
 | `middleware/csrf.go` | CSRF | Double-submit token; exempts login/register/email/check/otp/refresh/logout |
 | `domain/identity/*` | Identity domain | Full auth incl. `/auth/email/check` + mobile+OTP dev-mock login |
 | `domain/catalog/*` | Catalog domain | GET /colleges (search/facets/categories/stats/cutoffs), GET /colleges/{id} |
-| `domain/admissions/*` | Admissions domain | Application lifecycle, documents, payment (mock) |
+| `domain/admissions/*` | Admissions domain | Application lifecycle, payment (mock) |
 | `domain/student/*` | Student domain | Profile + saved/compare (max-5) |
 | `domain/system/*` | System domain | Legal terms read |
 | `integration/r2/service.go` | R2 storage | Real SigV4 Put + PresignGet, endpoint override |

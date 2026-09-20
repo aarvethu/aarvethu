@@ -1,11 +1,11 @@
  // Apply flow — ported from reference ApplyFlow (lines 1087–1160).
- // 6-step wizard: Course / Eligibility / Details / Documents / Fee / Review.
+ // 5-step wizard: Course / Eligibility / Details / Fee / Review.
  // Adapted to the real API: the application is created (POST /applications) and
- // documents uploaded + application fee paid at step 4's Pay action; step 5's
+ // application fee paid at step 3's Pay action; step 4's
  // Confirm & Submit clears the draft and navigates to My Applications.
  // Draft autosave (POST /applications/draft) mirrors reference L1108–1110.
  'use client';
- import { useEffect, useMemo, useState } from 'react';
+ import { useEffect, useState } from 'react';
  import { useRouter, useSearchParams } from 'next/navigation';
  import { Suspense } from 'react';
  import { T, C } from '@/lib/tokens';
@@ -18,12 +18,7 @@
  import { useStudentProfile } from '@/features/student/hooks';
   import {
     useApplications,
-    useCreateApplication,
     useSaveDraft,
-    useUploadDocument,
-    usePay,
-    useChecklist,
-    useDocuments,
     useEligibilityCheck,
     type EligibilityCheckResult,
   } from '@/features/admissions/hooks';
@@ -32,21 +27,12 @@
  import { StudentPageShell } from '@/components/ui/student-page-shell';
  import { StudentCard } from '@/components/ui/student-card';
  
- const DEFAULT_DOCS = [
-   { key: 'photo', name: 'Passport photo', required: true },
-   { key: 'govid', name: 'Government ID', required: true },
-   { key: 'tenth', name: '10th Marksheet', required: true },
-   { key: 'twelfth', name: '12th Marksheet', required: true },
-   { key: 'tc', name: 'Transfer Certificate', required: false },
- ];
- 
- const STEPS = ['Course', 'Eligibility', 'Your details', 'Documents', 'Application fee', 'Review & submit'];
+ const STEPS = ['Course', 'Eligibility', 'Your details', 'Application fee', 'Review & submit'];
  
   interface DraftData {
     courseId?: string;
     step?: number;
     eligibilityChecked?: boolean;
-    docs?: Record<string, boolean>;
    payDone?: boolean;
    tenthPct?: string;
    twelfthPct?: string;
@@ -67,10 +53,7 @@
    const { data: college, isLoading: collegeLoading } = useCollegeDetail(collegeId);
    const { data: profileData } = useStudentProfile();
    const { data: appsData } = useApplications();
-   const createApp = useCreateApplication();
    const saveDraft = useSaveDraft();
-   const uploadDoc = useUploadDocument();
-    const pay = usePay();
     const eligCheck = useEligibilityCheck();
  
    const profile = profileData?.profile;
@@ -103,28 +86,23 @@
  
    // ─── Wizard state (restored from draft or profile, reference L1092–1106) ───
    const activeCourses = (college?.courses || []).filter((co) => !co.archived);
-   const [step, setStep] = useState(resume ? 4 : 0);
+   const [step, setStep] = useState(resume ? 3 : 0);
    const [courseId, setCourseId] = useState(
      initialCourseId || activeCourses[0]?.id || '',
    );
    const [eligibilityChecked, setEligibilityChecked] = useState(false);
    const [eligibilityResult, setEligibilityResult] = useState<EligibilityCheckResult | null>(null);
     const [eligibilityError, setEligibilityError] = useState<string | null>(null);
-    const [docs, setDocs] = useState<Record<string, boolean>>({});
    const [payDone, setPayDone] = useState(false);
    const [payConsent, setPayConsent] = useState(false);
    const [confirmAccuracy, setConfirmAccuracy] = useState(false);
    const [processing, setProcessing] = useState(false);
    const [submitting, setSubmitting] = useState(false);
-   const [createdAppId, setCreatedAppId] = useState<string | null>(null);
  
    const [tenthPct, setTenthPct] = useState('');
    const [twelfthPct, setTwelfthPct] = useState('');
    const [tenthYear, setTenthYear] = useState('');
    const [twelfthYear, setTwelfthYear] = useState('');
-
-   // Files staged for upload (keyed by checklist key).
-   const [files, setFiles] = useState<Record<string, File>>({});
 
    // Restore from draft once loaded.
    useEffect(() => {
@@ -132,7 +110,6 @@
      if (draft.step !== undefined) setStep(draft.step);
      if (draft.courseId) setCourseId(draft.courseId);
       if (draft.eligibilityChecked) setEligibilityChecked(true);
-      if (draft.docs) setDocs(draft.docs);
      if (draft.payDone) setPayDone(true);
      if (draft.tenthPct) setTenthPct(draft.tenthPct);
      if (draft.twelfthPct) setTwelfthPct(draft.twelfthPct);
@@ -158,18 +135,6 @@
      setEligibilityChecked(false);
    }, [courseId]);
  
-   // Checklist (reference L1118: DEFAULT_DOCS + scorecard if exam).
-   const checklist = useMemo(
-     () =>
-       DEFAULT_DOCS.concat(
-         course && course.exam && course.exam !== 'None'
-           ? [{ key: 'scorecard', name: 'Entrance Exam Scorecard', required: true }]
-           : [],
-       ),
-     [course],
-   );
-   const missingRequired = checklist.filter((d) => d.required && !docs[d.key]);
- 
    // Duplicate guard (reference L1117/1121–1123).
    const existingApp = (appsData?.applications || []).find(
      (a) =>
@@ -183,7 +148,6 @@
     courseId,
     step,
     eligibilityChecked,
-    docs,
     payDone,
      tenthPct,
      twelfthPct,
@@ -249,7 +213,7 @@
  
    const appFee = Math.round(course.fees.tuition * 0.005) + 300;
  
-   // ─── Step 4 Pay: create app → upload docs → pay fee (server-real path) ────
+   // ─── Step 3 Pay: create app → pay fee (server-real path) ────
    async function handlePay() {
      if (processing) return;
      setProcessing(true);
@@ -259,20 +223,7 @@
          method: 'POST',
          body: JSON.stringify({ college_id: collegeId, course_id: courseId }),
        });
-       setCreatedAppId(app.id);
- 
-       // 2. Upload each selected document (single mutation path — useUploadDocument
-       //    routes through api(), which attaches the CSRF token on POST).
-       const uploads = checklist.filter((x) => docs[x.key] && (filesRef as Record<string, File>)[x.key]);
-       for (const x of uploads) {
-         await uploadDoc.mutateAsync({
-           id: app.id,
-           file: (filesRef as Record<string, File>)[x.key],
-           name: x.name,
-         });
-       }
- 
-       // 3. Pay the application fee (900ms simulated gateway is server-side).
+       // Pay the application fee (900ms simulated gateway is server-side).
        const result = await api<{ status: string }>('/payments', {
          method: 'POST',
          body: JSON.stringify({
@@ -296,14 +247,6 @@
      }
    }
  
-    // Files staged for upload (keyed by checklist key).
-    const filesRef = files;
-    function stageFile(key: string, f: File | null) {
-     if (!f) return;
-     setFiles((prev) => ({ ...prev, [key]: f }));
-     setDocs((prev) => ({ ...prev, [key]: true }));
-   }
- 
    // ─── Submit (reference L1124–1152): clear draft + navigate ───────────────
    async function submit() {
      if (submitting) return;
@@ -323,8 +266,7 @@
    const continueDisabled =
      (step === 1 && !eligibilityChecked) ||
      (step === 2 && !(validPct(tenthPct) && validPct(twelfthPct))) ||
-     (step === 3 && missingRequired.length > 0) ||
-     (step === 4 && !payDone);
+     (step === 3 && !payDone);
  
    return (
       <StudentPageShell>
@@ -505,60 +447,8 @@
            </div>
          )}
  
-          {/* Step 3 — Documents (manual upload checklist, real R2-backed data). */}
-          {step === 3 && (
-            <div className="space-y-4">
-              <div>
-               <p className="text-xs font-semibold mb-2" style={{ color: C.body }}>
-                 Document checklist
-               </p>
-               {checklist.map((d) => (
-                  <div
-                    key={d.key}
-                    className="flex items-center justify-between text-xs py-1.5 border-b gap-2 flex-wrap"
-                    style={{ borderColor: C.bubble }}
-                  >
-                    <span className="flex-1 min-w-0">
-                      {d.name}{' '}
-                      {d.required ? (
-                        <span style={{ color: C.danger }}>*</span>
-                      ) : (
-                        <span style={{ color: C.faint }}>(optional)</span>
-                      )}
-                    </span>
-                   {docs[d.key] ? (
-                     <span className="flex items-center gap-2">
-                       <I.Check size={14} color={T.growth} />
-                       <span className="text-[11px]" style={{ color: T.growth }}>
-                         {files[d.key] ? 'Ready to upload' : 'Attached'}
-                       </span>
-                     </span>
-                   ) : (
-                     <label
-                       className="text-xs font-medium cursor-pointer"
-                       style={{ color: T.growth }}
-                     >
-                       Upload
-                       <input
-                         type="file"
-                         className="hidden"
-                         onChange={(e) => stageFile(d.key, e.target.files?.[0] || null)}
-                       />
-                     </label>
-                   )}
-                 </div>
-               ))}
-               {missingRequired.length > 0 && (
-                 <p className="text-[11px] mt-2" style={{ color: C.danger }}>
-                   Required: {missingRequired.map((d) => d.name).join(', ')}
-                 </p>
-               )}
-             </div>
-           </div>
-         )}
- 
-         {/* Step 4 — Application fee */}
-         {step === 4 && (
+         {/* Step 3 — Application fee */}
+         {step === 3 && (
            <div>
              <DemoTag />
              <p className="text-xs font-semibold mt-2" style={{ color: C.danger }}>
@@ -594,8 +484,8 @@
            </div>
          )}
  
-         {/* Step 5 — Review & submit */}
-         {step === 5 && (
+         {/* Step 4 — Review & submit */}
+         {step === 4 && (
            <div className="space-y-3 text-sm">
              <p>
                <b>Full name: </b>
@@ -624,10 +514,6 @@
              <p>
                <b>Contact: </b>
                {user?.email} · {maskMobile(user?.mobile)}
-             </p>
-             <p>
-               <b>Documents: </b>
-               {checklist.filter((x) => docs[x.key]).map((x) => x.name).join(', ') || 'None'}
              </p>
              <p>
                <b>Application fee: </b>

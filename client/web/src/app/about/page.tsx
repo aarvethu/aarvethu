@@ -17,7 +17,6 @@ const FEATURE_GROUPS: { heading: string; icon: React.ReactNode; items: string[] 
       'College discovery & search',
       'Side-by-side comparison',
       'Guided application with autosave',
-      'Document upload with application status tracking',
       'Application status tracking',
       'Demo payment & receipts',
       'AARVETHU Assistant chat support',
@@ -42,7 +41,7 @@ const FEATURE_GROUPS: { heading: string; icon: React.ReactNode; items: string[] 
       'AARVETHU Score — transparent, never sold',
       'Sponsored listings always disclosed, never ranked higher',
       'Student mobile numbers masked from colleges',
-      'Private, access-controlled documents',
+      'Private, access-controlled student data',
     ],
   },
 ];
@@ -95,7 +94,7 @@ export default function AboutPage() {
           <p className="text-sm mt-3 leading-relaxed" style={{ color: T.body }}>
             Most listing sites are funded by whichever college pays the most. AARVETHU&apos;s rule is
             structural: sponsored placements are always labeled, disclosed, and never ranked higher
-            in search. The AARVETHU Score is a transparent, never-sold measure. Documents are
+            in search. The AARVETHU Score is a transparent, never-sold measure. Student data is
             private and access-controlled. It&apos;s how a trusted admissions marketplace should work.
           </p>
           <div className="flex flex-wrap gap-2 mt-4">

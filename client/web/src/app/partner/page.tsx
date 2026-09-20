@@ -24,7 +24,7 @@
              Bring your institution to AARVETHU.
            </h1>
            <p className="mt-3 text-sm md:text-base leading-relaxed" style={{ color: T.body }}>
-             Register your college in minutes and manage courses, seats, documents and
+             Register your college in minutes and manage courses, seats, and applications
              applications from one trusted dashboard.
            </p>
          </header>

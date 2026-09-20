@@ -34,7 +34,7 @@ export function ApplicationsTab() {
               <div>
                 <p className="font-semibold text-sm">{a.student_name}</p>
                 <p className="text-xs" style={{ color: '#475569' }}>
-                  {a.course_name} · {a.documents_count} docs · Mobile: {maskMobile(a.student_mobile)}
+                  {a.course_name} · Mobile: {maskMobile(a.student_mobile)}
                 </p>
               </div>
               <div className="flex items-center gap-2">

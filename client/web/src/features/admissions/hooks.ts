@@ -51,17 +51,6 @@
    created_at: string;
  }
  
- export interface Document {
-   id: string;
-   application_id: string;
-   name: string;
-   status: string; // uploaded | verified | rejected
-   r2_object_key?: string;
-   content_type?: string;
-   size_bytes?: number;
-   created_at: string;
- }
- 
  export interface Payment {
    id: string;
    application_id: string;
@@ -98,12 +87,6 @@
    updated_at: string;
  }
  
- export interface DocChecklistItem {
-   key: string;
-   name: string;
-   required: boolean;
- }
- 
  
  // ─── List ────────────────────────────────────────────────────────────────────
  
@@ -116,7 +99,6 @@
  
  export interface CollegeApplication extends ApplicationListItem {
    student_mobile?: string;
-   documents_count: number;
    sla?: { overdue: boolean; hours_elapsed: number; hours_remaining: number };
  }
  
@@ -163,22 +145,6 @@
    return useQuery<{ application_id: string; payments: Payment[]; count: number }>({
      queryKey: ['payments', id],
      queryFn: () => api(`/applications/${id}/payments`),
-     enabled: !!id,
-   });
- }
- 
- export function useDocuments(id: string) {
-   return useQuery<{ application_id: string; documents: Document[]; count: number }>({
-     queryKey: ['documents', id],
-     queryFn: () => api(`/applications/${id}/documents`),
-     enabled: !!id,
-   });
- }
- 
- export function useChecklist(id: string) {
-   return useQuery<{ application_id: string; course_id: string; checklist: DocChecklistItem[] }>({
-     queryKey: ['checklist', id],
-     queryFn: () => api(`/applications/${id}/documents/checklist`),
      enabled: !!id,
    });
  }
@@ -294,27 +260,6 @@ export function useDrafts() {
     });
   }
 
-  export function useUploadDocument() {
-   const qc = useQueryClient();
-   return useMutation({
-     mutationFn: ({ id, file, name }: { id: string; file: File; name?: string }) => {
-       const fd = new FormData();
-       fd.append('file', file);
-       if (name) fd.append('name', name);
-       // Multipart upload — api() auto-detects FormData (no forced JSON
-       // Content-Type) and still attaches the CSRF token on mutations.
-       return api<Document>(`/applications/${id}/documents`, { method: 'POST', body: fd });
-     },
-     onSuccess: () => qc.invalidateQueries({ queryKey: ['documents'] }),
-   });
- }
- 
- export function useDocumentView() {
-   return useMutation({
-     mutationFn: (docId: string) => api<{ url: string; expires_in: number }>(`/documents/${docId}/view`),
-   });
- }
- 
 // POST /applications/eligibility-check {college_id, course_id} — apply-flow
 // step 1 (micro-commitment): the server evaluates the student's real academic
 // record against the course's criteria. Never a checkbox decoration.

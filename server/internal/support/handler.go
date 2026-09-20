@@ -4,7 +4,6 @@
 //
 //	GET  /support/tickets            list support tickets
 //	POST /support/tickets/{id}/resolve  mark a ticket closed
-//	GET  /support/documents          flat application-documents list
 package support
 
 import (
@@ -31,7 +30,6 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Route("/support", func(r chi.Router) {
 		r.Get("/tickets", h.ListTickets)
 		r.Post("/tickets/{id}/resolve", h.ResolveTicket)
-		r.Get("/documents", h.ListDocuments)
 	})
 }
 
@@ -81,18 +79,4 @@ func (h *Handler) ResolveTicket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Ticket resolved."})
-}
-
-// ListDocuments handles GET /support/documents.
-func (h *Handler) ListDocuments(w http.ResponseWriter, r *http.Request) {
-	if !h.requireSupport(w, r) {
-		return
-	}
-	tx := pmw.GetTx(r.Context())
-	docs, err := h.repo.ListDocuments(r.Context(), tx)
-	if err != nil {
-		phttp.WriteError(w, err)
-		return
-	}
-	phttp.JSON(w, http.StatusOK, map[string]interface{}{"documents": docs})
 }

@@ -27,7 +27,7 @@ const PROFILE_SECTIONS: { id: SectionId; label: string; icon: keyof typeof I }[]
   { id: 'representative', label: 'Official Representative', icon: 'UserRound' },
   { id: 'contact', label: 'Contact & Location', icon: 'MapPin' },
   { id: 'social', label: 'Social & Online Presence', icon: 'Link' },
-  { id: 'media', label: 'Documents & Media', icon: 'File' },
+  { id: 'media', label: 'Media', icon: 'File' },
   // D3 — Bank Details survives as a 7th section (working, traced feature; not
   // shown in the mockup's 6 items). Recorded in client-web-architecture §6.1j.
   { id: 'bank', label: 'Bank Details', icon: 'Wallet' },

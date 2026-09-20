@@ -246,7 +246,7 @@ export function PartnerRegistrationForm({
       </Card>
 
       <p className="text-xs" style={{ color: C.muted }}>
-        Documents and student details stay private and access-controlled. Student numbers are
+        Student details stay private and access-controlled. Student numbers are
         masked from institutions until consent.
       </p>
 

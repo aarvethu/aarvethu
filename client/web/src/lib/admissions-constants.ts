@@ -98,7 +98,7 @@
   // ─── Student applications tracker (doc §6.1i) ──────────────────────────────
   // Pure display derivations for the "Track your progress" card. No data is
   // invented: every label/date/count traces to a real status, timeline entry,
-  // deadline, or document count (AGENTS.md §3.4 / §3.6).
+  // deadline or timeline details (AGENTS.md §3.4 / §3.6).
 
   // Status pill for the redesigned card — richer labels than STATUS_LABEL so the
   // card reads like the image ("In Progress", "Offer Received", "Admission
@@ -144,7 +144,7 @@
     { key: 'submitted', label: 'Application Submitted', matches: ['submitted'] },
     {
       key: 'review',
-      label: 'Documents Under Review',
+      label: 'Under Review',
       matches: ['under_review', 'correction_required'],
     },
     { key: 'shortlisted', label: 'Interview / Counselling', matches: ['shortlisted'] },
