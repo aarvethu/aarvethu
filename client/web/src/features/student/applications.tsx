@@ -17,6 +17,7 @@ import { StudentApplicationCard } from '@/features/student/application-card';
 import { StudentPageShell } from '@/components/ui/student-page-shell';
 import { StudentCard } from '@/components/ui/student-card';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
+import { hasSessionCookie, useRoleGate } from '@/components/need-login';
 
 type SortKey = 'latest' | 'oldest' | 'az';
 
@@ -25,10 +26,12 @@ function groupOf(app: ApplicationListItem): string {
 }
 
 export function ApplicationsTracker() {
+  const gate = useRoleGate('student');
+  const queryEnabled = hasSessionCookie() || gate.user?.role === 'student';
   const router = useRouter();
   const searchParams = useSearchParams();
   const focus = searchParams?.get('focus');
-  const { data, isLoading } = useApplications();
+  const { data, isLoading } = useApplications(queryEnabled);
 
   const myApps = useMemo(() => data?.applications || [], [data]);
   const tabIds = APP_TABS.map((t) => t.id);
@@ -71,6 +74,8 @@ export function ApplicationsTracker() {
     });
     return sorted;
   }, [myApps, active, query, sort]);
+
+  if (!gate.ready && !gate.checking) return gate.gateNode;
 
   return (
     <StudentPageShell className="space-y-5">
@@ -137,7 +142,7 @@ export function ApplicationsTracker() {
       </div>
 
       {/* Content */}
-      {isLoading ? (
+      {gate.checking || isLoading ? (
         <div className="space-y-4">
           <StudentSkeleton className="h-40 rounded-2xl" />
           <StudentSkeleton className="h-40 rounded-2xl" />

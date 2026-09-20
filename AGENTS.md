@@ -67,6 +67,11 @@
    uses the shared Lumina `EmptyState`; inline errors use
    `border border-red-200 bg-red-50 text-red-700` inside a card. The shell owns
    150ms color transitions and card-hover lift.
+ - **Console loading + media:** new console routes provide a layout-shaped
+   `loading.tsx`; authenticated reads should start in parallel with session
+   restoration when a safe session heuristic exists. College media selection
+   goes through the shared constraints/progress dialog—never a hidden-input
+   fire-and-forget upload.
  - **Traceability:** each page must identify its shell and primitives and
    justify every non-Lumina content color. Hand-styled cards, badges, or
    skeletons in new page code are review failures.

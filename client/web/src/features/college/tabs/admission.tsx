@@ -34,7 +34,7 @@ export function SectionEditorTab({ c, section, title }: { c: CollegeDetail; sect
       <div className="grid md:grid-cols-2 gap-3">
         {admissionFields.map(([k, l]) => (
           <Field key={k} label={l}>
-            <TInput value={a[k] || ''} onChange={(e) => setA({ ...a, [k]: e.target.value })} />
+            <TInput inputMode={k === 'application_fee' || k === 'admission_cancellation_days' ? 'numeric' : undefined} value={a[k] || ''} onChange={(e) => setA({ ...a, [k]: e.target.value })} />
           </Field>
         ))}
       </div>

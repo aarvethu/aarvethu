@@ -22,7 +22,7 @@ import { StudentPageShell } from '@/components/ui/student-page-shell';
 import { StudentCard } from '@/components/ui/student-card';
 import { StudentBadge, StudentSkeleton, studentStatusVariant } from '@/components/ui/student-feedback';
 import { PastelStatTile } from '@/components/ui/student-stats';
-import { useAuth } from '@/lib/auth-context';
+import { hasSessionCookie, useRoleGate } from '@/components/need-login';
 import { useStudentProfile } from '@/features/student/hooks';
 import { useApplications, type ApplicationListItem, useDrafts } from '@/features/admissions/hooks';
 import { STATUS_LABEL } from '@/lib/admissions-constants';
@@ -292,11 +292,12 @@ function JourneyCard({ steps }: { steps: JourneyStep[] }) {
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 export function StudentDashboard() {
-  const { user } = useAuth();
-  const { data: profileData, isLoading: profileLoading } = useStudentProfile();
-  const { data: appsData, isLoading: appsLoading } = useApplications();
+  const gate = useRoleGate('student');
+  const queryEnabled = hasSessionCookie() || gate.user?.role === 'student';
+  const { data: profileData, isLoading: profileLoading } = useStudentProfile(queryEnabled);
+  const { data: appsData, isLoading: appsLoading } = useApplications(queryEnabled);
   const { data: recData } = useColleges({ limit: 3, sort: 'rating' });
-  const { data: draftData } = useDrafts();
+  const { data: draftData } = useDrafts(queryEnabled);
 
   const profile = profileData?.profile;
   const myApps = appsData?.applications || [];
@@ -309,7 +310,7 @@ export function StudentDashboard() {
   const offers = myApps.filter((a) => a.status === 'offer' || a.status === 'confirmed').length;
   const completion = profileCompletionPct(profile);
 
-  const firstName = user?.name?.split(' ')[0] || '';
+  const firstName = gate.user?.name?.split(' ')[0] || '';
 
   const journeySteps: JourneyStep[] = [
     { label: 'Create your profile', done: !!profile, href: '/profile?tab=personal' },
@@ -319,7 +320,9 @@ export function StudentDashboard() {
     { label: 'Track your status', done: myApps.some((a) => a.status !== 'submitted'), href: '/applications' },
   ];
 
-  const loading = profileLoading || appsLoading;
+  const loading = gate.checking || profileLoading || appsLoading;
+
+  if (!gate.ready && !gate.checking) return gate.gateNode;
 
   if (loading) {
     return (

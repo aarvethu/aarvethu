@@ -14,10 +14,11 @@ export interface SupportTicket {
   status: string;
 }
 
-export function useSupportTickets() {
+export function useSupportTickets(enabled = true) {
   return useQuery<{ tickets: SupportTicket[] }>({
     queryKey: ['support-tickets'],
     queryFn: () => api(`/support/tickets`),
+    enabled,
   });
 }
 

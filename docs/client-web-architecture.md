@@ -646,15 +646,15 @@ The former tab modules remain importable for rollback and reuse.
 The college shell now exposes one **My Profile** item. Applications, Seats,
 Reviews, Questions, and Analytics remain separate operational consoles. Inner
 sections use `?s=<section>&edit=1` through `lib/use-section-param.ts`; completion
-chips map the server's 12 `MissingSectionLabels` to these links, scroll the
+actions map the server's `MissingSectionLabels` to these links, scroll the
 section into view, and open its editor. ARV remains server-computed and sponsored
 status does not affect it.
 
 Media editing lives in `features/college/profile/editable-images.tsx`: logo and
-cover overlays invoke the existing upload hooks, while gallery add/delete/order
-uses the existing photo mutations and server cap. The public `ProfileHero` gains
-only a `self-edit` presentation variant and injectable media slots; its public
-behavior is unchanged.
+cover overlays plus gallery add open the progress-aware dialog documented in
+§6.1v; gallery delete/order retain the existing mutations and server cap. The
+public `ProfileHero` gains only a `self-edit` presentation variant and injectable
+media slots; its public behavior is unchanged.
 
 The reference HTML includes a public Scholarships tab and a college-level
 `scholarships` field, so the unified page includes a thirteenth, non-completion
@@ -1112,6 +1112,61 @@ Both public and portal services presign them for one hour. College-role mutation
 and repository ownership predicates enforce the write boundary. New writes use the
 organized prefixes. Existing pre-038 cover keys remain readable in place; there is
 no implicit bucket-wide move because migrations cannot establish external R2 state.
+
+### §6.1v College completion parity, profile actions, and media uploads (user-directed deviation, 2026-09-20)
+
+College completion has one server-owned contract. `PortalService.ComputeCompletion`
+extends the reference's 12 equal checks with **Hero & gallery** (`logo_url` and
+`image_url` are both present), making 13 checks: a profile with only media missing
+is 92%, not 100%. The same result feeds the portal banner, unified profile,
+admin completion, and ARV completeness points. Presigned URLs and stored object
+keys are equivalent for this boolean check because both are empty only before an
+upload. A table test pins empty, 12/13, and 13/13 behavior.
+
+`profile-editor-page.tsx` never re-derives media completeness. Missing labels map
+to 44px **Complete {section} →** actions that deep-link, scroll, and open the
+existing editor; unknown future server labels remain visible but non-navigating.
+Incomplete section headers use **Complete now**, while completed sections retain
+neutral Edit. Submit-for-verification remains available while incomplete for
+reference fidelity, is secondary below 100%, and becomes the single primary
+profile CTA at 100%.
+
+All logo, cover, and gallery selection now enters
+`features/college/profile/media-upload-dialog.tsx`. It states server limits,
+prevalidates type/size/count, uploads gallery files sequentially, and renders
+per-file queued/uploading/done/error states with real XHR percentage and byte
+counters plus retry. `apiUpload()` mirrors `/api`, credentials, CSRF, and the
+shared error classes; XHR is restricted to this request-progress requirement.
+The queue invalidates `['college-portal']` once after successful work. Logo SVG
+support remains logo-only. The legacy Media panel opens the same dialog.
+
+The bare `/college/dashboard` default is now Analytics (the shell's first
+college nav item), replacing reference Overview so visible content and sidebar
+highlight agree. Explicit `?tab=overview` remains supported.
+
+### §6.1w College portal responsive and perceived-performance pass (user-directed deviation, 2026-09-20)
+
+College console content stacks at the base breakpoint, preserves the two/four
+column tablet/desktop layouts, and keeps primary actions at least 44px. The
+verification banner and application action groups become full-width on phones;
+Seats becomes 1/2/4 columns; status/SLA badges wrap; numeric fields request a
+numeric keypad; reply/conversation/food actions stack; and the weekly-menu table
+keeps its deliberate horizontal scroll with a phone swipe hint. Public
+`CollegePhotoCard` geometry, Lumina tokens, and shell chrome are unchanged.
+
+Perceived performance uses three coordinated layers:
+
+1. Dashboard and applications route segments have layout-shaped Lumina
+   `loading.tsx` boundaries via `ConsoleRouteLoading`.
+2. `useRoleGate()` lets console bodies own their gate. Student/college reads may
+   begin beside `/auth/me` when the readable CSRF cookie indicates a session;
+   the server still authorizes every endpoint. Admin/support reads remain
+   disabled until the exact role is known. Login capture and wrong-role cards
+   retain their prior behavior.
+3. `CollegePhotoCard` prefetches the shared `fetchCollegeDetail()` query on
+   pointer enter, focus, or touch start. Detail cache staleness is five minutes,
+   matching the public route's 300-second revalidation window and preserving its
+   existing SSR `initialData` handoff.
 
 ### §6.3a Shared panels live once
 `features/shared/shared-panels.tsx` holds `TicketsPanel`, `ReviewModerationPanel`,

@@ -2,12 +2,13 @@
 //
 // Reference rules (aarvethu-app-v8.html):
 //
-//	collegeCompletion (L436–453) — 12 equal-weight checks:
+//	collegeCompletion (L436–453) — 12 reference checks, extended to 13:
 //	  basic details (name+institutionType+ownership+establishedYear),
 //	  legal (any of aishe/ugc/naac/aicte), representative.name,
 //	  location (state+city+address), infra (library|wifi|hostelBoys),
 //	  courses.length > 0, admission.eligibility, placement.avgPackage,
-//	  startup.available && != not_provided, career any true, hostel, food.
+//	  startup.available && != not_provided, career any true, hostel, food,
+//	  logo+cover media (user-directed completion parity, 2026-09-20).
 //	missingSections (L455–471) labels (verbatim):
 //	  "Basic details","Legal & recognition","Official representative",
 //	  "Location","Infrastructure","Courses","Admission process",
@@ -50,12 +51,13 @@ import (
 	phttp "github.com/aarvethu/server/internal/platform/http"
 )
 
-// MissingSectionLabels are the reference MISSING_LABELS (L454), verbatim.
+// MissingSectionLabels are the reference MISSING_LABELS (L454), plus the
+// user-directed Hero & gallery parity check (2026-09-20).
 var MissingSectionLabels = []string{
 	"Basic details", "Legal & recognition", "Official representative",
 	"Location", "Infrastructure", "Courses", "Admission process",
 	"Placement data", "Startup & innovation", "Career support", "Hostel",
-	"Food & mess",
+	"Food & mess", "Hero & gallery",
 }
 
 // ARVLevel is one reference ARV_LEVELS entry (L472–477).
@@ -186,7 +188,8 @@ func (s *PortalService) presignImageURL(ctx context.Context, key string) string 
 	return u
 }
 
-// ComputeCompletion applies the 12 reference checks to a CollegeDetail.
+// ComputeCompletion applies the 12 reference checks plus the user-directed
+// media parity check to a CollegeDetail.
 func (s *PortalService) ComputeCompletion(d *CollegeDetail) CollegeCompletion {
 	anyFlag := func(m map[string]any) bool {
 		for _, v := range m {
@@ -227,6 +230,8 @@ func (s *PortalService) ComputeCompletion(d *CollegeDetail) CollegeCompletion {
 		d.Hostel != nil,
 		// 12. Food & mess
 		d.Food != nil,
+		// 13. Hero & gallery
+		d.LogoURL != "" && d.ImageURL != "",
 	}
 	done := 0
 	missing := []string{}

@@ -3,7 +3,7 @@
  // panels in features/shared/shared-panels.tsx. P7.
  // Support-role only (reference dispatch: role === "support" → SupportArea).
  'use client';
- import { useAuth } from '@/lib/auth-context';
+ import { useRoleGate } from '@/components/need-login';
  import { useTabParam } from '@/lib/use-tab-param';
  import { TicketsPanel, ReviewModerationPanel } from '@/features/shared/shared-panels';
   import { T, C } from '@/lib/tokens';
@@ -12,10 +12,12 @@
  const TABS = ['questions', 'reviews'] as const;
 
  export function SupportArea() {
-   const { user } = useAuth();
+   const gate = useRoleGate('support');
    // ?tab= is the single source of truth — the role-shell sidebar (navMode
    // 'tab') pushes ?tab=<id>, and the in-page tab bar writes the same param.
    const { active: tab, setTab } = useTabParam(TABS, 'questions');
+
+   if (!gate.ready) return gate.gateNode;
  
    return (
       <LuminaPageShell>
@@ -23,7 +25,7 @@
          Support / Admin
        </h1>
        <p className="text-sm mb-5" style={{ color: C.body }}>
-         Logged in as {user?.name}
+         Logged in as {gate.user?.name}
        </p>
        <div className="flex gap-2 mb-6 border-b overflow-x-auto" style={{ borderColor: C.border }}>
          {TABS.map((t) => (

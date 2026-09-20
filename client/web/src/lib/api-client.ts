@@ -1,5 +1,7 @@
 // api-client.ts — Phase 0 §0.11 + server-architecture.md §4.5 CSRF.
-// The single fetch wrapper used by all TanStack Query hooks.
+// The single request module used by all TanStack Query hooks. api() handles
+// ordinary requests; apiUpload() uses XHR only where browser upload progress
+// is required by the college media dialog (AGENTS.md §3.5).
 // Sends credentials (httpOnly auth cookie) + X-CSRF-Token on mutations.
 import { markApiAvailable, markApiUnavailable, markAuthFailure } from '@/lib/api-connectivity';
 
@@ -23,6 +25,8 @@ export class ApiTransportError extends Error {
     this.name = 'ApiTransportError';
   }
 }
+
+export type UploadProgress = { loaded: number; total: number; percent: number };
 
 function getCsrfToken(): string | undefined {
   if (typeof document === 'undefined') return undefined;
@@ -159,4 +163,59 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
 
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
+}
+
+// XMLHttpRequest is intentionally limited to file uploads: fetch does not
+// expose cross-browser request-body progress events. Error classes and CSRF
+// behavior match api(), while upload 401s surface directly to the active row.
+export function apiUpload<T>(
+  path: string,
+  file: File,
+  onProgress?: (progress: UploadProgress) => void,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const form = new FormData();
+    form.append('file', file);
+
+    xhr.open('POST', `${API_BASE}${path}`);
+    xhr.withCredentials = true;
+    xhr.timeout = REQUEST_TIMEOUT_MS;
+    const csrf = getCsrfToken();
+    if (csrf) xhr.setRequestHeader('X-CSRF-Token', csrf);
+
+    xhr.upload.onprogress = (event) => {
+      const total = event.lengthComputable ? event.total : file.size;
+      const percent = total > 0 ? Math.min(99, Math.round((event.loaded / total) * 100)) : 0;
+      onProgress?.({ loaded: Math.min(event.loaded, total), total, percent });
+    };
+    xhr.onerror = () => {
+      markApiUnavailable();
+      reject(new ApiTransportError('network'));
+    };
+    xhr.ontimeout = () => {
+      markApiUnavailable();
+      reject(new ApiTransportError('timeout'));
+    };
+    xhr.onload = () => {
+      markApiAvailable(xhr.status >= 200 && xhr.status < 300);
+      const parsed = xhr.responseText
+        ? (() => {
+            try { return JSON.parse(xhr.responseText) as T | { error?: string; fields?: Record<string, string> }; }
+            catch { return undefined; }
+          })()
+        : undefined;
+      if (xhr.status < 200 || xhr.status >= 300) {
+        if (xhr.status === 401) markAuthFailure();
+        const body = parsed && typeof parsed === 'object' && 'error' in parsed
+          ? { error: parsed.error || 'request failed', fields: parsed.fields }
+          : { error: 'request failed' };
+        reject(new ApiError(xhr.status, body));
+        return;
+      }
+      onProgress?.({ loaded: file.size, total: file.size, percent: 100 });
+      resolve(parsed as T);
+    };
+    xhr.send(form);
+  });
 }

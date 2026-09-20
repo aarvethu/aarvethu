@@ -49,56 +49,63 @@ export interface CollegeRow {
    college_response?: string;
  }
  
- export function useAdminOverview() {
+ export function useAdminOverview(enabled = true) {
    return useQuery<AdminOverview>({
      queryKey: ['admin-overview'],
      queryFn: () => api(`/admin/overview`),
+     enabled,
    });
  }
  
- export function useAdminFunnel() {
+ export function useAdminFunnel(enabled = true) {
    return useQuery<Record<string, number>>({
      queryKey: ['admin-funnel'],
      queryFn: () => api(`/admin/funnel`),
+     enabled,
    });
  }
  
- export function useAdminRecentApps() {
+ export function useAdminRecentApps(enabled = true) {
    return useQuery<{ applications: Array<{ id: string; app_number: string; status: string; created_at: string; student: string; college: string; course: string }> }>({
      queryKey: ['admin-recent'],
      queryFn: () => api(`/admin/applications/recent`),
+     enabled,
    });
  }
  
- export function useAdminColleges() {
+ export function useAdminColleges(enabled = true) {
    return useQuery<{ colleges: CollegeRow[] }>({
      queryKey: ['admin-colleges'],
      queryFn: () => api(`/admin/colleges`),
+     enabled,
    });
  }
  
- export function useAdminStudents() {
+ export function useAdminStudents(enabled = true) {
    return useQuery<{ students: StudentRow[] }>({
      queryKey: ['admin-students'],
      queryFn: () => api(`/admin/students`),
+     enabled,
    });
  }
  
- export function useAdminReviews() {
+ export function useAdminReviews(enabled = true) {
    return useQuery<{ reviews: ReviewRow[] }>({
      queryKey: ['admin-reviews'],
      queryFn: () => api(`/admin/reviews`),
+     enabled,
    });
  }
  
- export function useAdminAuditLog() {
+ export function useAdminAuditLog(enabled = true) {
    return useQuery<{ audit_log: Array<{ user_email: string; role: string; action: string; resource: string; result: string; created_at: string }> }>({
      queryKey: ['admin-audit'],
      queryFn: () => api(`/admin/audit-log`),
+     enabled,
    });
  }
  
- export function useAdminSearch(q: string) {
+ export function useAdminSearch(q: string, enabled = true) {
    return useQuery<{
      students: Array<{ id: string; email: string; name: string }>;
      colleges: Array<{ id: string; name: string }>;
@@ -107,7 +114,7 @@ export interface CollegeRow {
    }>({
      queryKey: ['admin-search', q],
      queryFn: () => api(`/admin/search?q=${encodeURIComponent(q)}`),
-     enabled: q.length > 0,
+     enabled: enabled && q.length > 0,
    });
  }
  
@@ -236,34 +243,37 @@ export interface AdminCollegeDetail {
   completion: { percent: number };
 }
 
-export function useAdminApplications() {
+export function useAdminApplications(enabled = true) {
   return useQuery<{ applications: AdminAppRow[] }>({
     queryKey: ['admin-applications'],
     queryFn: () => api(`/admin/applications`),
+    enabled,
   });
 }
 
-export function useAdminPayments() {
+export function useAdminPayments(enabled = true) {
   return useQuery<{ payments: AdminPaymentRow[] }>({
     queryKey: ['admin-payments'],
     queryFn: () => api(`/admin/payments`),
+    enabled,
   });
 }
 
 // GET /admin/refunds — the admissions admin refund panel (query key matches
 // useDecideRefund's invalidation).
-export function useAdminRefunds() {
+export function useAdminRefunds(enabled = true) {
   return useQuery<{ refund_requests: AdminRefundRow[] }>({
     queryKey: ['refunds'],
     queryFn: () => api(`/admin/refunds`),
+    enabled,
   });
 }
 
-export function useAdminCollegeDetail(id: string) {
+export function useAdminCollegeDetail(id: string, enabled = true) {
   return useQuery<AdminCollegeDetail>({
     queryKey: ['admin-college-detail', id],
     queryFn: () => api(`/admin/colleges/${id}`),
-    enabled: id.length > 0,
+    enabled: enabled && id.length > 0,
   });
 }
 

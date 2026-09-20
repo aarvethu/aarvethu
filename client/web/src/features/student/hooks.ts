@@ -55,10 +55,11 @@
    compare_list: string[];
  }
  
-export function useStudentProfile() {
+export function useStudentProfile(enabled = true) {
   return useQuery<ProfileResponse>({
     queryKey: ['student-profile'],
     queryFn: () => api(`/student/profile`),
+    enabled,
   });
 }
 

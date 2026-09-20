@@ -235,17 +235,20 @@ export interface CollegeDetail {
    reviews: ReviewDetail[];
  }
  
+export async function fetchCollegeDetail(id: string): Promise<CollegeDetail> {
+  const res = await api<{ college: CollegeDetail }>(`/colleges/${encodeURIComponent(id)}`);
+  return res.college;
+}
+
  // useCollegeDetail fetches the full profile for one college.
  // When the college does not resolve (404), the query errors and the page shows
  // the "not found" state.
 export function useCollegeDetail(id: string, initialData?: CollegeDetail) {
   return useQuery<CollegeDetail>({
     queryKey: ['college', id],
-     queryFn: async () => {
-       const res = await api<{ college: CollegeDetail }>(`/colleges/${encodeURIComponent(id)}`);
-       return res.college;
-    },
+    queryFn: () => fetchCollegeDetail(id),
     enabled: !!id,
     initialData,
+    staleTime: 5 * 60_000,
   });
 }

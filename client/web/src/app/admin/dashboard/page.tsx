@@ -2,13 +2,10 @@
  // admin → /admin/dashboard). Renders the AdminArea console (reference
  // AdminArea L1409–1497). Admin-role only.
  'use client';
- import { RoleGate } from '@/components/need-login';
+ import { Suspense } from 'react';
+ import { ConsoleRouteLoading } from '@/components/console-route-loading';
  import { AdminArea } from '@/features/admin/admin-area';
  
  export default function AdminDashboardPage() {
-   return (
-     <RoleGate role="admin">
-       <AdminArea />
-     </RoleGate>
-   );
+   return <Suspense fallback={<ConsoleRouteLoading />}><AdminArea /></Suspense>;
  }
