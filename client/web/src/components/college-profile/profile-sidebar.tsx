@@ -5,12 +5,80 @@ import type { CollegeDetail } from '@/hooks/use-college-detail';
 
 const money = (value?: number) => value ? `₹${Number(value).toLocaleString('en-IN')}` : '—';
 
-export function ProfileSidebar({ college, onApply, onCompare, onSave, onSupport }: { college: CollegeDetail; onApply: () => void; onCompare: () => void; onSave: () => void; onSupport: () => void }) {
-  const hostel = !!(college.hostel?.boys_available || college.hostel?.girls_available || college.infra?.hostel_boys || college.infra?.hostel_girls);
+export function ProfileSidebar({ college, onApply, onCompare, onSave, onSupport }: {
+  college: CollegeDetail;
+  onApply: () => void;
+  onCompare: () => void;
+  onSave: () => void;
+  onSupport: () => void;
+}) {
+  const hostel = !!(
+    college.hostel?.boys_available ||
+    college.hostel?.girls_available ||
+    college.infra?.hostel_boys ||
+    college.infra?.hostel_girls
+  );
   const open = college.courses.some((course) => course.admission_open);
-  return <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-    <StudentCard className="p-5"><h2 className="text-2xl font-semibold">Your decision snapshot</h2><div className="mt-4 rounded-2xl bg-lumina-primary p-4 text-white"><div className="flex items-end justify-between gap-3"><p className="text-3xl font-bold">{college.score}<span className="text-base font-semibold">/100</span></p><I.Info size={17} /></div><p className="mt-2 text-xs text-white/85">A trusted, transparent score based on verified college information.</p></div><dl className="mt-4 divide-y divide-lumina-border">{[['Tuition', college.min_tuition ? `${money(college.min_tuition)}/yr` : '—'], ['Placement rate', college.placement?.percentage ? `${college.placement.percentage}%` : '—'], ['Hostel facility', hostel ? 'Available' : '—'], ['Admission status', open ? 'Open' : 'Check college'], ['Location', `${college.city}, ${college.state}`]].map(([label, value]) => <div key={label} className="flex items-center justify-between gap-3 py-3 text-sm"><dt className="text-lumina-muted-foreground">{label}</dt><dd className="text-right font-semibold">{value}</dd></div>)}</dl><Btn tone="action" full className="mt-4" onClick={onApply}>Apply Now →</Btn><div className="mt-2 grid grid-cols-2 gap-2"><Btn variant="outline" tone="growth" onClick={onCompare}>Compare</Btn><Btn variant="outline" tone="trust" onClick={onSave}>Save</Btn></div></StudentCard>
-    <StudentCard className="bg-lumina-success/10 p-5"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-lumina-card/70 text-lumina-success"><I.Columns size={19} /></div><h3 className="mt-3 font-semibold">Shortlist and compare</h3><p className="mt-1 text-xs leading-5 text-lumina-muted-foreground">Compare fees, courses and placement outcomes side by side.</p><button type="button" onClick={onCompare} className="mt-3 text-xs font-bold text-lumina-success">Compare Colleges →</button></StudentCard>
-    <StudentCard className="p-5"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-lumina-muted text-lumina-primary"><I.Headphones size={19} /></div><h3 className="mt-3 font-semibold">Need help deciding?</h3><p className="mt-1 text-xs leading-5 text-lumina-muted-foreground">Talk to our support team for help with your shortlist.</p><button type="button" onClick={onSupport} className="mt-3 text-xs font-bold text-lumina-primary">Talk to an Expert →</button></StudentCard>
-  </aside>;
+  const rows = [
+    { icon: <I.IndianRupee size={15} />, label: 'Tuition (starting)', value: college.min_tuition ? `${money(college.min_tuition)} / yr` : '—' },
+    { icon: <I.TrendingUp size={15} />, label: 'Placement rate', value: college.placement?.percentage ? `${college.placement.percentage}%` : 'See details' },
+    { icon: <I.Home size={15} />, label: 'Hostel facility', value: hostel ? 'Available' : '—' },
+    { icon: <I.CheckCircle size={15} />, label: 'Admission status', value: open ? 'Open now' : 'Check college', positive: open },
+    { icon: <I.MapPin size={15} />, label: 'Location', value: `${college.city}, ${college.state}` },
+  ];
+
+  return (
+    <aside className="space-y-3 lg:sticky lg:top-24 lg:self-start">
+      <StudentCard className="p-4 sm:p-5">
+        <h2 className="text-2xl font-semibold text-lumina-foreground">Your decision snapshot</h2>
+        <p className="mt-1 text-xs text-lumina-muted-foreground">Key information at a glance</p>
+
+        <div className="mt-4 grid overflow-hidden rounded-2xl bg-lumina-info/10 sm:grid-cols-[1.05fr_0.95fr] lg:grid-cols-1 xl:grid-cols-[1.05fr_0.95fr]">
+          <div className="bg-aarvethu-trust p-4 text-white">
+            <p className="flex items-center gap-1.5 text-xs font-medium"><I.Award size={14} /> AARVETHU Score</p>
+            <p className="mt-1 text-3xl font-bold leading-none">{college.score}<span className="text-lg">/100</span> <I.Info size={14} className="inline" /></p>
+          </div>
+          <p className="p-4 text-[11px] leading-4 text-lumina-muted-foreground">A trusted, transparent score to help you compare. Not a paid ranking.</p>
+        </div>
+
+        <dl className="mt-2 divide-y divide-lumina-border">
+          {rows.map((row) => (
+            <div key={row.label} className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-2 py-2.5 text-xs">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-lumina-info/10 text-lumina-info">{row.icon}</span>
+              <dt className="text-lumina-muted-foreground">{row.label}</dt>
+              <dd className={`max-w-36 text-right font-bold ${row.positive ? 'text-lumina-success' : 'text-lumina-foreground'}`}>{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <Btn tone="action" full className="mt-3" onClick={onApply}>Apply Now <span className="ml-2" aria-hidden>→</span></Btn>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Btn variant="outline" tone="trust" onClick={onCompare}><I.Columns size={14} className="mr-2 inline" />Compare</Btn>
+          <Btn variant="outline" tone="trust" onClick={onSave}><I.Bookmark size={14} className="mr-2 inline" />Save</Btn>
+        </div>
+      </StudentCard>
+
+      <StudentCard className="bg-lumina-success/10 p-4">
+        <div className="flex gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lumina-success text-white"><I.Award size={17} /></span>
+          <div>
+            <h3 className="text-sm font-bold text-lumina-foreground">Shortlist and compare to find your best fit</h3>
+            <p className="mt-1 text-xs leading-5 text-lumina-muted-foreground">Compare this college with others to make a confident decision.</p>
+            <button type="button" onClick={onCompare} className="mt-2 min-h-9 rounded-xl border border-aarvethu-trust px-3 text-xs font-bold text-aarvethu-trust">Compare Colleges →</button>
+          </div>
+        </div>
+      </StudentCard>
+
+      <StudentCard className="bg-lumina-info/5 p-4">
+        <div className="flex gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lumina-success text-white"><I.Chat size={17} /></span>
+          <div>
+            <h3 className="text-sm font-bold text-lumina-foreground">Need help deciding?</h3>
+            <p className="mt-1 text-xs leading-5 text-lumina-muted-foreground">Get guidance on admissions, eligibility, colleges and more.</p>
+            <button type="button" onClick={onSupport} className="mt-2 min-h-9 rounded-xl border border-aarvethu-trust px-3 text-xs font-bold text-aarvethu-trust">Talk to an Expert →</button>
+          </div>
+        </div>
+      </StudentCard>
+    </aside>
+  );
 }
