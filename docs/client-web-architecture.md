@@ -1241,6 +1241,6 @@ using the existing 900ms `MOCK_TXN` gateway; no money or external payment provid
 is involved. Escrow holds, refunds, payouts, application bindings, and reviews are
 real PostgreSQL state protected by FORCE RLS and SECURITY DEFINER checks.
 
-`client/web/e2e/guide.spec.ts` is a local-only Playwright smoke suite (`npm run
-test:e2e`). It requires the web client, Go API, Valkey, and a migrated/seeded Neon
-development database; it is skipped when `CI` is set.
+There is no automated browser suite. Client changes are verified with `npx tsc
+--noEmit`, `npm run lint`, and `npm run build`, plus a manual walkthrough against
+the seeded local dev stack (AGENTS.md §4).
