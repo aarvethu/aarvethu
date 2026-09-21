@@ -290,7 +290,10 @@ func main() {
 	} else {
 		slog.Info("all migrations and seed applied successfully")
 	}
-	printSummary(ctx, pool)
+	// Summarize through the maintenance/owner pool: the runtime app role has no
+	// RLS context during a migration run, so its counts are filtered to zero on
+	// FORCE-RLS tables and misrepresent what was actually seeded.
+	printSummary(ctx, seedPool)
 }
 
 // maskDSN strips credentials from a DSN for safe logging.
