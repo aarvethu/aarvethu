@@ -18,7 +18,35 @@ async function loginStudent(page: Page) {
   await expect(page).toHaveURL(/\/dashboard/);
 }
 
+// Regression for the stale/poisoned aarvethu_at cookie bug: a garbage access
+// cookie must not veto a pre-session login (server Fix 1), and a failed login
+// must surface the server's real error instead of a generic 401 (client Fix 2).
+async function loginGuideWithGarbageCookie(page: Page) {
+  // Seed a garbage access cookie so the pre-fix middleware would 401 the login.
+  await page.context().addCookies([
+    { name: 'aarvethu_at', value: 'garbage-token', url: 'http://localhost:3000' },
+  ]);
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Continue with partner login' }).click();
+  await page.getByRole('button', { name: /Student Guide/ }).click();
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('heading', { name: 'Student Guide' })).toBeVisible();
+}
+
 test.describe.serial('Student Guide portal smoke', () => {
+  test('guide logs in on first attempt despite a garbage aarvethu_at cookie', async ({ page }) => {
+    await loginGuideWithGarbageCookie(page);
+    await expect(page.getByText('Credits', { exact: true })).toBeVisible();
+  });
+
+  test('wrong password surfaces the server error message', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByRole('button', { name: 'Continue with partner login' }).click();
+    await page.getByRole('button', { name: /Student Guide/ }).click();
+    await page.getByLabel('Password').fill('WrongPassword');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await expect(page.getByText('invalid email or password')).toBeVisible();
+  });
   test('guide dashboard, mock wallet top-up, leads, and CRM are reachable', async ({ page }) => {
     await loginGuide(page);
     await expect(page.getByText('Credits', { exact: true })).toBeVisible();

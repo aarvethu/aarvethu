@@ -206,8 +206,12 @@ class Realtime {
       const now = Date.now();
       if (now - this.lastMessageAt > PING_TIMEOUT_MS) {
         // Server sends protocol pings every 25s; if nothing arrived, the socket
-        // is likely dead — force a reconnect.
-        if (this.socket) this.socket.close();
+        // is likely dead — force a reconnect. Only close an OPEN socket; a
+        // CONNECTING one would emit a spurious "closed before the connection is
+        // established" console error.
+        if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+          this.socket.close();
+        }
       }
     }, PING_TIMEOUT_MS);
   }
@@ -239,10 +243,13 @@ class Realtime {
       this.reconnectTimer = null;
     }
     this.stopHeartbeat();
-    if (this.socket) {
-      this.socket.close();
-      this.socket = null;
-    }
+    const ws = this.socket;
+    this.socket = null;
+    // Only close an OPEN socket. A CONNECTING one is dropped by reference —
+    // the onclose guard (this.socket !== ws) already prevents any reconnect and
+    // disposed = true blocks scheduleReconnect, so nothing leaks and no
+    // half-open teardown console error is emitted.
+    if (ws && ws.readyState === WebSocket.OPEN) ws.close();
     setHealthy(false);
   }
 }
