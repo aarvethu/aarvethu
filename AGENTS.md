@@ -81,6 +81,16 @@
    College media keys use stable UUID folders (`logo/`, `cover/`, `gallery/`);
    canonical profile URLs use name-only slugs with numeric collision suffixes.
 
+ ### 4. Verification
+ - **Server:** `go build ./...`, `go vet ./...`, `go test ./...`.
+ - **Client:** `npx tsc --noEmit`, `npm run lint`, `npm run build`.
+ - **No automated browser suite:** the Playwright/E2E specs are retired and must
+   not be reintroduced. UI behavior is verified by the checks above plus a manual
+   walkthrough against the seeded local dev stack.
+ - **Restart after source/schema changes:** the Go API does not hot-reload, so a
+   running dev stack keeps executing pre-fix code until restarted. Restart the API
+   (and run migrations) before validating server changes.
+
  ---
 
  ### 5. Client folder structure (role-aligned, user-directed)
