@@ -48,13 +48,16 @@ func CSRF(client valkey.Client) func(http.Handler) http.Handler {
  	}
  }
  
-// isCSRFExempt reports whether the request targets a pre-session or
-// session-recovery route that must not require the double-submit pair.
-// login/register/otp/request/otp/verify/email/check are the bootstrap routes
-// that issue the aarvethu_csrf cookie in their response; refresh re-issues it
-// on rotation; logout must never be CSRF-blockable. See the CSRF doc comment
-// above.
-func isCSRFExempt(path string) bool {
+// IsIdentitySelfAuthPath reports whether the request targets a pre-session or
+// session-recovery route that self-authenticates (by body or its own cookie)
+// and therefore must not be gated by an outer credential-bearing middleware.
+// This is the single source of truth shared by CSRF (which must not require
+// the double-submit pair here) and Auth (which must not reject these on a
+// stale/invalid aarvethu_at cookie). login/register/otp/request/otp/verify/
+// email/check are the bootstrap routes that issue the aarvethu_csrf cookie in
+// their response; refresh re-issues it on rotation; logout must never be
+// CSRF-blockable. See the CSRF doc comment above and auth.go.
+func IsIdentitySelfAuthPath(path string) bool {
 	switch path {
 	case "/api/auth/login",
 		"/api/auth/register",
@@ -66,6 +69,10 @@ func isCSRFExempt(path string) bool {
 		return true
 	}
 	return false
+}
+
+func isCSRFExempt(path string) bool {
+	return IsIdentitySelfAuthPath(path)
 }
  
  func isMutationMethod(method string) bool {

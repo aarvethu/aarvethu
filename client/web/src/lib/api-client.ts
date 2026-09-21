@@ -9,6 +9,19 @@ const API_BASE = '/api';
 const REQUEST_TIMEOUT_MS = 10_000;
 const READ_RETRY_DELAYS_MS = [250, 750];
 
+// Self-authenticating bootstrap routes. A 401 from one of these is a credential
+// outcome (wrong password, invalid OTP, suspended account), not a dead-session
+// signal — so api() must surface the server's real error body directly instead
+// of attempting a refresh or flagging an auth failure. Mirrors the server's
+// IsIdentitySelfAuthPath list (server/internal/platform/middleware).
+const AUTH_SELF_401 = new Set([
+  '/auth/login',
+  '/auth/register',
+  '/auth/email/check',
+  '/auth/otp/request',
+  '/auth/otp/verify',
+]);
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -144,6 +157,14 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await requestWithReadRetry(path, options);
 
   if (res.status === 401) {
+    // A 401 on a self-authenticating bootstrap route is a credential outcome,
+    // not a dead session — surface the server's real error (e.g. "invalid email
+    // or password", "invalid OTP") directly, with no refresh or auth-failure
+    // side effects.
+    if (AUTH_SELF_401.has(path)) {
+      const body = await res.json().catch(() => ({ error: 'request failed' }));
+      throw new ApiError(res.status, body);
+    }
     // Do not attempt a nested refresh when the failing request is itself the
     // refresh call — that would double-rotate the one-time token.
     const refreshed = path === '/auth/refresh' ? false : await refreshOnce();

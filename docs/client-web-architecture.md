@@ -151,6 +151,16 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   every other mutation never retry automatically, so users explicitly retry an
   ambiguous mutation. A terminal network/timeout result marks the API unavailable
   for auth UI messaging; any HTTP response marks it reachable again.
+- **Self-auth 401s surface the server's real error (2026-09-21, user-directed
+  deviation §6.1):** a 401 from a self-authenticating bootstrap route
+  (`/auth/login`, `/auth/register`, `/auth/email/check`, `/auth/otp/request`,
+  `/auth/otp/verify`) is a credential outcome — wrong password, invalid OTP,
+  suspended account — not a dead session. `api()` routes those 401s directly to
+  the caller as the server's parsed body (`ApiError.status, body.error`), with
+  **no** refresh attempt and **no** `markAuthFailure()` side effect, so the login
+  card shows the real message and the user isn't spuriously cleared. The list is
+  `AUTH_SELF_401` in `lib/api-client.ts`, mirroring the server's
+  `IsIdentitySelfAuthPath`. Regular authed 401s keep the single-flight refresh.
 - **Student Mobile + OTP entry (2026-09-15, user-directed deviation §6.1):**
   the student `RegisterModal` requires a valid 10-digit Indian mobile and an OTP
   (Aadhaar removed). The

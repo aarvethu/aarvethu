@@ -48,7 +48,22 @@
   > on rotation), and **logout** (logout-CSRF is nuisance-class; it must never be
   > blockable). The csrf cookie is re-issued on every session bootstrap *and* on
   > refresh so it never ages out while `aarvethu_rt` still rolls.
- 
+
+ > **Auth middleware pass-through for self-auth routes (2026-09-21, user-directed
+ > deviation §4.1).** The `Auth` middleware parses the `aarvethu_at` cookie on
+ > every request and 401s + clears it on any parse/expiry/secret failure. The
+ > seven pre-session / session-recovery routes (the same list CSRF exempts,
+ > shared via `IsIdentitySelfAuthPath` in `platform/middleware`) self-authenticate
+ > by body or their own refresh/OTP cookie and never treat the bearer access
+ > cookie as an input — so a stale, expired, or foreign-secret `aarvethu_at`
+ > cookie must not veto them. `Auth` passes these paths straight through with no
+ > token parse, no context injection, no 401, and no cookie clearing. After the
+ > change a correct login succeeds on the first attempt even with a poisoned
+ > cookie, and refresh recovers sessions whose `at` is dead but `rt` is alive.
+ > The service layer remains the sole credential check (AGENTS.md §3.4) and these
+ > routes still run with a zero-user RLS context. Non-listed routes keep the
+ > prior behavior (invalid token → 401 + clear).
+
  ### 5.2 Colleges (`/api/colleges`)
  
  | Method | Path | Role | Body / Params | Returns | Service | Why |

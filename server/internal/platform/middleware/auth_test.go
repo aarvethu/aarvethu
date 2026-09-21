@@ -1,0 +1,93 @@
+package middleware
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/aarvethu/server/internal/platform/config"
+)
+
+// authHandler returns the Auth middleware wrapped around a downstream handler
+// that asserts it reached the handler (i.e. Auth passed it through).
+func authHandler() http.Handler {
+	return Auth(config.JWTConfig{Secret: "test-secret", AccessTTL: time.Minute})(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}),
+	)
+}
+
+func doAuthRequest(method, path string, atCookie string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, nil)
+	if atCookie != "" {
+		req.AddCookie(&http.Cookie{Name: "aarvethu_at", Value: atCookie})
+	}
+	rr := httptest.NewRecorder()
+	authHandler().ServeHTTP(rr, req)
+	return rr
+}
+
+func TestAuthSelfAuthPathsPassWithGarbageCookie(t *testing.T) {
+	// Pre-session / session-recovery routes must reach the handler even with a
+	// stale/invalid aarvethu_at cookie — they self-authenticate and must not be
+	// vetoed by a poisoned bearer cookie. This is the regression for the
+	// first-attempt login 401s.
+	for _, path := range []string{
+		"/api/auth/login",
+		"/api/auth/register",
+		"/api/auth/email/check",
+		"/api/auth/otp/request",
+		"/api/auth/otp/verify",
+		"/api/auth/refresh",
+		"/api/auth/logout",
+	} {
+		rr := doAuthRequest(http.MethodPost, path, "garbage-token")
+		if rr.Code != http.StatusOK {
+			t.Errorf("POST %s with garbage cookie: got %d, want 200 (handler reached)", path, rr.Code)
+		}
+	}
+}
+
+func TestAuthSelfAuthPathsPassWithNoCookie(t *testing.T) {
+	// The same routes must pass with no cookie at all (fully anonymous).
+	for _, path := range []string{
+		"/api/auth/login",
+		"/api/auth/register",
+		"/api/auth/email/check",
+		"/api/auth/otp/request",
+		"/api/auth/otp/verify",
+		"/api/auth/refresh",
+		"/api/auth/logout",
+	} {
+		rr := doAuthRequest(http.MethodPost, path, "")
+		if rr.Code != http.StatusOK {
+			t.Errorf("POST %s with no cookie: got %d, want 200", path, rr.Code)
+		}
+	}
+}
+
+func TestAuthProtectedRouteRejectsGarbageCookie(t *testing.T) {
+	// The guard on non-self-auth routes is unchanged: a garbage cookie must
+	// 401 and clear the cookie before the handler runs.
+	req := httptest.NewRequest(http.MethodGet, "/api/student/profile", nil)
+	req.AddCookie(&http.Cookie{Name: "aarvethu_at", Value: "garbage-token"})
+	rr := httptest.NewRecorder()
+	authHandler().ServeHTTP(rr, req)
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("GET /api/student/profile with garbage cookie: got %d, want 401", rr.Code)
+	}
+	if body := rr.Body.String(); body != "{\"error\":\"invalid token\"}\n" {
+		t.Fatalf("body = %q, want %q", body, "{\"error\":\"invalid token\"}\n")
+	}
+}
+
+func TestAuthProtectedRoutePassesWithoutCookie(t *testing.T) {
+	// A public (no-token) request to a protected route passes through with no
+	// token — downstream RLS/handlers enforce the actual authorization.
+	rr := doAuthRequest(http.MethodGet, "/api/student/profile", "")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /api/student/profile with no cookie: got %d, want 200", rr.Code)
+	}
+}

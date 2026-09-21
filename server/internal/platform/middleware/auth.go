@@ -16,12 +16,24 @@
  // server-architecture.md §4.1.
  func Auth(cfg config.JWTConfig) func(http.Handler) http.Handler {
  	return func(next http.Handler) http.Handler {
- 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
- 			token := extractToken(r)
- 			if token == "" {
- 				next.ServeHTTP(w, r) // public route — no token, pass through
- 				return
- 			}
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// Pre-session and session-recovery routes self-authenticate (by
+			// body or their own refresh/OTP cookie) and carry no bearer access
+			// token as an input. A stale, expired, or foreign-secret
+			// aarvethu_at cookie must not veto these attempts, so pass through
+			// without parsing it. IsIdentitySelfAuthPath is the same list CSRF
+			// uses, so the two middlewares can never drift. These routes still
+			// run with a zero-user RLS context, exactly as before.
+			if IsIdentitySelfAuthPath(r.URL.Path) {
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			token := extractToken(r)
+			if token == "" {
+				next.ServeHTTP(w, r) // public route — no token, pass through
+				return
+			}
  
  			claims, err := parseJWT(token, cfg.Secret)
  			if err != nil {

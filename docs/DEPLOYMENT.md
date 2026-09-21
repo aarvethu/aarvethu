@@ -126,6 +126,32 @@ Vercel dashboard var accordingly.)
 > that server-to-server catalog origin. Do not point browser requests at an
 > absolute API URL (see §1).
 
+### Login / WebSocket triage (2026-09-21)
+
+Use this 2-minute checklist when logins or realtime reconnect keep failing on
+the deployed stack after the middleware pass-through fix (docs §5.1) and the
+client self-auth 401 fix (client-web-architecture.md §5.5) are deployed. It
+isolates data/ops issues from code — no redeploy needed for the probes.
+
+1. **Seed row + DB connectivity:** `POST /api/auth/email/check` with
+   `{"email":"guide@aarvethu.com"}` → expect `{"registered":true}`. A `false`
+   or a 500 means the Neon DB is missing the seeded guide row or unreachable —
+   rules the data question in or out immediately.
+2. **JWT secret rotation:** confirm the Render `JWT_SECRET` hasn't rotated since
+   the browser's cookies were issued. Rotation invalidates every existing
+   `aarvethu_at`/`aarvethu_rt`, which reproduces first-attempt 401s across the
+   board (old cookies must be cleared or users re-login once).
+3. **CORS / WS origins:** confirm `CORS_ORIGINS` and `WS_ORIGINS` contain the
+   exact deployed origin (e.g. `https://<your-app>.vercel.app`). A rejected WS
+   handshake (`realtime/handler.go` origin allowlist) fails every reconnect, not
+   just at teardown. `WS_ORIGINS` defaults to `CORS_ORIGINS` when empty.
+
+Normal case after the fixes: correct credentials log in on the first attempt
+even with a stale cookie; wrong credentials show "invalid email or password";
+and the login page is console-clean (no "WebSocket closed before the connection
+is established" teardown error, no spurious `api/auth/refresh 401` after a
+failed login).
+
 ---
 
 ## 4. Provisioning (cloud)
