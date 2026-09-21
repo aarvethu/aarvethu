@@ -504,15 +504,26 @@ func (s *Service) SetAuthCookies(w http.ResponseWriter, access, refresh string, 
 	})
 }
 
-// ClearAuthCookies expires the auth cookies.
+// ClearAuthCookies expires every session cookie, including the readable
+// aarvethu_csrf session-presence heuristic. Clearing the CSRF cookie alongside
+// the auth tokens makes the client bootstrap converge: once a session is
+// terminally dead, the next visit no longer sees a stale CSRF cookie that would
+// trigger another /auth/me → /auth/refresh failure cycle.
 func ClearAuthCookies(w http.ResponseWriter, isProduction bool) {
-	for _, name := range []string{"aarvethu_at", "aarvethu_rt"} {
+	for _, c := range []struct {
+		name     string
+		httpOnly bool
+	}{
+		{"aarvethu_at", true},
+		{"aarvethu_rt", true},
+		{"aarvethu_csrf", false}, // JS-readable; must match the issued cookie
+	} {
 		http.SetCookie(w, &http.Cookie{
-			Name:     name,
+			Name:     c.name,
 			Value:    "",
 			Path:     "/",
 			MaxAge:   -1,
-			HttpOnly: true,
+			HttpOnly: c.httpOnly,
 			Secure:   isProduction,
 			SameSite: http.SameSiteLaxMode,
 		})

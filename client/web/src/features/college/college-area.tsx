@@ -21,7 +21,8 @@ import type { CollegeDetail } from '@/hooks/use-college-detail';
 import type { PortalAnalytics } from '@/features/college/hooks';
 import { LuminaPageShell } from '@/components/ui/student-page-shell';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
-import { hasSessionCookie, useRoleGate } from '@/components/need-login';
+import { useRoleGate } from '@/components/need-login';
+import { hasSessionCookie } from '@/lib/session-cookie';
 
 import { OverviewTab } from './tabs/overview';
 import { CollegeProfileEditorPage } from './profile/profile-editor-page';

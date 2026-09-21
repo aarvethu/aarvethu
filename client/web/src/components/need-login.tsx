@@ -9,6 +9,12 @@
  import { Btn, Card } from '@/components/ui';
  import { T, C } from '@/lib/tokens';
  import { setPendingRedirect } from '@/lib/auth-redirect';
+import { hasSessionCookie } from '@/lib/session-cookie';
+
+// Re-exported for existing callers; the implementation lives in lib/ so
+// foundational modules (auth-context) do not import session logic from a
+// presentational component.
+export { hasSessionCookie };
  
  const roleHome: Record<string, string> = {
    student: '/dashboard',
@@ -19,12 +25,6 @@
  };
 
 type RequiredRole = 'student' | 'guide' | 'college' | 'support' | 'admin' | null;
-
-// The readable CSRF cookie is a session-presence heuristic only. It lets
-// student/college reads start beside /auth/me; the server remains authoritative.
-export function hasSessionCookie(): boolean {
-  return typeof document !== 'undefined' && /(?:^|;\s*)aarvethu_csrf=/.test(document.cookie);
-}
 
 export function useRoleGate(role: RequiredRole = null) {
   const { user, loading } = useAuth();

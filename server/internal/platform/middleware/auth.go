@@ -83,14 +83,28 @@
  	return claims, nil
  }
  
- func clearAuthCookie(w http.ResponseWriter, cfg config.JWTConfig) {
- 	http.SetCookie(w, &http.Cookie{
- 		Name:     "aarvethu_at",
- 		Value:    "",
- 		Path:     "/",
- 		MaxAge:   -1,
- 		HttpOnly: true,
- 		Secure:   false, // matches the cookie's Secure flag
- 		SameSite: http.SameSiteLaxMode,
- 	})
- }
+// clearAuthCookie expires the invalid access cookie AND the readable
+// aarvethu_csrf session-presence heuristic. If the CSRF cookie survived, the
+// next page load would falsely suggest a live session and trigger another
+// /auth/me → /auth/refresh failure cycle. The CSRF token has no independent
+// authentication value, so clearing it is safe; a successful login/refresh
+// issues a fresh one.
+func clearAuthCookie(w http.ResponseWriter, cfg config.JWTConfig) {
+	for _, c := range []struct {
+		name     string
+		httpOnly bool
+	}{
+		{"aarvethu_at", true},
+		{"aarvethu_csrf", false},
+	} {
+		http.SetCookie(w, &http.Cookie{
+			Name:     c.name,
+			Value:    "",
+			Path:     "/",
+			MaxAge:   -1,
+			HttpOnly: c.httpOnly,
+			Secure:   false, // matches the cookies' Secure flag
+			SameSite: http.SameSiteLaxMode,
+		})
+	}
+}

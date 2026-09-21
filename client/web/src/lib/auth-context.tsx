@@ -13,6 +13,7 @@ import React, {
    useState,
 } from 'react';
 import { api } from '@/lib/api-client';
+import { hasSessionCookie } from '@/lib/session-cookie';
 import {
   apiConnectivity,
   type ApiConnectivity,
@@ -99,9 +100,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => subscribeAuthFailure(() => setUser(null)), []);
  
-   // On mount, attempt to restore an existing session via GET /auth/me.
+   // On mount, attempt to restore an existing session via GET /auth/me — but
+   // only when the readable CSRF cookie suggests a session may exist. For a
+   // first-time visitor there is nothing to restore, so probing /auth/me would
+   // only emit an expected-but-noisy 401 (and a follow-on /auth/refresh 401).
+   // The server stays authoritative; hasSessionCookie is just a heuristic.
    useEffect(() => {
      let cancelled = false;
+     if (!hasSessionCookie()) {
+       setLoading(false);
+       return;
+     }
      (async () => {
        try {
          const res = await api<AuthResponse>('/auth/me');

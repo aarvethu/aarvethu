@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/aarvethu/server/internal/platform/config"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/valkey-io/valkey-go"
 )
@@ -21,18 +22,39 @@ import (
 // deadline from the caller.
 const defaultTimeout = 5 * time.Second
 
-// NewPostgres creates a pgx connection pool from cfg. It parses the max/min
-// connection counts and pings the database to confirm connectivity.
-func NewPostgres(ctx context.Context, cfg config.DBConfig) (*pgxpool.Pool, error) {
+// buildPostgresConfig parses the DSN and applies pool sizing plus the query
+// execution mode. Kept separate from NewPostgres so the settings are unit
+// testable without a live database.
+func buildPostgresConfig(cfg config.DBConfig) (*pgxpool.Config, error) {
 	pgxConfig, err := pgxpool.ParseConfig(cfg.DSN)
 	if err != nil {
 		return nil, fmt.Errorf("parse DSN: %w", err)
 	}
+
+	// Use the extended protocol WITHOUT retaining a reusable prepared-statement
+	// cache. pgx's default statement cache holds plans on pooled connections;
+	// schema evolution (especially result-type changes such as the user_role
+	// enum in migrations/040_guide_role.sql) invalidates those plans and makes
+	// every request fail with "cached plan must not change result type"
+	// (SQLSTATE 0A000) until the pool is recycled. QueryExecModeExec keeps
+	// parameterized execution but never reuses a stale cached plan.
+	pgxConfig.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec
+
 	if cfg.MaxConns > 0 {
 		pgxConfig.MaxConns = int32(cfg.MaxConns)
 	}
 	if cfg.MinConns > 0 {
 		pgxConfig.MinConns = int32(cfg.MinConns)
+	}
+	return pgxConfig, nil
+}
+
+// NewPostgres creates a pgx connection pool from cfg. It parses the max/min
+// connection counts and pings the database to confirm connectivity.
+func NewPostgres(ctx context.Context, cfg config.DBConfig) (*pgxpool.Pool, error) {
+	pgxConfig, err := buildPostgresConfig(cfg)
+	if err != nil {
+		return nil, err
 	}
 
 	pool, err := pgxpool.NewWithConfig(ctx, pgxConfig)

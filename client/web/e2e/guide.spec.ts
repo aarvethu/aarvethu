@@ -34,8 +34,53 @@ async function loginGuideWithGarbageCookie(page: Page) {
 }
 
 test.describe.serial('Student Guide portal smoke', () => {
+  test('anonymous login page makes no /auth/me or /auth/refresh probe', async ({ page }) => {
+    // A first-time visitor has no session, so the login page must not emit the
+    // expected-but-noisy anonymous /auth/me 401 (and its follow-on refresh 401).
+    // AuthProvider gates session restoration on the readable aarvethu_csrf
+    // heuristic; this guards that regression.
+    const authProbes: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on('request', (req) => {
+      const url = req.url();
+      if (url.includes('/api/auth/me') || url.includes('/api/auth/refresh')) authProbes.push(url);
+    });
+    page.on('console', (msg) => {
+      if (msg.type() !== 'error') return;
+      const text = msg.text();
+      if (text.includes('auth/me') || text.includes('auth/refresh')) consoleErrors.push(text);
+    });
+
+    await page.goto('/login');
+    await expect(page.getByRole('button', { name: 'Continue with partner login' })).toBeVisible();
+
+    expect(authProbes).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+
   test('guide logs in on first attempt despite a garbage aarvethu_at cookie', async ({ page }) => {
+    const loginStatuses: number[] = [];
+    const refreshRequests: string[] = [];
+    page.on('response', (res) => {
+      if (res.url().includes('/api/auth/login')) loginStatuses.push(res.status());
+    });
+    page.on('request', (req) => {
+      if (req.url().includes('/api/auth/refresh')) refreshRequests.push(req.url());
+    });
+
     await loginGuideWithGarbageCookie(page);
+
+    // First-attempt login succeeds (200), and a stale access cookie must not
+    // trigger the refresh-recovery path.
+    expect(loginStatuses).toContain(200);
+    expect(refreshRequests).toEqual([]);
+
+    // A successful login issues the full cookie set.
+    const cookieNames = (await page.context().cookies()).map((c) => c.name);
+    expect(cookieNames).toContain('aarvethu_at');
+    expect(cookieNames).toContain('aarvethu_rt');
+    expect(cookieNames).toContain('aarvethu_csrf');
+
     await expect(page.getByText('Credits', { exact: true })).toBeVisible();
   });
 
