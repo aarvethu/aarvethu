@@ -153,10 +153,11 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   for auth UI messaging; any HTTP response marks it reachable again.
 - **Student Mobile + OTP entry (2026-09-15, user-directed deviation §6.1):**
   the student `RegisterModal` requires a valid 10-digit Indian mobile and an OTP
-  (Aadhaar removed), shown only when `NEXT_PUBLIC_APP_ENV !== 'production'`. The
+  (Aadhaar removed). The
   server (identity `RequestOTP`/`VerifyOTP`, and `Register` student path) accepts
-  the mobile when the OTP matches the configured `OTP_DEV_CODE`; the check is inert
-  in production. The former document-verification integration is fully removed;
+  the mobile when the OTP matches the configured `OTP_DEV_CODE`; `OTP_MOCK_ENABLED`
+  defaults to true and this user-directed mock is active in every environment,
+  including production. The former document-verification integration is fully removed;
   only the historical `document_verification` enum value remains for append-only
   timeline rows. **Razorpay is disabled** (mock-only payments). Same time-boxed
   dev-mock surface (AGENTS.md §3.2). Other roles are
@@ -165,7 +166,7 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   the landing marketing copy — no data, no state).
 
 ### §6.1a Role shells (user-directed deviation)
-All four roles render through ONE themable shell, `components/role-shell.tsx`
+All five roles render through ONE themable shell, `components/role-shell.tsx`
 (generalized from the original student shell — same geometry/logic, parameterized
 colors + nav). Config lives in `components/nav-config.ts`; themes in
 `SHELL_THEMES` (`lib/tokens.ts`).
@@ -176,14 +177,14 @@ colors + nav). Config lives in `components/nav-config.ts`; themes in
   `localStorage['sidebar-collapsed:<role>']`.
 - **Continuous backdrop**: the shell paints `SHELL_THEMES[theme].backdrop`
   inline; the sidebar is transparent so the gradient shows through with zero seam.
-- **Themes**: `blue` (student) #F3F8FF→#E9F2FF · `orange` (college) #FFF7ED→#FFEDD5
+- **Themes**: `blue` (student) #F3F8FF→#E9F2FF · `green` (student guide, existing growth/Lumina channels) · `orange` (college) #FFF7ED→#FFEDD5
   · `purple` (admin + support) #F5F3FF→#EDE9FE. Active labels use contrast-safe
   `activeText`; active pills use 14% `soft` bg + 28%-style `border`.
 - **navMode**: `route` (student: active by pathname, pushes routes) vs `tab`
   (consoles: active by `?tab=` search param, pushes `?tab=<id>` with scroll:false —
   deep-linkable). `lib/use-tab-param.ts` reads/pushes the same param.
 - **Dispatch** (`app-shell.tsx`): if the logged-in user's role matches a console
-  prefix (`/college`, `/admin`, `/support`) or the student area, render that role's
+  prefix (`/guide`, `/college`, `/admin`, `/support`) or the student area, render that role's
   shell; the area renders inside. Logged-out / wrong-role console visitors keep the
   TopBar strap so RoleGate's login-capture + denial flow still works. Public routes
   keep the glass TopBar + SiteFooter; `/login` stays bare.
@@ -1013,7 +1014,7 @@ available for explicit student-page scaling where a migrated page needs it.
 ### §6.1r Lumina platform-wide (user-directed amendment, 2026-09-19)
 
 This amendment supersedes §6.1q's student-only scope. Lumina Learning is the
-content design language for public pages and all four role areas; sidebar,
+content design language for public pages and all five role areas; sidebar,
 top-bar, footer, bottom-dock, and role-gradient chrome keep `SHELL_THEMES`.
 The §6.1q primitives and token values are unchanged and are now consumed through
 the generalized `LuminaPageShell`. `StudentPageShell` remains a compatibility
@@ -1203,3 +1204,33 @@ not inside a role folder, because two roles consume it.
   module — it lives in `catalog`.
 - **`§6.4` cross-feature imports**: a role module imports only its own folder +
   `lib/` + `components/ui/` + *exported* hooks of other features — never internals.
+
+### §6.1x Student Guide platform (user-directed deviation, 2026-09-21)
+
+The fifth role uses the shared green `RoleShell` at `/guide/dashboard`, with
+deep-linked Dashboard, Leads, Wallet, Requests, CRM, and Profile tabs. All reads and writes
+live in `features/guide/hooks.ts`; components never call `fetch` directly. The CRM
+uses Lumina cards and horizontally scrollable kanban columns with server-validated
+forward transitions, append-only notes, grant-aware profile/draft tools, and the
+application-bound payment handback action. The shared `components/apply-wizard.tsx`
+owns the five-step UI; `/apply` supplies the student adapter while CRM supplies the
+grant-checked guide adapter, so class/style fidelity and step behavior are not duplicated.
+
+`/guides` is the student-facing contact-free directory and live progress page;
+`/guides/[id]` supplies a shareable guide detail. Students request guidance and
+grant/revoke profile access there, top up their sandbox credit wallet, cancel a
+pending request for a refund, and review completed guidance. `CollegePhotoCard` emits a non-blocking,
+student-only intent event before navigation, and the college profile expert CTA
+deep-links to the guide list. The applications page renders a payment-pending
+handoff card whose CTA deep-links to `?focus=<application>&pay=1` and opens the
+matching existing student-owned mock payment modal.
+
+Guide request/CRM topics invalidate TanStack caches through `realtime-bridge.tsx`.
+Student and guide wallet top-up are explicitly sandbox AARVETHU Credits operations
+using the existing 900ms `MOCK_TXN` gateway; no money or external payment provider
+is involved. Escrow holds, refunds, payouts, application bindings, and reviews are
+real PostgreSQL state protected by FORCE RLS and SECURITY DEFINER checks.
+
+`client/web/e2e/guide.spec.ts` is a local-only Playwright smoke suite (`npm run
+test:e2e`). It requires the web client, Go API, Valkey, and a migrated/seeded Neon
+development database; it is skipped when `CI` is set.

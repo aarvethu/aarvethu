@@ -148,12 +148,14 @@ Vercel dashboard var accordingly.)
 
 ## 5. Database migration + seed against Neon
 
-`server/.env` points `DB_MAINT_DSN` at the Neon owner role (used for seed +
-security-definer migrations) and `DB_DSN` at the runtime role `aarvethu_app` (used
+`server/.env` points `DB_MAINT_DSN` at the Neon owner role (used for seed,
+security-definer migrations, and object-owner changes such as migration 040's
+`user_role` enum extension) and `DB_DSN` at the runtime role `aarvethu_app` (used
 by the server).
 
 > **Migrate vs runtime DSN (important):** the migrate tool runs *regular* DDL
-> migrations (extensions, types, schemas, tables) over `DB_DSN`. `aarvethu_app`
+> migrations (extensions, types, schemas, tables) over `DB_DSN`; migrations that
+> must alter an owner-held object are explicitly routed to `DB_MAINT_DSN`. `aarvethu_app`
 > is least-privileged and has no DDL/CREATE rights on `public`, so the migrate
 > tool must be invoked with `DB_DSN` overridden to the DDL-capable owner role.
 > The `.env` `DB_DSN` stays as `aarvethu_app` so the *server* connects with RLS

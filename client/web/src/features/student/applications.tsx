@@ -18,6 +18,7 @@ import { StudentPageShell } from '@/components/ui/student-page-shell';
 import { StudentCard } from '@/components/ui/student-card';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
 import { hasSessionCookie, useRoleGate } from '@/components/need-login';
+import { useStudentGuide } from '@/features/guide/hooks';
 
 type SortKey = 'latest' | 'oldest' | 'az';
 
@@ -31,7 +32,9 @@ export function ApplicationsTracker() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const focus = searchParams?.get('focus');
+  const autoPay = searchParams?.get('pay') === '1';
   const { data, isLoading } = useApplications(queryEnabled);
+  const guide = useStudentGuide(queryEnabled);
 
   const myApps = useMemo(() => data?.applications || [], [data]);
   const tabIds = APP_TABS.map((t) => t.id);
@@ -94,6 +97,22 @@ export function ApplicationsTracker() {
           Stay on top of all your college applications in one place.
         </p>
       </div>
+
+      {guide.data?.enrollment?.stage === 'payment_pending' && (
+        <StudentCard className="bg-lumina-warning/10 p-5">
+          <p className="text-sm font-bold uppercase tracking-wide">Ready for your review</p>
+          <h2 className="mt-1 text-2xl font-semibold">Your guide has completed an application</h2>
+          <p className="mt-2 text-sm text-lumina-muted-foreground">Review the application below and complete the existing mock payment step yourself to lock your seat.</p>
+          {guide.data.enrollment.active_application_id && (
+            <Btn
+              className="mt-4"
+              onClick={() => router.push(`/applications?focus=${guide.data!.enrollment!.active_application_id}&pay=1`)}
+            >
+              Review & pay application fee
+            </Btn>
+          )}
+        </StudentCard>
+      )}
 
       {/* Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
@@ -173,6 +192,7 @@ export function ApplicationsTracker() {
               <StudentApplicationCard
                 app={a}
                 focused={focus === a.id}
+                autoOpenFee={autoPay && focus === a.id}
                 hasConfirmedElsewhere={myApps.some(
                   (candidate) => candidate.status === 'confirmed' && candidate.id !== a.id,
                 )}

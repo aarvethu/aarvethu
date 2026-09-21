@@ -1,5 +1,5 @@
 // nav-config.ts — per-role sidebar configuration for the shared <RoleShell>.
-// One config per role (student/college/admin/support): theme, nav items, role
+// One config per role (student/guide/college/admin/support): theme, nav items, role
 // label, home path, and the localStorage collapse key. Each nav item is
 // { id, label, icon, group? } — the id is the active-matching key (a route path
 // for the student shell, a ?tab= value for the three consoles) and the
@@ -43,6 +43,7 @@ export const STUDENT_SHELL: RoleShellConfig = {
     { id: '/applications', label: 'Applications', icon: I.File },
     { id: '/cutoff-predictor', label: 'Cutoff Predictor', icon: I.TrendingUp },
     { id: '/saved-colleges', label: 'Saved Colleges', icon: I.Heart },
+    { id: '/guides', label: 'Student Guide', icon: I.Users },
     { id: '/guidelines', label: 'Support Guidelines', icon: I.Info },
     { id: '/profile', label: 'Profile', icon: I.Users, target: '/profile?tab=personal' },
   ],
@@ -59,6 +60,23 @@ export const STUDENT_BOTTOM_TABS: ShellNavItem[] = [
   { id: '/applications', label: 'Applications', icon: I.File },
   { id: '/profile', label: 'Profile', icon: I.Users, target: '/profile?tab=personal' },
 ];
+
+// Student Guide console — Phase 1 establishes the role shell and deep links;
+// each module is filled by the subsequent consultant-platform phases.
+export const GUIDE_SHELL: RoleShellConfig = {
+  theme: 'green',
+  roleLabel: 'Student Guide',
+  homePath: '/guide/dashboard',
+  storageKey: 'sidebar-collapsed:guide',
+  nav: [
+    { id: 'dashboard', label: 'Dashboard', icon: I.Home },
+    { id: 'leads', label: 'Leads', icon: I.Users },
+    { id: 'wallet', label: 'Wallet', icon: I.Wallet },
+    { id: 'requests', label: 'Requests', icon: I.Chat },
+    { id: 'crm', label: 'CRM', icon: I.Columns },
+    { id: 'profile', label: 'Profile', icon: I.Users },
+  ],
+};
 
 // College console — unified editable profile plus operational consoles.
 // Insights→Analytics sits at the top, above Portal→Overview (user-directed).
@@ -112,6 +130,7 @@ export const SUPPORT_SHELL: RoleShellConfig = {
 
 export const ROLE_SHELLS: Record<string, RoleShellConfig> = {
   student: STUDENT_SHELL,
+  guide: GUIDE_SHELL,
   college: COLLEGE_SHELL,
   admin: ADMIN_SHELL,
   support: SUPPORT_SHELL,

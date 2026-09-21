@@ -21,11 +21,13 @@ import {
 } from '@/lib/api-connectivity';
  
  // Server identity.User (filtered — no password_hash ever).
+ export type AuthRole = 'student' | 'guide' | 'college' | 'support' | 'admin';
+
  export interface AuthUser {
    id: string;
    email: string;
    mobile: string;
-   role: 'student' | 'college' | 'support' | 'admin';
+   role: AuthRole;
    name: string;
    student_id?: string;
    college_id?: string;

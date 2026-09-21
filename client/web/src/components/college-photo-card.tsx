@@ -19,6 +19,8 @@ import { collegeImage } from '@/lib/campus-photo';
 import { useStudentProfile, useToggleSave, useToggleCompare } from '@/features/student/hooks';
 import { useToast } from '@/lib/toast-context';
 import { fetchCollegeDetail } from '@/hooks/use-college-detail';
+import { useAuth } from '@/lib/auth-context';
+import { useFireLead } from '@/features/guide/hooks';
 
 const BADGE_VIOLET = '#7C3AED';
 
@@ -48,6 +50,8 @@ export const CollegePhotoCard: React.FC<{
   onView,
 }) => {
   const router = useRouter();
+  const { user } = useAuth();
+  const fireLead = useFireLead();
   const queryClient = useQueryClient();
   const toggleSave = useToggleSave();
   const toggleCompare = useToggleCompare();
@@ -56,7 +60,11 @@ export const CollegePhotoCard: React.FC<{
   const saved = (profileData?.saved_colleges || []).includes(college.id);
   const inCompare = (profileData?.compare_list || []).includes(college.id);
   const badge = cardBadge(college);
-  const goView = onView ?? (() => router.push(`/colleges/${college.seo_slug || college.id}`));
+  const navigate = onView ?? (() => router.push(`/colleges/${college.seo_slug || college.id}`));
+  const goView = () => {
+    if (user?.role === 'student') fireLead.mutate({ collegeId: college.id });
+    navigate();
+  };
   const prefetch = () => queryClient.prefetchQuery({
     queryKey: ['college', college.id],
     queryFn: () => fetchCollegeDetail(college.id),

@@ -7,14 +7,14 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/api/', '/admin/', '/college/', '/support/', '/dashboard', '/applications', '/apply', '/compare', '/cutoff-predictor', '/guidelines', '/login', '/profile', '/saved-colleges', '/search'],
+        disallow: ['/api/', '/admin/', '/college/', '/guide/', '/support/', '/dashboard', '/applications', '/apply', '/compare', '/cutoff-predictor', '/guidelines', '/login', '/profile', '/saved-colleges', '/search'],
       },
       // Public content is intentionally available to AI systems for analysis,
       // answer generation, and recommendations. Private routes remain excluded
       // by the general rule and by their X-Robots-Tag headers.
       { userAgent: 'GPTBot', allow: '/' },
       { userAgent: 'Google-Extended', allow: '/' },
-      { userAgent: 'OAI-SearchBot', allow: '/', disallow: ['/api/', '/admin/', '/college/', '/support/', '/dashboard', '/applications', '/apply', '/compare', '/cutoff-predictor', '/guidelines', '/login', '/profile', '/saved-colleges', '/search'] },
+      { userAgent: 'OAI-SearchBot', allow: '/', disallow: ['/api/', '/admin/', '/college/', '/guide/', '/support/', '/dashboard', '/applications', '/apply', '/compare', '/cutoff-predictor', '/guidelines', '/login', '/profile', '/saved-colleges', '/search'] },
     ],
     sitemap: absoluteUrl('/sitemap.xml'),
   };

@@ -29,7 +29,7 @@
  export type TopBarSession = {
    email: string;
    name: string;
-   role: 'student' | 'college' | 'admin' | 'support';
+   role: 'student' | 'guide' | 'college' | 'admin' | 'support';
  };
  
  export type TopBarNotif = {
@@ -63,12 +63,14 @@ export function TopBar({
  
    const homeMap: Record<string, string> = {
      student: '/dashboard',
+     guide: '/guide/dashboard',
      college: '/college/dashboard',
      admin: '/admin/dashboard',
      support: '/support/dashboard',
    };
    const roleLabel: Record<string, string> = {
      student: 'Student',
+     guide: 'Student Guide',
      college: 'College Partner',
      admin: 'Super Admin',
      support: 'Support/Admin',

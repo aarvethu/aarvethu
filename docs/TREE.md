@@ -1,9 +1,14 @@
 # File Map
 
-> **Last verified: 2026-09-20**
+> **Last verified: 2026-09-21**
 
 Complete map of every source file, config, migration, and script in the
 repository. Each entry is verified to exist by direct read / `find` / `ls`.
+
+The Consultant Platform additions are `src/app/guide/`, `src/app/guides/`,
+`src/features/guide/`, `src/features/student/guides.tsx`,
+`server/internal/domain/guide/`, and migrations `040`–`043` (guide role, CRM
+schema, FORCE-RLS/security-definer boundary).
 
 > **Note on doc layout (2026-09-16):** the old `doc/` directory was consolidated
 > into `docs/`. All architecture documentation now lives in `docs/` (see the

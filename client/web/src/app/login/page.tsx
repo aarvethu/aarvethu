@@ -26,6 +26,7 @@ import { StudentInlineError } from '@/components/ui/student-feedback';
 
 const roleHome: Record<string, string> = {
   student: '/dashboard',
+  guide: '/guide/dashboard',
   college: '/college/dashboard',
   admin: '/admin/dashboard',
   support: '/support/dashboard',
@@ -34,6 +35,7 @@ const roleHome: Record<string, string> = {
 // Demo/sandbox partner credentials — tap a chip to autofill email AND password
 // AND jump straight to the password-revealed state (reference parity).
 const PARTNER_DEMO = [
+  { label: 'Student Guide', email: 'guide@aarvethu.com', password: 'Demo@123' },
   { label: 'College Partner', email: 'admin@demo.college.com', password: 'Demo@123' },
   { label: 'Support/Admin', email: 'support@aarvethu.com', password: 'Demo@123' },
   { label: 'Super Admin', email: 'superadmin@aarvethu.com', password: 'SuperAdmin@123' },

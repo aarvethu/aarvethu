@@ -178,6 +178,8 @@ is single-use and replay-proof.
 | `notif:<email>` | notification changes (dirty hint → client refetches over RLS) | implicit from ticket identity |
 | `chats:student:<email>` / `chats:college:<collegeID>` | chat-list changes (dirty hint) | implicit from ticket identity |
 | `chat:<chatID>` | new message (full `Message` payload — appended to the cache) | **client-requested; RLS-scoped check** |
+| `guide:requests:<guideID>` | matched leads and incoming guidance requests | implicit for guide identity |
+| `guide:crm:<guideID>` | request decisions and CRM stage/activity changes | implicit for guide identity |
 
 **Topic authorization (§3.4, enforced server-side):** `chat:<id>` subscriptions are
 validated with a short RLS-scoped transaction — `set_config` ×4 then
@@ -269,5 +271,30 @@ the REST endpoints above remain the fetch/fallback/mutation path.
  |---|---|---|---|---|---|---|
  | GET | `/student/profile` | Student | — | `StudentProfile` (personal + academic + preferences) | `student_service.GetProfile` | §14.3 S-2 |
  | PATCH | `/student/profile/personal` | Student | Personal fields | `StudentProfile` | `student_service.UpdatePersonal` | §14.3 S-2 |
+
+### 5.12 Student Guide / CRM (`/api/guide`, `/api/guides`, `/api/student/guide`)
+
+`internal/domain/guide` follows handler → service → repository. Lead acquisition
+locks both lead and wallet and atomically writes acquisition, debit, and ledger
+rows. Contact reveal, profile act-as, application-draft act-as, and payment-driven
+CRM locking, escrow settlement, reviews, and real act-as application submission
+cross role boundaries only through grant/identity-checking SECURITY DEFINER functions.
+
+The route families cover lead event/list/acquire/contact; guide and student wallet
+read/top-up; public guide discovery and latest reviews; student guidance request,
+cancel, access, and review; guide request decisions/completion; CRM
+list/detail/stage/notes; grant-checked profile/draft/eligibility/application work;
+and application-bound payment handback. A request-time debit creates the hold,
+acceptance moves no credits, rejection/cancellation refunds it, and guide completion
+captures it as a payout. Admissions payment remains student-only; its observer calls
+the CRM domain with the paid application id and publishes each affected guide topic.
+Realtime dirty hints
+use `guide:requests:<guideID>`, `guide:crm:<guideID>`, and the existing
+`notif:<studentEmail>` topic.
+
+Additional endpoints: `GET|POST /student/guide/wallet[/topup]`,
+`POST /student/guide/requests/{id}/cancel`, `POST /student/guides/{id}/review`,
+`POST /guide/crm/{id}/complete`, `POST /guide/act-as/{studentId}/eligibility`,
+and `POST /guide/act-as/{studentId}/applications/submit`.
 
 (Showing lines 360-519 of 707. Use offset=520 to continue.)

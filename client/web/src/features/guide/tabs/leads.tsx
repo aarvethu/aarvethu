@@ -1,0 +1,145 @@
+"use client";
+import { useState } from "react";
+import { Btn } from "@/components/ui";
+import { EmptyState } from "@/components/ui";
+import { I } from "@/components/ui/icons";
+import {
+  StudentCard,
+  StudentCardContent,
+  StudentCardHeader,
+  StudentCardTitle,
+} from "@/components/ui/student-card";
+import {
+  StudentBadge,
+  StudentInlineError,
+  StudentSkeleton,
+} from "@/components/ui/student-feedback";
+import { useAcquireLead, useGuideLeads, useRevealContact } from "../hooks";
+import { useToast } from "@/lib/toast-context";
+
+export function LeadsTab() {
+  const open = useGuideLeads();
+  const owned = useGuideLeads(true);
+  const acquire = useAcquireLead();
+  const reveal = useRevealContact();
+  const { notify } = useToast();
+  const [contact, setContact] = useState<Record<string, string>>({});
+  if (open.isLoading || owned.isLoading)
+    return <StudentSkeleton className="h-72 w-full rounded-[32px]" />;
+  const error = open.error || owned.error || acquire.error || reveal.error;
+  return (
+    <div className="space-y-6">
+      {error && <StudentInlineError>{error.message}</StudentInlineError>}
+      <section>
+        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide">
+          Available leads
+        </h2>
+        {!open.data?.leads.length ? (
+          <EmptyState
+            title="No matched leads"
+            description="New student intent appears here in real time."
+            icon={<I.Users size={28} />}
+          />
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {open.data.leads.map((l) => (
+              <StudentCard key={l.id}>
+                <StudentCardHeader>
+                  <div className="flex items-start justify-between gap-3">
+                    <StudentCardTitle>{l.student_name}</StudentCardTitle>
+                    <StudentBadge
+                      variant={l.tier === "priority" ? "warning" : "info"}
+                    >
+                      {l.tier}
+                    </StudentBadge>
+                  </div>
+                  <p className="mt-1 text-sm text-lumina-muted-foreground">
+                    {l.college_name}
+                    {l.course_name ? ` · ${l.course_name}` : ""}
+                  </p>
+                </StudentCardHeader>
+                <StudentCardContent>
+                  <div className="mb-4 flex gap-2 text-xs text-lumina-muted-foreground">
+                    <span>{l.student_city || "Location not shared"}</span>
+                    <span>·</span>
+                    <span>{l.masked_mobile || "Mobile masked"}</span>
+                  </div>
+                  <Btn
+                    full
+                    onClick={() => acquire.mutate(l.id)}
+                    disabled={acquire.isPending}
+                  >
+                    Acquire for {l.price_credits} credits
+                  </Btn>
+                </StudentCardContent>
+              </StudentCard>
+            ))}
+          </div>
+        )}
+      </section>
+      <section>
+        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide">
+          Acquired leads
+        </h2>
+        {!owned.data?.leads.length ? (
+          <EmptyState
+            title="No acquired leads"
+            description="Acquire one lead at a time to unlock contact actions."
+            icon={<I.CheckCircle size={28} />}
+          />
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {owned.data.leads.map((l) => (
+              <StudentCard key={l.id}>
+                <StudentCardHeader>
+                  <StudentCardTitle>{l.student_name}</StudentCardTitle>
+                  <p className="mt-1 text-sm text-lumina-muted-foreground">
+                    {l.college_name} · {l.masked_mobile}
+                  </p>
+                </StudentCardHeader>
+                <StudentCardContent>
+                  <div className="flex flex-wrap gap-2">
+                    <Btn
+                      onClick={() =>
+                        reveal.mutate(
+                          { id: l.id, kind: "call" },
+                          {
+                            onSuccess: (r) => {
+                              setContact((v) => ({ ...v, [l.id]: r.mobile }));
+                              notify(`Contact sent to ${l.student_name}`);
+                            },
+                          },
+                        )
+                      }
+                    >
+                      Call
+                    </Btn>
+                    <Btn
+                      variant="outline"
+                      onClick={() =>
+                        reveal.mutate(
+                          { id: l.id, kind: "share" },
+                          {
+                            onSuccess: (r) =>
+                              setContact((v) => ({ ...v, [l.id]: r.mobile })),
+                          },
+                        )
+                      }
+                    >
+                      Share my contact
+                    </Btn>
+                  </div>
+                  {contact[l.id] && (
+                    <p className="mt-3 text-sm font-semibold text-lumina-primary">
+                      Contact: {contact[l.id]}
+                    </p>
+                  )}
+                </StudentCardContent>
+              </StudentCard>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

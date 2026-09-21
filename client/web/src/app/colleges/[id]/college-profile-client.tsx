@@ -56,7 +56,7 @@ export default function CollegeProfilePage({ params, initialCollege }: { params:
         {active === 'scholarships' && <ScholarshipsTab college={college} />}
         {active === 'gallery' && <ProfileGallery photos={college.photos || []} />}
       </main>
-      <ProfileSidebar college={college} onApply={apply} onCompare={compare} onSave={save} onSupport={() => router.push('/support')} />
+      <ProfileSidebar college={college} onApply={apply} onCompare={compare} onSave={save} onSupport={() => router.push(`/guides?collegeId=${college.id}`)} />
     </div>
   </LuminaPageShell>;
 }

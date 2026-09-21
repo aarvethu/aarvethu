@@ -45,16 +45,33 @@ export function RealtimeBridge() {
       }),
     );
 
-    // Chat-list changes → refetch the thread list for this role.
-    const chatsTopic =
-      user.role === 'college' && collegeId
-        ? `chats:college:${collegeId}`
-        : `chats:student:${email}`;
-    unsubs.push(
-      realtime.subscribe(chatsTopic, () => {
-        qc.invalidateQueries({ queryKey: ['chats'] });
-      }),
-    );
+    // Chat-list changes are currently defined only for student↔college chat.
+    // Guide realtime topics arrive with the CRM phases; never subscribe a guide
+    // to a student topic merely because it is the non-college fallback.
+    const chatsTopic = user.role === 'college' && collegeId
+      ? `chats:college:${collegeId}`
+      : user.role === 'student'
+        ? `chats:student:${email}`
+        : null;
+    if (chatsTopic) {
+      unsubs.push(
+        realtime.subscribe(chatsTopic, () => {
+          qc.invalidateQueries({ queryKey: ['chats'] });
+        }),
+      );
+    }
+    if (user.role === 'guide') {
+      unsubs.push(
+        realtime.subscribe(`guide:requests:${user.id}`, () => {
+          qc.invalidateQueries({ queryKey: ['guide-requests'] });
+          qc.invalidateQueries({ queryKey: ['guide-leads'] });
+        }),
+        realtime.subscribe(`guide:crm:${user.id}`, () => {
+          qc.invalidateQueries({ queryKey: ['guide-crm'] });
+          qc.invalidateQueries({ queryKey: ['guide-crm-student'] });
+        }),
+      );
+    }
 
     // Events can be missed while polling is active. When the socket returns,
     // revalidate the read-side caches once before polling is disabled again.
@@ -64,6 +81,9 @@ export function RealtimeBridge() {
       qc.invalidateQueries({ queryKey: ['notifications-unread'] });
       qc.invalidateQueries({ queryKey: ['chats'] });
       qc.invalidateQueries({ queryKey: ['chat-messages'] });
+      qc.invalidateQueries({ queryKey: ['guide-requests'] });
+      qc.invalidateQueries({ queryKey: ['guide-crm'] });
+      qc.invalidateQueries({ queryKey: ['student-guide'] });
     });
 
     realtime.connect();

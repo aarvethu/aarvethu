@@ -1,0 +1,108 @@
+"use client";
+import { useState } from "react";
+import { Btn, Field, TInput } from "@/components/ui";
+import {
+  StudentCard,
+  StudentCardContent,
+  StudentCardHeader,
+  StudentCardTitle,
+} from "@/components/ui/student-card";
+import {
+  StudentBadge,
+  StudentInlineError,
+  StudentSkeleton,
+} from "@/components/ui/student-feedback";
+import { useTopUp, useWallet } from "../hooks";
+
+export function WalletTab() {
+  const wallet = useWallet();
+  const topup = useTopUp();
+  const [credits, setCredits] = useState("100");
+  if (wallet.isLoading)
+    return <StudentSkeleton className="h-72 rounded-[32px]" />;
+  return (
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(320px,.55fr)]">
+      <StudentCard>
+        <StudentCardHeader>
+          <p className="text-sm font-bold uppercase tracking-wide">
+            Available balance
+          </p>
+          <p className="mt-2 text-3xl font-bold">
+            {wallet.data?.balance ?? 0} credits
+          </p>
+        </StudentCardHeader>
+        <StudentCardContent>
+          {(wallet.error || topup.error) && (
+            <StudentInlineError className="mb-4">
+              {(wallet.error || topup.error)?.message}
+            </StudentInlineError>
+          )}
+          <div className="space-y-3">
+            {wallet.data?.txns.map((t) => (
+              <div
+                key={t.id}
+                className="flex items-center justify-between gap-3 rounded-2xl bg-lumina-secondary p-4"
+              >
+                <div>
+                  <p className="font-semibold">
+                    {t.note || t.kind.replaceAll("_", " ")}
+                  </p>
+                  <p className="text-[11px] text-lumina-muted-foreground">
+                    {new Date(t.created_at).toLocaleString()}
+                  </p>
+                </div>
+                <StudentBadge variant={t.amount > 0 ? "success" : "warning"}>
+                  {t.amount > 0 ? "+" : ""}
+                  {t.amount}
+                </StudentBadge>
+              </div>
+            ))}
+          </div>
+          {!!wallet.data?.holds.length && (
+            <div className="mt-6 space-y-3">
+              <h3 className="text-sm font-bold uppercase tracking-wide">Guidance escrow</h3>
+              {wallet.data.holds.map((hold) => (
+                <div key={hold.id} className="flex items-center justify-between gap-3 rounded-2xl bg-lumina-secondary p-4">
+                  <div>
+                    <p className="font-semibold">{hold.amount} credits</p>
+                    <p className="text-[11px] text-lumina-muted-foreground">Request {hold.request_id}</p>
+                  </div>
+                  <StudentBadge variant={hold.status === "captured" ? "success" : hold.status === "refunded" ? "info" : "warning"}>
+                    {hold.status}
+                  </StudentBadge>
+                </div>
+              ))}
+            </div>
+          )}
+        </StudentCardContent>
+      </StudentCard>
+      <StudentCard>
+        <StudentCardHeader>
+          <StudentCardTitle>Mock top-up</StudentCardTitle>
+          <p className="mt-1 text-sm text-lumina-muted-foreground">
+            Adds internal AARVETHU Credits using MOCK_TXN. No money is charged.
+          </p>
+        </StudentCardHeader>
+        <StudentCardContent>
+          <Field label="Credits">
+            <TInput
+              type="number"
+              min={50}
+              max={10000}
+              value={credits}
+              onChange={(e) => setCredits(e.target.value)}
+            />
+          </Field>
+          <Btn
+            full
+            className="mt-4"
+            disabled={topup.isPending}
+            onClick={() => topup.mutate(Number(credits))}
+          >
+            {topup.isPending ? "Processing…" : "Add credits"}
+          </Btn>
+        </StudentCardContent>
+      </StudentCard>
+    </div>
+  );
+}
