@@ -37,6 +37,7 @@ func main() {
 	// --migrations-only skips seed SQL so schema upgrades never mutate seed data.
 	reset := false
 	migrationsOnly := false
+	demoOnly := false
 	onlyMigration := ""
 	useMaintenance := false
 	for _, arg := range os.Args[1:] {
@@ -47,6 +48,8 @@ func main() {
 			migrationsOnly = true
 		case "--maintenance":
 			useMaintenance = true
+		case "--demo", "-demo":
+			demoOnly = true
 		default:
 			if strings.HasPrefix(arg, "--only=") {
 				onlyMigration = filepath.Base(strings.TrimPrefix(arg, "--only="))
@@ -54,8 +57,8 @@ func main() {
 			}
 		}
 	}
-	if reset && migrationsOnly {
-		slog.Error("--reset and --migrations-only cannot be combined")
+	if reset && (migrationsOnly || demoOnly) {
+		slog.Error("--reset cannot be combined with --migrations-only or --demo")
 		os.Exit(1)
 	}
 
@@ -93,9 +96,10 @@ func main() {
  			DROP SCHEMA IF EXISTS platform CASCADE;
  			DROP SCHEMA IF EXISTS catalog CASCADE;
  			DROP SCHEMA IF EXISTS student CASCADE;
- 			DROP SCHEMA IF EXISTS admissions CASCADE;
- 			DROP SCHEMA IF EXISTS engagement CASCADE;
- 			DROP SCHEMA IF EXISTS system CASCADE;
+			DROP SCHEMA IF EXISTS admissions CASCADE;
+			DROP SCHEMA IF EXISTS engagement CASCADE;
+			DROP SCHEMA IF EXISTS crm CASCADE;
+			DROP SCHEMA IF EXISTS system CASCADE;
  			DROP TYPE IF EXISTS user_role CASCADE;
  			DROP TYPE IF EXISTS college_status CASCADE;
  			DROP TYPE IF EXISTS ownership_type CASCADE;
@@ -113,7 +117,11 @@ func main() {
  			DROP TYPE IF EXISTS ticket_status CASCADE;
  			DROP TYPE IF EXISTS question_status CASCADE;
  			DROP TYPE IF EXISTS audit_result CASCADE;
- 			DROP TYPE IF EXISTS legal_doc_type CASCADE;
+			DROP TYPE IF EXISTS legal_doc_type CASCADE;
+			DROP TYPE IF EXISTS crm_lead_status CASCADE;
+			DROP TYPE IF EXISTS crm_guidance_status CASCADE;
+			DROP TYPE IF EXISTS crm_stage CASCADE;
+			DROP TYPE IF EXISTS crm_wallet_kind CASCADE;
  		`)
 		if err != nil {
 			slog.Error("reset failed", "error", err)
@@ -138,8 +146,18 @@ func main() {
 	sort.Strings(seedFiles)
 
 	allFiles := append(migrationFiles, seedFiles...)
+	filteredFiles := allFiles[:0]
+	for _, file := range allFiles {
+		if filepath.Base(file) != "demo_guide.sql" {
+			filteredFiles = append(filteredFiles, file)
+		}
+	}
+	allFiles = filteredFiles
 	if migrationsOnly {
 		allFiles = migrationFiles
+	}
+	if demoOnly {
+		allFiles = []string{filepath.Join("seed", "demo_guide.sql")}
 	}
 	if onlyMigration != "" {
 		allFiles = nil
@@ -156,13 +174,20 @@ func main() {
 	}
 
 	for _, file := range allFiles {
-		// Seed files AND SECURITY DEFINER migrations run as the superuser
-		// maintenance connection (RLS bypass + role/function ownership).
+		// Seed files, SECURITY DEFINER migrations, and enum-owner migrations run
+		// through the maintenance connection (RLS bypass + object ownership).
+		// user_role predates the split app role in some existing installations,
+		// so migration 040 cannot reliably ALTER it as the runtime app role.
 		// Regular migrations run as the app role so it owns the tables.
 		base := filepath.Base(file)
 		needsSuperuser := strings.HasPrefix(base, "seed") ||
 			strings.Contains(file, "/seed/") ||
-			strings.Contains(base, "security_definer")
+			strings.Contains(base, "security_definer") ||
+			base == "040_guide_role.sql" ||
+			base == "041_crm_schema.sql" ||
+			base == "044_crm_escrow.sql" ||
+			base == "045_crm_reviews.sql" ||
+			base == "046_crm_application_binding.sql"
 		target := pool
 		if needsSuperuser || useMaintenance {
 			target = seedPool
@@ -173,7 +198,7 @@ func main() {
 		// owner. Toggle FORCE off around the seed so the owner can insert, then
 		// re-apply it. See rls_unforce.go. Idempotent + safe — seed only runs
 		// deliberately.
-		if strings.HasPrefix(base, "seed") {
+		if strings.Contains(file, string(filepath.Separator)+"seed"+string(filepath.Separator)) {
 			if err := unforceRLS(ctx, seedPool); err != nil {
 				slog.Error("unforce RLS failed before seed", "file", file, "error", err)
 				os.Exit(1)
@@ -198,7 +223,9 @@ func main() {
 		}
 	}
 
-	if migrationsOnly {
+	if demoOnly {
+		slog.Info("additive guide demo data applied successfully")
+	} else if migrationsOnly {
 		slog.Info("all migrations applied successfully")
 	} else {
 		slog.Info("all migrations and seed applied successfully")

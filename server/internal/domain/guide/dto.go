@@ -1,0 +1,65 @@
+package guide
+
+import "encoding/json"
+
+type LeadEventRequest struct {
+	CollegeID string `json:"college_id"`
+	CourseID  string `json:"course_id"`
+	Source    string `json:"source"`
+}
+type ContactRequest struct {
+	Kind string `json:"kind"`
+}
+type TopUpRequest struct {
+	Credits int `json:"credits"`
+}
+type GuideProfilePatch struct {
+	Headline           *string   `json:"headline,omitempty"`
+	Specialties        *[]string `json:"specialties,omitempty"`
+	Regions            *[]string `json:"regions,omitempty"`
+	ExperienceYears    *int      `json:"experience_years,omitempty"`
+	GuidanceFeeDefault *int      `json:"guidance_fee_default,omitempty"`
+	LeadTierPref       *string   `json:"lead_tier_pref,omitempty"`
+}
+type GuidanceRequestInput struct {
+	CollegeID   string `json:"college_id"`
+	StudentNote string `json:"student_note"`
+}
+type DecisionInput struct {
+	GuideNote string `json:"guide_note"`
+}
+type StageInput struct {
+	Stage string `json:"stage"`
+}
+type NoteInput struct {
+	Text string `json:"text"`
+}
+type AccessInput struct {
+	Grant bool `json:"grant"`
+}
+type ActAsProfileInput struct {
+	Section string          `json:"section"`
+	Data    json.RawMessage `json:"data"`
+}
+type ActAsDraftInput struct {
+	CollegeID string          `json:"college_id"`
+	CourseID  string          `json:"course_id"`
+	Step      int             `json:"step"`
+	Data      json.RawMessage `json:"data"`
+}
+type NotifyPaymentInput struct {
+	ApplicationID string `json:"application_id"`
+}
+type ActAsSubmitInput struct {
+	DraftID  string          `json:"draft_id"`
+	FormData json.RawMessage `json:"form_data"`
+}
+type EligibilityInput struct {
+	CollegeID string `json:"college_id"`
+	CourseID  string `json:"course_id"`
+}
+type ReviewInput struct {
+	RequestID string `json:"request_id"`
+	Rating    int    `json:"rating"`
+	Comment   string `json:"comment"`
+}

@@ -3,8 +3,8 @@
 //   /login            → bare (no TopBar/app chrome) per the login-page migration.
 //   student area      → RoleShell (blue sidebar, route mode) when the logged-in
 //                       user is a student (user-directed deviation).
-//   console routes    → the matching role's RoleShell (orange college, purple
-//                       admin + support, tab mode) when the logged-in user's
+//   console routes    → the matching role's RoleShell (green guide, orange
+//                       college, purple admin + support, tab mode) when the logged-in user's
 //                       role matches the route prefix. Logged-out / wrong-role
 //                       console visitors keep the TopBar strap so RoleGate's
 //                       login-capture + denial flow still works inside the page.
@@ -24,7 +24,7 @@ import { I } from '@/components/ui/icons';
 import { STUDENT_SHELL, ROLE_SHELLS } from '@/components/nav-config';
 
 // Student-domain routes that render inside the student shell (when the user is
-// a student). College/Admin/Support have their own shells (separate areas).
+// a student). Guide/College/Admin/Support have their own shells (separate areas).
 const STUDENT_ROUTES = [
   '/dashboard',
   '/search',
@@ -36,12 +36,14 @@ const STUDENT_ROUTES = [
   '/saved-colleges',
   '/cutoff-predictor',
   '/guidelines',
+  '/guides',
 ];
 
 const PUBLIC_ROUTES = ['/', '/about', '/terms', '/refund-policy', '/partner', '/partner/founding100'];
 
 // Console route prefixes → the role whose shell owns the area.
-const CONSOLE_ROUTES: { prefix: string; role: 'college' | 'admin' | 'support' }[] = [
+const CONSOLE_ROUTES: { prefix: string; role: 'guide' | 'college' | 'admin' | 'support' }[] = [
+  { prefix: '/guide', role: 'guide' },
   { prefix: '/college', role: 'college' },
   { prefix: '/admin', role: 'admin' },
   { prefix: '/support', role: 'support' },

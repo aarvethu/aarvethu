@@ -1,7 +1,7 @@
 // role-shell.tsx — the shared HiCore-style role shell: fixed left sidebar +
 // floating content card (user-directed deviation). Generalizes the student
 // shell (previously student-shell.tsx) into ONE themable component used by all
-// four roles. Geometry/logic are byte-identical to the battle-tested student
+// five roles. Geometry/logic are byte-identical to the battle-tested student
 // shell; only the colors and nav are parameterized:
 //
 //   ONE <aside> serves both the ≥md sidebar AND the <md overlay drawer (HiCore
@@ -55,7 +55,7 @@ export function RoleShell({
   bottomNav,
   children,
 }: {
-  theme: 'blue' | 'orange' | 'purple';
+  theme: 'blue' | 'green' | 'orange' | 'purple';
   nav: ShellNavItem[];
   navMode: 'route' | 'tab';
   roleLabel: string;

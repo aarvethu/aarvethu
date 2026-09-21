@@ -49,7 +49,7 @@ export const HERO_BG =
 export const PAGE_CONTAINER = 'max-w-7xl mx-auto px-4 sm:px-5 lg:px-6';
 
 // Role-shell content container — wider than the public PAGE_CONTAINER so the
-// logged-in console layouts (student/college/admin/support) use more of the
+// logged-in console layouts (student/guide/college/admin/support) use more of the
 // floating card width (§ user-directed widening of the post-login areas).
 export const SHELL_CONTAINER = 'max-w-[1600px] mx-auto px-4 sm:px-5 lg:px-6';
 
@@ -88,7 +88,7 @@ export const ACTION_GROUP = 'aur-action-group';
 
 // ─── Role-shell themes (role-shell.tsx / nav-config.ts) ─────────────────────
 // One theme per role shell: student (trust blue), college (action orange),
-// admin/support (deep violet). Fields:
+// guide (growth green), admin/support (deep violet). Fields:
 //   primary    — sidebar identity color (logo gradient, active nav icon)
 //   activeText — active nav label color (kept for contrast on soft bg)
 //   soft       — active pill background (14% of primary)
@@ -96,7 +96,7 @@ export const ACTION_GROUP = 'aur-action-group';
 //   backdrop   — continuous app background behind the shell (sidebar shows it
 //                through — zero seam)
 //   hairline   — sidebar hairline dividers
-export type ShellTheme = 'blue' | 'orange' | 'purple';
+export type ShellTheme = 'blue' | 'green' | 'orange' | 'purple';
 
 export interface ShellThemeColors {
   primary: string;
@@ -115,6 +115,14 @@ export const SHELL_THEMES: Record<ShellTheme, ShellThemeColors> = {
     backdrop: 'linear-gradient(180deg, #F3F8FF 0%, #E9F2FF 100%)',
     border: 'rgba(0, 82, 204, 0.28)',
     hairline: 'rgba(0, 82, 204, 0.14)',
+  },
+  green: {
+    primary: '#10B981',
+    activeText: '#0F172A',
+    soft: 'rgba(16, 185, 129, 0.14)',
+    backdrop: 'linear-gradient(180deg, hsl(var(--lumina-background)) 0%, hsl(var(--lumina-success) / 0.12) 100%)',
+    border: 'rgba(16, 185, 129, 0.28)',
+    hairline: 'rgba(16, 185, 129, 0.16)',
   },
   orange: {
     primary: '#FF6600',

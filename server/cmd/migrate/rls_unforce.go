@@ -38,6 +38,21 @@ import (
 // Kept in sync with those files. platform.users and platform.sessions are
 // deliberately excluded (013 rationale).
 var forceRLSTables = []string{
+	// Consultant CRM (14)
+	"crm.guide_profiles",
+	"crm.wallets",
+	"crm.wallet_txns",
+	"crm.leads",
+	"crm.lead_acquisitions",
+	"crm.contact_unlocks",
+	"crm.guidance_requests",
+	"crm.crm_students",
+	"crm.crm_notes",
+	"crm.crm_stage_log",
+	"crm.access_grants",
+	"crm.lead_events",
+	"crm.credit_holds",
+	"crm.guide_reviews",
 	// Catalog
 	"catalog.colleges",
 	"catalog.college_legal",

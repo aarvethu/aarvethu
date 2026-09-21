@@ -96,7 +96,7 @@
  
  ```sql
  -- ═══ platform ═══
- CREATE TYPE user_role AS ENUM ('student', 'college', 'support', 'admin');
+ CREATE TYPE user_role AS ENUM ('student', 'guide', 'college', 'support', 'admin');
  
  -- ═══ catalog ═══
  CREATE TYPE college_status AS ENUM ('draft', 'submitted', 'under_verification', 'correction_required', 'verified', 'suspended', 'rejected');
@@ -134,14 +134,14 @@ CREATE TYPE application_status AS ENUM (
  
  ### 4.1 `platform.users`
  
- **Purpose:** Core identity table. One row per human account — student, college partner, support staff, or super admin. **Email is the login key (case-insensitive) for staff roles; `mobile` is the student login identity** (OTP login, migration 033 — user-directed deviation 2026-09-15, AGENTS.md §3.2).
+ **Purpose:** Core identity table. One row per human account — student, student guide, college partner, support staff, or super admin. **Email is the login key (case-insensitive) for staff roles; `mobile` is the student login identity** (OTP login, migration 033 — user-directed deviation 2026-09-15, AGENTS.md §3.2).
  
  | # | Column | Type | Null | Default | Key | Constraints | Description |
  |---|---|---|---|---|---|---|---|
  | 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | Surrogate primary key |
  | 2 | `email` | CITEXT | NO | | | **UQ** `uk_users_email` | Login key, case-insensitive (requires `citext` extension) |
  | 3 | `password_hash` | TEXT | NO | | | | Argon2id or bcrypt hash — never plaintext |
- | 4 | `role` | `user_role` | NO | | | | `student` / `college` / `support` / `admin` |
+ | 4 | `role` | `user_role` | NO | | | | `student` / `guide` / `college` / `support` / `admin` |
  | 5 | `name` | TEXT | NO | | | | Display name |
  | 6 | `mobile` | TEXT | YES | | | **CK** `ck_users_mobile` `~ '^[6-9]\d{9}$'`, **UQ** `uq_users_active_mobile` (partial) | 10-digit Indian mobile; **student OTP-login identity**; partial unique where `deleted_at IS NULL` (migration 033); null for non-students |
  | 7 | `student_id` | TEXT | YES | | | **UQ** `uk_users_student_id` | `ARV-STU-XXXXXXXX`, students only |
@@ -159,17 +159,18 @@ CREATE TYPE application_status AS ENUM (
  - `uq_users_active_mobile` (partial, migration 033): `UNIQUE (mobile) WHERE mobile IS NOT NULL AND deleted_at IS NULL` — a mobile lookup resolves to at most one active account (student OTP login).
  - The `users_auth_lookup` RLS policy (migration 033) matches **both** `email = app.auth_email` **and** `mobile = app.auth_mobile` for the unauthenticated login lookups (defense-in-depth parity). `platform.users` stays ENABLE-not-FORCE (auth trust boundary, migration 013).
  
- **Sample rows (5):**
+ **Sample rows (6):**
  
  | # | id | email | role | name | mobile | student_id | college_id | suspended |
  |---|---|---|---|---|---|---|---|---|
  | 1 | `a1b2…` | student@demo.aarvethu.com | student | Aditi Sharma | 9876543210 | ARV-STU-A1B2C3D4 | — | false |
- | 2 | `c3d4…` | admin@demo.college.com | college | Priya Menon | — | — | *(Meridian UUID)* | false |
- | 3 | `e5f6…` | support@aarvethu.com | support | Support Team | — | — | — | false |
- | 4 | `g7h8…` | admin@aarvethu.com | support | AARVETHU Admin | — | — | — | false |
- | 5 | `i9j0…` | superadmin@aarvethu.com | admin | AARVETHU Super Admin | — | — | — | false |
+ | 2 | `ffff…` | guide@aarvethu.com | guide | Arun Kumar | — | — | — | false |
+ | 3 | `c3d4…` | admin@demo.college.com | college | Priya Menon | — | — | *(Meridian UUID)* | false |
+ | 4 | `e5f6…` | support@aarvethu.com | support | Support Team | — | — | — | false |
+ | 5 | `g7h8…` | admin@aarvethu.com | support | AARVETHU Admin | — | — | — | false |
+ | 6 | `i9j0…` | superadmin@aarvethu.com | admin | AARVETHU Super Admin | — | — | — | false |
  
- > Rows 1–5 are from `seed()` lines 126–131. `password` is `Demo@123`/`Admin@123`/`SuperAdmin@123` in the demo; stored as `password_hash` in production.
+ > These rows are seeded demo identities. `password` is `Demo@123`/`Admin@123`/`SuperAdmin@123` in the demo; stored as `password_hash` in production.
  
  ---
  
@@ -995,5 +996,39 @@ reference data is managed.
 
 **Index:** `idx_important_dates_due (due_date ASC, sort_order ASC)` — the
 dashboard orders by due_date then sort_order, `LIMIT 8`.
+
+---
+
+## 13. Consultant CRM schema (`crm`, migrations 041–046)
+
+The Student Guide platform is isolated in `crm`. `guide_profiles` is the public,
+contact-free directory; user-keyed `wallets` plus append-only `wallet_txns` implement
+integer AARVETHU Credits for students and guides. `credit_holds` records one
+`held|captured|refunded` guidance escrow per request: request debits the student,
+rejection/cancellation refunds the student, and completion credits the guide with
+`guidance_payout`. `leads`, `lead_acquisitions`, append-only `contact_unlocks`, and
+append-only `lead_events` implement one-guide-per-lead acquisition. A daily unique
+key on `(student_id, college_id, source, announced_date)` complements the service's
+seven-day idempotency lookup.
+
+`guidance_requests` records student-to-guide paid requests. `guide_reviews` permits
+one 1–5 review per completed request and derives `guide_profiles.rating_avg` and
+`rating_count`. Acceptance creates one
+`crm_students` enrollment per guide/student. `crm_notes` and `crm_stage_log` are
+append-only; the pipeline enum is `new → contacted → profile → forms → submitted →
+payment_pending → locked → won`, with `lost` allowed by the service from active
+stages. `crm_students.active_application_id` binds the enrollment to the real
+admissions application. `access_grants` is the student's revocable consent switch.
+
+All 14 tables use FORCE RLS. Guide policies resolve ownership from
+`app.current_user_id`; student policies resolve `student_id`; admin has explicit
+bypass policies. Full mobile contact is never selected by lead-list SQL:
+`fn_guide_reveal_contact` verifies acquisition and appends an unlock audit row.
+Profile, draft, and real application submission mutations use SECURITY DEFINER
+functions which re-check active access inside the function.
+`fn_payment_lock_application` checks the current student identity and paid
+application id before advancing only the bound CRM enrollment, with a legacy
+fallback for rows whose binding is NULL. Hold/refund/capture functions re-check
+the acting student/guide and serialize each wallet row before moving credits.
 
 (Output capped at 50 KB. Showing lines 1-969. Use offset=970 to continue.)

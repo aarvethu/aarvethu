@@ -1,33 +1,33 @@
- // payment_service.go — application & admission fee payment (M2).
- //
- // Reference logic (aarvethu-app-v8.html):
- //
- //   Fee formulas:
- //     application_fee = ROUND(tuition * 0.005) + 300   (L1133, L1158)
- //     admission_fee   = ROUND(tuition * 0.1)           (L892, L917, L920)
- //
- //   completePayment (L831–867) — on admission_fee success, ONE transaction:
- //     0. outcome === "failure"  → no record, toast only (L833)
- //     1. student has another confirmed app → 409 block (L836–839)
- //     2. insert payment {type, amount, method, 'paid', TXN-DEMO-XXXXXX,
- //        consent {termsVersion, refundPolicyVersion, acceptedAt}}   (L841–843)
- //     3. status = confirmed, admission_number = ARV-ADM-XXXXXXXX    (L845–846)
- //     4. timeline {confirmed, "Admission fee paid — admission confirmed"}
- //     5. seat decrement: seats_remaining = MAX(0, remaining - 1)     (L851)
- //     6. every OTHER offer-status app of this student →
- //          status = offer_unavailable, timeline note
- //          "Admission Not Available — Another Admission Secured"     (L852–855)
- //          + refund request {application_fee, 70%, amount,
- //            "Another admission secured — application no longer proceeding"}
- //          iff that app has an application_fee payment and no refund yet
- //
- //   Payment methods: UPI, Card, Net Banking (L935). Simulated outcome radio:
- //   Success/Failure — failure persists NOTHING (parity).
- //
- // The whole flow runs inside the RLS middleware's per-request transaction
- // (single mutation path), so steps 2–6 are atomic.
- package admissions
- 
+// payment_service.go — application & admission fee payment (M2).
+//
+// Reference logic (aarvethu-app-v8.html):
+//
+//	Fee formulas:
+//	  application_fee = ROUND(tuition * 0.005) + 300   (L1133, L1158)
+//	  admission_fee   = ROUND(tuition * 0.1)           (L892, L917, L920)
+//
+//	completePayment (L831–867) — on admission_fee success, ONE transaction:
+//	  0. outcome === "failure"  → no record, toast only (L833)
+//	  1. student has another confirmed app → 409 block (L836–839)
+//	  2. insert payment {type, amount, method, 'paid', TXN-DEMO-XXXXXX,
+//	     consent {termsVersion, refundPolicyVersion, acceptedAt}}   (L841–843)
+//	  3. status = confirmed, admission_number = ARV-ADM-XXXXXXXX    (L845–846)
+//	  4. timeline {confirmed, "Admission fee paid — admission confirmed"}
+//	  5. seat decrement: seats_remaining = MAX(0, remaining - 1)     (L851)
+//	  6. every OTHER offer-status app of this student →
+//	       status = offer_unavailable, timeline note
+//	       "Admission Not Available — Another Admission Secured"     (L852–855)
+//	       + refund request {application_fee, 70%, amount,
+//	         "Another admission secured — application no longer proceeding"}
+//	       iff that app has an application_fee payment and no refund yet
+//
+//	Payment methods: UPI, Card, Net Banking (L935). Simulated outcome radio:
+//	Success/Failure — failure persists NOTHING (parity).
+//
+// The whole flow runs inside the RLS middleware's per-request transaction
+// (single mutation path), so steps 2–6 are atomic.
+package admissions
+
 import (
 	"context"
 	"fmt"
@@ -36,16 +36,21 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/aarvethu/server/internal/integration/payment"
-	"github.com/aarvethu/server/internal/platform/realtime"
 	phttp "github.com/aarvethu/server/internal/platform/http"
+	"github.com/aarvethu/server/internal/platform/realtime"
 )
 
 // PaymentService wires payments to the repository and gateway.
 type PaymentService struct {
-	repo  *Repository
-	gw    *payment.Service
-	terms TermsProvider
-	pub   realtime.Publisher
+	repo     *Repository
+	gw       *payment.Service
+	terms    TermsProvider
+	pub      realtime.Publisher
+	observer PaymentObserver
+}
+
+type PaymentObserver interface {
+	OnPaymentPaid(ctx context.Context, tx pgx.Tx, studentEmail, applicationID string) error
 }
 
 // TermsProvider supplies the current legal doc versions for consent
@@ -59,62 +64,64 @@ type TermsProvider interface {
 func NewPaymentService(repo *Repository, gw *payment.Service, terms TermsProvider, pub realtime.Publisher) *PaymentService {
 	return &PaymentService{repo: repo, gw: gw, terms: terms, pub: pub}
 }
- 
- // ApplicationFee computes the application fee (reference L1133):
- // ROUND(tuition * 0.005) + 300.
- func ApplicationFee(tuition float64) float64 {
- 	return math.Round(tuition*0.005) + 300
- }
- 
- // AdmissionFee computes the admission fee (reference L892): ROUND(tuition * 0.1).
- func AdmissionFee(tuition float64) float64 {
- 	return math.Round(tuition * 0.1)
- }
- 
- // PayRequest is the payment payload from the client.
- type PayRequest struct {
- 	ApplicationID string `json:"application_id"`
- 	Type          string `json:"type"`    // application_fee | admission_fee
- 	Method        string `json:"method"`  // UPI | Card | Net Banking
- 	Outcome       string `json:"outcome"` // success | failure (sandbox radio)
- 	Consent       bool   `json:"consent"` // all consent checkboxes ticked
- }
- 
- // PayResult reports what happened.
- type PayResult struct {
- 	Status          string  `json:"status"`
- 	ApplicationID   string  `json:"application_id"`
- 	AdmissionNumber string  `json:"admission_number,omitempty"`
- 	TxnID           string  `json:"txn_id"`
- 	Amount          float64 `json:"amount"`
- 	SeatsRemaining  int     `json:"seats_remaining,omitempty"`
- 	OffersClosed    int     `json:"offers_closed,omitempty"`
- }
- 
- // Pay executes a payment. For application_fee it is the ApplyFlow step-4 gate
- // (L1158); for admission_fee it runs the full confirmation cascade (L831–867).
- func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string, req PayRequest) (*PayResult, error) {
- 	if req.ApplicationID == "" {
- 		return nil, phttp.NewBadRequest("application_id is required")
- 	}
- 	if req.Type != "application_fee" && req.Type != "admission_fee" {
- 		return nil, phttp.NewBadRequest("type must be application_fee or admission_fee")
- 	}
- 	if req.Method != "UPI" && req.Method != "Card" && req.Method != "Net Banking" {
- 		return nil, phttp.NewBadRequest("method must be UPI, Card or Net Banking")
- 	}
- 	if !req.Consent {
- 		return nil, phttp.NewForbidden("payment requires consent to the terms and refund policy")
- 	}
- 
- 	// Lock the student's application row.
- 	app, err := s.repo.LockApplicationForStudent(ctx, tx, req.ApplicationID, studentEmail)
- 	if err != nil {
- 		return nil, err
- 	}
- 	if app == nil {
- 		return nil, phttp.NewNotFound("application not found")
- 	}
+
+func (s *PaymentService) SetObserver(observer PaymentObserver) { s.observer = observer }
+
+// ApplicationFee computes the application fee (reference L1133):
+// ROUND(tuition * 0.005) + 300.
+func ApplicationFee(tuition float64) float64 {
+	return math.Round(tuition*0.005) + 300
+}
+
+// AdmissionFee computes the admission fee (reference L892): ROUND(tuition * 0.1).
+func AdmissionFee(tuition float64) float64 {
+	return math.Round(tuition * 0.1)
+}
+
+// PayRequest is the payment payload from the client.
+type PayRequest struct {
+	ApplicationID string `json:"application_id"`
+	Type          string `json:"type"`    // application_fee | admission_fee
+	Method        string `json:"method"`  // UPI | Card | Net Banking
+	Outcome       string `json:"outcome"` // success | failure (sandbox radio)
+	Consent       bool   `json:"consent"` // all consent checkboxes ticked
+}
+
+// PayResult reports what happened.
+type PayResult struct {
+	Status          string  `json:"status"`
+	ApplicationID   string  `json:"application_id"`
+	AdmissionNumber string  `json:"admission_number,omitempty"`
+	TxnID           string  `json:"txn_id"`
+	Amount          float64 `json:"amount"`
+	SeatsRemaining  int     `json:"seats_remaining,omitempty"`
+	OffersClosed    int     `json:"offers_closed,omitempty"`
+}
+
+// Pay executes a payment. For application_fee it is the ApplyFlow step-4 gate
+// (L1158); for admission_fee it runs the full confirmation cascade (L831–867).
+func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string, req PayRequest) (*PayResult, error) {
+	if req.ApplicationID == "" {
+		return nil, phttp.NewBadRequest("application_id is required")
+	}
+	if req.Type != "application_fee" && req.Type != "admission_fee" {
+		return nil, phttp.NewBadRequest("type must be application_fee or admission_fee")
+	}
+	if req.Method != "UPI" && req.Method != "Card" && req.Method != "Net Banking" {
+		return nil, phttp.NewBadRequest("method must be UPI, Card or Net Banking")
+	}
+	if !req.Consent {
+		return nil, phttp.NewForbidden("payment requires consent to the terms and refund policy")
+	}
+
+	// Lock the student's application row.
+	app, err := s.repo.LockApplicationForStudent(ctx, tx, req.ApplicationID, studentEmail)
+	if err != nil {
+		return nil, err
+	}
+	if app == nil {
+		return nil, phttp.NewNotFound("application not found")
+	}
 	paid, err := s.repo.HasPaidPayment(ctx, tx, app.ID, req.Type)
 	if err != nil {
 		return nil, err
@@ -122,144 +129,149 @@ func NewPaymentService(repo *Repository, gw *payment.Service, terms TermsProvide
 	if paid {
 		return nil, phttp.NewConflict("This fee has already been paid.")
 	}
- 
- 	// Fee amount from the course tuition.
- 	tuition, err := s.repo.GetCourseTuition(ctx, tx, app.CourseID)
- 	if err != nil {
- 		return nil, err
- 	}
- 
- 	var amount float64
- 	switch req.Type {
- 	case "application_fee":
- 		if app.Status == "" {
- 			return nil, phttp.NewBadRequest("application not yet submitted")
- 		}
- 		amount = ApplicationFee(tuition)
- 	case "admission_fee":
- 		// Offer must be issued and accepted before the admission fee.
- 		if app.Status != "offer" {
- 			return nil, phttp.NewBadRequest("admission fee requires an issued offer")
- 		}
- 		amount = AdmissionFee(tuition)
- 	}
- 
- 	// Simulated failure: persist NOTHING (reference L833 — toast only).
- 	if req.Outcome == "failure" {
- 		return &PayResult{
- 			Status:        "failed",
- 			ApplicationID: app.ID,
- 			Amount:        amount,
- 		}, nil
- 	}
- 	if req.Outcome != "" && req.Outcome != "success" {
- 		return nil, phttp.NewBadRequest("outcome must be success or failure")
- 	}
- 
- 	// Charge through the gateway (mock = 900ms + TXN-DEMO-XXXXXX, reference
- 	// parity; real Razorpay path when credentials exist).
- 	res, err := s.gw.ProcessPayment(ctx, amount, req.Method)
- 	if err != nil {
- 		return nil, err
- 	}
- 
- 	// Consent snapshot: current legal doc versions (reference L935).
- 	termsVersion, refundVersion := "1.0", "1.0"
- 	if s.terms != nil {
- 		tv, rv, err := s.terms.CurrentVersions(ctx, tx)
- 		if err == nil {
- 			termsVersion, refundVersion = tv, rv
- 		}
- 	}
- 
- 	if err := s.repo.InsertPayment(ctx, tx, app.ID, req.Type, req.Method,
- 		res.TxnID, res.GatewayRef, termsVersion, refundVersion, amount); err != nil {
- 		return nil, err
- 	}
- 
- 	result := &PayResult{
- 		Status:        "paid",
- 		ApplicationID: app.ID,
- 		TxnID:         res.TxnID,
- 		Amount:        amount,
- 	}
- 
- 	if req.Type == "application_fee" {
- 		return result, nil
- 	}
- 
- 	// ── Admission fee: the confirmation cascade (L845–861) ──
- 
- 	// One-active-admission invariant (L836–839): paying while another app is
- 	// confirmed is blocked with the reference message.
- 	confirmedElsewhere, err := s.repo.StudentHasConfirmedElsewhere(ctx, tx, studentEmail, app.ID)
- 	if err != nil {
- 		return nil, err
- 	}
- 	if confirmedElsewhere {
- 		return nil, phttp.NewConflict("You already have a confirmed admission elsewhere — only one active admission is allowed at a time.")
- 	}
- 
- 	// status = confirmed + admission number (ARV-ADM-XXXXXXXX, genCode L846).
- 	admissionNumber := genCode("ADM")
- 	if err := s.repo.UpdateApplicationStatus(ctx, tx, app.ID, "confirmed"); err != nil {
- 		return nil, err
- 	}
- 	if err := s.repo.SetAdmissionNumber(ctx, tx, app.ID, admissionNumber); err != nil {
- 		return nil, err
- 	}
- 	if err := s.repo.InsertTimeline(ctx, tx, app.ID, "confirmed",
- 		"Admission fee paid — admission confirmed", studentEmail, "student"); err != nil {
- 		return nil, err
- 	}
- 	result.AdmissionNumber = admissionNumber
- 
- 	// Seat decrement, floored at 0 (L851) — row-locked UPDATE.
- 	seats, err := s.repo.DecrementSeat(ctx, tx, app.CourseID)
- 	if err != nil {
- 		return nil, err
- 	}
- 	result.SeatsRemaining = seats
- 
- 	// Every OTHER offer of this student → offer_unavailable + 70% auto
- 	// refund request (L852–861).
- 	offers, err := s.repo.ListOffersElsewhere(ctx, tx, studentEmail, app.ID)
- 	if err != nil {
- 		return nil, err
- 	}
- 	for _, other := range offers {
- 		if err := s.repo.UpdateApplicationStatus(ctx, tx, other.ID, "offer_unavailable"); err != nil {
- 			return nil, err
- 		}
- 		if err := s.repo.InsertTimeline(ctx, tx, other.ID, "offer_unavailable",
- 			"Admission Not Available — Another Admission Secured", studentEmail, "student"); err != nil {
- 			return nil, err
- 		}
- 		// Auto refund: 70% of the application fee, iff an application_fee
- 		// payment exists (reference L856–859).
- 		appFeePay, err := s.repo.FindPayment(ctx, tx, other.ID, "application_fee")
- 		if err != nil {
- 			return nil, err
- 		}
- 		if appFeePay == nil {
- 			continue
- 		}
- 		hasRefund, err := s.repo.HasRefundOfType(ctx, tx, other.ID, "application_fee")
- 		if err != nil {
- 			return nil, err
- 		}
- 		if hasRefund {
- 			continue
- 		}
- 		pct := 70
- 		if _, err := s.repo.InsertRefundRequest(ctx, tx, other.ID, "application_fee",
- 			"Another admission secured — application no longer proceeding",
- 			&pct, math.Round(appFeePay.Amount*0.7)); err != nil {
- 			return nil, err
- 		}
- 		result.OffersClosed++
- 	}
- 
+
+	// Fee amount from the course tuition.
+	tuition, err := s.repo.GetCourseTuition(ctx, tx, app.CourseID)
+	if err != nil {
+		return nil, err
+	}
+
+	var amount float64
+	switch req.Type {
+	case "application_fee":
+		if app.Status == "" {
+			return nil, phttp.NewBadRequest("application not yet submitted")
+		}
+		amount = ApplicationFee(tuition)
+	case "admission_fee":
+		// Offer must be issued and accepted before the admission fee.
+		if app.Status != "offer" {
+			return nil, phttp.NewBadRequest("admission fee requires an issued offer")
+		}
+		amount = AdmissionFee(tuition)
+	}
+
+	// Simulated failure: persist NOTHING (reference L833 — toast only).
+	if req.Outcome == "failure" {
+		return &PayResult{
+			Status:        "failed",
+			ApplicationID: app.ID,
+			Amount:        amount,
+		}, nil
+	}
+	if req.Outcome != "" && req.Outcome != "success" {
+		return nil, phttp.NewBadRequest("outcome must be success or failure")
+	}
+
+	// Charge through the gateway (mock = 900ms + TXN-DEMO-XXXXXX, reference
+	// parity; real Razorpay path when credentials exist).
+	res, err := s.gw.ProcessPayment(ctx, amount, req.Method)
+	if err != nil {
+		return nil, err
+	}
+
+	// Consent snapshot: current legal doc versions (reference L935).
+	termsVersion, refundVersion := "1.0", "1.0"
+	if s.terms != nil {
+		tv, rv, err := s.terms.CurrentVersions(ctx, tx)
+		if err == nil {
+			termsVersion, refundVersion = tv, rv
+		}
+	}
+
+	if err := s.repo.InsertPayment(ctx, tx, app.ID, req.Type, req.Method,
+		res.TxnID, res.GatewayRef, termsVersion, refundVersion, amount); err != nil {
+		return nil, err
+	}
+
+	result := &PayResult{
+		Status:        "paid",
+		ApplicationID: app.ID,
+		TxnID:         res.TxnID,
+		Amount:        amount,
+	}
+
+	if req.Type == "application_fee" {
+		if s.observer != nil {
+			if err := s.observer.OnPaymentPaid(ctx, tx, studentEmail, app.ID); err != nil {
+				return nil, err
+			}
+		}
+		return result, nil
+	}
+
+	// ── Admission fee: the confirmation cascade (L845–861) ──
+
+	// One-active-admission invariant (L836–839): paying while another app is
+	// confirmed is blocked with the reference message.
+	confirmedElsewhere, err := s.repo.StudentHasConfirmedElsewhere(ctx, tx, studentEmail, app.ID)
+	if err != nil {
+		return nil, err
+	}
+	if confirmedElsewhere {
+		return nil, phttp.NewConflict("You already have a confirmed admission elsewhere — only one active admission is allowed at a time.")
+	}
+
+	// status = confirmed + admission number (ARV-ADM-XXXXXXXX, genCode L846).
+	admissionNumber := genCode("ADM")
+	if err := s.repo.UpdateApplicationStatus(ctx, tx, app.ID, "confirmed"); err != nil {
+		return nil, err
+	}
+	if err := s.repo.SetAdmissionNumber(ctx, tx, app.ID, admissionNumber); err != nil {
+		return nil, err
+	}
+	if err := s.repo.InsertTimeline(ctx, tx, app.ID, "confirmed",
+		"Admission fee paid — admission confirmed", studentEmail, "student"); err != nil {
+		return nil, err
+	}
+	result.AdmissionNumber = admissionNumber
+
+	// Seat decrement, floored at 0 (L851) — row-locked UPDATE.
+	seats, err := s.repo.DecrementSeat(ctx, tx, app.CourseID)
+	if err != nil {
+		return nil, err
+	}
+	result.SeatsRemaining = seats
+
+	// Every OTHER offer of this student → offer_unavailable + 70% auto
+	// refund request (L852–861).
+	offers, err := s.repo.ListOffersElsewhere(ctx, tx, studentEmail, app.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, other := range offers {
+		if err := s.repo.UpdateApplicationStatus(ctx, tx, other.ID, "offer_unavailable"); err != nil {
+			return nil, err
+		}
+		if err := s.repo.InsertTimeline(ctx, tx, other.ID, "offer_unavailable",
+			"Admission Not Available — Another Admission Secured", studentEmail, "student"); err != nil {
+			return nil, err
+		}
+		// Auto refund: 70% of the application fee, iff an application_fee
+		// payment exists (reference L856–859).
+		appFeePay, err := s.repo.FindPayment(ctx, tx, other.ID, "application_fee")
+		if err != nil {
+			return nil, err
+		}
+		if appFeePay == nil {
+			continue
+		}
+		hasRefund, err := s.repo.HasRefundOfType(ctx, tx, other.ID, "application_fee")
+		if err != nil {
+			return nil, err
+		}
+		if hasRefund {
+			continue
+		}
+		pct := 70
+		if _, err := s.repo.InsertRefundRequest(ctx, tx, other.ID, "application_fee",
+			"Another admission secured — application no longer proceeding",
+			&pct, math.Round(appFeePay.Amount*0.7)); err != nil {
+			return nil, err
+		}
+		result.OffersClosed++
+	}
+
 	// Notification (reference pattern for status changes).
 	if err := s.repo.InsertNotification(ctx, tx, studentEmail,
 		fmt.Sprintf("Admission confirmed — admission number %s.", admissionNumber)); err != nil {
@@ -269,23 +281,28 @@ func NewPaymentService(repo *Repository, gw *payment.Service, terms TermsProvide
 	if s.pub != nil {
 		s.pub.PublishAfterCommit(ctx, realtime.NotifTopic(studentEmail), `{"reason":"changed"}`)
 	}
+	if s.observer != nil {
+		if err := s.observer.OnPaymentPaid(ctx, tx, studentEmail, app.ID); err != nil {
+			return nil, err
+		}
+	}
 
 	return result, nil
 }
- 
- // AcceptOffer records offer acceptance metadata (reference L918 — sets
- // offerAcceptedAt/By, does NOT change status; unlocks the pay-admission-fee
- // button in the client).
- func (s *PaymentService) AcceptOffer(ctx context.Context, tx pgx.Tx, studentEmail, applicationID string) error {
- 	app, err := s.repo.LockApplicationForStudent(ctx, tx, applicationID, studentEmail)
- 	if err != nil {
- 		return err
- 	}
- 	if app == nil {
- 		return phttp.NewNotFound("application not found")
- 	}
- 	if app.Status != "offer" {
- 		return phttp.NewBadRequest("offer is not in offer status")
- 	}
- 	return s.repo.SetOfferAccepted(ctx, tx, applicationID, studentEmail)
- }
+
+// AcceptOffer records offer acceptance metadata (reference L918 — sets
+// offerAcceptedAt/By, does NOT change status; unlocks the pay-admission-fee
+// button in the client).
+func (s *PaymentService) AcceptOffer(ctx context.Context, tx pgx.Tx, studentEmail, applicationID string) error {
+	app, err := s.repo.LockApplicationForStudent(ctx, tx, applicationID, studentEmail)
+	if err != nil {
+		return err
+	}
+	if app == nil {
+		return phttp.NewNotFound("application not found")
+	}
+	if app.Status != "offer" {
+		return phttp.NewBadRequest("offer is not in offer status")
+	}
+	return s.repo.SetOfferAccepted(ctx, tx, applicationID, studentEmail)
+}

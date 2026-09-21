@@ -12,12 +12,13 @@
  
  const roleHome: Record<string, string> = {
    student: '/dashboard',
+   guide: '/guide/dashboard',
    college: '/college/dashboard',
    admin: '/admin/dashboard',
    support: '/support/dashboard',
  };
 
-type RequiredRole = 'student' | 'college' | 'support' | 'admin' | null;
+type RequiredRole = 'student' | 'guide' | 'college' | 'support' | 'admin' | null;
 
 // The readable CSRF cookie is a session-presence heuristic only. It lets
 // student/college reads start beside /auth/me; the server remains authoritative.

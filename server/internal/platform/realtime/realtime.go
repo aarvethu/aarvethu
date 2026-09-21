@@ -24,10 +24,12 @@ const defaultPubTimeout = 2 * time.Second
 // Topic builders — the canonical channel names. The client mirrors these
 // (client/web/src/lib/realtime.ts).
 const (
-	TopicNotifPrefix  = "notif:"
-	TopicChatPrefix   = "chat:"
-	TopicChatsStudent = "chats:student:"
-	TopicChatsCollege = "chats:college:"
+	TopicNotifPrefix   = "notif:"
+	TopicChatPrefix    = "chat:"
+	TopicChatsStudent  = "chats:student:"
+	TopicChatsCollege  = "chats:college:"
+	TopicGuideRequests = "guide:requests:"
+	TopicGuideCRM      = "guide:crm:"
 )
 
 // NotifTopic returns the per-user notification channel.
@@ -41,6 +43,8 @@ func ChatsStudentTopic(email string) string { return TopicChatsStudent + email }
 
 // ChatsCollegeTopic returns the chat-list hint channel for a college.
 func ChatsCollegeTopic(collegeID string) string { return TopicChatsCollege + collegeID }
+func GuideRequestsTopic(guideID string) string  { return TopicGuideRequests + guideID }
+func GuideCRMTopic(guideID string) string       { return TopicGuideCRM + guideID }
 
 // Publisher is the fan-out abstraction domains depend on. All methods are
 // fire-and-forget: a failed publish is logged, never propagated to the caller.

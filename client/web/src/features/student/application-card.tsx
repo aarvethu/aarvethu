@@ -7,7 +7,7 @@
 // receipts + admission letter (jspdf), cancel-admission window,
 // per-app college chat, PaymentModal, and the offer-review modal.
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
@@ -55,8 +55,9 @@ interface PayOpen {
 export const StudentApplicationCard: React.FC<{
   app: ApplicationListItem;
   focused?: boolean;
+  autoOpenFee?: boolean;
   hasConfirmedElsewhere?: boolean;
-}> = ({ app, focused, hasConfirmedElsewhere = false }) => {
+}> = ({ app, focused, autoOpenFee = false, hasConfirmedElsewhere = false }) => {
   const { user } = useAuth();
   const { notify } = useToast();
   const [payOpen, setPayOpen] = useState<PayOpen | null>(null);
@@ -65,6 +66,7 @@ export const StudentApplicationCard: React.FC<{
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<'withdraw' | 'cancel' | null>(null);
+  const autoPayOpened = useRef(false);
 
   const { data: college } = useCollegeDetail(app.college_id);
   const terminal = ['withdrawn', 'rejected', 'offer_unavailable'].includes(app.status);
@@ -138,6 +140,7 @@ export const StudentApplicationCard: React.FC<{
   const { stages, correction } = stageState(app.status, timelineDates);
 
   const admissionFee = course ? Math.round(course.fees.tuition * 0.1) : 0;
+  const applicationFee = course ? Math.round(course.fees.tuition * 0.005) + 300 : 0;
   const payMeta: PayMeta | undefined =
     college && course
       ? {
@@ -148,6 +151,12 @@ export const StudentApplicationCard: React.FC<{
           deadline: college.admission?.deadline,
         }
       : undefined;
+
+  useEffect(() => {
+    if (!autoOpenFee || autoPayOpened.current || !applicationFee) return;
+    autoPayOpened.current = true;
+    setPayOpen({ type: 'application_fee', amount: applicationFee, applicationId: app.id });
+  }, [app.id, applicationFee, autoOpenFee]);
 
   // ─── Handlers (preserved verbatim from the retired card) ───────────────────
 

@@ -11,6 +11,7 @@ import (
 	"github.com/aarvethu/server/internal/domain/admissions"
 	"github.com/aarvethu/server/internal/domain/catalog"
 	"github.com/aarvethu/server/internal/domain/engagement"
+	"github.com/aarvethu/server/internal/domain/guide"
 	"github.com/aarvethu/server/internal/domain/identity"
 	"github.com/aarvethu/server/internal/domain/student"
 	"github.com/aarvethu/server/internal/domain/system"
@@ -97,13 +98,21 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		studentHandler := student.NewHandler(studentSvc)
 		studentHandler.Routes(r)
 
-		// Admissions domain — applications, drafts, timeline, the M2 status
-		// machine, payments, withdraw/cancel-admission, and refunds.
+		// Consultant platform — lead marketplace, credits wallet, guidance,
+		// CRM, access grants, and grant-checked act-as workflows.
+		paymentGW := payment.New() // shared internal mock gateway (no money)
 		admissionsRepo := admissions.NewRepository()
 		admissionsSvc := admissions.NewService(admissionsRepo)
+		guideRepo := guide.NewRepository()
+		guideSvc := guide.NewService(guideRepo, paymentGW, publisher, admissionsSvc)
+		guideHandler := guide.NewHandler(guideSvc)
+		guideHandler.Routes(r)
+
+		// Admissions domain — applications, drafts, timeline, the M2 status
+		// machine, payments, withdraw/cancel-admission, and refunds.
 		statusSvc := admissions.NewStatusService(admissionsRepo, publisher)
-		paymentGW := payment.New() // mock-only gateway — Razorpay disabled (AGENTS.md §3.2)
 		paySvc := admissions.NewPaymentService(admissionsRepo, paymentGW, systemRepo, publisher)
+		paySvc.SetObserver(guideSvc)
 		lifeSvc := admissions.NewLifecycleService(admissionsRepo, publisher)
 		admissionsHandler := admissions.NewHandler(admissionsSvc, statusSvc, paySvc, lifeSvc)
 		admissionsHandler.Routes(r)

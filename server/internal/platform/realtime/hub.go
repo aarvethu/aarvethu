@@ -122,10 +122,13 @@ func (h *Hub) register(c *conn) bool {
 		if c.identity.CollegeID != "" {
 			h.subscribeLocked(c, ChatsCollegeTopic(c.identity.CollegeID))
 		}
-	default: // student, admin, support — chat list is per-student-email
+	case "student":
 		if c.identity.Email != "" {
 			h.subscribeLocked(c, ChatsStudentTopic(c.identity.Email))
 		}
+	case "guide":
+		h.subscribeLocked(c, GuideRequestsTopic(c.identity.UserID))
+		h.subscribeLocked(c, GuideCRMTopic(c.identity.UserID))
 	}
 	return true
 }
