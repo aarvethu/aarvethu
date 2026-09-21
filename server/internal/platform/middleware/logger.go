@@ -2,24 +2,45 @@ package middleware
 
 import (
 	"bufio"
+	"bytes"
+	"encoding/json"
 	"log/slog"
 	"net"
 	"net/http"
 	"time"
 )
 
+// maxErrorBodyBytes caps how much of an error response body the logger buffers
+// to extract the reason. API errors are tiny JSON objects, so this only guards
+// against an unexpected large error body.
+const maxErrorBodyBytes = 512
+
 // statusWriter wraps http.ResponseWriter to capture the response status code.
 // It is used by RLS (to decide commit vs rollback) and Logger (to log the
 // final status). It forwards the optional Flush and Hijack interfaces so
-// document streaming and long-poll flows continue to work.
+// document streaming and long-poll flows continue to work. For error statuses
+// it also buffers a small prefix of the body so Logger can surface the API
+// error reason.
 type statusWriter struct {
 	http.ResponseWriter
 	status int
+	body   bytes.Buffer
 }
 
 func (w *statusWriter) WriteHeader(code int) {
 	w.status = code
 	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *statusWriter) Write(b []byte) (int, error) {
+	if w.status >= http.StatusBadRequest && w.body.Len() < maxErrorBodyBytes {
+		remaining := maxErrorBodyBytes - w.body.Len()
+		if len(b) < remaining {
+			remaining = len(b)
+		}
+		w.body.Write(b[:remaining])
+	}
+	return w.ResponseWriter.Write(b)
 }
 
 func (w *statusWriter) Flush() {
@@ -48,12 +69,34 @@ func Logger(next http.Handler) http.Handler {
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(sw, r)
 
-		slog.Info("request",
+		attrs := []any{
 			"method", r.Method,
 			"path", r.URL.Path,
 			"status", sw.status,
 			"duration_ms", time.Since(start).Milliseconds(),
 			"request_id", r.Header.Get("X-Request-ID"),
-		)
+		}
+		// Distinguish "no valid credentials" from "bad credentials" on 401s:
+		// surface the API error message (e.g. "invalid email or password" vs
+		// "not authenticated") written by phttp.WriteError.
+		if reason := errorReason(&sw.body); reason != "" {
+			attrs = append(attrs, "reason", reason)
+		}
+		slog.Info("request", attrs...)
 	})
+}
+
+// errorReason extracts the "error" field from a buffered API error JSON body.
+// Returns "" when the body is absent or not a JSON error object.
+func errorReason(body *bytes.Buffer) string {
+	if body.Len() == 0 {
+		return ""
+	}
+	var payload struct {
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal(body.Bytes(), &payload); err != nil {
+		return ""
+	}
+	return payload.Error
 }
