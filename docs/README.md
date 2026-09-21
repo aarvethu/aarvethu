@@ -1,4 +1,4 @@
- # AARVETHU Architecture Documentation
+# AARVETHU Architecture Documentation
 
 > **Last verified: 2026-09-21**
 
