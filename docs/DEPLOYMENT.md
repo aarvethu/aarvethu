@@ -152,6 +152,16 @@ and the login page is console-clean (no "WebSocket closed before the connection
 is established" teardown error, no spurious `api/auth/refresh 401` after a
 failed login).
 
+> **Guide demo account is local-only (2026-09-21).** `guide@aarvethu.com` /
+> `Demo@123` is seeded locally after `go run ./cmd/migrate --reset --local`
+> (`server/seed/seed.sql`; 6 users incl. the guide, plus `crm.guide_profiles`).
+> On Neon, `platform.users` still has only the 5 legacy rows (no guide) and
+> `crm.guide_profiles` is empty, so guide login on the deployed site returns
+> `401 invalid email or password` until a **deliberate** data seed runs there.
+> Running `seed.sql` on Neon `TRUNCATE`s `platform.sessions` and would log out
+> every live user — treat it as an explicit ops decision, not a routine step.
+> The deployed API itself is correct; this is missing data, not a code bug.
+
 ---
 
 ## 4. Provisioning (cloud)
@@ -192,11 +202,13 @@ cd server
 # Cloud schema upgrade: run DDL as the owner role (override DB_DSN).
 DB_DSN='postgresql://neondb_owner:...@...pooler.../neondb?sslmode=require' \
   go run ./cmd/migrate/ --migrations-only
-# Local development schema upgrades are explicit and never run from server startup
-# (with the local DB_DSN from server/.env):
-go run ./cmd/migrate/ --migrations-only
+# Local development schema upgrades are explicit and never run from server startup.
+# ALWAYS pass --local: it force-overrides DB_DSN/DB_MAINT_DSN with the Docker
+# endpoints, so a local run can never reach Neon even when server/.env holds
+# cloud DSNs (AGENTS.md §3.4).
+go run ./cmd/migrate/ --migrations-only --local
 # Apply seed data separately when a fresh local database needs it:
-go run ./cmd/migrate/
+go run ./cmd/migrate/ --local
 # --reset: nukes schemas on Neon, re-applies from scratch (same override).
 DB_DSN='postgresql://neondb_owner:...@...pooler.../neondb?sslmode=require' \
   go run ./cmd/migrate/ --reset
@@ -281,9 +293,13 @@ Docker dependencies, it supplies local DB, Valkey, MinIO, and client rewrite
 values as process environment overrides; it does not modify cloud values stored
 in ignored `.env` files.
 
-> **Note:** `server/.env` currently holds the cloud placeholders. To restore
-> **local dev**, the migrate tool needs working local DSNs (the file is
-> gitignored, so the old values are not in git). Paste these back:
+> **Note:** `server/.env` may hold cloud (Neon) DSNs. The migrate tool now takes
+> `--local`, which force-overrides both DB DSNs with the Docker endpoints below
+> regardless of the file, so `go run ./cmd/migrate --reset --local` is always
+> safe. Without `--local`, a bare migrate run **would target the DSNs in
+> `server/.env`** — including Neon. Prefer `--local` over editing `.env`.
+> To restore **local dev** manually, `server/.env` needs these working local
+> DSNs (the file is gitignored, so the old values are not in git). Paste these back:
 >
 > ```env
 > ENV=development

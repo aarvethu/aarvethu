@@ -80,7 +80,7 @@ func main() {
 		"app.current_user_id":    studentUserID,
 	})
 	var ownTotal int
-	if err := conn.QueryRow(ctx, "SELECT count(*) FROM admissions.applications WHERE student_email = $1", studentEmail).Scan(&ownTotal); err != nil {
+	if err := maint.QueryRow(ctx, "SELECT count(*) FROM admissions.applications WHERE student_email = $1", studentEmail).Scan(&ownTotal); err != nil {
 		fmt.Println("probe err:", err)
 		os.Exit(1)
 	}
@@ -88,8 +88,8 @@ func main() {
 
 	// 3. College context: only own college's rows.
 	n, _ = count(ctx, conn, "SELECT count(*) FROM admissions.applications", map[string]string{
-		"app.current_user_role":    "college",
-		"app.current_college_id":   collegeID,
+		"app.current_user_role":  "college",
+		"app.current_college_id": collegeID,
 	})
 	pass = check(pass, n == 1, fmt.Sprintf("college sees %d own-college applications (want 1 — apps_college)", n))
 
@@ -98,7 +98,7 @@ func main() {
 		"app.current_user_role": "admin",
 	})
 	var allTotal int
-	if err := conn.QueryRow(ctx, "SELECT count(*) FROM admissions.applications").Scan(&allTotal); err != nil {
+	if err := maint.QueryRow(ctx, "SELECT count(*) FROM admissions.applications").Scan(&allTotal); err != nil {
 		fmt.Println("probe err:", err)
 		os.Exit(1)
 	}

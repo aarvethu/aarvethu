@@ -1,10 +1,14 @@
 // Package main is the AARVETHU migration + seed runner.
 // Reads SQL files from server/migrations/*.sql and server/seed/*.sql,
 // executes them in order against the local PostgreSQL database.
-// Usage: go run ./cmd/migrate/
+// Usage: go run ./cmd/migrate --local
+// The --local flag force-overrides DB_DSN/DB_MAINT_DSN with the documented
+// Docker endpoints regardless of server/.env, so a local schema/seed run can
+// never reach the cloud database (AGENTS.md §3.4).
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log/slog"
@@ -18,6 +22,25 @@ import (
 	"github.com/aarvethu/server/internal/platform/db"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// Local Docker DSNs mirror start-dev.sh. --local force-overrides the env file
+// with these so a local schema/seed run can never reach Neon by construction
+// (AGENTS.md §3.4). The env file is still read for JWT_SECRET and other
+// non-DB settings, but DB_DSN/DB_MAINT_DSN from it are ignored.
+const (
+	localAppDSN   = "postgres://aarvethu_app:aarvethu@localhost:5432/aarvethu?sslmode=disable"
+	localMaintDSN = "postgres://aarvethu:aarvethu@localhost:5432/aarvethu?sslmode=disable"
+	// cloudOwnerRole is the SECURITY DEFINER owner hardcoded by the migrations.
+	// On Neon it is the owner role (BYPASSRLS). Local Docker has no such
+	// privileged role, so --local remaps it to the local maintenance role,
+	// which owns objects and bypasses RLS the same way (AGENTS.md §3.4).
+	cloudOwnerRole = "neondb_owner"
+	localOwnerRole = "aarvethu"
+)
+
+// ownerRoleOverride, when non-empty, rewrites cloudOwnerRole in every migration
+// file to this role. Set only by --local.
+var ownerRoleOverride string
 
 func main() {
 	slog.Info("starting aarvethu migration runner")
@@ -35,11 +58,14 @@ func main() {
 
 	// --reset flag drops all schemas/types and re-applies everything from scratch.
 	// --migrations-only skips seed SQL so schema upgrades never mutate seed data.
+	// --local force-overrides the DB DSNs to the documented Docker endpoints so a
+	// local run cannot accidentally target the cloud database.
 	reset := false
 	migrationsOnly := false
 	demoOnly := false
 	onlyMigration := ""
 	useMaintenance := false
+	localOnly := false
 	for _, arg := range os.Args[1:] {
 		switch arg {
 		case "--reset":
@@ -48,6 +74,8 @@ func main() {
 			migrationsOnly = true
 		case "--maintenance":
 			useMaintenance = true
+		case "--local":
+			localOnly = true
 		case "--demo", "-demo":
 			demoOnly = true
 		default:
@@ -61,6 +89,20 @@ func main() {
 		slog.Error("--reset cannot be combined with --migrations-only or --demo")
 		os.Exit(1)
 	}
+
+	if localOnly {
+		// The env file is ignored for DB targets under --local, so a bare
+		// `go run ./cmd/migrate --local` cannot reach the cloud database even
+		// when DB_DSN points at it (Neon safety, AGENTS.md §3.4).
+		cfg.DB.DSN = localAppDSN
+		cfg.DB.MaintDSN = localMaintDSN
+		ownerRoleOverride = localOwnerRole
+	}
+	slog.Info("migration targets",
+		"local", localOnly,
+		"db_dsn", maskDSN(cfg.DB.DSN),
+		"db_maint_dsn", maskDSN(cfg.DB.MaintDSN),
+	)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -92,7 +134,11 @@ func main() {
 
 	if reset {
 		slog.Info("reset mode — dropping all schemas and types")
-		_, err := pool.Exec(ctx, `
+		// Dropping schemas requires ownership; on a local reset the app role may
+		// not own schemas created by an earlier owner-role run, so reset through
+		// the maintenance/owner pool. Migrations then run as the app role and
+		// recreate + own the schemas.
+		_, err := seedPool.Exec(ctx, `
  			DROP SCHEMA IF EXISTS platform CASCADE;
  			DROP SCHEMA IF EXISTS catalog CASCADE;
  			DROP SCHEMA IF EXISTS student CASCADE;
@@ -183,6 +229,11 @@ func main() {
 		needsSuperuser := strings.HasPrefix(base, "seed") ||
 			strings.Contains(file, "/seed/") ||
 			strings.Contains(base, "security_definer") ||
+			// 030 creates a SECURITY DEFINER function then reassigns it to the
+			// owner role (neondb_owner); without "security_definer" in the
+			// filename it would otherwise run as the app role and fail the
+			// ALTER OWNER on local Docker, where the app role is not superuser.
+			base == "030_search_facets.sql" ||
 			base == "040_guide_role.sql" ||
 			base == "041_crm_schema.sql" ||
 			base == "044_crm_escrow.sql" ||
@@ -233,10 +284,27 @@ func main() {
 	printSummary(ctx, pool)
 }
 
+// maskDSN strips credentials from a DSN for safe logging.
+func maskDSN(dsn string) string {
+	at := strings.LastIndex(dsn, "@")
+	if at < 0 {
+		return dsn
+	}
+	scheme := strings.Index(dsn, "://")
+	if scheme < 0 {
+		return "***" + dsn[at:]
+	}
+	return dsn[:scheme+3] + "***" + dsn[at:]
+}
+
 func runFile(ctx context.Context, pool *pgxpool.Pool, path string) error {
 	sql, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("read file: %w", err)
+	}
+
+	if ownerRoleOverride != "" && bytes.Contains(sql, []byte(cloudOwnerRole)) {
+		sql = bytes.ReplaceAll(sql, []byte(cloudOwnerRole), []byte(ownerRoleOverride))
 	}
 
 	slog.Info("applying", "file", path, "bytes", len(sql))

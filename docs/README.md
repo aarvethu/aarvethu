@@ -49,6 +49,7 @@ These facts were verified by reading actual files on **2026-09-21**.
 | Object storage: real Cloudflare R2 (`R2_ENDPOINT` empty → default endpoint); `next.config.js` whitelists `**.r2.cloudflarestorage.com` for presigned URLs | `server/internal/integration/r2/service.go`, `client/web/next.config.js` | 2026-09-15 |
 | Dev-mock identity and payment: student mobile+OTP is active in all environments; Razorpay is disabled; admissions and guide Credits top-up use the internal `MOCK_TXN` gateway and collect no money | `AGENTS.md`, `server/internal/integration/payment`, `server/internal/domain/guide/wallet_service.go` | 2026-09-21 |
 | Single-surface `/login` (user-directed deviation 2026-09-16): student OTP default + partner email-check flow; new `POST /auth/email/check` probe | `docs/client-web-architecture.md` §6.1p, `server/internal/domain/identity/{dto,service,handler}.go`, `client/web/src/app/login/page.tsx` | 2026-09-16 |
+| `migrate --local` (user-directed safety deviation 2026-09-21): force-overrides `DB_DSN`/`DB_MAINT_DSN` to the Docker endpoints and remaps the SECURITY DEFINER owner (`neondb_owner` → local maint role), so a local schema/seed run can never target Neon; `--reset` runs through the owner pool | `server/cmd/migrate/main.go`, `CONTRIBUTING.md` §Getting started, `docs/DEPLOYMENT.md` §5 | 2026-09-21 |
 | Repo is a git repository, pushed to `origin/main` | `git rev-parse --is-inside-work-tree` | 2026-09-16 |
 
 ### Known discrepancies / smells

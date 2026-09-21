@@ -37,7 +37,12 @@ and `docs/server-architecture.md`. If your change touches a documented behavior,
    It writes host-process logs to `/tmp/aarvethu-api.log` and
    `/tmp/aarvethu-web.log`. The launcher supplies the documented local Docker
    endpoints even if your ignored `.env` files contain cloud deployment values.
-3. Run migrations + seed: `cd server && go run ./cmd/migrate`
+3. Run migrations + seed against local Docker:
+   `cd server && go run ./cmd/migrate --local`
+   The `--local` flag force-overrides `DB_DSN`/`DB_MAINT_DSN` with the Docker
+   endpoints, so it stays safe even if your ignored `server/.env` points at
+   Neon. Never run a bare `go run ./cmd/migrate` if `.env` holds cloud DSNs —
+   it would migrate the deployed database.
 4. For client-only UI work, run `cd client/web && npm install && npm run dev`.
    Do not use this as a full-stack launcher: `/api/*` requires the Go API on
    `:8080`.
