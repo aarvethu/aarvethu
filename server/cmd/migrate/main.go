@@ -194,7 +194,7 @@ func main() {
 	allFiles := append(migrationFiles, seedFiles...)
 	filteredFiles := allFiles[:0]
 	for _, file := range allFiles {
-		if filepath.Base(file) != "demo_guide.sql" {
+		if filepath.Base(file) != "demo_guide.sql" && filepath.Base(file) != "demo_guide_account.sql" {
 			filteredFiles = append(filteredFiles, file)
 		}
 	}
@@ -203,7 +203,13 @@ func main() {
 		allFiles = migrationFiles
 	}
 	if demoOnly {
-		allFiles = []string{filepath.Join("seed", "demo_guide.sql")}
+		// Account row first: demo_guide.sql derives every CRM row from the guide
+		// user via INSERT ... SELECT, so it would silently no-op on a database
+		// that lacks the account (e.g. Neon).
+		allFiles = []string{
+			filepath.Join("seed", "demo_guide_account.sql"),
+			filepath.Join("seed", "demo_guide.sql"),
+		}
 	}
 	if onlyMigration != "" {
 		allFiles = nil
@@ -226,8 +232,11 @@ func main() {
 		// so migration 040 cannot reliably ALTER it as the runtime app role.
 		// Regular migrations run as the app role so it owns the tables.
 		base := filepath.Base(file)
-		needsSuperuser := strings.HasPrefix(base, "seed") ||
-			strings.Contains(file, "/seed/") ||
+		// Glob returns relative paths ("seed/foo.sql"), so detect seed files by
+		// their directory rather than a "/seed/" substring (which never matches
+		// a relative path and silently routed demo seeds to the app role).
+		isSeed := filepath.Dir(file) == "seed"
+		needsSuperuser := isSeed ||
 			strings.Contains(base, "security_definer") ||
 			// 030 creates a SECURITY DEFINER function then reassigns it to the
 			// owner role (neondb_owner); without "security_definer" in the
@@ -249,7 +258,7 @@ func main() {
 		// owner. Toggle FORCE off around the seed so the owner can insert, then
 		// re-apply it. See rls_unforce.go. Idempotent + safe — seed only runs
 		// deliberately.
-		if strings.Contains(file, string(filepath.Separator)+"seed"+string(filepath.Separator)) {
+		if isSeed {
 			if err := unforceRLS(ctx, seedPool); err != nil {
 				slog.Error("unforce RLS failed before seed", "file", file, "error", err)
 				os.Exit(1)
