@@ -152,15 +152,19 @@ and the login page is console-clean (no "WebSocket closed before the connection
 is established" teardown error, no spurious `api/auth/refresh 401` after a
 failed login).
 
-> **Guide demo account is local-only (2026-09-21).** `guide@aarvethu.com` /
-> `Demo@123` is seeded locally after `go run ./cmd/migrate --reset --local`
-> (`server/seed/seed.sql`; 6 users incl. the guide, plus `crm.guide_profiles`).
-> On Neon, `platform.users` still has only the 5 legacy rows (no guide) and
-> `crm.guide_profiles` is empty, so guide login on the deployed site returns
-> `401 invalid email or password` until a **deliberate** data seed runs there.
-> Running `seed.sql` on Neon `TRUNCATE`s `platform.sessions` and would log out
-> every live user — treat it as an explicit ops decision, not a routine step.
-> The deployed API itself is correct; this is missing data, not a code bug.
+> **Guide demo account seeds additively (2026-09-21).** `guide@aarvethu.com` /
+> `Demo@123` can be created on **any** environment, including Neon, with the
+> additive `go run ./cmd/migrate --demo` run (see §5). `server/seed/demo_guide_account.sql`
+> inserts the guide user row with `ON CONFLICT (email) DO NOTHING` (never a
+> `TRUNCATE`), then `server/seed/demo_guide.sql` creates the matching
+> `crm.guide_profiles`/wallet/lead rows. Both seed files run through the
+> maintenance/owner pool with `FORCE` RLS toggled off around the run
+> (`cmd/migrate/main.go` + `rls_unforce.go`), so the path works on Neon owner
+> roles that lack `BYPASSRLS`. `platform.sessions` is untouched, so no
+> live user is logged out. On a project whose `platform.users` still has only the
+> 5 legacy rows, guide login returns `401 invalid email or password` until this
+> deliberate ops step runs. The deployed API itself is correct — this is missing
+> data, not a code bug.
 
 ---
 
@@ -212,6 +216,12 @@ go run ./cmd/migrate/ --local
 # --reset: nukes schemas on Neon, re-applies from scratch (same override).
 DB_DSN='postgresql://neondb_owner:...@...pooler.../neondb?sslmode=require' \
   go run ./cmd/migrate/ --reset
+# --demo: additive + idempotent guide identity + CRM demo data. No TRUNCATE,
+# platform.sessions untouched, safe on any environment (incl. Neon production).
+# Runs demo_guide_account.sql first (creates the user), then demo_guide.sql.
+DB_DSN='postgresql://neondb_owner:...@...pooler.../neondb?sslmode=require' \
+DB_MAINT_DSN='postgresql://neondb_owner:...@.../neondb?sslmode=require' \
+  go run ./cmd/migrate/ --demo
 ```
 
 `DB_DSN` / `DB_MAINT_DSN` may use the same owner role during a migrate run; the
@@ -255,7 +265,8 @@ operational rule still stands:
    result-shape migrations — other processes and tools may still cache plans.
 
 Verification: the migrate tool's `printSummary` prints row counts (expect
-`users: 5`, `colleges: 3`, etc.), then:
+`users: 6` after `--demo` on a project that had the 5 legacy rows,
+`colleges: 3`, etc.), then:
 
 ```bash
 curl https://<render-app>.onrender.com/api/colleges?limit=1   # → 200
