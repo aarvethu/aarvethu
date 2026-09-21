@@ -17,7 +17,8 @@ import { StudentApplicationCard } from '@/features/student/application-card';
 import { StudentPageShell } from '@/components/ui/student-page-shell';
 import { StudentCard } from '@/components/ui/student-card';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
-import { hasSessionCookie, useRoleGate } from '@/components/need-login';
+import { useRoleGate } from '@/components/need-login';
+import { hasSessionCookie } from '@/lib/session-cookie';
 import { useStudentGuide } from '@/features/guide/hooks';
 
 type SortKey = 'latest' | 'oldest' | 'az';

@@ -240,6 +240,20 @@ against Neon before or together with the Render deployment. The API binary and
 its database schema must ship as one release; deploying the binary first can
 leave current SQL querying objects that do not exist yet.
 
+**Restart the API across any schema change (required).** pgx pooled connections
+can retain prepared-statement plans that a DDL/result-type change invalidates,
+producing `ERROR: cached plan must not change result type` (SQLSTATE 0A000) and
+500s on otherwise valid logins. The application pool now disables cached
+prepared statements (`QueryExecModeExec`, `platform/db/postgres.go`), but the
+operational rule still stands:
+
+1. Deploy or stop application instances.
+2. Run the intended migration.
+3. Start/redeploy application instances with fresh pools.
+4. Run login probes (`email/check`, partner login, student OTP login).
+5. Never leave old application pool connections active across enum/type/
+   result-shape migrations — other processes and tools may still cache plans.
+
 Verification: the migrate tool's `printSummary` prints row counts (expect
 `users: 5`, `colleges: 3`, etc.), then:
 

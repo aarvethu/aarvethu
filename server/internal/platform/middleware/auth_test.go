@@ -83,6 +83,36 @@ func TestAuthProtectedRouteRejectsGarbageCookie(t *testing.T) {
 	}
 }
 
+func TestAuthProtectedRouteClearsAccessAndCSRFCookies(t *testing.T) {
+	// An invalid access cookie is terminal for the session: the middleware must
+	// clear the readable aarvethu_csrf heuristic too, otherwise the next page
+	// load thinks a session exists and repeats /auth/me → /auth/refresh.
+	req := httptest.NewRequest(http.MethodGet, "/api/student/profile", nil)
+	req.AddCookie(&http.Cookie{Name: "aarvethu_at", Value: "garbage-token"})
+	req.AddCookie(&http.Cookie{Name: "aarvethu_csrf", Value: "stale-csrf"})
+	rr := httptest.NewRecorder()
+	authHandler().ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusUnauthorized {
+		t.Fatalf("got %d, want 401", rr.Code)
+	}
+	cleared := map[string]bool{"aarvethu_at": false, "aarvethu_csrf": false}
+	for _, c := range rr.Result().Cookies() {
+		if _, ok := cleared[c.Name]; !ok {
+			continue
+		}
+		cleared[c.Name] = true
+		if c.Value != "" || c.MaxAge != -1 {
+			t.Errorf("%s: Value=%q MaxAge=%d, want cleared", c.Name, c.Value, c.MaxAge)
+		}
+	}
+	for name, seen := range cleared {
+		if !seen {
+			t.Errorf("invalid token did not clear %s", name)
+		}
+	}
+}
+
 func TestAuthProtectedRoutePassesWithoutCookie(t *testing.T) {
 	// A public (no-token) request to a protected route passes through with no
 	// token — downstream RLS/handlers enforce the actual authorization.
