@@ -43,10 +43,11 @@ type Config struct {
 }
 
 type DBConfig struct {
-	DSN      string
-	MaintDSN string // superuser DSN used ONLY by the migrate tool for seeding (RLS bypass)
-	MaxConns int
-	MinConns int
+	DSN              string
+	MaintDSN         string // superuser DSN used ONLY by the migrate tool for seeding (RLS bypass)
+	MaxConns         int
+	MinConns         int
+	StatementTimeout time.Duration
 }
 
 type ValkeyConfig struct {
@@ -114,10 +115,11 @@ func Load() (*Config, error) {
 		Port: getEnv("PORT", "8080"),
 		Env:  getEnv("ENV", "development"),
 		DB: DBConfig{
-			DSN:      getEnv("DB_DSN", ""),
-			MaintDSN: getEnv("DB_MAINT_DSN", ""),
-			MaxConns: getEnvInt("PGPOOL_MAX_CONNS", 25),
-			MinConns: getEnvInt("PGPOOL_MIN_CONNS", 5),
+			DSN:              getEnv("DB_DSN", ""),
+			MaintDSN:         getEnv("DB_MAINT_DSN", ""),
+			MaxConns:         getEnvInt("PGPOOL_MAX_CONNS", 25),
+			MinConns:         getEnvInt("PGPOOL_MIN_CONNS", 5),
+			StatementTimeout: getEnvDuration("PG_STATEMENT_TIMEOUT", 8*time.Second),
 		},
 		Valkey: ValkeyConfig{
 			Addr:     getEnv("VALKEY_ADDR", "localhost:6379"),

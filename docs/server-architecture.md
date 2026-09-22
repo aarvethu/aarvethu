@@ -184,7 +184,7 @@ is single-use and replay-proof.
 **Protocol (JSON text frames):**
 
 - Client → server: `{"type":"subscribe","topic":"chat:<id>"}` / `{"type":"unsubscribe","topic":…}`
-- Server → client: `{"type":"ready"}` · `{"type":"event","topic":…,"payload":…}` · protocol pings every `WS_PING_INTERVAL` (25s)
+- Server → client: `{"type":"ready"}` · `{"type":"hb"}` · `{"type":"event","topic":…,"payload":…}` · protocol pings every `WS_PING_INTERVAL` (25s). Each protocol ping is followed by the `hb` data frame because browser JavaScript cannot observe WebSocket ping/pong frames; the client reconnects if it receives no data frame for 60s (approximately two missed heartbeats).
 
 **Topics:**
 
@@ -197,7 +197,7 @@ is single-use and replay-proof.
 | `guide:crm:<guideID>` | request decisions and CRM stage/activity changes | implicit for guide identity |
 
 **Topic authorization (§3.4, enforced server-side):** `chat:<id>` subscriptions are
-validated with a short RLS-scoped transaction — `set_config` ×4 then
+validated with a short RLS-scoped transaction — one combined `set_config` statement then
 `SELECT … FROM engagement.chats WHERE id=$1 AND (student_email=$2 OR college_id=$3)` —
 otherwise the connection is closed 1008. Implicit topics are derived from identity and
 never pass through the authorizer.
@@ -218,6 +218,11 @@ session revocation meaningful given 15m access tokens), `WS_PING_INTERVAL=25s`,
 `WS_MAX_MESSAGE_RATE=10/s` (else close 1008), read limit 4 KB, outbound buffer 16
 (backpressure → drop conn, client refetches on reconnect). The handshake enforces a
 strict `WS_ORIGINS` allowlist (WS CSRF defense; CORS alone does not block GET upgrades).
+Database transactions set `PG_STATEMENT_TIMEOUT=8s` by default in the same
+single-roundtrip RLS context statement, keeping server failures inside the client's 10s
+request deadline. That statement also sets transaction-local `jit=off`: these are
+short OLTP queries, and RLS policy disjunctions can otherwise inflate row estimates
+enough to spend seconds compiling JIT code for millisecond work.
 
 **Fallback:** the client hooks use function-form `refetchInterval` — 
 `realtimeHealthy() ? false : <old interval>` — so if the socket cannot connect (proxy

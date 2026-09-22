@@ -526,6 +526,97 @@ func (r *Repository) GetCollegeByIDAnyStatus(ctx context.Context, tx pgx.Tx, id 
 	return &d, nil
 }
 
+// ListCollegeCompletionDetails bulk-loads only the fields consumed by
+// PortalService.ComputeCompletion. It keeps that service as the single owner
+// of the 13-check formula while avoiding one full portal graph per admin row.
+func (r *Repository) ListCollegeCompletionDetails(ctx context.Context, tx pgx.Tx, ids []string) (map[string]*CollegeDetail, error) {
+	out := make(map[string]*CollegeDetail, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := tx.Query(ctx, `
+		SELECT c.id::text, c.name, c.institution_type, c.ownership::text,
+		       c.established_year, c.state, c.city, COALESCE(c.address,''),
+		       c.startup_flags, c.career_flags, COALESCE(c.logo_url,''), COALESCE(c.image_url,''),
+		       l.college_id IS NOT NULL, COALESCE(l.aishe,''), COALESCE(l.ugc,''),
+		       COALESCE(l.naac,''), COALESCE(l.aicte,''),
+		       rep.college_id IS NOT NULL, COALESCE(rep.name,''),
+		       infra.college_id IS NOT NULL, COALESCE(infra.library,false),
+		       COALESCE(infra.wifi,false), COALESCE(infra.hostel_boys,false),
+		       EXISTS (SELECT 1 FROM catalog.courses course WHERE course.college_id = c.id),
+		       adm.college_id IS NOT NULL, COALESCE(adm.eligibility,''),
+		       place.college_id IS NOT NULL, place.avg_package,
+		       hostel.college_id IS NOT NULL, food.college_id IS NOT NULL
+		FROM catalog.colleges c
+		LEFT JOIN catalog.college_legal l ON l.college_id = c.id
+		LEFT JOIN catalog.college_representative rep ON rep.college_id = c.id
+		LEFT JOIN catalog.college_infra infra ON infra.college_id = c.id
+		LEFT JOIN catalog.college_admission adm ON adm.college_id = c.id
+		LEFT JOIN catalog.college_placement place ON place.college_id = c.id
+		LEFT JOIN catalog.college_hostel hostel ON hostel.college_id = c.id
+		LEFT JOIN catalog.college_food food ON food.college_id = c.id
+		WHERE c.deleted_at IS NULL AND c.id = ANY($1::uuid[])`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			d                                      CollegeDetail
+			est                                    *int
+			legalExists, repExists, infraExists    bool
+			admissionExists, placementExists       bool
+			hostelExists, foodExists, courseExists bool
+			legal                                  CollegeLegal
+			representative                         CollegeRepresentative
+			infra                                  CollegeInfra
+			admission                              CollegeAdmission
+			avgPackage                             *float64
+		)
+		if err := rows.Scan(
+			&d.ID, &d.Name, &d.InstitutionType, &d.Ownership, &est,
+			&d.State, &d.City, &d.Address, &d.StartupFlags, &d.CareerFlags,
+			&d.LogoURL, &d.ImageURL,
+			&legalExists, &legal.Aishe, &legal.UGC, &legal.NAAC, &legal.AICTE,
+			&repExists, &representative.Name,
+			&infraExists, &infra.Library, &infra.Wifi, &infra.HostelBoys,
+			&courseExists,
+			&admissionExists, &admission.Eligibility,
+			&placementExists, &avgPackage,
+			&hostelExists, &foodExists,
+		); err != nil {
+			return nil, err
+		}
+		d.EstablishedYear = est
+		if legalExists {
+			d.Legal = &legal
+		}
+		if repExists {
+			d.Representative = &representative
+		}
+		if infraExists {
+			d.Infra = &infra
+		}
+		if courseExists {
+			d.Courses = make([]CourseDetail, 1)
+		}
+		if admissionExists {
+			d.Admission = &admission
+		}
+		if placementExists {
+			d.Placement = &CollegePlacement{AvgPackage: avgPackage}
+		}
+		if hostelExists {
+			d.Hostel = &CollegeHostel{}
+		}
+		if foodExists {
+			d.Food = &CollegeFood{}
+		}
+		out[d.ID] = &d
+	}
+	return out, rows.Err()
+}
+
 // loadCollegeExtensions populates the optional 1:1 extension tables, courses,
 // and reviews for a college detail. Shared by GetCollegeByID (public, verified)
 // and GetCollegeByIDAnyStatus (college portal, own college).

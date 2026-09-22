@@ -1,56 +1,66 @@
- // Package main is the AARVETHU API server entry point.
- // server-architecture.md §3.2: config → pool → router → listen.
- package main
- 
- import (
- 	"context"
- 	"log/slog"
- 	"net/http"
- 	"os"
- 	"os/signal"
- 	"syscall"
- 	"time"
- 
- 	"github.com/aarvethu/server/internal/platform/config"
- 	"github.com/aarvethu/server/internal/platform/db"
- 	"github.com/aarvethu/server/internal/router"
- )
- 
- func main() {
- 	slog.Info("starting aarvethu server")
- 
- 	// Load server/.env before config — env vars already set take precedence.
- 	if err := config.LoadEnvFile(".env"); err != nil {
- 		slog.Error("env file load failed", "error", err)
- 		os.Exit(1)
- 	}
- 
- 	cfg, err := config.Load()
- 	if err != nil {
- 		slog.Error("config load failed", "error", err)
- 		os.Exit(1)
- 	}
- 	slog.Info("config loaded", "env", cfg.Env, "port", cfg.Port)
- 
- 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
- 	defer cancel()
- 
- 	pool, err := db.NewPostgres(ctx, cfg.DB)
- 	if err != nil {
- 		slog.Error("postgres init failed", "error", err)
- 		os.Exit(1)
- 	}
- 	defer pool.Close()
- 	slog.Info("postgres connected")
- 
- 	vclient, err := db.NewValkey(ctx, cfg.Valkey)
- 	if err != nil {
- 		slog.Error("valkey init failed", "error", err)
- 		os.Exit(1)
- 	}
- 	defer vclient.Close()
- 	slog.Info("valkey connected")
- 
+// Package main is the AARVETHU API server entry point.
+// server-architecture.md §3.2: config → pool → router → listen.
+package main
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/aarvethu/server/internal/platform/config"
+	"github.com/aarvethu/server/internal/platform/db"
+	"github.com/aarvethu/server/internal/router"
+)
+
+func main() {
+	slog.Info("starting aarvethu server")
+
+	// Load server/.env before config — env vars already set take precedence.
+	if err := config.LoadEnvFile(".env"); err != nil {
+		slog.Error("env file load failed", "error", err)
+		os.Exit(1)
+	}
+
+	cfg, err := config.Load()
+	if err != nil {
+		slog.Error("config load failed", "error", err)
+		os.Exit(1)
+	}
+	slog.Info("config loaded", "env", cfg.Env, "port", cfg.Port)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	pool, err := db.NewPostgres(ctx, cfg.DB)
+	if err != nil {
+		slog.Error("postgres init failed", "error", err)
+		os.Exit(1)
+	}
+	defer pool.Close()
+	slog.Info("postgres connected")
+
+	vclient, err := db.NewValkey(ctx, cfg.Valkey)
+	if err != nil {
+		slog.Error("valkey init failed", "error", err)
+		os.Exit(1)
+	}
+	defer vclient.Close()
+	slog.Info("valkey connected")
+
+	probeCtx, probeCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	probe := db.ProbeDependencies(probeCtx, pool, vclient)
+	probeCancel()
+	slog.Info("dependency latency",
+		"postgres_ms", probe.Postgres.LatencyMS,
+		"postgres_ok", probe.Postgres.OK,
+		"valkey_ms", probe.Valkey.LatencyMS,
+		"valkey_ok", probe.Valkey.OK,
+	)
+
 	handler, closeRealtime := router.New(cfg, pool, vclient)
 
 	srv := &http.Server{
@@ -84,4 +94,4 @@
 	// the HTTP server has stopped accepting new work.
 	closeRealtime()
 	slog.Info("server stopped")
- }
+}

@@ -2,6 +2,7 @@ package router
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -19,7 +20,8 @@ import (
 // query returns only chats the user can see — the WHERE clause is belt-and-
 // suspenders on top of the RLS-enforced trust (server-architecture §4.2).
 type chatAuthorizer struct {
-	pool *pgxpool.Pool
+	pool             *pgxpool.Pool
+	statementTimeout time.Duration
 }
 
 func (a *chatAuthorizer) CanSubscribeChat(ctx context.Context, id realtime.Identity, chatID string) bool {
@@ -42,7 +44,7 @@ func (a *chatAuthorizer) CanSubscribeChat(ctx context.Context, id realtime.Ident
 	}
 	defer tx.Rollback(rctx)
 
-	if err := pmw.SetRLSConfig(rctx, tx); err != nil {
+	if err := pmw.SetRLSConfig(rctx, tx, a.statementTimeout); err != nil {
 		return false
 	}
 
@@ -157,4 +159,19 @@ func (a *portalAdapter) CollegeCompletion(ctx context.Context, tx pgx.Tx, colleg
 		Percent: completion.Percent,
 		Missing: completion.MissingSections,
 	}, nil
+}
+
+// CollegeCompletions implements the admin table's bulk completion path. The
+// repository loads only the fields needed by the completion contract in one
+// query; PortalService remains the sole owner of the 13-check formula.
+func (a *portalAdapter) CollegeCompletions(ctx context.Context, tx pgx.Tx, collegeIDs []string) (map[string]int, error) {
+	details, err := a.repo.ListCollegeCompletionDetails(ctx, tx, collegeIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]int, len(details))
+	for id, detail := range details {
+		out[id] = a.portal.ComputeCompletion(detail).Percent
+	}
+	return out, nil
 }

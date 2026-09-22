@@ -1,18 +1,22 @@
- package middleware
- 
- import (
- 	"context"
- 	"net/http"
- 
- 	"github.com/jackc/pgx/v5"
- 	"github.com/jackc/pgx/v5/pgxpool"
- )
- 
+package middleware
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
 // RLS acquires a pgx connection and sets transaction-scoped session variables
 // so PostgreSQL RLS policies see the correct user context.
 // server-architecture.md §4.2.
 //
 // Bypass routes (they must acquire ZERO DB connections while idle):
+//   - /healthz            performs its own explicit, timed dependency probes.
 //   - /api/ws?ticket=…  the realtime WebSocket upgrade (server-architecture §5.6a).
 //     The handshake performs no DB work; per-topic authorization later runs a
 //     short RLS-scoped transaction on demand.
@@ -23,7 +27,7 @@
 // via AfterCommit(ctx, fn). They run after a successful tx.Commit so subscribers
 // never refetch before the row is visible (the commit-race fix, §5.6a). On
 // bypass/no-tx routes the callbacks run immediately.
-func RLS(pool *pgxpool.Pool) func(http.Handler) http.Handler {
+func RLS(pool *pgxpool.Pool, statementTimeout time.Duration) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ctx := r.Context()
@@ -33,8 +37,8 @@ func RLS(pool *pgxpool.Pool) func(http.Handler) http.Handler {
 			fns := &[]func(){}
 			ctx = context.WithValue(ctx, afterCommitKey{}, fns)
 
-			// Bypass routes: realtime WS upgrade + legacy ?timeout= long-poll.
-			if r.URL.Path == "/api/ws" || r.URL.Query().Get("timeout") != "" {
+			// Bypass routes: health probe + realtime WS upgrade + legacy long-poll.
+			if r.URL.Path == "/healthz" || r.URL.Path == "/api/ws" || r.URL.Query().Get("timeout") != "" {
 				next.ServeHTTP(w, r.WithContext(ctx))
 				runAfterCommit(ctx)
 				return
@@ -49,12 +53,11 @@ func RLS(pool *pgxpool.Pool) func(http.Handler) http.Handler {
 
 			tx, err := conn.BeginTx(ctx, pgx.TxOptions{})
 			if err != nil {
-				conn.Release()
 				http.Error(w, `{"error":"database unavailable"}`, http.StatusServiceUnavailable)
 				return
 			}
 
-			if err := SetRLSConfig(ctx, tx); err != nil {
+			if err := SetRLSConfig(ctx, tx, statementTimeout); err != nil {
 				_ = tx.Rollback(ctx)
 				http.Error(w, `{"error":"rls setup failed"}`, http.StatusInternalServerError)
 				return
@@ -99,33 +102,45 @@ func GetTx(ctx context.Context) pgx.Tx {
 // NB: PostgreSQL's SET command does not accept bind parameters, so we use
 // set_config(name, value, is_local=true) which does. is_local=true scopes the
 // change to the current transaction, matching SET LOCAL.
-func SetRLSConfig(ctx context.Context, tx pgx.Tx) error {
+func SetRLSConfig(ctx context.Context, tx pgx.Tx, statementTimeout time.Duration) error {
 	userID := GetUserID(ctx)
 	email := GetEmail(ctx)
 	role := GetRole(ctx)
 	collegeID := GetCollegeID(ctx)
 
-	if userID != "" {
-		if _, err := tx.Exec(ctx, "SELECT set_config('app.current_user_id', $1, true)", userID); err != nil {
-			return err
-		}
+	query, args := buildRLSConfigStatement(statementTimeout, [][2]string{
+		{"app.current_user_id", userID},
+		{"app.current_user_email", email},
+		{"app.current_user_role", role},
+		{"app.current_college_id", collegeID},
+	})
+	_, err := tx.Exec(ctx, query, args...)
+	return err
+}
+
+// buildRLSConfigStatement combines statement_timeout, OLTP-safe JIT disabling,
+// and every present auth value into one SELECT, reducing RLS setup from
+// multiple database roundtrips to one. RLS OR policies can inflate planner row
+// estimates enough to trigger seconds of JIT compilation for tiny requests;
+// transaction-local jit=off avoids that cliff. The setting names are fixed
+// constants; only values are parameterized.
+func buildRLSConfigStatement(statementTimeout time.Duration, values [][2]string) (string, []any) {
+	if statementTimeout <= 0 {
+		statementTimeout = 8 * time.Second
 	}
-	if email != "" {
-		if _, err := tx.Exec(ctx, "SELECT set_config('app.current_user_email', $1, true)", email); err != nil {
-			return err
-		}
+	parts := []string{
+		"set_config('statement_timeout', $1, true)",
+		"set_config('jit', 'off', true)",
 	}
-	if role != "" {
-		if _, err := tx.Exec(ctx, "SELECT set_config('app.current_user_role', $1, true)", role); err != nil {
-			return err
+	args := []any{statementTimeout.String()}
+	for _, item := range values {
+		if item[1] == "" {
+			continue
 		}
+		args = append(args, item[1])
+		parts = append(parts, fmt.Sprintf("set_config('%s', $%d, true)", item[0], len(args)))
 	}
-	if collegeID != "" {
-		if _, err := tx.Exec(ctx, "SELECT set_config('app.current_college_id', $1, true)", collegeID); err != nil {
-			return err
-		}
-	}
-	return nil
+	return "SELECT " + strings.Join(parts, ", "), args
 }
 
 // afterCommitKey carries the slice of post-commit callbacks in the request ctx.

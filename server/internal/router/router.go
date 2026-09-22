@@ -3,7 +3,10 @@
 package router
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -18,6 +21,7 @@ import (
 	"github.com/aarvethu/server/internal/integration/payment"
 	"github.com/aarvethu/server/internal/integration/r2"
 	"github.com/aarvethu/server/internal/platform/config"
+	platformdb "github.com/aarvethu/server/internal/platform/db"
 	"github.com/aarvethu/server/internal/platform/middleware"
 	"github.com/aarvethu/server/internal/platform/realtime"
 	"github.com/aarvethu/server/internal/support"
@@ -27,7 +31,7 @@ import (
 
 // New builds the chi router with the full middleware chain and all domain routes.
 // Middleware order (server-architecture.md §4):
-// Request → recover → logger → cors → ratelimit → csrf → auth → rls → handler
+// Request → recover → request-id → logger → cors → ratelimit → csrf → auth → rls → handler
 //
 // It returns the handler plus a close func that gracefully shuts down the
 // realtime hub (all hijacked WebSocket connections + the Valkey bridge).
@@ -38,28 +42,36 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 	// Built in the composition root so domains get only the Publisher interface
 	// (they never import WS details) and the hub holds all connection state.
 	publisher := realtime.NewValkeyPublisher(vclient)
-	authorizer := &chatAuthorizer{pool: pool}
+	authorizer := &chatAuthorizer{pool: pool, statementTimeout: cfg.DB.StatementTimeout}
 	hub := realtime.NewHub(cfg.WS, authorizer, vclient)
 	rtHandler := realtime.NewHandler(cfg.WS, hub, vclient)
 
 	// Middleware chain — each function returns func(http.Handler) http.Handler,
 	// which is exactly what chi's r.Use expects.
 	r.Use(middleware.Recover)
+	r.Use(middleware.RequestID)
 	r.Use(middleware.Logger)
 	r.Use(middleware.CORS(cfg.CORS))
 	r.Use(middleware.RateLimit(vclient, 100, 200))
 	r.Use(middleware.CSRF(vclient))
 	r.Use(middleware.Auth(cfg.JWT))
-	r.Use(middleware.RLS(pool))
+	r.Use(middleware.RLS(pool, cfg.DB.StatementTimeout))
 	r.Use(middleware.SecurityHeaders)
-	r.Use(middleware.RequestID)
 	r.Use(middleware.BodyLimit(10 << 20)) // 10MB
 
-	// Health check (no auth required — middleware passes through without a token).
+	// Health check (no auth required) includes live dependency latency so region
+	// or cold-start regressions are visible without log archaeology.
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		probe := platformdb.ProbeDependencies(ctx, pool, vclient)
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"status":"ok"}`))
+		status := http.StatusOK
+		if probe.Status != "ok" {
+			status = http.StatusServiceUnavailable
+		}
+		w.WriteHeader(status)
+		_ = json.NewEncoder(w).Encode(probe)
 	})
 
 	// API route group — each domain registers under /api/<domain>.

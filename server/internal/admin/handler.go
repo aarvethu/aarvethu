@@ -206,16 +206,17 @@ func (h *Handler) Colleges(w http.ResponseWriter, r *http.Request) {
 		phttp.WriteError(w, err)
 		return
 	}
-	// Decorate each row with the profile-completion percent (reference L1469
-	// "% complete") via the portal provider — the reference formula's single
-	// source of truth.
+	ids := make([]string, len(cols))
 	for i := range cols {
-		completion, err := h.console.CollegeCompletion(r.Context(), tx, cols[i].ID)
-		if err != nil {
-			phttp.WriteError(w, err)
-			return
-		}
-		cols[i].Completion = completion.Percent
+		ids[i] = cols[i].ID
+	}
+	completions, err := h.console.CollegeCompletions(r.Context(), tx, ids)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	for i := range cols {
+		cols[i].Completion = completions[cols[i].ID]
 	}
 	phttp.JSON(w, http.StatusOK, map[string]interface{}{"colleges": cols})
 }

@@ -179,8 +179,8 @@ func (h *Handler) originAllowed(r *http.Request) bool {
 }
 
 // serveConn runs the full connection lifecycle: ready ack, reader loop (with
-// rate limiting), ping loop, lifetime cap, and teardown. It blocks until the
-// connection closes.
+// rate limiting), ping/data-heartbeat loop, lifetime cap, and teardown. It
+// blocks until the connection closes.
 func (h *Handler) serveConn(ws *websocket.Conn, c *conn) {
 	defer func() {
 		h.hub.unregister(c)
@@ -205,7 +205,9 @@ func (h *Handler) serveConn(ws *websocket.Conn, c *conn) {
 		readerErr <- h.readLoop(ctx, ws, c)
 	}()
 
-	// Writer loop: drains c.out and emits ping frames on a ticker.
+	// Writer loop: drains c.out and emits protocol ping plus a browser-visible
+	// data heartbeat on a ticker. Browsers do not expose ping/pong frames to JS,
+	// so the hb frame is the client's liveness signal.
 	ticker := time.NewTicker(h.cfg.PingInterval)
 	defer ticker.Stop()
 
@@ -227,6 +229,9 @@ func (h *Handler) serveConn(ws *websocket.Conn, c *conn) {
 			err := ws.Ping(ctxPing)
 			cancel()
 			if err != nil {
+				return
+			}
+			if err := c.writeJSON(ctx, ws, map[string]interface{}{"type": "hb"}); err != nil {
 				return
 			}
 		case <-lifetime.C:
