@@ -3,22 +3,22 @@
 // Reference logic (aarvethu-app-v8.html AdminArea L1409–1487, SupportArea
 // L1376–1407):
 //
-//   College verification (L1470–1471):
-//     approve:   submitted | under_verification → verified  (audit
-//                "College status → verified", L1417)
-//     correct:   → correction_required + correction_note. The college vanishes
-//                from student search immediately (search filters verified-only).
-//   Suspend/restore (L1418–1436): toggle verified ↔ suspended + reason
-//                (required). Student suspend sets users.suspended (blocks
-//                login, L618–621).
-//   Global search (L1449–1460): students (name/email), colleges (name),
-//                applications (by internal id), courses (name).
-//   Funnel (L1463–1465): stages submitted→confirmed; count = apps at-or-beyond
-//                each stage in STATUS_FLOW.
-//   Overview (L1465): total colleges, verified count, total apps, revenue =
-//                SUM(payments), recent applications (5).
-//   Review moderation (L1400–1407): approve / hide / report.
-//   Audit log (L1479): read-only list.
+//	College verification (L1470–1471):
+//	  approve:   submitted | under_verification → verified  (audit
+//	             "College status → verified", L1417)
+//	  correct:   → correction_required + correction_note. The college vanishes
+//	             from student search immediately (search filters verified-only).
+//	Suspend/restore (L1418–1436): toggle verified ↔ suspended + reason
+//	             (required). Student suspend sets users.suspended (blocks
+//	             login, L618–621).
+//	Global search (L1449–1460): students (name/email), colleges (name),
+//	             applications (by internal id), courses (name).
+//	Funnel (L1463–1465): stages submitted→confirmed; count = apps at-or-beyond
+//	             each stage in STATUS_FLOW.
+//	Overview (L1465): total colleges, verified count, total apps, revenue =
+//	             SUM(payments), recent applications (5).
+//	Review moderation (L1400–1407): approve / hide / report.
+//	Audit log (L1479): read-only list.
 //
 // All queries run as admin/support; the *_admin RLS policies (011) scope them.
 package admin
@@ -45,6 +45,71 @@ type CollegeRow struct {
 	Rating         float64 `json:"rating"`
 	Score          int     `json:"score"`
 	Completion     int     `json:"completion"`
+}
+
+// CreateCollegeAccountParams is the persistence shape for a support-provisioned
+// college login and its draft catalog profile.
+type CreateCollegeAccountParams struct {
+	Name, ShortName, InstitutionType, Ownership     string
+	State, City, District, Locality, Pin, Address   string
+	Website, OfficialEmail, OfficialPhone, AltPhone string
+	RepName, RepDesignation, RepEmail, RepMobile    string
+	EstablishedYear                                 *int
+	PasswordHash                                    string
+}
+
+// CreateCollegeAccount reuses the registration SECURITY DEFINER function and
+// creates the linked college user in the same request transaction.
+func (r *Repository) CreateCollegeAccount(ctx context.Context, tx pgx.Tx, p CreateCollegeAccountParams) (string, error) {
+	var collegeID, collegeCode string
+	err := tx.QueryRow(ctx, `
+		SELECT college_id, college_code FROM platform.fn_create_college(
+		  $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+		p.Name, nullString(p.ShortName), p.InstitutionType, p.Ownership, p.State, p.City,
+		nullString(p.District), nullString(p.Locality), nullString(p.Pin), nullString(p.Address),
+		nullString(p.Website), p.OfficialEmail, nullString(p.OfficialPhone), nullString(p.AltPhone),
+		p.EstablishedYear, p.RepName, nullString(p.RepDesignation), nullString(p.RepEmail), nullString(p.RepMobile),
+	).Scan(&collegeID, &collegeCode)
+	if err != nil {
+		return "", err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO platform.users (email,password_hash,role,name,college_id)
+		VALUES ($1,$2,'college',$3,$4::uuid)`, p.OfficialEmail, p.PasswordHash, p.RepName, collegeID)
+	return collegeID, err
+}
+
+func (r *Repository) EmailExists(ctx context.Context, tx pgx.Tx, email string) (bool, error) {
+	var exists bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM platform.users WHERE email=$1)`, email).Scan(&exists)
+	return exists, err
+}
+
+func (r *Repository) ResetCollegePassword(ctx context.Context, tx pgx.Tx, collegeID, hash string) (string, error) {
+	var email string
+	err := tx.QueryRow(ctx, `UPDATE platform.users SET password_hash=$2, updated_at=now()
+		WHERE college_id=$1::uuid AND role='college' AND deleted_at IS NULL RETURNING email::text`, collegeID, hash).Scan(&email)
+	return email, err
+}
+
+func (r *Repository) SoftDeleteCollege(ctx context.Context, tx pgx.Tx, collegeID, reason string) error {
+	tag, err := tx.Exec(ctx, `UPDATE catalog.colleges SET deleted_at=now(), suspend_reason=$2, updated_at=now()
+		WHERE id=$1::uuid AND deleted_at IS NULL`, collegeID, reason)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	_, err = tx.Exec(ctx, `UPDATE platform.users SET deleted_at=now(), updated_at=now()
+		WHERE college_id=$1::uuid AND role='college' AND deleted_at IS NULL`, collegeID)
+	return err
+}
+
+func nullString(value string) any {
+	if value == "" {
+		return nil
+	}
+	return value
 }
 
 // StudentRow is a user row for the admin students tab.
@@ -96,7 +161,7 @@ func (r *Repository) ListColleges(ctx context.Context, tx pgx.Tx) ([]CollegeRow,
  		SELECT id::text, name, COALESCE(city,''), COALESCE(state,''),
  		       partner_status::text, COALESCE(correction_note,''),
  		       rating, score
- 		FROM catalog.colleges ORDER BY created_at`)
+		FROM catalog.colleges WHERE deleted_at IS NULL ORDER BY created_at`)
 	if err != nil {
 		return nil, err
 	}

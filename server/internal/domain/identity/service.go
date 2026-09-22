@@ -531,7 +531,10 @@ func ClearAuthCookies(w http.ResponseWriter, isProduction bool) {
 }
 
 // hashPassword creates an argon2id hash of the password.
-func hashPassword(password string) (string, error) {
+// HashPassword creates the platform's canonical argon2id password hash. It is
+// exported so trusted account-provisioning services use the same credential
+// format as public registration.
+func HashPassword(password string) (string, error) {
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
@@ -539,6 +542,8 @@ func hashPassword(password string) (string, error) {
 	hash := argon2.IDKey([]byte(password), salt, 3, 64*1024, 4, 32)
 	return fmt.Sprintf("$argon2id$v=19$m=65536,t=3,p=4$%x$%x", salt, hash), nil
 }
+
+func hashPassword(password string) (string, error) { return HashPassword(password) }
 
 // verifyPassword compares a plaintext password against an argon2id hash.
 func verifyPassword(password, hash string) bool {

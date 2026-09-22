@@ -50,7 +50,8 @@ route/role dispatch work (§6.1a), and the trust/fidelity rules that govern it
 │   │   ├── admin-area.tsx        # 10 tabs + global search + modals
 │   │   └── hooks.ts              # /admin/* endpoints
 │   ├── support/                  # ← Support / Admin console
-│   │   ├── support-area.tsx      # 2 tabs: questions/reviews
+│   │   ├── support-area.tsx      # 3 tabs: colleges/questions/reviews
+│   │   ├── college-management.tsx # Account CRUD + scoped profile editor
 │   │   └── hooks.ts              # /support/tickets
 │   ├── shared/                   # Shared across role consoles (§6.3a)
 │   │   └── shared-panels.tsx     # TicketsPanel, ReviewModerationPanel
@@ -1199,6 +1200,14 @@ Perceived performance uses three coordinated layers:
 `TicketsPanel` and `ReviewModerationPanel` — imported by BOTH `features/admin` and `features/support`
 (§6.3a mandate: single source, no duplication). It lives under `features/shared/`,
 not inside a role folder, because two roles consume it.
+
+`features/shared/colleges-table.tsx` is the single college-list renderer for
+admin and support. Support's College Management tab owns create, one-time
+credentials, typed-name soft delete, and profile editing. It wraps the existing
+`CollegeProfileEditorPage` in `CollegeEditScopeProvider`, so existing editor
+hooks switch from `/college/*` to `/admin/colleges/:id/*` without duplicating
+section editors. Edits deep-link as `?tab=colleges&college=<uuid>`. Support sees
+bank details as “Admin role only”; the server independently rejects the write.
 
 ## §6.3 Why domain/role-aligned (not flat)
 

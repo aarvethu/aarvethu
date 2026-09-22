@@ -132,6 +132,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		adminConsole := admin.NewConsoleService(adminRepo, &portalAdapter{repo: catalogRepo, portal: portalSvc}, publisher)
 		adminHandler := admin.NewHandler(adminSvc, adminRepo, adminConsole)
 		adminHandler.Routes(r)
+		portalHandler.AdminRoutes(r)
 
 		// Support domain — /api/support (tickets list/close). Backs the
 		// SupportArea console; review moderation is shared

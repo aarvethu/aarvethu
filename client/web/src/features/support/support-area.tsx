@@ -8,14 +8,15 @@
  import { TicketsPanel, ReviewModerationPanel } from '@/features/shared/shared-panels';
   import { T, C } from '@/lib/tokens';
  import { LuminaPageShell } from '@/components/ui/student-page-shell';
+ import { CollegeManagement } from './college-management';
 
- const TABS = ['questions', 'reviews'] as const;
+ const TABS = ['colleges', 'questions', 'reviews'] as const;
 
  export function SupportArea() {
    const gate = useRoleGate('support');
    // ?tab= is the single source of truth — the role-shell sidebar (navMode
    // 'tab') pushes ?tab=<id>, and the in-page tab bar writes the same param.
-   const { active: tab, setTab } = useTabParam(TABS, 'questions');
+   const { active: tab, setTab } = useTabParam(TABS, 'colleges');
 
    if (!gate.ready) return gate.gateNode;
  
@@ -42,6 +43,7 @@
            </button>
          ))}
        </div>
+       {tab === 'colleges' && <CollegeManagement />}
        {tab === 'questions' && <TicketsPanel />}
        {tab === 'reviews' && <ReviewModerationPanel />}
      </LuminaPageShell>

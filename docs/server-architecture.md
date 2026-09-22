@@ -259,6 +259,11 @@ the REST endpoints above remain the fetch/fallback/mutation path.
  | POST | `/admin/students/:id/suspend` | Admin | `{reason}` | `User` | `admin_service.SuspendUser` | §14.5 SA-3 |
  | POST | `/admin/students/:id/restore` | Admin | — | `User` | `admin_service.RestoreUser` | §14.5 SA-3 |
  | GET | `/admin/colleges` | Admin | `?page&limit&q` | `{colleges[], total, page}` | `admin_service.ListColleges` | §14.5 SA-2 colleges. Paginated + optional search. |
+| POST | `/admin/colleges` | Admin/Support | institutional + representative fields | one-time `{college_id,email,password}` | `admin.Service.CreateCollegeAccount` | Draft college + login, argon2id hash only, audited |
+| POST | `/admin/colleges/:id/reset-password` | Admin/Support | — | one-time `{college_id,email,password}` | `admin.Service.ResetCollegePassword` | Replaces linked login hash; audited |
+| DELETE | `/admin/colleges/:id` | Admin/Support | `{reason}` | message | `admin.Service.DeleteCollege` | Soft-deletes college + linked user; audited |
+| GET/PATCH | `/admin/colleges/:id/profile` | Admin/Support | portal profile / partial fields | portal shape / message | `catalog.PortalService` | Explicit-id wrapper over the single portal mutation path |
+| POST/PATCH/PUT/DELETE | `/admin/colleges/:id/{media,scholarships,sections,courses,food-menu}/*` | Admin/Support | Same as college portal | Same as college portal | `catalog.PortalService` | Shared editor routes; support bank writes return 403 |
  | POST | `/admin/colleges/:id/approve` | Admin | — | `College` | `admin_service.ApproveCollege` | §7.2, §14.5 SA-2 |
  | POST | `/admin/colleges/:id/correction` | Admin | `{note}` | `College` | `admin_service.RequestCorrection` | §7.2 |
  | POST | `/admin/colleges/:id/suspend` | Admin | `{reason}` | `College` | `admin_service.SuspendCollege` | §14.5 SA-4 |
