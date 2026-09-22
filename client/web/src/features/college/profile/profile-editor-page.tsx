@@ -54,12 +54,13 @@ const COMPLETION_SECTION: Record<string, SectionId> = {
   'Food & mess': 'hostel',
 };
 
-function SectionCard({ id, title, complete, editing, onEdit, children }: {
+function SectionCard({ id, title, complete, editing, onEdit, readOnlyNote, children }: {
   id: SectionId;
   title: string;
   complete: boolean;
   editing: boolean;
   onEdit: () => void;
+  readOnlyNote?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -71,9 +72,9 @@ function SectionCard({ id, title, complete, editing, onEdit, children }: {
             {complete ? <><I.ShieldCheck size={13} /> Complete</> : 'Incomplete'}
           </StudentBadge>
         </div>
-        <Btn tone="action" variant={editing || complete ? 'outline' : 'solid'} className="!text-xs" onClick={onEdit}>
+        {readOnlyNote ? <StudentBadge variant="info">{readOnlyNote}</StudentBadge> : <Btn tone="action" variant={editing || complete ? 'outline' : 'solid'} className="!text-xs" onClick={onEdit}>
           {editing ? 'Done' : complete ? <><I.Pencil size={13} className="mr-1 inline" /> Edit</> : <>Complete now <I.ArrowR size={13} className="ml-1 inline" /></>}
-        </Btn>
+        </Btn>}
       </div>
       {children}
     </StudentCard>
@@ -116,11 +117,12 @@ function ScholarshipsEditor({ college }: { college: CollegeDetail }) {
   );
 }
 
-export function CollegeProfileEditorPage({ college, completion, arv, verificationAction }: {
+export function CollegeProfileEditorPage({ college, completion, arv, verificationAction, bankReadOnly = false }: {
   college: CollegeDetail;
   completion: CollegeCompletion;
   arv: ARVResult;
   verificationAction?: React.ReactNode;
+  bankReadOnly?: boolean;
 }) {
   const { notify } = useToast();
   const { activeSection, editing, setSection, setEditing } = useSectionParam(PROFILE_SECTION_IDS, 'hero');
@@ -195,8 +197,8 @@ export function CollegeProfileEditorPage({ college, completion, arv, verificatio
         {isEditing('location') ? <ContactPanel c={college} embedded /> : <TileGrid rows={[["City", college.city], ["District", college.district], ["State", college.state], ["PIN", college.pin], ["Locality", college.locality], ["Address", college.address]]} />}
       </SectionCard>
 
-      <SectionCard id="bank" title="Bank details" complete={!!college.bank_details?.account_name} editing={isEditing('bank')} onEdit={() => toggle('bank')}>
-        {isEditing('bank') ? <BankPanel c={college} embedded /> : <TileGrid rows={[["Account name", college.bank_details?.account_name], ["Account number", college.bank_details?.account_number], ["IFSC", college.bank_details?.ifsc]]} />}
+      <SectionCard id="bank" title="Bank details" complete={!!college.bank_details?.account_name} editing={!bankReadOnly && isEditing('bank')} onEdit={() => toggle('bank')} readOnlyNote={bankReadOnly ? 'Admin role only' : undefined}>
+        {!bankReadOnly && isEditing('bank') ? <BankPanel c={college} embedded /> : <TileGrid rows={[["Account name", college.bank_details?.account_name], ["Account number", college.bank_details?.account_number], ["IFSC", college.bank_details?.ifsc]]} />}
       </SectionCard>
 
       <SectionCard id="courses" title="Courses" complete={complete('Courses')} editing={isEditing('courses')} onEdit={() => toggle('courses')}>

@@ -128,7 +128,8 @@ client/web/
     │       └── icons.tsx          # Inline SVG icon components (I.Search, I.Bell, …)
     ├── features/                  # Domain/role-aligned feature folders (AGENTS.md §5, §6.4)
     │   ├── shared/
-    │   │   └── shared-panels.tsx  # TicketsPanel / ReviewModerationPanel (admin + support) (§6.3a)
+    │   │   ├── shared-panels.tsx  # TicketsPanel / ReviewModerationPanel (admin + support) (§6.3a)
+    │   │   └── colleges-table.tsx # Shared admin/support college list
     │   ├── catalog/
     │   │   └── hooks.ts           # Public college hooks
     │   ├── admissions/
@@ -160,6 +161,7 @@ client/web/
     │   │   └── hooks.ts
     │   └── support/
     │       ├── support-area.tsx   # Support console (§6.1a)
+    │       ├── college-management.tsx # Account CRUD + scoped editor
     │       └── hooks.ts
     ├── hooks/
     │   ├── use-colleges.ts        # useColleges(filters?) — GET /api/colleges
@@ -229,6 +231,8 @@ server/
 │   │   └── main.go                 # Daily cleanup: expired sessions, old drafts, old notifications
 │   ├── diag/
 │   │   └── main.go                 # Diagnostics tool
+│   ├── dbfetch/
+│   │   └── main.go                 # Read-only live schema/RLS sampling
 │   └── rls_test/
 │       └── main.go                 # Manual RLS test tool (connect via pool)
 ├── internal/
@@ -333,6 +337,7 @@ server/
 | `cmd/server/main.go` | API server entry | config → pgxpool (aarvethu_app) → Valkey → router → graceful shutdown |
 | `cmd/migrate/main.go` | Migration runner | Migrations as app role, seed as superuser (MaintDSN); --reset |
 | `cmd/cleanup/main.go` | Cleanup job | Expired sessions, >30d drafts, >90d read notifications |
+| `cmd/dbfetch/main.go` | DB context utility | Read-only live columns, constraints, policies, and college-account samples |
 | `router/router.go` | Router setup | chi/v5; mounts realtime, catalog, college-portal, identity, system, student, admissions, engagement, admin, support |
 | `middleware/rls.go` | RLS enforcement | Per-request tx, SET LOCAL vars, commit on 2xx/3xx, rollback on 4xx/5xx |
 | `middleware/csrf.go` | CSRF | Double-submit token; exempts login/register/email/check/otp/refresh/logout |

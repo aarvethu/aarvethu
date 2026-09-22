@@ -123,6 +123,7 @@ export const SUPPORT_SHELL: RoleShellConfig = {
   homePath: '/support/dashboard',
   storageKey: 'sidebar-collapsed:support',
   nav: [
+    { id: 'colleges', label: 'College Management', icon: I.Building },
     { id: 'questions', label: 'Questions', icon: I.Chat },
     { id: 'reviews', label: 'Reviews', icon: I.Star },
   ],

@@ -16,6 +16,7 @@ import { useTabParam } from '@/lib/use-tab-param';
    useRaiseQuestion, useDecideRefund, AdminAppRow, AdminPaymentRow, AdminRefundRow, AdminCollegeDetail,
  } from './hooks';
  import { TicketsPanel, ReviewModerationPanel } from '@/features/shared/shared-panels';
+ import { CollegesTable } from '@/features/shared/colleges-table';
  import { useSupportTickets } from '../support/hooks';
  import { Card, Btn, Modal, TInput } from '@/components/ui';
  import { I } from '@/components/ui/icons';
@@ -235,42 +236,14 @@ export function AdminArea() {
        )}
  
        {tab === 'colleges' && (
-         <div className="space-y-3">
-           {(colleges?.colleges || []).map((c) => (
-             <Card key={c.id} className="p-4 flex items-center justify-between flex-wrap gap-2">
-               <div>
-                 <p className="font-semibold text-sm">{c.name}</p>
-                 <p className="text-xs" style={{ color: C.body }}>
-                   {c.city}, {c.state} · {c.completion ?? 0}% complete
-                 </p>
-               </div>
-               <div className="flex items-center gap-2 flex-wrap">
-                 <StudentBadge variant={studentStatusVariant(c.partner_status)}>
-                   {COLLEGE_STATUS_LABEL[c.partner_status]}
-                 </StudentBadge>
-                 <Btn variant="outline" tone="jade" className="!text-xs !py-1.5" onClick={() => { setDetailTarget(c.id); setShowBank(false); }}>
-                   View details
-                 </Btn>
-                 {(c.partner_status === 'submitted' || c.partner_status === 'under_verification') && (
-                   <Btn className="!text-xs !py-1.5" onClick={() => verifyCollege.mutate(c.id)}>Approve</Btn>
-                 )}
-                 {(c.partner_status === 'submitted' || c.partner_status === 'under_verification') && (
-                   <Btn variant="outline" tone="copper" className="!text-xs !py-1.5" onClick={() => { setCorrectionTarget(c); setCorrectionNote(''); }}>
-                     Request correction
-                   </Btn>
-                 )}
-                 {c.partner_status === 'verified' && (
-                   <Btn variant="outline" tone="danger" className="!text-xs !py-1.5" onClick={() => setSuspendTarget({ type: 'college', id: c.id })}>
-                     Suspend
-                   </Btn>
-                 )}
-                 {c.partner_status === 'suspended' && (
-                   <Btn className="!text-xs !py-1.5" onClick={() => suspendCollege.mutate({ id: c.id, reason: '' })}>Restore</Btn>
-                 )}
-               </div>
-             </Card>
-           ))}
-         </div>
+         <CollegesTable
+           colleges={colleges?.colleges}
+           onViewDetails={(college) => { setDetailTarget(college.id); setShowBank(false); }}
+           onVerify={(college) => verifyCollege.mutate(college.id)}
+           onCorrect={(college) => { setCorrectionTarget(college); setCorrectionNote(''); }}
+           onSuspend={(college) => setSuspendTarget({ type: 'college', id: college.id })}
+           onRestore={(college) => suspendCollege.mutate({ id: college.id, reason: '' })}
+         />
        )}
  
        {tab === 'applications' && (

@@ -7,6 +7,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import type { CollegeDetail, CourseDetail } from '@/hooks/use-college-detail';
+import { useCollegeEditScope } from './edit-scope';
 
 export {
   useCollegeApplications,
@@ -52,10 +53,19 @@ export interface PortalResponse {
   analytics: PortalAnalytics;
 }
 
+function useCollegeEditTarget() {
+  const collegeId = useCollegeEditScope();
+  return {
+    base: collegeId ? `/admin/colleges/${collegeId}` : '/college',
+    queryKey: collegeId ? ['admin-college-profile', collegeId] : ['college-portal'],
+  } as const;
+}
+
 export function useCollegePortal(enabled = true) {
+  const target = useCollegeEditTarget();
   return useQuery<PortalResponse>({
-    queryKey: ['college-portal'],
-    queryFn: () => api(`/college/portal`),
+    queryKey: target.queryKey,
+    queryFn: () => api(target.base === '/college' ? `/college/portal` : `${target.base}/profile`),
     enabled,
   });
 }
@@ -71,31 +81,34 @@ export function usePortalMotivation() {
 
 export function useUpdateSection() {
   const qc = useQueryClient();
+  const target = useCollegeEditTarget();
   return useMutation({
     mutationFn: ({ section, data }: { section: string; data: Record<string, unknown> }) =>
-      api<{ message: string }>(`/college/${section}`, { method: 'PATCH', body: JSON.stringify(data) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+      api<{ message: string }>(`${target.base}/${section}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: target.queryKey }),
   });
 }
 
 export function useUpdateProfile() {
   const qc = useQueryClient();
+  const target = useCollegeEditTarget();
   return useMutation({
     mutationFn: (data: Record<string, string | number | null>) =>
-      api<{ message: string }>(`/college/profile`, { method: 'PATCH', body: JSON.stringify(data) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+      api<{ message: string }>(`${target.base}/profile`, { method: 'PATCH', body: JSON.stringify(data) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: target.queryKey }),
   });
 }
 
 export function useUpdateScholarships() {
   const qc = useQueryClient();
+  const target = useCollegeEditTarget();
   return useMutation({
     mutationFn: (scholarships: string) =>
-      api<{ message: string }>(`/college/scholarships`, {
+      api<{ message: string }>(`${target.base}/scholarships`, {
         method: 'PATCH',
         body: JSON.stringify({ scholarships }),
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: target.queryKey }),
   });
 }
 
@@ -105,53 +118,58 @@ export function useUpdateScholarships() {
 // and media panel refresh together.
 export function useUploadCollegeImage() {
   const qc = useQueryClient();
+  const target = useCollegeEditTarget();
   return useMutation({
     mutationFn: ({ file }: { file: File }) => {
       const fd = new FormData();
       fd.append('file', file);
-      return api<{ image_url: string; message: string }>(`/college/media/image`, { method: 'POST', body: fd });
+      return api<{ image_url: string; message: string }>(`${target.base}/media/image`, { method: 'POST', body: fd });
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: target.queryKey }),
   });
 }
 
 export function useUploadCollegeLogo() {
   const qc = useQueryClient();
+  const target = useCollegeEditTarget();
   return useMutation({
     mutationFn: ({ file }: { file: File }) => {
       const fd = new FormData();
       fd.append('file', file);
-      return api<{ logo_url: string; message: string }>(`/college/media/logo`, { method: 'POST', body: fd });
+      return api<{ logo_url: string; message: string }>(`${target.base}/media/logo`, { method: 'POST', body: fd });
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: target.queryKey }),
   });
 }
 
 export function useUploadCollegePhoto() {
   const qc = useQueryClient();
+  const target = useCollegeEditTarget();
   return useMutation({
     mutationFn: ({ file }: { file: File }) => {
       const fd = new FormData();
       fd.append('file', file);
-      return api<{ photo: { id: string; url: string; position: number }; message: string }>(`/college/media/photos`, { method: 'POST', body: fd });
+      return api<{ photo: { id: string; url: string; position: number }; message: string }>(`${target.base}/media/photos`, { method: 'POST', body: fd });
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: target.queryKey }),
   });
 }
 
 export function useDeleteCollegePhoto() {
   const qc = useQueryClient();
+  const target = useCollegeEditTarget();
   return useMutation({
-    mutationFn: (photoId: string) => api<{ message: string }>(`/college/media/photos/${photoId}`, { method: 'DELETE' }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+    mutationFn: (photoId: string) => api<{ message: string }>(`${target.base}/media/photos/${photoId}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: target.queryKey }),
   });
 }
 
 export function useReorderCollegePhotos() {
   const qc = useQueryClient();
+  const target = useCollegeEditTarget();
   return useMutation({
-    mutationFn: (photoIds: string[]) => api<{ message: string }>(`/college/media/photos/order`, { method: 'PATCH', body: JSON.stringify({ photo_ids: photoIds }) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+    mutationFn: (photoIds: string[]) => api<{ message: string }>(`${target.base}/media/photos/order`, { method: 'PATCH', body: JSON.stringify({ photo_ids: photoIds }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: target.queryKey }),
   });
 }
 
@@ -165,29 +183,30 @@ export function useSubmitVerification() {
 
 export function useCourseActions() {
   const qc = useQueryClient();
+  const target = useCollegeEditTarget();
   return {
     add: useMutation({
       mutationFn: (data: Record<string, unknown>) =>
-        api<{ course: CourseDetail; message: string }>(`/college/courses`, { method: 'POST', body: JSON.stringify(data) }),
-      onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+        api<{ course: CourseDetail; message: string }>(`${target.base}/courses`, { method: 'POST', body: JSON.stringify(data) }),
+      onSuccess: () => qc.invalidateQueries({ queryKey: target.queryKey }),
     }),
     update: useMutation({
       mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) =>
-        api<{ message: string }>(`/college/courses/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
-      onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+        api<{ message: string }>(`${target.base}/courses/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+      onSuccess: () => qc.invalidateQueries({ queryKey: target.queryKey }),
     }),
     remove: useMutation({
-      mutationFn: (id: string) => api<{ outcome: string; message: string }>(`/college/courses/${id}`, { method: 'DELETE' }),
-      onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+      mutationFn: (id: string) => api<{ outcome: string; message: string }>(`${target.base}/courses/${id}`, { method: 'DELETE' }),
+      onSuccess: () => qc.invalidateQueries({ queryKey: target.queryKey }),
     }),
     restore: useMutation({
-      mutationFn: (id: string) => api<{ message: string }>(`/college/courses/${id}/restore`, { method: 'POST' }),
-      onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+      mutationFn: (id: string) => api<{ message: string }>(`${target.base}/courses/${id}/restore`, { method: 'POST' }),
+      onSuccess: () => qc.invalidateQueries({ queryKey: target.queryKey }),
     }),
     seats: useMutation({
       mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) =>
-        api<{ message: string }>(`/college/courses/${id}/seats`, { method: 'PATCH', body: JSON.stringify(data) }),
-      onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+        api<{ message: string }>(`${target.base}/courses/${id}/seats`, { method: 'PATCH', body: JSON.stringify(data) }),
+      onSuccess: () => qc.invalidateQueries({ queryKey: target.queryKey }),
     }),
   };
 }
@@ -203,9 +222,10 @@ export function useReviewReply() {
 
 export function useSaveFoodMenu() {
   const qc = useQueryClient();
+  const target = useCollegeEditTarget();
   return useMutation({
     mutationFn: ({ day, data }: { day: string; data: Record<string, unknown> }) =>
-      api<{ message: string }>(`/college/food-menu/${day}`, { method: 'PUT', body: JSON.stringify(data) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['college-portal'] }),
+      api<{ message: string }>(`${target.base}/food-menu/${day}`, { method: 'PUT', body: JSON.stringify(data) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: target.queryKey }),
   });
 }

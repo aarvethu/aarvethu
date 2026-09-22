@@ -73,7 +73,7 @@ export interface CollegeRow {
    });
  }
  
- export function useAdminColleges(enabled = true) {
+export function useAdminColleges(enabled = true) {
    return useQuery<{ colleges: CollegeRow[] }>({
      queryKey: ['admin-colleges'],
      queryFn: () => api(`/admin/colleges`),
@@ -179,6 +179,47 @@ export function useDecideRefund() {
         body: JSON.stringify({ decision, note: note || '' }),
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['refunds'] }),
+  });
+}
+
+export interface CollegeCredentials {
+  college_id: string;
+  email: string;
+  password: string;
+}
+
+export interface CreateCollegeInput {
+  name: string;
+  institution_type: string;
+  ownership: string;
+  state: string;
+  city: string;
+  official_email: string;
+  rep_name: string;
+  rep_designation?: string;
+  rep_email?: string;
+  rep_mobile?: string;
+}
+
+export function useCreateCollegeAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: CreateCollegeInput) => api<CollegeCredentials>('/admin/colleges', { method: 'POST', body: JSON.stringify(data) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-colleges'] }),
+  });
+}
+
+export function useResetCollegePassword() {
+  return useMutation({
+    mutationFn: (id: string) => api<CollegeCredentials>(`/admin/colleges/${id}/reset-password`, { method: 'POST' }),
+  });
+}
+
+export function useDeleteCollege() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => api<{ message: string }>(`/admin/colleges/${id}`, { method: 'DELETE', body: JSON.stringify({ reason }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-colleges'] }),
   });
 }
 

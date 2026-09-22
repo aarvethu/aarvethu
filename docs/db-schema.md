@@ -210,7 +210,24 @@ CREATE TYPE application_status AS ENUM (
  
  ### 5.1 `catalog.colleges`
  
- **Purpose:** The richest entity. Core college directory record with location, contact, partner status, and computed score. Extension tables (5.2–5.10) hold the nested sub-objects. JSONB columns hold boolean flag groups that are display-only and don't need individual querying.
+**Purpose:** The richest entity. Core college directory record with location, contact, partner status, and computed score. Extension tables (5.2–5.10) hold the nested sub-objects. JSONB columns hold boolean flag groups that are display-only and don't need individual querying.
+
+#### 5.1a Support-provisioned college accounts (live-schema verified 2026-09-22)
+
+`POST /api/admin/colleges` creates the draft college and representative through
+the existing `platform.fn_create_college(...)` SECURITY DEFINER function, then
+creates the linked `platform.users` row (`role='college'`, non-null
+`college_id`) in the same transaction. The official institutional email is the
+login identity; common free-mail domains are rejected. A cryptographically
+random 14-character password is returned once and only its argon2id hash is
+stored. Password reset follows the same one-time plaintext rule.
+
+Delete is soft: `deleted_at` is set on both the college and linked user, retaining
+applications, reviews, timelines, and the append-only audit trail. Provision,
+reset, and delete are audited without credentials. The read-only
+`server/cmd/dbfetch` utility confirmed the live columns, user constraints, and
+RLS policies: admin/support retain `FOR ALL` profile access while
+`catalog.college_bank_details.bank_admin_only` remains admin-only.
  
  | # | Column | Type | Null | Default | Key | Constraints | Description |
  |---|---|---|---|---|---|---|---|

@@ -66,6 +66,31 @@ func (h *PortalHandler) Routes(r chi.Router) {
 	})
 }
 
+// AdminRoutes exposes the same service-backed editor against an explicit
+// college id. Authentication/RLS still come from the request transaction;
+// only admin/support callers are accepted by requireCollege.
+func (h *PortalHandler) AdminRoutes(r chi.Router) {
+	r.Route("/admin/colleges/{collegeId}", func(r chi.Router) {
+		r.Get("/profile", h.GetPortal)
+		r.Patch("/profile", h.UpdateProfile)
+		r.Patch("/scholarships", h.UpdateScholarships)
+		r.Post("/media/image", h.UploadImage)
+		r.Post("/media/logo", h.UploadLogo)
+		r.Post("/media/photos", h.UploadPhoto)
+		r.Patch("/media/photos/order", h.ReorderPhotos)
+		r.Delete("/media/photos/{photoId}", h.DeletePhoto)
+		for _, section := range []string{"legal", "representative", "bank", "infra", "admission", "placement", "hostel", "food", "startup", "career"} {
+			r.Patch("/"+section, h.UpdateSection(section))
+		}
+		r.Put("/food-menu/{day}", h.UpdateFoodMenu)
+		r.Post("/courses", h.AddCourse)
+		r.Patch("/courses/{id}", h.UpdateCourse)
+		r.Delete("/courses/{id}", h.RemoveCourse)
+		r.Post("/courses/{id}/restore", h.RestoreCourse)
+		r.Patch("/courses/{id}/seats", h.UpdateSeats)
+	})
+}
+
 // UpdateScholarships handles PATCH /college/scholarships. Scholarships are a
 // first-class public profile section in the reference UI, but are deliberately
 // isolated from the broad basic-profile whitelist.
@@ -176,7 +201,8 @@ func (h *PortalHandler) ReorderPhotos(w http.ResponseWriter, r *http.Request) {
 	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Gallery order updated."})
 }
 
-// requireCollege resolves the RLS transaction + college identity.
+// requireCollege resolves either the college caller's own id or the explicit
+// id on an admin/support editor route. RLS remains the final enforcement layer.
 func (h *PortalHandler) requireCollege(w http.ResponseWriter, r *http.Request) (string, bool) {
 	tx := pmw.GetTx(r.Context())
 	if tx == nil {
@@ -188,8 +214,17 @@ func (h *PortalHandler) requireCollege(w http.ResponseWriter, r *http.Request) (
 		phttp.Error(w, http.StatusUnauthorized, "unauthorized")
 		return "", false
 	}
+	role := pmw.GetRole(r.Context())
+	if role == "admin" || role == "support" {
+		collegeID := chi.URLParam(r, "collegeId")
+		if !phttp.ValidUUID(collegeID) {
+			phttp.Error(w, http.StatusBadRequest, "invalid college id")
+			return "", false
+		}
+		return collegeID, true
+	}
 	collegeID := pmw.GetCollegeID(r.Context())
-	if pmw.GetRole(r.Context()) != "college" || collegeID == "" {
+	if role != "college" || collegeID == "" {
 		phttp.Error(w, http.StatusForbidden, "college role required")
 		return "", false
 	}
@@ -280,6 +315,10 @@ func (h *PortalHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 // UpdateSection returns a handler for PATCH /college/{section}.
 func (h *PortalHandler) UpdateSection(section string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if section == "bank" && pmw.GetRole(r.Context()) == "support" {
+			phttp.Error(w, http.StatusForbidden, "bank details require admin role")
+			return
+		}
 		collegeID, ok := h.requireCollege(w, r)
 		if !ok {
 			return
