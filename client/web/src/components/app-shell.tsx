@@ -5,10 +5,10 @@
 //                       user is a student (user-directed deviation).
 //   console routes    → the matching role's RoleShell (green guide, orange
 //                       college, purple admin + support, tab mode) when the logged-in user's
-//                       role matches the route prefix. Logged-out / wrong-role
-//                       console visitors keep the TopBar strap so RoleGate's
-//                       login-capture + denial flow still works inside the page.
-//   public routes     → glass TopBar + SiteFooter (/, /about, /terms,
+//                       role matches the route prefix. Session restoration uses
+//                       a headerless loader; logged-out / wrong-role visitors
+//                       see RoleGate's denial flow without shell chrome.
+//   public routes     → pill TopBar + SiteFooter (/, /about, /terms,
 //                       /refund-policy, /partner, /partner/founding100).
 'use client';
 import { Suspense, useState } from 'react';
@@ -21,6 +21,7 @@ import { MobileNav } from '@/components/mobile-nav';
 import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { UIContext } from '@/lib/ui-context';
 import { I } from '@/components/ui/icons';
+import { FullScreenLoader } from '@/components/ui/full-screen-loader';
 import { STUDENT_SHELL, ROLE_SHELLS } from '@/components/nav-config';
 
 // Student-domain routes that render inside the student shell (when the user is
@@ -50,7 +51,7 @@ const CONSOLE_ROUTES: { prefix: string; role: 'guide' | 'college' | 'admin' | 's
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { user, logout } = useAuth();
+  const { user, loading, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -67,6 +68,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const isStudent = user?.role === 'student';
   const isStudentRoute = STUDENT_ROUTES.some((p) => pathname === p || pathname.startsWith(p));
+  const consoleMatch = CONSOLE_ROUTES.find(
+    (r) => pathname === r.prefix || pathname.startsWith(r.prefix + '/')
+  );
+  const isAuthGatedArea = !!consoleMatch || isStudentRoute;
+
+  if (loading && isAuthGatedArea) {
+    return <FullScreenLoader />;
+  }
 
   // Student area → RoleShell (blue sidebar, route mode), no TopBar.
   if (isStudent && isStudentRoute) {
@@ -85,11 +94,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   // Console routes: when the logged-in user's role matches the route prefix,
-  // render that role's shell (tab mode). Wrong-role / logged-out console
-  // visitors fall through to the TopBar strap so RoleGate handles the page.
-  const consoleMatch = CONSOLE_ROUTES.find(
-    (r) => pathname === r.prefix || pathname.startsWith(r.prefix + '/')
-  );
+  // render that role's shell (tab mode).
   if (consoleMatch && user && user.role === consoleMatch.role) {
     const cfg = ROLE_SHELLS[consoleMatch.role];
     return (
@@ -108,8 +113,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Everything else (public + logged-out/wrong-role consoles) keeps TopBar.
-  const isRoleConsole = !!consoleMatch;
+  // RoleGate owns logged-out and wrong-role console states. Keep them bare so
+  // auth-gated routes never flash or retain public/legacy header chrome.
+  if (consoleMatch) {
+    return (
+      <UIContext.Provider
+        value={{
+          openLogin: () => router.push('/login'),
+          openRegister: () => router.push('/login'),
+        }}
+      >
+        {children}
+      </UIContext.Provider>
+    );
+  }
+
+  // Everything else (public + logged-out/wrong-role student routes) keeps the
+  // single public pill TopBar.
   const isPublic = PUBLIC_ROUTES.includes(pathname);
 
   // Public routes (non-logged-in) use the SAME single pill header as the home
@@ -142,12 +162,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     >
       <TopBar
         session={user}
-        variant={isRoleConsole ? 'strap' : 'pill'}
         onLogin={() => router.push('/login')}
         onLogout={handleLogout}
         onOpenMobileNav={() => setMobileNavOpen(true)}
       />
-      <main className={isRoleConsole || pathname === '/' ? undefined : 'pt-28'}>{children}</main>
+      <main className={pathname === '/' ? undefined : 'pt-28'}>{children}</main>
       {isPublic && <SiteFooter />}
       <MobileNav
         open={mobileNavOpen}

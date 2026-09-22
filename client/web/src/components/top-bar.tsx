@@ -1,6 +1,7 @@
- // TopBar — ported from reference TopBar() function (lines 683–690).
- // The single shared sticky header rendered once in root layout.tsx
- // (client-web-architecture.md §6.2 line 285: "Root: providers, TopBar, ChatWidget").
+ // TopBar — the single public fixed transparent pill header.
+ // The legacy glass and solid-blue strap variants were retired on 2026-09-22:
+ // auth-gated routes now restore through a headerless loader and render denial
+ // states bare, so this component only owns public/student-fallback chrome.
  //
  // Reference structure: sticky navy <header> → max-w-6xl flex row →
  //   Left: logo button (gradient "A" box + "AARVETHU") → home
@@ -45,7 +46,6 @@ export function TopBar({
   onLogout,
   markRead,
   onOpenMobileNav,
-  variant = 'glass',
 }: {
   session?: TopBarSession | null;
   notifs?: TopBarNotif[];
@@ -53,10 +53,6 @@ export function TopBar({
   onLogout?: () => void;
   markRead?: () => void;
   onOpenMobileNav?: () => void;
-  /** Visual treatment: 'glass' (public pages, translucent over the hero),
-   *  'strap' (role consoles, solid on the page background), or 'pill'
-   *  (home page — white blurred pill with dark elements on a royal-blue band). */
-  variant?: 'glass' | 'strap' | 'pill';
 } = {}) {
    const router = useRouter();
    const [notifOpen, setNotifOpen] = useState(false);
@@ -83,38 +79,24 @@ export function TopBar({
      else router.push('/');
    };
  
-  const isPill = variant === 'pill';
-
-  // Pill variant (home page): a transparent FIXED header overlaying the hero
-  // with a white blurred pill (doc §6.1b) + dark elements. Restored from the
-  // last commit (a506cdc) so the pill floats over the extended hero instead of
-  // a solid bar. The hero applies fixed-header clearance (pt-28/pt-32).
-  const linkCls = `text-sm font-medium ${isPill ? 'text-aarvethu-body hover:text-aarvethu-ink' : 'text-white/80 hover:text-white'}`;
-  const iconCls = isPill ? 'text-aarvethu-body hover:text-aarvethu-ink' : 'text-white/90 hover:text-white';
-  const subCls = `text-xs font-medium ${isPill ? 'text-aarvethu-body' : 'text-white/80'}`;
+  const linkCls = 'text-sm font-medium text-aarvethu-body hover:text-aarvethu-ink';
+  const iconCls = 'text-aarvethu-body hover:text-aarvethu-ink';
+  const subCls = 'text-xs font-medium text-aarvethu-body';
 
   return (
     <header
-      className={isPill ? 'fixed top-0 left-0 right-0 z-30' : 'sticky top-0 z-30'}
-      style={
-        isPill
-          ? { background: 'transparent' }
-          : { background: variant === 'glass' ? 'rgba(0, 82, 204, 0.92)' : T.trust }
-      }
+      className="fixed top-0 left-0 right-0 z-30"
+      style={{ background: 'transparent' }}
     >
-      <div className={isPill ? 'py-2 px-3 sm:px-5' : undefined}>
+      <div className="py-2 px-3 sm:px-5">
        <div
-         className={`max-w-7xl mx-auto px-4 sm:px-5 lg:px-6 flex items-center justify-between ${isPill ? 'py-2.5 rounded-full shadow-lg' : 'py-3.5'}`}
-         style={
-           isPill
-             ? {
-                 background: 'rgba(255,255,255,0.85)',
-                 backdropFilter: 'blur(12px)',
-                 WebkitBackdropFilter: 'blur(12px)',
-                 border: '1px solid rgba(255,255,255,0.6)',
-               }
-             : undefined
-         }
+         className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6 flex items-center justify-between py-2.5 rounded-full shadow-lg"
+         style={{
+           background: 'rgba(255,255,255,0.85)',
+           backdropFilter: 'blur(12px)',
+           WebkitBackdropFilter: 'blur(12px)',
+           border: '1px solid rgba(255,255,255,0.6)',
+         }}
        >
          {/* Logo — brand image (logo.webp) → home */}
          <button className="flex items-center gap-2" onClick={goHome}>
@@ -143,7 +125,7 @@ export function TopBar({
               {session.role === 'student' && (
                 <nav
                   className="hidden md:flex items-center gap-5 text-sm font-medium mr-2"
-                  style={{ color: isPill ? T.body : 'rgba(255,255,255,0.85)' }}
+                  style={{ color: T.body }}
                 >
                   <button onClick={() => router.push('/search')}>Search</button>
                   <button onClick={() => router.push('/applications')}>Applications</button>
@@ -233,36 +215,21 @@ export function TopBar({
               >
                 <I.Menu size={22} />
               </button>
-              {/* Home page (§6.1c) shows the richer logged-out nav; other
-                  public routes keep the compact About/Terms/Founding 100+ set. */}
-              {isPill ? (
-                <>
-                  <button onClick={() => router.push('/search')} className={`hidden lg:block ${linkCls}`}>
-                    Colleges
-                  </button>
-                  <button onClick={() => router.push('/compare')} className={`hidden lg:block ${linkCls}`}>
-                    Compare
-                  </button>
-                  <button onClick={() => router.push('/cutoff-predictor')} className={`hidden lg:block ${linkCls}`}>
-                    Exams
-                  </button>
-                  <button onClick={() => router.push('/guidelines')} className={`hidden lg:block ${linkCls}`}>
-                    Resources
-                  </button>
-                  <button onClick={() => router.push('/about')} className={`hidden lg:block ${linkCls}`}>
-                    About
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button onClick={() => router.push('/about')} className={`hidden sm:block ${linkCls}`}>
-                    About
-                  </button>
-                  <button onClick={() => router.push('/terms')} className={`hidden sm:block ${linkCls}`}>
-                    Terms
-                  </button>
-                </>
-              )}
+              <button onClick={() => router.push('/search')} className={`hidden lg:block ${linkCls}`}>
+                Colleges
+              </button>
+              <button onClick={() => router.push('/compare')} className={`hidden lg:block ${linkCls}`}>
+                Compare
+              </button>
+              <button onClick={() => router.push('/cutoff-predictor')} className={`hidden lg:block ${linkCls}`}>
+                Exams
+              </button>
+              <button onClick={() => router.push('/guidelines')} className={`hidden lg:block ${linkCls}`}>
+                Resources
+              </button>
+              <button onClick={() => router.push('/about')} className={`hidden lg:block ${linkCls}`}>
+                About
+              </button>
               <button
                 onClick={() => router.push('/partner/founding100')}
                 className={`hidden sm:block ${linkCls}`}

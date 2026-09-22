@@ -26,10 +26,11 @@ route/role dispatch work (§6.1a), and the trust/fidelity rules that govern it
 │   ├── app-shell.tsx             # Route+role dispatch → RoleShell / TopBar
 │   ├── role-shell.tsx            # ONE themable sidebar+card shell (all roles)
 │   ├── nav-config.ts             # Per-role shell configs (theme, nav, homePath)
-│   ├── top-bar.tsx               # Public + logged-out-console strap TopBar
+│   ├── top-bar.tsx               # Public fixed transparent pill TopBar
 │   ├── mobile-nav.tsx            # Public-route hamburger drawer
 │   ├── notification-bell.tsx     # Bell pill/dropdown — shell + TopBar (accent)
 │   ├── need-login.tsx            # RoleGate + login-capture/denial card
+│   ├── ui/full-screen-loader.tsx # Shared headerless session loader animation
 │   ├── site-footer.tsx           # Public-route footer
 │   ├── auth-modals.tsx           # RegisterModal (retained) + PartnerRegisterModal (on /login partner flow)
 │   ├── payment-modal.tsx         # Application-fee demo payment via internal mock gateway (Razorpay disabled — AGENTS.md §3.2)
@@ -196,9 +197,17 @@ colors + nav). Config lives in `components/nav-config.ts`; themes in
   deep-linkable). `lib/use-tab-param.ts` reads/pushes the same param.
 - **Dispatch** (`app-shell.tsx`): if the logged-in user's role matches a console
   prefix (`/guide`, `/college`, `/admin`, `/support`) or the student area, render that role's
-  shell; the area renders inside. Logged-out / wrong-role console visitors keep the
-  TopBar strap so RoleGate's login-capture + denial flow still works. Public routes
-  keep the glass TopBar + SiteFooter; `/login` stays bare.
+  shell; the area renders inside. While `/auth/me` restores a possible session,
+  auth-gated console and student routes render the headerless `FullScreenLoader`.
+  Logged-out / wrong-role console visitors render RoleGate's login-capture or denial
+  card bare, without a TopBar. Public routes keep the pill TopBar + SiteFooter;
+  `/login` stays bare.
+- **Headerless restore loader (2026-09-22, user-directed deviation):** full-page
+  session restoration intentionally uses a centered spinner rather than the
+  layout-shaped `StudentSkeleton` required for content loading by AGENTS.md §3.8,
+  because no authenticated shell/layout is known yet. `ui/full-screen-loader.tsx`
+  is the single animation swap point and also supplies RoleGate's inline checking
+  state. Its Lumina-token background and motion-reduced pulse contain no role chrome.
 - **Bell**: `notification-bell.tsx` accepts an `accent` prop (theme primary) so the
   floating pill matches each role; defaults to `T.trust` in the TopBar.
 - **Honest deferral**: sidebar count badges are not implemented; the same live
@@ -235,17 +244,18 @@ the ~68px fixed header). Because the header is transparent, the hero's royal-blu
 gradient + dot grid shows through behind the white blurred pill, giving a seamless
 blend with no color seam. The header content sits in a **white blurred pill**
 (`rgba(255,255,255,0.85)` + `backdrop-filter: blur(12px)`, `rounded-full`, shadow)
-with **dark elements** (ink/body text + icons). Other public routes keep the existing
-`glass` variant (sticky, translucent trust-blue). This is a further user-directed
-deviation from the reference's flat navy strap (`reference/aarvethu-app-v8.html`
-lines 683–690).
+with **dark elements** (ink/body text + icons). At that point, other public routes
+kept the `glass` variant. As of the 2026-09-22 deviation in §6.1a, the pill is the
+only TopBar treatment and the glass/strap branches no longer exist. This is a
+further user-directed deviation from the reference's flat navy strap
+(`reference/aarvethu-app-v8.html` lines 683–690).
 
 ### §6.1c Landing home ditto redesign #2 (user-directed deviation, 2026-09-11)
 A second DITTO redesign of the home page (`app/page.tsx`), superseding the §6.1b
-hero. The §6.1b hero copy is replaced; the §6.1b stats band and the fixed floating
-pill header are retired. **The header is now a SOLID WHITE sticky bar** (`top-bar.tsx`
-`pill` variant) and the hero renders *below* it (no fixed-overlay clearance). This
-page is the only consumer of the `pill` variant; other public routes keep `glass`.
+hero. The §6.1b hero copy was replaced; the §6.1b stats band and fixed floating
+pill header were retired at that point in favor of a solid white sticky treatment.
+The later 2026-09-22 deviation in §6.1a supersedes that header state: all public
+routes share the fixed transparent pill, while auth-gated routes render no TopBar.
 
 **Image storage (user-directed):** the hero and promo use static files in the
 canonical Next.js public dir, `client/web/public/images/` (created — zero static assets
@@ -312,8 +322,9 @@ changes; every hook already existed.
   slot) on the shared `HERO_BG` royal-blue gradient band (same as the home pill
   band + landing hero) so the header blends seamlessly — replaces each page's
   hand-rolled flat header and About's brittle `pt-[152px] -mt-[88px]` hack. Also
-  exports `PageHeroStat` for a real platform-stat row. Public pages use the glass
-  **sticky** TopBar, so the hero is a normal section (no negative-margin needed).
+  exports `PageHeroStat` for a real platform-stat row. Public pages originally used
+  the glass sticky TopBar; the 2026-09-22 §6.1a deviation standardizes them on the
+  fixed transparent pill, with route content retaining its header clearance.
 - `components/legal-doc-page.tsx` — shared `LegalDocPage` for Terms + Refund:
   `PageHero`, version/effective meta as `Pill`s, `Skeleton` shimmer while loading,
   `EmptyState` + Retry on error, body typography, and a "Related document"

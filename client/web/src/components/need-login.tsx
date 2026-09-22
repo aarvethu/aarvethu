@@ -9,7 +9,8 @@
  import { Btn, Card } from '@/components/ui';
  import { T, C } from '@/lib/tokens';
  import { setPendingRedirect } from '@/lib/auth-redirect';
-import { hasSessionCookie } from '@/lib/session-cookie';
+ import { hasSessionCookie } from '@/lib/session-cookie';
+ import { InlineLoader } from '@/components/ui/full-screen-loader';
 
 // Re-exported for existing callers; the implementation lives in lib/ so
 // foundational modules (auth-context) do not import session logic from a
@@ -36,7 +37,7 @@ export function useRoleGate(role: RequiredRole = null) {
       ready: false,
       checking: true,
       user,
-      gateNode: <div className="max-w-md mx-auto text-center py-20 px-5"><p className="text-sm" style={{ color: C.faint }}>Loading…</p></div>,
+      gateNode: <InlineLoader />,
     };
   }
 
