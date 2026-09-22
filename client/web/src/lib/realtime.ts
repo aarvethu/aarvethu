@@ -59,7 +59,7 @@ function wsUrl(): string {
 // ── Realtime message types ──
 
 interface ServerMessage {
-  type: 'ready' | 'event';
+  type: 'ready' | 'hb' | 'event';
   topic?: string;
   payload?: unknown;
 }
@@ -73,6 +73,7 @@ type Handler = (topic: string, payload: unknown) => void;
 
 const PING_TIMEOUT_MS = 60_000; // no message in 60s → force reconnect
 const MAX_RECONNECT_MS = 30_000;
+const MAX_CONSECUTIVE_AUTH_FAILURES = 3;
 
 class Realtime {
   private socket: WebSocket | null = null;
@@ -84,6 +85,7 @@ class Realtime {
   private connectInFlight = false;
   private disposed = false;
   private authBlocked = false;
+  private authFailures = 0;
 
   // connect() opens the socket if not already connected or connecting.
   // The caller (RealtimeBridge) gates this on an authenticated user.
@@ -105,12 +107,18 @@ class Realtime {
     try {
       const res = await api<{ ticket: string }>('/ws/ticket', { method: 'POST' });
       ticket = res.ticket;
+      this.authBlocked = false;
+      this.authFailures = 0;
     } catch (error) {
       if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-        // The auth provider will clear the user through the shared session
-        // failure signal. Until then, suppress all ticket/refresh retries.
-        this.authBlocked = true;
+        // A refresh or the Vercel↔API hop can fail transiently while the
+        // session is still valid. Retry a bounded number of times before
+        // sealing realtime; a hard auth failure still clears the user through
+        // the shared session signal and RealtimeBridge calls disconnect().
+        this.authFailures++;
+        this.authBlocked = this.authFailures >= MAX_CONSECUTIVE_AUTH_FAILURES;
         setHealthy(false);
+        if (!this.authBlocked) this.scheduleReconnect();
         return;
       }
       this.scheduleReconnect();
@@ -163,6 +171,8 @@ class Realtime {
         for (const h of [...set]) h(msg.topic, msg.payload);
       }
     }
+    // ready and hb are liveness-only frames. onmessage has already refreshed
+    // lastMessageAt, so neither needs application-level dispatch.
   }
 
   // subscribe registers a handler for a topic. For client-chosen chat topics it
@@ -205,10 +215,10 @@ class Realtime {
     this.heartbeatTimer = setInterval(() => {
       const now = Date.now();
       if (now - this.lastMessageAt > PING_TIMEOUT_MS) {
-        // Server sends protocol pings every 25s; if nothing arrived, the socket
-        // is likely dead — force a reconnect. Only close an OPEN socket; a
-        // CONNECTING one would emit a spurious "closed before the connection is
-        // established" console error.
+        // Server sends a visible hb data frame with each protocol ping. If no
+        // data arrived, the socket is likely dead — force a reconnect. Only
+        // close an OPEN socket; a CONNECTING one would emit a spurious "closed
+        // before the connection is established" console error.
         if (this.socket && this.socket.readyState === WebSocket.OPEN) {
           this.socket.close();
         }
@@ -238,6 +248,8 @@ class Realtime {
   disconnect() {
     this.disposed = true;
     this.authBlocked = false;
+    this.authFailures = 0;
+    this.reconnectAttempt = 0;
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;

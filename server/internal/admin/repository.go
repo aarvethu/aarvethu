@@ -158,10 +158,11 @@ func (r *Repository) SetStudentSuspended(ctx context.Context, tx pgx.Tx, userID 
 // ListColleges returns all colleges with status (admin colleges tab).
 func (r *Repository) ListColleges(ctx context.Context, tx pgx.Tx) ([]CollegeRow, error) {
 	rows, err := tx.Query(ctx, `
- 		SELECT id::text, name, COALESCE(city,''), COALESCE(state,''),
- 		       partner_status::text, COALESCE(correction_note,''),
- 		       rating, score
-		FROM catalog.colleges WHERE deleted_at IS NULL ORDER BY created_at`)
+		SELECT c.id::text, c.name, COALESCE(c.city,''), COALESCE(c.state,''),
+		       c.partner_status::text, COALESCE(c.correction_note,''),
+		       c.rating, c.score
+		FROM catalog.colleges c
+		WHERE c.deleted_at IS NULL ORDER BY c.created_at`)
 	if err != nil {
 		return nil, err
 	}

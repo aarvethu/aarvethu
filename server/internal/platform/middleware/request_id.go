@@ -20,6 +20,9 @@ func RequestID(next http.Handler) http.Handler {
 		if id == "" {
 			id = uuid.NewString()
 		}
+		// Logger runs downstream and reads the request header after the handler
+		// returns, so propagate generated IDs there as well as context/response.
+		r.Header.Set("X-Request-ID", id)
 		w.Header().Set("X-Request-ID", id)
 		ctx := context.WithValue(r.Context(), reqIDKey{}, id)
 		next.ServeHTTP(w, r.WithContext(ctx))

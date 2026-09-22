@@ -2,19 +2,19 @@
 //
 // Reference logic (aarvethu-app-v8.html AdminArea L1476–1497):
 //
-//   Applications tab (L1471–1478): rows of student.name → college.name with the
-//     course name and a status pill.
-//   Payments tab (L1479): flat payments txnId · college · method + amount.
-//     (Refund decisions are already handled by admissions LifecycleService —
-//     GET/PATCH /admin/refunds — and are NOT duplicated here.)
-//   College detail modal (L1491–1497): status pill + ARV level/score + %
-//     profile complete, an identity/legal/contact summary, course count, and
-//     confidential bank details (Super Admin only). Completion/ARV come from
-//     the PortalProvider, which delegates to the catalog PortalService — the
-//     single source of truth for the reference formulas (no duplication).
-//   Raise question (L1436–1445): subject "AARVETHU Admin question", a
-//     notification to the target student with the exact reference text, and an
-//     audit-log entry (trust rule §12.7).
+//	Applications tab (L1471–1478): rows of student.name → college.name with the
+//	  course name and a status pill.
+//	Payments tab (L1479): flat payments txnId · college · method + amount.
+//	  (Refund decisions are already handled by admissions LifecycleService —
+//	  GET/PATCH /admin/refunds — and are NOT duplicated here.)
+//	College detail modal (L1491–1497): status pill + ARV level/score + %
+//	  profile complete, an identity/legal/contact summary, course count, and
+//	  confidential bank details (Super Admin only). Completion/ARV come from
+//	  the PortalProvider, which delegates to the catalog PortalService — the
+//	  single source of truth for the reference formulas (no duplication).
+//	Raise question (L1436–1445): subject "AARVETHU Admin question", a
+//	  notification to the target student with the exact reference text, and an
+//	  audit-log entry (trust rule §12.7).
 //
 // Scope decision (documented): GET /questions/{id} + POST /questions/{id}/responses
 // are DEFERRED — the reference UI and this client have no consumer for them
@@ -27,8 +27,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/aarvethu/server/internal/platform/realtime"
 	phttp "github.com/aarvethu/server/internal/platform/http"
+	"github.com/aarvethu/server/internal/platform/realtime"
 )
 
 // CompletionSummary is the admin-facing profile-completion summary: the
@@ -48,6 +48,9 @@ type PortalProvider interface {
 	// labels for one college (any status) — used by the admin colleges tab
 	// (reference L1469 "% complete") and the data-quality overview panel.
 	CollegeCompletion(ctx context.Context, tx pgx.Tx, collegeID string) (*CompletionSummary, error)
+	// CollegeCompletions computes the same canonical result for a list in one
+	// bulk read, avoiding the admin table's former N+1 portal loads.
+	CollegeCompletions(ctx context.Context, tx pgx.Tx, collegeIDs []string) (map[string]int, error)
 }
 
 // ARVView is the admin-facing ARV summary (reference L1492 pill).
@@ -167,6 +170,10 @@ func (s *ConsoleService) DataQuality(ctx context.Context, tx pgx.Tx) ([]DataQual
 // colleges tab "% complete", reference L1469).
 func (s *ConsoleService) CollegeCompletion(ctx context.Context, tx pgx.Tx, collegeID string) (*CompletionSummary, error) {
 	return s.portal.CollegeCompletion(ctx, tx, collegeID)
+}
+
+func (s *ConsoleService) CollegeCompletions(ctx context.Context, tx pgx.Tx, collegeIDs []string) (map[string]int, error) {
+	return s.portal.CollegeCompletions(ctx, tx, collegeIDs)
 }
 
 // VerifiedCollegeSummary is a {id, name} pair of a verified college.

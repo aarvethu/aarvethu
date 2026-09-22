@@ -73,6 +73,7 @@ DB_DSN=postgresql://<NEON_USER>:<NEON_PASSWORD>@<EP_ID>-pooler.<REGION>.aws.neon
 DB_MAINT_DSN=postgresql://<NEON_USER>:<NEON_PASSWORD>@<EP_ID>.<REGION>.aws.neon.tech/neondb?sslmode=require
 PGPOOL_MAX_CONNS=10
 PGPOOL_MIN_CONNS=2
+PG_STATEMENT_TIMEOUT=8s
 VALKEY_ADDR=<VALKEY_HOST>:6379
 VALKEY_PASSWORD=<VALKEY_PASSWORD>
 VALKEY_DB=0
@@ -283,6 +284,15 @@ API (`server-architecture.md §5.6a`). The client fetches a one-time ticket via
 
 Vercel's edge proxy caps proxied HTTP requests at ~10s, but WebSockets are an upgrade
 (not a timed request) and are proxied through rewrites, so the channel is not cut short.
+The server emits a browser-visible `{"type":"hb"}` data frame alongside each 25s
+protocol ping. The client treats 60s without any data frame as a dead connection and
+reconnects; protocol pong frames alone cannot satisfy this check because browsers do
+not expose them to JavaScript.
+
+`GET /healthz` reports live `postgres.latency_ms` and `valkey.latency_ms` values as
+well as their status. Compare these after deployment with the expected Render
+Singapore / Neon and Aiven ap-south-1 placement; the server logs the same probe once
+at startup. The endpoint returns 503 when either dependency probe fails.
 
 **If a proxy refuses the WebSocket upgrade** (or Valkey pub/sub is down), the client
 degrades automatically: the engagement hooks' `refetchInterval` becomes
