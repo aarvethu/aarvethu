@@ -1,0 +1,5 @@
+{
+  "extends": "@react-native/typescript-config/tsconfig.json",
+  "compilerOptions": { "baseUrl": ".", "paths": { "@mobile/*": ["src/*"] }, "strict": true },
+  "include": ["App.tsx", "src/**/*.ts", "src/**/*.tsx"]
+}
