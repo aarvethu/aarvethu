@@ -69,6 +69,10 @@ var forceRLSTables = []string{
 	"catalog.reviews",
 	"catalog.college_profile_views", // FORCEd in 021
 	"catalog.college_photos",        // FORCEd in 038
+	"catalog.college_score_events",  // FORCEd in 052
+	"catalog.college_earnings",      // FORCEd in 053
+	"catalog.college_payouts",       // FORCEd in 053
+	"catalog.contact_reveals",       // FORCEd in 055
 	// Student (6)
 	"student.student_profiles",
 	"student.student_personal",

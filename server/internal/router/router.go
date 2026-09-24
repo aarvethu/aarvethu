@@ -5,6 +5,7 @@ package router
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/aarvethu/server/internal/domain/partners"
 	"github.com/aarvethu/server/internal/domain/student"
 	"github.com/aarvethu/server/internal/domain/system"
+	"github.com/aarvethu/server/internal/domain/trustscore"
 	"github.com/aarvethu/server/internal/integration/payment"
 	"github.com/aarvethu/server/internal/integration/r2"
 	platformcache "github.com/aarvethu/server/internal/platform/cache"
@@ -92,7 +94,18 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		catalogHandler := catalog.NewHandler(catalogSvc)
 		catalogHandler.Routes(r)
 
+		// AARVETHU Trust Score engine (shared by the college portal, admissions
+		// transitions, payout worker and the Super-Admin rules console). The
+		// rule cache is primed at startup and refreshed after rule writes.
+		trustRepo := trustscore.NewRepository()
+		trustStore := trustscore.NewStore(trustRepo)
+		if err := trustStore.RefreshWithPool(context.Background(), pool); err != nil {
+			slog.Warn("trustscore: initial rule load failed, using defaults", "error", err)
+		}
+		trustSvc := trustscore.NewService(trustRepo, trustStore)
+
 		portalSvc := catalog.NewPortalService(catalogRepo, r2Svc)
+		portalSvc.SetTrustScore(trustSvc)
 		portalHandler := catalog.NewPortalHandler(portalSvc)
 		portalHandler.Routes(r)
 
@@ -136,9 +149,12 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		// Admissions domain — applications, drafts, timeline, the M2 status
 		// machine, payments, withdraw/cancel-admission, and refunds.
 		statusSvc := admissions.NewStatusService(admissionsRepo, publisher)
+		statusSvc.SetTrustScore(trustSvc)
 		paySvc := admissions.NewPaymentService(admissionsRepo, paymentGW, systemRepo, publisher)
 		paySvc.SetObserver(guideSvc)
+		paySvc.SetTrustScore(trustSvc)
 		lifeSvc := admissions.NewLifecycleService(admissionsRepo, publisher)
+		lifeSvc.SetTrustScore(trustSvc)
 		admissionsHandler := admissions.NewHandler(admissionsSvc, statusSvc, paySvc, lifeSvc)
 		admissionsHandler.Routes(r)
 
@@ -156,6 +172,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		adminSvc := admin.NewService(adminRepo)
 		adminConsole := admin.NewConsoleService(adminRepo, &portalAdapter{repo: catalogRepo, portal: portalSvc}, publisher)
 		adminHandler := admin.NewHandler(adminSvc, adminRepo, adminConsole)
+		adminHandler.SetTrustStore(trustStore)
 		adminHandler.Routes(r)
 		portalHandler.AdminRoutes(r)
 

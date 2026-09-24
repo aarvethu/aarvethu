@@ -93,9 +93,17 @@
  -- ═══ App config ═══
  INSERT INTO system.app_config (key, value, description) VALUES
      ('sla_hours', '24', 'Application review SLA in hours'),
-     ('app_fee_formula', '{"rate": 0.005, "base": 300}', 'Application fee = round(tuition * rate) + base'),
+     ('app_fee_formula', '{"rate": 0.005, "base": 300}', 'DEPRECATED — superseded by college fee + platform_application_fee'),
+     ('platform_application_fee', '250', 'Flat AARVETHU platform application fee (₹)'),
+     ('college_application_fee_max', '750', 'Maximum college-set application fee (₹)'),
      ('admission_fee_pct', '0.1', 'Admission fee = round(tuition * pct)'),
-     ('compare_max', '5', 'Max colleges in compare list');
+     ('compare_max', '5', 'Max colleges in compare list'),
+     ('score_penalty_config', '{"seat_update_stale": {"points": 2, "warn_hours": 48, "deduct_hours": 72, "repeat_days": 7, "weekly_cap": 10, "expiry_days": 90}, "sla_breach": {"points": 1, "sla_hours": 24, "weekly_cap": 10, "expiry_days": 90}, "paid_application_rejected": {"points": 2, "weekly_cap": 6, "expiry_days": 90}, "admission_cancelled": {"points": 10, "warn_threshold": 8, "suspend_threshold": 10, "expiry_days": 90}}', 'AARVETHU score penalty factors'),
+     ('score_bonus_config', '{"rating_weight": 40, "completion_weight": 30, "engagement_weight": 10, "verified_weight": 20, "seat_update_streak": {"points": 2, "cap": 6, "expiry_days": 90}, "sla_fast_response": {"points": 1, "cap": 5, "expiry_days": 90}, "admission_secured": {"points": 5, "expiry_days": 365}}', 'AARVETHU score bonus factors'),
+     ('score_cycle_reset', '{"month": 1, "day": 1}', 'Yearly cancellation-cycle reset date'),
+     ('support_contact', '{"email": "support@aarvethu.com", "phone": "+91-XXXXXXXXXX"}', 'Support contact shown to suspended colleges'),
+     ('payout_cycle', '{"days": 7}', 'College payout cycle length in days'),
+     ('growth_levels', '[{"level": 1, "name": "Starter", "min": 10, "unlock": "Standard listing"}, {"level": 2, "name": "Rising", "min": 100, "unlock": "Enhanced search visibility"}, {"level": 3, "name": "Premium", "min": 1000, "unlock": "Priority search placement"}, {"level": 4, "name": "Elite", "min": 10000, "unlock": "Top visibility + priority support"}]', 'College growth-level thresholds (leads)');
  
  -- ═══ Colleges ═══
  INSERT INTO catalog.colleges (id, name, short_name, college_code, institution_type, ownership, state, city, district, locality, pin, address, website, official_email, official_phone, alt_phone, established_year, partner_status, rating, reviews_count, score, sponsored, startup_flags, career_flags, industry_flags, panorama_scenes, scholarships, correction_note, description, students_count, linkedin_url, twitter_url, instagram_url, youtube_url, facebook_url, image_url, suspend_reason)

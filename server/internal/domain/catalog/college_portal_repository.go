@@ -365,6 +365,14 @@ func (r *Repository) UpdateSeats(ctx context.Context, tx pgx.Tx, collegeID, cour
 	return nil
 }
 
+// TouchSeatsUpdated stamps the college's seat-freshness timestamp (used by the
+// trustscan worker to detect stale seat data).
+func (r *Repository) TouchSeatsUpdated(ctx context.Context, tx pgx.Tx, collegeID string) error {
+	_, err := tx.Exec(ctx,
+		`UPDATE catalog.colleges SET seats_updated_at = now() WHERE id = $1::uuid`, collegeID)
+	return err
+}
+
 // SetReviewResponse writes the college's response on its own review.
 func (r *Repository) SetReviewResponse(ctx context.Context, tx pgx.Tx, collegeID, reviewID, response string) error {
 	tag, err := tx.Exec(ctx, `
@@ -460,6 +468,58 @@ func (r *Repository) RecordCollegeView(ctx context.Context, tx pgx.Tx, collegeID
 	_, err := tx.Exec(ctx,
 		`SELECT platform.fn_record_college_view($1::uuid, $2)`, collegeID, viewerEmail)
 	return err
+}
+
+// PortalLeads counts the college's growth "leads": profile views + submitted
+// applications + student questions (user-directed lead definition 2026-09-24).
+func (r *Repository) PortalLeads(ctx context.Context, tx pgx.Tx, collegeID string) (int, error) {
+	var leads int
+	err := tx.QueryRow(ctx, `
+		SELECT
+			(SELECT count(*) FROM catalog.college_profile_views WHERE college_id = $1::uuid)
+		  + (SELECT count(*) FROM admissions.applications WHERE college_id = $1::uuid)
+		  + (SELECT count(*) FROM engagement.questions WHERE to_college_id = $1::uuid)`,
+		collegeID).Scan(&leads)
+	return leads, err
+}
+
+// PortalEarnings is the analytics-tab sandbox money summary.
+type PortalEarnings struct {
+	Holdings         float64 `json:"holdings"`
+	NextPayoutAmount float64 `json:"next_payout_amount"`
+	NextPayoutDate   string  `json:"next_payout_date"`
+}
+
+// PortalEarnings sums the college's unpaid application-fee earnings (its share,
+// not the platform margin) and projects the next payout date.
+func (r *Repository) PortalEarnings(ctx context.Context, tx pgx.Tx, collegeID string, payoutDays int) (*PortalEarnings, error) {
+	if payoutDays <= 0 {
+		payoutDays = 7
+	}
+	var holdings float64
+	var lastEnd *time.Time
+	err := tx.QueryRow(ctx, `
+		SELECT
+			COALESCE((
+				SELECT sum(college_amount) FROM catalog.college_earnings
+				WHERE college_id = $1::uuid
+				  AND created_at > COALESCE((SELECT max(cycle_end) FROM catalog.college_payouts
+				                             WHERE college_id = $1::uuid), 'epoch'::timestamptz)
+			), 0),
+			(SELECT max(cycle_end) FROM catalog.college_payouts WHERE college_id = $1::uuid)`,
+		collegeID).Scan(&holdings, &lastEnd)
+	if err != nil {
+		return nil, err
+	}
+	next := time.Now().UTC()
+	if lastEnd != nil {
+		next = lastEnd.AddDate(0, 0, payoutDays)
+	}
+	return &PortalEarnings{
+		Holdings:         holdings,
+		NextPayoutAmount: holdings,
+		NextPayoutDate:   next.Format("2006-01-02"),
+	}, nil
 }
 
 // MotivationBanner is the honest loss-aversion aggregate (Phase F): the

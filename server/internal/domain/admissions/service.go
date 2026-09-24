@@ -48,6 +48,19 @@ import (
  	return out, nil
  }
  
+ // RevealCollegeContact spends 100 AARVETHU Credits to reveal the applicant's
+ // phone once (idempotent). Verified college ownership first for a clean 404.
+ func (s *Service) RevealCollegeContact(ctx context.Context, tx pgx.Tx, collegeID, applicationID string) (string, error) {
+ 	app, err := s.repo.LockApplicationForCollege(ctx, tx, applicationID, collegeID)
+ 	if err != nil {
+ 		return "", err
+ 	}
+ 	if app == nil {
+ 		return "", phttp.NewNotFound("application not found")
+ 	}
+ 	return s.repo.RevealCollegeAppContact(ctx, tx, applicationID)
+ }
+ 
  // CreateApplication validates that the course belongs to the college and creates
  // the application with an initial 'submitted' status.
  // Reference guards (ApplyFlow L1111–1131): college/course must exist and be

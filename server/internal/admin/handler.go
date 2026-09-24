@@ -27,20 +27,25 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/aarvethu/server/internal/domain/trustscore"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	pmw "github.com/aarvethu/server/internal/platform/middleware"
 )
 
 // Handler holds the admin HTTP handler dependencies.
 type Handler struct {
-	svc     *Service
-	repo    *Repository
-	console *ConsoleService
+	svc        *Service
+	repo       *Repository
+	console    *ConsoleService
+	trustStore *trustscore.Store
 }
 
 func NewHandler(svc *Service, repo *Repository, console *ConsoleService) *Handler {
 	return &Handler{svc: svc, repo: repo, console: console}
 }
+
+// SetTrustStore wires the score rule cache so rule edits apply immediately.
+func (h *Handler) SetTrustStore(s *trustscore.Store) { h.trustStore = s }
 
 // Routes registers the admin routes (mounted under /api).
 func (h *Handler) Routes(r chi.Router) {
@@ -66,6 +71,11 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Get("/colleges/{id}", h.CollegeDetail)
 		r.Get("/questions", h.ListQuestions)
 		r.Post("/questions", h.RaiseQuestion)
+		// Trust Rules console + payout settlement (WS2.5 / WS3).
+		r.Get("/trust-rules", h.GetTrustRules)
+		r.Put("/trust-rules", h.PutTrustRules)
+		r.Get("/payouts", h.ListPayouts)
+		r.Post("/payouts/{id}/settle", h.SettlePayout)
 	})
 }
 

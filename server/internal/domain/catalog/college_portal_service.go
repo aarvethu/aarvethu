@@ -48,6 +48,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/aarvethu/server/internal/domain/trustscore"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 )
 
@@ -131,14 +132,19 @@ type UpdateCourseRequest struct {
 
 // PortalService implements the college portal write side.
 type PortalService struct {
-	repo *Repository
-	r2   ImageStore // presign image URLs + upload college building photos
+	repo  *Repository
+	r2    ImageStore // presign image URLs + upload college building photos
+	trust *trustscore.Service
 }
 
 // NewPortalService creates the portal service.
 func NewPortalService(repo *Repository, r2 ImageStore) *PortalService {
 	return &PortalService{repo: repo, r2: r2}
 }
+
+// SetTrustScore wires the AARVETHU Score engine (optional; nil disables the
+// live score/penalty/growth sections).
+func (s *PortalService) SetTrustScore(t *trustscore.Service) { s.trust = t }
 
 // GetPortal returns the college's own full portal payload: detail, completion,
 // ARV, analytics, verification banner state.
@@ -166,12 +172,118 @@ func (s *PortalService) GetPortal(ctx context.Context, tx pgx.Tx, collegeID stri
 		return nil, err
 	}
 
-	return map[string]interface{}{
+	payload := map[string]interface{}{
 		"college":    detail,
 		"completion": completion,
 		"arv":        arv,
 		"analytics":  analytics,
-	}, nil
+	}
+	if s.trust != nil {
+		// Final score = reward base − active penalties (bounded, rolling).
+		health, err := s.trust.Recompute(ctx, tx, collegeID, arv.Score)
+		if err != nil {
+			return nil, err
+		}
+		arv.Score = health.Score
+		arv.Level, arv.NextLevel = arvLevelFor(health.Score)
+		arv.Breakdown["deductions"] = health.Score - health.Base
+		payload["arv"] = arv
+		payload["score_health"] = health
+		payload["scoring_rules"] = s.trust.Rules()
+
+		if earnings, err := s.repo.PortalEarnings(ctx, tx, collegeID, s.trust.Rules().Payout.Days); err != nil {
+			return nil, err
+		} else {
+			payload["earnings"] = earnings
+		}
+
+		leads, err := s.repo.PortalLeads(ctx, tx, collegeID)
+		if err != nil {
+			return nil, err
+		}
+		payload["growth"] = buildGrowth(leads, s.trust.Rules().Growth)
+	}
+	return payload, nil
+}
+
+// arvLevelFor selects the reference level + next level for a score.
+func arvLevelFor(score int) (ARVLevel, *ARVLevel) {
+	level := arvLevels[0]
+	for i := len(arvLevels) - 1; i >= 0; i-- {
+		if score >= arvLevels[i].Min {
+			level = arvLevels[i]
+			break
+		}
+	}
+	var next *ARVLevel
+	for i := range arvLevels {
+		if arvLevels[i].Min > score {
+			n := arvLevels[i]
+			next = &n
+			break
+		}
+	}
+	return level, next
+}
+
+// GrowthLevelView is one growth milestone with live progress.
+type GrowthLevelView struct {
+	Level         int    `json:"level"`
+	Name          string `json:"name"`
+	Min           int    `json:"min"`
+	Unlock        string `json:"unlock"`
+	Unlocked      bool   `json:"unlocked"`
+	ProgressPct   int    `json:"progress_pct"`
+	LeadsToNext   int    `json:"leads_to_next"`
+	NextThreshold int    `json:"next_threshold"`
+}
+
+// GrowthSummary is the Growth Levels tab payload.
+type GrowthSummary struct {
+	LeadsTotal int               `json:"leads_total"`
+	Levels     []GrowthLevelView `json:"levels"`
+}
+
+// buildGrowth turns the configured thresholds into progress-aware milestones.
+func buildGrowth(leads int, levels []trustscore.GrowthLevel) GrowthSummary {
+	summary := GrowthSummary{LeadsTotal: leads}
+	nextThreshold := 0
+	if len(levels) > 1 {
+		nextThreshold = levels[1].Min
+	}
+	for i, lv := range levels {
+		view := GrowthLevelView{
+			Level:         lv.Level,
+			Name:          lv.Name,
+			Min:           lv.Min,
+			Unlock:        lv.Unlock,
+			Unlocked:      leads >= lv.Min,
+			NextThreshold: nextThreshold,
+		}
+		if i+1 < len(levels) {
+			n := levels[i+1]
+			view.NextThreshold = n.Min
+			span := n.Min - lv.Min
+			if span > 0 {
+				done := leads - lv.Min
+				if done < 0 {
+					done = 0
+				}
+				if done > span {
+					done = span
+				}
+				view.ProgressPct = (done * 100) / span
+			}
+			if leads < n.Min {
+				view.LeadsToNext = n.Min - leads
+			}
+		} else {
+			view.ProgressPct = 100
+			view.NextThreshold = lv.Min
+		}
+		summary.Levels = append(summary.Levels, view)
+	}
+	return summary
 }
 
 // presignImageURL turns a stored R2 object key into a displayable presigned GET
@@ -259,22 +371,7 @@ func (s *PortalService) ComputeARV(d *CollegeDetail, completionPct int) ARVResul
 		verifiedPts = 20
 	}
 	score := min(100, ratingPts+completePts+engagementPts+verifiedPts)
-
-	level := arvLevels[0]
-	for i := len(arvLevels) - 1; i >= 0; i-- {
-		if score >= arvLevels[i].Min {
-			level = arvLevels[i]
-			break
-		}
-	}
-	var next *ARVLevel
-	for i := range arvLevels {
-		if arvLevels[i].Min > score {
-			n := arvLevels[i]
-			next = &n
-			break
-		}
-	}
+	level, next := arvLevelFor(score)
 
 	return ARVResult{
 		Score: score,
@@ -542,7 +639,25 @@ func (s *PortalService) ReorderCollegePhotos(ctx context.Context, tx pgx.Tx, col
 // (aarvethu-app-v8.html L1270–1374).
 func (s *PortalService) UpdateSection(ctx context.Context, tx pgx.Tx, collegeID, section string, fields map[string]interface{}) error {
 	switch section {
-	case "legal", "representative", "bank", "infra", "admission", "placement", "hostel", "food":
+	case "admission":
+		// The college's own application fee is bounded ₹0–750 (the platform
+		// adds a flat ₹250 on top; deviation 2026-09-24).
+		if v, ok := fields["application_fee"]; ok && v != nil {
+			fee, ok := toFloat(v)
+			if !ok {
+				return phttp.NewBadRequest("application_fee must be a number")
+			}
+			if fee < 0 || fee > 750 {
+				return phttp.NewBadRequest("Application fee must be between ₹0 and ₹750.")
+			}
+		}
+		fallthrough
+	case "legal", "representative", "bank", "infra", "placement", "hostel", "food":
+		// Mandatory fields are enforced server-side too (trust rule §3.4),
+		// mirroring the client edit-mode gate.
+		if err := validateRequiredSectionFields(section, fields); err != nil {
+			return err
+		}
 		return s.repo.UpsertSection(ctx, tx, collegeID, section, fields)
 	case "startup":
 		return s.repo.UpdateFlags(ctx, tx, collegeID, "startup_flags", fields, startupFlagKeys)
@@ -550,6 +665,47 @@ func (s *PortalService) UpdateSection(ctx context.Context, tx pgx.Tx, collegeID,
 		return s.repo.UpdateFlags(ctx, tx, collegeID, "career_flags", fields, careerFlagKeys)
 	default:
 		return phttp.NewBadRequest("unknown section: " + section)
+	}
+}
+
+// requiredSectionFields lists the mandatory columns per section; a section that
+// is being saved must carry all of them (empty values are rejected). Mirrors
+// the client edit-mode gate (WS9).
+var requiredSectionFields = map[string][]string{
+	"representative": {"name", "designation", "email", "mobile"},
+	"bank":           {"account_name", "account_number", "ifsc"},
+	"infra":          {"campus_area"},
+	"admission":      {"eligibility", "required_documents"},
+	"placement":      {"percentage", "avg_package"},
+	"hostel":         {"amenities"},
+	"food":           {"options"},
+}
+
+// validateRequiredSectionFields rejects a section save missing a mandatory
+// field with a field-level error the client can map back.
+func validateRequiredSectionFields(section string, fields map[string]interface{}) error {
+	for _, key := range requiredSectionFields[section] {
+		v, present := fields[key]
+		if !present || isEmptyFieldValue(v) {
+			return phttp.NewBadRequest("missing required field: " + section + "." + key)
+		}
+	}
+	return nil
+}
+
+// isEmptyFieldValue reports whether a required field value is blank.
+func isEmptyFieldValue(v interface{}) bool {
+	switch t := v.(type) {
+	case nil:
+		return true
+	case string:
+		return strings.TrimSpace(t) == ""
+	case []interface{}:
+		return len(t) == 0
+	case map[string]interface{}:
+		return len(t) == 0
+	default:
+		return false
 	}
 }
 
@@ -653,7 +809,14 @@ func (s *PortalService) UpdateSeats(ctx context.Context, tx pgx.Tx, collegeID, c
 			return phttp.NewBadRequest("invalid seat status")
 		}
 	}
-	return s.repo.UpdateSeats(ctx, tx, collegeID, courseID, seatsTotal, seatsRemaining, seatStatus)
+	if seatsTotal == nil && seatsRemaining == nil && seatStatus == nil {
+		return nil
+	}
+	if err := s.repo.UpdateSeats(ctx, tx, collegeID, courseID, seatsTotal, seatsRemaining, seatStatus); err != nil {
+		return err
+	}
+	// Stamp freshness so the trustscan worker can flag stale seat data.
+	return s.repo.TouchSeatsUpdated(ctx, tx, collegeID)
 }
 
 // ReplyReview appends the college response (reference L1266–1269 — no length
@@ -686,6 +849,23 @@ func orDefault(v, d string) string {
 		return d
 	}
 	return v
+}
+
+// toFloat coerces a JSON-decoded value to float64.
+func toFloat(v interface{}) (float64, bool) {
+	switch n := v.(type) {
+	case json.Number:
+		f, err := n.Float64()
+		return f, err == nil
+	case float64:
+		return n, true
+	case int:
+		return float64(n), true
+	case int64:
+		return float64(n), true
+	default:
+		return 0, false
+	}
 }
 
 // toInt coerces a JSON-decoded value to int. Accepts json.Number, float64

@@ -111,11 +111,19 @@ func (r *Repository) ListApplicationsForCollege(ctx context.Context, tx pgx.Tx, 
  		SELECT a.id::text, a.app_number, a.college_id::text, c.name, COALESCE(c.short_name,''),
  		       a.course_id::text, co.name, co.degree, a.status::text,
  		       COALESCE(a.admission_number,''), a.created_at::text, a.updated_at::text,
- 		       a.student_email, COALESCE(u.name,'')
+ 		       a.student_id::text, a.student_email, COALESCE(u.name,''),
+ 		       COALESCE(pay.amount,0), COALESCE(pay.college_fee,0), COALESCE(pay.platform_fee,0),
+ 		       COALESCE(pay.txn_id,''), COALESCE(pay.status::text,''), COALESCE(pay.method::text,'')
  		FROM admissions.applications a
  		JOIN catalog.colleges c ON c.id = a.college_id
  		JOIN catalog.courses co ON co.id = a.course_id
  		LEFT JOIN platform.users u ON u.email = a.student_email
+ 		LEFT JOIN LATERAL (
+ 		    SELECT amount, college_fee, platform_fee, txn_id, status, method
+ 		    FROM admissions.payments p
+ 		    WHERE p.application_id = a.id AND p.type = 'application_fee' AND p.status = 'paid'
+ 		    ORDER BY p.created_at LIMIT 1
+ 		) pay ON true
  		WHERE a.college_id = $1::uuid
  		ORDER BY a.created_at DESC`, collegeID)
 	if err != nil {
@@ -129,7 +137,9 @@ func (r *Repository) ListApplicationsForCollege(ctx context.Context, tx pgx.Tx, 
 		if err := rows.Scan(&it.ID, &it.AppNumber, &it.CollegeID, &it.CollegeName, &it.CollegeShort,
 			&it.CourseID, &it.CourseName, &it.CourseDegree, &it.Status,
 			&it.AdmissionNumber, &it.CreatedAt, &it.UpdatedAt,
-			&it.StudentEmail, &it.StudentName); err != nil {
+			&it.StudentID, &it.StudentEmail, &it.StudentName,
+			&it.AppFeeAmount, &it.AppFeeCollege, &it.AppFeePlatform,
+			&it.PaymentTxnID, &it.PaymentStatus, &it.PaymentMethod); err != nil {
 			return nil, err
 		}
 		items = append(items, it)
@@ -138,7 +148,7 @@ func (r *Repository) ListApplicationsForCollege(ctx context.Context, tx pgx.Tx, 
 		return nil, err
 	}
 
-	// Attach the latest timeline entry for each application.
+	// Attach the latest timeline entry + masked/revealed contact per application.
 	for i := range items {
 		latest, err := r.LatestTimeline(ctx, tx, items[i].ID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -147,8 +157,40 @@ func (r *Repository) ListApplicationsForCollege(ctx context.Context, tx pgx.Tx, 
 		if latest != nil {
 			items[i].LatestEntry = latest
 		}
+		mobile, revealed, err := r.CollegeAppContact(ctx, tx, items[i].ID)
+		if err != nil {
+			return nil, err
+		}
+		items[i].StudentMobile = mobile
+		items[i].MobileRevealed = revealed
 	}
 	return items, nil
+}
+
+// CollegeAppContact returns the masked (or revealed) mobile for one of the
+// college's applications via the SECURITY DEFINER helper (055).
+func (r *Repository) CollegeAppContact(ctx context.Context, tx pgx.Tx, applicationID string) (string, bool, error) {
+	var mobile string
+	var revealed bool
+	err := tx.QueryRow(ctx,
+		`SELECT mobile, revealed FROM catalog.fn_college_app_contact($1::uuid)`,
+		applicationID).Scan(&mobile, &revealed)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", false, nil
+		}
+		return "", false, err
+	}
+	return mobile, revealed, nil
+}
+
+// RevealCollegeAppContact spends 100 credits to reveal the application's phone
+// (idempotent) and returns the full number.
+func (r *Repository) RevealCollegeAppContact(ctx context.Context, tx pgx.Tx, applicationID string) (string, error) {
+	var mobile string
+	err := tx.QueryRow(ctx,
+		`SELECT catalog.fn_college_reveal_contact($1::uuid)`, applicationID).Scan(&mobile)
+	return mobile, err
 }
 
 // ListApplications returns the current student's applications with college/course
@@ -497,6 +539,15 @@ func nullIfEmpty(s string) interface{} {
 	return s
 }
 
+// nullFloat maps a zero breakdown component to SQL NULL (admission-fee rows
+// carry no application-fee split).
+func nullFloat(f float64) interface{} {
+	if f == 0 {
+		return nil
+	}
+	return f
+}
+
 // ─── Status machine (M2) ─────────────────────────────────────────────────────
 
 // LockApplicationForCollege fetches an application FOR UPDATE (row lock for
@@ -572,28 +623,31 @@ func (r *Repository) InsertNotification(ctx context.Context, tx pgx.Tx, userEmai
 
 // InsertPayment records a completed payment with the consent snapshot
 // (reference: {termsVersion, refundPolicyVersion, acceptedAt}, L935).
-func (r *Repository) InsertPayment(ctx context.Context, tx pgx.Tx, applicationID string, ptype, method, txnID, gatewayRef, termsVersion, refundVersion string, amount float64) error {
-	_, err := tx.Exec(ctx, `
+func (r *Repository) InsertPayment(ctx context.Context, tx pgx.Tx, applicationID string, ptype, method, txnID, gatewayRef, termsVersion, refundVersion string, amount, collegeFee, platformFee float64) (string, error) {
+	var id string
+	err := tx.QueryRow(ctx, `
  		INSERT INTO admissions.payments
- 			(application_id, type, amount, method, status, txn_id, gateway_ref,
+ 			(application_id, type, amount, college_fee, platform_fee, method, status, txn_id, gateway_ref,
  			 consent_terms_version, consent_refund_version, consent_accepted_at)
- 		VALUES ($1::uuid, $2::payment_type, $3, $4::payment_method, 'paid', $5, $6, $7, $8, now())`,
-		applicationID, ptype, amount, method, txnID, nullIfEmpty(gatewayRef),
-		nullIfEmpty(termsVersion), nullIfEmpty(refundVersion))
-	return err
+ 		VALUES ($1::uuid, $2::payment_type, $3, $4, $5, $6::payment_method, 'paid', $7, $8, $9, $10, now())
+ 		RETURNING id::text`,
+		applicationID, ptype, amount, nullFloat(collegeFee), nullFloat(platformFee), method, txnID, nullIfEmpty(gatewayRef),
+		nullIfEmpty(termsVersion), nullIfEmpty(refundVersion)).Scan(&id)
+	return id, err
 }
 
 // FindPayment returns the student's first payment of the given type for an
 // application (reference: payments.find(p => p.type === ...)).
 func (r *Repository) FindPayment(ctx context.Context, tx pgx.Tx, applicationID, ptype string) (*Payment, error) {
 	row := tx.QueryRow(ctx, `
- 		SELECT id::text, application_id::text, type::text, amount, status::text,
+ 		SELECT id::text, application_id::text, type::text, amount,
+ 		       COALESCE(college_fee,0), COALESCE(platform_fee,0), status::text,
  		       COALESCE(txn_id,''), COALESCE(gateway_ref,''), created_at::text
  		FROM admissions.payments
  		WHERE application_id = $1::uuid AND type = $2::payment_type
  		ORDER BY created_at LIMIT 1`, applicationID, ptype)
 	var p Payment
-	err := row.Scan(&p.ID, &p.ApplicationID, &p.Type, &p.Amount, &p.Status,
+	err := row.Scan(&p.ID, &p.ApplicationID, &p.Type, &p.Amount, &p.CollegeFee, &p.PlatformFee, &p.Status,
 		&p.TxnID, &p.GatewayRef, &p.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -608,7 +662,9 @@ func (r *Repository) FindPayment(ctx context.Context, tx pgx.Tx, applicationID, 
 // ApplicationCard: app.payments — receipts per application). RLS scopes rows.
 func (r *Repository) ListPayments(ctx context.Context, tx pgx.Tx, applicationID string) ([]Payment, error) {
 	rows, err := tx.Query(ctx, `
- 		SELECT id::text, application_id::text, type::text, amount, method::text, status::text,
+ 		SELECT id::text, application_id::text, type::text, amount,
+ 		       COALESCE(college_fee,0), COALESCE(platform_fee,0),
+ 		       method::text, status::text,
  		       COALESCE(txn_id,''), COALESCE(gateway_ref,''), created_at::text
  		FROM admissions.payments
  		WHERE application_id = $1::uuid
@@ -620,7 +676,8 @@ func (r *Repository) ListPayments(ctx context.Context, tx pgx.Tx, applicationID 
 	var out []Payment
 	for rows.Next() {
 		var p Payment
-		if err := rows.Scan(&p.ID, &p.ApplicationID, &p.Type, &p.Amount, &p.Method, &p.Status,
+		if err := rows.Scan(&p.ID, &p.ApplicationID, &p.Type, &p.Amount,
+			&p.CollegeFee, &p.PlatformFee, &p.Method, &p.Status,
 			&p.TxnID, &p.GatewayRef, &p.CreatedAt); err != nil {
 			return nil, err
 		}
@@ -644,6 +701,32 @@ func (r *Repository) GetCancellationDays(ctx context.Context, tx pgx.Tx, college
 		return nil, err
 	}
 	return days, nil
+}
+
+// GetCollegeApplicationFee returns the college's own application fee
+// (catalog.college_admission.application_fee), 0 when unset. The platform adds
+// a flat AARVETHU fee on top.
+func (r *Repository) GetCollegeApplicationFee(ctx context.Context, tx pgx.Tx, collegeID string) (float64, error) {
+	var fee float64
+	err := tx.QueryRow(ctx, `
+		SELECT COALESCE(application_fee, 0) FROM catalog.college_admission
+		WHERE college_id = $1::uuid`, collegeID).Scan(&fee)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	return fee, err
+}
+
+// InsertCollegeEarning appends the college's split of a paid application fee to
+// the sandbox earnings ledger (idempotent per payment).
+func (r *Repository) InsertCollegeEarning(ctx context.Context, tx pgx.Tx, collegeID, applicationID, paymentID string, collegeAmount, platformAmount float64, txnID string) error {
+	_, err := tx.Exec(ctx, `
+		INSERT INTO catalog.college_earnings
+			(college_id, application_id, payment_id, college_amount, platform_amount, txn_id)
+		VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6)
+		ON CONFLICT (payment_id) DO NOTHING`,
+		collegeID, applicationID, paymentID, collegeAmount, platformAmount, txnID)
+	return err
 }
 
 // GetCollegeName returns the college's display name (for notifications —

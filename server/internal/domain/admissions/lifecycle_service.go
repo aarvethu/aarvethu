@@ -36,14 +36,16 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/aarvethu/server/internal/platform/realtime"
+	"github.com/aarvethu/server/internal/domain/trustscore"
 	phttp "github.com/aarvethu/server/internal/platform/http"
+	"github.com/aarvethu/server/internal/platform/realtime"
 )
 
 // LifecycleService implements student-side lifecycle actions.
 type LifecycleService struct {
-	repo *Repository
-	pub  realtime.Publisher
+	repo  *Repository
+	pub   realtime.Publisher
+	trust *trustscore.Service
 }
 
 // NewLifecycleService creates the lifecycle service. pub may be nil to disable
@@ -51,6 +53,10 @@ type LifecycleService struct {
 func NewLifecycleService(repo *Repository, pub realtime.Publisher) *LifecycleService {
 	return &LifecycleService{repo: repo, pub: pub}
 }
+
+// SetTrustScore wires the AARVETHU Score engine (admission-cancellation penalty
+// + suspension ladder).
+func (s *LifecycleService) SetTrustScore(t *trustscore.Service) { s.trust = t }
  
  // Withdraw retracts the student's application with the reference 50% refund
  // request (L893–905).
@@ -218,11 +224,20 @@ func NewLifecycleService(repo *Repository, pub realtime.Publisher) *LifecycleSer
  	if rr.Status != "requested" {
  		return nil, phttp.NewBadRequest("refund request already decided")
  	}
- 	if err := s.repo.SetRefundDecision(ctx, tx, refundID, decision, adminEmail); err != nil {
- 		return nil, err
- 	}
- 
- 	// Notification (reference L1391, exact template).
+	if err := s.repo.SetRefundDecision(ctx, tx, refundID, decision, adminEmail); err != nil {
+		return nil, err
+	}
+
+	// An approved admission-fee cancellation ends the admission; record the
+	// trust-score event (best-effort) so the college's cycle ladder can run.
+	if s.trust != nil && rr.Type == "admission_fee" && decision == "approved" {
+		if app, err := s.repo.GetApplicationByID(ctx, tx, rr.ApplicationID); err == nil && app != nil {
+			_, _ = s.trust.RecordAdmissionCancelled(ctx, tx, app.CollegeID, app.ID,
+				"Admission cancelled and refunded")
+		}
+	}
+
+	// Notification (reference L1391, exact template).
  	typeLabel := "application fee refund"
  	if rr.Type == "admission_fee" {
  		typeLabel = "admission cancellation"

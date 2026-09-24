@@ -252,7 +252,13 @@ func main() {
 			// SECURITY DEFINER functions reassigned to neondb_owner and
 			// rebuilds RLS policies on owner-owned tables.
 			base == "050_guidance_lead_enums.sql" ||
-			base == "051_guidance_lead_marketplace.sql"
+			base == "051_guidance_lead_marketplace.sql" ||
+			// 052/053 create SECURITY DEFINER functions + insert app_config
+			// seeds, both owner-role operations.
+			base == "052_score_engine.sql" ||
+			base == "053_college_earnings.sql" ||
+			base == "054_payment_fee_breakdown.sql" ||
+			base == "055_college_contact_reveals.sql"
 		target := pool
 		if needsSuperuser || useMaintenance {
 			target = seedPool

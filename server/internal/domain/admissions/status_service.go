@@ -30,6 +30,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/aarvethu/server/internal/domain/trustscore"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	"github.com/aarvethu/server/internal/platform/realtime"
 )
@@ -70,8 +71,9 @@ var transitionNotes = map[string]string{
 
 // StatusService implements college-side status transitions.
 type StatusService struct {
-	repo *Repository
-	pub  realtime.Publisher
+	repo  *Repository
+	pub   realtime.Publisher
+	trust *trustscore.Service
 }
 
 // NewStatusService creates the status service. pub may be nil to disable
@@ -79,6 +81,10 @@ type StatusService struct {
 func NewStatusService(repo *Repository, pub realtime.Publisher) *StatusService {
 	return &StatusService{repo: repo, pub: pub}
 }
+
+// SetTrustScore wires the AARVETHU Score engine (SLA breach / rejection
+// penalties and the fast-response earn-back).
+func (s *StatusService) SetTrustScore(t *trustscore.Service) { s.trust = t }
 
 // ChangeStatus moves an application to newStatus on behalf of a college user.
 // Reference changeStatus (L1232–1241): update, timeline entry with note,
@@ -126,6 +132,29 @@ func (s *StatusService) ChangeStatus(ctx context.Context, tx pgx.Tx, collegeID, 
 	}
 	if err := s.repo.InsertTimeline(ctx, tx, applicationID, newStatus, note, actorEmail, "college"); err != nil {
 		return nil, err
+	}
+
+	// AARVETHU Score events (best-effort side effects; never block the
+	// transition). SLA is judged on the status the application was leaving.
+	if s.trust != nil {
+		if app.Status == "submitted" {
+			if sla := SLAStatus(app.Status, app.CreatedAt); sla != nil {
+				if sla.Overdue {
+					_, _ = s.trust.RecordPenalty(ctx, tx, collegeID, trustscore.EventSLABreach,
+						"application", applicationID, "Application exceeded the 24h review SLA")
+				} else {
+					_, _ = s.trust.RecordBonus(ctx, tx, collegeID, trustscore.EventSLAFastResponse,
+						"application", applicationID, "Application reviewed within SLA",
+						s.trust.Rules().Bonuses.SLAFastResponse)
+				}
+			}
+		}
+		if newStatus == "rejected" {
+			if paid, err := s.repo.HasPaidPayment(ctx, tx, applicationID, "application_fee"); err == nil && paid {
+				_, _ = s.trust.RecordPenalty(ctx, tx, collegeID, trustscore.EventPaidApplicationRejected,
+					"application", applicationID, "Rejected an application the student had paid for")
+			}
+		}
 	}
 
 	// Student notification (reference template, L1237).

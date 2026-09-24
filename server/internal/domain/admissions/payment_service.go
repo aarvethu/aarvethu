@@ -35,10 +35,18 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/aarvethu/server/internal/domain/trustscore"
 	"github.com/aarvethu/server/internal/integration/payment"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	"github.com/aarvethu/server/internal/platform/realtime"
 )
+
+// PlatformApplicationFee is the flat AARVETHU application fee added on top of
+// the college's own fee (user-directed deviation 2026-09-24).
+const PlatformApplicationFee = 250.0
+
+// MaxCollegeApplicationFee is the maximum a college may set (₹0–750).
+const MaxCollegeApplicationFee = 750.0
 
 // PaymentService wires payments to the repository and gateway.
 type PaymentService struct {
@@ -47,6 +55,7 @@ type PaymentService struct {
 	terms    TermsProvider
 	pub      realtime.Publisher
 	observer PaymentObserver
+	trust    *trustscore.Service
 }
 
 type PaymentObserver interface {
@@ -67,11 +76,8 @@ func NewPaymentService(repo *Repository, gw *payment.Service, terms TermsProvide
 
 func (s *PaymentService) SetObserver(observer PaymentObserver) { s.observer = observer }
 
-// ApplicationFee computes the application fee (reference L1133):
-// ROUND(tuition * 0.005) + 300.
-func ApplicationFee(tuition float64) float64 {
-	return math.Round(tuition*0.005) + 300
-}
+// SetTrustScore wires the AARVETHU Score engine (admission_secured bonus).
+func (s *PaymentService) SetTrustScore(t *trustscore.Service) { s.trust = t }
 
 // AdmissionFee computes the admission fee (reference L892): ROUND(tuition * 0.1).
 func AdmissionFee(tuition float64) float64 {
@@ -94,6 +100,8 @@ type PayResult struct {
 	AdmissionNumber string  `json:"admission_number,omitempty"`
 	TxnID           string  `json:"txn_id"`
 	Amount          float64 `json:"amount"`
+	CollegeFee      float64 `json:"college_fee,omitempty"`
+	PlatformFee     float64 `json:"platform_fee,omitempty"`
 	SeatsRemaining  int     `json:"seats_remaining,omitempty"`
 	OffersClosed    int     `json:"offers_closed,omitempty"`
 }
@@ -136,13 +144,25 @@ func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string
 		return nil, err
 	}
 
-	var amount float64
+	var amount, collegeFee, platformFee float64
 	switch req.Type {
 	case "application_fee":
 		if app.Status == "" {
 			return nil, phttp.NewBadRequest("application not yet submitted")
 		}
-		amount = ApplicationFee(tuition)
+		// College fee (₹0–750) + flat AARVETHU platform fee (deviation 2026-09-24).
+		collegeFee, err = s.repo.GetCollegeApplicationFee(ctx, tx, app.CollegeID)
+		if err != nil {
+			return nil, err
+		}
+		if collegeFee < 0 {
+			collegeFee = 0
+		}
+		if collegeFee > MaxCollegeApplicationFee {
+			collegeFee = MaxCollegeApplicationFee
+		}
+		platformFee = PlatformApplicationFee
+		amount = collegeFee + platformFee
 	case "admission_fee":
 		// Offer must be issued and accepted before the admission fee.
 		if app.Status != "offer" {
@@ -157,6 +177,8 @@ func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string
 			Status:        "failed",
 			ApplicationID: app.ID,
 			Amount:        amount,
+			CollegeFee:    collegeFee,
+			PlatformFee:   platformFee,
 		}, nil
 	}
 	if req.Outcome != "" && req.Outcome != "success" {
@@ -179,8 +201,9 @@ func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string
 		}
 	}
 
-	if err := s.repo.InsertPayment(ctx, tx, app.ID, req.Type, req.Method,
-		res.TxnID, res.GatewayRef, termsVersion, refundVersion, amount); err != nil {
+	paymentID, err := s.repo.InsertPayment(ctx, tx, app.ID, req.Type, req.Method,
+		res.TxnID, res.GatewayRef, termsVersion, refundVersion, amount, collegeFee, platformFee)
+	if err != nil {
 		return nil, err
 	}
 
@@ -189,9 +212,16 @@ func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string
 		ApplicationID: app.ID,
 		TxnID:         res.TxnID,
 		Amount:        amount,
+		CollegeFee:    collegeFee,
+		PlatformFee:   platformFee,
 	}
 
 	if req.Type == "application_fee" {
+		// Sandbox earnings ledger: the college's split awaits its payout cycle.
+		if err := s.repo.InsertCollegeEarning(ctx, tx, app.CollegeID, app.ID, paymentID,
+			collegeFee, platformFee, res.TxnID); err != nil {
+			return nil, err
+		}
 		if s.observer != nil {
 			if err := s.observer.OnPaymentPaid(ctx, tx, studentEmail, app.ID); err != nil {
 				return nil, err
@@ -280,6 +310,14 @@ func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string
 	// Push a notif hint so the student's badge/list refresh in realtime.
 	if s.pub != nil {
 		s.pub.PublishAfterCommit(ctx, realtime.NotifTopic(studentEmail), `{"reason":"changed"}`)
+	}
+	// Earn-back: a confirmed admission signals a college students trust.
+	if s.trust != nil {
+		if _, err := s.trust.RecordBonus(ctx, tx, app.CollegeID,
+			trustscore.EventAdmissionSecured, "application", app.ID,
+			"Student admission confirmed", s.trust.Rules().Bonuses.AdmissionSecured); err != nil {
+			return nil, err
+		}
 	}
 	if s.observer != nil {
 		if err := s.observer.OnPaymentPaid(ctx, tx, studentEmail, app.ID); err != nil {

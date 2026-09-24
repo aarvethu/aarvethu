@@ -83,6 +83,7 @@
  	}
  	// College portal applications review tab (reference L1255–1260).
  	r.Get("/college/applications", h.ListCollegeApplications)
+ 	r.Post("/college/applications/{id}/reveal-contact", h.RevealCollegeContact)
  }
  
  // requireStudent resolves the RLS transaction and the current user's identity.
@@ -618,5 +619,34 @@ func (h *Handler) GetTimeline(w http.ResponseWriter, r *http.Request) {
  	phttp.JSON(w, http.StatusOK, map[string]interface{}{
  		"applications": items,
  		"count":        len(items),
+ 	})
+ }
+
+ // RevealCollegeContact handles POST /college/applications/{id}/reveal-contact —
+ // spends 100 AARVETHU Credits to reveal the applicant's phone once.
+ func (h *Handler) RevealCollegeContact(w http.ResponseWriter, r *http.Request) {
+ 	tx := pmw.GetTx(r.Context())
+ 	if tx == nil {
+ 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+ 		return
+ 	}
+ 	collegeID := pmw.GetCollegeID(r.Context())
+ 	if pmw.GetRole(r.Context()) != "college" || collegeID == "" {
+ 		phttp.Error(w, http.StatusForbidden, "college role required")
+ 		return
+ 	}
+ 	id := chi.URLParam(r, "id")
+ 	if !phttp.ValidUUID(id) {
+ 		phttp.Error(w, http.StatusBadRequest, "invalid application id")
+ 		return
+ 	}
+ 	mobile, err := h.svc.RevealCollegeContact(r.Context(), tx, collegeID, id)
+ 	if err != nil {
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
+ 	phttp.JSON(w, http.StatusOK, map[string]interface{}{
+ 		"mobile":   mobile,
+ 		"revealed": true,
  	})
  }
