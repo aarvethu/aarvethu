@@ -1310,3 +1310,34 @@ Files: `server/internal/domain/partners/{model,repository,service,handler,webp}.
 There is no automated browser suite. Verified with `go build/vet/test ./...`,
 `npx tsc --noEmit`, `npm run lint`, and `npm run build`, plus a manual walkthrough
 against the seeded local dev stack (AGENTS.md §4).
+
+---
+
+### §6.1z Guidance-as-lead marketplace (user-directed deviation, 2026-09-24)
+
+Supersedes the §6.1x guide-marketplace copy where it conflicts. Guidance is no
+longer a student-picks-a-guide flow; it is a broadcast lead.
+
+- **Students receive 500 free AARVETHU Credits at registration** (identity domain)
+  and can never top up. `/guides` ("Student Guide") is now a **Get Guidance**
+  page: a credits card, a college-picker request form that sends one
+  guide-agnostic request for a flat 100 credits (escrow-held), a "My requests"
+  list with status badges and Cancel & refund while pending, plus the existing
+  "My guide" enrollment/access card and post-completion review. There is **no
+  guide list, guide detail page (`/guides/[id]` removed), guide choice modal, or
+  mock top-up**. The college picker reuses `useColleges` + `useCollegeDetail`
+  (`?collegeId=` deep link still prefills it).
+- **Consultants** see guidance requests as open leads in the Leads tab
+  (`Accept guidance · 100 credits`); acquiring assigns + enrolls the student and
+  immediately shows the student email. The student phone is a separate
+  `Reveal phone · 100 credits` action (once per lead). The **Requests tab and its
+  nav item are removed**; "Mark completed" stays in the CRM tab. Wallet top-up
+  remains consultant-only.
+
+Files: `client/web/src/features/student/guides.tsx`,
+`client/web/src/features/guide/{hooks.ts,guide-area.tsx}`,
+`client/web/src/features/guide/tabs/{leads,dashboard,wallet}.tsx` (requests tab
+deleted), `client/web/src/components/nav-config.ts`,
+`client/web/src/lib/realtime-bridge.tsx`. Server:
+`server/internal/domain/credits/`, migrations
+`050_guidance_lead_enums.sql` / `051_guidance_lead_marketplace.sql`.

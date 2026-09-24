@@ -1054,21 +1054,35 @@ supports VP8 / VP8L / VP8X headers.
 
 ---
 
-## 13. Consultant CRM schema (`crm`, migrations 041–046)
+## 13. Consultant CRM schema (`crm`, migrations 041–051)
 
-The Student Guide platform is isolated in `crm`. `guide_profiles` is the public,
-contact-free directory; user-keyed `wallets` plus append-only `wallet_txns` implement
-integer AARVETHU Credits for students and guides. `credit_holds` records one
-`held|captured|refunded` guidance escrow per request: request debits the student,
-rejection/cancellation refunds the student, and completion credits the guide with
-`guidance_payout`. `leads`, `lead_acquisitions`, append-only `contact_unlocks`, and
-append-only `lead_events` implement one-guide-per-lead acquisition. A daily unique
-key on `(student_id, college_id, source, announced_date)` complements the service's
-seven-day idempotency lookup.
+The Student Guide platform is isolated in `crm`. `guide_profiles` holds consultant
+metadata (no longer a public directory). User-keyed `wallets` plus append-only
+`wallet_txns` implement integer AARVETHU Credits for students and guides; both
+roles receive a one-time 500-credit `signup_bonus` (`fn_grant_signup_credits`,
+also fired by a `guide_profiles` insert trigger for consultants). `credit_holds`
+records one `held|captured|refunded` guidance escrow per request. Its `guide_id`
+is NULL while the request is unacquired: the request debits the student, and on
+acquisition the hold is assigned to the acquiring consultant. Cancellation
+refunds the student; completion credits the consultant with `guidance_payout`.
 
-`guidance_requests` records student-to-guide paid requests. `guide_reviews` permits
-one 1–5 review per completed request and derives `guide_profiles.rating_avg` and
-`rating_count`. Acceptance creates one
+Guidance is a lead marketplace. `guidance_requests` is guide-agnostic
+(`guide_id` NULL until acquired; lifecycle `requested → acquired → completed`,
+plus `cancelled`). Submitting a request creates an open `leads` row with
+`source='guidance_request'` and `guidance_request_id`, priced at a flat 100 and
+broadcast to every consultant. `crm.fn_acquire_lead` atomically debits 100 guide
+credits, records `lead_acquisitions`, assigns the request
+(`guide_id`, `status='acquired'`), and creates the `crm_students` enrollment.
+The first acquisition of the student's phone costs another 100 credits inside
+`crm.fn_guide_reveal_contact` (idempotent via append-only `contact_unlocks`,
+`kind='call'`; `kind='share'` is free). Browsing leads keep their region/specialty
+matching and 25/50 pricing; guidance leads bypass that filter. Unique indexes are
+partial: browsing leads keep one-per-day on
+`(student_id, college_id, source, announced_date) WHERE guidance_request_id IS NULL`,
+and each guidance request gets exactly one lead.
+
+`guide_reviews` permits one 1–5 review per completed request and derives
+`guide_profiles.rating_avg` / `rating_count`. Acquisition creates one
 `crm_students` enrollment per guide/student. `crm_notes` and `crm_stage_log` are
 append-only; the pipeline enum is `new → contacted → profile → forms → submitted →
 payment_pending → locked → won`, with `lost` allowed by the service from active

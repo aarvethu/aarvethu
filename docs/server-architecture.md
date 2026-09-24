@@ -315,29 +315,40 @@ the REST endpoints above remain the fetch/fallback/mutation path.
  | GET | `/student/profile` | Student | — | `StudentProfile` (personal + academic + preferences) | `student_service.GetProfile` | §14.3 S-2 |
  | PATCH | `/student/profile/personal` | Student | Personal fields | `StudentProfile` | `student_service.UpdatePersonal` | §14.3 S-2 |
 
-### 5.12 Student Guide / CRM (`/api/guide`, `/api/guides`, `/api/student/guide`)
+### 5.12 Student Guide / CRM (`/api/guide`, `/api/student/guide`)
 
-`internal/domain/guide` follows handler → service → repository. Lead acquisition
-locks both lead and wallet and atomically writes acquisition, debit, and ledger
-rows. Contact reveal, profile act-as, application-draft act-as, and payment-driven
-CRM locking, escrow settlement, reviews, and real act-as application submission
-cross role boundaries only through grant/identity-checking SECURITY DEFINER functions.
+`internal/domain/guide` follows handler → service → repository. The shared
+`internal/domain/credits` package owns the AARVETHU Credits ledger and guidance
+escrow; the guide domain delegates to it, and the internal mock gateway is used
+only for consultant top-ups (never for students). Guidance is a marketplace:
+`RequestGuidanceForStudent` creates a guide-agnostic 100-credit request, holds
+the fee in escrow, and broadcasts it as an open lead to every consultant.
+`crm.fn_acquire_lead` atomically debits the acquiring consultant, records the
+acquisition, assigns the request and creates the `crm_students` enrollment, and
+returns the student email. Revealing the student phone costs a further 100
+credits, enforced idempotently inside `crm.fn_guide_reveal_contact`. Contact
+share, profile act-as, application-draft act-as, and payment-driven CRM locking,
+escrow settlement, reviews, and real act-as application submission cross role
+boundaries only through grant/identity-checking SECURITY DEFINER functions.
 
-The route families cover lead event/list/acquire/contact; guide and student wallet
-read/top-up; public guide discovery and latest reviews; student guidance request,
-cancel, access, and review; guide request decisions/completion; CRM
-list/detail/stage/notes; grant-checked profile/draft/eligibility/application work;
-and application-bound payment handback. A request-time debit creates the hold,
-acceptance moves no credits, rejection/cancellation refunds it, and guide completion
-captures it as a payout. Admissions payment remains student-only; its observer calls
-the CRM domain with the paid application id and publishes each affected guide topic.
-Realtime dirty hints
-use `guide:requests:<guideID>`, `guide:crm:<guideID>`, and the existing
-`notif:<studentEmail>` topic.
+The route families cover lead event/list/acquire/contact; guide and student
+wallet read (consultant top-up); guide profile; student guidance request,
+cancel, access, and review; CRM list/detail/stage/notes; grant-checked
+profile/draft/eligibility/application work; and application-bound payment
+handback. Request time debits the student into escrow, acquisition assigns the
+ownerless hold to the consultant, cancellation refunds it, and guide completion
+captures it as a payout. Admissions payment remains student-only; its observer
+calls the CRM domain with the paid application id and publishes each affected
+guide topic. Realtime dirty hints use `guide:requests:<guideID>`,
+`guide:crm:<guideID>`, and the existing `notif:<studentEmail>` topic.
 
-Additional endpoints: `GET|POST /student/guide/wallet[/topup]`,
-`POST /student/guide/requests/{id}/cancel`, `POST /student/guides/{id}/review`,
-`POST /guide/crm/{id}/complete`, `POST /guide/act-as/{studentId}/eligibility`,
-and `POST /guide/act-as/{studentId}/applications/submit`.
+Additional endpoints: `POST /student/guide-requests`,
+`GET /student/guide-requests`, `POST /student/guide/requests/{id}/cancel`,
+`POST /student/guides/{id}/review`, `POST /guide/crm/{id}/complete`,
+`POST /guide/act-as/{studentId}/eligibility`, and
+`POST /guide/act-as/{studentId}/applications/submit`. The former public guide
+directory (`GET /guides`, `GET /guides/{id}`), guide request decisions
+(`GET /guide/requests`, `POST /guide/requests/{id}/accept|reject`) and student
+top-up (`POST /student/guide/wallet/topup`) are removed.
 
 (Showing lines 360-519 of 707. Use offset=520 to continue.)
