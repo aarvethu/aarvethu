@@ -37,11 +37,15 @@ export function RealtimeBridge() {
 
     const unsubs: Array<() => void> = [];
 
-    // Notification changes → refetch list + unread badge (RLS-fresh).
+    // Notification changes → refetch list + unread badge (RLS-fresh). A guidance
+    // acquisition/cancellation also notifies the student, so refresh their
+    // guide dashboard + wallet alongside.
     unsubs.push(
       realtime.subscribe(`notif:${email}`, () => {
         qc.invalidateQueries({ queryKey: ['notifications'] });
         qc.invalidateQueries({ queryKey: ['notifications-unread'] });
+        qc.invalidateQueries({ queryKey: ['student-guide'] });
+        qc.invalidateQueries({ queryKey: ['student-guide-wallet'] });
       }),
     );
 
@@ -63,7 +67,6 @@ export function RealtimeBridge() {
     if (user.role === 'guide') {
       unsubs.push(
         realtime.subscribe(`guide:requests:${user.id}`, () => {
-          qc.invalidateQueries({ queryKey: ['guide-requests'] });
           qc.invalidateQueries({ queryKey: ['guide-leads'] });
         }),
         realtime.subscribe(`guide:crm:${user.id}`, () => {
@@ -81,7 +84,7 @@ export function RealtimeBridge() {
       qc.invalidateQueries({ queryKey: ['notifications-unread'] });
       qc.invalidateQueries({ queryKey: ['chats'] });
       qc.invalidateQueries({ queryKey: ['chat-messages'] });
-      qc.invalidateQueries({ queryKey: ['guide-requests'] });
+      qc.invalidateQueries({ queryKey: ['guide-leads'] });
       qc.invalidateQueries({ queryKey: ['guide-crm'] });
       qc.invalidateQueries({ queryKey: ['student-guide'] });
     });

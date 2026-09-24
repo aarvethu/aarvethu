@@ -1,26 +1,25 @@
 "use client";
 import { StudentCard } from "@/components/ui/student-card";
 import { StudentSkeleton } from "@/components/ui/student-feedback";
-import { useCRM, useGuideLeads, useGuideRequests, useWallet } from "../hooks";
+import { useCRM, useGuideLeads, useWallet } from "../hooks";
 export function DashboardTab() {
-  const leads = useGuideLeads(true),
+  const acquired = useGuideLeads(true),
+    open = useGuideLeads(),
     crm = useCRM(),
-    requests = useGuideRequests(),
     wallet = useWallet();
-  if ([leads, crm, requests, wallet].some((q) => q.isLoading))
+  if ([acquired, open, crm, wallet].some((q) => q.isLoading))
     return <StudentSkeleton className="h-48 rounded-[32px]" />;
   const stats = [
     ["Credits", wallet.data?.balance || 0],
-    ["Leads acquired", leads.data?.count || 0],
+    ["Leads acquired", acquired.data?.count || 0],
     [
       "Active students",
       crm.data?.students.filter((s) => !["won", "lost"].includes(s.stage))
         .length || 0,
     ],
     [
-      "Pending requests",
-      requests.data?.requests.filter((r) => r.status === "requested").length ||
-        0,
+      "Open guidance leads",
+      open.data?.leads.filter((l) => l.guidance_request_id).length || 0,
     ],
   ];
   return (

@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Btn, Modal, TInput } from "@/components/ui";
+import { Btn, TInput } from "@/components/ui";
 import { EmptyState } from "@/components/ui";
 import { I } from "@/components/ui/icons";
 import {
@@ -18,87 +18,200 @@ import {
 } from "@/components/ui/student-feedback";
 import { LuminaPageShell } from "@/components/ui/student-page-shell";
 import { useAuth } from "@/lib/auth-context";
+import { useColleges } from "@/hooks/use-colleges";
+import { useCollegeDetail } from "@/hooks/use-college-detail";
 import {
-  GuideProfile,
-  usePublicGuides,
   useCancelGuidanceRequest,
-  useRequestGuidance,
+  useCreateGuidanceRequest,
   useReviewGuide,
   useSetGuideAccess,
   useStudentGuide,
   useStudentWallet,
-  useStudentWalletTopUp,
 } from "@/features/guide/hooks";
+
+const REQUEST_FEE = 100;
+
+const statusLabel: Record<string, string> = {
+  requested: "Waiting for a consultant",
+  acquired: "Consultant assigned",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+
 export function StudentGuides() {
   const { user } = useAuth();
   const params = useSearchParams();
-  const collegeId = params.get("collegeId") || undefined;
-  const guideParam = params.get("guide");
-  const guides = usePublicGuides();
-  const dash = useStudentGuide(user?.role === "student");
-  const request = useRequestGuidance();
+  const isStudent = user?.role === "student";
+  const paramCollegeId = params.get("collegeId") || "";
+
+  const dash = useStudentGuide(isStudent);
+  const request = useCreateGuidanceRequest();
   const access = useSetGuideAccess();
-  const wallet = useStudentWallet(user?.role === "student");
-  const topup = useStudentWalletTopUp();
+  const wallet = useStudentWallet(isStudent);
   const cancel = useCancelGuidanceRequest();
   const review = useReviewGuide();
-  const [chosen, setChosen] = useState<GuideProfile>();
-  const [openedParam, setOpenedParam] = useState<string | null>(null);
+
+  const [collegeQuery, setCollegeQuery] = useState("");
+  const [college, setCollege] = useState<{ id: string; name: string } | null>(
+    null,
+  );
   const [note, setNote] = useState("");
-  const [credits, setCredits] = useState("100");
   const [reviewRequest, setReviewRequest] = useState<string>();
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
+
+  const deferredQuery = useDeferredValue(collegeQuery);
+  const results = useColleges(
+    { query: deferredQuery, limit: 6 },
+    { enabled: deferredQuery.trim().length > 1 && !college },
+  );
+  const preselected = useCollegeDetail(college ? "" : paramCollegeId);
+
   useEffect(() => {
-    if (guideParam && guideParam !== openedParam && guides.data) {
-      setChosen(guides.data.guides.find((g) => g.user_id === guideParam));
-      setOpenedParam(guideParam);
+    if (!college && paramCollegeId && preselected.data) {
+      setCollege({ id: paramCollegeId, name: preselected.data.name });
     }
-  }, [guideParam, guides.data, openedParam]);
+  }, [college, paramCollegeId, preselected.data]);
+
+  const error =
+    dash.error || wallet.error || request.error || access.error || cancel.error || review.error;
+
   return (
     <LuminaPageShell className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Student Guide</h1>
         <p className="mt-1 text-sm text-lumina-muted-foreground">
-          Choose a verified expert without exposing private contact details.
+          Request guidance and let a verified consultant pick up your case. Your
+          contact details stay private until you grant access.
         </p>
       </div>
-      {(guides.error || dash.error || wallet.error || request.error || access.error || topup.error || cancel.error || review.error) && (
-        <StudentInlineError>
-          {
-            (guides.error || dash.error || wallet.error || request.error || access.error || topup.error || cancel.error || review.error)
-              ?.message
-          }
-        </StudentInlineError>
-      )}
-      {user?.role === "student" && (
+
+      {error && <StudentInlineError>{error.message}</StudentInlineError>}
+
+      {isStudent && (
         <StudentCard>
           <StudentCardHeader>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-sm font-bold uppercase tracking-wide">Guidance credits</p>
-                <StudentCardTitle className="mt-1">{wallet.data?.balance ?? 0} credits</StudentCardTitle>
+                <p className="text-sm font-bold uppercase tracking-wide">
+                  Guidance credits
+                </p>
+                <StudentCardTitle className="mt-1">
+                  {wallet.data?.balance ?? 0} credits
+                </StudentCardTitle>
               </div>
               <StudentBadge variant="info">Sandbox ledger</StudentBadge>
             </div>
           </StudentCardHeader>
           <StudentCardContent>
-            <p className="mb-3 text-sm text-lumina-muted-foreground">
-              Top-ups use the internal MOCK_TXN gateway. No money is collected.
+            <p className="text-sm text-lumina-muted-foreground">
+              Requests cost {REQUEST_FEE} credits. You received 500 free credits
+              when your account opened — there is no top-up.
             </p>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <TInput type="number" min={50} max={10000} value={credits} onChange={(event) => setCredits(event.target.value)} />
-              <Btn
-                disabled={topup.isPending}
-                onClick={() => topup.mutate(Number(credits))}
-              >
-                {topup.isPending ? "Processing…" : "Mock top-up"}
-              </Btn>
-            </div>
+            {!!wallet.data?.holds.filter((h) => h.status === "held").length && (
+              <p className="mt-2 text-sm text-lumina-muted-foreground">
+                {wallet.data.holds.filter((h) => h.status === "held").length}{" "}
+                request(s) holding {REQUEST_FEE} credits in escrow.
+              </p>
+            )}
           </StudentCardContent>
         </StudentCard>
       )}
-      {user?.role === "student" && dash.data?.enrollment && (
+
+      {isStudent && (
+        <StudentCard>
+          <StudentCardHeader>
+            <p className="text-sm font-bold uppercase tracking-wide">
+              Get guidance
+            </p>
+            <p className="mt-1 text-sm text-lumina-muted-foreground">
+              Tell us which college you need help with. We&apos;ll match you with
+              an available consultant.
+            </p>
+          </StudentCardHeader>
+          <StudentCardContent className="space-y-3">
+            {college ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-lumina-secondary px-4 py-3">
+                <span className="text-sm font-medium">{college.name}</span>
+                <Btn
+                  variant="outline"
+                  onClick={() => {
+                    setCollege(null);
+                    setCollegeQuery("");
+                  }}
+                >
+                  Change
+                </Btn>
+              </div>
+            ) : (
+              <div>
+                <TInput
+                  type="search"
+                  value={collegeQuery}
+                  onChange={(event) => setCollegeQuery(event.target.value)}
+                  placeholder="Search college, city or state…"
+                />
+                {deferredQuery.trim().length > 1 && (
+                  <div className="mt-2 space-y-1">
+                    {results.isLoading ? (
+                      <StudentSkeleton className="h-10 rounded-xl" />
+                    ) : !results.data?.colleges.length ? (
+                      <p className="px-1 py-2 text-sm text-lumina-muted-foreground">
+                        No colleges found.
+                      </p>
+                    ) : (
+                      results.data.colleges.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm hover:bg-lumina-secondary"
+                          onClick={() => {
+                            setCollege({ id: c.id, name: c.name });
+                            setCollegeQuery("");
+                          }}
+                        >
+                          <span>{c.name}</span>
+                          <span className="text-xs text-lumina-muted-foreground">
+                            {c.city}
+                            {c.state ? `, ${c.state}` : ""}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            <TInput
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder="What help do you need? (optional)"
+            />
+            <Btn
+              full
+              disabled={!college || request.isPending}
+              onClick={() =>
+                college &&
+                request.mutate(
+                  { collegeId: college.id, note },
+                  {
+                    onSuccess: () => {
+                      setCollege(null);
+                      setNote("");
+                    },
+                  },
+                )
+              }
+            >
+              {request.isPending
+                ? "Sending…"
+                : `Send request · ${REQUEST_FEE} credits`}
+            </Btn>
+          </StudentCardContent>
+        </StudentCard>
+      )}
+
+      {isStudent && dash.data?.enrollment && (
         <StudentCard>
           <StudentCardHeader>
             <div className="flex flex-wrap justify-between gap-3">
@@ -123,9 +236,7 @@ export function StudentGuides() {
               control.
             </p>
             <Btn
-              variant={
-                dash.data.enrollment.access_granted ? "outline" : "solid"
-              }
+              variant={dash.data.enrollment.access_granted ? "outline" : "solid"}
               onClick={() =>
                 access.mutate({
                   guideId: dash.data!.enrollment!.guide_id,
@@ -140,7 +251,8 @@ export function StudentGuides() {
           </StudentCardContent>
         </StudentCard>
       )}
-      {user?.role === "student" && !!dash.data?.requests.length && (
+
+      {isStudent && !!dash.data?.requests.length && (
         <section>
           <h2 className="mb-3 text-sm font-bold uppercase tracking-wide">
             My requests
@@ -150,44 +262,75 @@ export function StudentGuides() {
               <StudentCard key={r.id} className="p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="font-semibold">{r.guide_name}</p>
+                    <p className="font-semibold">
+                      {r.guide_name || r.college_name || "Guidance request"}
+                    </p>
                     <p className="text-xs text-lumina-muted-foreground">
                       {r.college_name || "General guidance"} · {r.fee_credits}{" "}
                       credits
                     </p>
                   </div>
                   <StudentBadge variant={studentStatusVariant(r.status)}>
-                    {r.status}
+                    {statusLabel[r.status] || r.status}
                   </StudentBadge>
                 </div>
                 {r.status === "requested" && (
-                  <Btn className="mt-3" variant="outline" tone="danger" onClick={() => cancel.mutate(r.id)}>
+                  <Btn
+                    className="mt-3"
+                    variant="outline"
+                    tone="danger"
+                    onClick={() => cancel.mutate(r.id)}
+                  >
                     Cancel & refund
                   </Btn>
                 )}
-                {r.status === "completed" && reviewRequest !== r.id && (
-                  <Btn className="mt-3" variant="outline" onClick={() => setReviewRequest(r.id)}>
+                {r.status === "completed" && r.guide_id && reviewRequest !== r.id && (
+                  <Btn
+                    className="mt-3"
+                    variant="outline"
+                    onClick={() => setReviewRequest(r.id)}
+                  >
                     Rate your guide
                   </Btn>
                 )}
-                {reviewRequest === r.id && (
+                {reviewRequest === r.id && r.guide_id && (
                   <div className="mt-3 space-y-2 rounded-2xl bg-lumina-secondary p-3">
                     <div className="flex gap-1" aria-label="Rating out of five">
                       {[1, 2, 3, 4, 5].map((value) => (
-                        <button key={value} type="button" className="text-xl" onClick={() => setRating(value)} aria-label={`${value} stars`}>
+                        <button
+                          key={value}
+                          type="button"
+                          className="text-xl"
+                          onClick={() => setRating(value)}
+                          aria-label={`${value} stars`}
+                        >
                           {value <= rating ? "★" : "☆"}
                         </button>
                       ))}
                     </div>
-                    <TInput value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Share your experience" />
+                    <TInput
+                      value={comment}
+                      onChange={(event) => setComment(event.target.value)}
+                      placeholder="Share your experience"
+                    />
                     <Btn
                       disabled={review.isPending}
-                      onClick={() => review.mutate({ guideId: r.guide_id, requestId: r.id, rating, comment }, {
-                        onSuccess: () => {
-                          setReviewRequest(undefined);
-                          setComment("");
-                        },
-                      })}
+                      onClick={() =>
+                        review.mutate(
+                          {
+                            guideId: r.guide_id!,
+                            requestId: r.id,
+                            rating,
+                            comment,
+                          },
+                          {
+                            onSuccess: () => {
+                              setReviewRequest(undefined);
+                              setComment("");
+                            },
+                          },
+                        )
+                      }
                     >
                       Submit review
                     </Btn>
@@ -198,89 +341,14 @@ export function StudentGuides() {
           </div>
         </section>
       )}
-      {guides.isLoading ? (
-        <StudentSkeleton className="h-72 rounded-[32px]" />
-      ) : !guides.data?.guides.length ? (
+
+      {isStudent && !dash.isLoading && !dash.data?.requests.length && !dash.data?.enrollment && (
         <EmptyState
-          title="No guides available"
-          description="Verified student guides will appear here."
+          title="No guidance requests yet"
+          description="Send a request above and a consultant will pick it up."
           icon={<I.Users size={28} />}
         />
-      ) : (
-        <div className="aur-college-grid">
-          {guides.data.guides.map((g) => (
-            <StudentCard key={g.user_id} hover>
-              <StudentCardHeader>
-                <div className="flex justify-between gap-3">
-                  <StudentCardTitle>{g.display_name}</StudentCardTitle>
-                  {g.verified && (
-                    <StudentBadge variant="success">Verified</StudentBadge>
-                  )}
-                </div>
-                <p className="mt-2 text-sm text-lumina-muted-foreground">
-                  {g.headline || "Admissions and application guidance"}
-                </p>
-              </StudentCardHeader>
-              <StudentCardContent>
-                <div className="mb-4 flex flex-wrap gap-2">
-                  {g.specialties.map((s) => (
-                    <StudentBadge key={s} variant="info">
-                      {s}
-                    </StudentBadge>
-                  ))}
-                </div>
-                <p className="mb-4 text-sm">
-                  <strong>{g.experience_years} years</strong> experience · ★{" "}
-                  {g.rating_avg.toFixed(1)} ({g.rating_count})
-                </p>
-                <Btn
-                  full
-                  onClick={() =>
-                    user?.role === "student"
-                      ? setChosen(g)
-                      : location.assign("/login")
-                  }
-                >
-                  Request guidance · {g.guidance_fee_default} credits
-                </Btn>
-              </StudentCardContent>
-            </StudentCard>
-          ))}
-        </div>
       )}
-      <Modal
-        open={!!chosen}
-        onClose={() => setChosen(undefined)}
-        title={`Request ${chosen?.display_name || "guide"}`}
-      >
-        <label className="mb-1 block text-xs font-medium">
-          What help do you need?
-        </label>
-        <TInput
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="Tell your guide about your goals"
-        />
-        <Btn
-          full
-          className="mt-4"
-          disabled={request.isPending}
-          onClick={() =>
-            chosen &&
-            request.mutate(
-              { guideId: chosen.user_id, collegeId, note },
-              {
-                onSuccess: () => {
-                  setChosen(undefined);
-                  setNote("");
-                },
-              },
-            )
-          }
-        >
-          {request.isPending ? "Requesting…" : `Send request · ${chosen?.guidance_fee_default || 0} credits`}
-        </Btn>
-      </Modal>
     </LuminaPageShell>
   );
 }

@@ -72,7 +72,6 @@ export const GUIDE_SHELL: RoleShellConfig = {
     { id: 'dashboard', label: 'Dashboard', icon: I.Home },
     { id: 'leads', label: 'Leads', icon: I.Users },
     { id: 'wallet', label: 'Wallet', icon: I.Wallet },
-    { id: 'requests', label: 'Requests', icon: I.Chat },
     { id: 'crm', label: 'CRM', icon: I.Columns },
     { id: 'profile', label: 'Profile', icon: I.Users },
   ],

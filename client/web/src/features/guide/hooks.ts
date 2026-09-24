@@ -33,6 +33,7 @@ export type Lead = {
   student_name: string;
   masked_mobile: string;
   student_city: string;
+  student_email?: string;
   college_id: string;
   college_name: string;
   course_name?: string;
@@ -40,6 +41,7 @@ export type Lead = {
   tier: string;
   status: string;
   price_credits: number;
+  guidance_request_id?: string;
   contact_revealed?: boolean;
   announced_at: string;
   expires_at: string;
@@ -55,7 +57,7 @@ export type WalletTxn = {
 export type CreditHold = {
   id: string;
   student_id: string;
-  guide_id: string;
+  guide_id?: string;
   request_id: string;
   amount: number;
   status: "held" | "captured" | "refunded";
@@ -67,8 +69,8 @@ export type GuidanceRequest = {
   id: string;
   student_id: string;
   student_name: string;
-  guide_id: string;
-  guide_name: string;
+  guide_id?: string;
+  guide_name?: string;
   college_id?: string;
   college_name?: string;
   fee_credits: number;
@@ -138,23 +140,30 @@ export function useAcquireLead() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) =>
-      api<{ balance: number }>(`/guide/leads/${id}/acquire`, {
-        method: "POST",
-        body: "{}",
-      }),
+      api<{ balance: number; student_email?: string; guidance_request_id?: string }>(
+        `/guide/leads/${id}/acquire`,
+        { method: "POST", body: "{}" },
+      ),
     onSuccess: () =>
-      invalidate(qc, "guide-leads", "guide-leads-acquired", "guide-wallet"),
+      invalidate(
+        qc,
+        "guide-leads",
+        "guide-leads-acquired",
+        "guide-wallet",
+        "guide-crm",
+      ),
   });
 }
-export function useRevealContact() {
+export function useRevealPhone() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, kind }: { id: string; kind: "call" | "share" }) =>
+    mutationFn: ({ id, kind = "call" }: { id: string; kind?: "call" | "share" }) =>
       api<{ mobile: string; kind: string }>(`/guide/leads/${id}/contact`, {
         method: "POST",
         body: JSON.stringify({ kind }),
       }),
-    onSuccess: () => invalidate(qc, "guide-leads-acquired"),
+    onSuccess: () =>
+      invalidate(qc, "guide-leads-acquired", "guide-wallet"),
   });
 }
 export function useTopUp() {
@@ -166,17 +175,6 @@ export function useTopUp() {
         body: JSON.stringify({ credits }),
       }),
     onSuccess: () => invalidate(qc, "guide-wallet"),
-  });
-}
-export function useStudentWalletTopUp() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (credits: number) =>
-      api<{ balance: number; txn_id: string }>("/student/guide/wallet/topup", {
-        method: "POST",
-        body: JSON.stringify({ credits }),
-      }),
-    onSuccess: () => invalidate(qc, "student-guide-wallet"),
   });
 }
 export function useGuideProfile() {
@@ -193,40 +191,14 @@ export function useUpdateGuideProfile() {
         method: "PATCH",
         body: JSON.stringify(profile),
       }),
-    onSuccess: () => invalidate(qc, "guide-profile", "public-guides"),
-  });
-}
-export function useGuideRequests() {
-  return useQuery<{ requests: GuidanceRequest[]; count: number }>({
-    queryKey: ["guide-requests"],
-    queryFn: () => api("/guide/requests"),
-  });
-}
-export function useDecideRequest() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      id,
-      decision,
-      note,
-    }: {
-      id: string;
-      decision: "accept" | "reject";
-      note?: string;
-    }) =>
-      api(`/guide/requests/${id}/${decision}`, {
-        method: "POST",
-        body: JSON.stringify({ guide_note: note || "" }),
-      }),
-    onSuccess: () =>
-      invalidate(qc, "guide-requests", "guide-crm", "guide-wallet"),
+    onSuccess: () => invalidate(qc, "guide-profile"),
   });
 }
 export function useCompleteRequest() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (crmID: string) => api(`/guide/crm/${crmID}/complete`, { method: "POST", body: "{}" }),
-    onSuccess: () => invalidate(qc, "guide-requests", "guide-crm", "guide-crm-student", "guide-wallet"),
+    onSuccess: () => invalidate(qc, "guide-crm", "guide-crm-student", "guide-wallet"),
   });
 }
 export function useCRM() {
@@ -353,39 +325,19 @@ export function useActAsSubmit() {
     onSuccess: () => invalidate(qc, "guide-crm", "guide-crm-student"),
   });
 }
-export function usePublicGuides() {
-  return useQuery<{ guides: GuideProfile[]; count: number }>({
-    queryKey: ["public-guides"],
-    queryFn: () => api("/guides"),
-  });
-}
-export function useGuide(id?: string) {
-  return useQuery<{ guide: GuideProfile }>({
-    queryKey: ["public-guide", id],
-    queryFn: () => api(`/guides/${id}`),
-    enabled: !!id,
-  });
-}
-export function useRequestGuidance() {
+export function useCreateGuidanceRequest() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      guideId,
-      collegeId,
-      note,
-    }: {
-      guideId: string;
-      collegeId?: string;
-      note?: string;
-    }) =>
-      api(`/guides/${guideId}/requests`, {
+    mutationFn: ({ collegeId, note }: { collegeId: string; note?: string }) =>
+      api("/student/guide-requests", {
         method: "POST",
         body: JSON.stringify({
-          college_id: collegeId || "",
+          college_id: collegeId,
           student_note: note || "",
         }),
       }),
-    onSuccess: () => invalidate(qc, "student-guide", "student-guide-requests"),
+    onSuccess: () =>
+      invalidate(qc, "student-guide", "student-guide-requests", "student-guide-wallet"),
   });
 }
 export function useCancelGuidanceRequest() {
@@ -403,7 +355,7 @@ export function useReviewGuide() {
         method: "POST",
         body: JSON.stringify({ request_id: requestId, rating, comment }),
       }),
-    onSuccess: () => invalidate(qc, "student-guide", "public-guides"),
+    onSuccess: () => invalidate(qc, "student-guide"),
   });
 }
 export function useStudentGuide(enabled = true) {

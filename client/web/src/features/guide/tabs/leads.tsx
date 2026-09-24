@@ -14,14 +14,14 @@ import {
   StudentInlineError,
   StudentSkeleton,
 } from "@/components/ui/student-feedback";
-import { useAcquireLead, useGuideLeads, useRevealContact } from "../hooks";
+import { useAcquireLead, useGuideLeads, useRevealPhone } from "../hooks";
 import { useToast } from "@/lib/toast-context";
 
 export function LeadsTab() {
   const open = useGuideLeads();
   const owned = useGuideLeads(true);
   const acquire = useAcquireLead();
-  const reveal = useRevealContact();
+  const reveal = useRevealPhone();
   const { notify } = useToast();
   const [contact, setContact] = useState<Record<string, string>>({});
   if (open.isLoading || owned.isLoading)
@@ -47,11 +47,17 @@ export function LeadsTab() {
                 <StudentCardHeader>
                   <div className="flex items-start justify-between gap-3">
                     <StudentCardTitle>{l.student_name}</StudentCardTitle>
-                    <StudentBadge
-                      variant={l.tier === "priority" ? "warning" : "info"}
-                    >
-                      {l.tier}
-                    </StudentBadge>
+                    <div className="flex gap-2">
+                      {l.guidance_request_id ? (
+                        <StudentBadge variant="success">Guidance request</StudentBadge>
+                      ) : (
+                        <StudentBadge
+                          variant={l.tier === "priority" ? "warning" : "info"}
+                        >
+                          {l.tier}
+                        </StudentBadge>
+                      )}
+                    </div>
                   </div>
                   <p className="mt-1 text-sm text-lumina-muted-foreground">
                     {l.college_name}
@@ -66,10 +72,21 @@ export function LeadsTab() {
                   </div>
                   <Btn
                     full
-                    onClick={() => acquire.mutate(l.id)}
+                    onClick={() =>
+                      acquire.mutate(l.id, {
+                        onSuccess: (r) =>
+                          notify(
+                            r.student_email
+                              ? `Guidance acquired · ${r.student_email}`
+                              : `Lead acquired for ${l.price_credits} credits`,
+                          ),
+                      })
+                    }
                     disabled={acquire.isPending}
                   >
-                    Acquire for {l.price_credits} credits
+                    {l.guidance_request_id
+                      ? `Accept guidance · ${l.price_credits} credits`
+                      : `Acquire for ${l.price_credits} credits`}
                   </Btn>
                 </StudentCardContent>
               </StudentCard>
@@ -96,6 +113,11 @@ export function LeadsTab() {
                   <p className="mt-1 text-sm text-lumina-muted-foreground">
                     {l.college_name} · {l.masked_mobile}
                   </p>
+                  {l.student_email && (
+                    <p className="mt-1 text-sm text-lumina-muted-foreground">
+                      Email: <span className="font-medium">{l.student_email}</span>
+                    </p>
+                  )}
                 </StudentCardHeader>
                 <StudentCardContent>
                   <div className="flex flex-wrap gap-2">
@@ -106,13 +128,14 @@ export function LeadsTab() {
                           {
                             onSuccess: (r) => {
                               setContact((v) => ({ ...v, [l.id]: r.mobile }));
-                              notify(`Contact sent to ${l.student_name}`);
+                              notify(`Phone revealed for ${l.student_name}`);
                             },
                           },
                         )
                       }
+                      disabled={reveal.isPending}
                     >
-                      Call
+                      Reveal phone · 100 credits
                     </Btn>
                     <Btn
                       variant="outline"
