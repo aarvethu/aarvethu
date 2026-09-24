@@ -1271,3 +1271,42 @@ real PostgreSQL state protected by FORCE RLS and SECURITY DEFINER checks.
 There is no automated browser suite. Client changes are verified with `npx tsc
 --noEmit`, `npm run lint`, and `npm run build`, plus a manual walkthrough against
 the seeded local dev stack (AGENTS.md §4).
+
+---
+
+### §6.1y Landing partner rails: DB-backed, Super-Admin managed (user-directed deviation, 2026-09-24)
+
+Supersedes the §6.1f/§6.1m partner-rail contract: the two home-page rails are no
+longer hardcoded `LEARNING_PARTNERS`/`CAREER_PARTNERS` arrays. Content now lives in
+`system.landing_partners` (migration 049) and is served by the public
+`GET /api/partners`; a Super-Admin manages it in the existing role-shell console
+at `/admin/dashboard?tab=partners` (no new route — the `?tab=` deep link is the
+dedicated page, per §3.7).
+
+| Region | Implementation | Data source |
+|---|---|---|
+| Learning / Career rails | `ImageMarquee` (`showIcon={false}`) in `app/page.tsx`, grouped by `kind` | `GET /api/partners` via `hooks/use-partners.ts` |
+| Each tile | `<a target="_blank" rel="noopener noreferrer nofollow" aria-label=title>` wrapping the image-only card | `website_url` |
+| Logo image | `next/image` of `image_url` (presigned R2 URL) or the seeded static `image_path` fallback; text placeholder if neither | `object_key` → `image_path` |
+| Loading | `StudentSkeleton` tiles shaped like real tiles | — |
+| Admin tab | `features/admin/partners-panel.tsx` (add/edit/delete/↑↓ reorder per kind) | `GET /admin/partners` + mutations |
+| Logo upload | `features/admin/partners-upload-dialog.tsx` — `createImageBitmap` preview + WEBP-only + byte-level XHR progress via `apiUpload()` | `POST /admin/partners/{id}/image` |
+
+Captions/subtitles/icon rows are removed (image-only clickable tiles). The upload
+path enforces WEBP-only, ≤ 5 MB, min 640×400 and 16:10 ±3% on the client for
+instant UX **and** independently on the server, which parses the real WEBP
+RIFF/VP8/VP8L/VP8X header in pure stdlib (`server/internal/domain/partners/webp.go`).
+Writes are admin-only (`requireAdmin` + RLS `partners_admin`); reads are public
+(`partners_public_read`). In the R2 dev-mock the upload returns a clean 400 and
+the rails keep rendering the seeded placeholders.
+
+Files: `server/internal/domain/partners/{model,repository,service,handler,webp}.go`,
+`server/migrations/049_landing_partners.sql`, `client/web/src/hooks/use-partners.ts`,
+`client/web/src/components/ImageMarquee.tsx`, `client/web/src/app/page.tsx`,
+`client/web/src/features/admin/{partners-panel,partners-upload-dialog}.tsx`,
+`client/web/src/features/admin/hooks.ts`, `client/web/src/components/nav-config.ts`
+(`ADMIN_SHELL` gains the `partners` item).
+
+There is no automated browser suite. Verified with `go build/vet/test ./...`,
+`npx tsc --noEmit`, `npm run lint`, and `npm run build`, plus a manual walkthrough
+against the seeded local dev stack (AGENTS.md §4).

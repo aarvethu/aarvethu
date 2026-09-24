@@ -1,7 +1,7 @@
- // features/admin/admin-area.tsx — the AARVETHU Super Admin console (reference
- // AdminArea L1409–1497): 9 tabs (overview, students, colleges, applications,
- // payments, reviews, questions, analytics, auditlogs), global
- // search, suspend / raise-question / college-detail modals.
+// features/admin/admin-area.tsx — the AARVETHU Super Admin console (reference
+// AdminArea L1409–1497): 10 tabs (overview, students, colleges, applications,
+// payments, reviews, questions, partners, analytics, auditlogs), global
+// search, suspend / raise-question / college-detail modals.
  // Admin-role only (reference dispatch: role === "admin" → AdminArea).
  // Reviews/questions reuse shared panels — single source, no duplication (§6.3a).
  'use client';
@@ -16,6 +16,7 @@ import { useTabParam } from '@/lib/use-tab-param';
    useRaiseQuestion, useDecideRefund, AdminAppRow, AdminPaymentRow, AdminRefundRow, AdminCollegeDetail,
  } from './hooks';
  import { TicketsPanel, ReviewModerationPanel } from '@/features/shared/shared-panels';
+import { PartnersPanel } from './partners-panel';
  import { CollegesTable } from '@/features/shared/colleges-table';
  import { useSupportTickets } from '../support/hooks';
  import { Card, Btn, Modal, TInput } from '@/components/ui';
@@ -26,8 +27,8 @@ import { useTabParam } from '@/lib/use-tab-param';
  import { LuminaPageShell } from '@/components/ui/student-page-shell';
  import { PastelStatTile } from '@/components/ui/student-stats';
  
- const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'reviews', 'questions', 'analytics', 'auditlogs'] as const;
- const TAB_LABEL: Record<string, string> = { auditlogs: 'Audit Logs' };
+const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'reviews', 'questions', 'partners', 'analytics', 'auditlogs'] as const;
+const TAB_LABEL: Record<string, string> = { auditlogs: 'Audit Logs', partners: 'Landing Partners' };
  const FUNNEL_STAGES = ['submitted', 'under_review', 'shortlisted', 'offer', 'confirmed'];
  
 export function AdminArea() {
@@ -82,7 +83,7 @@ export function AdminArea() {
    const refundRows: AdminRefundRow[] = refunds?.refund_requests || [];
    const setRefundStatus = (id: string, decision: string) => decideRefund.mutate({ id, decision });
  
-   const tabTitle = (t: string) => (t === 'auditlogs' ? 'Audit Logs' : t);
+   const tabTitle = (t: string) => TAB_LABEL[t] ?? t;
 
    if (!gate.ready) return gate.gateNode;
  
@@ -306,6 +307,7 @@ export function AdminArea() {
  
        {tab === 'reviews' && <ReviewModerationPanel />}
        {tab === 'questions' && <TicketsPanel />}
+       {tab === 'partners' && <PartnersPanel />}
        {tab === 'analytics' && (
          <div className="grid md:grid-cols-3 gap-3">
            <Card className="p-4">

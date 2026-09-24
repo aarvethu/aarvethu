@@ -328,3 +328,79 @@ export function useRaiseQuestion() {
       }),
   });
 }
+
+// ─── Landing partners (system.landing_partners, §6.1y) ──────────────────────
+
+export interface AdminPartner {
+  id: string;
+  kind: 'learning' | 'career';
+  title: string;
+  website_url: string;
+  object_key?: string;
+  image_path?: string;
+  image_url: string;
+  width?: number;
+  height?: number;
+  position: number;
+  uploaded: boolean;
+  updated_at: string;
+}
+
+// Invalidate both the admin list and the public landing rails after a mutation.
+function invalidatePartners(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ['admin-partners'] });
+  qc.invalidateQueries({ queryKey: ['landing-partners'] });
+}
+
+export function useAdminPartners(enabled = true) {
+  return useQuery<{ partners: AdminPartner[] }>({
+    queryKey: ['admin-partners'],
+    queryFn: () => api(`/admin/partners`),
+    enabled,
+  });
+}
+
+export function useCreatePartner() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { kind: 'learning' | 'career'; title: string; website_url: string }) =>
+      api<{ partner: AdminPartner; message: string }>('/admin/partners', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => invalidatePartners(qc),
+  });
+}
+
+export function useUpdatePartner() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, title, website_url }: { id: string; title: string; website_url: string }) =>
+      api<{ partner: AdminPartner; message: string }>(`/admin/partners/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ title, website_url }),
+      }),
+    onSuccess: () => invalidatePartners(qc),
+  });
+}
+
+export function useDeletePartner() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ message: string }>(`/admin/partners/${id}`, { method: 'DELETE' }),
+    onSuccess: () => invalidatePartners(qc),
+  });
+}
+
+export function useReorderPartners() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) =>
+      api<{ message: string }>('/admin/partners/order', {
+        method: 'PATCH',
+        body: JSON.stringify({ ids }),
+      }),
+    onSuccess: () => invalidatePartners(qc),
+  });
+}

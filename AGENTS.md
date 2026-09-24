@@ -34,6 +34,12 @@
    route. Console areas use `?tab=` deep links via `lib/use-tab-param.ts`.
  - See `docs/client-web-architecture.md` §6.1a for the full deviation record.
 
+ ### 3.7a Landing partners (user-directed deviation, 2026-09-24)
+ - The two home-page partner rails are DB-managed (`system.landing_partners`,
+   migration 049) and Super-Admin controlled via `/admin/dashboard?tab=partners`;
+   the public `GET /api/partners` read is public and tiles link out to each
+   partner's website. See `docs/client-web-architecture.md` §6.1y.
+
  ### 3.8 UI build system — Lumina, platform-wide (user-directed amendment 2026-09-19)
  - **Lumina Learning is the content design language for every page**: student
    content, college content, public pages, admin/support panels, and future

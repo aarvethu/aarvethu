@@ -93,7 +93,8 @@ var forceRLSTables = []string{
 	"system.audit_log",
 	"system.terms_documents",
 	"system.app_config",
-	"system.important_dates", // FORCEd in 029
+	"system.important_dates",  // FORCEd in 029
+	"system.landing_partners", // FORCEd in 049
 }
 
 // unforceRLS removes the FORCE flag from all data tables so the table owner

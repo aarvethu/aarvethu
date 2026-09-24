@@ -16,6 +16,7 @@ import (
 	"github.com/aarvethu/server/internal/domain/engagement"
 	"github.com/aarvethu/server/internal/domain/guide"
 	"github.com/aarvethu/server/internal/domain/identity"
+	"github.com/aarvethu/server/internal/domain/partners"
 	"github.com/aarvethu/server/internal/domain/student"
 	"github.com/aarvethu/server/internal/domain/system"
 	"github.com/aarvethu/server/internal/integration/payment"
@@ -104,6 +105,14 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		systemRepo := system.NewRepository()
 		systemHandler := system.NewHandler(systemRepo)
 		systemHandler.Routes(r)
+
+		// Landing partners — GET /api/partners (public) plus the Super Admin
+		// management routes at /api/admin/partners (create/edit/reorder/delete
+		// + WEBP logo upload). RLS-scoped (partners_public_read / partners_admin).
+		partnersRepo := partners.NewRepository()
+		partnersSvc := partners.NewService(partnersRepo, r2Svc)
+		partnersHandler := partners.NewHandler(partnersSvc)
+		partnersHandler.Routes(r)
 
 		// Student domain — /api/student (profile, saved, compare) for students.
 		studentRepo := student.NewRepository()
