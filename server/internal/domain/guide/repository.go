@@ -45,7 +45,7 @@ func (r *Repository) FireLead(ctx context.Context, tx pgx.Tx, studentID, email, 
 func scanLead(row pgx.Row) (*Lead, error) {
 	var l Lead
 	var last4 string
-	err := row.Scan(&l.ID, &l.StudentID, &l.StudentName, &last4, &l.StudentCity, &l.CollegeID, &l.CollegeName, &l.CourseID, &l.CourseName, &l.Source, &l.Tier, &l.Status, &l.PriceCredits, &l.GuidanceRequestID, &l.ContactRevealed, &l.AnnouncedAt, &l.ExpiresAt)
+	err := row.Scan(&l.ID, &l.StudentID, &l.StudentName, &last4, &l.StudentCity, &l.CollegeID, &l.CollegeName, &l.CourseID, &l.CourseName, &l.Source, &l.Tier, &l.Status, &l.PriceCredits, &l.GuidanceRequestID, &l.StudentEmail, &l.ContactRevealed, &l.AnnouncedAt, &l.ExpiresAt)
 	if last4 != "" {
 		l.MaskedMobile = "••••••" + last4
 	}
@@ -69,7 +69,7 @@ func (r *Repository) ListLeads(ctx context.Context, tx pgx.Tx, guideID string, a
 	if acquired {
 		where = `a.guide_id=$1`
 	}
-	q := `SELECT l.id::text,l.student_id::text,l.student_name,l.mobile_last4,l.student_city,l.college_id::text,c.name,COALESCE(l.course_id::text,''),COALESCE(co.name,''),l.source,l.tier,l.status::text,l.price_credits,COALESCE(l.guidance_request_id::text,''),COALESCE(a.contact_revealed,false),l.announced_at::text,l.expires_at::text FROM crm.leads l JOIN catalog.colleges c ON c.id=l.college_id LEFT JOIN catalog.courses co ON co.id=l.course_id LEFT JOIN crm.lead_acquisitions a ON a.lead_id=l.id WHERE ` + where + ` ORDER BY l.announced_at DESC`
+	q := `SELECT l.id::text,l.student_id::text,l.student_name,l.mobile_last4,l.student_city,l.college_id::text,c.name,COALESCE(l.course_id::text,''),COALESCE(co.name,''),l.source,l.tier,l.status::text,l.price_credits,COALESCE(l.guidance_request_id::text,''),CASE WHEN l.guidance_request_id IS NOT NULL THEN l.student_email::text ELSE '' END,COALESCE(a.contact_revealed,false),l.announced_at::text,l.expires_at::text FROM crm.leads l JOIN catalog.colleges c ON c.id=l.college_id LEFT JOIN catalog.courses co ON co.id=l.course_id LEFT JOIN crm.lead_acquisitions a ON a.lead_id=l.id WHERE ` + where + ` ORDER BY l.announced_at DESC`
 	var rows pgx.Rows
 	var err error
 	rows, err = tx.Query(ctx, q, guideID)

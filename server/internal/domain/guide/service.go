@@ -80,6 +80,7 @@ func (s *Service) AcquireLead(ctx context.Context, tx pgx.Tx, guideID, leadID st
 		// email from browsing leads; expose it only for guidance acquisitions.
 		if s.pub != nil {
 			s.pub.PublishAfterCommit(ctx, realtime.GuideCRMTopic(guideID), `{"reason":"request-acquired"}`)
+			s.pub.PublishAfterCommit(ctx, realtime.NotifTopic(result.StudentEmail), `{"reason":"guidance-acquired"}`)
 		}
 	} else {
 		result.StudentEmail = ""

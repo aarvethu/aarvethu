@@ -40,7 +40,7 @@ func TestGuideInputValidationBounds(t *testing.T) {
 
 func TestLeadMaskFormatting(t *testing.T) {
 	lead, err := scanLead(scanRowStub{values: []any{
-		"lead", "student", "Student", "3210", "City", "college", "College", "", "", "college_card", "standard", "open", 25, "", false, "now", "later",
+		"lead", "student", "Student", "3210", "City", "college", "College", "", "", "college_card", "standard", "open", 25, "", "", false, "now", "later",
 	}})
 	if err != nil {
 		t.Fatal(err)
