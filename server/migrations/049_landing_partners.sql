@@ -57,7 +57,7 @@ INSERT INTO system.landing_partners (kind, title, website_url, image_path, posit
     ('learning', 'Learning Partner A', 'https://gardengreensenterprises.in/',   '/images/founding-learning-01.webp', 0),
     ('learning', 'Learning Partner B', 'https://www.hicoretech.in/',            '/images/founding-learning-02.webp', 1),
     ('career',   'Career Partner 1',   'https://gardengreensenterprises.in/',   '/images/founding-career-01.webp',   0),
-    ('career',   'Career Partner 2',   'https://upcraftsolitions.com/',         '/images/founding-career-02.webp',   1),
+    ('career',   'Career Partner 2',   'https://upcraftsolutions.com/',         '/images/founding-career-02.webp',   1),
     ('career',   'Career Partner 3',   'https://infixhitechinnovations.com/',   '/images/founding-career-03.webp',   2),
     ('career',   'Career Partner 4',   'https://www.ecometrixsolutions.co.in/', '/images/founding-career-04.webp',   3),
     ('career',   'Career Partner 5',   'https://scoutedge.in/',                 '/images/founding-career-05.webp',   4);
