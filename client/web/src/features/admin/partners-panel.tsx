@@ -1,0 +1,222 @@
+// partners-panel.tsx — Super Admin "Landing Partners" tab (§6.1y).
+//
+// Manages the two landing rails (system.landing_partners): add / edit / delete /
+// reorder partners and upload their WEBP logos. Lumina primitives only
+// (StudentCard, Btn, Modal, TInput, TSelect, StudentBadge, StudentSkeleton,
+// StudentInlineError).
+'use client';
+
+import { useState } from 'react';
+import Image from 'next/image';
+import { Btn, Modal, TInput } from '@/components/ui';
+import { I } from '@/components/ui/icons';
+import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/ui/student-feedback';
+import { StudentCard, StudentCardHeader, StudentCardTitle } from '@/components/ui/student-card';
+import { useToast } from '@/lib/toast-context';
+import {
+  useAdminPartners, useCreatePartner, useUpdatePartner, useDeletePartner, useReorderPartners,
+  type AdminPartner,
+} from './hooks';
+import { PartnersUploadDialog } from './partners-upload-dialog';
+
+type Kind = 'learning' | 'career';
+
+const KIND_LABEL: Record<Kind, string> = { learning: 'Learning Partners', career: 'Career Partners' };
+
+export function PartnersPanel() {
+  const { data, isLoading, error } = useAdminPartners();
+  const create = useCreatePartner();
+  const update = useUpdatePartner();
+  const remove = useDeletePartner();
+  const reorder = useReorderPartners();
+  const { notify } = useToast();
+
+  const [addKind, setAddKind] = useState<Kind | null>(null);
+  const [editTarget, setEditTarget] = useState<AdminPartner | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminPartner | null>(null);
+  const [uploadTarget, setUploadTarget] = useState<AdminPartner | null>(null);
+
+  const partners = data?.partners ?? [];
+  const byKind = (kind: Kind) => partners.filter((p) => p.kind === kind);
+
+  function move(kind: Kind, index: number, dir: -1 | 1) {
+    const list = byKind(kind);
+    const target = index + dir;
+    if (target < 0 || target >= list.length) return;
+    const next = [...list];
+    [next[index], next[target]] = [next[target], next[index]];
+    reorder.mutate(next.map((p) => p.id));
+  }
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        {[0, 1].map((i) => <StudentSkeleton key={i} className="h-40 w-full" />)}
+      </div>
+    );
+  }
+  if (error) {
+    return <StudentInlineError>Unable to load landing partners. Please retry.</StudentInlineError>;
+  }
+
+  return (
+    <div className="space-y-6">
+      {(['learning', 'career'] as const).map((kind) => {
+        const list = byKind(kind);
+        return (
+          <StudentCard key={kind}>
+            <StudentCardHeader className="flex items-center justify-between gap-3 pb-2">
+              <StudentCardTitle className="text-lg">{KIND_LABEL[kind]}</StudentCardTitle>
+              <Btn tone="trust" variant="outline" className="!text-xs !py-1.5" onClick={() => setAddKind(kind)}>
+                <I.Plus size={14} className="mr-1 inline" /> Add partner
+              </Btn>
+            </StudentCardHeader>
+            <div className="px-6 pb-6 space-y-3">
+              {list.length === 0 ? (
+                <p className="text-sm text-lumina-muted-foreground">No partners yet.</p>
+              ) : (
+                list.map((p, index) => (
+                  <div key={p.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-lumina-border bg-lumina-card p-3">
+                    <div className="h-12 w-20 shrink-0 overflow-hidden rounded-lg bg-lumina-muted">
+                      {p.image_url ? (
+                        <Image src={p.image_url} alt={p.title} width={80} height={50} unoptimized className="h-12 w-20 object-cover" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[10px] text-lumina-muted-foreground">No image</div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-lumina-foreground">{p.title}</p>
+                      <a
+                        href={p.website_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 truncate text-[11px] text-lumina-muted-foreground hover:underline"
+                      >
+                        {p.website_url} <I.ExternalLink size={11} />
+                      </a>
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
+                        <StudentBadge variant={p.uploaded ? 'success' : 'warning'}>
+                          {p.uploaded ? `Logo ${p.width}×${p.height}` : 'Placeholder'}
+                        </StudentBadge>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Btn variant="ghost" className="!min-h-0 !px-2 !py-1" disabled={index === 0 || reorder.isPending} onClick={() => move(kind, index, -1)}>↑</Btn>
+                      <Btn variant="ghost" className="!min-h-0 !px-2 !py-1" disabled={index === list.length - 1 || reorder.isPending} onClick={() => move(kind, index, 1)}>↓</Btn>
+                      <Btn variant="outline" tone="trust" className="!text-xs !py-1.5" onClick={() => setUploadTarget(p)}>Replace logo</Btn>
+                      <Btn variant="outline" tone="copper" className="!text-xs !py-1.5" onClick={() => setEditTarget(p)}>
+                        <I.Pencil size={12} className="mr-1 inline" /> Edit
+                      </Btn>
+                      <Btn variant="outline" tone="danger" className="!text-xs !py-1.5" onClick={() => setDeleteTarget(p)}>
+                        <I.Trash2 size={12} className="mr-1 inline" /> Delete
+                      </Btn>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </StudentCard>
+        );
+      })}
+
+      {addKind && (
+        <PartnerFormModal
+          title={`Add ${KIND_LABEL[addKind]} partner`}
+          submitting={create.isPending}
+          onClose={() => setAddKind(null)}
+          onSubmit={(title, website) => {
+            create.mutate(
+              { kind: addKind, title, website_url: website },
+              {
+                onSuccess: () => { notify('Partner added.'); setAddKind(null); },
+                onError: (e) => notify(e instanceof Error ? e.message : 'Could not add partner.'),
+              },
+            );
+          }}
+        />
+      )}
+
+      {editTarget && (
+        <PartnerFormModal
+          title="Edit partner"
+          initialTitle={editTarget.title}
+          initialWebsite={editTarget.website_url}
+          submitting={update.isPending}
+          onClose={() => setEditTarget(null)}
+          onSubmit={(title, website) => {
+            update.mutate(
+              { id: editTarget.id, title, website_url: website },
+              {
+                onSuccess: () => { notify('Partner updated.'); setEditTarget(null); },
+                onError: (e) => notify(e instanceof Error ? e.message : 'Could not update partner.'),
+              },
+            );
+          }}
+        />
+      )}
+
+      {deleteTarget && (
+        <Modal open onClose={() => setDeleteTarget(null)} title="Delete partner">
+          <div className="space-y-4">
+            <p className="text-sm">Delete <b>{deleteTarget.title}</b> from the landing rails? This also removes its uploaded logo.</p>
+            <div className="flex justify-end gap-2">
+              <Btn variant="ghost" onClick={() => setDeleteTarget(null)}>Cancel</Btn>
+              <Btn
+                tone="danger"
+                disabled={remove.isPending}
+                onClick={() => {
+                  remove.mutate(deleteTarget.id, {
+                    onSuccess: () => { notify('Partner deleted.'); setDeleteTarget(null); },
+                    onError: (e) => notify(e instanceof Error ? e.message : 'Could not delete partner.'),
+                  });
+                }}
+              >
+                {remove.isPending ? 'Deleting…' : 'Delete'}
+              </Btn>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      <PartnersUploadDialog
+        partner={uploadTarget}
+        open={!!uploadTarget}
+        onClose={() => setUploadTarget(null)}
+      />
+    </div>
+  );
+}
+
+function PartnerFormModal({ title, initialTitle = '', initialWebsite = '', submitting, onClose, onSubmit }: {
+  title: string;
+  initialTitle?: string;
+  initialWebsite?: string;
+  submitting: boolean;
+  onClose: () => void;
+  onSubmit: (title: string, website: string) => void;
+}) {
+  const [value, setValue] = useState(initialTitle);
+  const [website, setWebsite] = useState(initialWebsite);
+  const valid = value.trim().length > 0 && website.trim().length > 0;
+
+  return (
+    <Modal open onClose={onClose} title={title}>
+      <div className="space-y-4">
+        <div>
+          <label className="mb-1 block text-xs font-medium text-lumina-muted-foreground">Title</label>
+          <TInput value={value} onChange={(e) => setValue(e.target.value)} placeholder="e.g. Learning Partner A" />
+        </div>
+        <div>
+          <label className="mb-1 block text-xs font-medium text-lumina-muted-foreground">Website URL</label>
+          <TInput value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://example.com" />
+        </div>
+        <div className="flex justify-end gap-2">
+          <Btn variant="ghost" onClick={onClose} disabled={submitting}>Cancel</Btn>
+          <Btn tone="action" disabled={!valid || submitting} onClick={() => onSubmit(value.trim(), website.trim())}>
+            {submitting ? 'Saving…' : 'Save'}
+          </Btn>
+        </div>
+      </div>
+    </Modal>
+  );
+}

@@ -209,6 +209,9 @@ client/web/
 | `features/student/applications.tsx` | Student tracker | Tabs + search/sort + redesigned cards (§6.1i) |
 | `features/college/college-area.tsx` | College console | Unified profile plus operational `?tab=` sections (§6.1j-a/k/l) |
 | `features/admin/admin-area.tsx` / `features/support/support-area.tsx` | Consoles | Shared panels via features/shared (§6.3a) |
+| `hooks/use-partners.ts` | Landing partner rails | Public `GET /api/partners`, 10-min staleTime (§6.1y) |
+| `features/admin/partners-panel.tsx` | Admin partner manager | Add/edit/delete/↑↓ reorder + logo upload dialog (§6.1y) |
+| `features/admin/partners-upload-dialog.tsx` | Partner logo upload | WEBP-only, `createImageBitmap` preview, XHR progress (§6.1y) |
 
 ---
 
@@ -303,10 +306,17 @@ server/
 │   │   │   ├── service.go          # profile upserts, saved/compare (max-5)
 │   │   │   ├── repository.go       # SQL for student.* tables
 │   │   │   └── model.go            # StudentProfile, PersonalInfo, AcademicInfo, PreferenceInfo
-│   │   └── system/
-│   │       ├── legal.go            # GET /legal/terms (handler)
-│   │       ├── legal_repository.go # GetCurrentTermsDoc
-│   │       └── model.go            # AuditEntry, TermsDoc structs
+│   │   ├── system/
+│   │   │   ├── legal.go            # GET /legal/terms (handler)
+│   │   │   ├── legal_repository.go # GetCurrentTermsDoc
+│   │   │   └── model.go            # AuditEntry, TermsDoc structs
+│   │   └── partners/
+│   │       ├── handler.go          # GET /partners (public) + /admin/partners mutations
+│   │       ├── service.go          # validation + R2 logo pipeline + audit
+│   │       ├── repository.go       # system.landing_partners SQL
+│   │       ├── model.go            # Partner struct + request DTOs
+│   │       ├── webp.go             # pure-stdlib WEBP dimension parser (VP8/VP8L/VP8X)
+│   │       └── webp_test.go / service_test.go  # parser + validation tests
 │   ├── admin/
 │   │   ├── console.go              # Admin console queries
 │   │   ├── handler.go              # Admin routes
@@ -320,7 +330,7 @@ server/
 │       │   └── service.go          # Mock-only: 900ms delay, MOCK_TXN (Razorpay disabled, AGENTS.md §3.2)
 │       └── r2/
 │           └── service.go          # Real SigV4: Put + PresignGet (endpoint override for MinIO/R2)
-├── migrations/                     # 32 SQL migrations (001–033, no 024)
+├── migrations/                     # SQL migrations (001–049, no 024)
 │   ├── 001–014                     # Foundation: extensions, enums, schemas, core tables, RLS, triggers
 │   ├── 015–016                     # RLS fixes + write policies
 │   ├── 017–023                     # SECURITY DEFINER functions (seat, student profile, college, views, metrics)
@@ -328,7 +338,8 @@ server/
 │   ├── 027–028                     # Public college cutoffs + landing stats (SECURITY DEFINER)
 │   ├── 029–030                     # Important dates + search facets
 │   ├── 031–032                     # College profile content + media (image_url)
-│   └── 033_student_mobile_otp_login.sql # Student mobile+OTP login identity
+│   ├── 033–048                     # OTP identity, SEO slugs, guide role + CRM, escrow/reviews, colleges.created_at
+│   └── 049_landing_partners.sql    # Landing partner rails (DB-backed, admin-managed)
 └── seed/
     └── seed.sql                   # Demo/sandbox data (mirrors reference seed())
 ```
@@ -341,7 +352,7 @@ server/
 | `cmd/migrate/main.go` | Migration runner | Migrations as app role, seed as superuser (MaintDSN); --reset |
 | `cmd/cleanup/main.go` | Cleanup job | Expired sessions, >30d drafts, >90d read notifications |
 | `cmd/dbfetch/main.go` | DB context utility | Read-only live columns, constraints, policies, and college-account samples |
-| `router/router.go` | Router setup | chi/v5; mounts realtime, catalog, college-portal, identity, system, student, admissions, engagement, admin, support |
+| `router/router.go` | Router setup | chi/v5; mounts realtime, catalog, college-portal, identity, system, partners, student, admissions, engagement, admin, support |
 | `middleware/rls.go` | RLS enforcement | Per-request tx, SET LOCAL vars, commit on 2xx/3xx, rollback on 4xx/5xx |
 | `middleware/csrf.go` | CSRF | Double-submit token; exempts login/register/email/check/otp/refresh/logout |
 | `middleware/ratelimit.go` | Rate limiting | Fixed window per IP; catalog reads vs strict budgets; 429 rolls back quota + Retry-After |
@@ -351,6 +362,7 @@ server/
 | `domain/admissions/*` | Admissions domain | Application lifecycle, payment (mock) |
 | `domain/student/*` | Student domain | Profile + saved/compare (max-5) |
 | `domain/system/*` | System domain | Legal terms read |
+| `domain/partners/*` | Partners domain | Public landing rails + Super-Admin CRUD + WEBP logo upload |
 | `integration/r2/service.go` | R2 storage | Real SigV4 Put + PresignGet, endpoint override |
 | `integration/payment/service.go` | Payment | Mock-only (MOCK_TXN), Razorpay disabled — AGENTS.md §3.2 |
 

@@ -1,0 +1,274 @@
+// service.go — landing-partner business logic (validation + R2 logo pipeline).
+//
+// Single mutation path (§3.5): the handler calls these methods, which validate,
+// persist through the repository, and append to the audit trail.
+package partners
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"net/url"
+	"path/filepath"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+
+	phttp "github.com/aarvethu/server/internal/platform/http"
+)
+
+// Logo constraints (server-enforced, trust rule §3.4). The tile frame is
+// 280px at 16:10; 800×500 is the recommended upload.
+const (
+	MaxPartnerLogoSize       = 5 << 20 // 5 MB
+	MinPartnerLogoWidth      = 640
+	MinPartnerLogoHeight     = 400
+	partnerLogoAspect        = 16.0 / 10.0
+	partnerLogoAspectToleran = 0.03
+)
+
+// ImageStore is the minimal R2 surface the partners domain needs. Injected as
+// an interface so the domain never imports the R2 package directly
+// (server-architecture.md §3.5). IsMock lets the service report a clean 400 in
+// the dev fallback instead of a 500 from a credential error.
+type ImageStore interface {
+	PresignGet(ctx context.Context, key string, expiry time.Duration) (string, error)
+	Put(ctx context.Context, key string, body io.Reader, contentType string) error
+	Delete(ctx context.Context, key string) error
+	IsMock() bool
+}
+
+// Service implements the landing-partner write side and the public read.
+type Service struct {
+	repo *Repository
+	r2   ImageStore
+}
+
+func NewService(repo *Repository, r2 ImageStore) *Service {
+	return &Service{repo: repo, r2: r2}
+}
+
+// List returns the public rails with display URLs resolved.
+func (s *Service) List(ctx context.Context, tx pgx.Tx) ([]Partner, error) {
+	partners, err := s.repo.List(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range partners {
+		s.resolveImage(ctx, &partners[i])
+	}
+	return partners, nil
+}
+
+// Create appends a partner (no logo yet — the static fallback, if any, is shown
+// until an admin uploads one).
+func (s *Service) Create(ctx context.Context, tx pgx.Tx, actorEmail string, req CreateRequest) (*Partner, error) {
+	kind := Kind(strings.TrimSpace(req.Kind))
+	if !kind.Valid() {
+		return nil, phttp.NewBadRequest("kind must be 'learning' or 'career'")
+	}
+	title, err := validateTitle(req.Title)
+	if err != nil {
+		return nil, err
+	}
+	website, err := normalizeWebsiteURL(req.WebsiteURL)
+	if err != nil {
+		return nil, err
+	}
+	p, err := s.repo.Insert(ctx, tx, kind, title, website)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.InsertAuditLog(ctx, tx, actorEmail, "admin", "Landing partner created", "partner:"+p.ID); err != nil {
+		return nil, err
+	}
+	s.resolveImage(ctx, p)
+	return p, nil
+}
+
+// Update patches a partner's title/website.
+func (s *Service) Update(ctx context.Context, tx pgx.Tx, actorEmail, id string, req UpdateRequest) (*Partner, error) {
+	title, err := validateTitle(req.Title)
+	if err != nil {
+		return nil, err
+	}
+	website, err := normalizeWebsiteURL(req.WebsiteURL)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.repo.GetByID(ctx, tx, id); err != nil {
+		return nil, mapNotFound(err)
+	}
+	if err := s.repo.Update(ctx, tx, id, title, website); err != nil {
+		return nil, mapNotFound(err)
+	}
+	if err := s.repo.InsertAuditLog(ctx, tx, actorEmail, "admin", "Landing partner updated", "partner:"+id); err != nil {
+		return nil, err
+	}
+	updated, err := s.repo.GetByID(ctx, tx, id)
+	if err != nil {
+		return nil, mapNotFound(err)
+	}
+	s.resolveImage(ctx, updated)
+	return updated, nil
+}
+
+// Delete removes a partner and its uploaded logo from R2.
+func (s *Service) Delete(ctx context.Context, tx pgx.Tx, actorEmail, id string) error {
+	key, err := s.repo.Delete(ctx, tx, id)
+	if err != nil {
+		return mapNotFound(err)
+	}
+	if key != "" && s.r2 != nil && !s.r2.IsMock() {
+		_ = s.r2.Delete(ctx, key)
+	}
+	return s.repo.InsertAuditLog(ctx, tx, actorEmail, "admin", "Landing partner deleted", "partner:"+id)
+}
+
+// Reorder assigns positions by slice order within each id's own rail.
+func (s *Service) Reorder(ctx context.Context, tx pgx.Tx, actorEmail string, ids []string) error {
+	seen := make(map[string]bool, len(ids))
+	for position, id := range ids {
+		if seen[id] {
+			return phttp.NewBadRequest("partner ids must be unique")
+		}
+		seen[id] = true
+		if err := s.repo.SetPosition(ctx, tx, id, position); err != nil {
+			return mapNotFound(err)
+		}
+	}
+	return s.repo.InsertAuditLog(ctx, tx, actorEmail, "admin", "Landing partners reordered", "partners")
+}
+
+// UploadImage validates and stores a partner logo, records its parsed
+// dimensions, and deletes the replaced object.
+func (s *Service) UploadImage(ctx context.Context, tx pgx.Tx, actorEmail, id, filename, contentType string, body io.Reader) (*Partner, error) {
+	if s.r2 == nil || s.r2.IsMock() {
+		return nil, phttp.NewBadRequest("image storage is not configured")
+	}
+	current, err := s.repo.GetByID(ctx, tx, id)
+	if err != nil {
+		return nil, mapNotFound(err)
+	}
+	if ext := strings.ToLower(filepath.Ext(filename)); ext != ".webp" {
+		return nil, phttp.NewBadRequest("only WEBP logos are allowed")
+	}
+	if contentType != "" && contentType != "image/webp" {
+		return nil, phttp.NewBadRequest("image content type does not match its extension")
+	}
+	data, err := readLogo(body, MaxPartnerLogoSize)
+	if err != nil {
+		return nil, err
+	}
+	width, height, err := WEBPDimensions(data)
+	if err != nil {
+		return nil, phttp.NewBadRequest("logo must be a valid WEBP image")
+	}
+	if err := validateLogoDimensions(width, height); err != nil {
+		return nil, err
+	}
+
+	key := "partners/" + current.Kind + "/" + id + "/" +
+		time.Now().UTC().Format("20060102T150405.000000000") + ".webp"
+	if err := s.r2.Put(ctx, key, bytes.NewReader(data), "image/webp"); err != nil {
+		return nil, err
+	}
+	if err := s.repo.SetImage(ctx, tx, id, key, &width, &height); err != nil {
+		return nil, mapNotFound(err)
+	}
+	if current.ObjectKey != "" && current.ObjectKey != key {
+		_ = s.r2.Delete(ctx, current.ObjectKey)
+	}
+	if err := s.repo.InsertAuditLog(ctx, tx, actorEmail, "admin", "Landing partner logo uploaded", "partner:"+id); err != nil {
+		return nil, err
+	}
+	updated, err := s.repo.GetByID(ctx, tx, id)
+	if err != nil {
+		return nil, mapNotFound(err)
+	}
+	s.resolveImage(ctx, updated)
+	return updated, nil
+}
+
+// resolveImage fills ImageURL: a presigned GET when an uploaded logo exists,
+// otherwise the static fallback. Presign failures degrade to the fallback.
+func (s *Service) resolveImage(ctx context.Context, p *Partner) {
+	p.Uploaded = p.ObjectKey != ""
+	p.ImageURL = p.ImagePath
+	if p.ObjectKey == "" || s.r2 == nil || s.r2.IsMock() {
+		return
+	}
+	u, err := s.r2.PresignGet(ctx, p.ObjectKey, time.Hour)
+	if err != nil {
+		return
+	}
+	p.ImageURL = u
+}
+
+func validateTitle(raw string) (string, error) {
+	title := strings.TrimSpace(raw)
+	if title == "" {
+		return "", phttp.NewBadRequest("title is required")
+	}
+	if utf8.RuneCountInString(title) > 120 {
+		return "", phttp.NewBadRequest("title must be 120 characters or fewer")
+	}
+	return title, nil
+}
+
+// normalizeWebsiteURL trims the input, prepends https:// when the scheme is
+// missing, and rejects anything that is not a valid http(s) URL.
+func normalizeWebsiteURL(raw string) (string, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "", phttp.NewBadRequest("website URL is required")
+	}
+	lower := strings.ToLower(s)
+	if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
+		s = "https://" + s
+	}
+	u, err := url.Parse(s)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || strings.ContainsAny(u.Host, " \t") {
+		return "", phttp.NewBadRequest("website URL must be a valid http(s) URL")
+	}
+	return u.String(), nil
+}
+
+// validateLogoDimensions enforces the minimum size and the 16:10 ratio.
+func validateLogoDimensions(width, height int) error {
+	if width < MinPartnerLogoWidth || height < MinPartnerLogoHeight {
+		return phttp.NewBadRequest(fmt.Sprintf(
+			"logo must be at least %d×%d pixels", MinPartnerLogoWidth, MinPartnerLogoHeight))
+	}
+	ratio := float64(width) / float64(height)
+	if math.Abs(ratio-partnerLogoAspect)/partnerLogoAspect > partnerLogoAspectToleran {
+		return phttp.NewBadRequest("logo must have a 16:10 aspect ratio (e.g. 800×500)")
+	}
+	return nil
+}
+
+func readLogo(body io.Reader, max int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(body, max+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) == 0 {
+		return nil, phttp.NewBadRequest("empty image file")
+	}
+	if int64(len(data)) > max {
+		return nil, phttp.NewBadRequest("image must be 5MB or smaller")
+	}
+	return data, nil
+}
+
+func mapNotFound(err error) error {
+	if errors.Is(err, ErrNotFound) {
+		return phttp.NewNotFound("partner not found")
+	}
+	return err
+}

@@ -1016,6 +1016,44 @@ dashboard orders by due_date then sort_order, `LIMIT 8`.
 
 ---
 
+### 8.2 `system.landing_partners` (landing rails, migration 049)
+
+**Purpose:** Landing-page partner tiles for the two home-page rails
+("Aarvethu's Learning Partners" / "Aarvethu's Career Partners", §6.1y). DB-backed
+platform marketing content managed by the Super Admin console
+(`/admin/dashboard?tab=partners`) — superseding the previously hardcoded
+`LEARNING_PARTNERS`/`CAREER_PARTNERS` arrays in `client/web/src/app/page.tsx`.
+
+**RLS:** `ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY`. Two policies:
+`partners_public_read` = `FOR SELECT USING (true)` (public marketing data) and
+`partners_admin` = `FOR ALL USING/WITH CHECK (current_setting('app.current_user_role', true) = 'admin')`.
+The 7 founding rows are seeded inside the migration using the 038
+`NO FORCE`→`INSERT`→`FORCE` precedent (Neon owners have no `BYPASSRLS`).
+
+| # | Column | Type | Null | Default | Key | Constraints | Description |
+|---|---|---|---|---|---|---|---|
+| 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | |
+| 2 | `kind` | TEXT | NO | | **IDX** | **CK** `IN ('learning','career')` | Which rail the tile belongs to |
+| 3 | `title` | TEXT | NO | | | **CK** `char_length BETWEEN 1 AND 120` | Alt text / admin label — never rendered as a caption |
+| 4 | `website_url` | TEXT | NO | | | **CK** `~* '^https?://'` | External link opened in a new tab |
+| 5 | `object_key` | TEXT | YES | | | | Uploaded R2 logo key `partners/<kind>/<id>/<ts>.webp`; NULL → static fallback |
+| 6 | `image_path` | TEXT | YES | | | | Static public fallback (seeded `/images/founding-*.webp`) |
+| 7 | `width` | INTEGER | YES | | | **CK** `IS NULL OR >= 640` | Real logo width parsed from the WEBP header at upload |
+| 8 | `height` | INTEGER | YES | | | **CK** `IS NULL OR >= 400` | Real logo height parsed from the WEBP header at upload |
+| 9 | `position` | INTEGER | NO | `0` | **IDX** | **CK** `>= 0` | Ordering within a rail |
+| 10 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
+| 11 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+
+**Index:** `idx_landing_partners_kind_position (kind, position, created_at)` —
+the public read orders by kind then position then created_at.
+
+**Upload rules (server-enforced):** WEBP only (extension + `image/webp`
+content-type must agree), ≤ 5 MB, real dimensions ≥ 640×400 and 16:10 aspect
+(±3%). The pure-stdlib parser (`server/internal/domain/partners/webp.go`)
+supports VP8 / VP8L / VP8X headers.
+
+---
+
 ## 13. Consultant CRM schema (`crm`, migrations 041–046)
 
 The Student Guide platform is isolated in `crm`. `guide_profiles` is the public,

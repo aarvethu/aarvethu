@@ -36,6 +36,7 @@ import { useColleges } from '@/hooks/use-colleges';
 import { usePlatformStats } from '@/hooks/use-platform-stats';
 import { useCollegeCategories } from '@/hooks/use-college-categories';
 import { useSearchFacets } from '@/hooks/use-search-facets';
+import { useLandingPartners } from '@/hooks/use-partners';
 import { categoryVisual, categoryDisplayName } from '@/lib/category-icons';
 import { CollegePhotoCard } from '@/components/college-photo-card';
 import ImageMarquee from '@/components/ImageMarquee';
@@ -71,28 +72,11 @@ const QUICK_ACTIONS: { label: string; icon: React.ReactNode; href: string }[] = 
   { label: 'Verify', icon: <I.ShieldCheck size={20} />, href: '/about' },
 ];
 
-// §6.1f user-directed deviation (Founding 100+ landing update, 2026-09-15): the
-// "Why Choose AARVETHU?" section is replaced with two compact partner rails —
-// Learning Partners (2 tiles) and Career Partners (5 tiles) — using temporary
-// brand-neutral 640×360 WebP placeholders (object-contain so real logos can
-// replace them without cropping). See docs/client-web-architecture.md §6.1f.
-
-// §6.1f Learning Partners rail — 2 placeholder tiles (16:9, 640×360) rendered
-// as an auto-scrolling ImageMarquee (two rows: left→right + right→left).
-const LEARNING_PARTNERS = [
-  { image: '/images/founding-learning-01.webp', title: 'Learning Partner A', subtitle: 'Founding academic institution', icon: <I.GraduationCap size={16} /> },
-  { image: '/images/founding-learning-02.webp', title: 'Learning Partner B', subtitle: 'Founding academic institution', icon: <I.BookOpen size={16} /> },
-];
-
-// §6.1f Career Partners rail — 5 placeholder tiles (16:9, 640×360) rendered
-// as an auto-scrolling ImageMarquee (single row: left→right).
-const CAREER_PARTNERS = [
-  { image: '/images/founding-career-01.webp', title: 'Career Partner 1', subtitle: 'Founding employer', icon: <I.Briefcase size={16} /> },
-  { image: '/images/founding-career-02.webp', title: 'Career Partner 2', subtitle: 'Founding employer', icon: <I.Briefcase size={16} /> },
-  { image: '/images/founding-career-03.webp', title: 'Career Partner 3', subtitle: 'Founding employer', icon: <I.Briefcase size={16} /> },
-  { image: '/images/founding-career-04.webp', title: 'Career Partner 4', subtitle: 'Founding employer', icon: <I.Briefcase size={16} /> },
-  { image: '/images/founding-career-05.webp', title: 'Career Partner 5', subtitle: 'Founding employer', icon: <I.Briefcase size={16} /> },
-];
+// §6.1y user-directed deviation (Landing Partners, 2026-09-24): the two partner
+// rails are now DB-backed, Super-Admin-managed content from GET /api/partners
+// (system.landing_partners). Tiles are image-only external links to each
+// partner's website; the seeded /images/founding-*.webp placeholders render
+// until a real logo is uploaded. See docs/client-web-architecture.md §6.1y.
 
 // §6.1c campus photo pool + deterministic pick now live in @/lib/campus-photo.ts
 // (shared with the student dashboard "Recommended" grid, §6.1e).
@@ -120,6 +104,18 @@ export default function LandingPage() {
 
   const { data: stats } = usePlatformStats();
   const { data: categories } = useCollegeCategories();
+
+  // §6.1y — partner rails from the DB. Grouped by kind, ordered by position.
+  const { data: partnersData, isLoading: partnersLoading } = useLandingPartners();
+  const partners = partnersData?.partners;
+  const learningPartners = useMemo(
+    () => (partners ?? []).filter((p) => p.kind === 'learning').map((p) => ({ image: p.image_url, title: p.title, href: p.website_url })),
+    [partners],
+  );
+  const careerPartners = useMemo(
+    () => (partners ?? []).filter((p) => p.kind === 'career').map((p) => ({ image: p.image_url, title: p.title, href: p.website_url })),
+    [partners],
+  );
 
   const railRef = useRef<HTMLDivElement>(null);
   const catRef = useRef<HTMLDivElement>(null);
@@ -463,21 +459,37 @@ export default function LandingPage() {
         )}
       </section>
 
-      {/* ═══ Partner rails — Learning + Career (§6.1f, replaces Why Choose) ═══ */}
+      {/* ═══ Partner rails — Learning + Career (§6.1y, DB-backed) ═══ */}
       <section className="py-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6 flex flex-col gap-8">
-          {/* Learning Partners rail — 2 placeholder tiles as an auto-scrolling
-              ImageMarquee (single row: left→right, §6.1f) */}
+          {/* Learning Partners rail — auto-scrolling ImageMarquee (single row:
+              left→right). Each tile links to the partner's website. */}
           <div className="flex flex-col gap-6">
             <SectionHeader title="Aarvethu's Learning Partners" />
-            <ImageMarquee direction="left" items={LEARNING_PARTNERS} />
+            {partnersLoading ? (
+              <div className="flex gap-6 overflow-hidden">
+                {[0, 1, 2].map((i) => (
+                  <StudentSkeleton key={i} className="aspect-[16/10] w-[280px] shrink-0 rounded-2xl" />
+                ))}
+              </div>
+            ) : (
+              <ImageMarquee direction="left" items={learningPartners} showIcon={false} />
+            )}
           </div>
 
-          {/* Career Partners rail — 5 placeholder tiles as an auto-scrolling
-              ImageMarquee (single row: left→right, §6.1f) */}
+          {/* Career Partners rail — auto-scrolling ImageMarquee (single row:
+              left→right). Each tile links to the partner's website. */}
           <div className="flex flex-col gap-6">
             <SectionHeader title="Aarvethu's Career Partners" />
-            <ImageMarquee direction="right" items={CAREER_PARTNERS} />
+            {partnersLoading ? (
+              <div className="flex gap-6 overflow-hidden">
+                {[0, 1, 2].map((i) => (
+                  <StudentSkeleton key={i} className="aspect-[16/10] w-[280px] shrink-0 rounded-2xl" />
+                ))}
+              </div>
+            ) : (
+              <ImageMarquee direction="right" items={careerPartners} showIcon={false} />
+            )}
           </div>
 
           {/* Future-starts image + Explore Colleges CTA (user request 2026-09-16):
