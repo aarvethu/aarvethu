@@ -254,25 +254,29 @@
  INSERT INTO student.student_preferences (user_id, preferred_college_id, course, stream, degree, interest_course, preferred_states, preferred_cities, budget, hostel, placement, study_mode, career_interests) VALUES
      ('aaaa1111-0000-0000-0000-000000000001', NULL, 'B.Tech CSE', 'Engineering & Technology', 'BTech', 'Computer Science & Engineering', '{}', '{}', '', '', '', 'Full-time', '');
 
- -- ═══ Student Guide / CRM demo ═══
- INSERT INTO crm.guide_profiles (user_id, display_name, headline, specialties, regions, experience_years, rating_avg, rating_count, verified, guidance_fee_default, lead_tier_pref) VALUES
-     ('ffff6666-0000-0000-0000-000000000006', 'Arun Kumar', 'Engineering admissions and application mentor', ARRAY['Engineering','Tamil Nadu counselling','Applications'], ARRAY['Tamil Nadu','Karnataka'], 7, 4.80, 126, true, 75, 'all');
- INSERT INTO crm.wallets (user_id, balance) VALUES
-     ('ffff6666-0000-0000-0000-000000000006', 500),
-     ('aaaa1111-0000-0000-0000-000000000001', 125);
- INSERT INTO crm.wallet_txns (user_id, kind, amount, balance_after, ref_type, ref_id, note) VALUES
-     ('ffff6666-0000-0000-0000-000000000006', 'adjustment', 500, 500, 'seed', NULL, 'Demo guide opening balance'),
-     ('aaaa1111-0000-0000-0000-000000000001', 'adjustment', 200, 200, 'seed', NULL, 'Demo student opening balance'),
-     ('aaaa1111-0000-0000-0000-000000000001', 'guidance_escrow', -75, 125, 'guidance_request', '92000000-0000-0000-0000-000000000001', 'Guidance credits placed in escrow');
- INSERT INTO crm.leads (id, student_id, student_email, student_name, student_city, mobile_last4, college_id, course_id, source, tier, price_credits, announced_at, expires_at) VALUES
-     ('91000000-0000-0000-0000-000000000001', 'aaaa1111-0000-0000-0000-000000000001', 'student@demo.aarvethu.com', 'Aditi Sharma', 'Coimbatore', '3210', '11111111-0000-0000-0000-000000000001', 'a1a1a1a1-0000-0000-0000-0000000000c1', 'college_card', 'standard', 25, now(), now()+interval '7 days'),
-     ('91000000-0000-0000-0000-000000000002', 'aaaa1111-0000-0000-0000-000000000001', 'student@demo.aarvethu.com', 'Aditi Sharma', 'Coimbatore', '3210', '22222222-0000-0000-0000-000000000002', 'a3a3a3a3-0000-0000-0000-0000000000c3', 'apply_start', 'priority', 50, now(), now()+interval '7 days');
- INSERT INTO crm.guidance_requests (id, student_id, student_name, student_email, guide_id, college_id, fee_credits, status, student_note, decided_at) VALUES
-     ('92000000-0000-0000-0000-000000000001', 'aaaa1111-0000-0000-0000-000000000001', 'Aditi Sharma', 'student@demo.aarvethu.com', 'ffff6666-0000-0000-0000-000000000006', '11111111-0000-0000-0000-000000000001', 75, 'accepted', 'Help me prepare my CSE application.', now());
- INSERT INTO crm.credit_holds (student_id, guide_id, request_id, amount, status) VALUES
-     ('aaaa1111-0000-0000-0000-000000000001', 'ffff6666-0000-0000-0000-000000000006', '92000000-0000-0000-0000-000000000001', 75, 'held');
- INSERT INTO crm.crm_students (id, guide_id, student_id, student_name, student_email, request_id, stage) VALUES
-     ('93000000-0000-0000-0000-000000000001', 'ffff6666-0000-0000-0000-000000000006', 'aaaa1111-0000-0000-0000-000000000001', 'Aditi Sharma', 'student@demo.aarvethu.com', '92000000-0000-0000-0000-000000000001', 'profile');
+-- ═══ Student Guide / CRM demo ═══
+-- Inserting the guide profile fires crm.fn_guide_profile_signup_bonus, which
+-- grants the guide 500 AARVETHU Credits and appends the 'signup_bonus' txn.
+INSERT INTO crm.guide_profiles (user_id, display_name, headline, specialties, regions, experience_years, rating_avg, rating_count, verified, guidance_fee_default, lead_tier_pref) VALUES
+    ('ffff6666-0000-0000-0000-000000000006', 'Arun Kumar', 'Engineering admissions and application mentor', ARRAY['Engineering','Tamil Nadu counselling','Applications'], ARRAY['Tamil Nadu','Karnataka'], 7, 4.80, 126, true, 75, 'all');
+
+-- The demo student receives the same 500-credit opening grant as registration,
+-- then places 100 credits into escrow for an open (unacquired) guidance request.
+INSERT INTO crm.wallets (user_id, balance) VALUES
+    ('aaaa1111-0000-0000-0000-000000000001', 400);
+INSERT INTO crm.wallet_txns (user_id, kind, amount, balance_after, ref_type, ref_id, note) VALUES
+    ('aaaa1111-0000-0000-0000-000000000001', 'signup_bonus', 500, 500, 'signup', NULL, 'AARVETHU opening credits'),
+    ('aaaa1111-0000-0000-0000-000000000001', 'guidance_escrow', -100, 400, 'guidance_request', '92000000-0000-0000-0000-000000000001', 'Guidance credits placed in escrow');
+INSERT INTO crm.guidance_requests (id, student_id, student_name, student_email, guide_id, college_id, fee_credits, status, student_note, decided_at) VALUES
+    ('92000000-0000-0000-0000-000000000001', 'aaaa1111-0000-0000-0000-000000000001', 'Aditi Sharma', 'student@demo.aarvethu.com', NULL, '22222222-0000-0000-0000-000000000002', 100, 'requested', 'Help me prepare my CSE application.', NULL);
+INSERT INTO crm.credit_holds (student_id, guide_id, request_id, amount, status) VALUES
+    ('aaaa1111-0000-0000-0000-000000000001', NULL, '92000000-0000-0000-0000-000000000001', 100, 'held');
+INSERT INTO crm.leads (id, student_id, student_email, student_name, student_city, mobile_last4, college_id, course_id, source, tier, price_credits, announced_at, expires_at) VALUES
+    ('91000000-0000-0000-0000-000000000001', 'aaaa1111-0000-0000-0000-000000000001', 'student@demo.aarvethu.com', 'Aditi Sharma', 'Coimbatore', '3210', '11111111-0000-0000-0000-000000000001', 'a1a1a1a1-0000-0000-0000-0000000000c1', 'college_card', 'standard', 25, now(), now()+interval '7 days'),
+    ('91000000-0000-0000-0000-000000000002', 'aaaa1111-0000-0000-0000-000000000001', 'student@demo.aarvethu.com', 'Aditi Sharma', 'Coimbatore', '3210', '22222222-0000-0000-0000-000000000002', 'a3a3a3a3-0000-0000-0000-0000000000c3', 'apply_start', 'priority', 50, now(), now()+interval '7 days'),
+    ('91000000-0000-0000-0000-000000000003', 'aaaa1111-0000-0000-0000-000000000001', 'student@demo.aarvethu.com', 'Aditi Sharma', 'Coimbatore', '3210', '22222222-0000-0000-0000-000000000002', 'a3a3a3a3-0000-0000-0000-0000000000c3', 'guidance_request', 'standard', 100, now(), now()+interval '7 days');
+UPDATE crm.leads SET guidance_request_id = '92000000-0000-0000-0000-000000000001'
+WHERE id = '91000000-0000-0000-0000-000000000003';
  
  -- ═══ Applications ═══
  INSERT INTO admissions.applications (id, app_number, student_id, student_email, college_id, course_id, status, admission_number, created_at) VALUES

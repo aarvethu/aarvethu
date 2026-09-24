@@ -38,32 +38,38 @@ func (r *Repository) FireLead(ctx context.Context, tx pgx.Tx, studentID, email, 
 	if source == "apply_start" {
 		tier, price = "priority", 50
 	}
-	err = tx.QueryRow(ctx, `INSERT INTO crm.leads(student_id,student_email,student_name,student_city,mobile_last4,college_id,course_id,source,tier,price_credits) VALUES($1,$2,$3,$4,$5,$6,NULLIF($7,'')::uuid,$8,$9,$10) ON CONFLICT(student_id,college_id,source,announced_date) DO UPDATE SET student_name=EXCLUDED.student_name,student_city=EXCLUDED.student_city,mobile_last4=EXCLUDED.mobile_last4 RETURNING id::text,student_id::text,student_name,mobile_last4,student_city,student_email,college_id::text,COALESCE(course_id::text,''),source,tier,status::text,price_credits,announced_at::text,expires_at::text`, studentID, email, name, city, mobile, collegeID, courseID, source, tier, price).Scan(&lead.ID, &lead.StudentID, &lead.StudentName, &lead.MaskedMobile, &lead.StudentCity, &lead.StudentEmail, &lead.CollegeID, &lead.CourseID, &lead.Source, &lead.Tier, &lead.Status, &lead.PriceCredits, &lead.AnnouncedAt, &lead.ExpiresAt)
+	err = tx.QueryRow(ctx, `INSERT INTO crm.leads(student_id,student_email,student_name,student_city,mobile_last4,college_id,course_id,source,tier,price_credits) VALUES($1,$2,$3,$4,$5,$6,NULLIF($7,'')::uuid,$8,$9,$10) ON CONFLICT(student_id,college_id,source,announced_date) WHERE guidance_request_id IS NULL DO UPDATE SET student_name=EXCLUDED.student_name,student_city=EXCLUDED.student_city,mobile_last4=EXCLUDED.mobile_last4 RETURNING id::text,student_id::text,student_name,mobile_last4,student_city,student_email,college_id::text,COALESCE(course_id::text,''),source,tier,status::text,price_credits,announced_at::text,expires_at::text`, studentID, email, name, city, mobile, collegeID, courseID, source, tier, price).Scan(&lead.ID, &lead.StudentID, &lead.StudentName, &lead.MaskedMobile, &lead.StudentCity, &lead.StudentEmail, &lead.CollegeID, &lead.CourseID, &lead.Source, &lead.Tier, &lead.Status, &lead.PriceCredits, &lead.AnnouncedAt, &lead.ExpiresAt)
 	return lead, err
 }
 
 func scanLead(row pgx.Row) (*Lead, error) {
 	var l Lead
 	var last4 string
-	err := row.Scan(&l.ID, &l.StudentID, &l.StudentName, &last4, &l.StudentCity, &l.CollegeID, &l.CollegeName, &l.CourseID, &l.CourseName, &l.Source, &l.Tier, &l.Status, &l.PriceCredits, &l.ContactRevealed, &l.AnnouncedAt, &l.ExpiresAt)
+	err := row.Scan(&l.ID, &l.StudentID, &l.StudentName, &last4, &l.StudentCity, &l.CollegeID, &l.CollegeName, &l.CourseID, &l.CourseName, &l.Source, &l.Tier, &l.Status, &l.PriceCredits, &l.GuidanceRequestID, &l.ContactRevealed, &l.AnnouncedAt, &l.ExpiresAt)
 	if last4 != "" {
 		l.MaskedMobile = "••••••" + last4
 	}
 	return &l, err
 }
+
+// ListLeads returns open leads for a consultant. Guidance-request leads are
+// broadcast to EVERY consultant (no region/specialty filter); browsing leads
+// keep their region/specialty matching.
 func (r *Repository) ListLeads(ctx context.Context, tx pgx.Tx, guideID string, acquired bool) ([]Lead, error) {
-	where := `l.status='open' AND l.expires_at>now() AND EXISTS (
-		SELECT 1 FROM crm.guide_profiles gp WHERE gp.user_id=$1
-		AND (cardinality(gp.regions)=0 OR c.state=ANY(gp.regions) OR c.city=ANY(gp.regions))
-		AND (l.course_id IS NULL OR cardinality(gp.specialties)=0 OR EXISTS (
-			SELECT 1 FROM unnest(gp.specialties) specialty
-			WHERE co.name ILIKE '%'||specialty||'%' OR co.degree ILIKE '%'||specialty||'%' OR co.department ILIKE '%'||specialty||'%'
-		))
+	where := `l.status='open' AND l.expires_at>now() AND (
+		l.guidance_request_id IS NOT NULL OR EXISTS (
+			SELECT 1 FROM crm.guide_profiles gp WHERE gp.user_id=$1
+			AND (cardinality(gp.regions)=0 OR c.state=ANY(gp.regions) OR c.city=ANY(gp.regions))
+			AND (l.course_id IS NULL OR cardinality(gp.specialties)=0 OR EXISTS (
+				SELECT 1 FROM unnest(gp.specialties) specialty
+				WHERE co.name ILIKE '%'||specialty||'%' OR co.degree ILIKE '%'||specialty||'%' OR co.department ILIKE '%'||specialty||'%'
+			))
+		)
 	)`
 	if acquired {
 		where = `a.guide_id=$1`
 	}
-	q := `SELECT l.id::text,l.student_id::text,l.student_name,l.mobile_last4,l.student_city,l.college_id::text,c.name,COALESCE(l.course_id::text,''),COALESCE(co.name,''),l.source,l.tier,l.status::text,l.price_credits,COALESCE(a.contact_revealed,false),l.announced_at::text,l.expires_at::text FROM crm.leads l JOIN catalog.colleges c ON c.id=l.college_id LEFT JOIN catalog.courses co ON co.id=l.course_id LEFT JOIN crm.lead_acquisitions a ON a.lead_id=l.id WHERE ` + where + ` ORDER BY l.announced_at DESC`
+	q := `SELECT l.id::text,l.student_id::text,l.student_name,l.mobile_last4,l.student_city,l.college_id::text,c.name,COALESCE(l.course_id::text,''),COALESCE(co.name,''),l.source,l.tier,l.status::text,l.price_credits,COALESCE(l.guidance_request_id::text,''),COALESCE(a.contact_revealed,false),l.announced_at::text,l.expires_at::text FROM crm.leads l JOIN catalog.colleges c ON c.id=l.college_id LEFT JOIN catalog.courses co ON co.id=l.course_id LEFT JOIN crm.lead_acquisitions a ON a.lead_id=l.id WHERE ` + where + ` ORDER BY l.announced_at DESC`
 	var rows pgx.Rows
 	var err error
 	rows, err = tx.Query(ctx, q, guideID)
@@ -83,7 +89,7 @@ func (r *Repository) ListLeads(ctx context.Context, tx pgx.Tx, guideID string, a
 }
 
 func (r *Repository) EligibleGuideIDs(ctx context.Context, tx pgx.Tx, leadID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `SELECT gp.user_id::text FROM crm.guide_profiles gp JOIN crm.leads l ON l.id=$1 JOIN catalog.colleges c ON c.id=l.college_id LEFT JOIN catalog.courses co ON co.id=l.course_id WHERE (cardinality(gp.regions)=0 OR c.state=ANY(gp.regions) OR c.city=ANY(gp.regions)) AND (l.course_id IS NULL OR cardinality(gp.specialties)=0 OR EXISTS (SELECT 1 FROM unnest(gp.specialties) specialty WHERE co.name ILIKE '%'||specialty||'%' OR co.degree ILIKE '%'||specialty||'%' OR co.department ILIKE '%'||specialty||'%'))`, leadID)
+	rows, err := tx.Query(ctx, `SELECT gp.user_id::text FROM crm.guide_profiles gp JOIN crm.leads l ON l.id=$1 LEFT JOIN catalog.colleges c ON c.id=l.college_id LEFT JOIN catalog.courses co ON co.id=l.course_id WHERE l.guidance_request_id IS NOT NULL OR ((cardinality(gp.regions)=0 OR c.state=ANY(gp.regions) OR c.city=ANY(gp.regions)) AND (l.course_id IS NULL OR cardinality(gp.specialties)=0 OR EXISTS (SELECT 1 FROM unnest(gp.specialties) specialty WHERE co.name ILIKE '%'||specialty||'%' OR co.degree ILIKE '%'||specialty||'%' OR co.department ILIKE '%'||specialty||'%')))`, leadID)
 	if err != nil {
 		return nil, err
 	}
@@ -99,105 +105,17 @@ func (r *Repository) EligibleGuideIDs(ctx context.Context, tx pgx.Tx, leadID str
 	return ids, rows.Err()
 }
 
-func (r *Repository) AcquireLead(ctx context.Context, tx pgx.Tx, guideID, leadID string) (int, error) {
-	var price int
-	var status string
-	if err := tx.QueryRow(ctx, `SELECT price_credits,status::text FROM crm.leads WHERE id=$1 FOR UPDATE`, leadID).Scan(&price, &status); err != nil {
-		return 0, err
+// AcquireLead atomically debit-and-claim: see crm.fn_acquire_lead. For guidance
+// leads it also assigns the request, enrolls the student into the consultant's
+// CRM and hands back the student email.
+func (r *Repository) AcquireLead(ctx context.Context, tx pgx.Tx, guideID, leadID string) (*AcquireResult, error) {
+	var out AcquireResult
+	var reqID *string
+	err := tx.QueryRow(ctx, `SELECT balance,student_email,guidance_request_id::text FROM crm.fn_acquire_lead($1,$2)`, guideID, leadID).Scan(&out.Balance, &out.StudentEmail, &reqID)
+	if reqID != nil {
+		out.GuidanceRequestID = *reqID
 	}
-	if status != "open" {
-		return 0, ErrConflict
-	}
-	var balance int
-	if err := tx.QueryRow(ctx, `SELECT balance FROM crm.wallets WHERE user_id=$1 FOR UPDATE`, guideID).Scan(&balance); err != nil {
-		return 0, err
-	}
-	if balance < price {
-		return 0, fmt.Errorf("insufficient credits")
-	}
-	next := balance - price
-	if _, err := tx.Exec(ctx, `INSERT INTO crm.lead_acquisitions(lead_id,guide_id,price_credits) VALUES($1,$2,$3)`, leadID, guideID, price); err != nil {
-		return 0, ErrConflict
-	}
-	if _, err := tx.Exec(ctx, `UPDATE crm.leads SET status='acquired' WHERE id=$1`, leadID); err != nil {
-		return 0, err
-	}
-	if _, err := tx.Exec(ctx, `UPDATE crm.wallets SET balance=$2 WHERE user_id=$1`, guideID, next); err != nil {
-		return 0, err
-	}
-	_, err := tx.Exec(ctx, `INSERT INTO crm.wallet_txns(user_id,kind,amount,balance_after,ref_type,ref_id,note) VALUES($1,'lead_purchase',$2,$3,'lead',$4,'Single lead acquisition')`, guideID, -price, next, leadID)
-	return next, err
-}
-
-func (r *Repository) Wallet(ctx context.Context, tx pgx.Tx, userID string) (*Wallet, error) {
-	var w Wallet
-	if err := tx.QueryRow(ctx, `SELECT COALESCE((SELECT balance FROM crm.wallets WHERE user_id=$1),0)`, userID).Scan(&w.Balance); err != nil {
-		return nil, err
-	}
-	rows, err := tx.Query(ctx, `SELECT id::text,kind::text,amount,balance_after,ref_type,COALESCE(ref_id::text,''),note,created_at::text FROM crm.wallet_txns WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100`, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	w.Txns = []WalletTxn{}
-	for rows.Next() {
-		var v WalletTxn
-		if err := rows.Scan(&v.ID, &v.Kind, &v.Amount, &v.BalanceAfter, &v.RefType, &v.RefID, &v.Note, &v.CreatedAt); err != nil {
-			return nil, err
-		}
-		w.Txns = append(w.Txns, v)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	holds, err := tx.Query(ctx, `SELECT id::text,student_id::text,guide_id::text,request_id::text,amount,status::text,created_at::text,COALESCE(settled_at::text,'') FROM crm.credit_holds WHERE student_id=$1 OR guide_id=$1 ORDER BY created_at DESC LIMIT 100`, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer holds.Close()
-	w.Holds = []CreditHold{}
-	for holds.Next() {
-		var h CreditHold
-		if err := holds.Scan(&h.ID, &h.StudentID, &h.GuideID, &h.RequestID, &h.Amount, &h.Status, &h.CreatedAt, &h.SettledAt); err != nil {
-			return nil, err
-		}
-		w.Holds = append(w.Holds, h)
-	}
-	return &w, holds.Err()
-}
-func (r *Repository) CreditWallet(ctx context.Context, tx pgx.Tx, userID string, credits int, kind, note string, refID *string) (int, error) {
-	var balance int
-	if _, err := tx.Exec(ctx, `INSERT INTO crm.wallets(user_id,balance) VALUES($1,0) ON CONFLICT(user_id) DO NOTHING`, userID); err != nil {
-		return 0, err
-	}
-	if err := tx.QueryRow(ctx, `SELECT balance FROM crm.wallets WHERE user_id=$1 FOR UPDATE`, userID).Scan(&balance); err != nil {
-		return 0, err
-	}
-	balance += credits
-	var ref any
-	if refID != nil && *refID != "" {
-		ref = *refID
-	} else {
-		ref = nil
-	}
-	if _, err := tx.Exec(ctx, `UPDATE crm.wallets SET balance=$2 WHERE user_id=$1`, userID, balance); err != nil {
-		return 0, err
-	}
-	_, err := tx.Exec(ctx, `INSERT INTO crm.wallet_txns(user_id,kind,amount,balance_after,ref_type,ref_id,note) VALUES($1,$2,$3,$4,$5,$6,$7)`, userID, kind, credits, balance, kind, ref, note)
-	return balance, err
-}
-
-func (r *Repository) CreateHold(ctx context.Context, tx pgx.Tx, studentID, requestID string, amount int) error {
-	_, err := tx.Exec(ctx, `SELECT crm.fn_hold_credits($1,$2,$3)`, studentID, requestID, amount)
-	return err
-}
-func (r *Repository) RefundHold(ctx context.Context, tx pgx.Tx, requestID string) error {
-	_, err := tx.Exec(ctx, `SELECT crm.fn_refund_hold($1)`, requestID)
-	return err
-}
-func (r *Repository) CaptureHold(ctx context.Context, tx pgx.Tx, requestID string) error {
-	_, err := tx.Exec(ctx, `SELECT crm.fn_capture_hold($1)`, requestID)
-	return err
+	return &out, err
 }
 
 func (r *Repository) GetGuideProfile(ctx context.Context, tx pgx.Tx, id string) (*GuideProfile, error) {
@@ -252,15 +170,32 @@ func (r *Repository) StudentIdentity(ctx context.Context, tx pgx.Tx, id string) 
 }
 func (r *Repository) CreateGuidanceRequest(ctx context.Context, tx pgx.Tx, studentID, name, email, guideID, collegeID, note string, fee int) (*GuidanceRequest, error) {
 	var g GuidanceRequest
-	err := tx.QueryRow(ctx, `INSERT INTO crm.guidance_requests(student_id,student_name,student_email,guide_id,college_id,fee_credits,student_note) VALUES($1,$2,$3,$4,NULLIF($5,'')::uuid,$6,$7) ON CONFLICT(student_id,guide_id,college_id) DO UPDATE SET student_note=EXCLUDED.student_note,fee_credits=EXCLUDED.fee_credits,status='requested',created_at=now(),decided_at=NULL RETURNING id::text,student_id::text,student_name,student_email,guide_id::text,COALESCE(college_id::text,''),fee_credits,status::text,student_note,guide_note,created_at::text,COALESCE(decided_at::text,'')`, studentID, name, email, guideID, collegeID, fee, note).Scan(&g.ID, &g.StudentID, &g.StudentName, &g.StudentEmail, &g.GuideID, &g.CollegeID, &g.FeeCredits, &g.Status, &g.StudentNote, &g.GuideNote, &g.CreatedAt, &g.DecidedAt)
+	err := tx.QueryRow(ctx, `INSERT INTO crm.guidance_requests(student_id,student_name,student_email,guide_id,college_id,fee_credits,student_note) VALUES($1,$2,$3,NULLIF($4,'')::uuid,NULLIF($5,'')::uuid,$6,$7) ON CONFLICT(student_id,guide_id,college_id) DO UPDATE SET student_note=EXCLUDED.student_note,fee_credits=EXCLUDED.fee_credits,status='requested',created_at=now(),decided_at=NULL RETURNING id::text,student_id::text,student_name,student_email,COALESCE(guide_id::text,''),COALESCE(college_id::text,''),fee_credits,status::text,student_note,guide_note,created_at::text,COALESCE(decided_at::text,'')`, studentID, name, email, guideID, collegeID, fee, note).Scan(&g.ID, &g.StudentID, &g.StudentName, &g.StudentEmail, &g.GuideID, &g.CollegeID, &g.FeeCredits, &g.Status, &g.StudentNote, &g.GuideNote, &g.CreatedAt, &g.DecidedAt)
 	return &g, err
+}
+
+// CreateGuidanceLead announces a guide-agnostic request as an open marketplace
+// lead worth its acquisition price. Unique per request (idx_leads_guidance_unique).
+func (r *Repository) CreateGuidanceLead(ctx context.Context, tx pgx.Tx, req *GuidanceRequest) (*Lead, error) {
+	var courseID string
+	_ = tx.QueryRow(ctx, `SELECT COALESCE((SELECT id::text FROM catalog.courses WHERE college_id=$1 AND NOT archived ORDER BY created_at LIMIT 1),'')`, req.CollegeID).Scan(&courseID)
+	var city, mobile string
+	_ = tx.QueryRow(ctx, `SELECT COALESCE(p.city,''),COALESCE(u.mobile,'') FROM platform.users u LEFT JOIN student.student_personal p ON p.user_id=u.id WHERE u.id=$1`, req.StudentID).Scan(&city, &mobile)
+	if len(mobile) > 4 {
+		mobile = mobile[len(mobile)-4:]
+	}
+	var lead Lead
+	err := tx.QueryRow(ctx, `INSERT INTO crm.leads(student_id,student_email,student_name,student_city,mobile_last4,college_id,course_id,source,tier,price_credits,guidance_request_id) VALUES($1,$2,$3,$4,$5,$6,NULLIF($7,'')::uuid,'guidance_request','standard',$8,$9) RETURNING id::text,student_id::text,student_name,mobile_last4,student_city,student_email,college_id::text,COALESCE(course_id::text,''),source,tier,status::text,price_credits,guidance_request_id::text,announced_at::text,expires_at::text`,
+		req.StudentID, req.StudentEmail, req.StudentName, city, mobile, req.CollegeID, courseID, req.FeeCredits, req.ID).
+		Scan(&lead.ID, &lead.StudentID, &lead.StudentName, &lead.MaskedMobile, &lead.StudentCity, &lead.StudentEmail, &lead.CollegeID, &lead.CourseID, &lead.Source, &lead.Tier, &lead.Status, &lead.PriceCredits, &lead.GuidanceRequestID, &lead.AnnouncedAt, &lead.ExpiresAt)
+	return &lead, err
 }
 func (r *Repository) ListRequests(ctx context.Context, tx pgx.Tx, ownerID string, guide bool) ([]GuidanceRequest, error) {
 	field := "student_id"
 	if guide {
 		field = "guide_id"
 	}
-	rows, err := tx.Query(ctx, `SELECT r.id::text,r.student_id::text,r.student_name,r.student_email,r.guide_id::text,g.display_name,COALESCE(r.college_id::text,''),COALESCE(c.name,''),r.fee_credits,r.status::text,r.student_note,r.guide_note,r.created_at::text,COALESCE(r.decided_at::text,'') FROM crm.guidance_requests r JOIN crm.guide_profiles g ON g.user_id=r.guide_id LEFT JOIN catalog.colleges c ON c.id=r.college_id WHERE r.`+field+`=$1 ORDER BY r.created_at DESC`, ownerID)
+	rows, err := tx.Query(ctx, `SELECT r.id::text,r.student_id::text,r.student_name,r.student_email,COALESCE(r.guide_id::text,''),COALESCE(g.display_name,''),COALESCE(r.college_id::text,''),COALESCE(c.name,''),r.fee_credits,r.status::text,r.student_note,r.guide_note,r.created_at::text,COALESCE(r.decided_at::text,'') FROM crm.guidance_requests r LEFT JOIN crm.guide_profiles g ON g.user_id=r.guide_id LEFT JOIN catalog.colleges c ON c.id=r.college_id WHERE r.`+field+`=$1 ORDER BY r.created_at DESC`, ownerID)
 	if err != nil {
 		return nil, err
 	}
@@ -275,34 +210,24 @@ func (r *Repository) ListRequests(ctx context.Context, tx pgx.Tx, ownerID string
 	}
 	return out, rows.Err()
 }
-func (r *Repository) DecideRequest(ctx context.Context, tx pgx.Tx, guideID, id, status, note string) (*GuidanceRequest, error) {
+func (r *Repository) CancelRequestByStudent(ctx context.Context, tx pgx.Tx, studentID, id string) (*GuidanceRequest, error) {
 	var g GuidanceRequest
-	err := tx.QueryRow(ctx, `UPDATE crm.guidance_requests SET status=$3,guide_note=$4,decided_at=now() WHERE id=$1 AND guide_id=$2 AND status='requested' RETURNING id::text,student_id::text,student_name,student_email,guide_id::text,COALESCE(college_id::text,''),fee_credits,status::text,student_note,guide_note,created_at::text,decided_at::text`, id, guideID, status, note).Scan(&g.ID, &g.StudentID, &g.StudentName, &g.StudentEmail, &g.GuideID, &g.CollegeID, &g.FeeCredits, &g.Status, &g.StudentNote, &g.GuideNote, &g.CreatedAt, &g.DecidedAt)
+	err := tx.QueryRow(ctx, `UPDATE crm.guidance_requests SET status='cancelled',decided_at=now() WHERE id=$1 AND student_id=$2 AND status='requested' AND guide_id IS NULL RETURNING id::text,student_id::text,student_name,student_email,COALESCE(guide_id::text,''),COALESCE(college_id::text,''),fee_credits,status::text,student_note,guide_note,created_at::text,decided_at::text`, id, studentID).Scan(&g.ID, &g.StudentID, &g.StudentName, &g.StudentEmail, &g.GuideID, &g.CollegeID, &g.FeeCredits, &g.Status, &g.StudentNote, &g.GuideNote, &g.CreatedAt, &g.DecidedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrConflict
 	}
-	return &g, err
-}
-func (r *Repository) CancelRequestByStudent(ctx context.Context, tx pgx.Tx, studentID, id string) (*GuidanceRequest, error) {
-	var g GuidanceRequest
-	err := tx.QueryRow(ctx, `UPDATE crm.guidance_requests SET status='cancelled',decided_at=now() WHERE id=$1 AND student_id=$2 AND status='requested' RETURNING id::text,student_id::text,student_name,student_email,guide_id::text,COALESCE(college_id::text,''),fee_credits,status::text,student_note,guide_note,created_at::text,decided_at::text`, id, studentID).Scan(&g.ID, &g.StudentID, &g.StudentName, &g.StudentEmail, &g.GuideID, &g.CollegeID, &g.FeeCredits, &g.Status, &g.StudentNote, &g.GuideNote, &g.CreatedAt, &g.DecidedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrConflict
+	if err == nil {
+		_, _ = tx.Exec(ctx, `UPDATE crm.leads SET status='expired' WHERE guidance_request_id=$1 AND status='open'`, id)
 	}
 	return &g, err
 }
 func (r *Repository) CompleteRequest(ctx context.Context, tx pgx.Tx, guideID, crmID string) (*GuidanceRequest, error) {
 	var g GuidanceRequest
-	err := tx.QueryRow(ctx, `UPDATE crm.guidance_requests r SET status='completed',decided_at=now() FROM crm.crm_students cs WHERE cs.id=$1 AND cs.guide_id=$2 AND cs.request_id=r.id AND r.status='accepted' AND cs.stage IN ('submitted','payment_pending','locked','won') RETURNING r.id::text,r.student_id::text,r.student_name,r.student_email,r.guide_id::text,COALESCE(r.college_id::text,''),r.fee_credits,r.status::text,r.student_note,r.guide_note,r.created_at::text,r.decided_at::text`, crmID, guideID).Scan(&g.ID, &g.StudentID, &g.StudentName, &g.StudentEmail, &g.GuideID, &g.CollegeID, &g.FeeCredits, &g.Status, &g.StudentNote, &g.GuideNote, &g.CreatedAt, &g.DecidedAt)
+	err := tx.QueryRow(ctx, `UPDATE crm.guidance_requests r SET status='completed',decided_at=now() FROM crm.crm_students cs WHERE cs.id=$1 AND cs.guide_id=$2 AND cs.request_id=r.id AND r.status='acquired' AND cs.stage IN ('submitted','payment_pending','locked','won') RETURNING r.id::text,r.student_id::text,r.student_name,r.student_email,COALESCE(r.guide_id::text,''),COALESCE(r.college_id::text,''),r.fee_credits,r.status::text,r.student_note,r.guide_note,r.created_at::text,COALESCE(r.decided_at::text,'')`, crmID, guideID).Scan(&g.ID, &g.StudentID, &g.StudentName, &g.StudentEmail, &g.GuideID, &g.CollegeID, &g.FeeCredits, &g.Status, &g.StudentNote, &g.GuideNote, &g.CreatedAt, &g.DecidedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrConflict
 	}
 	return &g, err
-}
-func (r *Repository) Enroll(ctx context.Context, tx pgx.Tx, g *GuidanceRequest) (*CRMStudent, error) {
-	var c CRMStudent
-	err := tx.QueryRow(ctx, `INSERT INTO crm.crm_students(guide_id,student_id,student_name,student_email,request_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT(guide_id,student_id) DO UPDATE SET request_id=EXCLUDED.request_id,last_activity_at=now() RETURNING id::text,guide_id::text,student_id::text,student_name,student_email,request_id::text,stage::text,notes_count,last_activity_at::text,created_at::text`, g.GuideID, g.StudentID, g.StudentName, g.StudentEmail, g.ID).Scan(&c.ID, &c.GuideID, &c.StudentID, &c.StudentName, &c.StudentEmail, &c.RequestID, &c.Stage, &c.NotesCount, &c.LastActivityAt, &c.CreatedAt)
-	return &c, err
 }
 
 func (r *Repository) ListCRM(ctx context.Context, tx pgx.Tx, guideID string) ([]CRMStudent, error) {

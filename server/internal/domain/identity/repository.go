@@ -277,6 +277,14 @@ func (r *Repository) InsertAuditLog(ctx context.Context, tx pgx.Tx, email, role,
 	return err
 }
 
+// GrantSignupCredits applies the one-time 500 AARVETHU Credits opening grant
+// to a newly registered student through the SECURITY DEFINER credits function.
+// Idempotent, so a retried registration can never double-grant.
+func (r *Repository) GrantSignupCredits(ctx context.Context, tx pgx.Tx, userID string, amount int) error {
+	_, err := tx.Exec(ctx, `SELECT crm.fn_grant_signup_credits($1,$2)`, userID, amount)
+	return err
+}
+
 // HashToken computes a SHA-256 hex digest of a token for storage.
 func HashToken(token string) string {
 	h := sha256.Sum256([]byte(token))

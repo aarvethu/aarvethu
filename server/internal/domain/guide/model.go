@@ -20,51 +20,24 @@ type GuideProfile struct {
 }
 
 type Lead struct {
-	ID              string `json:"id"`
-	StudentID       string `json:"student_id,omitempty"`
-	StudentName     string `json:"student_name"`
-	MaskedMobile    string `json:"masked_mobile"`
-	StudentCity     string `json:"student_city"`
-	StudentEmail    string `json:"student_email,omitempty"`
-	CollegeID       string `json:"college_id"`
-	CollegeName     string `json:"college_name"`
-	CourseID        string `json:"course_id,omitempty"`
-	CourseName      string `json:"course_name,omitempty"`
-	Source          string `json:"source"`
-	Tier            string `json:"tier"`
-	Status          string `json:"status"`
-	PriceCredits    int    `json:"price_credits"`
-	ContactRevealed bool   `json:"contact_revealed,omitempty"`
-	AnnouncedAt     string `json:"announced_at"`
-	ExpiresAt       string `json:"expires_at"`
-}
-
-type WalletTxn struct {
-	ID           string `json:"id"`
-	Kind         string `json:"kind"`
-	Amount       int    `json:"amount"`
-	BalanceAfter int    `json:"balance_after"`
-	RefType      string `json:"ref_type"`
-	RefID        string `json:"ref_id,omitempty"`
-	Note         string `json:"note"`
-	CreatedAt    string `json:"created_at"`
-}
-
-type Wallet struct {
-	Balance int          `json:"balance"`
-	Txns    []WalletTxn  `json:"txns"`
-	Holds   []CreditHold `json:"holds"`
-}
-
-type CreditHold struct {
-	ID        string `json:"id"`
-	StudentID string `json:"student_id"`
-	GuideID   string `json:"guide_id"`
-	RequestID string `json:"request_id"`
-	Amount    int    `json:"amount"`
-	Status    string `json:"status"`
-	CreatedAt string `json:"created_at"`
-	SettledAt string `json:"settled_at,omitempty"`
+	ID                string `json:"id"`
+	StudentID         string `json:"student_id,omitempty"`
+	StudentName       string `json:"student_name"`
+	MaskedMobile      string `json:"masked_mobile"`
+	StudentCity       string `json:"student_city"`
+	StudentEmail      string `json:"student_email,omitempty"`
+	CollegeID         string `json:"college_id"`
+	CollegeName       string `json:"college_name"`
+	CourseID          string `json:"course_id,omitempty"`
+	CourseName        string `json:"course_name,omitempty"`
+	Source            string `json:"source"`
+	Tier              string `json:"tier"`
+	Status            string `json:"status"`
+	PriceCredits      int    `json:"price_credits"`
+	GuidanceRequestID string `json:"guidance_request_id,omitempty"`
+	ContactRevealed   bool   `json:"contact_revealed,omitempty"`
+	AnnouncedAt       string `json:"announced_at"`
+	ExpiresAt         string `json:"expires_at"`
 }
 
 type GuideReview struct {
@@ -83,8 +56,8 @@ type GuidanceRequest struct {
 	StudentID    string `json:"student_id"`
 	StudentName  string `json:"student_name"`
 	StudentEmail string `json:"student_email,omitempty"`
-	GuideID      string `json:"guide_id"`
-	GuideName    string `json:"guide_name"`
+	GuideID      string `json:"guide_id,omitempty"`
+	GuideName    string `json:"guide_name,omitempty"`
 	CollegeID    string `json:"college_id,omitempty"`
 	CollegeName  string `json:"college_name,omitempty"`
 	FeeCredits   int    `json:"fee_credits"`
@@ -136,4 +109,13 @@ type ActAsDraft struct {
 type ActAsSubmission struct {
 	ApplicationID string `json:"application_id"`
 	AppNumber     string `json:"app_number"`
+}
+
+// AcquireResult is returned after a successful lead acquisition. Email is only
+// exposed for guidance leads (the consultant is assigned the request and
+// immediately receives the student's email); browsing leads keep email hidden.
+type AcquireResult struct {
+	Balance           int    `json:"balance"`
+	StudentEmail      string `json:"student_email,omitempty"`
+	GuidanceRequestID string `json:"guidance_request_id,omitempty"`
 }

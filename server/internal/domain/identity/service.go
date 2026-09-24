@@ -33,6 +33,10 @@ var (
 // the full configured refresh TTL (default 720h / 30 days).
 const shortSessionTTL = 24 * time.Hour
 
+// signupCreditGrant is the free AARVETHU Credits opening grant for every new
+// student account (guidance-as-lead marketplace, user-directed 2026-09-24).
+const signupCreditGrant = 500
+
 // Service holds the business logic for auth.
 type Service struct {
 	repo *Repository
@@ -201,6 +205,11 @@ func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest, 
 		}
 		if err := s.repo.CreateStudentProfile(ctx, tx, user.ID, prefs); err != nil {
 			return nil, "", "", fmt.Errorf("create student profile: %w", err)
+		}
+		// 500 free AARVETHU Credits at account opening (guidance-as-lead
+		// marketplace). Idempotent; students can never top up.
+		if err := s.repo.GrantSignupCredits(ctx, tx, user.ID, signupCreditGrant); err != nil {
+			return nil, "", "", fmt.Errorf("grant signup credits: %w", err)
 		}
 	}
 

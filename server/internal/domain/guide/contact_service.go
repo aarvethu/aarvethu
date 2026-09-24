@@ -2,6 +2,7 @@ package guide
 
 import (
 	"context"
+	"strings"
 
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	"github.com/aarvethu/server/internal/platform/realtime"
@@ -16,7 +17,11 @@ func (s *Service) RevealContact(ctx context.Context, tx pgx.Tx, guideID, leadID,
 		return "", phttp.NewBadRequest("kind must be call or share")
 	}
 	if kind == "call" {
-		return s.repo.RevealContact(ctx, tx, leadID, kind)
+		mobile, err := s.repo.RevealContact(ctx, tx, leadID, kind)
+		if err != nil && strings.Contains(err.Error(), "insufficient AARVETHU Credits") {
+			return "", phttp.NewConflict("insufficient AARVETHU Credits")
+		}
+		return mobile, err
 	}
 	studentMobile, studentEmail, _, guideName, guideMobile, err := s.repo.ShareGuideContact(ctx, tx, guideID, leadID)
 	if err != nil {

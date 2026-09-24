@@ -13,6 +13,7 @@ import (
 	"github.com/aarvethu/server/internal/admin"
 	"github.com/aarvethu/server/internal/domain/admissions"
 	"github.com/aarvethu/server/internal/domain/catalog"
+	"github.com/aarvethu/server/internal/domain/credits"
 	"github.com/aarvethu/server/internal/domain/engagement"
 	"github.com/aarvethu/server/internal/domain/guide"
 	"github.com/aarvethu/server/internal/domain/identity"
@@ -125,8 +126,10 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		paymentGW := payment.New() // shared internal mock gateway (no money)
 		admissionsRepo := admissions.NewRepository()
 		admissionsSvc := admissions.NewService(admissionsRepo)
+		creditsRepo := credits.NewRepository()
+		creditsSvc := credits.NewService(creditsRepo)
 		guideRepo := guide.NewRepository()
-		guideSvc := guide.NewService(guideRepo, paymentGW, publisher, admissionsSvc)
+		guideSvc := guide.NewService(guideRepo, creditsSvc, paymentGW, publisher, admissionsSvc)
 		guideHandler := guide.NewHandler(guideSvc)
 		guideHandler.Routes(r)
 

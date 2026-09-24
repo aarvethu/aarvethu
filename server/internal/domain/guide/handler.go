@@ -16,14 +16,11 @@ type Handler struct{ svc *Service }
 func NewHandler(s *Service) *Handler { return &Handler{svc: s} }
 
 func (h *Handler) Routes(r chi.Router) {
-	r.Get("/guides", h.ListGuides)
-	r.Get("/guides/{id}", h.GetGuide)
-	r.Post("/guides/{id}/requests", h.CreateRequest)
+	r.Post("/student/guide-requests", h.CreateRequest)
 	r.Post("/student/guides/{id}/review", h.ReviewGuide)
 	r.Post("/student/guides/{id}/access", h.SetAccess)
 	r.Get("/student/guide", h.StudentGuide)
 	r.Get("/student/guide/wallet", h.StudentWallet)
-	r.Post("/student/guide/wallet/topup", h.StudentTopUp)
 	r.Post("/student/guide/requests/{id}/cancel", h.CancelRequest)
 	r.Get("/student/guide-requests", h.StudentRequests)
 	r.Route("/guide", func(r chi.Router) {
@@ -36,9 +33,6 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/wallet/topup", h.TopUp)
 		r.Get("/profile", h.Profile)
 		r.Patch("/profile", h.PatchProfile)
-		r.Get("/requests", h.GuideRequests)
-		r.Post("/requests/{id}/accept", h.AcceptRequest)
-		r.Post("/requests/{id}/reject", h.RejectRequest)
 		r.Get("/crm", h.CRM)
 		r.Get("/crm/{id}", h.CRMStudent)
 		r.Post("/crm/{id}/stage", h.Stage)
@@ -129,7 +123,7 @@ func (h *Handler) AcquireLead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, err := h.svc.AcquireLead(r.Context(), tx, id, chi.URLParam(r, "id"))
-	write(w, 200, map[string]any{"balance": v}, err)
+	write(w, 200, v, err)
 }
 func (h *Handler) Contact(w http.ResponseWriter, r *http.Request) {
 	tx, id, _, _, ok := identity(w, r, "guide")
@@ -171,18 +165,6 @@ func (h *Handler) StudentWallet(w http.ResponseWriter, r *http.Request) {
 	v, err := h.svc.Wallet(r.Context(), tx, id)
 	write(w, 200, v, err)
 }
-func (h *Handler) StudentTopUp(w http.ResponseWriter, r *http.Request) {
-	tx, id, _, _, ok := identity(w, r, "student")
-	if !ok {
-		return
-	}
-	var in TopUpRequest
-	if !decode(w, r, &in) {
-		return
-	}
-	b, txn, err := h.svc.TopUp(r.Context(), tx, id, in.Credits)
-	write(w, 200, map[string]any{"balance": b, "txn_id": txn}, err)
-}
 func (h *Handler) Profile(w http.ResponseWriter, r *http.Request) {
 	tx, id, _, _, ok := identity(w, r, "guide")
 	if !ok {
@@ -203,24 +185,6 @@ func (h *Handler) PatchProfile(w http.ResponseWriter, r *http.Request) {
 	v, err := h.svc.UpdateProfile(r.Context(), tx, id, in)
 	write(w, 200, map[string]any{"profile": v}, err)
 }
-func (h *Handler) ListGuides(w http.ResponseWriter, r *http.Request) {
-	tx := pmw.GetTx(r.Context())
-	if tx == nil {
-		phttp.Error(w, 500, "no transaction")
-		return
-	}
-	v, err := h.svc.PublicGuides(r.Context(), tx)
-	write(w, 200, map[string]any{"guides": v, "count": len(v)}, err)
-}
-func (h *Handler) GetGuide(w http.ResponseWriter, r *http.Request) {
-	tx := pmw.GetTx(r.Context())
-	if tx == nil {
-		phttp.Error(w, 500, "no transaction")
-		return
-	}
-	v, err := h.svc.Profile(r.Context(), tx, chi.URLParam(r, "id"))
-	write(w, 200, map[string]any{"guide": v}, err)
-}
 func (h *Handler) CreateRequest(w http.ResponseWriter, r *http.Request) {
 	tx, id, _, _, ok := identity(w, r, "student")
 	if !ok {
@@ -230,16 +194,8 @@ func (h *Handler) CreateRequest(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	v, err := h.svc.RequestGuidance(r.Context(), tx, id, chi.URLParam(r, "id"), in)
+	v, err := h.svc.RequestGuidanceForStudent(r.Context(), tx, id, in)
 	write(w, 201, v, err)
-}
-func (h *Handler) GuideRequests(w http.ResponseWriter, r *http.Request) {
-	tx, id, _, _, ok := identity(w, r, "guide")
-	if !ok {
-		return
-	}
-	v, err := h.svc.Requests(r.Context(), tx, id, true)
-	write(w, 200, map[string]any{"requests": v, "count": len(v)}, err)
 }
 func (h *Handler) StudentRequests(w http.ResponseWriter, r *http.Request) {
 	tx, id, _, _, ok := identity(w, r, "student")
@@ -249,20 +205,6 @@ func (h *Handler) StudentRequests(w http.ResponseWriter, r *http.Request) {
 	v, err := h.svc.Requests(r.Context(), tx, id, false)
 	write(w, 200, map[string]any{"requests": v, "count": len(v)}, err)
 }
-func (h *Handler) decide(w http.ResponseWriter, r *http.Request, d string) {
-	tx, id, _, _, ok := identity(w, r, "guide")
-	if !ok {
-		return
-	}
-	var in DecisionInput
-	if !decode(w, r, &in) {
-		return
-	}
-	v, err := h.svc.DecideRequest(r.Context(), tx, id, chi.URLParam(r, "id"), d, in.GuideNote)
-	write(w, 200, v, err)
-}
-func (h *Handler) AcceptRequest(w http.ResponseWriter, r *http.Request) { h.decide(w, r, "accepted") }
-func (h *Handler) RejectRequest(w http.ResponseWriter, r *http.Request) { h.decide(w, r, "rejected") }
 func (h *Handler) CancelRequest(w http.ResponseWriter, r *http.Request) {
 	tx, id, _, _, ok := identity(w, r, "student")
 	if !ok {

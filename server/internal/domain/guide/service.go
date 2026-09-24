@@ -8,20 +8,27 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/aarvethu/server/internal/domain/admissions"
+	"github.com/aarvethu/server/internal/domain/credits"
 	"github.com/aarvethu/server/internal/integration/payment"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	"github.com/aarvethu/server/internal/platform/realtime"
 )
 
+// guidanceFeeCredits is the flat price a student pays (held in escrow) for one
+// guidance request and, symmetrically, the price a consultant pays to acquire
+// the resulting lead and again to reveal the student's phone.
+const guidanceFeeCredits = 100
+
 type Service struct {
 	repo       *Repository
+	credits    *credits.Service
 	gw         *payment.Service
 	pub        realtime.Publisher
 	admissions *admissions.Service
 }
 
-func NewService(repo *Repository, gw *payment.Service, pub realtime.Publisher, admissionsSvc *admissions.Service) *Service {
-	return &Service{repo: repo, gw: gw, pub: pub, admissions: admissionsSvc}
+func NewService(repo *Repository, creditsSvc *credits.Service, gw *payment.Service, pub realtime.Publisher, admissionsSvc *admissions.Service) *Service {
+	return &Service{repo: repo, credits: creditsSvc, gw: gw, pub: pub, admissions: admissionsSvc}
 }
 
 func (s *Service) FireLead(ctx context.Context, tx pgx.Tx, studentID, email, name string, in LeadEventRequest) (*Lead, error) {
@@ -54,18 +61,30 @@ func (s *Service) Leads(ctx context.Context, tx pgx.Tx, guideID string, acquired
 	return s.repo.ListLeads(ctx, tx, guideID, acquired)
 }
 
-func (s *Service) AcquireLead(ctx context.Context, tx pgx.Tx, guideID, leadID string) (int, error) {
+func (s *Service) AcquireLead(ctx context.Context, tx pgx.Tx, guideID, leadID string) (*AcquireResult, error) {
 	if !phttp.ValidUUID(leadID) {
-		return 0, phttp.NewBadRequest("invalid lead id")
+		return nil, phttp.NewBadRequest("invalid lead id")
 	}
-	balance, err := s.repo.AcquireLead(ctx, tx, guideID, leadID)
-	if errors.Is(err, ErrConflict) {
-		return 0, phttp.NewConflict("lead is no longer available")
+	result, err := s.repo.AcquireLead(ctx, tx, guideID, leadID)
+	if err != nil && strings.Contains(err.Error(), "no longer available") {
+		return nil, phttp.NewConflict("lead is no longer available")
 	}
-	if err != nil && strings.Contains(err.Error(), "insufficient credits") {
-		return 0, phttp.NewConflict("insufficient AARVETHU Credits")
+	if err != nil && strings.Contains(err.Error(), "insufficient AARVETHU Credits") {
+		return nil, phttp.NewConflict("insufficient AARVETHU Credits")
 	}
-	return balance, err
+	if err != nil {
+		return nil, err
+	}
+	if result.GuidanceRequestID != "" {
+		// Guidance lead acquired: the consultant is assigned + enrolled. Hide the
+		// email from browsing leads; expose it only for guidance acquisitions.
+		if s.pub != nil {
+			s.pub.PublishAfterCommit(ctx, realtime.GuideCRMTopic(guideID), `{"reason":"request-acquired"}`)
+		}
+	} else {
+		result.StudentEmail = ""
+	}
+	return result, nil
 }
 
 func (s *Service) Profile(ctx context.Context, tx pgx.Tx, guideID string) (*GuideProfile, error) {
@@ -103,42 +122,44 @@ func validateProfilePatch(in GuideProfilePatch) error {
 	return nil
 }
 
-func (s *Service) PublicGuides(ctx context.Context, tx pgx.Tx) ([]GuideProfile, error) {
-	return s.repo.ListGuideProfiles(ctx, tx)
-}
-
-func (s *Service) RequestGuidance(ctx context.Context, tx pgx.Tx, studentID, guideID string, in GuidanceRequestInput) (*GuidanceRequest, error) {
-	if err := validateGuidanceInput(guideID, in); err != nil {
+// RequestGuidanceForStudent creates a guide-agnostic guidance request, holds
+// the flat fee in escrow, and broadcasts it as an open lead to every consultant.
+func (s *Service) RequestGuidanceForStudent(ctx context.Context, tx pgx.Tx, studentID string, in GuidanceRequestInput) (*GuidanceRequest, error) {
+	if err := validateGuidanceInput(in); err != nil {
 		return nil, err
-	}
-	profile, err := s.repo.GetGuideProfile(ctx, tx, guideID)
-	if err != nil {
-		return nil, phttp.NewNotFound("guide not found")
 	}
 	name, email, err := s.repo.StudentIdentity(ctx, tx, studentID)
 	if err != nil {
 		return nil, err
 	}
-	req, err := s.repo.CreateGuidanceRequest(ctx, tx, studentID, name, email, guideID, in.CollegeID, strings.TrimSpace(in.StudentNote), profile.GuidanceFeeDefault)
-	action, _ := escrowDecision("request", "none", profile.GuidanceFeeDefault)
-	if err == nil && action == "hold" {
-		err = s.repo.CreateHold(ctx, tx, studentID, req.ID, req.FeeCredits)
-		if err != nil && strings.Contains(err.Error(), "insufficient AARVETHU Credits") {
-			return nil, phttp.NewConflict("insufficient AARVETHU Credits — top up and try again")
+	req, err := s.repo.CreateGuidanceRequest(ctx, tx, studentID, name, email, "", in.CollegeID, strings.TrimSpace(in.StudentNote), guidanceFeeCredits)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.credits.Hold(ctx, tx, studentID, req.ID, req.FeeCredits); err != nil {
+		if strings.Contains(err.Error(), "insufficient AARVETHU Credits") {
+			return nil, phttp.NewConflict("insufficient AARVETHU Credits")
+		}
+		return nil, err
+	}
+	lead, err := s.repo.CreateGuidanceLead(ctx, tx, req)
+	if err != nil {
+		return nil, err
+	}
+	if s.pub != nil {
+		guideIDs, lookupErr := s.repo.EligibleGuideIDs(ctx, tx, lead.ID)
+		if lookupErr == nil {
+			for _, guideID := range guideIDs {
+				s.pub.PublishAfterCommit(ctx, realtime.GuideRequestsTopic(guideID), `{"reason":"guidance-requested"}`)
+			}
 		}
 	}
-	if err == nil && s.pub != nil {
-		s.pub.PublishAfterCommit(ctx, realtime.GuideRequestsTopic(guideID), `{"reason":"requested"}`)
-	}
-	return req, err
+	return req, nil
 }
 
-func validateGuidanceInput(guideID string, in GuidanceRequestInput) error {
-	if !phttp.ValidUUID(guideID) {
-		return phttp.NewBadRequest("invalid guide id")
-	}
-	if in.CollegeID != "" && !phttp.ValidUUID(in.CollegeID) {
-		return phttp.NewBadRequest("invalid college id")
+func validateGuidanceInput(in GuidanceRequestInput) error {
+	if in.CollegeID == "" || !phttp.ValidUUID(in.CollegeID) {
+		return phttp.NewBadRequest("a valid college is required")
 	}
 	if len(strings.TrimSpace(in.StudentNote)) > 1000 {
 		return phttp.NewBadRequest("student note is too long")
@@ -146,54 +167,8 @@ func validateGuidanceInput(guideID string, in GuidanceRequestInput) error {
 	return nil
 }
 
-func escrowDecision(event, holdStatus string, fee int) (string, bool) {
-	if fee == 0 {
-		return "none", true
-	}
-	switch event {
-	case "request":
-		return "hold", holdStatus == "none"
-	case "accept":
-		return "none", holdStatus == "held"
-	case "reject", "cancel":
-		return "refund", holdStatus == "held"
-	case "complete":
-		return "capture", holdStatus == "held"
-	default:
-		return "none", false
-	}
-}
-
 func (s *Service) Requests(ctx context.Context, tx pgx.Tx, ownerID string, guide bool) ([]GuidanceRequest, error) {
 	return s.repo.ListRequests(ctx, tx, ownerID, guide)
-}
-
-func (s *Service) DecideRequest(ctx context.Context, tx pgx.Tx, guideID, requestID, decision, note string) (*GuidanceRequest, error) {
-	if decision != "accepted" && decision != "rejected" {
-		return nil, phttp.NewBadRequest("invalid request decision")
-	}
-	req, err := s.repo.DecideRequest(ctx, tx, guideID, requestID, decision, strings.TrimSpace(note))
-	if errors.Is(err, ErrConflict) {
-		return nil, phttp.NewConflict("request is no longer pending")
-	}
-	if err != nil {
-		return nil, err
-	}
-	action, _ := escrowDecision(map[bool]string{true: "accept", false: "reject"}[decision == "accepted"], "held", req.FeeCredits)
-	if decision == "accepted" {
-		if _, err = s.repo.Enroll(ctx, tx, req); err != nil {
-			return nil, err
-		}
-	} else if action == "refund" {
-		if err = s.repo.RefundHold(ctx, tx, req.ID); err != nil {
-			return nil, err
-		}
-	}
-	if s.pub != nil {
-		s.pub.PublishAfterCommit(ctx, realtime.NotifTopic(req.StudentEmail), `{"reason":"guide-request-decided"}`)
-		s.pub.PublishAfterCommit(ctx, realtime.GuideCRMTopic(guideID), `{"reason":"request-decided"}`)
-	}
-	return req, nil
 }
 
 func (s *Service) CancelRequest(ctx context.Context, tx pgx.Tx, studentID, requestID string) (*GuidanceRequest, error) {
@@ -207,14 +182,11 @@ func (s *Service) CancelRequest(ctx context.Context, tx pgx.Tx, studentID, reque
 	if err != nil {
 		return nil, err
 	}
-	action, _ := escrowDecision("cancel", "held", req.FeeCredits)
-	if action == "refund" {
-		if err := s.repo.RefundHold(ctx, tx, req.ID); err != nil {
-			return nil, err
-		}
+	if err := s.credits.Refund(ctx, tx, req.ID); err != nil {
+		return nil, err
 	}
 	if s.pub != nil {
-		s.pub.PublishAfterCommit(ctx, realtime.GuideRequestsTopic(req.GuideID), `{"reason":"cancelled"}`)
+		s.pub.PublishAfterCommit(ctx, realtime.NotifTopic(req.StudentEmail), `{"reason":"guidance-cancelled"}`)
 	}
 	return req, nil
 }
@@ -231,26 +203,12 @@ func (s *Service) CompleteRequest(ctx context.Context, tx pgx.Tx, guideID, crmID
 	if !allowed || current.RequestID == "" {
 		return nil, phttp.NewConflict("guidance can be completed only after application submission")
 	}
-	requests, err := s.repo.ListRequests(ctx, tx, guideID, true)
-	if err != nil {
+	if err := s.credits.Capture(ctx, tx, current.RequestID); err != nil {
 		return nil, err
-	}
-	var fee int
-	for _, request := range requests {
-		if request.ID == current.RequestID && request.Status == "accepted" {
-			fee = request.FeeCredits
-			break
-		}
-	}
-	action, _ := escrowDecision("complete", "held", fee)
-	if action == "capture" {
-		if err := s.repo.CaptureHold(ctx, tx, current.RequestID); err != nil {
-			return nil, err
-		}
 	}
 	req, err := s.repo.CompleteRequest(ctx, tx, guideID, crmID)
 	if errors.Is(err, ErrConflict) {
-		return nil, phttp.NewConflict("guidance request is not accepted or the application is not submitted")
+		return nil, phttp.NewConflict("guidance request is not acquired or the application is not submitted")
 	}
 	if err == nil && s.pub != nil {
 		s.pub.PublishAfterCommit(ctx, realtime.NotifTopic(req.StudentEmail), `{"reason":"guidance-completed"}`)

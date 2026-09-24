@@ -247,7 +247,12 @@ func main() {
 			base == "041_crm_schema.sql" ||
 			base == "044_crm_escrow.sql" ||
 			base == "045_crm_reviews.sql" ||
-			base == "046_crm_application_binding.sql"
+			base == "046_crm_application_binding.sql" ||
+			// 050 alters enum types owned by the owner role; 051 defines
+			// SECURITY DEFINER functions reassigned to neondb_owner and
+			// rebuilds RLS policies on owner-owned tables.
+			base == "050_guidance_lead_enums.sql" ||
+			base == "051_guidance_lead_marketplace.sql"
 		target := pool
 		if needsSuperuser || useMaintenance {
 			target = seedPool
