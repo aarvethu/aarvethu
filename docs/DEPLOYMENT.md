@@ -87,6 +87,14 @@ JWT_SECRET=<openssl_rand_base64_32>
 JWT_ACCESS_TTL=15m
 JWT_REFRESH_TTL=720h
 CORS_ORIGINS=http://localhost:3000,http://localhost:3001,https://<YOUR-APP>.vercel.app
+# Fixed-window rate limiter (server-architecture §4). Public GET /api/colleges*
+# reads use the catalog budget; auth/mutations/consoles use the strict budget.
+# Each class has its own Valkey window key, so read traffic never consumes the
+# strict budget. Rejected requests are rolled back (DECR) and return Retry-After.
+RATE_LIMIT_PER_MINUTE=300 # catalog reads per IP per minute
+RATE_LIMIT_BURST=900 # catalog burst ceiling
+RATE_LIMIT_STRICT_PER_MINUTE=100 # strict (auth/mutations/consoles) per IP per minute
+RATE_LIMIT_STRICT_BURST=200 # strict burst ceiling
 # Realtime WebSocket (server-architecture §5.6a). WS_ORIGINS defaults to CORS_ORIGINS.
 WS_ORIGINS=
 WS_MAX_CONNS_PER_USER=5

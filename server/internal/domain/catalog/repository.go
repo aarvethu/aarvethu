@@ -84,10 +84,13 @@ type SearchFacetCount struct {
 // from migration 030's SECURITY DEFINER aggregate. Ownership counts are the raw
 // DB c.ownership values (Government / Private / …) which the client maps onto
 // the image's enum labels; institution-type counts for "Popular streams" come
-// from the existing /colleges/categories endpoint.
+// from the existing /colleges/categories endpoint. States are the distinct
+// verified-college states, so the landing/search location selector no longer
+// needs to fetch 100 full college cards just to build its options.
 type SearchFacets struct {
 	Ownership   []SearchFacetCount `json:"ownership"`
 	CourseLevel []SearchFacetCount `json:"course_level"`
+	States      []SearchFacetCount `json:"states"`
 }
 
 // SearchFilters holds the query parameters for college search.
@@ -391,6 +394,31 @@ func (r *Repository) ListSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFac
 			return f, err
 		}
 		rows.Close()
+	}
+
+	// States are a plain GROUP BY, so they run directly against the verified
+	// set (same explicit verified/not-deleted filter as ListCategoryCounts)
+	// rather than the SECURITY DEFINER aggregate. Empty states are excluded so
+	// the selector never shows a blank option.
+	rows, err := tx.Query(ctx, `
+		SELECT state, COUNT(*)
+		FROM catalog.colleges
+		WHERE deleted_at IS NULL AND partner_status = 'verified' AND state <> ''
+		GROUP BY state
+		ORDER BY COUNT(*) DESC, state ASC`)
+	if err != nil {
+		return f, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c SearchFacetCount
+		if err := rows.Scan(&c.Value, &c.Count); err != nil {
+			return f, err
+		}
+		f.States = append(f.States, c)
+	}
+	if err := rows.Err(); err != nil {
+		return f, err
 	}
 	return f, nil
 }

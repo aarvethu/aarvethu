@@ -20,6 +20,7 @@ import (
 	"github.com/aarvethu/server/internal/domain/system"
 	"github.com/aarvethu/server/internal/integration/payment"
 	"github.com/aarvethu/server/internal/integration/r2"
+	platformcache "github.com/aarvethu/server/internal/platform/cache"
 	"github.com/aarvethu/server/internal/platform/config"
 	platformdb "github.com/aarvethu/server/internal/platform/db"
 	"github.com/aarvethu/server/internal/platform/middleware"
@@ -52,7 +53,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Logger)
 	r.Use(middleware.CORS(cfg.CORS))
-	r.Use(middleware.RateLimit(vclient, 100, 200))
+	r.Use(middleware.RateLimit(vclient, cfg.RateLimit))
 	r.Use(middleware.CSRF(vclient))
 	r.Use(middleware.Auth(cfg.JWT))
 	r.Use(middleware.RLS(pool, cfg.DB.StatementTimeout))
@@ -85,7 +86,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		// and the college self-service portal (M3): /api/college/*.
 		r2Svc := r2.New(cfg.R2.AccountID, cfg.R2.Bucket, cfg.R2.AccessKey, cfg.R2.SecretKey, cfg.R2.Endpoint)
 		catalogRepo := catalog.NewRepository()
-		catalogSvc := catalog.NewService(catalogRepo, r2Svc)
+		catalogSvc := catalog.NewService(catalogRepo, r2Svc, platformcache.New(vclient))
 		catalogHandler := catalog.NewHandler(catalogSvc)
 		catalogHandler.Routes(r)
 

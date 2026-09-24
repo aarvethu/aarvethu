@@ -26,7 +26,7 @@
 // Every clickable element routes to a REAL route. No fabricated figures — all
 // numbers are real aggregates or real card data.
 'use client';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { T, C } from '@/lib/tokens';
@@ -35,6 +35,7 @@ import { I } from '@/components/ui/icons';
 import { useColleges } from '@/hooks/use-colleges';
 import { usePlatformStats } from '@/hooks/use-platform-stats';
 import { useCollegeCategories } from '@/hooks/use-college-categories';
+import { useSearchFacets } from '@/hooks/use-search-facets';
 import { categoryVisual, categoryDisplayName } from '@/lib/category-icons';
 import { CollegePhotoCard } from '@/components/college-photo-card';
 import ImageMarquee from '@/components/ImageMarquee';
@@ -108,8 +109,14 @@ export default function LandingPage() {
   const { data, isLoading, error } = useColleges({ limit: 4, sort: 'rating' });
   const colleges = data?.colleges ?? [];
 
-  const { data: locData } = useColleges({ limit: 100 });
-  const states = [...new Set((locData?.colleges ?? []).map((c) => c.state))].sort();
+  // Location selector options come from the lightweight facets aggregate rather
+  // than fetching 100 full college cards (which cost ~75% of the landing-page
+  // request payload) just to build a dropdown (§6.1f / landing amplification fix).
+  const { data: facets } = useSearchFacets();
+  const states = useMemo(
+    () => (facets?.states ?? []).map((s) => s.value).sort(),
+    [facets?.states],
+  );
 
   const { data: stats } = usePlatformStats();
   const { data: categories } = useCollegeCategories();

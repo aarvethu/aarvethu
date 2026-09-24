@@ -103,6 +103,9 @@ func (h *Handler) GetSearchFacets(w http.ResponseWriter, r *http.Request) {
 	if facets.CourseLevel == nil {
 		facets.CourseLevel = []SearchFacetCount{}
 	}
+	if facets.States == nil {
+		facets.States = []SearchFacetCount{}
+	}
 	phttp.JSON(w, http.StatusOK, map[string]interface{}{
 		"facets": facets,
 	})

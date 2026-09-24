@@ -19,6 +19,11 @@ type Config struct {
 	R2     R2Config
 	JWT    JWTConfig
 	CORS   CORSConfig
+	// RateLimit tunes the fixed-window limiter. Two independent budget classes
+	// (server-architecture.md §4): public catalog reads (the landing/search hot
+	// path) get the generous budget, while auth/mutations/consoles keep the
+	// strict budget where abuse protection matters.
+	RateLimit RateLimitConfig
 	// Payment gateway (Razorpay) is DISABLED as a gateway — the admissions
 	// payment flow stays functional through the internal mock gateway only.
 	// The real-Razorpay config fields + env reads are commented out (user-
@@ -76,6 +81,21 @@ type JWTConfig struct {
 
 type CORSConfig struct {
 	Origins []string
+}
+
+// RateLimitConfig bounds requests per client IP over a fixed 60s window. The
+// catalog class covers public GET /api/colleges* reads (list/profile/stats/
+// categories/facets/cutoffs); all other traffic uses the strict class so the
+// generous read budget can never weaken auth or mutation protection.
+type RateLimitConfig struct {
+	// CatalogPerMinute / CatalogBurst apply to public catalog reads. A single
+	// landing-page visit costs ~10–12 requests, so the default is calibrated
+	// for ~25+ visitors/min/IP of headroom.
+	CatalogPerMinute int
+	CatalogBurst     int
+	// StrictPerMinute / StrictBurst apply to auth, mutations and console routes.
+	StrictPerMinute int
+	StrictBurst     int
 }
 
 // WSConfig tunes the realtime WebSocket channel (server-architecture §5.6a).
@@ -141,6 +161,12 @@ func Load() (*Config, error) {
 		},
 		CORS: CORSConfig{
 			Origins: strings.Split(getEnv("CORS_ORIGINS", "http://localhost:3000"), ","),
+		},
+		RateLimit: RateLimitConfig{
+			CatalogPerMinute: getEnvInt("RATE_LIMIT_PER_MINUTE", 300),
+			CatalogBurst:     getEnvInt("RATE_LIMIT_BURST", 900),
+			StrictPerMinute:  getEnvInt("RATE_LIMIT_STRICT_PER_MINUTE", 100),
+			StrictBurst:      getEnvInt("RATE_LIMIT_STRICT_BURST", 200),
 		},
 		// Payment: PaymentConfig{
 		// 	Mode:           getEnv("PAYMENT_MODE", "sandbox"),
