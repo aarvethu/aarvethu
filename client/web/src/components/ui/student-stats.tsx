@@ -90,6 +90,49 @@ export function PastelStatTile({
   return onClick ? <button type="button" onClick={onClick} className={className}>{content}</button> : <div className={className}>{content}</div>;
 }
 
+// PrimaryStatTile — the college enterprise monochrome stat recipe (rebrand
+// 2026-09-24). Same geometry as PastelStatTile but resolves to the canvas
+// primary (navy inside `.college-canvas`), so enterprise pages show one
+// primary scale instead of candy pastels.
+export function PrimaryStatTile({
+  icon,
+  value,
+  label,
+  hint,
+  action,
+  onClick,
+}: {
+  icon: ReactNode;
+  value: ReactNode;
+  label: string;
+  hint?: string;
+  action?: string;
+  onClick?: () => void;
+}) {
+  const content = (
+    <>
+      <div className="flex items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lumina-primary/10 text-lumina-primary">
+          {icon}
+        </span>
+        <span className="min-w-0">
+          <span className="block text-2xl font-bold leading-none text-lumina-foreground">{value}</span>
+          <span className="mt-1 block truncate text-[11px] font-medium text-lumina-muted-foreground sm:text-xs">{label}</span>
+          {hint && <span className="mt-1 block text-[10px] text-lumina-muted-foreground">{hint}</span>}
+        </span>
+      </div>
+      {action && <span className="mt-3 block text-[11px] font-semibold text-lumina-primary">{action} →</span>}
+    </>
+  );
+  const className =
+    'student-card-hover w-full rounded-2xl border border-lumina-primary/15 bg-lumina-primary/[0.06] p-4 text-left shadow-sm outline-none hover:-translate-y-1 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2';
+  return onClick ? (
+    <button type="button" onClick={onClick} className={className}>{content}</button>
+  ) : (
+    <div className={className}>{content}</div>
+  );
+}
+
 export function ProgressStatRow({
   label,
   value,

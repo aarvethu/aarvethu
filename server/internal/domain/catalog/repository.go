@@ -520,7 +520,7 @@ func (r *Repository) GetCollegeByIDAnyStatus(ctx context.Context, tx pgx.Tx, id 
 		coalesce(official_phone,''), coalesce(alt_phone,''), established_year, partner_status::text,
 		rating, reviews_count, score, sponsored, min_tuition, startup_flags, career_flags,
 		industry_flags, coalesce(panorama_scenes, ARRAY[]::text[]), coalesce(scholarships,''),
-		coalesce(correction_note,''),
+		coalesce(correction_note,''), coalesce(suspend_reason,''),
 		coalesce(description,''), students_count, coalesce(image_url,''), coalesce(logo_url,''),
 		coalesce(linkedin_url,''), coalesce(twitter_url,''), coalesce(instagram_url,''),
 		coalesce(youtube_url,''), coalesce(facebook_url,''), updated_at
@@ -532,7 +532,7 @@ func (r *Repository) GetCollegeByIDAnyStatus(ctx context.Context, tx pgx.Tx, id 
 			&d.OfficialPhone, &d.AltPhone, &est, &d.PartnerStatus,
 			&d.Rating, &d.ReviewsCount, &d.Score, &d.Sponsored, &minTuition, &d.StartupFlags,
 			&d.CareerFlags, &d.IndustryFlags, &d.PanoramaScenes, &d.Scholarships, &d.CorrectionNote,
-			&d.Description, &students, &d.ImageURL, &d.LogoURL,
+			&d.SuspendReason, &d.Description, &students, &d.ImageURL, &d.LogoURL,
 			&d.LinkedInURL, &d.TwitterURL, &d.InstagramURL, &d.YouTubeURL, &d.FacebookURL, &d.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

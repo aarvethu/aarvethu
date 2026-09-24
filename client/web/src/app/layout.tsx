@@ -1,12 +1,22 @@
  import type { Metadata } from 'next';
  import type { Viewport } from 'next';
-import { QueryProvider } from '@/lib/query-provider';
+ import { Inter } from 'next/font/google';
+ import { QueryProvider } from '@/lib/query-provider';
 import { AuthProvider } from '@/lib/auth-context';
 import { ToastProvider } from '@/lib/toast-context';
 import { RealtimeBridge } from '@/lib/realtime-bridge';
 import { AppShell } from '@/components/app-shell';
  import '@/styles/globals.css';
 import { siteUrl } from '@/lib/site-url';
+
+// Platform-wide neo-grotesque (user-directed deviation 2026-09-24, supersedes
+// AGENTS §3.3 "system-ui, no Inter"). next/font self-hosts at build time — no
+// CDN, zero layout shift.
+const inter = Inter({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-sans',
+});
 
 const organizationSchema = {
   '@context': 'https://schema.org',
@@ -44,8 +54,8 @@ const organizationSchema = {
  
  export default function RootLayout({ children }: { children: React.ReactNode }) {
    return (
-     <html lang="en">
-       <body>
+     <html lang="en" className={inter.variable}>
+       <body className={inter.className}>
           <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema).replace(/</g, '\\u003c') }} />
           <QueryProvider>
             <AuthProvider>

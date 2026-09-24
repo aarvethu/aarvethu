@@ -17,6 +17,7 @@ import { useTabParam } from '@/lib/use-tab-param';
  } from './hooks';
  import { TicketsPanel, ReviewModerationPanel } from '@/features/shared/shared-panels';
 import { PartnersPanel } from './partners-panel';
+import { TrustPanel } from './trust-panel';
  import { CollegesTable } from '@/features/shared/colleges-table';
  import { useSupportTickets } from '../support/hooks';
  import { Card, Btn, Modal, TInput } from '@/components/ui';
@@ -27,8 +28,8 @@ import { PartnersPanel } from './partners-panel';
  import { LuminaPageShell } from '@/components/ui/student-page-shell';
  import { PastelStatTile } from '@/components/ui/student-stats';
  
-const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'reviews', 'questions', 'partners', 'analytics', 'auditlogs'] as const;
-const TAB_LABEL: Record<string, string> = { auditlogs: 'Audit Logs', partners: 'Landing Partners' };
+const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'reviews', 'questions', 'partners', 'analytics', 'auditlogs'] as const;
+const TAB_LABEL: Record<string, string> = { auditlogs: 'Audit Logs', partners: 'Landing Partners', trust: 'Trust & Payouts' };
  const FUNNEL_STAGES = ['submitted', 'under_review', 'shortlisted', 'offer', 'confirmed'];
  
 export function AdminArea() {
@@ -305,7 +306,8 @@ export function AdminArea() {
          </div>
        )}
  
-       {tab === 'reviews' && <ReviewModerationPanel />}
+       {tab === 'trust' && <TrustPanel />}
+      {tab === 'reviews' && <ReviewModerationPanel />}
        {tab === 'questions' && <TicketsPanel />}
        {tab === 'partners' && <PartnersPanel />}
        {tab === 'analytics' && (

@@ -46,11 +46,75 @@ export interface PortalMotivation {
   platform_weekly_apps: number;
 }
 
+export interface ScoreEvent {
+  id: string;
+  event_type: string;
+  weight: number;
+  description: string;
+  related_type?: string;
+  related_id?: string;
+  created_at: string;
+  expires_at: string;
+}
+
+export interface ScoreHealth {
+  score: number;
+  base: number;
+  zone: string;
+  penalties: ScoreEvent[];
+  bonuses: ScoreEvent[];
+}
+
+export interface ScoringFlagRule {
+  points: number;
+  warn_hours?: number;
+  deduct_hours?: number;
+  repeat_days?: number;
+  weekly_cap?: number;
+  sla_hours?: number;
+  warn_threshold?: number;
+  suspend_threshold?: number;
+  expiry_days?: number;
+}
+
+export interface ScoringRules {
+  penalties: Record<string, ScoringFlagRule>;
+  bonuses: Record<string, unknown>;
+  payout?: { days: number };
+  support?: { email: string; phone: string };
+}
+
+export interface PortalEarnings {
+  holdings: number;
+  next_payout_amount: number;
+  next_payout_date: string;
+}
+
+export interface GrowthLevel {
+  level: number;
+  name: string;
+  min: number;
+  unlock: string;
+  unlocked: boolean;
+  progress_pct: number;
+  leads_to_next: number;
+  next_threshold: number;
+}
+
+export interface GrowthSummary {
+  leads_total: number;
+  levels: GrowthLevel[];
+}
+
 export interface PortalResponse {
   college: CollegeDetail;
   completion: CollegeCompletion;
   arv: ARVResult;
   analytics: PortalAnalytics;
+  score_health?: ScoreHealth;
+  scoring_rules?: ScoringRules;
+  earnings?: PortalEarnings;
+  growth?: GrowthSummary;
 }
 
 function useCollegeEditTarget() {

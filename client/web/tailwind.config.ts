@@ -61,8 +61,10 @@ const config: Config = {
         },
       },
       fontFamily: {
-        // Phase 0 §0.2: system-ui only, no Inter import.
-        sans: ['system-ui', 'sans-serif'],
+        // Platform-wide Inter (next/font self-hosted, user-directed deviation
+        // 2026-09-24, supersedes the system-ui-only rule). system-ui remains
+        // the fallback while the webfont loads.
+        sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
       },
       screens: {
         '2k': '1920px',

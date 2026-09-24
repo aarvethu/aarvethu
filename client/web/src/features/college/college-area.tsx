@@ -27,13 +27,16 @@ import { hasSessionCookie } from '@/lib/session-cookie';
 import { OverviewTab } from './tabs/overview';
 import { CollegeProfileEditorPage } from './profile/profile-editor-page';
 import { ApplicationsTab } from './tabs/applications';
+import { AdmissionsTab } from './tabs/admissions';
 import { SeatsTab } from './tabs/seats';
 import { ReviewsTab } from './tabs/reviews';
 import { QuestionsTab } from './tabs/questions';
 import { AnalyticsTab } from './tabs/analytics';
+import { GrowthTab } from './tabs/growth';
+import { I } from '@/components/ui/icons';
 
 const TABS = [
-  'overview', 'profile', 'applications', 'seats', 'reviews', 'questions', 'analytics',
+  'overview', 'profile', 'applications', 'admissions', 'seats', 'reviews', 'questions', 'analytics', 'growth',
 ] as const;
 
 export function CollegeArea() {
@@ -83,9 +86,27 @@ export function CollegeArea() {
     });
   }
 
+  const suspended = status === 'suspended';
+
   return (
-    <LuminaPageShell>
-      {notVerified && tab !== 'profile' && (
+    <LuminaPageShell className="college-canvas">
+      {suspended && (
+        <Card className="mb-5 border border-red-200 bg-red-50 p-4 text-red-700">
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <I.Alert size={16} /> Your college is suspended
+          </p>
+          <p className="mt-1 text-xs">
+            {c.suspend_reason || 'Your listing has been suspended by the AARVETHU trust engine.'}
+          </p>
+          {data.scoring_rules?.support && (
+            <p className="mt-2 text-xs">
+              Contact support: {data.scoring_rules.support.email} · {data.scoring_rules.support.phone}
+            </p>
+          )}
+        </Card>
+      )}
+
+      {notVerified && !suspended && tab !== 'profile' && (
         <Card
           className="mb-5 flex flex-col items-stretch gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
           style={{ background: `${T.action}14`, borderColor: T.action }}
@@ -107,7 +128,8 @@ export function CollegeArea() {
             tone="copper"
             className="w-full !text-xs sm:w-auto"
             onClick={handleSubmit}
-            disabled={submitting || submit.isPending}
+            disabled={submitting || submit.isPending || data.completion.percent < 100}
+            title={data.completion.percent < 100 ? 'Complete all required profile sections first' : undefined}
           >
             {submitting || submit.isPending
               ? 'Submitting…'
@@ -125,17 +147,26 @@ export function CollegeArea() {
           completion={data.completion}
           arv={data.arv}
           verificationAction={notVerified ? (
-            <Btn tone="action" variant={data.completion.percent === 100 ? 'solid' : 'outline'} className="w-full !text-xs sm:w-auto" onClick={handleSubmit} disabled={submitting || submit.isPending}>
+            <Btn tone="action" variant={data.completion.percent === 100 ? 'solid' : 'outline'} className="w-full !text-xs sm:w-auto" onClick={handleSubmit} disabled={submitting || submit.isPending || data.completion.percent < 100} title={data.completion.percent < 100 ? 'Complete all required profile sections first' : undefined}>
               {submitting || submit.isPending ? 'Submitting…' : status === 'correction_required' ? 'Resubmit for verification' : 'Submit for verification'}
             </Btn>
           ) : undefined}
         />
       )}
       {tab === 'applications' && <ApplicationsTab />}
+      {tab === 'admissions' && <AdmissionsTab />}
       {tab === 'seats' && <SeatsTab c={c} />}
       {tab === 'reviews' && <ReviewsTab c={c} notify={notify} />}
       {tab === 'questions' && <QuestionsTab />}
-      {tab === 'analytics' && <AnalyticsTab analytics={analytics} notify={notify} />}
+      {tab === 'analytics' && (
+        <AnalyticsTab
+          analytics={analytics}
+          health={data.score_health}
+          earnings={data.earnings}
+          notify={notify}
+        />
+      )}
+      {tab === 'growth' && <GrowthTab growth={data.growth} />}
     </LuminaPageShell>
   );
 }

@@ -404,3 +404,56 @@ export function useReorderPartners() {
     onSuccess: () => invalidatePartners(qc),
   });
 }
+
+// ─── Trust rules & college payouts (Super-Admin Trust console) ────────────────
+
+export interface TrustRulesResponse {
+  rules: Record<string, unknown>;
+  updated_by?: string;
+  updated_at?: string;
+}
+
+export interface PayoutRow {
+  id: string;
+  college_id: string;
+  college_name: string;
+  cycle_start: string;
+  cycle_end: string;
+  amount: number;
+  status: string;
+  settled_by?: string;
+  settled_at?: string;
+  created_at: string;
+}
+
+export function useTrustRules() {
+  return useQuery<TrustRulesResponse>({
+    queryKey: ['admin-trust-rules'],
+    queryFn: () => api('/admin/trust-rules'),
+  });
+}
+
+export function useUpdateTrustRules() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (rules: Record<string, unknown>) =>
+      api<TrustRulesResponse>('/admin/trust-rules', { method: 'PUT', body: JSON.stringify({ rules }) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-trust-rules'] }),
+  });
+}
+
+export function usePayouts() {
+  return useQuery<{ payouts: PayoutRow[]; count: number }>({
+    queryKey: ['admin-payouts'],
+    queryFn: () => api('/admin/payouts'),
+  });
+}
+
+export function useSettlePayout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ message: string }>(`/admin/payouts/${id}/settle`, { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-payouts'] }),
+  });
+}

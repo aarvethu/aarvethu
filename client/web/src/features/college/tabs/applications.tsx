@@ -5,6 +5,7 @@
 import { useMemo, useState } from 'react';
 import { useToast } from '@/lib/toast-context';
 import { useCollegeApplications, useChangeApplicationStatus } from '@/features/college/hooks';
+import { useRevealCollegeContact } from '@/features/admissions/hooks';
 import { Btn, EmptyState, Modal, TInput, TSelect } from '@/components/ui';
 import {
   StudentBadge,
@@ -13,7 +14,7 @@ import {
   studentStatusVariant,
 } from '@/components/ui/student-feedback';
 import { StudentCard } from '@/components/ui/student-card';
-import { PastelStatTile } from '@/components/ui/student-stats';
+import { PrimaryStatTile } from '@/components/ui/student-stats';
 import { I } from '@/components/ui/icons';
 import { STATUS_LABEL, fmtDateShort, maskMobile } from '@/lib/admissions-constants';
 
@@ -33,6 +34,7 @@ export function ApplicationsTab() {
   const { notify } = useToast();
   const { data, isLoading, error } = useCollegeApplications();
   const change = useChangeApplicationStatus();
+  const reveal = useRevealCollegeContact();
   const apps = useMemo(() => data?.applications || [], [data]);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortKey>('latest');
@@ -113,10 +115,10 @@ export function ApplicationsTab() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <PastelStatTile tone="indigo" icon={<I.File size={20} />} value={counts.total} label="Total applications" />
-        <PastelStatTile tone="orange" icon={<I.Alert size={20} />} value={counts.review} label="Needs review" />
-        <PastelStatTile tone="violet" icon={<I.Users size={20} />} value={counts.shortlisted} label="Shortlisted" />
-        <PastelStatTile tone="teal" icon={<I.CheckCircle size={20} />} value={counts.outcomes} label="Offers & admissions" />
+        <PrimaryStatTile icon={<I.File size={20} />} value={counts.total} label="Total applications" />
+        <PrimaryStatTile icon={<I.Alert size={20} />} value={counts.review} label="Needs review" />
+        <PrimaryStatTile icon={<I.Users size={20} />} value={counts.shortlisted} label="Shortlisted" />
+        <PrimaryStatTile icon={<I.CheckCircle size={20} />} value={counts.outcomes} label="Offers & admissions" />
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -134,6 +136,11 @@ export function ApplicationsTab() {
       {change.error && (
         <StudentInlineError>
           {change.error instanceof Error ? change.error.message : 'The application could not be updated.'}
+        </StudentInlineError>
+      )}
+      {reveal.error && (
+        <StudentInlineError>
+          {reveal.error instanceof Error ? reveal.error.message : 'The contact could not be revealed.'}
         </StudentInlineError>
       )}
 
@@ -158,8 +165,26 @@ export function ApplicationsTab() {
                       )}
                     </div>
                     <p className="mt-1 text-sm text-lumina-muted-foreground">{app.course_name} · {app.app_number}</p>
-                    <p className="mt-1 text-xs text-lumina-muted-foreground">
-                      {app.student_email}{app.student_mobile ? ` · ${maskMobile(app.student_mobile)}` : ''}
+                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-lumina-muted-foreground">
+                      <span>{app.student_email}</span>
+                      {app.mobile_revealed && app.student_mobile ? (
+                        <StudentBadge variant="success">{app.student_mobile}</StudentBadge>
+                      ) : app.student_mobile ? (
+                        <>
+                          <span>· {maskMobile(app.student_mobile)}</span>
+                          <button
+                            type="button"
+                            className="font-semibold text-lumina-primary underline-offset-2 hover:underline disabled:opacity-60"
+                            disabled={reveal.isPending}
+                            onClick={() => reveal.mutate(app.id, { onSuccess: () => notify('Contact revealed.') })}
+                          >
+                            Reveal for 100 credits
+                          </button>
+                        </>
+                      ) : null}
+                      {app.application_fee_amount ? (
+                        <span>· ₹{app.application_fee_college || 0} college · ₹{app.application_fee_platform || 0} platform</span>
+                      ) : null}
                     </p>
                   </div>
                   <time dateTime={app.created_at} title={absoluteDate} className="shrink-0 text-xs text-lumina-muted-foreground">

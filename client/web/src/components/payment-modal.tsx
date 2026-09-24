@@ -113,7 +113,9 @@ export const PaymentModal: React.FC<{
         Amount due: <span className="font-bold">{fmtMoney(payOpen.amount)}</span>
         <span className="text-xs" style={{ color: C.faint }}>
           {' '}
-          (no AARVETHU service fee or taxes applied in this sandbox)
+          {isAdmission
+            ? '(sandbox — no real money)'
+            : '(includes the college fee and the flat ₹250 AARVETHU platform fee; sandbox — no real money)'}
         </span>
       </p>
       <div className="flex gap-2 mb-3">

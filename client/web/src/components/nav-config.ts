@@ -81,15 +81,17 @@ export const GUIDE_SHELL: RoleShellConfig = {
 // Insights→Analytics sits at the top, above Portal→Overview (user-directed).
 // Ids match CollegeArea TABS exactly.
 export const COLLEGE_SHELL: RoleShellConfig = {
-  theme: 'orange',
+  theme: 'navy',
   roleLabel: 'College Partner',
   homePath: '/college/dashboard',
   storageKey: 'sidebar-collapsed:college',
   nav: [
     { id: 'analytics', label: 'Analytics', icon: I.TrendingUp, group: 'Insights' },
+    { id: 'growth', label: 'Growth', icon: I.Award, group: 'Insights' },
     { id: 'overview', label: 'Overview', icon: I.Home, group: 'Portal' },
     { id: 'profile', label: 'My Profile', icon: I.Users, group: 'Portal' },
     { id: 'applications', label: 'Applications', icon: I.Send, group: 'Operations' },
+    { id: 'admissions', label: 'Admissions', icon: I.CheckCircle, group: 'Operations' },
     { id: 'seats', label: 'Seats', icon: I.CheckCircle, group: 'Operations' },
     { id: 'reviews', label: 'Reviews', icon: I.Star, group: 'Operations' },
     { id: 'questions', label: 'Questions', icon: I.Chat, group: 'Operations' },
@@ -108,6 +110,7 @@ export const ADMIN_SHELL: RoleShellConfig = {
     { id: 'colleges', label: 'Colleges', icon: I.Building },
     { id: 'applications', label: 'Applications', icon: I.Send },
     { id: 'payments', label: 'Payments', icon: I.Wallet },
+    { id: 'trust', label: 'Trust & Payouts', icon: I.Shield },
     { id: 'reviews', label: 'Reviews', icon: I.Star },
     { id: 'questions', label: 'Questions', icon: I.Chat },
     { id: 'partners', label: 'Landing Partners', icon: I.Globe },

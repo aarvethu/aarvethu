@@ -100,6 +100,13 @@
  
  export interface CollegeApplication extends ApplicationListItem {
    student_mobile?: string;
+   mobile_revealed?: boolean;
+   application_fee_amount?: number;
+   application_fee_college?: number;
+   application_fee_platform?: number;
+   payment_txn_id?: string;
+   payment_status?: string;
+   payment_method?: string;
    sla?: { overdue: boolean; hours_elapsed: number; hours_remaining: number };
  }
  
@@ -126,7 +133,18 @@ export function useChangeApplicationStatus() {
    });
  }
  
- export function useApplication(id: string) {
+ // Reveal the applicant's phone for 100 AARVETHU Credits (once per application;
+// guidance-lead reveal pattern). Server enforces the spend + idempotency.
+export function useRevealCollegeContact() {
+   const qc = useQueryClient();
+   return useMutation({
+     mutationFn: (id: string) =>
+       api<{ mobile: string; revealed: boolean }>(`/college/applications/${id}/reveal-contact`, { method: 'POST' }),
+     onSuccess: () => qc.invalidateQueries({ queryKey: ['college-applications'] }),
+   });
+ }
+
+export function useApplication(id: string) {
    return useQuery<{ application: Application; sla?: { overdue: boolean; hours_elapsed: number; hours_remaining: number } }>({
      queryKey: ['application', id],
      queryFn: () => api(`/applications/${id}`),

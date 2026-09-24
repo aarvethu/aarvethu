@@ -96,7 +96,7 @@ export const ACTION_GROUP = 'aur-action-group';
 //   backdrop   — continuous app background behind the shell (sidebar shows it
 //                through — zero seam)
 //   hairline   — sidebar hairline dividers
-export type ShellTheme = 'blue' | 'green' | 'orange' | 'purple';
+export type ShellTheme = 'blue' | 'green' | 'navy' | 'purple';
 
 export interface ShellThemeColors {
   primary: string;
@@ -105,6 +105,12 @@ export interface ShellThemeColors {
   backdrop: string;
   border: string;
   hairline: string;
+  // Optional dark-sidebar chrome (college enterprise rebrand, 2026-09-24).
+  // When present, RoleShell paints a solid dark sidebar with light text.
+  sidebarBg?: string;
+  sidebarText?: string;
+  sidebarMuted?: string;
+  sidebarHairline?: string;
 }
 
 export const SHELL_THEMES: Record<ShellTheme, ShellThemeColors> = {
@@ -124,13 +130,19 @@ export const SHELL_THEMES: Record<ShellTheme, ShellThemeColors> = {
     border: 'rgba(16, 185, 129, 0.28)',
     hairline: 'rgba(16, 185, 129, 0.16)',
   },
-  orange: {
-    primary: '#FF6600',
-    activeText: '#9A3412',
-    soft: 'rgba(255, 102, 0, 0.14)',
-    backdrop: 'linear-gradient(180deg, #FFF7ED 0%, #FFEDD5 100%)',
-    border: '#FED7AA',
-    hairline: 'rgba(255, 102, 0, 0.16)',
+  navy: {
+    // College enterprise rebrand (user-directed deviation 2026-09-24):
+    // solid dark-blue sidebar, white text, monochrome content canvas.
+    primary: '#0B1F4B',
+    activeText: '#FFFFFF',
+    soft: 'rgba(255, 255, 255, 0.14)',
+    backdrop: 'linear-gradient(180deg, #F4F7FC 0%, #E7EEF8 100%)',
+    border: 'rgba(255, 255, 255, 0.28)',
+    hairline: 'rgba(255, 255, 255, 0.14)',
+    sidebarBg: '#0B1F4B',
+    sidebarText: '#FFFFFF',
+    sidebarMuted: 'rgba(255, 255, 255, 0.66)',
+    sidebarHairline: 'rgba(255, 255, 255, 0.14)',
   },
   purple: {
     primary: '#7C3AED',

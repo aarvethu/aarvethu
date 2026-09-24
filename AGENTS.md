@@ -4,7 +4,10 @@
  - The Next.js client must render pixel-identical to the reference HTML.
  - Every `className` string and every `style` object from the reference must be preserved verbatim.
  - The 5 design tokens (`T = { midnight, copper, jade, sand, charcoal }`) and the 14 raw hex colors must match exactly.
- - Fonts: system-ui (no Inter) to match the reference's actual rendering behavior.
+ - Fonts: **Inter**, self-hosted via `next/font` (`--font-sans`), platform-wide
+  (user-directed deviation 2026-09-24; supersedes the former "system-ui, no
+  Inter" rule). system-ui remains the webfont fallback. See
+  `docs/client-web-architecture.md` §6.1aa.
  - The token aliases map to the real names (midnight→trust, jade→growth, copper→action, sand→bg, charcoal→ink) and the role folders (`features/college|admin|support|shared`) use the real names — value-identical, zero visual change.
  
  ### 3.4 Trust rules
@@ -65,7 +68,7 @@
  - **Stat colors:** use `student-stats.tsx` recipes and `SUBJECT_VISUALS`.
    Status text uses `StudentBadge` tinted/solid variants. Never invent
    per-page status colors.
- - **Typography:** system-ui only (§3.3). Card titles are
+ - **Typography:** Inter platform-wide via `--font-sans` (§3.3). Card titles are
    `text-2xl font-semibold`, section headers `text-sm font-bold uppercase
    tracking-wide`, stat values `text-3xl font-bold`, and micro-labels
    `text-[10px]`/`text-[11px]`.

@@ -55,7 +55,7 @@ export function RoleShell({
   bottomNav,
   children,
 }: {
-  theme: 'blue' | 'green' | 'orange' | 'purple';
+  theme: 'blue' | 'green' | 'navy' | 'purple';
   nav: ShellNavItem[];
   navMode: 'route' | 'tab';
   roleLabel: string;
@@ -78,6 +78,14 @@ export function RoleShell({
   const [mounted, setMounted] = useState(false);
 
   const th = SHELL_THEMES[theme];
+  // Dark-sidebar chrome (college enterprise rebrand). Falls back to the
+  // light-shell colors when a theme has no sidebar palette.
+  const darkSidebar = !!th.sidebarBg;
+  const navText = darkSidebar ? th.sidebarText : T.ink;
+  const navMuted = darkSidebar ? th.sidebarMuted : T.muted;
+  const navHairline = darkSidebar ? th.sidebarHairline : th.hairline;
+  const navActiveText = darkSidebar ? '#FFFFFF' : th.activeText;
+  const navActiveIcon = darkSidebar ? '#FFFFFF' : th.primary;
 
   // Active nav id: for 'route' it is the pathname; for 'tab' it is the ?tab=
   // search param, defaulting to the first nav item.
@@ -160,13 +168,13 @@ export function RoleShell({
           width: isMobile ? 'min(224px, 80vw)' : sidebarWidth,
           transform: isMobile ? (mobileNavOpen ? 'translateX(0)' : 'translateX(-100%)') : 'translateX(0)',
           paddingTop: isMobile ? SAFE_TOP : undefined,
-          background: isMobile ? T.surface : 'transparent',
-          borderRight: isMobile ? `1px solid ${T.border}` : undefined,
+          background: darkSidebar ? th.sidebarBg : (isMobile ? T.surface : 'transparent'),
+          borderRight: isMobile ? `1px solid ${darkSidebar ? navHairline : T.border}` : undefined,
           boxShadow: isMobile ? '12px 0 36px rgba(15, 23, 42, 0.18)' : undefined,
         }}
       >
         {/* Brand header + collapse/close toggle */}
-        <div className="flex items-center justify-between h-14 px-3 border-b" style={{ borderColor: th.hairline }}>
+        <div className="flex items-center justify-between h-14 px-3 border-b" style={{ borderColor: navHairline }}>
           {!sidebarCollapsed && (
             <button
               className="flex items-center gap-2 rounded-full bg-white py-1.5 pl-1.5 pr-3 shadow-md border"
@@ -200,7 +208,7 @@ export function RoleShell({
             return (
               <div key={n.id} className="mb-1">
                 {showGroup && (
-                  <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider" style={{ color: T.body }}>
+                  <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider" style={{ color: navMuted }}>
                     {n.group}
                   </p>
                 )}
@@ -209,12 +217,12 @@ export function RoleShell({
                   title={sidebarCollapsed ? n.label : undefined}
                   className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-semibold ${sidebarCollapsed ? 'justify-center' : ''}`}
                   style={{
-                    color: active ? th.activeText : T.ink,
+                    color: active ? navActiveText : navText,
                     background: active ? th.soft : 'transparent',
                     border: active ? `1px solid ${th.border}` : '1px solid transparent',
                   }}
                 >
-                  <n.icon size={19} color={active ? th.primary : T.muted} />
+                  <n.icon size={19} color={active ? navActiveIcon : navMuted} />
                   {!sidebarCollapsed && <span className="truncate">{n.label}</span>}
                 </button>
               </div>
@@ -223,9 +231,9 @@ export function RoleShell({
         </nav>
 
         {/* Sidebar footer: name/role + logout pinned bottom */}
-        <div className="border-t p-3" style={{ borderColor: th.hairline }}>
+        <div className="border-t p-3" style={{ borderColor: navHairline }}>
           {!sidebarCollapsed && (
-            <p className="text-xs font-semibold mb-2 px-1 truncate" style={{ color: T.ink }}>
+            <p className="text-xs font-semibold mb-2 px-1 truncate" style={{ color: navText }}>
               {user?.name || roleLabel} · {roleLabel}
             </p>
           )}

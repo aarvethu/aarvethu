@@ -65,8 +65,9 @@ export const Btn: React.FC<{
   className?: string;
   onClick?: () => void;
   disabled?: boolean;
+  title?: string;
   children: React.ReactNode;
-}> = ({ tone = 'jade', variant = 'solid', full = false, className = '', onClick, disabled, children }) => {
+}> = ({ tone = 'jade', variant = 'solid', full = false, className = '', onClick, disabled, title, children }) => {
   const bg = toneMap[tone] || '#fff';
   const style: React.CSSProperties =
     variant === 'solid'
@@ -80,6 +81,7 @@ export const Btn: React.FC<{
       style={style}
       onClick={onClick}
       disabled={disabled}
+      title={title}
     >
       {children}
     </button>

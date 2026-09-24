@@ -249,7 +249,12 @@
      );
    }
  
-   const appFee = Math.round(course.fees.tuition * 0.005) + 300;
+   // Application fee model (2026-09-24): the college sets its own fee (₹0–750,
+   // transparent) plus a flat ₹250 AARVETHU platform fee. Mirrors the server's
+   // admission.application_fee bound so the displayed total never drifts.
+   const collegeFee = Math.max(0, Math.min(750, Math.round(Number(college?.admission?.application_fee) || 0)));
+   const platformFee = 250;
+   const appFee = collegeFee + platformFee;
  
    // ─── Step 3 Pay: create app → pay fee (server-real path) ────
    async function handlePay() {
@@ -508,9 +513,14 @@
              <p className="mt-2 text-xs font-semibold text-red-700">
                Payment Sandbox — No Real Money
              </p>
-             <p className="text-sm mt-3 mb-4">
-               Application fee: <span className="font-bold">{fmtMoney(appFee)}</span>
-             </p>
+              <div className="text-sm mt-3 mb-4 space-y-1">
+                <p>
+                  Application fee: <span className="font-bold">{fmtMoney(appFee)}</span>
+                </p>
+                <p className="text-xs text-lumina-muted-foreground">
+                  {fmtMoney(collegeFee)} college fee + {fmtMoney(platformFee)} AARVETHU platform fee
+                </p>
+              </div>
              {adapter ? (
                <div className="rounded-2xl bg-lumina-secondary p-4 text-sm text-lumina-muted-foreground">
                  The student remains the payer. Submit the application, then use payment handback to open their existing mock payment step.

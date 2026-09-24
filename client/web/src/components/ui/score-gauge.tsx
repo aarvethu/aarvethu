@@ -1,0 +1,103 @@
+// score-gauge.tsx — the AARVETHU Score shield / battery indicator (WS8).
+//
+// Zone semantics use fixed status colors (the documented status-color
+// exception, like SUBJECT_VISUALS) so a college reads its standing at a glance:
+//   protected ≥90 · stable 70–89 · needs attention 50–69 · at risk <50.
+// Everywhere else the gauge inherits the Lumina canvas (navy in the college
+// portal), so it never injects new content colors.
+'use client';
+import type { ReactNode } from 'react';
+import { I } from '@/components/ui/icons';
+import { StudentBadge } from '@/components/ui/student-feedback';
+
+export type ScoreZone = 'protected' | 'stable' | 'needs_attention' | 'at_risk';
+
+const ZONE_COLOR: Record<ScoreZone, string> = {
+  protected: '#059669',
+  stable: '#2563EB',
+  needs_attention: '#D97706',
+  at_risk: '#DC2626',
+};
+
+const ZONE_LABEL: Record<ScoreZone, string> = {
+  protected: 'Protected',
+  stable: 'Stable',
+  needs_attention: 'Needs Attention',
+  at_risk: 'At Risk',
+};
+
+const ZONE_VARIANT: Record<ScoreZone, 'success' | 'info' | 'warning' | 'danger'> = {
+  protected: 'success',
+  stable: 'info',
+  needs_attention: 'warning',
+  at_risk: 'danger',
+};
+
+export function scoreZoneColor(zone: string): string {
+  return ZONE_COLOR[(zone as ScoreZone)] ?? ZONE_COLOR.stable;
+}
+
+export function scoreZoneLabel(zone: string): string {
+  return ZONE_LABEL[(zone as ScoreZone)] ?? 'Stable';
+}
+
+export function scoreZoneVariant(zone: string): 'success' | 'info' | 'warning' | 'danger' {
+  return ZONE_VARIANT[(zone as ScoreZone)] ?? 'info';
+}
+
+// ScoreBattery — a horizontal 0–100 fill with a terminal nub.
+export function ScoreBattery({ score, zone, className = '' }: { score: number; zone: string; className?: string }) {
+  const color = scoreZoneColor(zone);
+  const pct = Math.max(0, Math.min(100, score));
+  return (
+    <div className={`flex items-center gap-1 ${className}`} role="img" aria-label={`AARVETHU Score ${pct} of 100`}>
+      <div className="relative h-5 flex-1 overflow-hidden rounded-md bg-lumina-muted">
+        <div className="h-full rounded-md transition-all duration-500" style={{ width: `${pct}%`, background: color }} />
+      </div>
+      <span className="h-2.5 w-1 rounded-r-sm bg-lumina-muted-foreground/60" />
+    </div>
+  );
+}
+
+// ScoreShield — compact icon + score for stat tiles / headers.
+export function ScoreShield({ score, zone, size = 18, className = '' }: { score: number; zone: string; size?: number; className?: string }) {
+  return (
+    <span className={`inline-flex items-center gap-1 ${className}`}>
+      <I.Shield size={size} color={scoreZoneColor(zone)} />
+      <span className="font-bold tabular-nums" style={{ color: scoreZoneColor(zone) }}>{score}</span>
+    </span>
+  );
+}
+
+export interface ScoreGaugeProps {
+  health: { score: number; base: number; zone: string; penalties?: { weight: number; description: string }[] };
+  children?: ReactNode;
+}
+
+// ScoreGauge — full breakdown card body: number, base, zone badge, battery and
+// the single biggest active deduction (loss-aversion framing).
+export function ScoreGauge({ health, children }: ScoreGaugeProps) {
+  const deduction = health.base - health.score;
+  const topPenalty = (health.penalties || []).find((p) => p.weight < 0) || health.penalties?.[0];
+  return (
+    <div className="space-y-3">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-4xl font-bold leading-none tabular-nums" style={{ color: scoreZoneColor(health.zone) }}>
+            {health.score}
+          </p>
+          <p className="mt-1 text-[11px] font-medium text-lumina-muted-foreground">of 100 · reward base {health.base}</p>
+        </div>
+        <StudentBadge variant={scoreZoneVariant(health.zone)}>{scoreZoneLabel(health.zone)}</StudentBadge>
+      </div>
+      <ScoreBattery score={health.score} zone={health.zone} />
+      {deduction > 0 && (
+        <p className="text-xs font-medium" style={{ color: ZONE_COLOR.at_risk }}>
+          Score reduced by {deduction} point{deduction === 1 ? '' : 's'}
+          {topPenalty ? ` — ${topPenalty.description}` : ''}.
+        </p>
+      )}
+      {children}
+    </div>
+  );
+}

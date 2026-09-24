@@ -84,6 +84,9 @@ type CollegeDetail struct {
 	PanoramaScenes  []string       `json:"panorama_scenes"`
 	Scholarships    string         `json:"scholarships"`
 	CorrectionNote  string         `json:"correction_note"`
+	// SuspendReason is set by the AARVETHU Score auto-suspension ladder; shown
+	// on the college's own suspended banner (migration 052).
+	SuspendReason string `json:"suspend_reason,omitempty"`
 
 	// Phase C public social-proof aggregates (migration 023 fn).
 	Applications30d int  `json:"applications_30d"`

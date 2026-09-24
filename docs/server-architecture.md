@@ -352,3 +352,38 @@ directory (`GET /guides`, `GET /guides/{id}`), guide request decisions
 top-up (`POST /student/guide/wallet/topup`) are removed.
 
 (Showing lines 360-519 of 707. Use offset=520 to continue.)
+
+### 5.13 AARVETHU Score engine, college earnings & trust console
+(user-directed deviation, 2026-09-24)
+
+`internal/domain/trustscore` is a bounded, rolling, append-only ledger on top of
+the existing reward base:
+
+    Final Score = clamp( ARVBase + SUM(active catalog.college_score_events), 0, 100 )
+
+`Recompute` returns the `Health` breakdown (score, base, zone, active
+penalties/bonuses); the score continues to be persisted on
+`catalog.colleges.score` (single mutation path — the portal service recomputes
+and writes on read). All weights, thresholds, caps and expiries are data-driven
+from `system.app_config` (`score_penalty_config`, `score_bonus_config`,
+`score_cycle_reset`, `support_contact`, `payout_cycle`, `growth_levels`) via
+`system.fn_get_app_config` and an in-memory `store.Store` cache.
+
+- **Penalties:** seat-update-stale, SLA-breach, paid-application-rejected, and
+  admission-cancelled (with a warn → auto-suspend ladder that sets
+  `catalog.colleges.partner_status='suspended'`, writes the append-only audit
+  log and notifies admins).
+- **Earn-back:** seat-update-streak, SLA-fast-response, admission-secured.
+- **Scans:** `cmd/cleanup` runs `runTrustScan` hourly under an admin GUC tx —
+  stale-seat and SLA scans, full recompute, and payout-cycle close.
+- **Fee model (2026-09-24):** application fee = college fee (₹0–750, college-set)
+  + flat ₹250 AARVETHU platform fee. `admissions.payments` stores the
+  `college_fee` / `platform_fee` split and every paid application fee writes a
+  `catalog.college_earnings` row; weekly cycles close into
+  `catalog.college_payouts`.
+- **Contact reveal:** `catalog.fn_college_app_contact` returns the masked (or
+  revealed) applicant phone; `catalog.fn_college_reveal_contact` spends 100
+  AARVETHU Credits once per application to reveal it (guidance-lead pattern).
+- **Super-Admin console:** `GET/PUT /admin/trust-rules` (validated, audited,
+  re-primes the rule cache), `GET /admin/payouts`,
+  `POST /admin/payouts/{id}/settle`.

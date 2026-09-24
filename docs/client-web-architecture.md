@@ -1341,3 +1341,44 @@ deleted), `client/web/src/components/nav-config.ts`,
 `client/web/src/lib/realtime-bridge.tsx`. Server:
 `server/internal/domain/credits/`, migrations
 `050_guidance_lead_enums.sql` / `051_guidance_lead_marketplace.sql`.
+
+### §6.1aa College enterprise rebrand, score UI & admissions register
+(user-directed deviation, 2026-09-24)
+
+Supersedes AGENTS §3.3 "system-ui, no Inter" for the whole platform — **Inter is
+self-hosted via `next/font`** (`client/web/src/app/layout.tsx`, exposed as
+`--font-sans` and wired into `tailwind.config.ts` + `globals.css`).
+
+- **College navy shell:** `SHELL_THEMES.orange` is replaced by `SHELL_THEMES.navy`
+  (`client/web/src/lib/tokens.ts`); `SHELL_THEMES['navy']` carries an optional
+  dark-sidebar palette (`sidebarBg/sidebarText/sidebarMuted/sidebarHairline`) that
+  `role-shell.tsx` renders when present. `COLLEGE_SHELL.nav` gains **Growth** and
+  **Admissions** items; the college content canvas opts into `.college-canvas`
+  (`globals.css`), which pins `--lumina-primary`/`--lumina-info` to one navy so
+  cards, buttons and `PrimaryStatTile` stats resolve to a monochrome scale.
+- **Score UI:** `components/ui/score-gauge.tsx` (`ScoreGauge` / `ScoreBattery` /
+  `ScoreShield`, fixed zone status colors) leads the Analytics tab alongside
+  holdings / next-payout cards; a suspended banner in `college-area.tsx` shows
+  `suspend_reason` + the configured support contact.
+- **Growth tab** (`features/college/tabs/growth.tsx`) renders the configured
+  levels: leads = profile views + applications + questions.
+- **Applications / Admissions:** both show the masked phone with a
+  `Reveal for 100 credits` action (`useRevealCollegeContact`), the fee split, and
+  the app-fee numbers; `features/college/tabs/admissions.tsx` is an admitted-
+  students register with a real `.xlsx` export (SheetJS, lazily imported).
+- **Mandatory profile fields (WS9):** `Submit for verification` is disabled until
+  completion is 100%; Representative/Bank required fields are marked and their
+  server field errors surface inline. The server owns the rule
+  (`validateRequiredSectionFields`).
+- **Transparent fee:** the Apply step-3 shows `college fee + ₹250 platform fee`
+  (`components/apply-wizard.tsx`); the payment modal copy no longer claims there
+  is no AARVETHU fee.
+- **Admin:** `features/admin/trust-panel.tsx` (tab id `trust`, "Trust & Payouts")
+  edits every scoring rule and settles pending payouts.
+
+Files: `client/web/src/lib/tokens.ts`, `components/{role-shell.tsx,nav-config.ts}`,
+`components/ui/{score-gauge.tsx,student-stats.tsx,index.tsx}`,
+`app/layout.tsx`, `tailwind.config.ts`, `styles/globals.css`,
+`features/college/{college-area.tsx,hooks.ts,tabs/{analytics,applications,admissions,growth}.tsx}`,
+`features/admissions/hooks.ts`, `features/admin/{hooks.ts,trust-panel.tsx,admin-area.tsx}`,
+`components/{apply-wizard.tsx,payment-modal.tsx}`.

@@ -1,0 +1,296 @@
+// features/admin/trust-panel.tsx — Super-Admin Trust & Payouts console.
+// Edits the data-driven AARVETHU Score configuration (penalty/bonus weights,
+// cycle, support contact, payout cycle, growth levels) via PUT /admin/trust-rules
+// and settles pending college payouts via POST /admin/payouts/{id}/settle.
+'use client';
+import { useEffect, useState } from 'react';
+import { Btn, Card, Field, TInput } from '@/components/ui';
+import { I } from '@/components/ui/icons';
+import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/ui/student-feedback';
+import { PrimaryStatTile } from '@/components/ui/student-stats';
+import { fmtDateShort } from '@/lib/admissions-constants';
+import { useToast } from '@/lib/toast-context';
+import { usePayouts, useSettlePayout, useTrustRules, useUpdateTrustRules } from './hooks';
+
+interface PenaltyRule {
+  points: number;
+  warn_hours?: number;
+  deduct_hours?: number;
+  repeat_days?: number;
+  weekly_cap?: number;
+  sla_hours?: number;
+  warn_threshold?: number;
+  suspend_threshold?: number;
+  expiry_days: number;
+}
+interface EarnRule { points: number; cap: number; expiry_days: number }
+interface BonusConfig {
+  rating_weight: number;
+  completion_weight: number;
+  engagement_weight: number;
+  verified_weight: number;
+  seat_update_streak: EarnRule;
+  sla_fast_response: EarnRule;
+  admission_secured: EarnRule;
+}
+interface CycleConfig { month: number; day: number }
+interface SupportContact { email: string; phone: string }
+interface PayoutConfig { days: number }
+interface GrowthLevel { level: number; name: string; min: number; unlock: string }
+
+const PENALTY_LABELS: Record<string, string> = {
+  seat_update_stale: 'Stale seat update',
+  sla_breach: 'SLA breach',
+  paid_application_rejected: 'Paid application rejected',
+  admission_cancelled: 'Admission cancelled',
+};
+
+function Num({
+  label,
+  value,
+  onChange,
+  hint,
+}: {
+  label: string;
+  value: number;
+  onChange: (n: number) => void;
+  hint?: string;
+}) {
+  return (
+    <div>
+      <Field label={label}>
+        <TInput
+          type="number"
+          inputMode="numeric"
+          value={Number.isFinite(value) ? value : 0}
+          onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0))}
+        />
+      </Field>
+      {hint && <p className="mt-1 text-[10px] text-lumina-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+export function TrustPanel() {
+  const { notify } = useToast();
+  const rules = useTrustRules();
+  const save = useUpdateTrustRules();
+  const payouts = usePayouts();
+  const settle = useSettlePayout();
+
+  const [penalties, setPenalties] = useState<Record<string, PenaltyRule>>({});
+  const [bonuses, setBonuses] = useState<BonusConfig | null>(null);
+  const [cycle, setCycle] = useState<CycleConfig>({ month: 1, day: 1 });
+  const [support, setSupport] = useState<SupportContact>({ email: '', phone: '' });
+  const [payout, setPayout] = useState<PayoutConfig>({ days: 7 });
+  const [growth, setGrowth] = useState<GrowthLevel[]>([]);
+
+  useEffect(() => {
+    const r = rules.data?.rules;
+    if (!r) return;
+    if (r.score_penalty_config) setPenalties(r.score_penalty_config as Record<string, PenaltyRule>);
+    if (r.score_bonus_config) setBonuses(r.score_bonus_config as BonusConfig);
+    if (r.score_cycle_reset) setCycle(r.score_cycle_reset as CycleConfig);
+    if (r.support_contact) setSupport(r.support_contact as SupportContact);
+    if (r.payout_cycle) setPayout(r.payout_cycle as PayoutConfig);
+    if (r.growth_levels) setGrowth(r.growth_levels as GrowthLevel[]);
+  }, [rules.data]);
+
+  if (rules.isLoading) {
+    return (
+      <div className="space-y-4">
+        <StudentSkeleton className="h-40 rounded-[32px]" />
+        <StudentSkeleton className="h-64 rounded-[32px]" />
+      </div>
+    );
+  }
+  if (rules.error) {
+    return <StudentInlineError>{rules.error instanceof Error ? rules.error.message : 'Unable to load trust rules.'}</StudentInlineError>;
+  }
+
+  function updatePenalty(key: string, patch: Partial<PenaltyRule>) {
+    setPenalties((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
+  }
+  function updateBonus(patch: Partial<BonusConfig>) {
+    setBonuses((prev) => (prev ? { ...prev, ...patch } : prev));
+  }
+  function updateEarn(key: keyof Pick<BonusConfig, 'seat_update_streak' | 'sla_fast_response' | 'admission_secured'>, patch: Partial<EarnRule>) {
+    setBonuses((prev) => (prev ? { ...prev, [key]: { ...prev[key], ...patch } } : prev));
+  }
+  function updateGrowth(i: number, patch: Partial<GrowthLevel>) {
+    setGrowth((prev) => prev.map((g, idx) => (idx === i ? { ...g, ...patch } : g)));
+  }
+
+  function saveAll() {
+    save.mutate(
+      {
+        score_penalty_config: penalties,
+        score_bonus_config: bonuses,
+        score_cycle_reset: cycle,
+        support_contact: support,
+        payout_cycle: payout,
+        growth_levels: growth,
+      },
+      {
+        onSuccess: () => notify('Trust rules updated.'),
+      },
+    );
+  }
+
+  const pending = payouts.data?.payouts.filter((p) => p.status === 'pending') || [];
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-sm font-bold uppercase tracking-wide text-lumina-muted-foreground">Scoring configuration</p>
+          <h2 className="mt-1 text-2xl font-semibold text-lumina-foreground">Trust &amp; Payouts</h2>
+        </div>
+        <Btn className="!text-xs" disabled={save.isPending} onClick={saveAll}>
+          {save.isPending ? 'Saving…' : 'Save all rules'}
+        </Btn>
+      </div>
+
+      {save.error && (
+        <StudentInlineError>{save.error instanceof Error ? save.error.message : 'Rules could not be saved.'}</StudentInlineError>
+      )}
+      {rules.data?.updated_by && (
+        <p className="text-xs text-lumina-muted-foreground">
+          Last updated by {rules.data.updated_by}
+          {rules.data.updated_at ? ` · ${fmtDateShort(rules.data.updated_at)}` : ''}
+        </p>
+      )}
+
+      {/* Penalty factors */}
+      <Card className="p-4 sm:p-5 space-y-4">
+        <p className="text-sm font-semibold text-lumina-foreground">Penalty factors</p>
+        <div className="space-y-4">
+          {Object.entries(penalties).map(([key, rule]) => (
+            <div key={key} className="rounded-2xl border border-lumina-border p-3">
+              <p className="mb-3 text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
+                {PENALTY_LABELS[key] || key}
+              </p>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                <Num label="Points" value={rule.points} onChange={(n) => updatePenalty(key, { points: n })} />
+                <Num label="Weekly cap" value={rule.weekly_cap || 0} onChange={(n) => updatePenalty(key, { weekly_cap: n })} />
+                <Num label="Expiry (days)" value={rule.expiry_days} onChange={(n) => updatePenalty(key, { expiry_days: n })} />
+                {key === 'admission_cancelled' && (
+                  <>
+                    <Num label="Warn threshold" value={rule.warn_threshold || 0} onChange={(n) => updatePenalty(key, { warn_threshold: n })} />
+                    <Num label="Suspend threshold" value={rule.suspend_threshold || 0} onChange={(n) => updatePenalty(key, { suspend_threshold: n })} />
+                  </>
+                )}
+                {key === 'seat_update_stale' && (
+                  <Num label="Deduct after (h)" value={rule.deduct_hours || 0} onChange={(n) => updatePenalty(key, { deduct_hours: n })} />
+                )}
+                {key === 'sla_breach' && (
+                  <Num label="SLA hours" value={rule.sla_hours || 0} onChange={(n) => updatePenalty(key, { sla_hours: n })} />
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* Reward base + earn-back */}
+      {bonuses && (
+        <Card className="p-4 sm:p-5 space-y-4">
+          <p className="text-sm font-semibold text-lumina-foreground">Reward base weights</p>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Num label="Rating" value={bonuses.rating_weight} onChange={(n) => updateBonus({ rating_weight: n })} />
+            <Num label="Completion" value={bonuses.completion_weight} onChange={(n) => updateBonus({ completion_weight: n })} />
+            <Num label="Engagement" value={bonuses.engagement_weight} onChange={(n) => updateBonus({ engagement_weight: n })} />
+            <Num label="Verified" value={bonuses.verified_weight} onChange={(n) => updateBonus({ verified_weight: n })} />
+          </div>
+          <p className="pt-1 text-sm font-semibold text-lumina-foreground">Earn-back factors</p>
+          <div className="space-y-3">
+            {([
+              ['seat_update_streak', 'Seat update streak'],
+              ['sla_fast_response', 'SLA fast response'],
+              ['admission_secured', 'Admission secured'],
+            ] as const).map(([key, label]) => (
+              <div key={key} className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                <p className="col-span-2 self-center text-xs font-medium text-lumina-muted-foreground md:col-span-1">{label}</p>
+                <Num label="Points" value={bonuses[key].points} onChange={(n) => updateEarn(key, { points: n })} />
+                <Num label="Cap" value={bonuses[key].cap || 0} onChange={(n) => updateEarn(key, { cap: n })} />
+                <Num label="Expiry (days)" value={bonuses[key].expiry_days} onChange={(n) => updateEarn(key, { expiry_days: n })} />
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* Cycle / support / payout */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="p-4 sm:p-5 space-y-3">
+          <p className="text-sm font-semibold text-lumina-foreground">Cancellation cycle reset</p>
+          <div className="grid grid-cols-2 gap-3">
+            <Num label="Month" value={cycle.month} onChange={(n) => setCycle({ ...cycle, month: Math.min(12, Math.max(1, n)) })} hint="1–12" />
+            <Num label="Day" value={cycle.day} onChange={(n) => setCycle({ ...cycle, day: Math.min(28, Math.max(1, n)) })} hint="1–28" />
+          </div>
+          <p className="pt-2 text-sm font-semibold text-lumina-foreground">Payout cycle</p>
+          <Num label="Cycle length (days)" value={payout.days} onChange={(n) => setPayout({ days: Math.min(90, Math.max(1, n)) })} hint="1–90" />
+        </Card>
+        <Card className="p-4 sm:p-5 space-y-3">
+          <p className="text-sm font-semibold text-lumina-foreground">Support contact (suspended colleges)</p>
+          <Field label="Email"><TInput value={support.email} onChange={(e) => setSupport({ ...support, email: e.target.value })} /></Field>
+          <Field label="Phone"><TInput value={support.phone} onChange={(e) => setSupport({ ...support, phone: e.target.value })} /></Field>
+        </Card>
+      </div>
+
+      {/* Growth levels */}
+      <Card className="p-4 sm:p-5 space-y-4">
+        <p className="text-sm font-semibold text-lumina-foreground">Growth levels</p>
+        <div className="space-y-3">
+          {growth.map((lv, i) => (
+            <div key={i} className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <Num label="Level" value={lv.level} onChange={(n) => updateGrowth(i, { level: n })} />
+              <Field label="Name"><TInput value={lv.name} onChange={(e) => updateGrowth(i, { name: e.target.value })} /></Field>
+              <Num label="Min leads" value={lv.min} onChange={(n) => updateGrowth(i, { min: n })} />
+              <Field label="Unlock"><TInput value={lv.unlock} onChange={(e) => updateGrowth(i, { unlock: e.target.value })} /></Field>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* Pending payouts */}
+      <Card className="p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-lumina-foreground">College payouts</p>
+          <StudentBadge variant={pending.length > 0 ? 'warning' : 'success'}>{pending.length} pending</StudentBadge>
+        </div>
+        {settle.error && (
+          <StudentInlineError>{settle.error instanceof Error ? settle.error.message : 'Payout could not be settled.'}</StudentInlineError>
+        )}
+        {payouts.isLoading ? (
+          <StudentSkeleton className="h-28 rounded-2xl" />
+        ) : (payouts.data?.payouts.length || 0) === 0 ? (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <PrimaryStatTile icon={<I.Wallet size={18} />} value="₹0" label="No payouts recorded" hint="Cycles close hourly" />
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {payouts.data!.payouts.map((p) => (
+              <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-lumina-border p-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-lumina-foreground">{p.college_name || p.college_id}</p>
+                  <p className="text-xs text-lumina-muted-foreground">
+                    ₹{p.amount.toLocaleString('en-IN')} · {fmtDateShort(p.cycle_start)} → {fmtDateShort(p.cycle_end)}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <StudentBadge variant={p.status === 'pending' ? 'warning' : 'success'}>{p.status}</StudentBadge>
+                  {p.status === 'pending' && (
+                    <Btn className="!text-xs" disabled={settle.isPending} onClick={() => settle.mutate(p.id, { onSuccess: () => notify('Payout settled.') })}>
+                      Settle
+                    </Btn>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

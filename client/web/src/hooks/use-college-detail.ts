@@ -205,6 +205,7 @@ export interface CollegeDetail {
   panorama_scenes: string[];
   scholarships: string;
   correction_note?: string;
+  suspend_reason?: string;
   // Phase C public social-proof aggregates (migration 023 fn).
   applications_30d?: number;
   views_30d?: number;
