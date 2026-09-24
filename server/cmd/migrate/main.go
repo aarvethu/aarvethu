@@ -339,7 +339,8 @@ func runFile(ctx context.Context, pool *pgxpool.Pool, path string) error {
 func printSummary(ctx context.Context, pool *pgxpool.Pool) {
 	queries := map[string]string{
 		"users":           "SELECT count(*) FROM platform.users",
-		"colleges":        "SELECT count(*) FROM catalog.colleges",
+		"colleges":         "SELECT count(*) FROM catalog.colleges",
+		"landing_partners": "SELECT count(*) FROM system.landing_partners",
 		"courses":         "SELECT count(*) FROM catalog.courses",
 		"applications":    "SELECT count(*) FROM admissions.applications",
 		"payments":        "SELECT count(*) FROM admissions.payments",

@@ -2,13 +2,32 @@
 -- ARCHITECTURE.md §14 guide workflow: shared AARVETHU Credits wallets and
 -- debit-at-request guidance escrow with atomic capture/refund settlement.
 
-ALTER TABLE crm.wallets RENAME COLUMN guide_id TO user_id;
-ALTER TABLE crm.wallet_txns RENAME COLUMN guide_id TO user_id;
-ALTER INDEX crm.idx_wallet_txns_guide_created RENAME TO idx_wallet_txns_user_created;
+-- Re-runnable guards: the migrate tool replays every file on every run and
+-- hard-fails on anything except "already exists" errors. Bare renames and bare
+-- DROP POLICY abort the replay on any database where 044 already applied,
+-- blocking every later migration (including targeted --only runs). Guarded
+-- forms keep the replay idempotent.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = 'crm' AND table_name = 'wallets'
+                 AND column_name = 'guide_id') THEN
+        ALTER TABLE crm.wallets RENAME COLUMN guide_id TO user_id;
+    END IF;
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = 'crm' AND table_name = 'wallet_txns'
+                 AND column_name = 'guide_id') THEN
+        ALTER TABLE crm.wallet_txns RENAME COLUMN guide_id TO user_id;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_indexes
+               WHERE schemaname = 'crm' AND indexname = 'idx_wallet_txns_guide_created') THEN
+        ALTER INDEX crm.idx_wallet_txns_guide_created RENAME TO idx_wallet_txns_user_created;
+    END IF;
+END $$;
 
-DROP POLICY wallets_guide_own ON crm.wallets;
-DROP POLICY wallet_txns_guide_read ON crm.wallet_txns;
-DROP POLICY wallet_txns_guide_insert ON crm.wallet_txns;
+DROP POLICY IF EXISTS wallets_guide_own ON crm.wallets;
+DROP POLICY IF EXISTS wallet_txns_guide_read ON crm.wallet_txns;
+DROP POLICY IF EXISTS wallet_txns_guide_insert ON crm.wallet_txns;
 
 CREATE POLICY wallets_user_own ON crm.wallets
     FOR ALL
