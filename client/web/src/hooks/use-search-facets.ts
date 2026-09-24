@@ -13,6 +13,7 @@ export interface SearchFacetCount {
 export interface SearchFacets {
   ownership: SearchFacetCount[];
   course_level: SearchFacetCount[];
+  states: SearchFacetCount[];
 }
 
 interface FacetsResponse {

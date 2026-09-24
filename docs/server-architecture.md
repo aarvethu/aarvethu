@@ -17,6 +17,24 @@
   one-time-ticket auth makes that work without `SameSite=None` (§6).
 - Full topology and env matrix: `docs/DEPLOYMENT.md`.
 
+> **Rate limiting — fixed window, two budget classes (`platform/middleware/ratelimit.go`).**
+> The global limiter keys a Valkey `INCR ratelimit:{class}:{ip}:{unix-minute}` window
+> per client IP. Two independent classes: public `GET`/`HEAD /api/colleges*` reads
+> (list/profile/stats/categories/facets/cutoffs) use the generous catalog budget
+> (`RATE_LIMIT_PER_MINUTE`, default 300), while auth, mutations and console routes
+> use the strict budget (`RATE_LIMIT_STRICT_PER_MINUTE`, default 100). Class-scoped
+> keys mean catalog reads never consume the strict budget. A rejected request has
+> its `INCR` rolled back with `DECR` and receives a `Retry-After` header, so a 429
+> never consumes quota and a saturated window recovers as soon as traffic eases.
+> `clientIP()` strips the ephemeral port and honors the first `X-Forwarded-For`
+> entry, so direct clients (mobile) are keyed by IP rather than by connection.
+> Fail-open on Valkey outage (availability over strict limiting).
+>
+> **Public aggregate cache.** `GetPlatformStats` / `GetCategoryCounts` are
+> memoized in Valkey for 60s (`catalog/service.go`, `platform/cache`), so the hot
+> landing-page aggregates cost at most one DB hit per minute regardless of traffic.
+> This is what makes the generous catalog read budget safe for Neon.
+
 ## 5. API Endpoint Map
  
  All endpoints under `/api`. All mutations return the updated resource. All errors return `{error: "message"}` with appropriate HTTP status.
@@ -70,9 +88,9 @@
  |---|---|---|---|---|---|---|
  | GET | `/colleges` | Public | `?query&state&ownership&institutionType&courseLevel&hostel&openOnly&availOnly&minFee&maxFee&sort&limit` | `{colleges[], count}` | `catalog.Service.SearchColleges` | §14.3 S-4 — verified only; `courseLevel`/`minFee` added in the search redesign (§6.1f) |
 | GET | `/colleges/cutoffs` | Public | — | `{cutoffs[], count}` | `catalog.Service.ListCutoffs` (migration 027) | Cutoff Predictor page — real college-published admission text; deterministic, no fabricated history |
-| GET | `/colleges/stats` | Public | — | `{stats:{verified_colleges, students, courses, applications}}` | `catalog.Service.GetPlatformStats` (migration 028) | Home trust-strip aggregates (doc §6.1c) — real counts, supersedes 026's "no landing aggregates" rationale |
-| GET | `/colleges/categories` | Public | — | `{categories:[{category,count}]}` | `catalog.Service.GetCategoryCounts` | Home "Explore by Category" tiles — only categories present in verified data |
-| GET | `/colleges/facets` | Public | — | `{facets:{ownership:[{value,count}], course_level:[{value,count}]}}` | `catalog.Service.GetSearchFacets` (migration 030) | Search sidebar option counts (redesign §6.1f) — real counts over verified colleges |
+| GET | `/colleges/stats` | Public | — | `{stats:{verified_colleges, students, courses, applications}}` | `catalog.Service.GetPlatformStats` (migration 028; 60s Valkey cache) | Home trust-strip aggregates (doc §6.1c) — real counts, supersedes 026's "no landing aggregates" rationale |
+| GET | `/colleges/categories` | Public | — | `{categories:[{category,count}]}` | `catalog.Service.GetCategoryCounts` (60s Valkey cache) | Home "Explore by Category" tiles — only categories present in verified data |
+| GET | `/colleges/facets` | Public | — | `{facets:{ownership:[{value,count}], course_level:[{value,count}], states:[{value,count}]}}` | `catalog.Service.GetSearchFacets` (migration 030; states via direct GROUP BY) | Search sidebar + landing location options (redesign §6.1f) — real counts over verified colleges; `states` lets the landing selector avoid fetching 100 full cards |
 | GET | `/colleges/sitemap` | Public | — | `{colleges:[{seo_slug,updated_at}]}` | `catalog.Service.ListSitemapEntries` | Next.js sitemap source — verified, non-deleted canonical URLs only; no profile or applicant data |
  | GET | `/colleges/:id` | Public | — | `College` (full profile) | `college_service.GetProfile` | §14.3 S-6 |
  | PATCH | `/colleges/:id` | College (own) | Partial college fields | `College` | `college_service.Update` | §14.4 C-2 |

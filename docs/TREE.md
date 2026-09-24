@@ -242,6 +242,8 @@ server/
 │   │   ├── config/
 │   │   │   ├── config.go           # Config struct + Load() + validate()
 │   │   │   └── envfile.go          # Minimal .env parser
+│   │   ├── cache/
+│   │   │   └── cache.go            # Valkey-backed Cache interface (Get/Set + TTL); nil = no-op
 │   │   ├── db/
 │   │   │   └── postgres.go         # NewPostgres (pgxpool) + NewValkey (valkey-go)
 │   │   ├── http/
@@ -253,7 +255,8 @@ server/
 │   │   │   ├── csrf.go             # Double-submit token + IssueCSRFToken + CtxKey
 │   │   │   ├── csrf_test.go        # CSRF exempt-path tests
 │   │   │   ├── cors.go             # Origin allowlist, never wildcard
-│   │   │   ├── ratelimit.go        # Valkey INCR per IP per minute
+│   │   │   ├── ratelimit.go        # Valkey fixed window per IP; catalog vs strict budgets; DECR+Retry-After on 429
+│   │   │   ├── ratelimit_test.go   # clientIP port-strip, budget classification, Retry-After tests
 │   │   │   ├── logger.go           # statusWriter + slog request logging
 │   │   │   ├── recover.go          # Panic → 500
 │   │   │   ├── security_headers.go # HSTS, CSP, nosniff, DENY
@@ -341,6 +344,8 @@ server/
 | `router/router.go` | Router setup | chi/v5; mounts realtime, catalog, college-portal, identity, system, student, admissions, engagement, admin, support |
 | `middleware/rls.go` | RLS enforcement | Per-request tx, SET LOCAL vars, commit on 2xx/3xx, rollback on 4xx/5xx |
 | `middleware/csrf.go` | CSRF | Double-submit token; exempts login/register/email/check/otp/refresh/logout |
+| `middleware/ratelimit.go` | Rate limiting | Fixed window per IP; catalog reads vs strict budgets; 429 rolls back quota + Retry-After |
+| `platform/cache/cache.go` | Valkey cache | Read-through Get/Set + TTL for hot public aggregates; nil = no-op |
 | `domain/identity/*` | Identity domain | Full auth incl. `/auth/email/check` + mobile+OTP dev-mock login |
 | `domain/catalog/*` | Catalog domain | GET /colleges (search/facets/categories/stats/cutoffs), GET /colleges/{id} |
 | `domain/admissions/*` | Admissions domain | Application lifecycle, payment (mock) |

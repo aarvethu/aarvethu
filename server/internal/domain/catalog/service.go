@@ -6,6 +6,7 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"time"
 
@@ -16,9 +17,24 @@ import (
 
 // Service holds the business logic for catalog reads.
 type Service struct {
-	repo *Repository
-	r2   ImageStore
+	repo  *Repository
+	r2    ImageStore
+	cache Cache
 }
+
+// Cache is the minimal read-through cache surface used to memoize the hot
+// public aggregates (landing stats + category counts). Implemented by
+// *platform/cache.Valkey; injected as an interface so the catalog domain never
+// imports the Valkey client directly (server-architecture.md §3.5).
+type Cache interface {
+	Get(ctx context.Context, key string) (string, error)
+	Set(ctx context.Context, key, value string, ttl time.Duration) error
+}
+
+// publicAggCacheTTL bounds how long a landing-page aggregate is cached. 60s
+// matches the client staleTime and keeps the hot aggregates at one DB hit per
+// minute under any traffic (server-architecture.md §4).
+const publicAggCacheTTL = 60 * time.Second
 
 // ImageStore is the minimal R2 surface the catalog domain needs: turn a stored
 // image object key into a displayable presigned URL, and store an uploaded
@@ -31,8 +47,8 @@ type ImageStore interface {
 	Delete(ctx context.Context, key string) error
 }
 
-func NewService(repo *Repository, r2 ImageStore) *Service {
-	return &Service{repo: repo, r2: r2}
+func NewService(repo *Repository, r2 ImageStore, cache Cache) *Service {
+	return &Service{repo: repo, r2: r2, cache: cache}
 }
 
 // presignImageURL converts a stored R2 object key into a presigned GET URL for
@@ -110,14 +126,67 @@ func (s *Service) GetCutoffs(ctx context.Context, tx pgx.Tx) ([]CollegeCutoff, e
 // GetPlatformStats returns the landing-page trust aggregates (verified colleges
 // / students / courses / applications). Single read path: handler → service →
 // repo. Real counts from platform.fn_public_platform_stats() (migration 028).
+// Result is memoized in Valkey for publicAggCacheTTL so the aggregate costs at
+// most one DB hit per minute regardless of traffic.
 func (s *Service) GetPlatformStats(ctx context.Context, tx pgx.Tx) (PlatformStats, error) {
-	return s.repo.ListPlatformStats(ctx, tx)
+	const key = "catalog:public:platform-stats"
+	if cached, ok := s.cacheGet(ctx, key); ok {
+		var stats PlatformStats
+		if json.Unmarshal([]byte(cached), &stats) == nil {
+			return stats, nil
+		}
+	}
+	stats, err := s.repo.ListPlatformStats(ctx, tx)
+	if err != nil {
+		return stats, err
+	}
+	s.cacheSet(ctx, key, stats)
+	return stats, nil
 }
 
 // GetCategoryCounts returns verified-college counts grouped by institution type
-// for the landing page "Explore by Category" tiles.
+// for the landing page "Explore by Category" tiles. Memoized in Valkey for
+// publicAggCacheTTL (same rationale as GetPlatformStats).
 func (s *Service) GetCategoryCounts(ctx context.Context, tx pgx.Tx) ([]CategoryCount, error) {
-	return s.repo.ListCategoryCounts(ctx, tx)
+	const key = "catalog:public:category-counts"
+	if cached, ok := s.cacheGet(ctx, key); ok {
+		var cats []CategoryCount
+		if json.Unmarshal([]byte(cached), &cats) == nil {
+			return cats, nil
+		}
+	}
+	cats, err := s.repo.ListCategoryCounts(ctx, tx)
+	if err != nil {
+		return cats, err
+	}
+	s.cacheSet(ctx, key, cats)
+	return cats, nil
+}
+
+// cacheGet returns the raw cached value, or ok=false on a miss / decode-safe
+// failure. Every cache error is swallowed — the cache is an optimization, never
+// a correctness dependency.
+func (s *Service) cacheGet(ctx context.Context, key string) (string, bool) {
+	if s.cache == nil {
+		return "", false
+	}
+	v, err := s.cache.Get(ctx, key)
+	if err != nil {
+		return "", false
+	}
+	return v, true
+}
+
+// cacheSet writes a JSON-serialized value with the public aggregate TTL.
+func (s *Service) cacheSet(ctx context.Context, key string, value any) {
+	if s.cache == nil {
+		return
+	}
+	b, err := json.Marshal(value)
+	if err != nil {
+		return
+	}
+	_ = s.cache.Set(ctx, key, string(b), publicAggCacheTTL)
 }
 
 // GetSearchFacets returns the search-sidebar option counts (institution type +

@@ -153,6 +153,13 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   every other mutation never retry automatically, so users explicitly retry an
   ambiguous mutation. A terminal network/timeout result marks the API unavailable
   for auth UI messaging; any HTTP response marks it reachable again.
+- **Query retry policy (`lib/query-provider.tsx`, §5.1)** is deliberately narrow:
+  TanStack never retries an `ApiError` 4xx (429/401/403 included) — a 4xx is
+  deterministic within its window, and retrying a 429 only burns rate-limit quota
+  and can keep a saturated window saturated. Only 5xx `ApiError`s (and non-HTTP
+  transport errors, already retried once inside `api()`) are retried, up to 3
+  attempts. This pairs with the server's rollback-on-429 so a burst cannot
+  self-sustain on either end.
 - **Self-auth 401s surface the server's real error (2026-09-21, user-directed
   deviation §6.1):** a 401 from a self-authenticating bootstrap route
   (`/auth/login`, `/auth/register`, `/auth/email/check`, `/auth/otp/request`,
@@ -279,7 +286,7 @@ the hero file; flip to a baked-in script if the hero is re-exported with it.
 | Hero bg | right-anchored campus image only (navy gradient baked into the webp), no overlay | static asset |
 | Cursive script | styled text layer (not baked-in) | static copy |
 | H1 "Find the Right College for a **Brighter You.**" | left-aligned; trailing words amber (`#FFB347`) | static copy |
-| White search pill | input + location (invisible native `<select>`, states from real colleges) + orange `Search →` | real `/search?query=/?state=` |
+| White search pill | input + location (invisible native `<select>`, states from `useSearchFacets().states`) + orange `Search →` | real `/search?query=/?state=`; states from `/colleges/facets`, not a 100-card fetch |
 | Trending chips ×6 | static labels → `/search?query=<chip>` (honest zero-results possible) | real links |
 | Stat row ×4 | icons + **real** counts | `usePlatformStats()` (`/colleges/stats`, migration 028) |
 | "Trusted by N students" | CSS-initials avatars (no fake photos) + **real** students count | `usePlatformStats()` |
