@@ -23,9 +23,11 @@
 package admin
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/aarvethu/server/internal/domain/trustscore"
 	phttp "github.com/aarvethu/server/internal/platform/http"
@@ -38,6 +40,7 @@ type Handler struct {
 	repo       *Repository
 	console    *ConsoleService
 	trustStore *trustscore.Store
+	rescoreAll func(ctx context.Context, tx pgx.Tx) error
 }
 
 func NewHandler(svc *Service, repo *Repository, console *ConsoleService) *Handler {
@@ -46,6 +49,10 @@ func NewHandler(svc *Service, repo *Repository, console *ConsoleService) *Handle
 
 // SetTrustStore wires the score rule cache so rule edits apply immediately.
 func (h *Handler) SetTrustStore(s *trustscore.Store) { h.trustStore = s }
+
+// SetRescoreAll wires the immediate re-score pass run after a rule change so
+// persisted scores reflect the new weights without waiting for the next scan.
+func (h *Handler) SetRescoreAll(fn func(ctx context.Context, tx pgx.Tx) error) { h.rescoreAll = fn }
 
 // Routes registers the admin routes (mounted under /api).
 func (h *Handler) Routes(r chi.Router) {

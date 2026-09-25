@@ -30,6 +30,7 @@ import (
 	"github.com/aarvethu/server/internal/platform/middleware"
 	"github.com/aarvethu/server/internal/platform/realtime"
 	"github.com/aarvethu/server/internal/support"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/valkey-io/valkey-go"
 )
@@ -173,6 +174,24 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		adminConsole := admin.NewConsoleService(adminRepo, &portalAdapter{repo: catalogRepo, portal: portalSvc}, publisher)
 		adminHandler := admin.NewHandler(adminSvc, adminRepo, adminConsole)
 		adminHandler.SetTrustStore(trustStore)
+		adminHandler.SetRescoreAll(func(ctx context.Context, tx pgx.Tx) error {
+			ids, err := trustSvc.CollegeIDs(ctx, tx)
+			if err != nil {
+				return err
+			}
+			for _, id := range ids {
+				detail, err := catalogRepo.GetCollegeByIDAnyStatus(ctx, tx, id)
+				if err != nil || detail == nil {
+					continue
+				}
+				completion := portalSvc.ComputeCompletion(detail)
+				base := portalSvc.ComputeARV(detail, completion.Percent)
+				if _, err := trustSvc.Recompute(ctx, tx, id, base.Score); err != nil {
+					continue
+				}
+			}
+			return nil
+		})
 		adminHandler.Routes(r)
 		portalHandler.AdminRoutes(r)
 

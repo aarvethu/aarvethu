@@ -1,6 +1,7 @@
 import { Btn } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentCard } from '@/components/ui/student-card';
+import { scoreZoneFromScore, scoreZoneLabel } from '@/components/ui/score-gauge';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
 
 const money = (value?: number) => value ? `₹${Number(value).toLocaleString('en-IN')}` : '—';
@@ -36,7 +37,14 @@ export function ProfileSidebar({ college, onApply, onCompare, onSave, onSupport 
         <div className="mt-4 grid overflow-hidden rounded-2xl bg-lumina-info/10 sm:grid-cols-[1.05fr_0.95fr] lg:grid-cols-1 xl:grid-cols-[1.05fr_0.95fr]">
           <div className="bg-aarvethu-trust p-4 text-white">
             <p className="flex items-center gap-1.5 text-xs font-medium"><I.Award size={14} /> AARVETHU Score</p>
-            <p className="mt-1 text-3xl font-bold leading-none">{college.score}<span className="text-lg">/100</span> <I.Info size={14} className="inline" /></p>
+            <p className="mt-1 flex items-center gap-1.5">
+              <I.Shield size={24} color="#FFFFFF" />
+              <span className="text-3xl font-bold leading-none">{college.score}<span className="text-lg">/100</span></span>
+              <I.Info size={14} className="inline" />
+            </p>
+            <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-white/80">
+              {scoreZoneLabel(scoreZoneFromScore(college.score))}
+            </p>
           </div>
           <p className="p-4 text-[11px] leading-4 text-lumina-muted-foreground">A trusted, transparent score to help you compare. Not a paid ranking.</p>
         </div>

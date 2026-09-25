@@ -193,6 +193,14 @@ func (h *Handler) PutTrustRules(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// Re-score every college now so persisted scores reflect the new weights
+	// immediately instead of waiting for the next hourly trustscan.
+	if h.rescoreAll != nil {
+		if err := h.rescoreAll(r.Context(), tx); err != nil {
+			phttp.WriteError(w, err)
+			return
+		}
+	}
 	resp, err := h.repo.GetTrustRules(r.Context(), tx)
 	if err != nil {
 		phttp.WriteError(w, err)

@@ -31,6 +31,7 @@
    course_id: string;
    course_name: string;
    course_degree?: string;
+   student_id?: string;
    student_email?: string;
    student_name?: string;
    status: string;

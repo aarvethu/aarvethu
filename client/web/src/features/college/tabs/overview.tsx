@@ -12,7 +12,8 @@ import { useRouter } from 'next/navigation';
 import { Card, Unavailable } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentBadge, studentStatusVariant } from '@/components/ui/student-feedback';
-import { PastelStatTile, type PastelStatTone } from '@/components/ui/student-stats';
+import { PrimaryStatTile } from '@/components/ui/student-stats';
+import { ScoreShield, scoreZoneFromScore } from '@/components/ui/score-gauge';
 import { T, C } from '@/lib/tokens';
 import {
   COLLEGE_STATUS_LABEL,
@@ -95,19 +96,17 @@ function OverviewHero({ c }: { c: CollegeDetail }) {
   );
 }
 
-// FactTile — pastel tile with white icon square (the 4-fact row).
+// FactTile — monochrome enterprise tile (the 4-fact row).
 function FactTile({
   icon,
   label,
   value,
-  tone,
 }: {
   icon: React.ReactNode;
   label: string;
   value: React.ReactNode;
-  tone: PastelStatTone;
 }) {
-  return <PastelStatTile tone={tone} icon={icon} label={label} value={value} />;
+  return <PrimaryStatTile icon={icon} label={label} value={value} />;
 }
 
 // Earned feature chips (D15) — each maps to real data; an empty college shows none.
@@ -430,10 +429,14 @@ export function OverviewTab({ c }: { c: CollegeDetail }) {
         <OverviewHero c={c} />
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <FactTile icon={<I.GraduationCap size={17} />} label="Institution type" value={c.institution_type || '—'} tone="indigo" />
-          <FactTile icon={<I.BadgeCheck size={17} />} label="Accreditation NAAC" value={c.legal?.naac || '—'} tone="teal" />
-          <FactTile icon={<I.BarChart size={17} />} label="AARVETHU Score" value={`${c.score}/100`} tone="orange" />
-          <FactTile icon={<I.Bed size={17} />} label="Hostel facility" value={hostel ? 'Available' : 'Not available'} tone="violet" />
+          <FactTile icon={<I.GraduationCap size={17} />} label="Institution type" value={c.institution_type || '—'} />
+          <FactTile icon={<I.BadgeCheck size={17} />} label="Accreditation NAAC" value={c.legal?.naac || '—'} />
+          <FactTile
+            icon={<I.BarChart size={17} />}
+            label="AARVETHU Score"
+            value={<ScoreShield score={c.score} zone={scoreZoneFromScore(c.score)} />}
+          />
+          <FactTile icon={<I.Bed size={17} />} label="Hostel facility" value={hostel ? 'Available' : 'Not available'} />
         </div>
 
         <div className="grid lg:grid-cols-2 gap-4">

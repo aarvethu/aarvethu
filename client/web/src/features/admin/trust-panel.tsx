@@ -139,6 +139,14 @@ export function TrustPanel() {
 
   const pending = payouts.data?.payouts.filter((p) => p.status === 'pending') || [];
 
+  // Live preview — a college at the full reward base with one SLA breach and
+  // one cancellation, scored under the rules currently in the form.
+  const baseMax = bonuses
+    ? bonuses.rating_weight + bonuses.completion_weight + bonuses.engagement_weight + bonuses.verified_weight
+    : 100;
+  const exampleDeduction = (penalties.sla_breach?.points || 0) + (penalties.admission_cancelled?.points || 0);
+  const previewScore = Math.max(0, Math.min(100, baseMax - exampleDeduction));
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -160,6 +168,14 @@ export function TrustPanel() {
           {rules.data.updated_at ? ` · ${fmtDateShort(rules.data.updated_at)}` : ''}
         </p>
       )}
+
+      <Card className="border-lumina-primary/20 bg-lumina-primary/[0.04] p-4">
+        <p className="text-xs font-semibold text-lumina-primary">
+          Live preview · a college at the full reward base ({baseMax} pts) with one SLA breach (−{penalties.sla_breach?.points || 0}) and one
+          cancellation (−{penalties.admission_cancelled?.points || 0}) would score{' '}
+          <span className="text-sm font-bold">{previewScore}/100</span>.
+        </p>
+      </Card>
 
       {/* Penalty factors */}
       <Card className="p-4 sm:p-5 space-y-4">

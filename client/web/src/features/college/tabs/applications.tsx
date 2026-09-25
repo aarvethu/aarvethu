@@ -40,6 +40,7 @@ export function ApplicationsTab() {
   const [sort, setSort] = useState<SortKey>('latest');
   const [correctionAppId, setCorrectionAppId] = useState<string | null>(null);
   const [correctionNote, setCorrectionNote] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   const counts = useMemo(
     () => ({
@@ -67,6 +68,37 @@ export function ApplicationsTab() {
       return sort === 'oldest' ? leftTime - rightTime : rightTime - leftTime;
     });
   }, [apps, query, sort]);
+
+  async function exportXlsx() {
+    setExporting(true);
+    try {
+      const XLSX = await import('xlsx');
+      const rows = visibleApps.map((app) => ({
+        'Application No': app.app_number,
+        'Student ID': app.student_id || '',
+        Student: app.student_name || '',
+        Email: app.student_email || '',
+        Phone: app.mobile_revealed ? (app.student_mobile || '') : maskMobile(app.student_mobile || ''),
+        Course: app.course_name,
+        Status: STATUS_LABEL[app.status] || app.status,
+        'Payment status': app.payment_status || '',
+        'Txn ID': app.payment_txn_id || '',
+        'App Fee (total)': app.application_fee_amount || 0,
+        'App Fee (college)': app.application_fee_college || 0,
+        'App Fee (platform)': app.application_fee_platform || 0,
+        Submitted: fmtDateShort(app.created_at),
+      }));
+      const sheet = XLSX.utils.json_to_sheet(rows);
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, sheet, 'Applications');
+      XLSX.writeFile(book, `applications-${new Date().toISOString().slice(0, 10)}.xlsx`);
+      notify('Applications exported.');
+    } catch {
+      notify('Export failed. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  }
 
   function changeStatus(id: string, status: string, note?: string) {
     change.mutate(
@@ -109,9 +141,14 @@ export function ApplicationsTab() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <p className="text-sm font-bold uppercase tracking-wide text-lumina-muted-foreground">Admissions pipeline</p>
-        <h2 className="mt-1 text-2xl font-semibold text-lumina-foreground">Applications</h2>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-sm font-bold uppercase tracking-wide text-lumina-muted-foreground">Admissions pipeline</p>
+          <h2 className="mt-1 text-2xl font-semibold text-lumina-foreground">Applications</h2>
+        </div>
+        <Btn className="!text-xs" disabled={exporting || visibleApps.length === 0} onClick={exportXlsx}>
+          <I.Download size={15} /> {exporting ? 'Exporting…' : 'Export Excel'}
+        </Btn>
       </div>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">

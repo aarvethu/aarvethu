@@ -33,6 +33,15 @@ const ZONE_VARIANT: Record<ScoreZone, 'success' | 'info' | 'warning' | 'danger'>
   at_risk: 'danger',
 };
 
+// scoreZoneFromScore maps a bare score (public profile / summary contexts that
+// carry no server health payload) onto the same four-zone scale.
+export function scoreZoneFromScore(score: number): ScoreZone {
+  if (score >= 90) return 'protected';
+  if (score >= 70) return 'stable';
+  if (score >= 50) return 'needs_attention';
+  return 'at_risk';
+}
+
 export function scoreZoneColor(zone: string): string {
   return ZONE_COLOR[(zone as ScoreZone)] ?? ZONE_COLOR.stable;
 }
