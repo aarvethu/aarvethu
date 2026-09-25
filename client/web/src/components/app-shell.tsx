@@ -23,6 +23,7 @@ import { UIContext } from '@/lib/ui-context';
 import { I } from '@/components/ui/icons';
 import { FullScreenLoader } from '@/components/ui/full-screen-loader';
 import { STUDENT_SHELL, ROLE_SHELLS } from '@/components/nav-config';
+import { CollegeScoreBadge } from '@/features/college/score-badge';
 
 // Student-domain routes that render inside the student shell (when the user is
 // a student). Guide/College/Admin/Support have their own shells (separate areas).
@@ -105,7 +106,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }}
       >
         <Suspense fallback={null}>
-          <RoleShell {...cfg} navMode="tab" user={user} onLogout={handleLogout}>
+          <RoleShell
+            {...cfg}
+            navMode="tab"
+            user={user}
+            onLogout={handleLogout}
+            headerExtra={consoleMatch.role === 'college' ? <CollegeScoreBadge /> : undefined}
+          >
             {children}
           </RoleShell>
         </Suspense>

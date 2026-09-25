@@ -201,7 +201,10 @@ export function ApplicationsTab() {
                         </StudentBadge>
                       )}
                     </div>
-                    <p className="mt-1 text-sm text-lumina-muted-foreground">{app.course_name} · {app.app_number}</p>
+                    <p className="mt-1 text-sm text-lumina-muted-foreground">
+                      {app.course_name} · {app.app_number}
+                      {app.student_id ? ` · ID ${app.student_id}` : ''}
+                    </p>
                     <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-lumina-muted-foreground">
                       <span>{app.student_email}</span>
                       {app.mobile_revealed && app.student_mobile ? (

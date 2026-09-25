@@ -84,6 +84,15 @@ export interface ScoringRules {
   support?: { email: string; phone: string };
 }
 
+export interface SeatUpdateHealth {
+  due: boolean;
+  deducted: boolean;
+  courses: number;
+  hours_overdue: number;
+  warn_hours: number;
+  deduct_hours: number;
+}
+
 export interface PortalEarnings {
   holdings: number;
   next_payout_amount: number;
@@ -113,6 +122,7 @@ export interface PortalResponse {
   analytics: PortalAnalytics;
   score_health?: ScoreHealth;
   scoring_rules?: ScoringRules;
+  seat_update_health?: SeatUpdateHealth;
   earnings?: PortalEarnings;
   growth?: GrowthSummary;
 }

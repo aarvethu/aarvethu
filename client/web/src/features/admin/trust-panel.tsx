@@ -197,7 +197,11 @@ export function TrustPanel() {
                   </>
                 )}
                 {key === 'seat_update_stale' && (
-                  <Num label="Deduct after (h)" value={rule.deduct_hours || 0} onChange={(n) => updatePenalty(key, { deduct_hours: n })} />
+                  <>
+                    <Num label="Warn after (h)" value={rule.warn_hours || 0} onChange={(n) => updatePenalty(key, { warn_hours: n })} />
+                    <Num label="Deduct after (h)" value={rule.deduct_hours || 0} onChange={(n) => updatePenalty(key, { deduct_hours: n })} />
+                    <Num label="Repeat (days)" value={rule.repeat_days || 0} onChange={(n) => updatePenalty(key, { repeat_days: n })} />
+                  </>
                 )}
                 {key === 'sla_breach' && (
                   <Num label="SLA hours" value={rule.sla_hours || 0} onChange={(n) => updatePenalty(key, { sla_hours: n })} />

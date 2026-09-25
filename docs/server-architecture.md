@@ -375,7 +375,16 @@ from `system.app_config` (`score_penalty_config`, `score_bonus_config`,
   log and notifies admins).
 - **Earn-back:** seat-update-streak, SLA-fast-response, admission-secured.
 - **Scans:** `cmd/cleanup` runs `runTrustScan` hourly under an admin GUC tx —
-  stale-seat and SLA scans, full recompute, and payout-cycle close.
+  stale-seat and SLA scans, the monthly seat-update-streak earn-back
+  (`ScanSeatStreaks`, one event per college per calendar month), full recompute,
+  and payout-cycle close.
+- **Seat-refresh nudge:** `SeatUpdateHealth` compares `catalog.colleges.seats_updated_at`
+  to the configured `warn_hours` / `deduct_hours`; the portal payload exposes
+  `seat_update_health` so the Seats tab can show the amber (warn) or red
+  (deducted) banner before the hourly penalty lands.
+- **Earn-back caps are monthly points budgets:** `RecordBonus` sums the last
+  month's event weights (`SumWeightsSince`) and refuses to exceed `cap`, so a
+  `+1 × 5, cap +5` rule can never over-pay.
 - **Fee model (2026-09-24):** application fee = college fee (₹0–750, college-set)
   + flat ₹250 AARVETHU platform fee. `admissions.payments` stores the
   `college_fee` / `platform_fee` split and every paid application fee writes a
@@ -385,5 +394,9 @@ from `system.app_config` (`score_penalty_config`, `score_bonus_config`,
   revealed) applicant phone; `catalog.fn_college_reveal_contact` spends 100
   AARVETHU Credits once per application to reveal it (guidance-lead pattern).
 - **Super-Admin console:** `GET/PUT /admin/trust-rules` (validated, audited,
-  re-primes the rule cache), `GET /admin/payouts`,
-  `POST /admin/payouts/{id}/settle`.
+  re-primes the rule cache **and re-scores every college immediately** via the
+  wired rescore pass), `GET /admin/payouts`, `POST /admin/payouts/{id}/settle`.
+- **Suspension enforcement:** `PortalHandler.requireCollege` rejects college-role
+  mutations (non-GET) while `partner_status='suspended'` (403 + support copy);
+  GET reads still render the banner. Admin/support callers bypass so a Super
+  Admin can repair and restore the profile.

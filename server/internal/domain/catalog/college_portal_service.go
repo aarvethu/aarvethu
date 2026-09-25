@@ -40,6 +40,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -146,6 +147,17 @@ func NewPortalService(repo *Repository, r2 ImageStore) *PortalService {
 // live score/penalty/growth sections).
 func (s *PortalService) SetTrustScore(t *trustscore.Service) { s.trust = t }
 
+// PartnerStatus returns the college's partner lifecycle status so handlers can
+// gate college-role mutations while a partner is suspended.
+func (s *PortalService) PartnerStatus(ctx context.Context, tx pgx.Tx, collegeID string) (string, error) {
+	var status string
+	err := tx.QueryRow(ctx, `SELECT partner_status::text FROM catalog.colleges WHERE id = $1::uuid`, collegeID).Scan(&status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", phttp.NewNotFound("college not found")
+	}
+	return status, err
+}
+
 // GetPortal returns the college's own full portal payload: detail, completion,
 // ARV, analytics, verification banner state.
 func (s *PortalService) GetPortal(ctx context.Context, tx pgx.Tx, collegeID string) (map[string]interface{}, error) {
@@ -190,6 +202,10 @@ func (s *PortalService) GetPortal(ctx context.Context, tx pgx.Tx, collegeID stri
 		payload["arv"] = arv
 		payload["score_health"] = health
 		payload["scoring_rules"] = s.trust.Rules()
+
+		if seat, err := s.trust.SeatUpdateHealth(ctx, tx, collegeID); err == nil {
+			payload["seat_update_health"] = seat
+		}
 
 		if earnings, err := s.repo.PortalEarnings(ctx, tx, collegeID, s.trust.Rules().Payout.Days); err != nil {
 			return nil, err

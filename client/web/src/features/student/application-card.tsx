@@ -140,7 +140,11 @@ export const StudentApplicationCard: React.FC<{
   const { stages, correction } = stageState(app.status, timelineDates);
 
   const admissionFee = course ? Math.round(course.fees.tuition * 0.1) : 0;
-  const applicationFee = course ? Math.round(course.fees.tuition * 0.005) + 300 : 0;
+  // Application fee model (2026-09-24): the college sets its own fee (₹0–750)
+  // plus a flat ₹250 AARVETHU platform fee. Mirrors apply-wizard + the server.
+  const collegeAppFee = Math.max(0, Math.min(750, Math.round(Number(college?.admission?.application_fee) || 0)));
+  const platformAppFee = 250;
+  const applicationFee = college && course ? collegeAppFee + platformAppFee : 0;
   const payMeta: PayMeta | undefined =
     college && course
       ? {
@@ -172,6 +176,12 @@ export const StudentApplicationCard: React.FC<{
       `Payment type: ${p.type}`,
       `Method: ${p.method || '—'}`,
       `Amount paid: ${fmtMoney(p.amount)}`,
+      ...(p.type === 'application_fee' && app.application_fee_amount
+        ? [
+            `  College fee: ${fmtMoney(app.application_fee_college || 0)}`,
+            `  AARVETHU platform fee: ${fmtMoney(app.application_fee_platform || 0)}`,
+          ]
+        : []),
       `Status: ${p.status.toUpperCase()}`,
       '',
       'Payment Sandbox — No Real Money.',

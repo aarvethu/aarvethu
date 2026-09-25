@@ -4,6 +4,7 @@ package trustscore
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -201,6 +202,44 @@ func (r *Repository) StaleSeatCourses(ctx context.Context, tx pgx.Tx, deductHour
 		out = append(out, s)
 	}
 	return out, rows.Err()
+}
+
+// StaleSeatHours returns the hours since the college last refreshed its seat
+// data, or -1 when it has never been updated.
+func (r *Repository) StaleSeatHours(ctx context.Context, tx pgx.Tx, collegeID string) (int, error) {
+	var hours int
+	err := tx.QueryRow(ctx, `
+		SELECT COALESCE(EXTRACT(EPOCH FROM (now() - seats_updated_at))/3600, -1)::int
+		FROM catalog.colleges WHERE id = $1::uuid`, collegeID).Scan(&hours)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return -1, nil
+		}
+		return -1, err
+	}
+	return hours, nil
+}
+
+// SumWeightsSince returns the summed weight of one event type created since a
+// cutoff — used for point-based monthly earn-back caps.
+func (r *Repository) SumWeightsSince(ctx context.Context, tx pgx.Tx, collegeID, eventType string, since time.Time) (int, error) {
+	var sum int
+	err := tx.QueryRow(ctx, `
+		SELECT COALESCE(SUM(weight),0) FROM catalog.college_score_events
+		WHERE college_id = $1::uuid AND event_type = $2 AND created_at >= $3`,
+		collegeID, eventType, since).Scan(&sum)
+	return sum, err
+}
+
+// CountActiveCourses returns the number of non-archived courses for a college
+// (the seat-staleness warning covers every course sharing the college's seat
+// snapshot).
+func (r *Repository) CountActiveCourses(ctx context.Context, tx pgx.Tx, collegeID string) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `
+		SELECT COUNT(*) FROM catalog.courses
+		WHERE college_id = $1::uuid AND archived = false`, collegeID).Scan(&n)
+	return n, err
 }
 
 // BreachApp identifies a submitted application past the review SLA.

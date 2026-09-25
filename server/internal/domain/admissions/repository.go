@@ -199,10 +199,17 @@ func (r *Repository) ListApplications(ctx context.Context, tx pgx.Tx, studentEma
 	rows, err := tx.Query(ctx, `
  		SELECT a.id::text, a.app_number, a.college_id::text, c.name, COALESCE(c.short_name,''),
  		       a.course_id::text, co.name, co.degree, a.status::text,
- 		       COALESCE(a.admission_number,''), a.offer_accepted_at::text, a.created_at::text, a.updated_at::text
+ 		       COALESCE(a.admission_number,''), a.offer_accepted_at::text, a.created_at::text, a.updated_at::text,
+ 		       a.student_id::text, COALESCE(pay.amount,0), COALESCE(pay.college_fee,0), COALESCE(pay.platform_fee,0)
  		FROM admissions.applications a
  		JOIN catalog.colleges c ON c.id = a.college_id
  		JOIN catalog.courses co ON co.id = a.course_id
+ 		LEFT JOIN LATERAL (
+ 		    SELECT amount, college_fee, platform_fee
+ 		    FROM admissions.payments p
+ 		    WHERE p.application_id = a.id AND p.type = 'application_fee' AND p.status = 'paid'
+ 		    ORDER BY p.created_at LIMIT 1
+ 		) pay ON true
  		WHERE a.student_email = $1
  		ORDER BY a.created_at DESC`, studentEmail)
 	if err != nil {
@@ -215,7 +222,8 @@ func (r *Repository) ListApplications(ctx context.Context, tx pgx.Tx, studentEma
 		var it ApplicationListItem
 		if err := rows.Scan(&it.ID, &it.AppNumber, &it.CollegeID, &it.CollegeName, &it.CollegeShort,
 			&it.CourseID, &it.CourseName, &it.CourseDegree, &it.Status,
-			&it.AdmissionNumber, &it.OfferAcceptedAt, &it.CreatedAt, &it.UpdatedAt); err != nil {
+			&it.AdmissionNumber, &it.OfferAcceptedAt, &it.CreatedAt, &it.UpdatedAt,
+			&it.StudentID, &it.AppFeeAmount, &it.AppFeeCollege, &it.AppFeePlatform); err != nil {
 			return nil, err
 		}
 		items = append(items, it)

@@ -1357,22 +1357,31 @@ self-hosted via `next/font`** (`client/web/src/app/layout.tsx`, exposed as
   (`globals.css`), which pins `--lumina-primary`/`--lumina-info` to one navy so
   cards, buttons and `PrimaryStatTile` stats resolve to a monochrome scale.
 - **Score UI:** `components/ui/score-gauge.tsx` (`ScoreGauge` / `ScoreBattery` /
-  `ScoreShield`, fixed zone status colors) leads the Analytics tab alongside
-  holdings / next-payout cards; a suspended banner in `college-area.tsx` shows
-  `suspend_reason` + the configured support contact.
+  `ScoreShield` / `ScorePill`, fixed zone status colors) leads the Analytics tab
+  alongside holdings / next-payout cards; `ScorePill` renders in the college top
+  bar via `RoleShell.headerExtra` + `features/college/score-badge.tsx` (shares the
+  `['college-portal']` query cache) with a hover/click tooltip showing zone + top
+  deduction. `ScoreShield` also marks the Overview score tile and the public
+  profile sidebar. A suspended banner in `college-area.tsx` shows `suspend_reason`
+  + the configured support contact, hides the verification action and makes the
+  Seats tab read-only (the server is the authoritative gate).
 - **Growth tab** (`features/college/tabs/growth.tsx`) renders the configured
   levels: leads = profile views + applications + questions.
 - **Applications / Admissions:** both show the masked phone with a
-  `Reveal for 100 credits` action (`useRevealCollegeContact`), the fee split, and
-  the app-fee numbers; `features/college/tabs/admissions.tsx` is an admitted-
-  students register with a real `.xlsx` export (SheetJS, lazily imported).
+  `Reveal for 100 credits` action (`useRevealCollegeContact`), the fee split, the
+  student ID, and the app-fee numbers; **both** export the filtered/visible rows to
+  a real `.xlsx` (SheetJS, lazily imported). `features/college/tabs/admissions.tsx`
+  is an admitted-students register; `admissions-trends.tsx` adds year-on-year,
+  monthly and custom-range admission counts as inline SVG bars (no chart library).
 - **Mandatory profile fields (WS9):** `Submit for verification` is disabled until
   completion is 100%; Representative/Bank required fields are marked and their
   server field errors surface inline. The server owns the rule
   (`validateRequiredSectionFields`).
 - **Transparent fee:** the Apply step-3 shows `college fee + ₹250 platform fee`
-  (`components/apply-wizard.tsx`); the payment modal copy no longer claims there
-  is no AARVETHU fee.
+  (`components/apply-wizard.tsx`); the student application card derives the same
+  `college.admission.application_fee + 250` amount and the receipt prints the
+  split (`features/student/application-card.tsx`); the payment modal copy no
+  longer claims there is no AARVETHU fee.
 - **Admin:** `features/admin/trust-panel.tsx` (tab id `trust`, "Trust & Payouts")
   edits every scoring rule and settles pending payouts.
 

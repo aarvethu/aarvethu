@@ -6,7 +6,7 @@
 // Everywhere else the gauge inherits the Lumina canvas (navy in the college
 // portal), so it never injects new content colors.
 'use client';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { I } from '@/components/ui/icons';
 import { StudentBadge } from '@/components/ui/student-feedback';
 
@@ -81,6 +81,54 @@ export function ScoreShield({ score, zone, size = 18, className = '' }: { score:
 export interface ScoreGaugeProps {
   health: { score: number; base: number; zone: string; penalties?: { weight: number; description: string }[] };
   children?: ReactNode;
+}
+
+// ScorePill — compact top-bar chip: shield + score + battery with a hover/click
+// tooltip carrying the zone and the single biggest active deduction.
+export function ScorePill({ health, className = '' }: { health: ScoreGaugeProps['health']; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const deduction = health.base - health.score;
+  const topPenalty = (health.penalties || []).find((p) => p.weight < 0) || health.penalties?.[0];
+  return (
+    <div
+      className={`relative ${className}`}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex items-center gap-2 rounded-full border border-lumina-border bg-white px-3 py-2 shadow-md"
+        aria-label={`AARVETHU Score ${health.score} of 100`}
+      >
+        <I.Shield size={16} color={scoreZoneColor(health.zone)} />
+        <span className="text-sm font-bold tabular-nums" style={{ color: scoreZoneColor(health.zone) }}>
+          {health.score}
+        </span>
+        <span className="hidden w-16 sm:block">
+          <ScoreBattery score={health.score} zone={health.zone} />
+        </span>
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-30 mt-2 w-60 rounded-xl border border-lumina-border bg-white p-3 text-left shadow-lg">
+          <p className="text-xs font-semibold text-lumina-foreground">
+            AARVETHU Score · {scoreZoneLabel(health.zone)}
+          </p>
+          <p className="mt-1 text-[11px] text-lumina-muted-foreground">Reward base {health.base} · of 100</p>
+          {deduction > 0 ? (
+            <p className="mt-1 text-[11px] font-medium" style={{ color: ZONE_COLOR.at_risk }}>
+              −{deduction} pt{deduction === 1 ? '' : 's'}
+              {topPenalty ? `: ${topPenalty.description}` : ''}
+            </p>
+          ) : (
+            <p className="mt-1 text-[11px] font-medium" style={{ color: ZONE_COLOR.protected }}>
+              No active deductions
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 // ScoreGauge — full breakdown card body: number, base, zone badge, battery and

@@ -17,6 +17,7 @@ import { StudentCard } from '@/components/ui/student-card';
 import { PrimaryStatTile } from '@/components/ui/student-stats';
 import { I } from '@/components/ui/icons';
 import { STATUS_LABEL, fmtDateShort, maskMobile } from '@/lib/admissions-constants';
+import { AdmissionsTrends } from './admissions-trends';
 
 const ADMITTED = new Set(['offer', 'confirmed']);
 
@@ -103,6 +104,8 @@ export function AdmissionsTab() {
         <PrimaryStatTile icon={<I.Wallet size={20} />} value={`₹${counts.collegeFees.toLocaleString('en-IN')}`} label="College app-fee share" />
       </div>
 
+      <AdmissionsTrends applications={data?.applications || []} />
+
       {reveal.error && (
         <StudentInlineError>
           {reveal.error instanceof Error ? reveal.error.message : 'The contact could not be revealed.'}
@@ -126,7 +129,10 @@ export function AdmissionsTab() {
                     <StudentBadge variant={studentStatusVariant(a.status)}>{STATUS_LABEL[a.status] || a.status}</StudentBadge>
                     {a.admission_number && <StudentBadge variant="info">{a.admission_number}</StudentBadge>}
                   </div>
-                  <p className="mt-1 text-sm text-lumina-muted-foreground">{a.course_name} · {a.app_number}</p>
+                  <p className="mt-1 text-sm text-lumina-muted-foreground">
+                    {a.course_name} · {a.app_number}
+                    {a.student_id ? ` · ID ${a.student_id}` : ''}
+                  </p>
                   <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-lumina-muted-foreground">
                     <span>{a.student_email}</span>
                     {a.student_mobile && <span>· {maskMobile(a.student_mobile)}</span>}

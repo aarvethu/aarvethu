@@ -102,6 +102,11 @@ func runTrustScan(ctx context.Context, pool *pgxpool.Pool) error {
 	} else {
 		slog.Info("trustscan: SLA breach events", "count", n)
 	}
+	if n, err := trustSvc.ScanSeatStreaks(ctx, tx); err != nil {
+		return err
+	} else {
+		slog.Info("trustscan: seat-streak bonuses", "count", n)
+	}
 
 	// Recompute + persist every college's live score from the reward base.
 	catalogRepo := catalog.NewRepository()

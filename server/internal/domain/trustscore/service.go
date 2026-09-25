@@ -66,6 +66,43 @@ func BuildHealth(base int, events []Event) Health {
 	return h
 }
 
+// SeatUpdateHealth reports whether a college's seat data is overdue for a
+// refresh. Due is set once the warn window elapses; Deducted once the (longer)
+// deduction window elapses and the stale-seat penalty has been applied.
+type SeatUpdateHealth struct {
+	Due          bool `json:"due"`
+	Deducted     bool `json:"deducted"`
+	Courses      int  `json:"courses"`
+	HoursOverdue int  `json:"hours_overdue"`
+	WarnHours    int  `json:"warn_hours"`
+	DeductHours  int  `json:"deduct_hours"`
+}
+
+// SeatUpdateHealth computes the seat-refresh nudge for the portal banner.
+func (s *Service) SeatUpdateHealth(ctx context.Context, tx pgx.Tx, collegeID string) (SeatUpdateHealth, error) {
+	rule := s.store.Get().Penalty(EventSeatUpdateStale)
+	h := SeatUpdateHealth{WarnHours: rule.WarnHours, DeductHours: rule.DeductHours}
+	if rule.Points <= 0 || rule.WarnHours <= 0 {
+		return h, nil
+	}
+	hours, err := s.repo.StaleSeatHours(ctx, tx, collegeID)
+	if err != nil {
+		return h, err
+	}
+	if hours < rule.WarnHours {
+		return h, nil
+	}
+	h.Due = true
+	h.HoursOverdue = hours
+	if rule.DeductHours > 0 && hours >= rule.DeductHours {
+		h.Deducted = true
+	}
+	if n, err := s.repo.CountActiveCourses(ctx, tx, collegeID); err == nil {
+		h.Courses = n
+	}
+	return h, nil
+}
+
 // Recompute computes the final score from the reward base, persists it to
 // catalog.colleges.score, and returns the health breakdown.
 func (s *Service) Recompute(ctx context.Context, tx pgx.Tx, collegeID string, base int) (Health, error) {
@@ -172,11 +209,13 @@ func (s *Service) RecordBonus(ctx context.Context, tx pgx.Tx, collegeID, eventTy
 		}
 	}
 	if rule.Cap > 0 {
-		n, err := s.repo.CountSince(ctx, tx, collegeID, eventType, time.Now().AddDate(0, -1, 0))
+		// Cap is a monthly points budget (e.g. +1 × 5, cap +5), not an event
+		// count, so the reward can never exceed the configured ceiling.
+		sum, err := s.repo.SumWeightsSince(ctx, tx, collegeID, eventType, time.Now().AddDate(0, -1, 0))
 		if err != nil {
 			return false, err
 		}
-		if n >= rule.Cap {
+		if sum+rule.Points > rule.Cap {
 			return false, nil
 		}
 	}
@@ -214,6 +253,42 @@ func (s *Service) ScanStaleSeats(ctx context.Context, tx pgx.Tx) (int, error) {
 	for _, sc := range courses {
 		ok, err := s.RecordSeatStale(ctx, tx, sc.CollegeID, sc.CourseID,
 			"Seat data not refreshed within "+strconv.Itoa(rule.DeductHours)+" hours")
+		if err != nil {
+			return written, err
+		}
+		if ok {
+			written++
+		}
+	}
+	return written, nil
+}
+
+// ScanSeatStreaks awards the monthly seat-update-streak earn-back to every
+// college whose seat data is currently fresh. One event per college per calendar
+// month (related_id = "YYYY-MM"), so leaving stale data simply forgoes the
+// reward rather than accumulating it retroactively.
+func (s *Service) ScanSeatStreaks(ctx context.Context, tx pgx.Tx) (int, error) {
+	rule := s.store.Get().Bonuses.SeatUpdateStreak
+	if rule.Points <= 0 {
+		return 0, nil
+	}
+	warn := s.store.Get().Penalties[EventSeatUpdateStale].WarnHours
+	if warn <= 0 {
+		warn = 48
+	}
+	ids, err := s.repo.ListCollegeIDs(ctx, tx)
+	if err != nil {
+		return 0, err
+	}
+	monthKey := time.Now().UTC().Format("2006-01")
+	written := 0
+	for _, id := range ids {
+		hours, err := s.repo.StaleSeatHours(ctx, tx, id)
+		if err != nil || hours < 0 || hours >= warn {
+			continue
+		}
+		ok, err := s.RecordBonus(ctx, tx, id, EventSeatUpdateStreak, "college", monthKey,
+			"Seat data kept current this month", rule)
 		if err != nil {
 			return written, err
 		}

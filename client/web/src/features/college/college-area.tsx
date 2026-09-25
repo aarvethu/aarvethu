@@ -146,7 +146,7 @@ export function CollegeArea() {
           college={c}
           completion={data.completion}
           arv={data.arv}
-          verificationAction={notVerified ? (
+          verificationAction={notVerified && !suspended ? (
             <Btn tone="action" variant={data.completion.percent === 100 ? 'solid' : 'outline'} className="w-full !text-xs sm:w-auto" onClick={handleSubmit} disabled={submitting || submit.isPending || data.completion.percent < 100} title={data.completion.percent < 100 ? 'Complete all required profile sections first' : undefined}>
               {submitting || submit.isPending ? 'Submitting…' : status === 'correction_required' ? 'Resubmit for verification' : 'Submit for verification'}
             </Btn>
@@ -155,7 +155,7 @@ export function CollegeArea() {
       )}
       {tab === 'applications' && <ApplicationsTab />}
       {tab === 'admissions' && <AdmissionsTab />}
-      {tab === 'seats' && <SeatsTab c={c} />}
+      {tab === 'seats' && <SeatsTab c={c} health={data.seat_update_health} readOnly={suspended} />}
       {tab === 'reviews' && <ReviewsTab c={c} notify={notify} />}
       {tab === 'questions' && <QuestionsTab />}
       {tab === 'analytics' && (

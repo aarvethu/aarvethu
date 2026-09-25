@@ -203,6 +203,8 @@ func (h *PortalHandler) ReorderPhotos(w http.ResponseWriter, r *http.Request) {
 
 // requireCollege resolves either the college caller's own id or the explicit
 // id on an admin/support editor route. RLS remains the final enforcement layer.
+// College-role mutations are additionally rejected while the partner is
+// suspended (trust rule §12); GET reads still render the suspended banner.
 func (h *PortalHandler) requireCollege(w http.ResponseWriter, r *http.Request) (string, bool) {
 	tx := pmw.GetTx(r.Context())
 	if tx == nil {
@@ -227,6 +229,19 @@ func (h *PortalHandler) requireCollege(w http.ResponseWriter, r *http.Request) (
 	if role != "college" || collegeID == "" {
 		phttp.Error(w, http.StatusForbidden, "college role required")
 		return "", false
+	}
+	// Suspended partners may read their portal but cannot mutate their listing
+	// until a Super Admin restores them. Admin/support callers bypassed above.
+	if r.Method != http.MethodGet {
+		status, err := h.svc.PartnerStatus(r.Context(), tx, collegeID)
+		if err != nil {
+			phttp.WriteError(w, err)
+			return "", false
+		}
+		if status == "suspended" {
+			phttp.Error(w, http.StatusForbidden, "Your college account is suspended — contact support to restore it.")
+			return "", false
+		}
 	}
 	return collegeID, true
 }

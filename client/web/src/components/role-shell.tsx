@@ -53,6 +53,7 @@ export function RoleShell({
   user,
   onLogout,
   bottomNav,
+  headerExtra,
   children,
 }: {
   theme: 'blue' | 'green' | 'navy' | 'purple';
@@ -67,6 +68,9 @@ export function RoleShell({
   // content <main> is padded by BOTTOM_NAV + SAFE_BOTTOM so the last row
   // clears the bar (§6.1o). Desktop padding is untouched.
   bottomNav?: React.ReactNode;
+  // Optional node rendered in the sticky top row, left of the notification bell
+  // (used by the college shell for the AARVETHU Score pill).
+  headerExtra?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -290,7 +294,10 @@ export function RoleShell({
               <I.Menu size={16} />
               <span className="text-sm font-semibold">Menu</span>
             </button>
-            <div className="ml-auto"><NotificationBell variant="pill" accent={th.primary} /></div>
+            <div className="ml-auto flex items-center gap-2">
+              {headerExtra}
+              <NotificationBell variant="pill" accent={th.primary} />
+            </div>
           </div>
           <div className="flex-1">{children}</div>
         </div>

@@ -34,6 +34,9 @@
    student_id?: string;
    student_email?: string;
    student_name?: string;
+   application_fee_amount?: number;
+   application_fee_college?: number;
+   application_fee_platform?: number;
    status: string;
    admission_number?: string;
    offer_accepted_at?: string | null;
