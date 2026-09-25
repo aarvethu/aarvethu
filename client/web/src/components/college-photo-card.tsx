@@ -26,7 +26,7 @@ const BADGE_VIOLET = '#7C3AED';
 
 // Deterministic badge derived from REAL card fields (doc §6.1c).
 function cardBadge(c: CollegeCard): { label: string; color: string; icon: React.ReactNode } {
-  if (c.sponsored) return { label: 'Popular', color: T.trust, icon: <I.GraduationCap size={13} /> };
+  if (c.sponsored) return { label: 'Sponsored', color: T.action, icon: <I.GraduationCap size={13} /> };
   if (c.has_open_drive) return { label: 'Trending', color: BADGE_VIOLET, icon: <I.Trend size={13} /> };
   if (c.score === 0) return { label: 'Top Rated', color: T.action, icon: <I.Star size={13} /> };
   return { label: 'Top Choice', color: T.action, icon: <I.Star size={13} /> };

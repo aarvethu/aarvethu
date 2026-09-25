@@ -20,6 +20,7 @@
      catalog.college_placement, catalog.college_admission, catalog.course_fees,
      catalog.courses, catalog.reviews, catalog.college_infra, catalog.college_bank_details,
      catalog.college_representative, catalog.college_legal, catalog.colleges,
+     catalog.college_card_clicks,
      platform.sessions, platform.users,
      system.app_config, system.reference_districts, system.reference_states,
      system.terms_documents, system.audit_log, system.important_dates
@@ -285,7 +286,25 @@ INSERT INTO crm.leads (id, student_id, student_email, student_name, student_city
     ('91000000-0000-0000-0000-000000000003', 'aaaa1111-0000-0000-0000-000000000001', 'student@demo.aarvethu.com', 'Aditi Sharma', 'Coimbatore', '3210', '22222222-0000-0000-0000-000000000002', 'a3a3a3a3-0000-0000-0000-0000000000c3', 'guidance_request', 'standard', 100, now(), now()+interval '7 days');
 UPDATE crm.leads SET guidance_request_id = '92000000-0000-0000-0000-000000000001'
 WHERE id = '91000000-0000-0000-0000-000000000003';
- 
+
+-- ═══ Sponsored placement demo (user-directed 2026-09-25) ═══
+-- Meridian (1111…) is the seeded sponsored college; its owner is
+-- admin@demo.college.com (bbbb2222-…0002). Top up 500 credits, bill 2 clicks,
+-- and seed a mixed organic/sponsored ledger so the sponsor console renders real
+-- figures in the dev stack.
+INSERT INTO crm.wallets (user_id, balance) VALUES
+    ('bbbb2222-0000-0000-0000-000000000002', 498);
+INSERT INTO crm.wallet_txns (user_id, kind, amount, balance_after, ref_type, ref_id, note) VALUES
+    ('bbbb2222-0000-0000-0000-000000000002', 'sponsor_topup', 500, 500, 'college', '11111111-0000-0000-0000-000000000001', 'Sponsorship credits top-up'),
+    ('bbbb2222-0000-0000-0000-000000000002', 'sponsor_click', -1, 499, 'college', '11111111-0000-0000-0000-000000000001', 'Sponsored listing click'),
+    ('bbbb2222-0000-0000-0000-000000000002', 'sponsor_click', -1, 498, 'college', '11111111-0000-0000-0000-000000000001', 'Sponsored listing click');
+INSERT INTO catalog.college_card_clicks (college_id, student_id, course_id, source, sponsored, credits_spent, click_date, created_at) VALUES
+    ('11111111-0000-0000-0000-000000000001', 'aaaa1111-0000-0000-0000-000000000001', 'a1a1a1a1-0000-0000-0000-0000000000c1', 'college_card', true, 1, CURRENT_DATE - 1, now() - interval '1 day'),
+    ('11111111-0000-0000-0000-000000000001', 'aaaa1111-0000-0000-0000-000000000001', 'a1a1a1a1-0000-0000-0000-0000000000c1', 'college_card', true, 1, CURRENT_DATE - 2, now() - interval '2 days'),
+    ('11111111-0000-0000-0000-000000000001', 'aaaa1111-0000-0000-0000-000000000001', NULL, 'profile_view', false, 0, CURRENT_DATE - 3, now() - interval '3 days'),
+    ('11111111-0000-0000-0000-000000000001', 'aaaa1111-0000-0000-0000-000000000001', 'a1a1a1a1-0000-0000-0000-0000000000c1', 'apply_start', false, 0, CURRENT_DATE - 4, now() - interval '4 days');
+
+
  -- ═══ Applications ═══
  INSERT INTO admissions.applications (id, app_number, student_id, student_email, college_id, course_id, status, admission_number, created_at) VALUES
      ('a0000000-0000-0000-0000-000000000001', 'ARV-APP-00000001', 'aaaa1111-0000-0000-0000-000000000001', 'student@demo.aarvethu.com', '22222222-0000-0000-0000-000000000002', 'a3a3a3a3-0000-0000-0000-0000000000c3', 'offer', NULL, '2026-07-01 00:00:00+00'),

@@ -113,8 +113,8 @@ type SearchFilters struct {
 // SearchColleges returns verified colleges matching the given filters.
 // RLS policy colleges_public_read (§11.2) ensures only partner_status='verified'
 // rows are returned, matching trust rule §12.2.
-// Sponsored listings are disclosed via the sponsored flag and never sorted
-// higher than non-sponsored (trust rule §12.3).
+// Sponsored listings are disclosed via the sponsored flag and sorted first as
+// paid placements; the flag never affects the AARVETHU Score (trust rule §12.3).
 func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilters) ([]CollegeCard, error) {
 	if f.Limit <= 0 || f.Limit > 100 {
 		f.Limit = 100
@@ -201,7 +201,7 @@ func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilt
 			AND co3.seats_remaining > 0)`
 	}
 
-	// Ordering — sponsored first (trust rule §12.3: disclosed, never ranked higher),
+	// Ordering — sponsored first as disclosed paid placements (trust rule §12.3),
 	// then by the chosen sort within sponsored/non-sponsored groups.
 	switch f.Sort {
 	case "rating":

@@ -115,7 +115,44 @@
    every score level.
  - **Typography:** `.type-h1/.type-h2` head the guide/admin/support/student and
    college/admin tab pages (`globals.css` scale ≈ 34/26/21px).
- - See `docs/client-web-architecture.md` §6.1ac.
+  - See `docs/client-web-architecture.md` §6.1ac.
+
+ ### 3.8b Corner-radius scale (user-directed clarification, 2026-09-25)
+ - One corner scale for every content surface (mirrored in
+   `docs/client-web-architecture.md` §6.1ad). Use only these radii:
+ 
+   | Surface | Class | px |
+   |---|---|---|
+   | Page-level / floating content card | `StudentCard` → `rounded-[32px]` | 32 |
+   | Dialog, section `Card`, inset tile/panel inside a card, inline error | `rounded-2xl` | 16 |
+   | Icon box, `Btn`/input/segmented control, media chip | `rounded-xl` | 12 |
+   | Badge, pill, progress track and fill | `rounded-full` | 9999 |
+   | List-row thumbnail | `rounded-lg` | 8 |
+   | Skeleton | `rounded-md` | 6 |
+ 
+ - New console page code uses `StudentCard` for outer content cards and
+   `rounded-2xl` only for inner tiles. `Card` (16px bordered) is reserved for
+   dialogs and landing sections. `rounded-md`/`rounded-lg` are never outer
+   content surfaces. See `docs/client-web-architecture.md` §6.1ad.
+
+ ### 3.8c Sponsored college placements (user-directed deviation, 2026-09-25)
+ - Sponsored colleges are **always labeled** "Sponsored" (action-orange) wherever
+   their card renders (`CollegePhotoCard`, `CollegeCardRow`) and **may appear
+   first** in Search and Recommended as paid placements. This supersedes the
+   former "never ranked higher" claims in `app/about/page.tsx` and
+   `docs/db-schema.md`; the truthful rule is "labeled and disclosed, may appear
+   first as paid placements". Sponsorship **never affects the AARVETHU Score**.
+ - Billing is server-side and single-path: the college tops up AARVETHU Credits
+   on the sponsor console (`/college/dashboard?tab=sponsor`), and the first click
+   by a student on that college each day bills 1 credit inside the SAME
+   transaction as the existing `guide.Service.FireLead` lead event (no new client
+   call). At zero balance the placement auto-pauses. Organic clicks are free and
+   unlimited. The click ledger never exposes student identity to colleges.
+ - Backend: `internal/domain/sponsor` + migrations `056_sponsor_enums.sql` /
+   `057_college_sponsorship.sql` (`catalog.college_card_clicks`,
+   `catalog.fn_record_college_card_click`, `sponsor_config`).
+   See `docs/server-architecture.md` §5.14 and `docs/client-web-architecture.md`
+   §6.1ae.
 
  ### 4. Verification
  - **Server:** `go build ./...`, `go vet ./...`, `go test ./...`.

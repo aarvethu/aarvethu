@@ -303,3 +303,49 @@ export function useSaveFoodMenu() {
     onSuccess: () => qc.invalidateQueries({ queryKey: target.queryKey }),
   });
 }
+
+// Sponsored placement (user-directed 2026-09-25). A click row carries NO student
+// identity — the college only ever sees the aggregate ledger.
+export interface SponsorClick {
+  created_at: string;
+  source: string;
+  sponsored: boolean;
+  credits_spent: number;
+}
+
+export interface SponsorSummary {
+  sponsored: boolean;
+  balance: number;
+  credits_remaining: number;
+  credits_spent_total: number;
+  organic_clicks_30d: number;
+  sponsored_clicks_30d: number;
+  clicks: SponsorClick[];
+}
+
+// GET /college/sponsor — real aggregates over the click ledger + wallet.
+export function useSponsorSummary(enabled = true) {
+  return useQuery<SponsorSummary>({
+    queryKey: ['college-sponsor'],
+    queryFn: () => api(`/college/sponsor`),
+    enabled,
+  });
+}
+
+// POST /college/sponsor/topup — mock gateway top-up; invalidates the sponsor
+// console and the portal (so the top-bar CollegeScoreBadge/analytics refresh).
+export function useSponsorTopUp() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (credits: number) =>
+      api<{ balance: number; txn_id: string; sponsored: boolean; message: string }>(`/college/sponsor/topup`, {
+        method: 'POST',
+        body: JSON.stringify({ credits }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['college-sponsor'] });
+      qc.invalidateQueries({ queryKey: ['college-portal'] });
+    },
+  });
+}
+

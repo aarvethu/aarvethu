@@ -39,7 +39,7 @@ const FEATURE_GROUPS: { heading: string; icon: React.ReactNode; items: string[] 
     items: [
       'Seat status always labeled — live, recently verified, or information only',
       'AARVETHU Score — transparent, never sold',
-      'Sponsored listings always disclosed, never ranked higher',
+      'Sponsored listings are always labeled and disclosed; they may appear first as paid placements. The AARVETHU Score is never for sale',
       'Student mobile numbers masked from colleges',
       'Private, access-controlled student data',
     ],
@@ -93,9 +93,10 @@ export default function AboutPage() {
           </div>
           <p className="text-sm mt-3 leading-relaxed" style={{ color: T.body }}>
             Most listing sites are funded by whichever college pays the most. AARVETHU&apos;s rule is
-            structural: sponsored placements are always labeled, disclosed, and never ranked higher
-            in search. The AARVETHU Score is a transparent, never-sold measure. Student data is
-            private and access-controlled. It&apos;s how a trusted admissions marketplace should work.
+            structural: sponsored placements are always labeled and disclosed, and may appear first
+            as paid placements; they never affect the AARVETHU Score. The AARVETHU Score is a
+            transparent, never-sold measure. Student data is private and access-controlled. It&apos;s
+            how a trusted admissions marketplace should work.
           </p>
           <div className="flex flex-wrap gap-2 mt-4">
             {['Discover', 'Compare', 'Verify', 'Apply', 'Track'].map((s) => (

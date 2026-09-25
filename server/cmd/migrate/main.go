@@ -258,7 +258,11 @@ func main() {
 			base == "052_score_engine.sql" ||
 			base == "053_college_earnings.sql" ||
 			base == "054_payment_fee_breakdown.sql" ||
-			base == "055_college_contact_reveals.sql"
+			base == "055_college_contact_reveals.sql" ||
+			// 056 alters the owner-role enum; 057 defines the SECURITY DEFINER
+			// click-billing function reassigned to neondb_owner + seeds config.
+			base == "056_sponsor_enums.sql" ||
+			base == "057_college_sponsorship.sql"
 		target := pool
 		if needsSuperuser || useMaintenance {
 			target = seedPool

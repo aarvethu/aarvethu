@@ -25,10 +25,19 @@ type Service struct {
 	gw         *payment.Service
 	pub        realtime.Publisher
 	admissions *admissions.Service
+	biller     ClickBiller
 }
 
-func NewService(repo *Repository, creditsSvc *credits.Service, gw *payment.Service, pub realtime.Publisher, admissionsSvc *admissions.Service) *Service {
-	return &Service{repo: repo, credits: creditsSvc, gw: gw, pub: pub, admissions: admissionsSvc}
+// ClickBiller records the sponsored-placement click that a card interaction
+// represents. It is satisfied by the sponsor domain and called inside the same
+// transaction as the lead event, so charging shares the single mutation path
+// (§3.5) and needs no extra client call. Optional (nil in tests/other callers).
+type ClickBiller interface {
+	RecordCardClick(ctx context.Context, tx pgx.Tx, studentID, collegeID, courseID, source string) error
+}
+
+func NewService(repo *Repository, creditsSvc *credits.Service, gw *payment.Service, pub realtime.Publisher, admissionsSvc *admissions.Service, biller ClickBiller) *Service {
+	return &Service{repo: repo, credits: creditsSvc, gw: gw, pub: pub, admissions: admissionsSvc, biller: biller}
 }
 
 func (s *Service) FireLead(ctx context.Context, tx pgx.Tx, studentID, email, name string, in LeadEventRequest) (*Lead, error) {
@@ -44,6 +53,13 @@ func (s *Service) FireLead(ctx context.Context, tx pgx.Tx, studentID, email, nam
 	lead, err := s.repo.FireLead(ctx, tx, studentID, email, name, in.CollegeID, in.CourseID, in.Source)
 	if err != nil {
 		return nil, err
+	}
+	// Sponsored placement billing shares this transaction: the first click of
+	// the day bills the college (or is recorded as organic); repeats are no-ops.
+	if s.biller != nil {
+		if err := s.biller.RecordCardClick(ctx, tx, studentID, in.CollegeID, in.CourseID, in.Source); err != nil {
+			return nil, err
+		}
 	}
 	if s.pub != nil {
 		guideIDs, lookupErr := s.repo.EligibleGuideIDs(ctx, tx, lead.ID)

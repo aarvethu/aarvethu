@@ -210,6 +210,7 @@ client/web/
 | `features/student/dashboard.tsx` | Student console | Hero + stats + applications/recommended/journey/important-dates (§6.1e) |
 | `features/student/applications.tsx` | Student tracker | Tabs + search/sort + redesigned cards (§6.1i) |
 | `features/college/college-area.tsx` | College console | Unified profile plus operational `?tab=` sections (§6.1j-a/k/l) |
+| `features/college/tabs/sponsor.tsx` | Sponsorship console | Status + shared credits balance + click ledger (no student identity) + sandbox top-up (§6.1ae) |
 | `features/admin/admin-area.tsx` / `features/support/support-area.tsx` | Consoles | Shared panels via features/shared (§6.3a) |
 | `hooks/use-partners.ts` | Landing partner rails | Public `GET /api/partners`, 10-min staleTime (§6.1y) |
 | `features/admin/partners-panel.tsx` | Admin partner manager | Add/edit/delete/↑↓ reorder + logo upload dialog (§6.1y) |
@@ -312,6 +313,11 @@ server/
 │   │   │   ├── legal.go            # GET /legal/terms (handler)
 │   │   │   ├── legal_repository.go # GetCurrentTermsDoc
 │   │   │   └── model.go            # AuditEntry, TermsDoc structs
+│   │   ├── sponsor/
+│   │   │   ├── handler.go          # GET /college/sponsor + POST /college/sponsor/topup
+│   │   │   ├── service.go          # mock-gateway top-up + click billing
+│   │   │   ├── repository.go       # click ledger + wallet SQL
+│   │   │   └── model.go            # SponsorSummary, Click, TopUp DTOs
 │   │   └── partners/
 │   │       ├── handler.go          # GET /partners (public) + /admin/partners mutations
 │   │       ├── service.go          # validation + R2 logo pipeline + audit
@@ -332,7 +338,7 @@ server/
 │       │   └── service.go          # Mock-only: 900ms delay, MOCK_TXN (Razorpay disabled, AGENTS.md §3.2)
 │       └── r2/
 │           └── service.go          # Real SigV4: Put + PresignGet (endpoint override for MinIO/R2)
-├── migrations/                     # SQL migrations (001–049, no 024)
+├── migrations/                     # SQL migrations (001–057, no 024)
 │   ├── 001–014                     # Foundation: extensions, enums, schemas, core tables, RLS, triggers
 │   ├── 015–016                     # RLS fixes + write policies
 │   ├── 017–023                     # SECURITY DEFINER functions (seat, student profile, college, views, metrics)
@@ -341,7 +347,8 @@ server/
 │   ├── 029–030                     # Important dates + search facets
 │   ├── 031–032                     # College profile content + media (image_url)
 │   ├── 033–048                     # OTP identity, SEO slugs, guide role + CRM, escrow/reviews, colleges.created_at
-│   └── 049_landing_partners.sql    # Landing partner rails (DB-backed, admin-managed)
+│   ├── 049_landing_partners.sql    # Landing partner rails (DB-backed, admin-managed)
+│   └── 050–057                     # Guidance lead enums/marketplace, score engine, earnings, contact reveals, sponsorship
 └── seed/
     └── seed.sql                   # Demo/sandbox data (mirrors reference seed())
 ```
@@ -365,6 +372,7 @@ server/
 | `domain/student/*` | Student domain | Profile + saved/compare (max-5) |
 | `domain/system/*` | System domain | Legal terms read |
 | `domain/partners/*` | Partners domain | Public landing rails + Super-Admin CRUD + WEBP logo upload |
+| `domain/sponsor/*` | Sponsor domain | Sponsored placement console + per-click billing (056–057, §5.14) |
 | `integration/r2/service.go` | R2 storage | Real SigV4 Put + PresignGet, endpoint override |
 | `integration/payment/service.go` | Payment | Mock-only (MOCK_TXN), Razorpay disabled — AGENTS.md §3.2 |
 

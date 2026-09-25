@@ -33,10 +33,11 @@ import { ReviewsTab } from './tabs/reviews';
 import { QuestionsTab } from './tabs/questions';
 import { AnalyticsTab } from './tabs/analytics';
 import { GrowthTab } from './tabs/growth';
+import { SponsorTab } from './tabs/sponsor';
 import { I } from '@/components/ui/icons';
 
 const TABS = [
-  'overview', 'profile', 'applications', 'admissions', 'seats', 'reviews', 'questions', 'analytics', 'growth',
+  'overview', 'profile', 'applications', 'admissions', 'seats', 'reviews', 'questions', 'analytics', 'growth', 'sponsor',
 ] as const;
 
 export function CollegeArea() {
@@ -164,10 +165,10 @@ export function CollegeArea() {
           health={data.score_health}
           rules={data.scoring_rules}
           earnings={data.earnings}
-          notify={notify}
         />
       )}
       {tab === 'growth' && <GrowthTab growth={data.growth} />}
+      {tab === 'sponsor' && <SponsorTab />}
     </LuminaPageShell>
   );
 }

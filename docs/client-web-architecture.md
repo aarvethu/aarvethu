@@ -1505,3 +1505,66 @@ Files: `client/web/src/lib/{tokens.ts,progress-status.ts}`,
 `features/{admin/{admin-area,trust-panel,partners-panel,partners-upload-dialog}.tsx,guide/{guide-area,tabs/wallet}.tsx,support/{support-area,college-management}.tsx,shared/{colleges-table,shared-panels}.tsx,student/{dashboard,application-card}.tsx}`,
 `app/{about,cutoff-predictor,saved-colleges}/page.tsx`,
 `components/{college-card.tsx,college-photo-card.tsx,college-profile/{profile-sidebar.tsx,profile-hero.tsx}}`.
+
+### §6.1ad Corner-radius scale (user-directed clarification, 2026-09-25)
+
+One corner scale for every content surface (canonical restatement also in
+`AGENTS.md` §3.8b). Only these radii are used:
+
+| Surface | Class | px |
+|---|---|---|
+| Page-level / floating content card | `StudentCard` → `rounded-[32px]` | 32 |
+| Dialog, section `Card`, inset tile/panel inside a card, inline error | `rounded-2xl` | 16 |
+| Icon box, `Btn`/input/segmented control, media chip | `rounded-xl` | 12 |
+| Badge, pill, progress track and fill | `rounded-full` | 9999 |
+| List-row thumbnail | `rounded-lg` | 8 |
+| Skeleton | `rounded-md` | 6 |
+
+- New console page code uses `StudentCard` for outer content cards and
+  `rounded-2xl` only for inner tiles. `Card` (16px bordered) is reserved for
+  dialogs and landing sections; `rounded-md`/`rounded-lg` are never outer content
+  surfaces.
+- Primitive fixes landed with this rule: `score-gauge.tsx` `ScoreBattery`
+  track/fill `rounded-md` → `rounded-full`, terminal nub `rounded-r-sm` →
+  `rounded-full`, `ScorePill` popover `rounded-xl` → `rounded-2xl`.
+  `score-factors.tsx` / `student-stats.tsx` were already compliant and are the
+  cited reference (rounded-2xl tiles, rounded-xl icon boxes, rounded-full pills).
+- **Analytics restructure (supersedes the OC bullet of §6.1ac):**
+  `tabs/analytics.tsx` outer cards are `StudentCard` (32px); `ScoreGauge` gains
+  `compact` (2xl number, inline `/100 · base N`, thin battery, one clamped
+  summary line) and the score card drops `lg:aspect-square lg:min-h-[220px]` for
+  `lg:w-[210px]`; the funnel becomes a `sm:grid-cols-3` row of `rounded-2xl`
+  stage tiles with `StudentProgress`; free-insights + loss-aversion merge into
+  one card with the Sponsor CTA (`?tab=sponsor`). All detail stays in the
+  existing `ScoreFactors` "Read more" `Modal`.
+- **Deferred (follow-up, not this change):** the remaining `Card` → `StudentCard`
+  sweep across the other college/admin/support tabs (purely visual).
+
+Files: `client/web/src/components/ui/score-gauge.tsx`,
+`features/college/tabs/{analytics,sponsor}.tsx`, `features/college/college-area.tsx`.
+
+### §6.1ae Sponsorship console + sponsored labeling/ranking rule
+(user-directed deviation, 2026-09-25)
+
+- **Sponsored placement rule:** a sponsored college is always labeled
+  (`StudentBadge`/pill "Sponsored", action-orange) wherever its card renders
+  (`CollegePhotoCard`, `CollegeCardRow`) and may appear first in Search and
+  Recommended as a **labeled paid placement**. Sponsorship never affects the
+  AARVETHU Score. The former "never ranked higher" copy in `app/about/page.tsx`
+  and `docs/db-schema.md` is rewritten to match. Sponsored-first ordering already
+  existed in `catalog/repository.go` (`ORDER BY sponsored DESC, …`).
+- **Sponsor console:** `features/college/tabs/sponsor.tsx` (deep-linkable at
+  `/college/dashboard?tab=sponsor`; nav item `sponsor`/`Sponsorship` under
+  Insights). Shows status (Active/Paused), the shared AARVETHU Credits balance,
+  sponsorship credits remaining, organic leads (30d), sponsored clicks (30d) and
+  credits spent, the sandbox top-up card (orange **Top Up Credits** CTA,
+  `MOCK_TXN`, no money), a 14-day inline-SVG organic/sponsored chart, and the
+  click ledger — **no student identity is ever shown to colleges**.
+- Hooks `useSponsorSummary` / `useSponsorTopUp` (`features/college/hooks.ts`)
+  back the console; top-up invalidates `college-sponsor` + `college-portal`.
+- The Analytics sponsor upsell placeholder was removed; the Boost CTA routes to
+  this tab.
+
+Files: `features/college/tabs/sponsor.tsx`, `features/college/hooks.ts`,
+`features/college/college-area.tsx`, `components/nav-config.ts`,
+`components/college-photo-card.tsx`, `app/about/page.tsx`.

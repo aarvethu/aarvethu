@@ -400,3 +400,52 @@ from `system.app_config` (`score_penalty_config`, `score_bonus_config`,
   mutations (non-GET) while `partner_status='suspended'` (403 + support copy);
   GET reads still render the banner. Admin/support callers bypass so a Super
   Admin can repair and restore the profile.
+
+### 5.14 Sponsored college placement (`/api/college/sponsor`)
+(user-directed deviation, 2026-09-25)
+
+`internal/domain/sponsor` owns the college-facing sponsor console and the
+server-side per-click billing. Credits live in the shared AARVETHU wallet
+(`crm.wallets`, keyed by the college owner user); the ledger
+`catalog.college_card_clicks` is append-only and written only by the SECURITY
+DEFINER `catalog.fn_record_college_card_click` (single mutation path §3.5).
+
+- **Endpoints (college role, RLS-scoped):**
+  - `GET /api/college/sponsor` → `{ sponsored, balance, credits_remaining,
+    credits_spent_total, organic_clicks_30d, sponsored_clicks_30d, clicks[] }`.
+    Every figure is a real SQL aggregate (no fabricated numbers); click rows
+    carry no student identity.
+  - `POST /api/college/sponsor/topup {credits}` → validate 50–10000 →
+    `payment.ProcessPayment` (internal mock gateway, `MOCK_TXN`) →
+    `credits.Service.Grant(userID, n, "sponsor_topup", …)` → set
+    `catalog.colleges.sponsored = true` → `{ balance, txn_id, sponsored }`.
+    Exact shape of `guide.Service.TopUp`.
+- **Billing inside the existing lead event:** `guide.Service` gains a
+  `ClickBiller` interface; `guide.Service.FireLead` calls
+  `sponsor.Service.RecordCardClick` in the **same transaction** as the existing
+  `crm.lead_events`/`crm.leads` insert. A card click is already the lead trigger,
+  so no client change is needed for charging.
+- **Click rule:** the first click by a student on a college on a given day is
+  the billable/organic unit (`UNIQUE (college_id, student_id, click_date)`,
+  mirroring the `crm.leads` per-day dedupe); repeats are no-ops. While
+  `sponsored`, the click bills 1 credit (config `sponsor_config.click_price`)
+  from the college wallet and writes a `sponsor_click` txn; at zero balance the
+  placement **auto-pauses** (`sponsored = false`) and the click is recorded as
+  organic. Organic clicks are free and unlimited.
+- **RLS:** `clicks_college` (SELECT scoped to `app.current_college_id`),
+  `clicks_admin` (admin/support ALL); no INSERT policy — only the SECURITY
+  DEFINER function writes (owner pattern of 055). Append-only triggers
+  (`fn_prevent_modify`) block UPDATE/DELETE.
+- **Config:** `system.app_config.sponsor_config = {click_price, min_topup,
+  max_topup}` read through `system.fn_get_app_config` (defaults in code:
+  1/50/10000).
+- **Migrations:** `056_sponsor_enums.sql` (`crm_wallet_kind` values
+  `sponsor_topup`, `sponsor_click`), `057_college_sponsorship.sql` (table,
+  RLS, function, config). Both run through the maintenance connection
+  (`cmd/migrate/main.go`); `catalog.college_card_clicks` is FORCEd and added to
+  `rls_unforce.go`.
+
+Files: `server/internal/domain/sponsor/{model,repository,service,handler}.go`,
+`server/internal/domain/guide/service.go`, `server/internal/router/router.go`,
+`server/migrations/{056_sponsor_enums,057_college_sponsorship}.sql`,
+`server/seed/seed.sql`.

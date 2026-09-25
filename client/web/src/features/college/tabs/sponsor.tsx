@@ -1,0 +1,254 @@
+// features/college/tabs/sponsor.tsx — the college Sponsorship console
+// (user-directed 2026-09-25). Deep-linkable at /college/dashboard?tab=sponsor.
+//
+// Shows the sponsored-placement status, the shared AARVETHU Credits balance,
+// sponsorship spend and the click ledger (organic vs sponsored) with NO student
+// identity, plus the sandbox top-up card. Outer cards use StudentCard (32px),
+// inner tiles rounded-2xl (AGENTS §3.8b).
+'use client';
+import { useMemo, useState } from 'react';
+import { Btn, EmptyState, Field, TInput } from '@/components/ui';
+import { I } from '@/components/ui/icons';
+import {
+  StudentCard,
+  StudentCardHeader,
+  StudentCardContent,
+} from '@/components/ui/student-card';
+import {
+  StudentBadge,
+  StudentInlineError,
+  StudentSkeleton,
+} from '@/components/ui/student-feedback';
+import { PrimaryStatTile } from '@/components/ui/student-stats';
+import { useSponsorSummary, useSponsorTopUp } from '@/features/college/hooks';
+import type { SponsorClick, SponsorSummary } from '@/features/college/hooks';
+import { useToast } from '@/lib/toast-context';
+
+const SOURCE_LABEL: Record<string, string> = {
+  college_card: 'College card',
+  profile_view: 'Profile view',
+  apply_start: 'Apply start',
+};
+
+function dayKey(iso: string): string {
+  return new Date(iso).toISOString().slice(5, 10);
+}
+
+// DailyBars — 14-day organic vs sponsored click mix (inline SVG, Lumina palette).
+function DailyBars({ clicks }: { clicks: SponsorClick[] }) {
+  const days = useMemo(() => {
+    const out: { label: string; organic: number; sponsored: number }[] = [];
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      out.push({ label: d.toISOString().slice(5, 10), organic: 0, sponsored: 0 });
+    }
+    const index = new Map(out.map((d, i) => [d.label, i]));
+    clicks.forEach((c) => {
+      const i = index.get(dayKey(c.created_at));
+      if (i === undefined) return;
+      if (c.sponsored) out[i].sponsored += 1;
+      else out[i].organic += 1;
+    });
+    return out;
+  }, [clicks]);
+
+  const max = Math.max(1, ...days.map((d) => d.organic + d.sponsored));
+  const w = 640;
+  const h = 120;
+  const pad = 24;
+  const slot = (w - pad * 2) / days.length;
+  const barW = Math.max(6, slot * 0.55);
+  return (
+    <svg viewBox={`0 0 ${w} ${h + 22}`} className="w-full" role="img" aria-label="Clicks over the last 14 days">
+      {days.map((d, i) => {
+        const x = pad + i * slot + (slot - barW) / 2;
+        const organicH = (d.organic / max) * (h - pad);
+        const sponsoredH = (d.sponsored / max) * (h - pad);
+        return (
+          <g key={d.label}>
+            <rect x={x} y={h - organicH} width={barW} height={organicH} rx={3} className="fill-lumina-primary" />
+            <rect x={x} y={h - organicH - sponsoredH} width={barW} height={sponsoredH} rx={3} style={{ fill: '#FF6600' }} />
+            {i % 2 === 0 && (
+              <text x={x + barW / 2} y={h + 15} textAnchor="middle" className="fill-lumina-muted-foreground text-[10px]">
+                {d.label}
+              </text>
+            )}
+          </g>
+        );
+      })}
+      <line x1={pad} y1={h} x2={w - pad} y2={h} className="stroke-lumina-border" />
+    </svg>
+  );
+}
+
+function LedgerCard({ clicks }: { clicks: SponsorClick[] }) {
+  return (
+    <StudentCard>
+      <StudentCardHeader>
+        <p className="text-sm font-bold uppercase tracking-wide">Click ledger</p>
+        <p className="mt-1 text-sm text-lumina-muted-foreground">
+          The last 30 interactions. Student identity is never shown to colleges.
+        </p>
+      </StudentCardHeader>
+      <StudentCardContent>
+        {clicks.length === 0 ? (
+          <EmptyState
+            title="No clicks yet"
+            description="Clicks on your listing will appear here — organic clicks are free."
+            icon={<I.Eye size={28} />}
+          />
+        ) : (
+          <div className="space-y-2">
+            {clicks.map((c, i) => (
+              <div key={`${c.created_at}-${i}`} className="flex items-center justify-between gap-3 rounded-2xl bg-lumina-secondary p-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-lumina-foreground">
+                    {SOURCE_LABEL[c.source] || c.source}
+                  </p>
+                  <p className="text-[11px] text-lumina-muted-foreground">
+                    {new Date(c.created_at).toLocaleString()}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <StudentBadge variant={c.sponsored ? 'warning' : 'success'}>
+                    {c.sponsored ? 'Sponsored' : 'Organic'}
+                  </StudentBadge>
+                  <span className="w-14 text-right text-xs font-bold tabular-nums text-lumina-foreground">
+                    {c.credits_spent > 0 ? `−${c.credits_spent}` : '0'} cr
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </StudentCardContent>
+    </StudentCard>
+  );
+}
+
+export function SponsorTab() {
+  const { data, isLoading, error } = useSponsorSummary();
+  const topup = useSponsorTopUp();
+  const { notify } = useToast();
+  const [credits, setCredits] = useState('100');
+
+  if (isLoading) return <StudentSkeleton className="h-72 rounded-[32px]" />;
+  if (error || !data) {
+    return (
+      <StudentCard className="p-6">
+        <StudentInlineError>
+          {error instanceof Error ? error.message : 'Unable to load your sponsorship console.'}
+        </StudentInlineError>
+      </StudentCard>
+    );
+  }
+
+  const summary: SponsorSummary = data;
+
+  return (
+    <div className="space-y-5">
+      {/* Status */}
+      <StudentCard>
+        <StudentCardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-2 text-2xl font-semibold text-lumina-foreground">
+              <I.Rocket size={20} /> Sponsored listing
+            </p>
+            <StudentBadge variant={summary.sponsored ? 'success' : 'info'} appearance="solid">
+              {summary.sponsored ? 'Active' : 'Paused'}
+            </StudentBadge>
+          </div>
+          <p className="mt-2 text-sm text-lumina-muted-foreground">
+            Sponsored listings are labeled <b className="text-lumina-foreground">Sponsored</b> and may appear
+            first in Search and Recommended. Each billed click costs 1 credit; organic clicks are free
+            and unlimited. Sponsorship never affects the AARVETHU Score.
+          </p>
+        </StudentCardHeader>
+      </StudentCard>
+
+      {/* Balances */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <PrimaryStatTile
+          icon={<I.Wallet size={18} />}
+          value={summary.balance}
+          label="AARVETHU Credits"
+          hint="Shared sandbox wallet"
+        />
+        <PrimaryStatTile
+          icon={<I.Rocket size={18} />}
+          value={summary.credits_remaining}
+          label="Sponsorship credits remaining"
+          hint={`${summary.credits_spent_total} credits spent all time`}
+        />
+        <PrimaryStatTile
+          icon={<I.Users size={18} />}
+          value={summary.organic_clicks_30d}
+          label="Organic leads (30d)"
+          hint="Free, unlimited"
+        />
+        <PrimaryStatTile
+          icon={<I.TrendingUp size={18} />}
+          value={summary.sponsored_clicks_30d}
+          label="Sponsored clicks (30d)"
+          hint="Billed 1 credit each"
+        />
+      </div>
+
+      {/* Add credits */}
+      <StudentCard>
+        <StudentCardHeader>
+          <p className="text-sm font-bold uppercase tracking-wide">Add sponsorship credits</p>
+          <p className="mt-1 text-sm text-lumina-muted-foreground">
+            Sandbox top-up via the internal mock gateway (MOCK_TXN). No money is charged.
+          </p>
+        </StudentCardHeader>
+        <StudentCardContent>
+          {topup.error && (
+            <StudentInlineError className="mb-4">
+              {topup.error instanceof Error ? topup.error.message : 'Top-up failed.'}
+            </StudentInlineError>
+          )}
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label="Credits">
+              <TInput
+                type="number"
+                min={50}
+                max={10000}
+                value={credits}
+                onChange={(e) => setCredits(e.target.value)}
+              />
+            </Field>
+            <Btn
+              tone="action"
+              disabled={topup.isPending}
+              onClick={() =>
+                topup.mutate(Number(credits), {
+                  onSuccess: (res) => notify(`Sponsorship credits added. Balance: ${res.balance}.`),
+                })
+              }
+            >
+              {topup.isPending ? 'Processing…' : 'Top Up Credits'}
+            </Btn>
+          </div>
+        </StudentCardContent>
+      </StudentCard>
+
+      {/* 14-day mix */}
+      <StudentCard>
+        <StudentCardHeader>
+          <p className="text-sm font-bold uppercase tracking-wide">Clicks — last 14 days</p>
+          <p className="mt-1 flex items-center gap-3 text-[11px] text-lumina-muted-foreground">
+            <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-lumina-primary" /> Organic</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: '#FF6600' }} /> Sponsored</span>
+          </p>
+        </StudentCardHeader>
+        <StudentCardContent>
+          <DailyBars clicks={summary.clicks} />
+        </StudentCardContent>
+      </StudentCard>
+
+      <LedgerCard clicks={summary.clicks} />
+    </div>
+  );
+}

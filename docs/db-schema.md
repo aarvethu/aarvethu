@@ -252,7 +252,7 @@ RLS policies: admin/support retain `FOR ALL` profile access while
  | 19 | `rating` | NUMERIC(2,1) | NO | `0` | | **CK** `ck_colleges_rating` `BETWEEN 0 AND 5` | Average rating |
  | 20 | `reviews_count` | INT | NO | `0` | | **CK** `>= 0` | |
  | 21 | `score` | SMALLINT | NO | `0` | | **CK** `BETWEEN 0 AND 100` | ARV Performance Score (§8.1) |
- | 22 | `sponsored` | BOOLEAN | NO | `false` | | | Disclosure flag — never affects sort |
+ | 22 | `sponsored` | BOOLEAN | NO | `false` | | | Disclosure flag — labeled and ranked first as a paid placement; never affects the AARVETHU Score |
  | 23 | `startup_flags` | JSONB | NO | `'{}'::jsonb` | | | `{incubation,lab,eCell,mentorship,funding,hackathons,programs,collaboration}` booleans + `available` enum |
  | 24 | `career_flags` | JSONB | NO | `'{}'::jsonb` | | | `{counselling,higherStudies,examSupport,internshipAssistance,industryProjects,alumniNetwork}` booleans |
  | 25 | `industry_flags` | JSONB | NO | `'{}'::jsonb` | | | `{partnerships,corporateVisits,guestLectures,projects,internshipTieups,mous,recruiterNetwork}` booleans |
@@ -1101,3 +1101,58 @@ fallback for rows whose binding is NULL. Hold/refund/capture functions re-check
 the acting student/guide and serialize each wallet row before moving credits.
 
 (Output capped at 50 KB. Showing lines 1-969. Use offset=970 to continue.)
+
+---
+
+## 14. Sponsored college placement (`catalog`, migrations 056–057)
+
+A college tops up AARVETHU Credits on the sponsor console
+(`/college/dashboard?tab=sponsor`); while `catalog.colleges.sponsored = true` it
+is a **labeled** paid placement that may appear first in Search and Recommended.
+The first click by a student on a college each day is the billable/organic unit;
+repeats are no-ops. At zero wallet balance the placement auto-pauses. Sponsorship
+never affects the AARVETHU Score. See server-architecture §5.14.
+
+### 14.1 `catalog.college_card_clicks` (append-only click ledger, migration 057)
+
+| # | Column | Type | Null | Default | Key | Constraints | Description |
+|---|---|---|---|---|---|---|---|
+| 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | |
+| 2 | `college_id` | UUID | NO | | **FK** `catalog.colleges(id)` | | The listings' college |
+| 3 | `student_id` | UUID | NO | | **FK** `platform.users(id)` | | Clicker (never exposed to the college) |
+| 4 | `course_id` | UUID | YES | | **FK** `catalog.courses(id)` | | Optional course context |
+| 5 | `source` | TEXT | NO | | | **CK** `IN ('college_card','profile_view','apply_start')` | Interaction that produced the click |
+| 6 | `sponsored` | BOOLEAN | NO | `false` | | | Whether this click was billed |
+| 7 | `credits_spent` | INT | NO | `0` | | **CK** `>= 0` | 1 when billed, 0 when organic |
+| 8 | `click_date` | DATE | NO | `CURRENT_DATE` | **UQ** | | One unit per student/college/day |
+| 9 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
+
+**Unique:** `uk_college_card_click_day (college_id, student_id, click_date)` —
+mirrors the `crm.leads` per-day dedupe so re-clicking cannot drain a budget.
+**Indexes:** `(college_id, created_at DESC)`, `(college_id, sponsored, click_date)`.
+**Append-only:** `fn_prevent_modify` triggers block UPDATE/DELETE.
+**RLS (FORCE):** `clicks_college` = `FOR SELECT USING (college_id =
+app.current_college_id)`; `clicks_admin` = `FOR ALL` for admin/support. There is
+**no INSERT policy** — only the SECURITY DEFINER function below writes (055
+owner pattern).
+
+### 14.2 `catalog.fn_record_college_card_click(college, student, course, source)`
+
+`SECURITY DEFINER` (owner `neondb_owner`, `GRANT EXECUTE` to `aarvethu_app`).
+Guards the caller role (`student`/`admin`/`support`; a student must be the
+clicker), resolves the price from `system.app_config.sponsor_config.click_price`
+(default 1) and the college owner from `platform.users`, then:
+- repeat click today → returns the first click's outcome;
+- sponsored + balance ≥ price → debits 1 credit, writes a `sponsor_click`
+  `crm.wallet_txns` row (`ref_type='college'`, `ref_id=college`) and a billed
+  click row;
+- sponsored + balance < price → sets `catalog.colleges.sponsored = false`
+  (auto-pause) and records an organic click;
+- not sponsored → records an organic click.
+Returns `(sponsored, credits_spent, balance)`.
+
+### 14.3 `crm_wallet_kind` additions (migration 056)
+
+Enum values added: `sponsor_topup` (console top-up) and `sponsor_click`
+(per-click billing debit). `system.app_config.sponsor_config` seeds
+`{click_price: 1, min_topup: 50, max_topup: 10000}`.
