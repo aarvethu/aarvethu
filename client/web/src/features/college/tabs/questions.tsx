@@ -33,7 +33,7 @@ export function QuestionsTab() {
               <ChatInput onSend={(text) => send.mutate({ chatId: ch.id, text })} />
             </>
           ) : (
-            <Btn variant="outline" tone="jade" className="w-full !text-xs sm:w-auto" onClick={() => setOpenId(ch.id)}>Open conversation</Btn>
+            <Btn variant="outline" tone="trust" size="sm" className="w-full sm:w-auto" onClick={() => setOpenId(ch.id)}>Open conversation</Btn>
           )}
         </Card>
       ))}

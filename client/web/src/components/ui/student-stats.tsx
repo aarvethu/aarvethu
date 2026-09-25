@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { StudentProgress } from '@/components/ui/student-feedback';
+import { PROGRESS_STATUS, type ProgressTone } from '@/lib/progress-status';
 
 const GRADIENTS = {
   success: 'from-green-500 to-emerald-600',
@@ -137,21 +138,31 @@ export function ProgressStatRow({
   label,
   value,
   remaining,
+  tone = 'positive',
+  statusLabel,
 }: {
   label: string;
   value: number;
   remaining?: string;
+  tone?: ProgressTone;
+  statusLabel?: string;
 }) {
+  const status = PROGRESS_STATUS[tone];
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-3">
         <p className="text-sm font-semibold text-lumina-foreground">{label}</p>
-        <p className="text-xs font-bold text-lumina-primary">{value}%</p>
+        <p className="text-xs font-bold tabular-nums" style={{ color: status.color }}>{value}%</p>
       </div>
-      <StudentProgress value={value} className="h-2.5" />
+      <StudentProgress value={value} tone={tone} label={statusLabel ?? status.label} className="h-2.5" />
       <div className="mt-1.5 flex items-center justify-between gap-3 text-lumina-muted-foreground">
-        <span className="text-xs">{value}% complete</span>
-        {remaining && <span className="text-[10px]">{remaining}</span>}
+        <span className="text-xs font-medium" style={{ color: status.color }}>
+          {statusLabel ?? status.label}
+        </span>
+        <span className="flex items-center gap-2">
+          <span className="text-xs">{value}% complete</span>
+          {remaining && <span className="text-[10px]">{remaining}</span>}
+        </span>
       </div>
     </div>
   );

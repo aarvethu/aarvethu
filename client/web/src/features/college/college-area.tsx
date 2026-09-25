@@ -162,6 +162,7 @@ export function CollegeArea() {
         <AnalyticsTab
           analytics={analytics}
           health={data.score_health}
+          rules={data.scoring_rules}
           earnings={data.earnings}
           notify={notify}
         />

@@ -263,11 +263,11 @@ export function RoleShell({
 
       {/* ===== Content card ===== */}
       <main
-        className={`bg-white md:bg-white/90 md:backdrop-blur-md md:rounded-2xl md:border md:shadow-sm md:fixed md:inset-y-0 overflow-y-auto ${isMobile ? 'h-[100dvh] rounded-none border-0' : 'min-h-full md:min-h-0'}`}
+        className={`md:rounded-2xl md:border md:shadow-sm md:fixed md:inset-y-0 overflow-y-auto ${isMobile ? 'h-[100dvh] rounded-none border-0' : 'min-h-full md:min-h-0'}`}
         style={
           isMobile
-            ? { paddingBottom: bottomNav ? `calc(${BOTTOM_NAV} + ${SAFE_BOTTOM})` : SAFE_BOTTOM }
-            : { left: sidebarWidth, right: 12, top: 12, bottom: 12, borderColor: T.border }
+            ? { paddingBottom: bottomNav ? `calc(${BOTTOM_NAV} + ${SAFE_BOTTOM})` : SAFE_BOTTOM, background: th.backdrop }
+            : { left: sidebarWidth, right: 12, top: 12, bottom: 12, borderColor: T.border, background: th.backdrop }
         }
       >
         <div className="min-h-full flex flex-col">
@@ -277,7 +277,8 @@ export function RoleShell({
             style={{
               // Opaque so page content never shows through behind the Menu and
               // notification controls; safe-area top keeps it clear of notches.
-              background: isMobile ? 'rgba(255,255,255,0.96)' : 'transparent',
+              // Matches the portal tint so the sticky row melts into the shell.
+              background: isMobile ? th.backdrop : 'transparent',
               backdropFilter: isMobile ? 'blur(6px)' : undefined,
               WebkitBackdropFilter: isMobile ? 'blur(6px)' : undefined,
               paddingTop: `calc(0.75rem + ${SAFE_TOP})`,

@@ -1397,3 +1397,45 @@ Files: `client/web/src/lib/tokens.ts`, `components/{role-shell.tsx,nav-config.ts
 `features/college/{college-area.tsx,hooks.ts,tabs/{analytics,applications,admissions,growth}.tsx}`,
 `features/admissions/hooks.ts`, `features/admin/{hooks.ts,trust-panel.tsx,admin-area.tsx}`,
 `components/{apply-wizard.tsx,payment-modal.tsx}`.
+
+### §6.1ab Progress palette, theme-adaptive canvas, blue default buttons, score factors
+(user-directed deviation, 2026-09-25)
+
+- **Shared progress palette:** new `lib/progress-status.ts` exports
+  `PROGRESS_STATUS` (positive=green / active=blue #0052CC / warning=amber /
+  stalled=red) plus `progressTone(value, opts)`. `StudentProgress` and
+  `ProgressStatRow` accept a `tone` and always render a text label beside the
+  color (color is never the only signal). This is the single source of truth for
+  progress/health color (AGENTS §3.8).
+- **Green progress bars:** `StudentProgress` fill is now `lumina-success` (green),
+  not `lumina-primary` — inside the college `.college-canvas` the old fill
+  rendered dark navy. `ScoreBattery` maps both `protected` and `stable` to green
+  shades; only `needs_attention` (amber) and `at_risk` (red) remain non-green.
+- **Theme-adaptive shell backdrop:** `SHELL_THEMES[theme].backdrop` is now a
+  SOLID light tint of that portal's sidebar color (blue `#F3F8FF`, green
+  `#F0FBF6`, navy `#F4F7FC`, purple `#F6F4FE`); `role-shell.tsx` paints the
+  region behind the floating content card with it. The Lumina content surface is
+  unified at `#F7F9FC` (`CANVAS_BG`, `--lumina-background: 216 45% 98%`), ending
+  the white-vs-gray split inside content.
+- **Primary-blue default buttons:** `Btn` default `tone` flips `jade` → `trust`
+  (#0052CC) across every portal; `growth` stays for success and `action` for
+  conversion CTAs. `Btn` also gains a `size` scale (`sm` 32px / `md` 44px /
+  `lg` 48px); the `!text-xs !py-1.5` hacks are replaced with `size="sm"`.
+- **Analytics score factors:** new `components/ui/score-factors.tsx`
+  (`ScoreFactors`) renders an ALWAYS-visible red-tinted card — active deductions,
+  potential factors to avoid, and earn-back opportunities, all with point
+  numbers — at every score level. The Analytics tab (`tabs/analytics.tsx`) lays
+  out factors left / square score card right (`lg:grid-cols-[1fr_auto]`,
+  score-first when stacked). `ScorePill`/`ScoreGauge` always show a top factor
+  even at zero deductions.
+- **Type scale:** `globals.css` adds `.type-h1/h2/h3/body/caption`, stepping up
+  one notch at `2xl`; `LuminaPageShell` gains `2xl:px-10 2xl:py-8` for lean-back
+  viewports.
+- **Server contract:** `trustscore.Rules` gains lowercase JSON tags
+  (`penalties`/`bonuses`/`cycle`/`support`/`payout`/`growth`) so the portal
+  payload matches the client's `ScoringRules` interface.
+
+Files: `client/web/src/lib/{progress-status.ts,tokens.ts}`,
+`components/{role-shell.tsx,ui/{student-feedback.tsx,student-stats.tsx,score-gauge.tsx,score-factors.tsx,index.tsx,student-page-shell.tsx}}`,
+`styles/globals.css`, `features/college/{college-area.tsx,score-badge.tsx,profile/profile-editor-page.tsx,tabs/{analytics.tsx,growth.tsx,questions.tsx}}`,
+`features/shared/colleges-table.tsx`, `server/internal/domain/trustscore/model.go`.

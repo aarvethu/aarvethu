@@ -53,6 +53,12 @@ export const PAGE_CONTAINER = 'max-w-7xl mx-auto px-4 sm:px-5 lg:px-6';
 // floating card width (§ user-directed widening of the post-login areas).
 export const SHELL_CONTAINER = 'max-w-[1600px] mx-auto px-4 sm:px-5 lg:px-6';
 
+// Unified Lumina content surface (user-directed deviation 2026-09-25): the
+// floating content card is ONE color on every portal so inside-content never
+// splits white-vs-gray. The shell region *behind* the card adapts per portal
+// (SHELL_THEMES[theme].backdrop — a light tint of that portal's sidebar).
+export const CANVAS_BG = '#F7F9FC';
+
 // iOS safe-area padding (env safe-area-inset). Applied to fixed chrome
 // (mobile shell header, drawer) so notched devices stay clear of the UI.
 export const SAFE_TOP = 'env(safe-area-inset-top)';
@@ -118,7 +124,7 @@ export const SHELL_THEMES: Record<ShellTheme, ShellThemeColors> = {
     primary: '#0052CC',
     activeText: '#0052CC',
     soft: 'rgba(0, 82, 204, 0.14)',
-    backdrop: 'linear-gradient(180deg, #F3F8FF 0%, #E9F2FF 100%)',
+    backdrop: '#F3F8FF',
     border: 'rgba(0, 82, 204, 0.28)',
     hairline: 'rgba(0, 82, 204, 0.14)',
   },
@@ -126,7 +132,7 @@ export const SHELL_THEMES: Record<ShellTheme, ShellThemeColors> = {
     primary: '#10B981',
     activeText: '#0F172A',
     soft: 'rgba(16, 185, 129, 0.14)',
-    backdrop: 'linear-gradient(180deg, hsl(var(--lumina-background)) 0%, hsl(var(--lumina-success) / 0.12) 100%)',
+    backdrop: '#F0FBF6',
     border: 'rgba(16, 185, 129, 0.28)',
     hairline: 'rgba(16, 185, 129, 0.16)',
   },
@@ -136,7 +142,7 @@ export const SHELL_THEMES: Record<ShellTheme, ShellThemeColors> = {
     primary: '#0B1F4B',
     activeText: '#FFFFFF',
     soft: 'rgba(255, 255, 255, 0.14)',
-    backdrop: 'linear-gradient(180deg, #F4F7FC 0%, #E7EEF8 100%)',
+    backdrop: '#F4F7FC',
     border: 'rgba(255, 255, 255, 0.28)',
     hairline: 'rgba(255, 255, 255, 0.14)',
     sidebarBg: '#0B1F4B',
@@ -148,7 +154,7 @@ export const SHELL_THEMES: Record<ShellTheme, ShellThemeColors> = {
     primary: '#7C3AED',
     activeText: '#5B21B6',
     soft: 'rgba(124, 58, 237, 0.12)',
-    backdrop: 'linear-gradient(180deg, #F5F3FF 0%, #EDE9FE 100%)',
+    backdrop: '#F6F4FE',
     border: '#E9D5FF',
     hairline: 'rgba(124, 58, 237, 0.14)',
   },

@@ -9,12 +9,17 @@
 import { useState, type ReactNode } from 'react';
 import { I } from '@/components/ui/icons';
 import { StudentBadge } from '@/components/ui/student-feedback';
+import { potentialPenalties } from '@/components/ui/score-factors';
+import type { ScoringRules } from '@/features/college/hooks';
 
 export type ScoreZone = 'protected' | 'stable' | 'needs_attention' | 'at_risk';
 
+// User-directed deviation 2026-09-25: protected + stable are BOTH green
+// (positive), so the score battery never renders a dark navy/blue fill. Amber
+// and red remain for genuine attention/at-risk states.
 const ZONE_COLOR: Record<ScoreZone, string> = {
-  protected: '#059669',
-  stable: '#2563EB',
+  protected: '#047857',
+  stable: '#10B981',
   needs_attention: '#D97706',
   at_risk: '#DC2626',
 };
@@ -84,11 +89,14 @@ export interface ScoreGaugeProps {
 }
 
 // ScorePill — compact top-bar chip: shield + score + battery with a hover/click
-// tooltip carrying the zone and the single biggest active deduction.
-export function ScorePill({ health, className = '' }: { health: ScoreGaugeProps['health']; className?: string }) {
+// tooltip carrying the zone and the single biggest active deduction. When no
+// deduction is active, the top POTENTIAL factor is shown instead so the pill is
+// never an empty state (user-directed deviation 2026-09-25).
+export function ScorePill({ health, rules, className = '' }: { health: ScoreGaugeProps['health']; rules?: ScoringRules; className?: string }) {
   const [open, setOpen] = useState(false);
   const deduction = health.base - health.score;
   const topPenalty = (health.penalties || []).find((p) => p.weight < 0) || health.penalties?.[0];
+  const topRisk = potentialPenalties(rules)[0];
   return (
     <div
       className={`relative ${className}`}
@@ -125,6 +133,11 @@ export function ScorePill({ health, className = '' }: { health: ScoreGaugeProps[
               No active deductions
             </p>
           )}
+          {deduction <= 0 && topRisk && (
+            <p className="mt-1 text-[11px]" style={{ color: ZONE_COLOR.needs_attention }}>
+              Avoid: {topRisk.label} −{Math.abs(topRisk.points)} pt{Math.abs(topRisk.points) === 1 ? '' : 's'}
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -133,9 +146,10 @@ export function ScorePill({ health, className = '' }: { health: ScoreGaugeProps[
 
 // ScoreGauge — full breakdown card body: number, base, zone badge, battery and
 // the single biggest active deduction (loss-aversion framing).
-export function ScoreGauge({ health, children }: ScoreGaugeProps) {
+export function ScoreGauge({ health, rules, children }: ScoreGaugeProps & { rules?: ScoringRules }) {
   const deduction = health.base - health.score;
   const topPenalty = (health.penalties || []).find((p) => p.weight < 0) || health.penalties?.[0];
+  const topRisk = potentialPenalties(rules)[0];
   return (
     <div className="space-y-3">
       <div className="flex items-start justify-between gap-3">
@@ -148,10 +162,15 @@ export function ScoreGauge({ health, children }: ScoreGaugeProps) {
         <StudentBadge variant={scoreZoneVariant(health.zone)}>{scoreZoneLabel(health.zone)}</StudentBadge>
       </div>
       <ScoreBattery score={health.score} zone={health.zone} />
-      {deduction > 0 && (
+      {deduction > 0 ? (
         <p className="text-xs font-medium" style={{ color: ZONE_COLOR.at_risk }}>
           Score reduced by {deduction} point{deduction === 1 ? '' : 's'}
           {topPenalty ? ` — ${topPenalty.description}` : ''}.
+        </p>
+      ) : (
+        <p className="text-xs font-medium" style={{ color: ZONE_COLOR.protected }}>
+          No active deductions
+          {topRisk ? ` · avoid ${topRisk.label} (−${Math.abs(topRisk.points)} pt${Math.abs(topRisk.points) === 1 ? '' : 's'})` : ''}
         </p>
       )}
       {children}

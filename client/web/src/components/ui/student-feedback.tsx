@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { PROGRESS_STATUS, progressToneColor, type ProgressTone } from '@/lib/progress-status';
 
 const TINTED_BADGES = {
   success: 'bg-green-100 text-green-700 dark:bg-green-950/50 dark:text-green-300 dark:border dark:border-emerald-800',
@@ -49,21 +50,30 @@ export function StudentBadge({
 
 export function StudentProgress({
   value,
+  tone = 'positive',
+  label,
   className = '',
 }: {
   value: number;
+  tone?: ProgressTone;
+  label?: string;
   className?: string;
 }) {
   const safeValue = Math.min(100, Math.max(0, value));
+  const semanticLabel = label ?? PROGRESS_STATUS[tone].label;
   return (
     <div
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={safeValue}
+      aria-label={semanticLabel}
       className={`h-4 overflow-hidden rounded-full bg-lumina-secondary ${className}`}
     >
-      <div className="h-full rounded-full bg-lumina-primary transition-[width]" style={{ width: `${safeValue}%` }} />
+      <div
+        className="h-full rounded-full transition-[width]"
+        style={{ width: `${safeValue}%`, background: progressToneColor(tone) }}
+      />
     </div>
   );
 }

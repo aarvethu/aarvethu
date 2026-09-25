@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Btn, EmptyState, Field } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentBadge, StudentProgress } from '@/components/ui/student-feedback';
+import { progressTone } from '@/lib/progress-status';
 import { StudentCard } from '@/components/ui/student-card';
 import { ProfileHero } from '@/components/college-profile/profile-hero';
 import {
@@ -156,7 +157,7 @@ export function CollegeProfileEditorPage({ college, completion, arv, verificatio
               <StudentBadge variant="info" appearance="solid">ARV {arv.level.name} · {arv.score}</StudentBadge>
             </div>
             <p className="mt-1 text-sm text-lumina-muted-foreground">Your editable profile mirrors what students see publicly.</p>
-            <div className="mt-4 flex items-center gap-3"><StudentProgress value={completion.percent} className="max-w-sm flex-1" /><span className="text-sm font-bold">{completion.percent}%</span></div>
+            <div className="mt-4 flex items-center gap-3"><StudentProgress value={completion.percent} tone={progressTone(completion.percent).tone} label="Profile completion" className="max-w-sm flex-1" /><span className="text-sm font-bold">{completion.percent}%</span></div>
           </div>
           {arv.next_level && <p className="text-xs text-lumina-muted-foreground">Next: {arv.next_level.name} at {arv.next_level.min}</p>}
         </div>

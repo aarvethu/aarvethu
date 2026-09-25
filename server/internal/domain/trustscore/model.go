@@ -90,14 +90,16 @@ type GrowthLevel struct {
 	Unlock string `json:"unlock"`
 }
 
-// Rules is the fully-parsed scoring configuration.
+// Rules is the fully-parsed scoring configuration. Lowercase JSON tags keep
+// the portal payload contract aligned with the web client's ScoringRules
+// interface (`scoring_rules.penalties` / `.bonuses` / `.support`).
 type Rules struct {
-	Penalties PenaltyConfig
-	Bonuses   BonusConfig
-	Cycle     CycleConfig
-	Support   SupportContact
-	Payout    PayoutConfig
-	Growth    []GrowthLevel
+	Penalties PenaltyConfig  `json:"penalties"`
+	Bonuses   BonusConfig    `json:"bonuses"`
+	Cycle     CycleConfig    `json:"cycle"`
+	Support   SupportContact `json:"support"`
+	Payout    PayoutConfig   `json:"payout"`
+	Growth    []GrowthLevel  `json:"growth"`
 }
 
 // DefaultRules mirrors the migration 052 seed. Used as a fallback when the

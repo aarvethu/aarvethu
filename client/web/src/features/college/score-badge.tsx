@@ -10,5 +10,5 @@ export function CollegeScoreBadge() {
   const { data } = useCollegePortal();
   const health = data?.score_health;
   if (!health) return null;
-  return <ScorePill health={health} className="hidden sm:block" />;
+  return <ScorePill health={health} rules={data?.scoring_rules} className="hidden sm:block" />;
 }

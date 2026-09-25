@@ -32,8 +32,8 @@ export function CollegesTable({ colleges, loading, onEdit, onResetPassword, onDe
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <StudentBadge variant={studentStatusVariant(college.partner_status)}>{COLLEGE_STATUS_LABEL[college.partner_status] || college.partner_status}</StudentBadge>
-              {onViewDetails ? <Btn variant="outline" tone="jade" className="!text-xs !py-1.5" onClick={() => onViewDetails(college)}>View details</Btn> : null}
-              {onEdit ? <Btn variant="outline" tone="jade" className="!text-xs !py-1.5" onClick={() => onEdit(college)}>Edit profile</Btn> : null}
+              {onViewDetails ? <Btn variant="outline" tone="trust" size="sm" onClick={() => onViewDetails(college)}>View details</Btn> : null}
+              {onEdit ? <Btn variant="outline" tone="trust" size="sm" onClick={() => onEdit(college)}>Edit profile</Btn> : null}
               {onResetPassword ? <Btn variant="outline" className="!text-xs !py-1.5" onClick={() => onResetPassword(college)}>Reset password</Btn> : null}
               {(college.partner_status === 'submitted' || college.partner_status === 'under_verification') && onVerify ? <Btn className="!text-xs !py-1.5" onClick={() => onVerify(college)}>Approve</Btn> : null}
               {(college.partner_status === 'submitted' || college.partner_status === 'under_verification') && onCorrect ? <Btn variant="outline" tone="copper" className="!text-xs !py-1.5" onClick={() => onCorrect(college)}>Request correction</Btn> : null}

@@ -45,8 +45,14 @@ export const Card: React.FC<{
 // Btn — primary CTA. Reference tones: jade, copper, midnight, danger.
 // New roles (tokens.ts): trust (primary, non-conversion), growth (success),
 // action (high-value CTAs only — Apply Now / Check Eligibility / Log in).
+// Default tone is trust blue (user-directed deviation 2026-09-25): every
+// portal's default button is primary blue; growth stays for success moments
+// and action for conversion CTAs.
 type Tone = 'jade' | 'copper' | 'midnight' | 'danger' | 'trust' | 'growth' | 'action';
 type Variant = 'solid' | 'outline' | 'ghost';
+// Enterprise button scale (user-directed 2026-09-25): sm = dense data rows,
+// md = current/default 44px touch target, lg = hero conversion CTAs.
+type Size = 'sm' | 'md' | 'lg';
 
 const toneMap: Record<Tone, string> = {
   jade: T.jade,
@@ -58,16 +64,23 @@ const toneMap: Record<Tone, string> = {
   action: T.action,
 };
 
+const SIZE_CLASS: Record<Size, string> = {
+  sm: 'text-xs px-3 py-1.5 min-h-[32px]',
+  md: 'text-sm px-4 py-2 min-h-[44px]',
+  lg: 'text-base px-5 py-2.5 min-h-[48px]',
+};
+
 export const Btn: React.FC<{
   tone?: Tone;
   variant?: Variant;
+  size?: Size;
   full?: boolean;
   className?: string;
   onClick?: () => void;
   disabled?: boolean;
   title?: string;
   children: React.ReactNode;
-}> = ({ tone = 'jade', variant = 'solid', full = false, className = '', onClick, disabled, title, children }) => {
+}> = ({ tone = 'trust', variant = 'solid', size = 'md', full = false, className = '', onClick, disabled, title, children }) => {
   const bg = toneMap[tone] || '#fff';
   const style: React.CSSProperties =
     variant === 'solid'
@@ -77,7 +90,7 @@ export const Btn: React.FC<{
         : { background: C.bubble, color: T.charcoal };
   return (
     <button
-      className={`text-sm font-semibold rounded-xl px-4 py-2 min-h-[44px] outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 disabled:opacity-40 ${full ? 'w-full' : ''} ${className}`}
+      className={`font-semibold rounded-xl outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 disabled:opacity-40 ${SIZE_CLASS[size]} ${full ? 'w-full' : ''} ${className}`}
       style={style}
       onClick={onClick}
       disabled={disabled}
@@ -321,13 +334,13 @@ export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = 
    }
    return (
      <div className="flex items-center gap-3 flex-wrap pb-1">
-       <Btn
-         variant="outline"
-         tone="jade"
-         className="!text-xs"
-         onClick={locate}
-         disabled={status === 'locating'}
-       >
+        <Btn
+          variant="outline"
+          tone="trust"
+          className="!text-xs"
+          onClick={locate}
+          disabled={status === 'locating'}
+        >
          <I.MapPin size={12} className="inline mr-1" />
          {status === 'locating' ? 'Locating…' : 'Use my current location'}
        </Btn>

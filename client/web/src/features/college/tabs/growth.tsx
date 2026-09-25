@@ -25,7 +25,7 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
     <div className="space-y-5">
       <div>
         <p className="text-sm font-bold uppercase tracking-wide text-lumina-muted-foreground">Visibility milestones</p>
-        <h2 className="mt-1 text-2xl font-semibold text-lumina-foreground">Growth Levels</h2>
+        <h2 className="type-h2 mt-1 text-lumina-foreground">Growth Levels</h2>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
@@ -62,7 +62,11 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
               )}
             </div>
             <div className="mt-3 flex items-center gap-3">
-              <StudentProgress value={lv.unlocked ? 100 : lv.progress_pct} className="h-2.5 flex-1" />
+              <StudentProgress
+                value={lv.unlocked ? 100 : lv.progress_pct}
+                tone={lv.unlocked ? 'positive' : 'active'}
+                className="h-2.5 flex-1"
+              />
               <span className="text-xs font-medium text-lumina-muted-foreground tabular-nums">
                 {lv.unlocked ? '100%' : `${lv.progress_pct}%`}
               </span>

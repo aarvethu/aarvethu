@@ -8,9 +8,10 @@ import { I } from '@/components/ui/icons';
 import { StudentBadge } from '@/components/ui/student-feedback';
 import { C } from '@/lib/tokens';
 import { usePortalMotivation } from '@/features/college/hooks';
-import type { PortalAnalytics, ScoreHealth, PortalEarnings } from '@/features/college/hooks';
+import type { PortalAnalytics, ScoreHealth, PortalEarnings, ScoringRules } from '@/features/college/hooks';
 import { PrimaryStatTile, ProgressStatRow } from '@/components/ui/student-stats';
 import { ScoreGauge, scoreZoneColor } from '@/components/ui/score-gauge';
+import { ScoreFactors } from '@/components/ui/score-factors';
 
 function fmtMoney(value: number): string {
   return `₹${value.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
@@ -19,11 +20,13 @@ function fmtMoney(value: number): string {
 export function AnalyticsTab({
   analytics,
   health,
+  rules,
   earnings,
   notify,
 }: {
   analytics: PortalAnalytics;
   health?: ScoreHealth;
+  rules?: ScoringRules;
   earnings?: PortalEarnings;
   notify: (msg: string) => void;
 }) {
@@ -35,24 +38,40 @@ export function AnalyticsTab({
   ];
   return (
     <div className="space-y-4">
-      {/* AARVETHU Score — the college's standing, leading the tab */}
+      {/* AARVETHU Score — score square right, always-on red factors panel left
+          (user-directed deviation 2026-09-25). Factors render at every score
+          level, healthy or at-risk, so colleges always know what to avoid. */}
       {health && (
         <Card className="p-4 sm:p-5">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <p className="text-sm font-semibold flex items-center gap-2 text-lumina-foreground">
-              <I.Shield size={16} color={scoreZoneColor(health.zone)} />
-              AARVETHU Score
-            </p>
-            <StudentBadge variant="info">Rolling 90 days</StudentBadge>
+          <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
+            {/* Factors — left on desktop, below the score on mobile */}
+            <ScoreFactors
+              events={health.penalties}
+              rules={rules}
+              className="order-2 lg:order-1"
+            />
+
+            {/* Square score card — first on mobile, right on desktop */}
+            <div className="order-1 lg:order-2 lg:w-[280px]">
+              <div className="flex h-full flex-col rounded-2xl border border-lumina-border bg-lumina-card p-4 lg:aspect-square">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-lumina-foreground">
+                    <I.Shield size={16} color={scoreZoneColor(health.zone)} />
+                    AARVETHU Score
+                  </p>
+                  <StudentBadge variant="info">Rolling 90 days</StudentBadge>
+                </div>
+                <div className="mt-auto pt-3">
+                  <ScoreGauge health={health} rules={rules} />
+                </div>
+                {health.bonuses && health.bonuses.length > 0 && (
+                  <p className="mt-2 text-[10px] text-lumina-muted-foreground">
+                    {health.bonuses.length} earn-back event{health.bonuses.length === 1 ? '' : 's'} recorded.
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
-          <div className="mt-3">
-            <ScoreGauge health={health} />
-          </div>
-          {health.bonuses && health.bonuses.length > 0 && (
-            <p className="mt-3 text-xs text-lumina-muted-foreground">
-              {health.bonuses.length} earn-back event{health.bonuses.length === 1 ? '' : 's'} recorded.
-            </p>
-          )}
         </Card>
       )}
 
