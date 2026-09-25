@@ -1374,8 +1374,14 @@ self-hosted via `next/font`** (`client/web/src/app/layout.tsx`, exposed as
   is an admitted-students register; `admissions-trends.tsx` adds year-on-year,
   monthly and custom-range admission counts as inline SVG bars (no chart library).
 - **Mandatory profile fields (WS9):** `Submit for verification` is disabled until
-  completion is 100%; Representative/Bank required fields are marked and their
-  server field errors surface inline. The server owns the rule
+  completion is 100%; mandatory fields carry a red `*` via `<Field required>`
+  (an SR-only "(required)" backs the visual cue) and the matching input gets
+  `required`. Marked: Basic `name`/`year established`, Representative
+  `name`/`designation`/`email`/`mobile`, Bank `account_name`/`account_number`/`ifsc`,
+  Admission `eligibility`/`required_documents`, Placement
+  `percentage`/`avg_package`, Infra `campus_area`, Hostel `amenities`, Food
+  `options` — exactly mirroring the server's `requiredSectionFields`; server field
+  errors surface inline. The server owns the rule
   (`validateRequiredSectionFields`).
 - **Transparent fee:** the Apply step-3 shows `college fee + ₹250 platform fee`
   (`components/apply-wizard.tsx`); the student application card derives the same

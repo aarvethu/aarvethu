@@ -87,7 +87,7 @@ export function RepresentativePanel({ c, embedded = false }: { c: CollegeDetail;
           [['name', 'Name', true], ['designation', 'Designation', true], ['email', 'Official email', true],
             ['mobile', 'Official mobile', true], ['department', 'Department', false]] as [keyof typeof rep, string, boolean][]
         ).map(([k, l, required]) => (
-          <Field key={k} label={required ? `${l} *` : l}><TInput required={required} value={rep[k] || ''} onChange={(e) => setRep({ ...rep, [k]: e.target.value })} /></Field>
+          <Field key={k} label={l} required={required}><TInput required={required} value={rep[k] || ''} onChange={(e) => setRep({ ...rep, [k]: e.target.value })} /></Field>
         ))}
       </div>
       {updateSection.isError && (
@@ -153,9 +153,9 @@ export function BankPanel({ c, embedded = false }: { c: CollegeDetail; embedded?
   return (
     <SectionCard embedded={embedded} title="Bank Details" subtitle="Where admission payments and refunds are settled (self-reported).">
       <div className="grid md:grid-cols-2 gap-3">
-        <Field label="Account name *"><TInput required value={bank.account_name} onChange={(e) => setBank({ ...bank, account_name: e.target.value })} /></Field>
-        <Field label="Account number *"><TInput required value={bank.account_number} onChange={(e) => setBank({ ...bank, account_number: e.target.value })} /></Field>
-        <Field label="IFSC *"><TInput required value={bank.ifsc} onChange={(e) => setBank({ ...bank, ifsc: e.target.value })} /></Field>
+        <Field label="Account name" required><TInput required value={bank.account_name} onChange={(e) => setBank({ ...bank, account_name: e.target.value })} /></Field>
+        <Field label="Account number" required><TInput required value={bank.account_number} onChange={(e) => setBank({ ...bank, account_number: e.target.value })} /></Field>
+        <Field label="IFSC" required><TInput required value={bank.ifsc} onChange={(e) => setBank({ ...bank, ifsc: e.target.value })} /></Field>
       </div>
       {updateSection.isError && (
         <p className="text-xs text-red-600">{updateSection.error instanceof Error ? updateSection.error.message : 'Could not save.'}</p>

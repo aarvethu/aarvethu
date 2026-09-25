@@ -87,7 +87,7 @@ export function HostelTab({ c }: { c: CollegeDetail }) {
         </div>
       </div>
 
-      <p className="text-xs font-semibold" style={{ color: T.trust }}>Amenities</p>
+      <p className="text-xs font-semibold" style={{ color: T.trust }}>Amenities<span aria-hidden className="text-red-500"> *</span><span className="sr-only"> (required)</span></p>
       <div className="flex flex-wrap gap-3">
         {HOSTEL_AMENITIES.map((a) => (
           <label key={a} className="flex items-center gap-1.5 text-xs">

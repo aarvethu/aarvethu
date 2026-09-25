@@ -21,6 +21,7 @@ export function SectionEditorTab({ c, section, title }: { c: CollegeDetail; sect
     }
     return out;
   });
+  const REQUIRED = new Set(['eligibility', 'required_documents']);
   const admissionFields = [
     ['eligibility', 'Eligibility'], ['entrance_exam', 'Entrance exam'], ['merit_criteria', 'Merit criteria'],
     ['cutoff', 'Cutoff'], ['counselling', 'Counselling'], ['required_documents', 'Required documents'],
@@ -33,8 +34,8 @@ export function SectionEditorTab({ c, section, title }: { c: CollegeDetail; sect
     <Card className="p-4 space-y-3">
       <div className="grid md:grid-cols-2 gap-3">
         {admissionFields.map(([k, l]) => (
-          <Field key={k} label={l}>
-            <TInput inputMode={k === 'application_fee' || k === 'admission_cancellation_days' ? 'numeric' : undefined} value={a[k] || ''} onChange={(e) => setA({ ...a, [k]: e.target.value })} />
+          <Field key={k} label={l} required={REQUIRED.has(k)}>
+            <TInput required={REQUIRED.has(k)} inputMode={k === 'application_fee' || k === 'admission_cancellation_days' ? 'numeric' : undefined} value={a[k] || ''} onChange={(e) => setA({ ...a, [k]: e.target.value })} />
           </Field>
         ))}
       </div>

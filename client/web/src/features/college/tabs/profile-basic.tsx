@@ -156,9 +156,9 @@ export function BasicInfoPanel({ c, embedded = false }: { c: CollegeDetail; embe
       {/* Basic details grid — read or edit mode */}
       {editing ? (
         <div className="grid md:grid-cols-2 gap-3">
-          <Field label="Name"><TInput value={basic.name} onChange={(e) => setBasic({ ...basic, name: e.target.value })} /></Field>
+          <Field label="Name" required><TInput required value={basic.name} onChange={(e) => setBasic({ ...basic, name: e.target.value })} /></Field>
           <Field label="Short name"><TInput value={basic.short_name} onChange={(e) => setBasic({ ...basic, short_name: e.target.value })} /></Field>
-          <Field label="Year established"><TInput value={basic.established_year} onChange={(e) => setBasic({ ...basic, established_year: e.target.value.replace(/\D/g, '').slice(0, 4) })} /></Field>
+          <Field label="Year established" required><TInput required value={basic.established_year} onChange={(e) => setBasic({ ...basic, established_year: e.target.value.replace(/\D/g, '').slice(0, 4) })} /></Field>
           <Field label="Website"><TInput value={basic.website} onChange={(e) => setBasic({ ...basic, website: e.target.value })} /></Field>
           <Field label="Official email"><TInput value={basic.official_email} onChange={(e) => setBasic({ ...basic, official_email: e.target.value })} /></Field>
           <Field label="Official phone"><TInput value={basic.official_phone} onChange={(e) => setBasic({ ...basic, official_phone: e.target.value })} /></Field>

@@ -134,7 +134,9 @@ export const Modal: React.FC<{
  
  // Field — labeled form field wrapper. The generated id connects the visible
  // label to inputs/selects without requiring every caller to duplicate ids.
- export const Field: React.FC<{ label?: string; children: React.ReactNode }> = ({ label, children }) => {
+ // `required` renders the red mandatory asterisk (and an SR-only "(required)")
+ // so the star is not the only cue for screen readers.
+ export const Field: React.FC<{ label?: string; required?: boolean; children: React.ReactNode }> = ({ label, required, children }) => {
    const generatedId = React.useId();
    const controlId = React.isValidElement<{ id?: string }>(children)
      ? children.props.id || generatedId
@@ -147,6 +149,8 @@ export const Modal: React.FC<{
        {label && (
          <label htmlFor={controlId} className="text-xs font-medium block mb-1" style={{ color: C.body }}>
            {label}
+           {required && <span aria-hidden className="text-red-500"> *</span>}
+           {required && <span className="sr-only"> (required)</span>}
          </label>
        )}
        {child}

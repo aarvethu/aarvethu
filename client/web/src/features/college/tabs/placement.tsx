@@ -14,6 +14,7 @@ export function PlacementTab({ c }: { c: CollegeDetail }) {
     const src = c.placement as Record<string, unknown> | undefined;
     return src ? { ...src } : {};
   });
+  const REQUIRED = new Set(['percentage', 'avg_package']);
   const stats = [
     ['percentage', 'Placement %'], ['avg_package', 'Average package (₹)'], ['median_package', 'Median package (₹)'],
     ['highest_package', 'Highest package (₹)'], ['lowest_package', 'Lowest package (₹)'],
@@ -30,8 +31,8 @@ export function PlacementTab({ c }: { c: CollegeDetail }) {
     <Card className="p-4 space-y-3">
       <div className="grid md:grid-cols-3 gap-3">
         {stats.map(([k, l]) => (
-          <Field key={k} label={l}>
-            <TInput inputMode={k === 'year' ? 'numeric' : 'decimal'} value={p[k] == null ? '' : String(p[k])} onChange={(e) => setP({ ...p, [k]: e.target.value })} />
+          <Field key={k} label={l} required={REQUIRED.has(k)}>
+            <TInput required={REQUIRED.has(k)} inputMode={k === 'year' ? 'numeric' : 'decimal'} value={p[k] == null ? '' : String(p[k])} onChange={(e) => setP({ ...p, [k]: e.target.value })} />
           </Field>
         ))}
       </div>

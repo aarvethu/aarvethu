@@ -32,7 +32,7 @@ export function InfraTab({ c }: { c: CollegeDetail }) {
   return (
     <Card className="p-4 space-y-3">
       <div className="grid md:grid-cols-2 gap-3">
-        <Field label="Campus area"><TInput value={String(form.campus_area ?? '')} onChange={(e) => setForm({ ...form, campus_area: e.target.value })} /></Field>
+        <Field label="Campus area" required><TInput required value={String(form.campus_area ?? '')} onChange={(e) => setForm({ ...form, campus_area: e.target.value })} /></Field>
         <Field label="Buildings"><TInput inputMode="numeric" value={String(form.buildings ?? '')} onChange={(e) => setForm({ ...form, buildings: e.target.value })} /></Field>
         <Field label="Classrooms"><TInput inputMode="numeric" value={String(form.classrooms ?? '')} onChange={(e) => setForm({ ...form, classrooms: e.target.value })} /></Field>
         <Field label="Labs"><TInput inputMode="numeric" value={String(form.labs ?? '')} onChange={(e) => setForm({ ...form, labs: e.target.value })} /></Field>
