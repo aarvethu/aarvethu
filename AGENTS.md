@@ -90,6 +90,33 @@
    College media keys use stable UUID folders (`logo/`, `cover/`, `gallery/`);
    canonical profile URLs use name-only slugs with numeric collision suffixes.
 
+ ### 3.8a Portal visual system (user-directed deviation, 2026-09-25)
+ - **One background — Option B:** every `SHELL_THEMES[theme].backdrop`,
+   `.aur-shell-backdrop`, `body`, and `T.bg`/`T.sand` is the single neutral
+   `#F7F9FC` (`CANVAS_BG`). Only the **sidebar** keeps the portal color. Content
+   cards stay **white** (`--lumina-card` / `T.surface`) on that surface.
+ - **Green-led progress:** `lib/progress-status.ts` is the single status palette —
+   `positive` and `active` are both green `#10B981`, `warning` amber `#D97706`,
+   `stalled` red. No dark/black bar fills; `StudentProgress` track is
+   `bg-lumina-muted`. `score-gauge.tsx` `protected` and `stable` are both
+   `#10B981` (the dark `#047857` protected fill is gone).
+ - **Stat tiles:** `PrimaryStatTile` is a neutral white card with a green icon
+   box (no canvas-primary dependency); `PASTELS`/`SUBJECT_VISUALS` are green-led.
+   `.college-canvas` no longer pins `--lumina-primary`/`--lumina-info` to navy —
+   content inherits Lumina green; navy lives only in `SHELL_THEMES.navy` sidebar
+   chrome.
+ - **Buttons:** `Btn` defaults to `trust` blue `#0052CC` for every non-conversion
+   action. Orange `tone="action"` `#FF6600` is allowed **only** on three value
+   CTAs: **Apply Now**, **Check Eligibility**, **Top Up Credits**.
+ - **OC / Analytics score card:** `ScoreFactors` has a horizontal `preview` mode
+   (first 4 factor chips + `+N more` + active-deduction count + "Read more"
+   dialog showing all points); the Analytics tab lays factors full-width left and
+   a shrunk square score card (`lg:w-[260px]`) right. Factors stay visible at
+   every score level.
+ - **Typography:** `.type-h1/.type-h2` head the guide/admin/support/student and
+   college/admin tab pages (`globals.css` scale ≈ 34/26/21px).
+ - See `docs/client-web-architecture.md` §6.1ac.
+
  ### 4. Verification
  - **Server:** `go build ./...`, `go vet ./...`, `go test ./...`.
  - **Client:** `npx tsc --noEmit`, `npm run lint`, `npm run build`.

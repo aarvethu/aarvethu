@@ -196,8 +196,11 @@ colors + nav). Config lives in `components/nav-config.ts`; themes in
   `localStorage['sidebar-collapsed:<role>']`.
 - **Continuous backdrop**: the shell paints `SHELL_THEMES[theme].backdrop`
   inline; the sidebar is transparent so the gradient shows through with zero seam.
-- **Themes**: `blue` (student) #F3F8FF→#E9F2FF · `green` (student guide, existing growth/Lumina channels) · `orange` (college) #FFF7ED→#FFEDD5
-  · `purple` (admin + support) #F5F3FF→#EDE9FE. Active labels use contrast-safe
+  **Updated by §6.1ac (Option B, 2026-09-25):** every theme's `backdrop` is the
+  single neutral `#F7F9FC`; only the sidebar keeps the portal color.
+- **Themes**: `blue` (student) · `green` (student guide, existing growth/Lumina
+  channels) · `navy` (college; dark sidebar chrome) · `purple` (admin +
+  support). Active labels use contrast-safe
   `activeText`; active pills use 14% `soft` bg + 28%-style `border`.
 - **navMode**: `route` (student: active by pathname, pushes routes) vs `tab`
   (consoles: active by `?tab=` search param, pushes `?tab=<id>` with scroll:false —
@@ -1355,7 +1358,9 @@ self-hosted via `next/font`** (`client/web/src/app/layout.tsx`, exposed as
   `role-shell.tsx` renders when present. `COLLEGE_SHELL.nav` gains **Growth** and
   **Admissions** items; the college content canvas opts into `.college-canvas`
   (`globals.css`), which pins `--lumina-primary`/`--lumina-info` to one navy so
-  cards, buttons and `PrimaryStatTile` stats resolve to a monochrome scale.
+  cards, buttons and `PrimaryStatTile` stats resolve to a monochrome scale
+  (**superseded by §6.1ac**: `.college-canvas` no longer pins navy — content
+  inherits Lumina green; navy stays only on the sidebar chrome).
 - **Score UI:** `components/ui/score-gauge.tsx` (`ScoreGauge` / `ScoreBattery` /
   `ScoreShield` / `ScorePill`, fixed zone status colors) leads the Analytics tab
   alongside holdings / next-payout cards; `ScorePill` renders in the college top
@@ -1402,21 +1407,25 @@ Files: `client/web/src/lib/tokens.ts`, `components/{role-shell.tsx,nav-config.ts
 (user-directed deviation, 2026-09-25)
 
 - **Shared progress palette:** new `lib/progress-status.ts` exports
-  `PROGRESS_STATUS` (positive=green / active=blue #0052CC / warning=amber /
-  stalled=red) plus `progressTone(value, opts)`. `StudentProgress` and
+  `PROGRESS_STATUS` (positive=green / active=green `#10B981` — **recolored from
+  blue by §6.1ac** / warning=amber / stalled=red) plus `progressTone(value, opts)`.
+  `StudentProgress` and
   `ProgressStatRow` accept a `tone` and always render a text label beside the
   color (color is never the only signal). This is the single source of truth for
   progress/health color (AGENTS §3.8).
 - **Green progress bars:** `StudentProgress` fill is now `lumina-success` (green),
   not `lumina-primary` — inside the college `.college-canvas` the old fill
-  rendered dark navy. `ScoreBattery` maps both `protected` and `stable` to green
-  shades; only `needs_attention` (amber) and `at_risk` (red) remain non-green.
+  rendered dark navy. `ScoreBattery` maps both `protected` and `stable` to
+  `#10B981` (the dark `#047857` protected fill is removed — §6.1ac); only
+  `needs_attention` (amber) and `at_risk` (red) remain non-green.
 - **Theme-adaptive shell backdrop:** `SHELL_THEMES[theme].backdrop` is now a
   SOLID light tint of that portal's sidebar color (blue `#F3F8FF`, green
   `#F0FBF6`, navy `#F4F7FC`, purple `#F6F4FE`); `role-shell.tsx` paints the
   region behind the floating content card with it. The Lumina content surface is
   unified at `#F7F9FC` (`CANVAS_BG`, `--lumina-background: 216 45% 98%`), ending
-  the white-vs-gray split inside content.
+  the white-vs-gray split inside content. **Superseded by §6.1ac (Option B)**:
+  every backdrop is now the single neutral `#F7F9FC`; only the sidebar keeps the
+  portal color.
 - **Primary-blue default buttons:** `Btn` default `tone` flips `jade` → `trust`
   (#0052CC) across every portal; `growth` stays for success and `action` for
   conversion CTAs. `Btn` also gains a `size` scale (`sm` 32px / `md` 44px /
@@ -1427,7 +1436,9 @@ Files: `client/web/src/lib/tokens.ts`, `components/{role-shell.tsx,nav-config.ts
   numbers — at every score level. The Analytics tab (`tabs/analytics.tsx`) lays
   out factors left / square score card right (`lg:grid-cols-[1fr_auto]`,
   score-first when stacked). `ScorePill`/`ScoreGauge` always show a top factor
-  even at zero deductions.
+  even at zero deductions. **Updated by §6.1ac**: the tab now uses the
+  horizontal `preview` chips and the score card is shrunk to a `lg:w-[260px]`
+  square on the right.
 - **Type scale:** `globals.css` adds `.type-h1/h2/h3/body/caption`, stepping up
   one notch at `2xl`; `LuminaPageShell` gains `2xl:px-10 2xl:py-8` for lean-back
   viewports.
@@ -1439,3 +1450,58 @@ Files: `client/web/src/lib/{progress-status.ts,tokens.ts}`,
 `components/{role-shell.tsx,ui/{student-feedback.tsx,student-stats.tsx,score-gauge.tsx,score-factors.tsx,index.tsx,student-page-shell.tsx}}`,
 `styles/globals.css`, `features/college/{college-area.tsx,score-badge.tsx,profile/profile-editor-page.tsx,tabs/{analytics.tsx,growth.tsx,questions.tsx}}`,
 `features/shared/colleges-table.tsx`, `server/internal/domain/trustscore/model.go`.
+
+### §6.1ac Portal visual unification — Option B background, green progress, blue/orange buttons, OC score card
+(user-directed deviation, 2026-09-25)
+
+Supersedes the conflicting bullets of §6.1aa (college monochrome canvas) and
+§6.1ab (per-portal tinted backdrop, blue `active` progress, vertical score
+factors). Every requirement already landed in §6.1ab that is not restated here
+stays as-is.
+
+- **One neutral background (Option B):** `SHELL_THEMES.blue/green/navy/purple
+  .backdrop` are all `CANVAS_BG` `#F7F9FC`; `.aur-shell-backdrop`, `body`, and
+  `T.bg`/`T.sand` match. Only the sidebar keeps the portal color, so the region
+  behind/beside the floating content card is the same neutral on every portal —
+  ending the white-behind-content seam. Content cards stay **white**
+  (`--lumina-card` / `T.surface`) on the `#F7F9FC` surface.
+- **Green-led progress / score:** `PROGRESS_STATUS.active` is now green
+  (`T.growth` `#10B981`), not blue, so ordinary in-flight bars are green;
+  `warning` amber `#D97706` + `stalled` red remain for genuine attention/danger.
+  `StudentProgress` track is `bg-lumina-muted` (never dark). `score-gauge.tsx`
+  `protected` drops the dark `#047857` → `#10B981` (same as `stable`); amber/red
+  unchanged.
+- **Neutral stat tiles:** `student-stats.tsx` `PrimaryStatTile` is now a neutral
+  white card with a green icon box — it no longer resolves to the canvas primary;
+  `PASTELS` and `SUBJECT_VISUALS` are recolored green-led. `.college-canvas` no
+  longer pins `--lumina-primary`/`--lumina-info` to navy; content inherits the
+  Lumina green (the dark navy sidebar chrome stays on `SHELL_THEMES.navy` only).
+- **Blue default buttons, orange only for value CTAs:** `Btn` default `trust`
+  (#0052CC) is enforced across every non-conversion button (Create / Save /
+  Upload / Edit / Approve / Request correction / View / Explore etc.). Orange
+  `tone="action"` (#FF6600) is reserved for exactly three CTAs: **Apply Now**
+  (`college-profile/profile-sidebar.tsx`, `profile-hero.tsx`), **Check
+  Eligibility** (`apply-wizard.tsx`), and **Top Up Credits**
+  (`features/guide/tabs/wallet.tsx`).
+- **OC view — Analytics AARVETHU score card:** `score-factors.tsx` gains a
+  horizontal `preview` mode (wrapping chips of the first 4 potential factors +
+  `+N more` + active-deduction count + "Read more"). `tabs/analytics.tsx` lays
+  the expanded factors **full-width LEFT** and the score card shrunk to a
+  **square RIGHT** (`lg:w-[260px]`, `lg:aspect-square lg:min-h-[220px]`,
+  `self-start`). "Read more" opens the full `ScoreFactors` (all active deductions
+  + every potential factor + earn-back) in the existing `Modal`. Factors stay
+  visible at every score level (loss-aversion reference).
+- **Typography:** `.type-h1/.type-h2` are applied to the page headers of
+  `features/{guide/guide-area,admin/admin-area,support/support-area}.tsx`,
+  `features/student/dashboard.tsx`, and the college/admin tab headers
+  (`tabs/{applications,admissions,overview}.tsx`,
+  `profile/profile-editor-page.tsx`, `admin/trust-panel.tsx`); the stray navy
+  Overview heading is removed.
+
+Files: `client/web/src/lib/{tokens.ts,progress-status.ts}`,
+`components/ui/{index.tsx,student-feedback.tsx,student-stats.tsx,score-gauge.tsx,score-factors.tsx}`,
+`styles/globals.css`, `features/college/tabs/{analytics,applications,admissions,overview,profile}.tsx`,
+`features/college/{college-area.tsx,profile/{profile-editor-page.tsx,media-upload-dialog.tsx}}`,
+`features/{admin/{admin-area,trust-panel,partners-panel,partners-upload-dialog}.tsx,guide/{guide-area,tabs/wallet}.tsx,support/{support-area,college-management}.tsx,shared/{colleges-table,shared-panels}.tsx,student/{dashboard,application-card}.tsx}`,
+`app/{about,cutoff-predictor,saved-colleges}/page.tsx`,
+`components/{college-card.tsx,college-photo-card.tsx,college-profile/{profile-sidebar.tsx,profile-hero.tsx}}`.

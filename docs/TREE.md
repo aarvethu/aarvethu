@@ -123,8 +123,10 @@ client/web/
     │       ├── dual-range.tsx     # DualRange — accessible min/max slider (search Fee, §6.1f)
     │       ├── student-page-shell.tsx # LuminaPageShell + StudentPageShell alias (§6.1r)
     │       ├── student-card.tsx   # 32px borderless Lumina content-card primitives
-    │       ├── student-feedback.tsx # Lumina badges, progress, and loading skeleton
-    │       ├── student-stats.tsx  # Gradient/pastel/progress stats + SUBJECT_VISUALS
+    │       ├── student-feedback.tsx # Lumina badges, green-led progress, and loading skeleton
+    │       ├── student-stats.tsx  # Green-led stat tiles/progress + SUBJECT_VISUALS
+    │       ├── score-gauge.tsx    # AARVETHU Score shield/battery/gauge (§6.1aa/§6.1ac)
+    │       ├── score-factors.tsx  # Always-visible score factors + horizontal preview (§6.1ac)
     │       └── icons.tsx          # Inline SVG icon components (I.Search, I.Bell, …)
     ├── features/                  # Domain/role-aligned feature folders (AGENTS.md §5, §6.4)
     │   ├── shared/
