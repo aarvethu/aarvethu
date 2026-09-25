@@ -98,19 +98,21 @@ function FactorRow({ factor, tone }: { factor: Factor; tone: 'loss' | 'gain' }) 
 export function ScoreFactors({
   events,
   rules,
-  compact = false,
+  preview = false,
   onReadMore,
   className = '',
 }: {
   events?: ScoreEvent[];
   rules?: ScoringRules;
-  compact?: boolean;
+  preview?: boolean;
   onReadMore?: () => void;
   className?: string;
 }) {
   const active = activeDeductions(events);
   const potential = potentialPenalties(rules);
   const earnBack = earnBackBonuses(rules);
+  const shown = potential.slice(0, 4);
+  const hidden = potential.length - shown.length;
 
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -123,20 +125,45 @@ export function ScoreFactors({
     </div>
   );
 
-  // Compact mode: header + one status line + "Read more" that opens the full
-  // panel in a dialog. The full (default) rendering below is unchanged.
-  if (compact) {
+  // Preview mode (user-directed 2026-09-25): the panel renders HORIZONTALLY on
+  // the Analytics tab — a wrapping row of the first few factor chips plus the
+  // active-deduction count — so it uses the wide left column instead of a tall
+  // vertical list. "Read more" opens the full panel (all deductions + every
+  // potential factor + earn-back) in the dialog. Kept always visible at every
+  // score level as a permanent loss-aversion reference.
+  if (preview) {
     return (
       <div
-        className={`rounded-2xl border border-red-200 bg-red-50 p-4 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300 ${className}`}
+        className={`flex h-full flex-col rounded-2xl border border-red-200 bg-red-50 p-4 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300 ${className}`}
       >
         {header}
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <p className={`text-xs font-medium ${active.length > 0 ? '' : 'text-green-700'}`}>
-            {active.length > 0
-              ? `${active.length} active deduction${active.length === 1 ? '' : 's'} now`
-              : 'No active deductions — you are clear right now.'}
-          </p>
+        <p className={`mt-2 text-xs font-medium ${active.length > 0 ? '' : 'text-green-700'}`}>
+          {active.length > 0
+            ? `${active.length} active deduction${active.length === 1 ? '' : 's'} now`
+            : 'No active deductions — you are clear right now.'}
+        </p>
+        {shown.length > 0 ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {shown.map((f) => (
+              <span
+                key={f.label}
+                className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-white/70 px-2.5 py-1 text-[11px] font-semibold dark:border-red-900 dark:bg-red-950/40"
+              >
+                <I.Alert size={11} />
+                {f.label}
+                <span className="tabular-nums">−{Math.abs(f.points)}</span>
+              </span>
+            ))}
+            {hidden > 0 && (
+              <span className="inline-flex items-center rounded-full border border-red-200 bg-white/70 px-2.5 py-1 text-[11px] font-semibold dark:border-red-900 dark:bg-red-950/40">
+                +{hidden} more
+              </span>
+            )}
+          </div>
+        ) : (
+          <p className="mt-2 text-xs opacity-80">Scoring factors unavailable right now.</p>
+        )}
+        <div className="mt-auto flex justify-end pt-3">
           <Btn size="sm" variant="outline" tone="danger" aria-haspopup="dialog" onClick={onReadMore}>
             Read more
           </Btn>

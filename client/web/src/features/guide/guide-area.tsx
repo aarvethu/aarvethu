@@ -32,10 +32,10 @@ export function GuideArea() {
   return (
     <LuminaPageShell className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold text-lumina-foreground">
+        <h1 className="type-h1 text-lumina-foreground">
           Student Guide
         </h1>
-        <p className="mt-1 text-sm text-lumina-muted-foreground">
+        <p className="mt-2 text-sm text-lumina-muted-foreground">
           Welcome, {gate.user?.name}. Help students move from college interest
           to an application ready for payment.
         </p>

@@ -87,7 +87,7 @@ export function AdmissionsTab() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm font-bold uppercase tracking-wide text-lumina-muted-foreground">Enrolled students</p>
-          <h2 className="mt-1 text-2xl font-semibold text-lumina-foreground">Admissions</h2>
+          <h2 className="type-h2 mt-1 text-lumina-foreground">Admissions</h2>
         </div>
         <Btn
           className="!text-xs"

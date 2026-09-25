@@ -90,7 +90,7 @@ export function AdminArea() {
  
    return (
       <LuminaPageShell>
-       <h1 className="text-2xl font-bold mb-1" style={{ color: T.trust }}>
+       <h1 className="type-h1 mb-2" style={{ color: T.trust }}>
          AARVETHU Super Admin
        </h1>
        <p className="text-sm mb-4" style={{ color: C.body }}>
@@ -225,7 +225,7 @@ export function AdminArea() {
                  </p>
                </div>
                <div className="flex gap-2">
-                 <Btn variant="outline" tone="copper" className="!text-xs !py-1.5" onClick={() => setQuestionTarget({ type: 'student', email: u.email })}>
+                 <Btn variant="outline" tone="trust" className="!text-xs !py-1.5" onClick={() => setQuestionTarget({ type: 'student', email: u.email })}>
                    Raise question
                  </Btn>
                  <Btn variant="outline" tone={u.suspended ? 'jade' : 'danger'} className="!text-xs !py-1.5" onClick={() => setSuspendTarget({ type: 'student', email: u.email })}>

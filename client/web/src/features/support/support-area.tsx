@@ -22,7 +22,7 @@
  
    return (
       <LuminaPageShell>
-       <h1 className="text-2xl font-bold mb-1" style={{ color: T.trust }}>
+       <h1 className="type-h1 mb-2" style={{ color: T.trust }}>
          Support / Admin
        </h1>
        <p className="text-sm mb-5" style={{ color: C.body }}>

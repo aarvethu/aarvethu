@@ -16,9 +16,10 @@ export type ScoreZone = 'protected' | 'stable' | 'needs_attention' | 'at_risk';
 
 // User-directed deviation 2026-09-25: protected + stable are BOTH green
 // (positive), so the score battery never renders a dark navy/blue fill. Amber
-// and red remain for genuine attention/at-risk states.
+// and red remain for genuine attention/at-risk states. No dark #047857 fill —
+// the green-led Progress Color Guide uses #10B981 for both healthy zones.
 const ZONE_COLOR: Record<ScoreZone, string> = {
-  protected: '#047857',
+  protected: '#10B981',
   stable: '#10B981',
   needs_attention: '#D97706',
   at_risk: '#DC2626',

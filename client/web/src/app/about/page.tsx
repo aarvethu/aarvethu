@@ -121,7 +121,7 @@ export default function AboutPage() {
             <p className="mt-2 text-white/85 text-sm md:text-base">
               Search verified colleges, compare outcomes and apply in one trusted place.
             </p>
-            <Btn tone="action" className="mt-6" onClick={() => router.push('/search')}>
+            <Btn tone="trust" className="mt-6" onClick={() => router.push('/search')}>
               Explore Colleges →
             </Btn>
           </div>

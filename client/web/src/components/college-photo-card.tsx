@@ -168,7 +168,7 @@ export const CollegePhotoCard: React.FC<{
           </div>
         </div>
         <div className="flex gap-2 mt-2">
-          <Btn variant="outline" tone="action" className="flex-1" onClick={goView}>
+          <Btn variant="outline" tone="trust" className="flex-1" onClick={goView}>
             View Details →
           </Btn>
           <button

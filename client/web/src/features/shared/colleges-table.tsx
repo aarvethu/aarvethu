@@ -36,7 +36,7 @@ export function CollegesTable({ colleges, loading, onEdit, onResetPassword, onDe
               {onEdit ? <Btn variant="outline" tone="trust" size="sm" onClick={() => onEdit(college)}>Edit profile</Btn> : null}
               {onResetPassword ? <Btn variant="outline" className="!text-xs !py-1.5" onClick={() => onResetPassword(college)}>Reset password</Btn> : null}
               {(college.partner_status === 'submitted' || college.partner_status === 'under_verification') && onVerify ? <Btn className="!text-xs !py-1.5" onClick={() => onVerify(college)}>Approve</Btn> : null}
-              {(college.partner_status === 'submitted' || college.partner_status === 'under_verification') && onCorrect ? <Btn variant="outline" tone="copper" className="!text-xs !py-1.5" onClick={() => onCorrect(college)}>Request correction</Btn> : null}
+              {(college.partner_status === 'submitted' || college.partner_status === 'under_verification') && onCorrect ? <Btn variant="outline" tone="trust" className="!text-xs !py-1.5" onClick={() => onCorrect(college)}>Request correction</Btn> : null}
               {college.partner_status === 'verified' && onSuspend ? <Btn variant="outline" tone="danger" className="!text-xs !py-1.5" onClick={() => onSuspend(college)}>Suspend</Btn> : null}
               {college.partner_status === 'suspended' && onRestore ? <Btn className="!text-xs !py-1.5" onClick={() => onRestore(college)}>Restore</Btn> : null}
               {onDelete ? <Btn variant="outline" tone="danger" className="!text-xs !py-1.5" onClick={() => onDelete(college)}>Delete</Btn> : null}

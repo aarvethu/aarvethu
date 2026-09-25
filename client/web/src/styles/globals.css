@@ -44,14 +44,13 @@
   color: hsl(var(--lumina-foreground));
 }
 
-/* College enterprise canvas (user-directed rebrand 2026-09-24): pins the
-   college portal's Lumina content to ONE navy primary so cards, buttons and
-   stats resolve to a single monochrome scale (light/darker tints only) rather
-   than multicolor pastels. Status semantics (success/warning/destructive)
-   remain untouched. */
+/* College canvas (user-directed 2026-09-25): the former navy monochrome pin is
+   REMOVED so college content no longer resolves to dark. Content now inherits
+   the platform Lumina green primary; the dark navy sidebar chrome stays on
+   SHELL_THEMES.navy only. The class is retained as a scope hook. */
 .college-canvas {
-  --lumina-primary: 221 74% 17%;
-  --lumina-info: 221 74% 17%;
+  --lumina-primary: 160 84% 39%;
+  --lumina-info: 199 89% 48%;
 }
 
 :where(.student-page-shell *, .lumina-page-shell *) {
@@ -174,25 +173,23 @@ body {
 body {
   margin: 0;
   font-family: var(--font-sans), system-ui, sans-serif;
-  background: #F9FAFB;
+  background: #F7F9FC;
   color: #0F172A;
   /* iOS safe-area handling — keep the page clear of notches/home indicator. */
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-/* Blue shell default — the pre-hydration paint for the student (blue) shell.
-   User-directed deviation 2026-09-25: the shell backdrop is now a SOLID light
-   tint of the portal's sidebar color (no gradient) so the region behind the
-   floating content card belongs to the same color family as the left sidebar.
-   RoleShell paints SHELL_THEMES[theme].backdrop inline per portal; this class
-   only styles the student default / pre-hydration paint. */
+/* Shell backdrop default (Option B, user-directed 2026-09-25): every portal's
+   outer background + content surface is the ONE neutral #F7F9FC; only the
+   sidebar keeps the portal color. RoleShell paints SHELL_THEMES[theme].backdrop
+   inline (also #F7F9FC); this class only styles the pre-hydration paint. */
 .aur-shell-backdrop {
-  background: #F3F8FF;
+  background: #F7F9FC;
 }
 
 /* .aur-input — shared input affordance (UI-refactor Phase A, the reported
-   search-bar bug): white surface on the #F9FAFB page bg + trust-blue focus
+   search-bar bug): white surface on the #F7F9FC page bg + trust-blue focus
    ring. The base bg/border live HERE (not inline) so the :focus rule below
    can override them — inline styles always beat class rules. */
 .aur-input {

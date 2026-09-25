@@ -152,7 +152,7 @@ export function TrustPanel() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm font-bold uppercase tracking-wide text-lumina-muted-foreground">Scoring configuration</p>
-          <h2 className="mt-1 text-2xl font-semibold text-lumina-foreground">Trust &amp; Payouts</h2>
+          <h2 className="type-h2 mt-1 text-lumina-foreground">Trust &amp; Payouts</h2>
         </div>
         <Btn className="!text-xs" disabled={save.isPending} onClick={saveAll}>
           {save.isPending ? 'Saving…' : 'Save all rules'}

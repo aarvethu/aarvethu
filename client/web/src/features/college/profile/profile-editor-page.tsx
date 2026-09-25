@@ -73,7 +73,7 @@ function SectionCard({ id, title, complete, editing, onEdit, readOnlyNote, child
             {complete ? <><I.ShieldCheck size={13} /> Complete</> : 'Incomplete'}
           </StudentBadge>
         </div>
-        {readOnlyNote ? <StudentBadge variant="info">{readOnlyNote}</StudentBadge> : <Btn tone="action" variant={editing || complete ? 'outline' : 'solid'} className="!text-xs" onClick={onEdit}>
+        {readOnlyNote ? <StudentBadge variant="info">{readOnlyNote}</StudentBadge> : <Btn tone="trust" variant={editing || complete ? 'outline' : 'solid'} className="!text-xs" onClick={onEdit}>
           {editing ? 'Done' : complete ? <><I.Pencil size={13} className="mr-1 inline" /> Edit</> : <>Complete now <I.ArrowR size={13} className="ml-1 inline" /></>}
         </Btn>}
       </div>
@@ -153,7 +153,7 @@ export function CollegeProfileEditorPage({ college, completion, arv, verificatio
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold text-lumina-foreground">My Profile</h1>
+              <h1 className="type-h1 text-lumina-foreground">My Profile</h1>
               <StudentBadge variant="info" appearance="solid">ARV {arv.level.name} · {arv.score}</StudentBadge>
             </div>
             <p className="mt-1 text-sm text-lumina-muted-foreground">Your editable profile mirrors what students see publicly.</p>

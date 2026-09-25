@@ -95,6 +95,7 @@ export function WalletTab() {
           </Field>
           <Btn
             full
+            tone="action"
             className="mt-4"
             disabled={topup.isPending}
             onClick={() => topup.mutate(Number(credits))}

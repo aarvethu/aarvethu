@@ -6,7 +6,7 @@
  //   action #FF6600  — ONLY high-value CTAs: "Apply Now", "Check Eligibility", "Top-Up Credits",
  //                     "Sponsor Profile", "Log in"
  //   growth #10B981  — success toasts, verified/synced states, placement/active-drive indicators
- //   bg     #F9FAFB  — page background (replaces #ECEFF4)
+ //   bg     #F7F9FC  — page background (unified with CANVAS_BG)
  //   surface #FFFFFF — cards
  //   ink    #0F172A  — primary text
  //   body   #475569  — secondary text
@@ -21,7 +21,7 @@
    trust: '#0052CC',
    action: '#FF6600',
    growth: '#10B981',
-   bg: '#F9FAFB',
+   bg: '#F7F9FC',
    surface: '#FFFFFF',
    ink: '#0F172A',
    body: '#475569',
@@ -32,7 +32,7 @@
    midnight: '#0052CC', // was #0A1F44 navy → trust
    copper: '#FF6600',   // was #C47A52 → action
    jade: '#10B981',     // was #3CA6A0 → growth
-   sand: '#F9FAFB',     // was #ECEFF4 → bg (fixes input-vs-page split brain)
+   sand: '#F7F9FC',     // was #ECEFF4 → bg (fixes input-vs-page split brain)
    charcoal: '#0F172A', // was #202027 → ink
  } as const;
  
@@ -124,7 +124,7 @@ export const SHELL_THEMES: Record<ShellTheme, ShellThemeColors> = {
     primary: '#0052CC',
     activeText: '#0052CC',
     soft: 'rgba(0, 82, 204, 0.14)',
-    backdrop: '#F3F8FF',
+    backdrop: CANVAS_BG,
     border: 'rgba(0, 82, 204, 0.28)',
     hairline: 'rgba(0, 82, 204, 0.14)',
   },
@@ -132,17 +132,20 @@ export const SHELL_THEMES: Record<ShellTheme, ShellThemeColors> = {
     primary: '#10B981',
     activeText: '#0F172A',
     soft: 'rgba(16, 185, 129, 0.14)',
-    backdrop: '#F0FBF6',
+    backdrop: CANVAS_BG,
     border: 'rgba(16, 185, 129, 0.28)',
     hairline: 'rgba(16, 185, 129, 0.16)',
   },
   navy: {
     // College enterprise rebrand (user-directed deviation 2026-09-24):
-    // solid dark-blue sidebar, white text, monochrome content canvas.
+    // solid dark-blue sidebar, white text. Backdrop is the unified neutral
+    // content surface (Option B, user-directed 2026-09-25) — the sidebar keeps
+    // its portal color but the region behind/beside the content card is
+    // #F7F9FC on every portal, so there is no white-behind-content seam.
     primary: '#0B1F4B',
     activeText: '#FFFFFF',
     soft: 'rgba(255, 255, 255, 0.14)',
-    backdrop: '#F4F7FC',
+    backdrop: CANVAS_BG,
     border: 'rgba(255, 255, 255, 0.28)',
     hairline: 'rgba(255, 255, 255, 0.14)',
     sidebarBg: '#0B1F4B',
@@ -154,7 +157,7 @@ export const SHELL_THEMES: Record<ShellTheme, ShellThemeColors> = {
     primary: '#7C3AED',
     activeText: '#5B21B6',
     soft: 'rgba(124, 58, 237, 0.12)',
-    backdrop: '#F6F4FE',
+    backdrop: CANVAS_BG,
     border: '#E9D5FF',
     hairline: 'rgba(124, 58, 237, 0.14)',
   },

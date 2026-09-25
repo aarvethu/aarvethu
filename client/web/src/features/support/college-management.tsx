@@ -76,7 +76,7 @@ export function CollegeManagement() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-2xl font-semibold text-lumina-foreground">College Management</h2><p className="mt-1 text-sm text-lumina-muted-foreground">Provision accounts and maintain college profiles.</p></div>
-        <Btn tone="action" onClick={() => setShowCreate(true)}>Create College</Btn>
+        <Btn tone="trust" onClick={() => setShowCreate(true)}>Create College</Btn>
       </div>
       {colleges.error ? <StudentCard className="p-5"><StudentInlineError>{colleges.error instanceof Error ? colleges.error.message : 'Unable to load colleges.'}</StudentInlineError></StudentCard> : null}
       <CollegesTable

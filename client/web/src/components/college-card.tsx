@@ -203,7 +203,7 @@
  
        {/* Actions row: view + save + compare (reference L727) */}
        <div className="flex gap-2">
-         <Btn tone="action" className="flex-1" onClick={onView}>
+          <Btn tone="trust" className="flex-1" onClick={onView}>
            View profile
          </Btn>
          {onSave && (

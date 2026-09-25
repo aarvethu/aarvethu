@@ -104,7 +104,7 @@ export function PartnersPanel() {
                       <Btn variant="ghost" className="!min-h-0 !px-2 !py-1" disabled={index === 0 || reorder.isPending} onClick={() => move(kind, index, -1)}>↑</Btn>
                       <Btn variant="ghost" className="!min-h-0 !px-2 !py-1" disabled={index === list.length - 1 || reorder.isPending} onClick={() => move(kind, index, 1)}>↓</Btn>
                       <Btn variant="outline" tone="trust" className="!text-xs !py-1.5" onClick={() => setUploadTarget(p)}>Replace logo</Btn>
-                      <Btn variant="outline" tone="copper" className="!text-xs !py-1.5" onClick={() => setEditTarget(p)}>
+                      <Btn variant="outline" tone="trust" className="!text-xs !py-1.5" onClick={() => setEditTarget(p)}>
                         <I.Pencil size={12} className="mr-1 inline" /> Edit
                       </Btn>
                       <Btn variant="outline" tone="danger" className="!text-xs !py-1.5" onClick={() => setDeleteTarget(p)}>
@@ -212,7 +212,7 @@ function PartnerFormModal({ title, initialTitle = '', initialWebsite = '', submi
         </div>
         <div className="flex justify-end gap-2">
           <Btn variant="ghost" onClick={onClose} disabled={submitting}>Cancel</Btn>
-          <Btn tone="action" disabled={!valid || submitting} onClick={() => onSubmit(value.trim(), website.trim())}>
+          <Btn tone="trust" disabled={!valid || submitting} onClick={() => onSubmit(value.trim(), website.trim())}>
             {submitting ? 'Saving…' : 'Save'}
           </Btn>
         </div>

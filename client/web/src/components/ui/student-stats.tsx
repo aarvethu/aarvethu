@@ -5,25 +5,31 @@ import { PROGRESS_STATUS, type ProgressTone } from '@/lib/progress-status';
 const GRADIENTS = {
   success: 'from-green-500 to-emerald-600',
   danger: 'from-red-500 to-rose-600',
-  info: 'from-blue-500 via-blue-600 to-indigo-600',
+  info: 'from-emerald-500 via-teal-500 to-green-600',
 } as const;
 
+// Green-led Progress Color Guide (user-directed 2026-09-25): stat tiles are
+// green-primary with one neutral, one info-blue, and amber used only for
+// status. No dark/black fills. Keys are kept for compile compatibility; the
+// meaning is "dominant accent", not the literal hue.
 const PASTELS = {
-  indigo: 'bg-indigo-100 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-300',
-  teal: 'bg-teal-100 text-teal-600 dark:bg-teal-950/40 dark:text-teal-300',
-  sky: 'bg-sky-100 text-sky-600 dark:bg-sky-950/40 dark:text-sky-300',
-  violet: 'bg-violet-100 text-violet-600 dark:bg-violet-950/40 dark:text-violet-300',
-  orange: 'bg-orange-100 text-orange-600 dark:bg-orange-950/40 dark:text-orange-300',
+  indigo: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
+  teal: 'bg-teal-100 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300',
+  sky: 'bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300',
+  violet: 'bg-slate-100 text-slate-600 dark:bg-slate-800/60 dark:text-slate-300',
+  orange: 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300',
 } as const;
 
 export type PastelStatTone = keyof typeof PASTELS;
 
+// Green-led subject accents (no loud multicolor). The palette opens on the
+// growth green and steps through teal/green tints, with a single info-blue.
 export const SUBJECT_VISUALS = [
-  { accent: '#0d9488', background: '#ccfbf1', tone: 'teal' },
-  { accent: '#4f46e5', background: '#e0e7ff', tone: 'indigo' },
-  { accent: '#0284c7', background: '#e0f2fe', tone: 'sky' },
-  { accent: '#7c3aed', background: '#f3e8ff', tone: 'violet' },
-  { accent: '#ea580c', background: '#ffedd5', tone: 'orange' },
+  { accent: '#10B981', background: '#d1fae5', tone: 'indigo' },
+  { accent: '#14B8A6', background: '#ccfbf1', tone: 'teal' },
+  { accent: '#0EA5E9', background: '#e0f2fe', tone: 'sky' },
+  { accent: '#059669', background: '#d1fae5', tone: 'indigo' },
+  { accent: '#D97706', background: '#fef3c7', tone: 'orange' },
 ] as const;
 
 export function GradientStatCard({
@@ -91,10 +97,11 @@ export function PastelStatTile({
   return onClick ? <button type="button" onClick={onClick} className={className}>{content}</button> : <div className={className}>{content}</div>;
 }
 
-// PrimaryStatTile — the college enterprise monochrome stat recipe (rebrand
-// 2026-09-24). Same geometry as PastelStatTile but resolves to the canvas
-// primary (navy inside `.college-canvas`), so enterprise pages show one
-// primary scale instead of candy pastels.
+// PrimaryStatTile — the platform stat recipe (user-directed 2026-09-25). Same
+// geometry as PastelStatTile but a NEUTRAL white card with a green icon box, so
+// every portal (college analytics/overview/growth/applications/admissions,
+// admin, student) reads on the green-led Progress Color Guide. It no longer
+// resolves to the (former) dark canvas primary, so no navy/dark fills leak in.
 export function PrimaryStatTile({
   icon,
   value,
@@ -113,7 +120,7 @@ export function PrimaryStatTile({
   const content = (
     <>
       <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lumina-primary/10 text-lumina-primary">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
           {icon}
         </span>
         <span className="min-w-0">
@@ -122,11 +129,11 @@ export function PrimaryStatTile({
           {hint && <span className="mt-1 block text-[10px] text-lumina-muted-foreground">{hint}</span>}
         </span>
       </div>
-      {action && <span className="mt-3 block text-[11px] font-semibold text-lumina-primary">{action} →</span>}
+      {action && <span className="mt-3 block text-[11px] font-semibold text-emerald-700">{action} →</span>}
     </>
   );
   const className =
-    'student-card-hover w-full rounded-2xl border border-lumina-primary/15 bg-lumina-primary/[0.06] p-4 text-left shadow-sm outline-none hover:-translate-y-1 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2';
+    'student-card-hover w-full rounded-2xl border border-lumina-border bg-lumina-card p-4 text-left shadow-sm outline-none hover:-translate-y-1 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2';
   return onClick ? (
     <button type="button" onClick={onClick} className={className}>{content}</button>
   ) : (

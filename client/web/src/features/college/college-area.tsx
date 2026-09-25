@@ -125,7 +125,7 @@ export function CollegeArea() {
             )}
           </div>
           <Btn
-            tone="copper"
+            tone="trust"
             className="w-full !text-xs sm:w-auto"
             onClick={handleSubmit}
             disabled={submitting || submit.isPending || data.completion.percent < 100}
@@ -147,7 +147,7 @@ export function CollegeArea() {
           completion={data.completion}
           arv={data.arv}
           verificationAction={notVerified && !suspended ? (
-            <Btn tone="action" variant={data.completion.percent === 100 ? 'solid' : 'outline'} className="w-full !text-xs sm:w-auto" onClick={handleSubmit} disabled={submitting || submit.isPending || data.completion.percent < 100} title={data.completion.percent < 100 ? 'Complete all required profile sections first' : undefined}>
+            <Btn tone="trust" variant={data.completion.percent === 100 ? 'solid' : 'outline'} className="w-full !text-xs sm:w-auto" onClick={handleSubmit} disabled={submitting || submit.isPending || data.completion.percent < 100} title={data.completion.percent < 100 ? 'Complete all required profile sections first' : undefined}>
               {submitting || submit.isPending ? 'Submitting…' : status === 'correction_required' ? 'Resubmit for verification' : 'Submit for verification'}
             </Btn>
           ) : undefined}

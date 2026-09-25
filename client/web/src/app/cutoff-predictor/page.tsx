@@ -101,7 +101,7 @@
               />
             </Field>
             <div className="flex items-end">
-              <Btn tone="action" className="w-full" onClick={() => setChecked(true)} disabled={!exam}>
+              <Btn tone="trust" className="w-full" onClick={() => setChecked(true)} disabled={!exam}>
                 Check cutoffs
               </Btn>
             </div>

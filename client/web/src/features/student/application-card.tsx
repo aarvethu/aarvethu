@@ -528,7 +528,7 @@ export const StudentApplicationCard: React.FC<{
           {app.status === 'confirmed' && cancelEligibility?.eligible && (
             <Btn
               variant="outline"
-              tone="copper"
+              tone="trust"
               className="!text-xs !py-2 !min-h-[40px] hidden sm:inline-flex"
               disabled={cancelAdmission.isPending}
               onClick={() => setConfirmAction('cancel')}

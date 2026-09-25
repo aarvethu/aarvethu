@@ -2,7 +2,8 @@
 // (user-directed deviation 2026-09-25). The Progress Color Guide maps:
 //
 //   positive (green)  — achieved / on track / unlocked / completed
-//   active   (blue)   — in progress / pending / running
+//   active   (green)  — in progress / pending / running (green-led guide: an
+//                       ordinary in-flight bar is green, never blue)
 //   warning  (amber)  — approaching a deadline / needs correction
 //   stalled  (red)    — failed / overdue / suspended / rejected
 //
@@ -11,7 +12,7 @@
 // Color is never the only signal: each tone also carries a label and an arrow
 // direction for an icon/accessible cue. The hex values are the documented
 // status-color exception (like SUBJECT_VISUALS / score zones) built on the
-// established T/C tokens — not new brand colors.
+// established T/C tokens — not new brand colors. No dark/black fills.
 import { T, C } from '@/lib/tokens';
 
 export type ProgressTone = 'positive' | 'active' | 'warning' | 'stalled';
@@ -28,7 +29,7 @@ export interface ProgressStatusDef {
 
 export const PROGRESS_STATUS: Record<ProgressTone, ProgressStatusDef> = {
   positive: { tone: 'positive', color: T.growth, label: 'On track', arrow: 'up' },
-  active: { tone: 'active', color: T.trust, label: 'In progress', arrow: 'right' },
+  active: { tone: 'active', color: T.growth, label: 'In progress', arrow: 'right' },
   warning: { tone: 'warning', color: '#D97706', label: 'Needs attention', arrow: 'down' },
   stalled: { tone: 'stalled', color: C.danger, label: 'Stalled', arrow: 'down' },
 };

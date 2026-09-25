@@ -144,7 +144,7 @@ export function ApplicationsTab() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm font-bold uppercase tracking-wide text-lumina-muted-foreground">Admissions pipeline</p>
-          <h2 className="mt-1 text-2xl font-semibold text-lumina-foreground">Applications</h2>
+          <h2 className="type-h2 mt-1 text-lumina-foreground">Applications</h2>
         </div>
         <Btn className="!text-xs" disabled={exporting || visibleApps.length === 0} onClick={exportXlsx}>
           <I.Download size={15} /> {exporting ? 'Exporting…' : 'Export Excel'}
@@ -237,7 +237,7 @@ export function ApplicationsTab() {
                   {app.status === 'under_review' && (
                     <>
                       <Btn className="w-full !text-xs sm:w-auto" disabled={change.isPending} onClick={() => changeStatus(app.id, 'shortlisted')}>Shortlist</Btn>
-                      <Btn variant="outline" tone="copper" className="w-full !text-xs sm:w-auto" disabled={change.isPending} onClick={() => setCorrectionAppId(app.id)}>Request correction</Btn>
+                      <Btn variant="outline" tone="trust" className="w-full !text-xs sm:w-auto" disabled={change.isPending} onClick={() => setCorrectionAppId(app.id)}>Request correction</Btn>
                     </>
                   )}
                   {app.status === 'correction_required' && <Btn className="w-full !text-xs sm:w-auto" disabled={change.isPending} onClick={() => changeStatus(app.id, 'under_review')}>Mark corrected</Btn>}
@@ -267,7 +267,7 @@ export function ApplicationsTab() {
         <div className="mt-5 flex justify-end gap-2">
           <Btn variant="ghost" onClick={() => { setCorrectionAppId(null); setCorrectionNote(''); }}>Cancel</Btn>
           <Btn
-            tone="copper"
+            tone="trust"
             disabled={!correctionNote.trim() || change.isPending}
             onClick={() => correctionAppId && changeStatus(correctionAppId, 'correction_required', correctionNote.trim())}
           >

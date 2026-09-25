@@ -40,27 +40,28 @@ export function AnalyticsTab({
   ];
   return (
     <div className="space-y-4">
-      {/* AARVETHU Score — score square right, red factors panel left
-          (user-directed deviation 2026-09-25). The tab shows the compact
-          factors summary; "Read more" opens the full panel in a dialog, so
-          colleges always know what to avoid at every score level. */}
+      {/* AARVETHU Score — factors panel expanded horizontally on the wide LEFT
+          column, score square shrunk on the right (user-directed deviation
+          2026-09-25). The preview shows the top factor chips at every score
+          level; "Read more" opens ALL deductions + potential factors + earn-back
+          in the dialog (loss-aversion reference). */}
       {health && (
         <>
           <Card className="p-4 sm:p-5">
             <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
-              {/* Factors — compact on the tab; full detail opens in the dialog */}
+              {/* Factors — horizontal preview on the tab; full detail in dialog */}
               <ScoreFactors
                 events={health.penalties}
                 rules={rules}
-                compact
+                preview
                 onReadMore={() => setFactorsOpen(true)}
                 className="order-2 lg:order-1"
               />
 
-              {/* Score card — first on mobile, right on desktop. self-start keeps
-                  the square from being stretched to the factors panel height. */}
-              <div className="order-1 self-start lg:order-2 lg:w-[320px]">
-                <div className="flex min-w-0 flex-col rounded-2xl border border-lumina-border bg-lumina-card p-4 lg:min-h-[280px]">
+              {/* Score card — first on mobile, shrunk square on desktop.
+                  self-start keeps the square from stretching to the panel height. */}
+              <div className="order-1 self-start lg:order-2 lg:w-[260px]">
+                <div className="flex min-w-0 flex-col rounded-2xl border border-lumina-border bg-lumina-card p-4 lg:aspect-square lg:min-h-[220px]">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-lumina-foreground">
                       <I.Shield size={16} color={scoreZoneColor(health.zone)} />

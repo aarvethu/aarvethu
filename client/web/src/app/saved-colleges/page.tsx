@@ -59,7 +59,7 @@
            title="No saved colleges"
            description="Tap the heart on any college to save it here for later."
            icon={<I.Heart size={22} />}
-           action={<Btn tone="action" onClick={() => router.push('/search')}>Search colleges</Btn>}
+           action={<Btn tone="trust" onClick={() => router.push('/search')}>Search colleges</Btn>}
          />
        )}
      </StudentPageShell>

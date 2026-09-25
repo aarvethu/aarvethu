@@ -69,7 +69,7 @@ function DashboardHero({
             'linear-gradient(90deg, rgba(10,16,50,0.88) 0%, rgba(10,16,50,0.6) 55%, rgba(10,16,50,0) 100%)',
         }}
       >
-        <h1 className="text-2xl sm:text-3xl font-extrabold" style={{ color: '#fff' }}>
+        <h1 className="type-h1" style={{ color: '#fff' }}>
           Welcome back, {firstName || 'Student'}
           <span className="ml-1">👋</span>
         </h1>

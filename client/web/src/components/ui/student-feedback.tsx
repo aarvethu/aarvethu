@@ -68,7 +68,7 @@ export function StudentProgress({
       aria-valuemax={100}
       aria-valuenow={safeValue}
       aria-label={semanticLabel}
-      className={`h-4 overflow-hidden rounded-full bg-lumina-secondary ${className}`}
+      className={`h-4 overflow-hidden rounded-full bg-lumina-muted ${className}`}
     >
       <div
         className="h-full rounded-full transition-[width]"

@@ -25,7 +25,6 @@ import { useToast } from '@/lib/toast-context';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
 
 const VIOLET = '#7C3AED';
-const NAVY = '#1E3A8A';
 
 function SectionTitle({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -66,7 +65,7 @@ function OverviewHero({ c }: { c: CollegeDetail }) {
         )}
       </div>
 
-      <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight mt-2" style={{ color: NAVY }}>
+      <h2 className="type-h2 leading-tight mt-2 text-lumina-foreground">
         {c.name}
       </h2>
 

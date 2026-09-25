@@ -153,7 +153,7 @@ function ProfileHero({ c }: { c: CollegeDetail }) {
               <I.Upload size={13} className="mr-1 inline" />
               {upload.isPending ? 'Uploading…' : 'Choose image'}
             </Btn>
-            <Btn variant="outline" tone="action" onClick={() => setShowModal(false)}>
+            <Btn variant="outline" tone="trust" onClick={() => setShowModal(false)}>
               Cancel
             </Btn>
           </div>

@@ -80,7 +80,7 @@ import { StudentBadge } from '@/components/ui/student-feedback';
              <Btn className="!text-xs !py-1" onClick={() => moderate.mutate({ id: r.id, status: 'approved' })}>
                Approve
              </Btn>
-             <Btn variant="outline" tone="copper" className="!text-xs !py-1" onClick={() => moderate.mutate({ id: r.id, status: 'hidden' })}>
+             <Btn variant="outline" tone="trust" className="!text-xs !py-1" onClick={() => moderate.mutate({ id: r.id, status: 'hidden' })}>
                Hide
              </Btn>
              <Btn variant="outline" tone="danger" className="!text-xs !py-1" onClick={() => moderate.mutate({ id: r.id, status: 'reported' })}>

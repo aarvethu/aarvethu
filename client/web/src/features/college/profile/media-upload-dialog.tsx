@@ -188,7 +188,7 @@ export function MediaUploadDialog({ kind, open, onClose, existingCount = 0 }: {
                 </div>
                 {(row.status === 'uploading' || row.status === 'done') && <div className="mt-3"><StudentProgress value={row.percent} className="h-2.5" /><p className="mt-1 text-[11px] text-lumina-muted-foreground">{row.percent}% · {bytes(row.loaded)} of {bytes(row.total)}</p></div>}
                 {row.error && <p className="mt-2 text-xs text-red-700">{row.error}</p>}
-                {row.status === 'error' && <Btn tone="action" variant="outline" className="mt-3 !text-xs" disabled={running} onClick={() => retry(row)}>Retry</Btn>}
+                {row.status === 'error' && <Btn tone="trust" variant="outline" className="mt-3 !text-xs" disabled={running} onClick={() => retry(row)}>Retry</Btn>}
               </div>
             ))}
           </div>
@@ -196,7 +196,7 @@ export function MediaUploadDialog({ kind, open, onClose, existingCount = 0 }: {
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Btn variant="ghost" onClick={close} disabled={running}>Cancel</Btn>
-          <Btn tone="action" onClick={uploadAll} disabled={running || validRows.every((row) => row.status === 'done') || validRows.length === 0}>
+          <Btn tone="trust" onClick={uploadAll} disabled={running || validRows.every((row) => row.status === 'done') || validRows.length === 0}>
             {running ? 'Uploading…' : `Upload ${validRows.filter((row) => row.status !== 'done').length} ${validRows.filter((row) => row.status !== 'done').length === 1 ? 'file' : 'files'}`}
           </Btn>
         </div>

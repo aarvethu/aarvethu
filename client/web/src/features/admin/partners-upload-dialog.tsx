@@ -168,14 +168,14 @@ export function PartnersUploadDialog({ partner, open, onClose }: {
             )}
             {error && <p className="mt-2 text-xs text-red-700">{error}</p>}
             {status === 'error' && (
-              <Btn tone="action" variant="outline" className="mt-3 !text-xs" disabled={running} onClick={upload}>Retry</Btn>
+              <Btn tone="trust" variant="outline" className="mt-3 !text-xs" disabled={running} onClick={upload}>Retry</Btn>
             )}
           </div>
         )}
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Btn variant="ghost" onClick={close} disabled={running}>Cancel</Btn>
-          <Btn tone="action" onClick={upload} disabled={running || !file || status === 'invalid' || status === 'done'}>
+          <Btn tone="trust" onClick={upload} disabled={running || !file || status === 'invalid' || status === 'done'}>
             {running ? 'Uploading…' : 'Upload logo'}
           </Btn>
         </div>
