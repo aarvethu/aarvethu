@@ -3,7 +3,8 @@
 // 2026-09-24 rebrand: monochrome enterprise canvas — PrimaryStatTile replaces
 // the pastel tiles, and the AARVETHU Score gauge + holdings/payout cards lead.
 'use client';
-import { Card, Btn } from '@/components/ui';
+import { useState } from 'react';
+import { Card, Btn, Modal } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentBadge } from '@/components/ui/student-feedback';
 import { C } from '@/lib/tokens';
@@ -31,6 +32,7 @@ export function AnalyticsTab({
   notify: (msg: string) => void;
 }) {
   const { data: motivation } = usePortalMotivation();
+  const [factorsOpen, setFactorsOpen] = useState(false);
   const stages = [
     { label: 'Submitted', n: analytics.total_applications },
     { label: 'Shortlisted', n: analytics.shortlists },
@@ -38,41 +40,61 @@ export function AnalyticsTab({
   ];
   return (
     <div className="space-y-4">
-      {/* AARVETHU Score — score square right, always-on red factors panel left
-          (user-directed deviation 2026-09-25). Factors render at every score
-          level, healthy or at-risk, so colleges always know what to avoid. */}
+      {/* AARVETHU Score — score square right, red factors panel left
+          (user-directed deviation 2026-09-25). The tab shows the compact
+          factors summary; "Read more" opens the full panel in a dialog, so
+          colleges always know what to avoid at every score level. */}
       {health && (
-        <Card className="p-4 sm:p-5">
-          <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
-            {/* Factors — left on desktop, below the score on mobile */}
-            <ScoreFactors
-              events={health.penalties}
-              rules={rules}
-              className="order-2 lg:order-1"
-            />
+        <>
+          <Card className="p-4 sm:p-5">
+            <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
+              {/* Factors — compact on the tab; full detail opens in the dialog */}
+              <ScoreFactors
+                events={health.penalties}
+                rules={rules}
+                compact
+                onReadMore={() => setFactorsOpen(true)}
+                className="order-2 lg:order-1"
+              />
 
-            {/* Square score card — first on mobile, right on desktop */}
-            <div className="order-1 lg:order-2 lg:w-[280px]">
-              <div className="flex h-full flex-col rounded-2xl border border-lumina-border bg-lumina-card p-4 lg:aspect-square">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="flex items-center gap-2 text-sm font-semibold text-lumina-foreground">
-                    <I.Shield size={16} color={scoreZoneColor(health.zone)} />
-                    AARVETHU Score
-                  </p>
-                  <StudentBadge variant="info">Rolling 90 days</StudentBadge>
+              {/* Score card — first on mobile, right on desktop. self-start keeps
+                  the square from being stretched to the factors panel height. */}
+              <div className="order-1 self-start lg:order-2 lg:w-[320px]">
+                <div className="flex min-w-0 flex-col rounded-2xl border border-lumina-border bg-lumina-card p-4 lg:min-h-[280px]">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-lumina-foreground">
+                      <I.Shield size={16} color={scoreZoneColor(health.zone)} />
+                      AARVETHU Score
+                    </p>
+                    <StudentBadge variant="info">Rolling 90 days</StudentBadge>
+                  </div>
+                  <div className="flex flex-1 items-center pt-3">
+                    <div className="w-full">
+                      <ScoreGauge health={health} rules={rules} />
+                    </div>
+                  </div>
+                  {health.bonuses && health.bonuses.length > 0 && (
+                    <p className="mt-2 text-[10px] text-lumina-muted-foreground">
+                      {health.bonuses.length} earn-back event{health.bonuses.length === 1 ? '' : 's'} recorded.
+                    </p>
+                  )}
                 </div>
-                <div className="mt-auto pt-3">
-                  <ScoreGauge health={health} rules={rules} />
-                </div>
-                {health.bonuses && health.bonuses.length > 0 && (
-                  <p className="mt-2 text-[10px] text-lumina-muted-foreground">
-                    {health.bonuses.length} earn-back event{health.bonuses.length === 1 ? '' : 's'} recorded.
-                  </p>
-                )}
               </div>
             </div>
-          </div>
-        </Card>
+          </Card>
+
+          <Modal
+            open={factorsOpen}
+            onClose={() => setFactorsOpen(false)}
+            title="AARVETHU Score — scoring factors"
+            wide
+          >
+            <ScoreFactors events={health.penalties} rules={rules} />
+            <div className="mt-4 flex justify-end">
+              <Btn onClick={() => setFactorsOpen(false)}>OK</Btn>
+            </div>
+          </Modal>
+        </>
       )}
 
       {/* Sandsbox earnings — college share of application fees, paid out weekly */}

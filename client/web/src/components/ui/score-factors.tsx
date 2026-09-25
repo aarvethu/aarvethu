@@ -13,6 +13,7 @@
 // label, never color alone.
 'use client';
 import { I } from '@/components/ui/icons';
+import { Btn } from '@/components/ui';
 import type { ScoreEvent, ScoringFlagRule, ScoringRules } from '@/features/college/hooks';
 
 // Human labels for the append-only event catalog (trustscore/model.go).
@@ -97,28 +98,58 @@ function FactorRow({ factor, tone }: { factor: Factor; tone: 'loss' | 'gain' }) 
 export function ScoreFactors({
   events,
   rules,
+  compact = false,
+  onReadMore,
   className = '',
 }: {
   events?: ScoreEvent[];
   rules?: ScoringRules;
+  compact?: boolean;
+  onReadMore?: () => void;
   className?: string;
 }) {
   const active = activeDeductions(events);
   const potential = potentialPenalties(rules);
   const earnBack = earnBackBonuses(rules);
 
+  const header = (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="flex items-center gap-2 text-sm font-bold">
+        <I.Alert size={16} /> Factors that can reduce your AARVETHU Score
+      </p>
+      <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-700 dark:bg-red-900/60 dark:text-red-200">
+        {potential.length} risk factor{potential.length === 1 ? '' : 's'}
+      </span>
+    </div>
+  );
+
+  // Compact mode: header + one status line + "Read more" that opens the full
+  // panel in a dialog. The full (default) rendering below is unchanged.
+  if (compact) {
+    return (
+      <div
+        className={`rounded-2xl border border-red-200 bg-red-50 p-4 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300 ${className}`}
+      >
+        {header}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <p className={`text-xs font-medium ${active.length > 0 ? '' : 'text-green-700'}`}>
+            {active.length > 0
+              ? `${active.length} active deduction${active.length === 1 ? '' : 's'} now`
+              : 'No active deductions — you are clear right now.'}
+          </p>
+          <Btn size="sm" variant="outline" tone="danger" aria-haspopup="dialog" onClick={onReadMore}>
+            Read more
+          </Btn>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`rounded-2xl border border-red-200 bg-red-50 p-4 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300 ${className}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-sm font-bold">
-          <I.Alert size={16} /> Factors that can reduce your AARVETHU Score
-        </p>
-        <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-700 dark:bg-red-900/60 dark:text-red-200">
-          {potential.length} risk factor{potential.length === 1 ? '' : 's'}
-        </span>
-      </div>
+      {header}
 
       {/* 1. Active deductions — always rendered, even when zero */}
       <div className="mt-3">

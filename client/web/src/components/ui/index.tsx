@@ -79,8 +79,9 @@ export const Btn: React.FC<{
   onClick?: () => void;
   disabled?: boolean;
   title?: string;
+  'aria-haspopup'?: React.AriaAttributes['aria-haspopup'];
   children: React.ReactNode;
-}> = ({ tone = 'trust', variant = 'solid', size = 'md', full = false, className = '', onClick, disabled, title, children }) => {
+}> = ({ tone = 'trust', variant = 'solid', size = 'md', full = false, className = '', onClick, disabled, title, 'aria-haspopup': ariaHasPopup, children }) => {
   const bg = toneMap[tone] || '#fff';
   const style: React.CSSProperties =
     variant === 'solid'
@@ -95,6 +96,7 @@ export const Btn: React.FC<{
       onClick={onClick}
       disabled={disabled}
       title={title}
+      aria-haspopup={ariaHasPopup}
     >
       {children}
     </button>
