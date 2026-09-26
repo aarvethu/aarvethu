@@ -338,14 +338,90 @@ export function useSponsorTopUp() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (credits: number) =>
-      api<{ balance: number; txn_id: string; sponsored: boolean; message: string }>(`/college/sponsor/topup`, {
+      api<{ balance: number; txn_id: string; sponsored: boolean; invoice_number?: string; message: string }>(`/college/sponsor/topup`, {
         method: 'POST',
         body: JSON.stringify({ credits }),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['college-sponsor'] });
       qc.invalidateQueries({ queryKey: ['college-portal'] });
+      qc.invalidateQueries({ queryKey: ['college-billing'] });
     },
+  });
+}
+
+// ─── Billing & Credits (user-directed 2026-09-26) ────────────────────────────
+// Every figure is a real aggregate over the college wallet ledger, invoices,
+// application-fee earnings and payout cycles. Credits are a sandbox ledger and
+// the internal mock gateway collects no money.
+export interface BillingLedgerEntry {
+  created_at: string;
+  kind: string;
+  description: string;
+  reference?: string;
+  credits: number;
+  balance_after: number;
+  invoice_number?: string;
+}
+
+export interface BillingInvoice {
+  id: string;
+  invoice_number: string;
+  credits: number;
+  inr_per_credit: number;
+  subtotal: number;
+  tax_amount: number;
+  total_amount: number;
+  status: string;
+  gateway: string;
+  txn_id: string;
+  created_at: string;
+}
+
+export interface BillingEarnings {
+  holdings: number;
+  collected_total: number;
+  platform_fee_total: number;
+  next_payout_amount: number;
+  next_payout_date: string;
+}
+
+export interface BillingEarningRow {
+  created_at: string;
+  application_number?: string;
+  college_amount: number;
+  platform_amount: number;
+  txn_id: string;
+}
+
+export interface BillingPayout {
+  cycle_start: string;
+  cycle_end: string;
+  amount: number;
+  status: string;
+  settled_by?: string;
+  settled_at?: string;
+}
+
+export interface BillingSummary {
+  college_name?: string;
+  balance: number;
+  credits_purchased_total: number;
+  credits_spent_total: number;
+  spent_by_kind: Record<string, number>;
+  ledger: BillingLedgerEntry[];
+  invoices: BillingInvoice[];
+  earnings: BillingEarnings;
+  earnings_rows: BillingEarningRow[];
+  payouts: BillingPayout[];
+}
+
+// GET /college/billing — one request for the whole billing page.
+export function useBillingSummary(enabled = true) {
+  return useQuery<BillingSummary>({
+    queryKey: ['college-billing'],
+    queryFn: () => api(`/college/billing`),
+    enabled,
   });
 }
 

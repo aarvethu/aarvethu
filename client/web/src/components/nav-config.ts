@@ -88,6 +88,7 @@ export const COLLEGE_SHELL: RoleShellConfig = {
   nav: [
     { id: 'analytics', label: 'Analytics', icon: I.TrendingUp, group: 'Insights' },
     { id: 'sponsor', label: 'Sponsorship', icon: I.Rocket, group: 'Insights' },
+    { id: 'billing', label: 'Billing', icon: I.Wallet, group: 'Insights' },
     { id: 'growth', label: 'Growth', icon: I.Award, group: 'Insights' },
     { id: 'overview', label: 'Overview', icon: I.Home, group: 'Portal' },
     { id: 'profile', label: 'My Profile', icon: I.Users, group: 'Portal' },

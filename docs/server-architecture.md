@@ -415,11 +415,13 @@ DEFINER `catalog.fn_record_college_card_click` (single mutation path §3.5).
     credits_spent_total, organic_clicks_30d, sponsored_clicks_30d, clicks[] }`.
     Every figure is a real SQL aggregate (no fabricated numbers); click rows
     carry no student identity.
-  - `POST /api/college/sponsor/topup {credits}` → validate 50–10000 →
+- `POST /api/college/sponsor/topup {credits}` → validate 50–10000 →
     `payment.ProcessPayment` (internal mock gateway, `MOCK_TXN`) →
-    `credits.Service.Grant(userID, n, "sponsor_topup", …)` → set
-    `catalog.colleges.sponsored = true` → `{ balance, txn_id, sponsored }`.
-    Exact shape of `guide.Service.TopUp`.
+    `billing.Service.RecordCreditsPurchase` (one invoice, same txn) →
+    `credits.Service.Grant(userID, n, "sponsor_topup", …, ref_id=invoice_id)`
+    → set `catalog.colleges.sponsored = true` →
+    `{ balance, txn_id, sponsored, invoice_number }`. Exact shape of
+    `guide.Service.TopUp`.
 - **Billing inside the existing lead event:** `guide.Service` gains a
   `ClickBiller` interface; `guide.Service.FireLead` calls
   `sponsor.Service.RecordCardClick` in the **same transaction** as the existing
@@ -450,7 +452,50 @@ Files: `server/internal/domain/sponsor/{model,repository,service,handler}.go`,
 `server/migrations/{056_sponsor_enums,057_college_sponsorship}.sql`,
 `server/seed/seed.sql`.
 
-### 5.15 Startup schema verification (`db.VerifySchema`)
+### 5.15 Applicant profile (006/058) — college review dialog
+(user-directed, 2026-09-26)
+
+`GET /api/college/applications/{id}/student` (college role) returns one
+applicant's full profile for the review popup. It is backed by the SECURITY
+DEFINER `catalog.fn_college_applicant_profile(uuid)` (migration 058), guarded
+exactly like `catalog.fn_college_app_contact` (055): college role + the
+application must belong to the caller's college, otherwise no row. The mobile is
+masked/revealed by the same `catalog.contact_reveals` lookup as 055, so the card
+and the dialog can never disagree. The response is the student's own profile
+shape (personal/academic/preferences) plus `student_code` — never
+`platform.users.id`.
+
+`admissions` list DTOs (`ListApplicationsForCollege`, `ListApplications`) select
+the display code `COALESCE(u.student_id,'')` into `student_code`; the
+`Application` struct's PK FK is `json:"-"`, so no API returns a student PK.
+
+### 5.16 College billing (`/api/college/billing`)
+(user-directed, 2026-09-26)
+
+`internal/domain/billing` owns the college Billing & Credits console read path
+and the invoice writer.
+
+- **Endpoint (college role, RLS-scoped):** `GET /api/college/billing` → one
+  payload with `balance`, `credits_purchased_total`, `credits_spent_total`,
+  `spent_by_kind{sponsor_click, contact_unlock}`, `ledger[]` (last 100
+  `crm.wallet_txns`, left-joined to `catalog.college_invoices` on `ref_id`),
+  `invoices[]`, `earnings{holdings, collected_total, platform_fee_total,
+  next_payout_amount, next_payout_date}`, `earnings_rows[]`
+  (`catalog.college_earnings`), and `payouts[]` (`catalog.college_payouts`).
+  The earnings math mirrors `college_portal_repository.PortalEarnings` (same 7-day
+  weekly cycle).
+- **Invoice contract:** `catalog.college_invoices` is append-only, 1:1 with a
+  credits purchase `txn_id`. `billing.Service.RecordCreditsPurchase` runs inside
+  the sponsor top-up transaction (single mutation path §3.5), draws
+  `ARV-INV-YYYY-NNNNNN` from `catalog.college_invoice_seq`, and uses the
+  `sponsor_config.inr_per_credit` rate (default ₹1, Super-Admin tunable). The
+  internal mock gateway collects no money, so invoices are `status='paid'`,
+  `gateway='internal_mock'`, `tax_amount=0`, and print the sandbox line.
+- **RLS:** `invoices_college` (SELECT own), `invoices_college_insert` (INSERT
+  own), `invoices_admin` (admin/support ALL); FORCEd and added to
+  `rls_unforce.go`. Migrations: `059_college_invoices.sql`.
+
+### 5.17 Startup schema verification (`db.VerifySchema`)
 (user-directed, 2026-09-26)
 
 `internal/platform/db/schema.go` holds the boot-time schema contract: the

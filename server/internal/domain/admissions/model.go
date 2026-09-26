@@ -8,7 +8,9 @@ import "encoding/json"
 type Application struct {
 	ID              string  `json:"id"`
 	AppNumber       string  `json:"app_number"`
-	StudentID       string  `json:"student_id"`
+	// StudentID is the platform.users.id PK and is never serialized to a client
+	// (docs/db-schema.md §1.2: no API returns platform.users.id to another tenant).
+	StudentID       string  `json:"-"`
 	StudentEmail    string  `json:"student_email"`
 	CollegeID       string  `json:"college_id"`
 	CourseID        string  `json:"course_id"`
@@ -63,7 +65,10 @@ type ApplicationListItem struct {
 	CourseID        string         `json:"course_id"`
 	CourseName      string         `json:"course_name"`
 	CourseDegree    string         `json:"course_degree,omitempty"`
-	StudentID       string         `json:"student_id,omitempty"`
+	// StudentCode is the human display code (platform.users.student_id, e.g.
+	// ARV-STU-A1B2C3D4) — never the platform.users.id primary key. No API
+	// returns a student's PK to another tenant (docs/db-schema.md §1.2).
+	StudentCode     string         `json:"student_code,omitempty"`
 	StudentEmail    string         `json:"student_email,omitempty"`
 	StudentName     string         `json:"student_name,omitempty"`
 	// StudentMobile is masked by default; Revealed is set when the college
@@ -90,6 +95,57 @@ type ApplicationListItem struct {
 type CollegeAppWithSLA struct {
 	ApplicationListItem
 	SLA *SLAInfo `json:"sla,omitempty"`
+}
+
+// ApplicantProfile is the college-visible applicant detail for the review
+// popup (GET /college/applications/{id}/student, backed by 058). It mirrors the
+// student's own profile shape; the mobile is masked unless the college has paid
+// to reveal it. No platform.users.id is present.
+type ApplicantProfile struct {
+	FullName            string                  `json:"full_name"`
+	StudentCode         string                  `json:"student_code,omitempty"`
+	Email               string                  `json:"email,omitempty"`
+	Mobile              string                  `json:"mobile,omitempty"`
+	MobileRevealed      bool                    `json:"mobile_revealed"`
+	Personal            ApplicantPersonal       `json:"personal"`
+	Academic            ApplicantAcademic       `json:"academic"`
+	Preferences         ApplicantPreferences    `json:"preferences"`
+	ProfileCompletionPct int                    `json:"profile_completion_pct"`
+}
+
+type ApplicantPersonal struct {
+	DOB      string `json:"dob,omitempty"`
+	Gender   string `json:"gender,omitempty"`
+	Address  string `json:"address,omitempty"`
+	State    string `json:"state,omitempty"`
+	District string `json:"district,omitempty"`
+	City     string `json:"city,omitempty"`
+	Pin      string `json:"pin,omitempty"`
+}
+
+type ApplicantAcademic struct {
+	Tenth        string `json:"tenth,omitempty"`
+	TenthYear    string `json:"tenth_year,omitempty"`
+	Twelfth      string `json:"twelfth,omitempty"`
+	TwelfthYear  string `json:"twelfth_year,omitempty"`
+	Diploma      string `json:"diploma,omitempty"`
+	Degree       string `json:"degree,omitempty"`
+	EntranceExam string `json:"entrance_exam,omitempty"`
+	Marks        string `json:"marks,omitempty"`
+}
+
+type ApplicantPreferences struct {
+	Course          string   `json:"course,omitempty"`
+	Stream          string   `json:"stream,omitempty"`
+	Degree          string   `json:"degree,omitempty"`
+	InterestCourse  string   `json:"interest_course,omitempty"`
+	States          []string `json:"states"`
+	Cities          []string `json:"cities"`
+	Budget          string   `json:"budget,omitempty"`
+	Hostel          string   `json:"hostel,omitempty"`
+	Placement       string   `json:"placement,omitempty"`
+	StudyMode       string   `json:"study_mode,omitempty"`
+	CareerInterests string   `json:"career_interests,omitempty"`
 }
 
 // TimelineEntry mirrors one admissions.application_timeline row.

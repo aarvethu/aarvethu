@@ -294,8 +294,13 @@ WHERE id = '91000000-0000-0000-0000-000000000003';
 -- figures in the dev stack.
 INSERT INTO crm.wallets (user_id, balance) VALUES
     ('bbbb2222-0000-0000-0000-000000000002', 498);
+INSERT INTO catalog.college_invoices (id, invoice_number, college_id, credits, inr_per_credit, subtotal, tax_amount, total_amount, status, gateway, txn_id, created_at) VALUES
+    ('1a1a1a1a-0000-0000-0000-000000000059', 'ARV-INV-2026-000001', '11111111-0000-0000-0000-000000000001', 500, 1, 500, 0, 500, 'paid', 'internal_mock', 'TXN-DEMO-300001', '2026-06-01 00:00:00+00');
+-- Keep the sequence ahead of the seeded invoice number so the next live top-up
+-- cannot collide with ARV-INV-2026-000001.
+SELECT setval('catalog.college_invoice_seq', 1, true);
 INSERT INTO crm.wallet_txns (user_id, kind, amount, balance_after, ref_type, ref_id, note) VALUES
-    ('bbbb2222-0000-0000-0000-000000000002', 'sponsor_topup', 500, 500, 'college', '11111111-0000-0000-0000-000000000001', 'Sponsorship credits top-up'),
+    ('bbbb2222-0000-0000-0000-000000000002', 'sponsor_topup', 500, 500, 'college_invoice', '1a1a1a1a-0000-0000-0000-000000000059', 'Sponsorship credits top-up'),
     ('bbbb2222-0000-0000-0000-000000000002', 'sponsor_click', -1, 499, 'college', '11111111-0000-0000-0000-000000000001', 'Sponsored listing click'),
     ('bbbb2222-0000-0000-0000-000000000002', 'sponsor_click', -1, 498, 'college', '11111111-0000-0000-0000-000000000001', 'Sponsored listing click');
 INSERT INTO catalog.college_card_clicks (college_id, student_id, course_id, source, sponsored, credits_spent, click_date, created_at) VALUES
@@ -319,10 +324,16 @@ INSERT INTO catalog.college_card_clicks (college_id, student_id, course_id, sour
      ('a0000000-0000-0000-0000-000000000002', 'submitted', 'Application submitted', 'student@demo.aarvethu.com', 'student', '2026-07-08 00:00:00+00'),
      ('a0000000-0000-0000-0000-000000000002', 'under_review', 'Under admissions review', 'admin@demo.college.com', 'college', '2026-07-09 00:00:00+00');
  
- -- ═══ Payments ═══
- INSERT INTO admissions.payments (application_id, type, amount, method, status, txn_id, created_at) VALUES
-     ('a0000000-0000-0000-0000-000000000001', 'application_fee', 500, 'UPI', 'paid', 'TXN-DEMO-100234', '2026-07-02 00:00:00+00'),
-     ('a0000000-0000-0000-0000-000000000002', 'application_fee', 750, 'Card', 'paid', 'TXN-DEMO-100235', '2026-07-08 00:00:00+00');
+-- ═══ Payments ═══
+-- The application fee is the college's own fee (₹0–750) plus the flat AARVETHU
+-- platform fee (₹250); the split is stored on the row (054) and the college's
+-- share is mirrored into the earnings sandbox ledger (053).
+INSERT INTO admissions.payments (id, application_id, type, amount, college_fee, platform_fee, method, status, txn_id, created_at) VALUES
+    ('b0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'application_fee', 500, 250, 250, 'UPI', 'paid', 'TXN-DEMO-100234', '2026-07-02 00:00:00+00'),
+    ('b0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000002', 'application_fee', 750, 500, 250, 'Card', 'paid', 'TXN-DEMO-100235', '2026-07-08 00:00:00+00');
+INSERT INTO catalog.college_earnings (college_id, application_id, payment_id, college_amount, platform_amount, txn_id, created_at) VALUES
+    ('22222222-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 250, 250, 'TXN-DEMO-100234', '2026-07-02 00:00:00+00'),
+    ('11111111-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000002', 500, 250, 'TXN-DEMO-100235', '2026-07-08 00:00:00+00');
  
  -- ═══ Reviews ═══
  INSERT INTO catalog.reviews (college_id, student_email, rating_academics, rating_faculty, rating_infrastructure, rating_hostel, rating_food, rating_placement, rating_campus_life, rating_value, text, status, college_response, date) VALUES

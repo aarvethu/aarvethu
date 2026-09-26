@@ -7,7 +7,7 @@
 // inner tiles rounded-2xl (AGENTS §3.8b).
 'use client';
 import { useMemo, useState } from 'react';
-import { Btn, EmptyState, Field, TInput } from '@/components/ui';
+import { Btn, EmptyState, Field, Modal, TInput } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import {
   StudentCard,
@@ -20,9 +20,11 @@ import {
   StudentSkeleton,
 } from '@/components/ui/student-feedback';
 import { PrimaryStatTile } from '@/components/ui/student-stats';
-import { useSponsorSummary, useSponsorTopUp } from '@/features/college/hooks';
-import type { SponsorClick, SponsorSummary } from '@/features/college/hooks';
+import { useSponsorSummary, useSponsorTopUp, useBillingSummary } from '@/features/college/hooks';
+import type { SponsorClick, SponsorSummary, BillingInvoice } from '@/features/college/hooks';
 import { useToast } from '@/lib/toast-context';
+import { useRouter } from 'next/navigation';
+import { InvoiceDialog } from './invoice-dialog';
 
 const SOURCE_LABEL: Record<string, string> = {
   college_card: 'College card',
@@ -130,8 +132,12 @@ function LedgerCard({ clicks }: { clicks: SponsorClick[] }) {
 export function SponsorTab() {
   const { data, isLoading, error } = useSponsorSummary();
   const topup = useSponsorTopUp();
+  const billing = useBillingSummary();
   const { notify } = useToast();
+  const router = useRouter();
   const [credits, setCredits] = useState('100');
+  const [invoicesOpen, setInvoicesOpen] = useState(false);
+  const [activeInvoice, setActiveInvoice] = useState<BillingInvoice | null>(null);
 
   if (isLoading) return <StudentSkeleton className="h-72 rounded-[32px]" />;
   if (error || !data) {
@@ -158,6 +164,10 @@ export function SponsorTab() {
             <StudentBadge variant={summary.sponsored ? 'success' : 'info'} appearance="solid">
               {summary.sponsored ? 'Active' : 'Paused'}
             </StudentBadge>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Btn size="sm" variant="outline" onClick={() => setInvoicesOpen(true)}>View invoices</Btn>
+            <Btn size="sm" variant="outline" onClick={() => router.push('/college/dashboard?tab=billing')}>Billing</Btn>
           </div>
           <p className="mt-2 text-sm text-lumina-muted-foreground">
             Sponsored listings are labeled <b className="text-lumina-foreground">Sponsored</b> and may appear
@@ -224,7 +234,9 @@ export function SponsorTab() {
               disabled={topup.isPending}
               onClick={() =>
                 topup.mutate(Number(credits), {
-                  onSuccess: (res) => notify(`Sponsorship credits added. Balance: ${res.balance}.`),
+                  onSuccess: (res) => notify(
+                    `Sponsorship credits added. Balance: ${res.balance}.${res.invoice_number ? ` Invoice ${res.invoice_number} issued.` : ''}`,
+                  ),
                 })
               }
             >
@@ -249,6 +261,33 @@ export function SponsorTab() {
       </StudentCard>
 
       <LedgerCard clicks={summary.clicks} />
+
+      <Modal open={invoicesOpen} onClose={() => setInvoicesOpen(false)} wide title="Credits invoices">
+        {(billing.data?.invoices || []).length === 0 ? (
+          <EmptyState title="No invoices yet" description="Credits purchases appear here." icon={<I.File size={28} />} />
+        ) : (
+          <div className="space-y-2">
+            {(billing.data?.invoices || []).map((invoice) => (
+              <div key={invoice.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-lumina-secondary p-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-lumina-foreground">{invoice.invoice_number}</p>
+                  <p className="text-[11px] text-lumina-muted-foreground">
+                    {new Date(invoice.created_at).toLocaleDateString()} · {invoice.credits} credits · ₹{invoice.total_amount}
+                  </p>
+                </div>
+                <Btn size="sm" variant="outline" onClick={() => setActiveInvoice(invoice)}>View</Btn>
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
+
+      <InvoiceDialog
+        invoice={activeInvoice}
+        collegeName={billing.data?.college_name}
+        open={activeInvoice !== null}
+        onClose={() => setActiveInvoice(null)}
+      />
     </div>
   );
 }

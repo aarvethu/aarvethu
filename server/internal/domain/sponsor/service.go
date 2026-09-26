@@ -19,13 +19,21 @@ const (
 
 // Service is the single mutation path for sponsored placement.
 type Service struct {
-	repo    *Repository
-	credits *credits.Service
-	gw      *payment.Service
+	repo     *Repository
+	credits  *credits.Service
+	gw       *payment.Service
+	invoices InvoiceRecorder
 }
 
-func NewService(repo *Repository, creditsSvc *credits.Service, gw *payment.Service) *Service {
-	return &Service{repo: repo, credits: creditsSvc, gw: gw}
+// InvoiceRecorder writes the credits-purchase invoice in the same transaction
+// as the wallet grant. Implemented by billing.Service; an interface so the
+// sponsor tests need no billing dependency.
+type InvoiceRecorder interface {
+	RecordCreditsPurchase(ctx context.Context, tx pgx.Tx, collegeID, txnID string, credits int) (string, string, error)
+}
+
+func NewService(repo *Repository, creditsSvc *credits.Service, gw *payment.Service, invoices InvoiceRecorder) *Service {
+	return &Service{repo: repo, credits: creditsSvc, gw: gw, invoices: invoices}
 }
 
 // Summary returns the college sponsor-console payload.
@@ -44,14 +52,28 @@ func (s *Service) TopUp(ctx context.Context, tx pgx.Tx, userID, collegeID string
 	if err != nil {
 		return nil, err
 	}
-	balance, err := s.credits.Grant(ctx, tx, userID, amount, "sponsor_topup", "Sponsorship credits top-up", nil)
+	// One invoice per purchase, written before the wallet grant so the ledger
+	// row can carry the invoice id as its ref_id (they can never drift). Same
+	// transaction as the grant (single mutation path §3.5).
+	var invoiceNumber, invoiceID string
+	if s.invoices != nil {
+		invoiceNumber, invoiceID, err = s.invoices.RecordCreditsPurchase(ctx, tx, collegeID, result.TxnID, amount)
+		if err != nil {
+			return nil, err
+		}
+	}
+	var refID *string
+	if invoiceID != "" {
+		refID = &invoiceID
+	}
+	balance, err := s.credits.Grant(ctx, tx, userID, amount, "sponsor_topup", "Sponsorship credits top-up", refID)
 	if err != nil {
 		return nil, err
 	}
 	if err := s.repo.SetSponsored(ctx, tx, collegeID, true); err != nil {
 		return nil, err
 	}
-	return &TopUpResult{Balance: balance, TxnID: result.TxnID, Sponsored: true}, nil
+	return &TopUpResult{Balance: balance, TxnID: result.TxnID, Sponsored: true, InvoiceNumber: invoiceNumber}, nil
 }
 
 // RecordCardClick is called by the guide lead event inside the same transaction,

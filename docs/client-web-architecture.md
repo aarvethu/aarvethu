@@ -1568,3 +1568,50 @@ Files: `client/web/src/components/ui/score-gauge.tsx`,
 Files: `features/college/tabs/sponsor.tsx`, `features/college/hooks.ts`,
 `features/college/college-area.tsx`, `components/nav-config.ts`,
 `components/college-photo-card.tsx`, `app/about/page.tsx`.
+
+### §6.1af Billing console + applicant review grid/dialog
+(user-directed, 2026-09-26)
+
+- **Student code, never a PK:** the college review surfaces show
+  `student_code` (`ARV-STU-…`), not `platform.users.id` (docs/db-schema.md §1.2).
+  `ApplicationListItem`/`CollegeApplication` expose `student_code`; exports use a
+  "Student code" column.
+- **Applications & Admissions grids:** `StudentCard` cards laid out
+  `grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4` (3-up ≥1280px,
+  4-up ≥1536px, matching the `max-w-[1600px]` console). Applications adds a
+  status-chip filter row; the card face shows name/status/SLA,
+  course/app-no/student-code, the fee split, masked phone + "Reveal 100", and a
+  **View details** action (the whole card is clickable). Admissions defaults to
+  **confirmed only**, with a "Show offers awaiting fee" toggle and an honest
+  "Admitted on" (`offer_accepted_at`, or "date not recorded") — unaccepted offers
+  are never presented as admissions.
+- **`StudentDetailsDialog` (`features/college/student-details-dialog.tsx`):**
+  lazy per-application profile via `useCollegeApplicantProfile`
+  (`GET /college/applications/{id}/student`, RLS + college-owned). Sections
+  (Application/Contact/Academic/Personal/Preferences) are `rounded-2xl` inner
+  tiles inside the wide `Modal`; every empty field renders `—` and a wholly empty
+  section renders "This student has not filled this section yet." Missing data is
+  never invented. Footer carries the full pipeline; **Issue offer** takes an
+  optional joining-instructions note (the existing `note` plumbing). Contact
+  reveal goes through the existing `useRevealCollegeContact` (100 credits, once).
+- **Billing tab (`features/college/tabs/billing.tsx`, `/college/dashboard?tab=billing`,
+  nav item `billing`/`Billing` under Insights directly below Sponsorship):** one
+  `GET /college/billing` payload drives KPI tiles (balance, credits spent with a
+  real kind breakdown, credits purchased with invoice count, holdings), the
+  credits ledger (filter pills + invoice-linked rows + export), invoices
+  (printable sandbox PDF via `lib/pdf.ts`, rate-labelled, tax ₹0.00), earnings
+  (college share vs platform fee — "not payable to you"), payouts (read-only),
+  and a "How billing works" legend. Period select is a pure client filter; top-up
+  uses the orange **Top Up Credits** CTA, issues an invoice and invalidates
+  `college-billing`. The Sponsorship header gains **View invoices** + **Billing**.
+- **Admission letter date fix:** the student admission letter prints the real
+  confirmation date (paid `admission_fee` payment → `offer_accepted_at` →
+  `confirmed` timeline entry), never `todayStr()`.
+- **Buttons:** the application/admission actions use `Btn size="sm"` (no
+  `!text-xs !py-1.5` overrides), per §6.1ab/§6.1ac.
+
+Files: `features/college/student-details-dialog.tsx`,
+`features/college/tabs/{applications,admissions,billing,invoice-dialog,sponsor}.tsx`,
+`features/college/{hooks.ts,college-area.tsx}`,
+`features/admissions/hooks.ts`, `features/student/application-card.tsx`,
+`components/nav-config.ts`.

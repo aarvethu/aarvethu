@@ -35,7 +35,8 @@ type TopUpRequest struct {
 
 // TopUpResult is returned after a successful sandbox top-up.
 type TopUpResult struct {
-	Balance   int    `json:"balance"`
-	TxnID     string `json:"txn_id"`
-	Sponsored bool   `json:"sponsored"`
+	Balance       int    `json:"balance"`
+	TxnID         string `json:"txn_id"`
+	Sponsored     bool   `json:"sponsored"`
+	InvoiceNumber string `json:"invoice_number,omitempty"`
 }

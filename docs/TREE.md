@@ -210,7 +210,10 @@ client/web/
 | `features/student/dashboard.tsx` | Student console | Hero + stats + applications/recommended/journey/important-dates (§6.1e) |
 | `features/student/applications.tsx` | Student tracker | Tabs + search/sort + redesigned cards (§6.1i) |
 | `features/college/college-area.tsx` | College console | Unified profile plus operational `?tab=` sections (§6.1j-a/k/l) |
-| `features/college/tabs/sponsor.tsx` | Sponsorship console | Status + shared credits balance + click ledger (no student identity) + sandbox top-up (§6.1ae) |
+| `features/college/tabs/sponsor.tsx` | Sponsorship console | Status + shared credits balance + click ledger (no student identity) + sandbox top-up + View invoices/Billing links (§6.1ae) |
+| `features/college/tabs/billing.tsx` | Billing console | Credits ledger + invoices + earnings + payouts; one `GET /college/billing`; top-up issues an invoice (§6.1af) |
+| `features/college/tabs/invoice-dialog.tsx` | Invoice document | Printable sandbox invoice (rate-labelled, tax ₹0.00, `lib/pdf.ts`) (§6.1af) |
+| `features/college/student-details-dialog.tsx` | Applicant detail popup | Lazy `GET /college/applications/{id}/student` profile + full status pipeline; 3/4-up application & admission grids (§6.1af) |
 | `features/admin/admin-area.tsx` / `features/support/support-area.tsx` | Consoles | Shared panels via features/shared (§6.3a) |
 | `hooks/use-partners.ts` | Landing partner rails | Public `GET /api/partners`, 10-min staleTime (§6.1y) |
 | `features/admin/partners-panel.tsx` | Admin partner manager | Add/edit/delete/↑↓ reorder + logo upload dialog (§6.1y) |
@@ -316,9 +319,14 @@ server/
 │   │   │   └── model.go            # AuditEntry, TermsDoc structs
 │   │   ├── sponsor/
 │   │   │   ├── handler.go          # GET /college/sponsor + POST /college/sponsor/topup
-│   │   │   ├── service.go          # mock-gateway top-up + click billing
+│   │   │   ├── service.go          # mock-gateway top-up + click billing + invoice hook
 │   │   │   ├── repository.go       # click ledger + wallet SQL
 │   │   │   └── model.go            # SponsorSummary, Click, TopUp DTOs
+│   │   ├── billing/
+│   │   │   ├── handler.go          # GET /college/billing
+│   │   │   ├── service.go          # summary + RecordCreditsPurchase (same tx as grant)
+│   │   │   ├── repository.go       # wallet ledger, invoices, earnings, payouts SQL
+│   │   │   └── model.go            # Summary, LedgerEntry, Invoice, Earnings, Payout DTOs
 │   │   └── partners/
 │   │       ├── handler.go          # GET /partners (public) + /admin/partners mutations
 │   │       ├── service.go          # validation + R2 logo pipeline + audit
@@ -349,7 +357,9 @@ server/
 │   ├── 031–032                     # College profile content + media (image_url)
 │   ├── 033–048                     # OTP identity, SEO slugs, guide role + CRM, escrow/reviews, colleges.created_at
 │   ├── 049_landing_partners.sql    # Landing partner rails (DB-backed, admin-managed)
-│   └── 050–057                     # Guidance lead enums/marketplace, score engine, earnings, contact reveals, sponsorship
+│   ├── 050–057                     # Guidance lead enums/marketplace, score engine, earnings, contact reveals, sponsorship
+│   ├── 058_college_applicant_profile.sql  # fn_college_applicant_profile (college review popup)
+│   └── 059_college_invoices.sql   # college_invoices + invoice seq + sponsor_config rate
 └── seed/
     └── seed.sql                   # Demo/sandbox data (mirrors reference seed())
 ```
@@ -374,6 +384,7 @@ server/
 | `domain/system/*` | System domain | Legal terms read |
 | `domain/partners/*` | Partners domain | Public landing rails + Super-Admin CRUD + WEBP logo upload |
 | `domain/sponsor/*` | Sponsor domain | Sponsored placement console + per-click billing (056–057, §5.14) |
+| `domain/billing/*` | Billing domain | Credits ledger + purchase invoices + earnings/payouts; invoice writer for the top-up (059, §5.16) |
 | `integration/r2/service.go` | R2 storage | Real SigV4 Put + PresignGet, endpoint override |
 | `integration/payment/service.go` | Payment | Mock-only (MOCK_TXN), Razorpay disabled — AGENTS.md §3.2 |
 

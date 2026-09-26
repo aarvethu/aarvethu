@@ -39,7 +39,6 @@ import {
   fmtMoney,
   fmtDateShort,
   daysUntil,
-  todayStr,
 } from '@/lib/admissions-constants';
 import { categoryDisplayName } from '@/lib/category-icons';
 import { collegeImage } from '@/lib/campus-photo';
@@ -139,6 +138,12 @@ export const StudentApplicationCard: React.FC<{
   const offerEntry = timeline.find((t) => t.status === 'offer');
   const { stages, correction } = stageState(app.status, timelineDates);
 
+  // Real admission-confirmation date (never today's date): prefer the paid
+  // admission-fee payment, then the recorded offer acceptance, then the real
+  // 'confirmed' timeline entry.
+  const admissionPaid = payments.find((p) => p.type === 'admission_fee' && p.status === 'paid');
+  const confirmedOn = admissionPaid?.created_at || app.offer_accepted_at || timelineDates.confirmed || '';
+
   const admissionFee = course ? Math.round(course.fees.tuition * 0.1) : 0;
   // Application fee model (2026-09-24): the college sets its own fee (₹0–750)
   // plus a flat ₹250 AARVETHU platform fee. Mirrors apply-wizard + the server.
@@ -197,7 +202,7 @@ export const StudentApplicationCard: React.FC<{
       `Course: ${app.course_name}`,
       `Application: ${app.app_number}`,
       `Admission Number: ${app.admission_number || '—'}`,
-      `Admission confirmed: ${todayStr()}`,
+      `Admission confirmed: ${confirmedOn ? fmtDateShort(confirmedOn) : '—'}`,
       '',
       'This letter confirms your seat is reserved pending any final college formalities.',
       '',

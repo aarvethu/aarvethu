@@ -81,9 +81,10 @@ func (h *Handler) TopUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	phttp.JSON(w, http.StatusOK, map[string]any{
-		"balance":   v.Balance,
-		"txn_id":    v.TxnID,
-		"sponsored": v.Sponsored,
-		"message":   "Sponsorship credits added. Placement is live.",
+		"balance":        v.Balance,
+		"txn_id":         v.TxnID,
+		"sponsored":      v.Sponsored,
+		"invoice_number": v.InvoiceNumber,
+		"message":        "Sponsorship credits added. Placement is live.",
 	})
 }

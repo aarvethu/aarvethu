@@ -11,7 +11,6 @@
  export interface Application {
    id: string;
    app_number: string;
-   student_id: string;
    student_email: string;
    college_id: string;
    course_id: string;
@@ -31,7 +30,7 @@
    course_id: string;
    course_name: string;
    course_degree?: string;
-   student_id?: string;
+   student_code?: string;
    student_email?: string;
    student_name?: string;
    application_fee_amount?: number;
@@ -113,6 +112,40 @@
    payment_method?: string;
    sla?: { overdue: boolean; hours_elapsed: number; hours_remaining: number };
  }
+
+ // ApplicantProfile mirrors the server ApplicantProfile DTO (GET
+ // /college/applications/{id}/student, migration 058). No platform.users.id.
+ export interface ApplicantProfile {
+   full_name: string;
+   student_code?: string;
+   email?: string;
+   mobile?: string;
+   mobile_revealed: boolean;
+   profile_completion_pct: number;
+   personal: {
+     dob?: string; gender?: string; address?: string; state?: string;
+     district?: string; city?: string; pin?: string;
+   };
+   academic: {
+     tenth?: string; tenth_year?: string; twelfth?: string; twelfth_year?: string;
+     diploma?: string; degree?: string; entrance_exam?: string; marks?: string;
+   };
+   preferences: {
+     course?: string; stream?: string; degree?: string; interest_course?: string;
+     states?: string[]; cities?: string[]; budget?: string; hostel?: string;
+     placement?: string; study_mode?: string; career_interests?: string;
+   };
+ }
+
+ // Full applicant profile for the college review popup — fetched lazily per
+ // application only while the dialog is open.
+ export function useCollegeApplicantProfile(id: string, enabled = true) {
+   return useQuery<ApplicantProfile>({
+     queryKey: ['college-applicant-profile', id],
+     queryFn: () => api(`/college/applications/${id}/student`),
+     enabled: !!id && enabled,
+   });
+ }
  
  // College review tab — the college's own applications with SLA + doc count
  // (reference CollegeArea.applications, L1255–1260; GET /college/applications).
@@ -144,7 +177,11 @@ export function useRevealCollegeContact() {
    return useMutation({
      mutationFn: (id: string) =>
        api<{ mobile: string; revealed: boolean }>(`/college/applications/${id}/reveal-contact`, { method: 'POST' }),
-     onSuccess: () => qc.invalidateQueries({ queryKey: ['college-applications'] }),
+     onSuccess: (_data, id) => {
+       qc.invalidateQueries({ queryKey: ['college-applications'] });
+       qc.invalidateQueries({ queryKey: ['college-applicant-profile', id] });
+       qc.invalidateQueries({ queryKey: ['college-billing'] });
+     },
    });
  }
 

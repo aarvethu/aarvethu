@@ -13,6 +13,7 @@ import (
 
 	"github.com/aarvethu/server/internal/admin"
 	"github.com/aarvethu/server/internal/domain/admissions"
+	"github.com/aarvethu/server/internal/domain/billing"
 	"github.com/aarvethu/server/internal/domain/catalog"
 	"github.com/aarvethu/server/internal/domain/credits"
 	"github.com/aarvethu/server/internal/domain/engagement"
@@ -146,7 +147,11 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		// Sponsored college placement — the sponsor console + the per-click
 		// billing hooked into the guide lead event in the same transaction.
 		sponsorRepo := sponsor.NewRepository()
-		sponsorSvc := sponsor.NewService(sponsorRepo, creditsSvc, paymentGW)
+		billingRepo := billing.NewRepository()
+		billingSvc := billing.NewService(billingRepo)
+		billingHandler := billing.NewHandler(billingSvc)
+		billingHandler.Routes(r)
+		sponsorSvc := sponsor.NewService(sponsorRepo, creditsSvc, paymentGW, billingSvc)
 		sponsorHandler := sponsor.NewHandler(sponsorSvc)
 		sponsorHandler.Routes(r)
 		guideRepo := guide.NewRepository()

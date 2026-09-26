@@ -44,6 +44,11 @@ func genCode(prefix string) string {
 
 // nextAppNumber returns the application number for a new application
 // (reference: genCode("APP")).
+//
+// NOTE: there are intentionally TWO ARV-APP- generators — this Go genCode and
+// the SQL fallback in 046_crm_application_binding.sql. Both emit
+// "ARV-APP-" + 8 chars, so the format is compatible; do not "unify" one to a
+// different shape or seeded numbers (ARV-APP-00000001) stop matching.
 func (r *Repository) nextAppNumber(ctx context.Context, tx pgx.Tx) (string, error) {
 	return genCode("APP"), nil
 }
@@ -111,7 +116,7 @@ func (r *Repository) ListApplicationsForCollege(ctx context.Context, tx pgx.Tx, 
  		SELECT a.id::text, a.app_number, a.college_id::text, c.name, COALESCE(c.short_name,''),
  		       a.course_id::text, co.name, co.degree, a.status::text,
  		       COALESCE(a.admission_number,''), a.created_at::text, a.updated_at::text,
- 		       a.student_id::text, a.student_email, COALESCE(u.name,''),
+ 		       COALESCE(u.student_id,''), a.student_email, COALESCE(u.name,''),
  		       COALESCE(pay.amount,0), COALESCE(pay.college_fee,0), COALESCE(pay.platform_fee,0),
  		       COALESCE(pay.txn_id,''), COALESCE(pay.status::text,''), COALESCE(pay.method::text,'')
  		FROM admissions.applications a
@@ -137,7 +142,7 @@ func (r *Repository) ListApplicationsForCollege(ctx context.Context, tx pgx.Tx, 
 		if err := rows.Scan(&it.ID, &it.AppNumber, &it.CollegeID, &it.CollegeName, &it.CollegeShort,
 			&it.CourseID, &it.CourseName, &it.CourseDegree, &it.Status,
 			&it.AdmissionNumber, &it.CreatedAt, &it.UpdatedAt,
-			&it.StudentID, &it.StudentEmail, &it.StudentName,
+			&it.StudentCode, &it.StudentEmail, &it.StudentName,
 			&it.AppFeeAmount, &it.AppFeeCollege, &it.AppFeePlatform,
 			&it.PaymentTxnID, &it.PaymentStatus, &it.PaymentMethod); err != nil {
 			return nil, err
@@ -193,6 +198,39 @@ func (r *Repository) RevealCollegeAppContact(ctx context.Context, tx pgx.Tx, app
 	return mobile, err
 }
 
+// CollegeApplicantProfile returns the full applicant profile for one of the
+// college's applications via the SECURITY DEFINER helper (058). Returns nil
+// when the application is not the caller-college's (the function yields no row).
+func (r *Repository) CollegeApplicantProfile(ctx context.Context, tx pgx.Tx, applicationID string) (*ApplicantProfile, error) {
+	var a ApplicantProfile
+	err := tx.QueryRow(ctx, `
+		SELECT full_name, student_code, email, mobile, mobile_revealed,
+		       dob, gender, address, state, district, city, pin,
+		       tenth_pct, tenth_year, twelfth_pct, twelfth_year, diploma,
+		       degree_academic, entrance_exam, marks, profile_completion_pct,
+		       pref_course, stream, degree_pref, interest_course,
+		       preferred_states, preferred_cities, budget, hostel, placement,
+		       study_mode, career_interests
+		FROM catalog.fn_college_applicant_profile($1::uuid)`, applicationID).
+		Scan(&a.FullName, &a.StudentCode, &a.Email, &a.Mobile, &a.MobileRevealed,
+			&a.Personal.DOB, &a.Personal.Gender, &a.Personal.Address, &a.Personal.State,
+			&a.Personal.District, &a.Personal.City, &a.Personal.Pin,
+			&a.Academic.Tenth, &a.Academic.TenthYear, &a.Academic.Twelfth, &a.Academic.TwelfthYear,
+			&a.Academic.Diploma, &a.Academic.Degree, &a.Academic.EntranceExam, &a.Academic.Marks,
+			&a.ProfileCompletionPct,
+			&a.Preferences.Course, &a.Preferences.Stream, &a.Preferences.Degree,
+			&a.Preferences.InterestCourse, &a.Preferences.States, &a.Preferences.Cities,
+			&a.Preferences.Budget, &a.Preferences.Hostel, &a.Preferences.Placement,
+			&a.Preferences.StudyMode, &a.Preferences.CareerInterests)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &a, nil
+}
+
 // ListApplications returns the current student's applications with college/course
 // display info and their latest timeline entry.
 func (r *Repository) ListApplications(ctx context.Context, tx pgx.Tx, studentEmail string) ([]ApplicationListItem, error) {
@@ -200,10 +238,11 @@ func (r *Repository) ListApplications(ctx context.Context, tx pgx.Tx, studentEma
  		SELECT a.id::text, a.app_number, a.college_id::text, c.name, COALESCE(c.short_name,''),
  		       a.course_id::text, co.name, co.degree, a.status::text,
  		       COALESCE(a.admission_number,''), a.offer_accepted_at::text, a.created_at::text, a.updated_at::text,
- 		       a.student_id::text, COALESCE(pay.amount,0), COALESCE(pay.college_fee,0), COALESCE(pay.platform_fee,0)
+ 		       COALESCE(u.student_id,''), COALESCE(pay.amount,0), COALESCE(pay.college_fee,0), COALESCE(pay.platform_fee,0)
  		FROM admissions.applications a
  		JOIN catalog.colleges c ON c.id = a.college_id
  		JOIN catalog.courses co ON co.id = a.course_id
+ 		LEFT JOIN platform.users u ON u.id = a.student_id
  		LEFT JOIN LATERAL (
  		    SELECT amount, college_fee, platform_fee
  		    FROM admissions.payments p
@@ -223,7 +262,7 @@ func (r *Repository) ListApplications(ctx context.Context, tx pgx.Tx, studentEma
 		if err := rows.Scan(&it.ID, &it.AppNumber, &it.CollegeID, &it.CollegeName, &it.CollegeShort,
 			&it.CourseID, &it.CourseName, &it.CourseDegree, &it.Status,
 			&it.AdmissionNumber, &it.OfferAcceptedAt, &it.CreatedAt, &it.UpdatedAt,
-			&it.StudentID, &it.AppFeeAmount, &it.AppFeeCollege, &it.AppFeePlatform); err != nil {
+			&it.StudentCode, &it.AppFeeAmount, &it.AppFeeCollege, &it.AppFeePlatform); err != nil {
 			return nil, err
 		}
 		items = append(items, it)

@@ -36,6 +36,7 @@ var requiredRelations = []string{
 	"catalog.college_food_menu",
 	"catalog.college_hostel",
 	"catalog.college_infra",
+	"catalog.college_invoices",
 	"catalog.college_legal",
 	"catalog.college_payouts",
 	"catalog.college_photos",
@@ -101,6 +102,7 @@ var requiredEnumValues = map[string][]string{
 // schema, so a present name is sufficient to prove the migration applied.
 var requiredFunctions = []string{
 	"catalog.fn_college_app_contact",
+	"catalog.fn_college_applicant_profile",
 	"catalog.fn_college_reveal_contact",
 	"catalog.fn_record_college_card_click",
 	"catalog.fn_record_score_event",

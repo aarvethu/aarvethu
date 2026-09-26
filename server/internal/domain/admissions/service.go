@@ -58,8 +58,29 @@ import (
  	if app == nil {
  		return "", phttp.NewNotFound("application not found")
  	}
- 	return s.repo.RevealCollegeAppContact(ctx, tx, applicationID)
- }
+return s.repo.RevealCollegeAppContact(ctx, tx, applicationID)
+}
+
+// CollegeApplicantProfile returns one applicant's full profile for the owning
+// college's review popup (058). Breaks with a 404 when the application is not
+// the college's or does not exist.
+func (s *Service) CollegeApplicantProfile(ctx context.Context, tx pgx.Tx, collegeID, applicationID string) (*ApplicantProfile, error) {
+	app, err := s.repo.LockApplicationForCollege(ctx, tx, applicationID, collegeID)
+	if err != nil {
+		return nil, err
+	}
+	if app == nil {
+		return nil, phttp.NewNotFound("application not found")
+	}
+	profile, err := s.repo.CollegeApplicantProfile(ctx, tx, applicationID)
+	if err != nil {
+		return nil, err
+	}
+	if profile == nil {
+		return nil, phttp.NewNotFound("applicant profile not found")
+	}
+	return profile, nil
+}
  
  // CreateApplication validates that the course belongs to the college and creates
  // the application with an initial 'submitted' status.

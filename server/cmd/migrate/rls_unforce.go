@@ -74,6 +74,7 @@ var forceRLSTables = []string{
 	"catalog.college_payouts",       // FORCEd in 053
 	"catalog.contact_reveals",       // FORCEd in 055
 	"catalog.college_card_clicks",   // FORCEd in 057
+	"catalog.college_invoices",      // FORCEd in 059
 	// Student (6)
 	"student.student_profiles",
 	"student.student_personal",

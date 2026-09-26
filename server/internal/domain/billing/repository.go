@@ -1,0 +1,231 @@
+package billing
+
+import (
+	"context"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// Repository reads the college's billing view and writes credits-purchase
+// invoices. Reads run on the request transaction so RLS (wallet_txns_user_own,
+// invoices_college, earnings_college, payouts_college) is the enforcement layer;
+// the invoice insert runs inside the caller's top-up transaction.
+type Repository struct{}
+
+func NewRepository() *Repository { return &Repository{} }
+
+// Summary assembles the whole billing page payload in one call.
+func (r *Repository) Summary(ctx context.Context, tx pgx.Tx, collegeID, userID string, payoutDays int) (*Summary, error) {
+	if payoutDays <= 0 {
+		payoutDays = 7
+	}
+	s := &Summary{
+		SpentByKind:  map[string]int{},
+		Ledger:       []LedgerEntry{},
+		Invoices:     []Invoice{},
+		EarningsRows: []EarningRow{},
+		Payouts:      []Payout{},
+	}
+
+	if err := tx.QueryRow(ctx, `SELECT name FROM catalog.colleges WHERE id = $1::uuid`, collegeID).
+		Scan(&s.CollegeName); err != nil {
+		return nil, err
+	}
+	if err := tx.QueryRow(ctx, `
+		SELECT COALESCE((SELECT balance FROM crm.wallets WHERE user_id = $1), 0)`,
+		userID).Scan(&s.Balance); err != nil {
+		return nil, err
+	}
+
+	// Period totals over the college wallet's ledger.
+	if err := tx.QueryRow(ctx, `
+		SELECT
+			COALESCE(SUM(amount) FILTER (WHERE amount > 0), 0),
+			COALESCE(SUM(-amount) FILTER (WHERE amount < 0), 0)
+		FROM crm.wallet_txns WHERE user_id = $1`, userID).
+		Scan(&s.CreditsPurchasedTotal, &s.CreditsSpentTotal); err != nil {
+		return nil, err
+	}
+
+	spendRows, err := tx.Query(ctx, `
+		SELECT kind::text, COALESCE(SUM(-amount), 0)
+		FROM crm.wallet_txns WHERE user_id = $1 AND amount < 0
+		GROUP BY kind`, userID)
+	if err != nil {
+		return nil, err
+	}
+	for spendRows.Next() {
+		var kind string
+		var total int
+		if err := spendRows.Scan(&kind, &total); err != nil {
+			spendRows.Close()
+			return nil, err
+		}
+		s.SpentByKind[kind] = total
+	}
+	spendRows.Close()
+	if err := spendRows.Err(); err != nil {
+		return nil, err
+	}
+
+	ledgerRows, err := tx.Query(ctx, `
+		SELECT t.created_at::text, t.kind::text, t.note,
+		       COALESCE(t.ref_type, ''),
+		       t.amount, t.balance_after,
+		       COALESCE(inv.invoice_number, '')
+		FROM crm.wallet_txns t
+		LEFT JOIN catalog.college_invoices inv ON inv.id = t.ref_id
+		WHERE t.user_id = $1
+		ORDER BY t.created_at DESC LIMIT 100`, userID)
+	if err != nil {
+		return nil, err
+	}
+	for ledgerRows.Next() {
+		var e LedgerEntry
+		var refType string
+		if err := ledgerRows.Scan(&e.CreatedAt, &e.Kind, &e.Description, &refType,
+			&e.Credits, &e.BalanceAfter, &e.InvoiceNumber); err != nil {
+			ledgerRows.Close()
+			return nil, err
+		}
+		e.Reference = refType
+		s.Ledger = append(s.Ledger, e)
+	}
+	ledgerRows.Close()
+	if err := ledgerRows.Err(); err != nil {
+		return nil, err
+	}
+
+	invoiceRows, err := tx.Query(ctx, `
+		SELECT id::text, invoice_number, credits, inr_per_credit, subtotal,
+		       tax_amount, total_amount, status, gateway, txn_id, created_at::text
+		FROM catalog.college_invoices WHERE college_id = $1::uuid
+		ORDER BY created_at DESC LIMIT 100`, collegeID)
+	if err != nil {
+		return nil, err
+	}
+	for invoiceRows.Next() {
+		var inv Invoice
+		if err := invoiceRows.Scan(&inv.ID, &inv.InvoiceNumber, &inv.Credits, &inv.InrPerCredit,
+			&inv.Subtotal, &inv.TaxAmount, &inv.TotalAmount, &inv.Status, &inv.Gateway,
+			&inv.TxnID, &inv.CreatedAt); err != nil {
+			invoiceRows.Close()
+			return nil, err
+		}
+		s.Invoices = append(s.Invoices, inv)
+	}
+	invoiceRows.Close()
+	if err := invoiceRows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Earnings math mirrors catalog.college_portal_repository.PortalEarnings:
+	// holdings are the college share accrued after the last closed cycle; the
+	// next payout date is the last cycle end + the weekly interval. Duplicated
+	// deliberately here to keep billing self-contained (same numbers, same rule).
+	var lastEnd string
+	if err := tx.QueryRow(ctx, `
+		SELECT
+			COALESCE((
+				SELECT sum(college_amount) FROM catalog.college_earnings
+				WHERE college_id = $1::uuid
+				  AND created_at > COALESCE((SELECT max(cycle_end) FROM catalog.college_payouts
+				                             WHERE college_id = $1::uuid), 'epoch'::timestamptz)
+			), 0),
+			COALESCE((SELECT sum(college_amount) FROM catalog.college_earnings
+			          WHERE college_id = $1::uuid), 0),
+			COALESCE((SELECT sum(platform_amount) FROM catalog.college_earnings
+			          WHERE college_id = $1::uuid), 0),
+			COALESCE((SELECT max(cycle_end)::text FROM catalog.college_payouts
+			          WHERE college_id = $1::uuid), '')`,
+		collegeID).Scan(&s.Earnings.Holdings, &s.Earnings.CollectedTotal,
+		&s.Earnings.PlatformFeeTotal, &lastEnd); err != nil {
+		return nil, err
+	}
+	s.Earnings.NextPayoutAmount = s.Earnings.Holdings
+	s.Earnings.NextPayoutDate = nextPayoutDate(lastEnd, payoutDays)
+
+	earningRows, err := tx.Query(ctx, `
+		SELECT e.created_at::text, COALESCE(a.app_number, ''),
+		       e.college_amount, e.platform_amount, e.txn_id
+		FROM catalog.college_earnings e
+		LEFT JOIN admissions.applications a ON a.id = e.application_id
+		WHERE e.college_id = $1::uuid
+		ORDER BY e.created_at DESC LIMIT 100`, collegeID)
+	if err != nil {
+		return nil, err
+	}
+	for earningRows.Next() {
+		var e EarningRow
+		if err := earningRows.Scan(&e.CreatedAt, &e.ApplicationNumber,
+			&e.CollegeAmount, &e.PlatformAmount, &e.TxnID); err != nil {
+			earningRows.Close()
+			return nil, err
+		}
+		s.EarningsRows = append(s.EarningsRows, e)
+	}
+	earningRows.Close()
+	if err := earningRows.Err(); err != nil {
+		return nil, err
+	}
+
+	payoutRows, err := tx.Query(ctx, `
+		SELECT cycle_start::text, cycle_end::text, amount, status,
+		       COALESCE(settled_by::text, ''), COALESCE(settled_at::text, '')
+		FROM catalog.college_payouts WHERE college_id = $1::uuid
+		ORDER BY cycle_end DESC`, collegeID)
+	if err != nil {
+		return nil, err
+	}
+	for payoutRows.Next() {
+		var p Payout
+		if err := payoutRows.Scan(&p.CycleStart, &p.CycleEnd, &p.Amount, &p.Status,
+			&p.SettledBy, &p.SettledAt); err != nil {
+			payoutRows.Close()
+			return nil, err
+		}
+		s.Payouts = append(s.Payouts, p)
+	}
+	payoutRows.Close()
+	return s, payoutRows.Err()
+}
+
+// RecordCreditsPurchase inserts the invoice for a credits top-up inside the
+// same transaction as the wallet grant (single mutation path §3.5). It returns
+// the invoice number and id; the caller stores the id as the wallet txn's ref_id
+// so the ledger row and its invoice can never drift. inr_per_credit comes from
+// sponsor_config (default ₹1).
+func (r *Repository) RecordCreditsPurchase(ctx context.Context, tx pgx.Tx, collegeID, txnID string, credits int) (string, string, error) {
+	var rate float64 = 1
+	if err := tx.QueryRow(ctx, `
+		SELECT COALESCE((system.fn_get_app_config('sponsor_config')->>'inr_per_credit')::numeric, 1)
+	`).Scan(&rate); err != nil {
+		rate = 1
+	}
+	subtotal := rate * float64(credits)
+	var number, id string
+	err := tx.QueryRow(ctx, `
+		INSERT INTO catalog.college_invoices
+			(invoice_number, college_id, credits, inr_per_credit, subtotal,
+			 tax_amount, total_amount, status, gateway, txn_id)
+		VALUES (
+			'ARV-INV-' || to_char(now(), 'YYYY') || '-' ||
+				lpad(nextval('catalog.college_invoice_seq')::text, 6, '0'),
+			$1::uuid, $2, $3, $4, 0, $4, 'paid', 'internal_mock', $5)
+		RETURNING invoice_number, id::text`,
+		collegeID, credits, rate, subtotal, txnID).Scan(&number, &id)
+	return number, id, err
+}
+
+// nextPayoutDate returns the projected next payout date as YYYY-MM-DD. Falls
+// back to today + payoutDays when no cycle has closed yet.
+func nextPayoutDate(lastEnd string, payoutDays int) string {
+	if lastEnd == "" {
+		return nowUTC().AddDate(0, 0, payoutDays).Format("2006-01-02")
+	}
+	t, err := parseTimestamp(lastEnd)
+	if err != nil {
+		return nowUTC().AddDate(0, 0, payoutDays).Format("2006-01-02")
+	}
+	return t.AddDate(0, 0, payoutDays).Format("2006-01-02")
+}

@@ -148,11 +148,22 @@
    transaction as the existing `guide.Service.FireLead` lead event (no new client
    call). At zero balance the placement auto-pauses. Organic clicks are free and
    unlimited. The click ledger never exposes student identity to colleges.
- - Backend: `internal/domain/sponsor` + migrations `056_sponsor_enums.sql` /
-   `057_college_sponsorship.sql` (`catalog.college_card_clicks`,
-   `catalog.fn_record_college_card_click`, `sponsor_config`).
-   See `docs/server-architecture.md` §5.14 and `docs/client-web-architecture.md`
-   §6.1ae.
+- Backend: `internal/domain/sponsor` + migrations `056_sponsor_enums.sql` /
+  `057_college_sponsorship.sql` (`catalog.college_card_clicks`,
+  `catalog.fn_record_college_card_click`, `sponsor_config`).
+  See `docs/server-architecture.md` §5.14 and `docs/client-web-architecture.md`
+  §6.1ae.
+- **Billing + applicant review (user-directed 2026-09-26):** the college console
+  gains a **Billing** tab (`/college/dashboard?tab=billing`,
+  `internal/domain/billing`, migration `059_college_invoices.sql`) — one invoice
+  per credits top-up (`ARV-INV-YYYY-NNNNNN`, sandbox/tax-₹0, written in the same
+  tx as the grant), plus the credits ledger, application-fee earnings and weekly
+  payouts. The Applications/Admissions grids are 3-up ≥1280px / 4-up ≥1536px with
+  a lazy `StudentDetailsDialog` (`058_college_applicant_profile.sql`,
+  `GET /college/applications/{id}/student`). **No API returns a student PK to
+  another tenant** — college surfaces use `student_code` (`ARV-STU-…`). See
+  `docs/server-architecture.md` §5.15/§5.16 and
+  `docs/client-web-architecture.md` §6.1af.
 
  ### 4. Verification
  - **Server:** `go build ./...`, `go vet ./...`, `go test ./...`.

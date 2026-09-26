@@ -38,6 +38,12 @@
  - **Primary keys:** `UUID` (v4 via `gen_random_uuid()`) — globally unique, no collision across schemas, safe for distributed ID generation, no sequential enumeration attack surface.
  - **Business codes:** `TEXT` with `UNIQUE` constraint — `ARV-CLG-00000001` (college), `ARV-STU-A1B2C3D4` (student), `ARV-APP-00000001` (application), `ARV-ADM-XXXXXXXX` (admission number), `TXN-DEMO-NNNNNN` (transaction). These are display-layer codes, not PKs.
  - **Foreign keys:** `UUID` referencing the parent table's PK.
+ - **PK never crosses a tenant boundary:** no API returns `platform.users.id`
+   (or any other table PK) to another tenant. Cross-tenant surfaces (e.g. the
+   college review queue/dialog and its exports) carry the business codes
+   (`platform.users.student_id` → `student_code`, `app_number`, …) instead
+   (user-directed 2026-09-26; `admissions` list DTOs select
+   `COALESCE(u.student_id,'')`).
  
  ### 1.3 Money Type
  
@@ -1155,4 +1161,37 @@ Returns `(sponsored, credits_spent, balance)`.
 
 Enum values added: `sponsor_topup` (console top-up) and `sponsor_click`
 (per-click billing debit). `system.app_config.sponsor_config` seeds
-`{click_price: 1, min_topup: 50, max_topup: 10000}`.
+`{click_price: 1, min_topup: 50, max_topup: 10000, inr_per_credit: 1}` (059 adds
+the invoice rate).
+
+### 14.4 `catalog.college_invoices` (append-only, migration 059)
+
+One invoice per AARVETHU Credits purchase, written **inside the same
+transaction** as the `crm.wallets` top-up grant and 1:1 with its `txn_id`. The
+invoice number `ARV-INV-YYYY-NNNNNN` is drawn from
+`catalog.college_invoice_seq`; `inr_per_credit` is the
+`system.app_config.sponsor_config.inr_per_credit` rate (default ₹1). The
+internal mock gateway collects no money, so rows are `status='paid'`,
+`gateway='internal_mock'`, `tax_amount=0` and are labelled as sandbox documents.
+
+| # | Column | Type | Null | Default | Key | Constraints | Description |
+|---|---|---|---|---|---|---|---|
+| 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | |
+| 2 | `invoice_number` | TEXT | NO | | **UQ** | | `ARV-INV-YYYY-NNNNNN` |
+| 3 | `college_id` | UUID | NO | | **FK** `catalog.colleges(id)` | | Billed college |
+| 4 | `credits` | INTEGER | NO | | | **CK** `> 0` | Credits purchased |
+| 5 | `inr_per_credit` | NUMERIC(10,2) | NO | | | **CK** `>= 0` | Rate printed on the invoice |
+| 6 | `subtotal` | NUMERIC(12,2) | NO | | | **CK** `>= 0` | `credits × rate` |
+| 7 | `tax_amount` | NUMERIC(12,2) | NO | `0` | | **CK** `>= 0` | Always 0 (sandbox — no tax) |
+| 8 | `total_amount` | NUMERIC(12,2) | NO | | | **CK** `>= 0` | `subtotal + tax` |
+| 9 | `status` | TEXT | NO | `'paid'` | | **CK** `IN ('issued','paid','void')` | |
+| 10 | `gateway` | TEXT | NO | `'internal_mock'` | | | |
+| 11 | `txn_id` | TEXT | NO | | **UQ** | | 1:1 with the top-up txn |
+| 12 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
+
+**Append-only:** `fn_prevent_modify` triggers block UPDATE/DELETE.
+**RLS (FORCE):** `invoices_college` (SELECT own), `invoices_college_insert`
+(INSERT own — the top-up runs as the college user), `invoices_admin`
+(admin/support ALL). The billing console reads these rows plus
+`catalog.college_earnings`/`college_payouts`; see server-architecture §5.16.
+The college ledger row links to its invoice via `crm.wallet_txns.ref_id`.

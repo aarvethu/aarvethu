@@ -8,7 +8,7 @@ import (
 // TestTopUpBounds verifies the client-facing top-up bounds are enforced before
 // the gateway/credits services are touched (nil deps would panic otherwise).
 func TestTopUpBounds(t *testing.T) {
-	svc := NewService(NewRepository(), nil, nil)
+	svc := NewService(NewRepository(), nil, nil, nil)
 	for _, amount := range []int{MinTopUp - 1, MaxTopUp + 1, 0, -10} {
 		if _, err := svc.TopUp(context.Background(), nil, "user", "college", amount); err == nil {
 			t.Fatalf("expected amount %d to be rejected", amount)
