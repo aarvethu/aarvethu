@@ -257,7 +257,9 @@ read. Do **not** point `DB_DSN` at `neondb_owner` for the runtime — its
 `migrations/NNN_*.sql` file, run the owner-role `--migrations-only` command
 against Neon before or together with the Render deployment. The API binary and
 its database schema must ship as one release; deploying the binary first can
-leave current SQL querying objects that do not exist yet.
+leave current SQL querying objects that do not exist yet. The server now
+enforces this at boot with the startup schema guard (below): a drifted deploy
+exits non-zero instead of serving request-time 500s.
 
 **Restart the API across any schema change (required).** pgx pooled connections
 can retain prepared-statement plans that a DDL/result-type change invalidates,
@@ -280,6 +282,43 @@ Verification: the migrate tool's `printSummary` prints row counts (expect
 ```bash
 curl https://<render-app>.onrender.com/api/colleges?limit=1   # → 200
 ```
+
+**Startup schema guard (2026-09-26).** `cmd/server` calls `db.VerifySchema`
+(`internal/platform/db/schema.go`) after connecting Postgres and before binding
+the port. It checks every relation, database function, and migration-added enum
+label the server references; on any absence it logs the full missing list and
+exits non-zero. Render therefore keeps the previous healthy instance instead of
+serving a binary whose schema has not shipped. This converts the 2026-09-26
+incident — a deploy running ahead of migrations produced
+`relation "catalog.college_card_clicks" does not exist` (SQLSTATE 42P01) at
+request time — into a loud, deploy-time failure. Keep the guard's
+`requiredRelations` / `requiredFunctions` / `requiredEnumValues` lists in sync
+when a migration adds an object the server queries.
+
+> **Incident correction (2026-09-26).** The same investigation found Neon was
+> missing `050_guidance_lead_enums.sql` and `051_guidance_lead_marketplace.sql`
+> too — not only 056/057. Absent were the `signup_bonus` / `contact_unlock` /
+> `acquired` enum labels and `crm.fn_grant_signup_credits`,
+> `crm.fn_guide_profile_signup_bonus`, and `crm.fn_acquire_lead`, which back
+> student/consultant opening credits and guidance lead acquisition. Both were
+> re-applied through the owner maintainer connection (`--only` routes 050/051 to
+> the `DB_MAINT_DSN` pool):
+>
+> ```bash
+> cd server
+> go run ./cmd/migrate/ --only=050_guidance_lead_enums.sql
+> go run ./cmd/migrate/ --only=051_guidance_lead_marketplace.sql
+> ```
+>
+> They are two separate runs because 050's enum labels must commit before 051
+> can use them. After migration, `db.VerifySchema` passes against Neon.
+>
+> **Verification lesson.** An unauthenticated `GET /api/college/sponsor`
+> returning `403 {"error":"college role required"}` does **not** prove the
+> table exists: the handler (`internal/domain/sponsor/handler.go`) rejects the
+> caller before any SQL runs. Prove a schema-dependent read with an
+> authenticated role session or a DB-level probe under the matching RLS
+> context.
 
 ---
 

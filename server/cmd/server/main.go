@@ -43,6 +43,18 @@ func main() {
 	defer pool.Close()
 	slog.Info("postgres connected")
 
+	// Fail fast when the binary is ahead of the database. Migrations do not run
+	// from server startup, so a deploy that ships code before its migrations
+	// must not serve traffic (docs/DEPLOYMENT.md §5).
+	schemaCtx, schemaCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	schemaErr := db.VerifySchema(schemaCtx, pool)
+	schemaCancel()
+	if schemaErr != nil {
+		slog.Error("schema verification failed", "error", schemaErr)
+		os.Exit(1)
+	}
+	slog.Info("schema verified")
+
 	vclient, err := db.NewValkey(ctx, cfg.Valkey)
 	if err != nil {
 		slog.Error("valkey init failed", "error", err)

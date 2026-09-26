@@ -449,3 +449,24 @@ Files: `server/internal/domain/sponsor/{model,repository,service,handler}.go`,
 `server/internal/domain/guide/service.go`, `server/internal/router/router.go`,
 `server/migrations/{056_sponsor_enums,057_college_sponsorship}.sql`,
 `server/seed/seed.sql`.
+
+### 5.15 Startup schema verification (`db.VerifySchema`)
+(user-directed, 2026-09-26)
+
+`internal/platform/db/schema.go` holds the boot-time schema contract: the
+relations, database functions, and migration-added enum labels the server
+queries. `cmd/server/main.go` runs `db.VerifySchema` after the Postgres pool is
+created and before the listener starts. If any object is missing it logs the
+full list and exits non-zero, so a deploy whose binary is ahead of its
+migrations fails at startup instead of returning `42P01` at request time
+(DEPLOYMENT.md §5).
+
+- **Read-only and RLS-free:** it runs on the runtime `aarvethu_app` pool so it
+  checks the same catalog the request path sees; `to_regclass`, `pg_proc`, and
+  `pg_enum` are plain catalog reads that need no `app.current_*` context.
+- **Registry:** `requiredRelations`, `requiredFunctions`, `requiredEnumValues`
+  must be kept in sync when a migration adds a server-queried object. Migrations
+  that only add enum labels (050, 056) are covered by `requiredEnumValues`.
+
+Files: `server/internal/platform/db/schema.go`,
+`server/cmd/server/main.go`.
