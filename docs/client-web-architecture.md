@@ -170,6 +170,22 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   card shows the real message and the user isn't spuriously cleared. The list is
   `AUTH_SELF_401` in `lib/api-client.ts`, mirroring the server's
   `IsIdentitySelfAuthPath`. Regular authed 401s keep the single-flight refresh.
+- **Dead-session request gating (user-directed deviation §6.1, 2026-09-27):** a
+  burst of dead-session 401s must not amplify into repeated
+  `POST /auth/refresh` 401s or a `ws/ticket` retry storm.
+  `lib/api-client.ts` sets a `refreshDefinitivelyFailed` latch on a 401/403
+  refresh response (never on a transport error) so every later 401 fails fast
+  with one `markAuthFailure()` and no extra request, until a successful refresh
+  or a successful `AUTH_SELF_401` login/register/OTP clears it.
+  `lib/realtime.ts` refuses to request a ticket when the readable
+  `aarvethu_csrf` cookie is absent (the server clears it when it invalidates the
+  session), disconnects synchronously on the shared `markAuthFailure()` signal,
+  and pauses reconnect backoff while `navigator.onLine` is false — resuming on
+  `online` or a successful REST response via the previously-unused
+  `subscribeApiSuccess`. `lib/realtime-bridge.tsx` repeats the session-cookie
+  guard, and `CollegeScoreBadge`/`CollegeArea` gate `GET /college/portal` on the
+  same heuristic. A fresh anonymous `/login` load therefore emits zero
+  `ws/ticket`, `auth/refresh`, or `college/portal` requests.
 - **Student Mobile + OTP entry (2026-09-15, user-directed deviation §6.1):**
   the student `RegisterModal` requires a valid 10-digit Indian mobile and an OTP
   (Aadhaar removed). The

@@ -44,7 +44,9 @@ const TABS = [
 export function CollegeArea() {
   const { notify } = useToast();
   const gate = useRoleGate('college');
-  const { data, isLoading, error } = useCollegePortal(hasSessionCookie() || gate.user?.role === 'college');
+  const { data, isLoading, error } = useCollegePortal(
+    hasSessionCookie() && (gate.user?.role === 'college' || gate.checking),
+  );
   const submit = useSubmitVerification();
   const { active: tab } = useTabParam(TABS, 'analytics');
   const [submitting, setSubmitting] = useState(false);

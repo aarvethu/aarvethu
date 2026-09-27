@@ -14,11 +14,17 @@ import { usePathname } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
 import { realtime, realtimeHealthy, subscribeHealthy } from '@/lib/realtime';
+import { hasSessionCookie } from '@/lib/session-cookie';
+import { subscribeAuthFailure } from '@/lib/api-connectivity';
 
 export function RealtimeBridge() {
   const { user } = useAuth();
   const pathname = usePathname();
   const qc = useQueryClient();
+
+  // Synchronous teardown on the shared auth-failure signal, independent of the
+  // user-state effect ordering below.
+  useEffect(() => subscribeAuthFailure(() => realtime.disconnect()), []);
 
   useEffect(() => {
     // No authenticated user → tear the socket down (logout / anonymous).
@@ -27,7 +33,14 @@ export function RealtimeBridge() {
       return;
     }
     // On the login page there is no console to push to; leave it disconnected.
-    if (pathname === '/login') {
+    if (pathname === '/login' || pathname.startsWith('/login/')) {
+      realtime.disconnect();
+      return;
+    }
+    // No readable session cookie → the server has already invalidated the
+    // session, so there is nothing to hold a socket for even if the in-memory
+    // user has not caught up yet. A later login revives realtime.
+    if (!hasSessionCookie()) {
       realtime.disconnect();
       return;
     }

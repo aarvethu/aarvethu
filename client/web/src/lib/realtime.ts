@@ -10,9 +10,16 @@
 // auto-subscribed by the server from the ticket identity, so the client only
 // needs handlers for them. Client-chosen topics (chat:<id>) are subscribed over
 // the wire and validated server-side (RLS).
+//
+// Session/connectivity gating (§5.5): open() refuses to request a ticket when
+// the readable aarvethu_csrf cookie is absent; the shared auth-failure signal
+// disconnects the socket immediately; and reconnect backoff pauses while the
+// browser is offline (resuming on `online` or a successful REST response).
 'use client';
 
 import { ApiError, api } from '@/lib/api-client';
+import { hasSessionCookie } from '@/lib/session-cookie';
+import { subscribeApiSuccess, subscribeAuthFailure } from '@/lib/api-connectivity';
 
 const API_BASE = '/api';
 
@@ -86,6 +93,33 @@ class Realtime {
   private disposed = false;
   private authBlocked = false;
   private authFailures = 0;
+  private onlineResumeHandler: (() => void) | null = null;
+
+  constructor() {
+    // While the browser reports offline, pause instead of hammering retries
+    // (each failed attempt logs an ERR_* browser error). The polling fallback
+    // takes over immediately; the online handler below resumes the socket.
+    if (typeof window !== 'undefined') {
+      window.addEventListener('offline', () => {
+        if (this.reconnectTimer) {
+          clearTimeout(this.reconnectTimer);
+          this.reconnectTimer = null;
+        }
+        setHealthy(false);
+        this.armOnlineResume();
+      });
+    }
+  }
+
+  // resume() restarts the manager after a connectivity recovery signal (a
+  // successful REST response). It is a no-op if realtime was intentionally torn
+  // down (a later login revives it through RealtimeBridge) or auth-blocked.
+  resume() {
+    if (this.disposed) return;
+    if (this.authBlocked) return;
+    if (realtimeHealthy()) return;
+    this.connect();
+  }
 
   // connect() opens the socket if not already connected or connecting.
   // The caller (RealtimeBridge) gates this on an authenticated user.
@@ -103,6 +137,16 @@ class Realtime {
   }
 
   private async open() {
+    // Gate ticket issuance on the local session heuristic. The server clears the
+    // readable aarvethu_csrf cookie whenever it invalidates the session, so its
+    // absence is a reliable local "session is gone" signal: requesting a ticket
+    // would only 401-loop against a session we can already see is dead. A later
+    // login re-issues the cookie and RealtimeBridge calls connect() again.
+    if (!hasSessionCookie()) {
+      setHealthy(false);
+      return;
+    }
+
     let ticket = '';
     try {
       const res = await api<{ ticket: string }>('/ws/ticket', { method: 'POST' });
@@ -235,6 +279,13 @@ class Realtime {
 
   private scheduleReconnect() {
     if (this.disposed) return;
+    // Do not schedule backoff while the browser is offline — every attempt would
+    // fail immediately and log a browser network error. Wait for the online
+    // event instead.
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      this.armOnlineResume();
+      return;
+    }
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     // Exponential backoff with jitter, capped.
     const base = Math.min(1000 * 2 ** this.reconnectAttempt, MAX_RECONNECT_MS);
@@ -242,6 +293,24 @@ class Realtime {
     const delay = Math.round(base + jitter);
     this.reconnectAttempt++;
     this.reconnectTimer = setTimeout(() => this.connect(), delay);
+  }
+
+  // armOnlineResume() registers a one-time online listener that resumes the
+  // socket once the browser regains connectivity. Idempotent.
+  private armOnlineResume() {
+    if (typeof window === 'undefined' || this.onlineResumeHandler) return;
+    this.onlineResumeHandler = () => {
+      this.removeOnlineResume();
+      this.connect();
+    };
+    window.addEventListener('online', this.onlineResumeHandler, { once: true });
+  }
+
+  private removeOnlineResume() {
+    if (typeof window !== 'undefined' && this.onlineResumeHandler) {
+      window.removeEventListener('online', this.onlineResumeHandler);
+    }
+    this.onlineResumeHandler = null;
   }
 
   // disconnect() tears down the socket and stops reconnecting (logout).
@@ -254,6 +323,7 @@ class Realtime {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
+    this.removeOnlineResume();
     this.stopHeartbeat();
     const ws = this.socket;
     this.socket = null;
@@ -267,3 +337,13 @@ class Realtime {
 }
 
 export const realtime = new Realtime();
+
+// Tear the socket down the moment the shared session signal reports a
+// definitive auth failure, rather than waiting for React state to propagate
+// through RealtimeBridge. disconnect() is idempotent and resets counters, so a
+// later successful login revives the singleton.
+subscribeAuthFailure(() => realtime.disconnect());
+
+// A successful (2xx) REST response is the cheapest "network is back" signal.
+// Resume a degraded, non-auth-blocked socket without waiting for the backoff.
+subscribeApiSuccess(() => realtime.resume());

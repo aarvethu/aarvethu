@@ -3,6 +3,10 @@
 // ordinary requests; apiUpload() uses XHR only where browser upload progress
 // is required by the college media dialog (AGENTS.md §3.5).
 // Sends credentials (httpOnly auth cookie) + X-CSRF-Token on mutations.
+//
+// Silent refresh is single-flight AND latched (§5.5): once /auth/refresh returns
+// 401/403, later 401s fail fast without another refresh until a session is
+// re-established — a burst of dead-session 401s produces at most one refresh.
 import { markApiAvailable, markApiUnavailable, markAuthFailure } from '@/lib/api-connectivity';
 
 const API_BASE = '/api';
@@ -110,9 +114,19 @@ async function fetchWithDeadline(path: string, options?: RequestInit): Promise<R
   }
 }
  
+// Once a refresh has definitively failed (401/403), every later 401 must not
+// trigger another refresh until auth is re-established: a rotated/expired
+// refresh token cannot recover within the same dead session, so repeating the
+// call only spams the console (client-web-architecture §5.5). A transport error
+// (timeout/network) must NOT set this latch — a network flap must not poison a
+// still-valid session.
+let refreshDefinitivelyFailed = false;
+
 async function tryRefresh(): Promise<boolean> {
   try {
     const res = await fetchWithDeadline('/auth/refresh', { method: 'POST' });
+    if (res.status === 401 || res.status === 403) refreshDefinitivelyFailed = true;
+    if (res.ok) refreshDefinitivelyFailed = false;
     return res.ok;
   } catch (error) {
     if (error instanceof ApiTransportError) markApiUnavailable();
@@ -166,8 +180,11 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
       throw new ApiError(res.status, body);
     }
     // Do not attempt a nested refresh when the failing request is itself the
-    // refresh call — that would double-rotate the one-time token.
-    const refreshed = path === '/auth/refresh' ? false : await refreshOnce();
+    // refresh call — that would double-rotate the one-time token. Once a refresh
+    // has definitively failed, skip it entirely and fail fast so a burst of 401s
+    // (ws/ticket, college/portal, …) cannot produce a burst of refresh 401s.
+    const refreshed =
+      path !== '/auth/refresh' && !refreshDefinitivelyFailed ? await refreshOnce() : false;
     if (!refreshed) {
       markAuthFailure();
       throw new ApiError(401, { error: 'Unauthorized' });
@@ -181,6 +198,10 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
     const body = await res.json().catch(() => ({ error: 'request failed' }));
     throw new ApiError(res.status, body);
   }
+
+  // A successful self-authenticating route means a fresh session was just
+  // established, so clear the dead-session latch and allow future refreshes.
+  if (AUTH_SELF_401.has(path)) refreshDefinitivelyFailed = false;
 
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
