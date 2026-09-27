@@ -55,6 +55,24 @@ export class ApiTransportError extends Error {
 
 export type UploadProgress = { loaded: number; total: number; percent: number };
 
+// readErrorBody turns a non-2xx Response into an ApiError body. A JSON body with
+// a string `error` is surfaced verbatim; anything else (an HTML/text 404 page,
+// an empty body, malformed JSON) becomes an HTTP-status message so a stale
+// server or missing route self-diagnoses in the UI instead of the opaque
+// "request failed".
+async function readErrorBody(res: Response): Promise<{ error: string; fields?: Record<string, string> }> {
+  const fallback = { error: `Request failed (HTTP ${res.status}).` };
+  try {
+    const body = (await res.json()) as { error?: unknown; fields?: Record<string, string> };
+    if (body && typeof body === 'object' && typeof body.error === 'string') {
+      return { error: body.error, fields: body.fields };
+    }
+  } catch {
+    // Non-JSON body — keep the HTTP-status fallback.
+  }
+  return fallback;
+}
+
 function getCsrfToken(): string | undefined {
   if (typeof document === 'undefined') return undefined;
   const match = document.cookie.match(/aarvethu_csrf=([^;]+)/);
@@ -194,8 +212,7 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
     // or password", "invalid OTP") directly, with no refresh or auth-failure
     // side effects.
     if (AUTH_SELF_401.has(path)) {
-      const body = await res.json().catch(() => ({ error: 'request failed' }));
-      throw new ApiError(res.status, body);
+      throw new ApiError(res.status, await readErrorBody(res));
     }
     // Do not attempt a nested refresh when the failing request is itself the
     // refresh call — that would double-rotate the one-time token. Once a refresh
@@ -208,13 +225,12 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
       throw new ApiError(401, { error: 'Unauthorized' });
     }
     const retry = await requestWithReadRetry(path, options);
-    if (!retry.ok) throw new ApiError(retry.status, await retry.json());
+    if (!retry.ok) throw new ApiError(retry.status, await readErrorBody(retry));
     return retry.json() as Promise<T>;
   }
 
   if (!res.ok) {
-    const body = await res.json().catch(() => ({ error: 'request failed' }));
-    throw new ApiError(res.status, body);
+    throw new ApiError(res.status, await readErrorBody(res));
   }
 
   // A successful self-authenticating route means a fresh session was just
@@ -268,8 +284,8 @@ export function apiUpload<T>(
       if (xhr.status < 200 || xhr.status >= 300) {
         if (xhr.status === 401) markAuthFailure();
         const body = parsed && typeof parsed === 'object' && 'error' in parsed
-          ? { error: parsed.error || 'request failed', fields: parsed.fields }
-          : { error: 'request failed' };
+          ? { error: parsed.error || `Request failed (HTTP ${xhr.status}).`, fields: parsed.fields }
+          : { error: `Request failed (HTTP ${xhr.status}).` };
         reject(new ApiError(xhr.status, body));
         return;
       }

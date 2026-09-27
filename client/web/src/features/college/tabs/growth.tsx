@@ -46,7 +46,13 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
   const { notify } = useToast();
   const unlock = useUnlockGrowthLevel();
 
-  if (!growth || growth.tiers.length === 0) {
+  // Self-contained guard: a caller may hand us raw server data whose shape
+  // predates the tier matrix (pre-337fc78 sent levels[], not tiers[]). Never
+  // dereference growth.tiers directly — degrade to the shared EmptyState.
+  const tiers = growth?.tiers ?? [];
+  const metrics = growth?.metrics ?? [];
+
+  if (!growth || tiers.length === 0) {
     return (
       <EmptyState
         title="Growth tiers unavailable"
@@ -56,8 +62,8 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
     );
   }
 
-  const currentCol = growth.tiers.findIndex((t) => t.level === growth.current_tier);
-  const current = growth.tiers.find((t) => t.level === growth.current_tier) || growth.tiers[0];
+  const currentCol = tiers.findIndex((t) => t.level === growth.current_tier);
+  const current = tiers.find((t) => t.level === growth.current_tier) || tiers[0];
 
   return (
     <div className="space-y-5">
@@ -140,8 +146,8 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
               <div className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
                 Your Performance
               </div>
-              {growth.tiers.map((t, i) => (
-                <div key={t.key} className={`px-3 py-3 text-center ${tierHeaderClass(i, growth.tiers.length, t.key)}`}>
+              {tiers.map((t, i) => (
+                <div key={t.key} className={`px-3 py-3 text-center ${tierHeaderClass(i, tiers.length, t.key)}`}>
                   <p className="text-sm font-bold">{t.name}</p>
                   <p className="mt-0.5 text-[10px] opacity-80">{t.range} admissions</p>
                   <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-white/25 px-2 py-0.5 text-[10px] font-semibold">
@@ -159,7 +165,7 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
               ))}
 
               {/* Metric rows */}
-              {growth.metrics.map((m) => (
+              {metrics.map((m) => (
                 <Fragment key={m.key}>
                   <div className="sticky left-0 z-10 flex items-center gap-1.5 border-b border-lumina-border bg-lumina-card px-4 py-3">
                     <span className={`text-sm text-lumina-foreground ${m.gate ? 'font-bold' : 'font-medium'}`}>
@@ -192,7 +198,7 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
                       {m.gate && cell.hint && (
                         <span className="mt-1 text-[10px] text-lumina-muted-foreground">{cell.hint}</span>
                       )}
-                      {m.gate && cell.achieved && growth.tiers[ci]?.source === 'paid' && (
+                      {m.gate && cell.achieved && tiers[ci]?.source === 'paid' && (
                         <span className="mt-1">
                           <StudentBadge variant="warning">Paid</StudentBadge>
                         </span>

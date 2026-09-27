@@ -127,7 +127,8 @@ export function CollegeProfileEditorPage({ college, completion, arv, verificatio
 }) {
   const { notify } = useToast();
   const { activeSection, editing, setSection, setEditing } = useSectionParam(PROFILE_SECTION_IDS, 'hero');
-  const missing = new Set(completion.missing_sections || []);
+  const missingList = completion.missing_sections || [];
+  const missing = new Set(missingList);
   const isEditing = (id: SectionId) => activeSection === id && editing;
 
   useEffect(() => {
@@ -162,9 +163,9 @@ export function CollegeProfileEditorPage({ college, completion, arv, verificatio
           {arv.next_level && <p className="text-xs text-lumina-muted-foreground">Next: {arv.next_level.name} at {arv.next_level.min}</p>}
         </div>
         {college.correction_note && <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">Correction requested: {college.correction_note}</div>}
-        {completion.missing_sections.length > 0 ? (
+        {missingList.length > 0 ? (
           <div className="mt-4 flex flex-wrap gap-2">
-            {completion.missing_sections.map((label) => {
+            {missingList.map((label) => {
               const target = COMPLETION_SECTION[label];
               return target ? (
                 <button key={label} type="button" onClick={() => setSection(target, true)} className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-lumina-primary px-4 py-2 text-sm font-semibold text-lumina-primary-foreground outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 sm:w-auto">

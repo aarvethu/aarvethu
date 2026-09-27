@@ -1632,6 +1632,14 @@ Files: `features/college/tabs/sponsor.tsx`, `features/college/hooks.ts`,
   `confirmed` timeline entry), never `todayStr()`.
 - **Buttons:** the application/admission actions use `Btn size="sm"` (no
   `!text-xs !py-1.5` overrides), per §6.1ab/§6.1ac.
+- **Skew hardening (2026-09-27):** `useBillingSummary`/`useCollegePortal` are
+  shaped reads (AGENTS §3.5) — their `select` fills every collection
+  (`ledger`/`invoices`/`earnings_rows`/`payouts`/`spent_by_kind`/`earnings`,
+  `completion.missing_sections`, `growth.tiers`/`growth.metrics`) so a client
+  newer than its API degrades to the shared `EmptyState`, never a white screen.
+  `GrowthTab` and `BillingTab` keep their own `?? []` guards, and `api()`
+  surfaces non-JSON errors as `Request failed (HTTP <status>).` so a stale
+  server self-diagnoses.
 
 Files: `features/college/student-details-dialog.tsx`,
 `features/college/tabs/{applications,admissions,billing,invoice-dialog,sponsor}.tsx`,

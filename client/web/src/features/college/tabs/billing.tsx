@@ -157,7 +157,16 @@ export function BillingTab() {
     );
   }
 
-  const earnings = data.earnings;
+  // Defense-in-depth behind the hook's shaped read (hooks.ts): a stale API can
+  // omit these collections, so never dereference them directly.
+  const payouts = data.payouts ?? [];
+  const earnings = data.earnings ?? {
+    holdings: 0,
+    collected_total: 0,
+    platform_fee_total: 0,
+    next_payout_amount: 0,
+    next_payout_date: '—',
+  };
 
   return (
     <div className="space-y-5">
@@ -383,7 +392,7 @@ export function BillingTab() {
           <p className="mt-1 text-sm text-lumina-muted-foreground">AARVETHU Super Admin releases each weekly cycle. Read-only.</p>
         </StudentCardHeader>
         <StudentCardContent>
-          {data.payouts.length === 0 ? (
+          {payouts.length === 0 ? (
             <EmptyState title="No payout cycles yet" description="The first weekly cycle creates a pending payout here." icon={<I.Award size={28} />} />
           ) : (
             <div className="overflow-x-auto">
@@ -397,7 +406,7 @@ export function BillingTab() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.payouts.map((payout, index) => (
+                  {payouts.map((payout, index) => (
                     <tr key={`${payout.cycle_end}-${index}`} className="border-b border-lumina-border/60">
                       <td className="py-2.5 pr-3 text-lumina-muted-foreground">
                         {fmtDateShort(payout.cycle_start)} → {fmtDateShort(payout.cycle_end)}

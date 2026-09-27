@@ -176,12 +176,31 @@ function useCollegeEditTarget() {
   } as const;
 }
 
+// normalizePortal is the shaped read for GET /college/portal (AGENTS §3.5).
+// A client newer than its API can receive a payload where optional collections
+// are absent (e.g. the pre-337fc78 growth shape carried levels[], not tiers[]).
+// Filling the documented empty values here keeps every consumer on the happy
+// path and degrades skew to the shared EmptyState instead of a white screen.
+function normalizePortal(raw: PortalResponse): PortalResponse {
+  return {
+    ...raw,
+    completion: {
+      ...raw.completion,
+      missing_sections: raw.completion?.missing_sections ?? [],
+    },
+    growth: raw.growth
+      ? { ...raw.growth, tiers: raw.growth.tiers ?? [], metrics: raw.growth.metrics ?? [] }
+      : raw.growth,
+  };
+}
+
 export function useCollegePortal(enabled = true) {
   const target = useCollegeEditTarget();
   return useQuery<PortalResponse>({
     queryKey: target.queryKey,
     queryFn: () => api(target.base === '/college' ? `/college/portal` : `${target.base}/profile`),
     enabled,
+    select: normalizePortal,
   });
 }
 
@@ -472,12 +491,38 @@ export interface BillingSummary {
   payouts: BillingPayout[];
 }
 
+// normalizeBilling is the shaped read for GET /college/billing (AGENTS §3.5).
+// The whole tab renders from one payload, so defaulting every collection here
+// removes the downstream `.length`/`.holdings` crashes in one place when the
+// API predates a field.
+function normalizeBilling(raw: Partial<BillingSummary>): BillingSummary {
+  return {
+    college_name: raw.college_name,
+    balance: raw.balance ?? 0,
+    credits_purchased_total: raw.credits_purchased_total ?? 0,
+    credits_spent_total: raw.credits_spent_total ?? 0,
+    spent_by_kind: raw.spent_by_kind ?? {},
+    ledger: raw.ledger ?? [],
+    invoices: raw.invoices ?? [],
+    earnings: {
+      holdings: raw.earnings?.holdings ?? 0,
+      collected_total: raw.earnings?.collected_total ?? 0,
+      platform_fee_total: raw.earnings?.platform_fee_total ?? 0,
+      next_payout_amount: raw.earnings?.next_payout_amount ?? 0,
+      next_payout_date: raw.earnings?.next_payout_date || '—',
+    },
+    earnings_rows: raw.earnings_rows ?? [],
+    payouts: raw.payouts ?? [],
+  };
+}
+
 // GET /college/billing — one request for the whole billing page.
 export function useBillingSummary(enabled = true) {
-  return useQuery<BillingSummary>({
+  return useQuery<Partial<BillingSummary>, Error, BillingSummary>({
     queryKey: ['college-billing'],
     queryFn: () => api(`/college/billing`),
     enabled,
+    select: normalizeBilling,
   });
 }
 
