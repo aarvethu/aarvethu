@@ -37,14 +37,13 @@ func identity(w http.ResponseWriter, r *http.Request) (userID, collegeID string,
 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
 		return "", "", false
 	}
-	if pmw.GetRole(r.Context()) != "college" {
-		phttp.Error(w, http.StatusForbidden, "college role required")
+	userID = pmw.GetUserID(r.Context())
+	if !phttp.RequireRole(w, userID, pmw.GetRole(r.Context()), "college") {
 		return "", "", false
 	}
-	userID = pmw.GetUserID(r.Context())
 	collegeID = pmw.GetCollegeID(r.Context())
-	if userID == "" || collegeID == "" {
-		phttp.Error(w, http.StatusUnauthorized, "unauthorized")
+	if collegeID == "" {
+		phttp.Error(w, http.StatusForbidden, "college scope required")
 		return "", "", false
 	}
 	return userID, collegeID, true

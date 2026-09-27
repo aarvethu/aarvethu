@@ -631,9 +631,12 @@ func (h *Handler) GetTimeline(w http.ResponseWriter, r *http.Request) {
  		phttp.Error(w, http.StatusInternalServerError, "no transaction")
  		return
  	}
+ 	if !phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), "college") {
+ 		return
+ 	}
  	collegeID := pmw.GetCollegeID(r.Context())
- 	if pmw.GetRole(r.Context()) != "college" || collegeID == "" {
- 		phttp.Error(w, http.StatusForbidden, "college role required")
+ 	if collegeID == "" {
+ 		phttp.Error(w, http.StatusForbidden, "college scope required")
  		return
  	}
  	id := chi.URLParam(r, "id")
@@ -660,9 +663,12 @@ func (h *Handler) GetCollegeApplicantProfile(w http.ResponseWriter, r *http.Requ
 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
 		return
 	}
+	if !phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), "college") {
+		return
+	}
 	collegeID := pmw.GetCollegeID(r.Context())
-	if pmw.GetRole(r.Context()) != "college" || collegeID == "" {
-		phttp.Error(w, http.StatusForbidden, "college role required")
+	if collegeID == "" {
+		phttp.Error(w, http.StatusForbidden, "college scope required")
 		return
 	}
 	id := chi.URLParam(r, "id")

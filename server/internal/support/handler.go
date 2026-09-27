@@ -41,12 +41,7 @@ func (h *Handler) requireSupport(w http.ResponseWriter, r *http.Request) bool {
 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
 		return false
 	}
-	role := pmw.GetRole(r.Context())
-	if role != "admin" && role != "support" {
-		phttp.Error(w, http.StatusForbidden, "admin role required")
-		return false
-	}
-	return true
+	return phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), "admin", "support")
 }
 
 // ListTickets handles GET /support/tickets.

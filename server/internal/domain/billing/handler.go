@@ -33,14 +33,13 @@ func (h *Handler) Summary(w http.ResponseWriter, r *http.Request) {
 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
 		return
 	}
-	if pmw.GetRole(r.Context()) != "college" {
-		phttp.Error(w, http.StatusForbidden, "college role required")
+	userID := pmw.GetUserID(r.Context())
+	if !phttp.RequireRole(w, userID, pmw.GetRole(r.Context()), "college") {
 		return
 	}
-	userID := pmw.GetUserID(r.Context())
 	collegeID := pmw.GetCollegeID(r.Context())
-	if userID == "" || collegeID == "" {
-		phttp.Error(w, http.StatusUnauthorized, "unauthorized")
+	if collegeID == "" {
+		phttp.Error(w, http.StatusForbidden, "college scope required")
 		return
 	}
 	v, err := h.svc.Summary(r.Context(), tx, collegeID, userID)
