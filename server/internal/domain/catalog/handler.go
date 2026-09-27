@@ -269,13 +269,7 @@ func (h *Handler) PostReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	email := pmw.GetEmail(r.Context())
-	role := pmw.GetRole(r.Context())
-	if email == "" {
-		phttp.Error(w, http.StatusUnauthorized, "unauthorized")
-		return
-	}
-	if role != "student" {
-		phttp.Error(w, http.StatusForbidden, "student role required")
+	if !phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), "student") {
 		return
 	}
 

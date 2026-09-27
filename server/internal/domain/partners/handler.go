@@ -195,12 +195,7 @@ func (h *Handler) requireAdmin(w http.ResponseWriter, r *http.Request) (string, 
 		return "", false
 	}
 	email := pmw.GetEmail(r.Context())
-	if email == "" {
-		phttp.Error(w, http.StatusUnauthorized, "unauthorized")
-		return "", false
-	}
-	if pmw.GetRole(r.Context()) != "admin" {
-		phttp.Error(w, http.StatusForbidden, "admin role required")
+	if !phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), "admin") {
 		return "", false
 	}
 	return email, true

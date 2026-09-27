@@ -352,14 +352,12 @@ func (h *Handler) GetTimeline(w http.ResponseWriter, r *http.Request) {
  		return
  	}
  	email := pmw.GetEmail(r.Context())
- 	role := pmw.GetRole(r.Context())
- 	collegeID := pmw.GetCollegeID(r.Context())
- 	if email == "" {
- 		phttp.Error(w, http.StatusUnauthorized, "unauthorized")
+ 	if !phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), "college") {
  		return
  	}
- 	if role != "college" || collegeID == "" {
- 		phttp.Error(w, http.StatusForbidden, "college role required")
+ 	collegeID := pmw.GetCollegeID(r.Context())
+ 	if collegeID == "" {
+ 		phttp.Error(w, http.StatusForbidden, "college scope required")
  		return
  	}
  
@@ -531,12 +529,7 @@ func (h *Handler) GetTimeline(w http.ResponseWriter, r *http.Request) {
  		phttp.Error(w, http.StatusInternalServerError, "no transaction")
  		return false
  	}
- 	if pmw.GetEmail(r.Context()) == "" {
- 		phttp.Error(w, http.StatusUnauthorized, "unauthorized")
- 		return false
- 	}
- 	if role := pmw.GetRole(r.Context()); role != "admin" && role != "support" {
- 		phttp.Error(w, http.StatusForbidden, "admin role required")
+ 	if !phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), "admin", "support") {
  		return false
  	}
  	return true
@@ -603,13 +596,12 @@ func (h *Handler) GetTimeline(w http.ResponseWriter, r *http.Request) {
  		phttp.Error(w, http.StatusInternalServerError, "no transaction")
  		return
  	}
- 	if pmw.GetEmail(r.Context()) == "" {
- 		phttp.Error(w, http.StatusUnauthorized, "unauthorized")
+ 	if !phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), "college") {
  		return
  	}
  	collegeID := pmw.GetCollegeID(r.Context())
- 	if pmw.GetRole(r.Context()) != "college" || collegeID == "" {
- 		phttp.Error(w, http.StatusForbidden, "college role required")
+ 	if collegeID == "" {
+ 		phttp.Error(w, http.StatusForbidden, "college scope required")
  		return
  	}
  	items, err := h.svc.ListApplicationsForCollege(r.Context(), tx, collegeID)

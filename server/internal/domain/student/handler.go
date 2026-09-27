@@ -55,12 +55,7 @@
  		return "", false
  	}
  	userID := pmw.GetUserID(r.Context())
- 	if userID == "" {
- 		phttp.Error(w, http.StatusUnauthorized, "unauthorized")
- 		return "", false
- 	}
- 	if pmw.GetRole(r.Context()) != "student" {
- 		phttp.Error(w, http.StatusForbidden, "student role required")
+ 	if !phttp.RequireRole(w, userID, pmw.GetRole(r.Context()), "student") {
  		return "", false
  	}
  	return userID, true

@@ -55,12 +55,12 @@ func identity(w http.ResponseWriter, r *http.Request, role string) (pgx.Tx, stri
 		return nil, "", "", "", false
 	}
 	id, email, actual := pmw.GetUserID(r.Context()), pmw.GetEmail(r.Context()), pmw.GetRole(r.Context())
-	if id == "" {
-		phttp.Error(w, 401, "unauthorized")
-		return nil, "", "", "", false
-	}
-	if role != "" && actual != role {
-		phttp.Error(w, 403, role+" role required")
+	if role == "" {
+		if id == "" {
+			phttp.Error(w, 401, "unauthorized")
+			return nil, "", "", "", false
+		}
+	} else if !phttp.RequireRole(w, id, actual, role) {
 		return nil, "", "", "", false
 	}
 	return tx, id, email, actual, true

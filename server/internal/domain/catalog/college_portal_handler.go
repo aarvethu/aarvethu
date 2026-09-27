@@ -214,9 +214,7 @@ func (h *PortalHandler) requireCollege(w http.ResponseWriter, r *http.Request) (
 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
 		return "", false
 	}
-	email := pmw.GetEmail(r.Context())
-	if email == "" {
-		phttp.Error(w, http.StatusUnauthorized, "unauthorized")
+	if !phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), "college", "admin", "support") {
 		return "", false
 	}
 	role := pmw.GetRole(r.Context())
@@ -229,8 +227,8 @@ func (h *PortalHandler) requireCollege(w http.ResponseWriter, r *http.Request) (
 		return collegeID, true
 	}
 	collegeID := pmw.GetCollegeID(r.Context())
-	if role != "college" || collegeID == "" {
-		phttp.Error(w, http.StatusForbidden, "college role required")
+	if collegeID == "" {
+		phttp.Error(w, http.StatusForbidden, "college scope required")
 		return "", false
 	}
 	// Suspended partners may read their portal but cannot mutate their listing
