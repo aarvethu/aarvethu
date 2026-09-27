@@ -1,6 +1,6 @@
 # AARVETHU Deployment
 
-> **Last verified: 2026-09-15**
+> **Last verified: 2026-09-27**
 
 Deployment topology and provisioning guide. There are two worlds:
 
@@ -307,6 +307,49 @@ leave current SQL querying objects that do not exist yet. The server now
 enforces this at boot with the startup schema guard (below): a drifted deploy
 exits non-zero instead of serving request-time 500s.
 
+**Migration release checklist (required for every schema-changing release).**
+
+1. **Protected DDL run.** Never rely on `server/.env` alone to pick the target:
+   the same DSN variables are also present on a developer machine, and
+   `cmd/migrate` treats "already exists" as a skip, so a run against the wrong
+   project can print *all migrations applied successfully* while production
+   stays behind. Supply the owner DDL URI explicitly and name the host:
+
+   ```bash
+   cd server
+   DB_DSN='postgresql://neondb_owner:...@...direct.../neondb?sslmode=require' \
+   DB_MAINT_DSN='postgresql://neondb_owner:...@...direct.../neondb?sslmode=require' \
+     go run ./cmd/migrate/ --migrations-only \
+       --confirm-host='<direct-host>' --plan
+   ```
+
+   `--plan` lists the files that would run without executing. `--dsn-env=NAME`
+   reads the DDL DSN from an explicit env var when you do not want to inline it.
+   A remote DDL run **refuses to start** without `--confirm-host=<host>`, and
+   refuses when the host does not match the DSN host.
+
+2. **Apply** the planned files in order (`--only` one file per run; split the
+   enum files 050/056/060 from the migrations that use their labels). The run
+   prints a per-file `applied | skipped` line and a final
+   `run complete applied=N skipped=M`; an all-skipped run is the signature of a
+   wrong or already-current target.
+
+3. **Verify** before and after the release:
+
+   ```bash
+   go run ./cmd/migrate/ --verify            # read-only; exits non-zero if behind
+   ```
+
+4. **Redeploy** the API (fresh pools) once `--verify` exits 0, per the restart
+   rule below.
+
+5. **Smoke** `GET /healthz` → 200, then the public catalog read and a login.
+
+**`server/.env` must mirror the Render dashboard DSNs.** The local `.env` half of
+the region-alignment runbook (below/§5) is easy to leave stale, which is how the
+2026-09-27 incident stayed invisible locally. Treat `.env` and the dashboard as
+one source of truth; confirm with the `target_host=` line the migrate tool logs.
+
 **Restart the API across any schema change (required).** pgx pooled connections
 can retain prepared-statement plans that a DDL/result-type change invalidates,
 producing `ERROR: cached plan must not change result type` (SQLSTATE 0A000) and
@@ -339,7 +382,31 @@ incident — a deploy running ahead of migrations produced
 `relation "catalog.college_card_clicks" does not exist` (SQLSTATE 42P01) at
 request time — into a loud, deploy-time failure. Keep the guard's
 `requiredRelations` / `requiredFunctions` / `requiredEnumValues` lists in sync
-when a migration adds an object the server queries.
+when a migration adds an object the server queries. The guard is now
+**self-remediating**: `requiredObjectMigrations` maps every required object to
+the migration that creates it, and on failure the error lists the pending files
+in order with the exact `--only=` command for each, plus a reminder to confirm
+the DSN host. `PendingMigrations` is a pure function covered by unit tests, and
+`TestEveryRequiredObjectMapsToAMigration` proves every mapping names a real file
+in `server/migrations`.
+
+> **Incident record (2026-09-27) — binary ahead of the production database ⇒ old
+> instance keeps serving.** A deploy whose binary referenced migrations
+> 058–061 (`catalog.fn_college_applicant_profile`, `catalog.college_invoices`,
+> `catalog.college_growth_unlocks`, `catalog.fn_record_growth_unlock`, the
+> `growth_bonus` wallet label) hit the boot guard against a database still at
+> 057. Render correctly failed the deploy and kept the previous healthy
+> instance, so Vercel (client at HEAD) received the pre-337fc78
+> `growth.levels[]` payload → `normalizePortal` filled `tiers: []` → the
+> "Growth tiers unavailable" empty state. Two symptoms, one cause: release
+> skew. The dangerous part was remediation, not detection — `cmd/migrate`
+> treats "already exists" as a skip, so running it with a `server/.env` that
+> pointed at a *different* project would have reported success while production
+> stayed broken. The `--verify` / `--plan` / `--confirm-host` harness above and
+> the guard's pending-migration hints exist so the next operator cannot
+> mis-target the fix. Evidence: `go run ./cmd/migrate/ --verify` exits 0 against
+> the production `server/.env` DSN; `--plan` lists the migration set; a remote
+> DDL run without `--confirm-host` aborts before connecting.
 
 > **Incident correction (2026-09-26).** The same investigation found Neon was
 > missing `050_guidance_lead_enums.sql` and `051_guidance_lead_marketplace.sql`

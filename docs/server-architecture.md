@@ -528,10 +528,39 @@ migrations fails at startup instead of returning `42P01` at request time
   `pg_enum` are plain catalog reads that need no `app.current_*` context.
 - **Registry:** `requiredRelations`, `requiredFunctions`, `requiredEnumValues`
   must be kept in sync when a migration adds a server-queried object. Migrations
-  that only add enum labels (050, 056) are covered by `requiredEnumValues`.
+  that only add enum labels (050, 056, 060) are covered by `requiredEnumValues`.
+- **Self-remediating hints (2026-09-27):** `requiredObjectMigrations` maps every
+  required object to the migration that creates it; `PendingMigrations` turns the
+  guard's missing-object list into the ordered, de-duplicated remediation files.
+  The startup error appends those files plus a copy-pasteable
+  `go run ./cmd/migrate/ --only=<file>` per file and a reminder to confirm the
+  DSN host. Both are pure functions; `schema_test.go` proves every required
+  object maps to a real file and that ordering/dedup is correct.
 
 Files: `server/internal/platform/db/schema.go`,
-`server/cmd/server/main.go`.
+`server/internal/platform/db/schema_test.go`, `server/cmd/server/main.go`.
+
+### 5.17a Migration safety harness (`cmd/migrate`)
+(user-directed, 2026-09-27)
+
+`cmd/migrate` gained read-only and target-assertion flags so a release can never
+silently run against the wrong database (the failure mode behind the 2026-09-27
+incident, DEPLOYMENT.md §5):
+
+- `--verify` — connect to the target and run `db.VerifySchema`; prints the
+  missing objects and exits non-zero. Read-only pre/post release gate; honors
+  `--local`.
+- `--plan` — list the migration/seed files that would run, ordered, without
+  executing or connecting.
+- `--dsn-env=NAME` — source the DDL DSN from an explicit env var, keeping the
+  runtime `DB_DSN` at the non-`BYPASSRLS` app role.
+- `--confirm-host=<host>` — required for any mutating run against a non-`--local`
+  DSN; the run aborts when the DSN host does not match. It logs
+  `target_host` / `database` / `role` and reports a per-file
+  `applied | skipped` line plus `run complete applied=N skipped=M`.
+
+`resolveFiles` and `parseDSNHost` are pure helpers so file selection and host
+parsing are testable without a database. Files: `server/cmd/migrate/main.go`.
 
 ### 5.18 College growth tiers (`/api/college/growth/unlock`)
 (user-directed deviation, 2026-09-27)

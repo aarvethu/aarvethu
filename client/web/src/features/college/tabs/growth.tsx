@@ -20,7 +20,7 @@ import {
 import { StudentBadge } from '@/components/ui/student-feedback';
 import { PrimaryStatTile } from '@/components/ui/student-stats';
 import { EmptyState } from '@/components/ui';
-import { useUnlockGrowthLevel } from '@/features/college/hooks';
+import { useUnlockGrowthLevel, useCollegePortal } from '@/features/college/hooks';
 import type { GrowthSummary } from '@/features/college/hooks';
 import { useToast } from '@/lib/toast-context';
 
@@ -45,10 +45,12 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
   const router = useRouter();
   const { notify } = useToast();
   const unlock = useUnlockGrowthLevel();
+  const portal = useCollegePortal();
 
   // Self-contained guard: a caller may hand us raw server data whose shape
   // predates the tier matrix (pre-337fc78 sent levels[], not tiers[]). Never
-  // dereference growth.tiers directly — degrade to the shared EmptyState.
+  // dereference growth.tiers directly — degrade to a truthful version-skew
+  // EmptyState with a Retry that refetches the shared portal query.
   const tiers = growth?.tiers ?? [];
   const metrics = growth?.metrics ?? [];
 
@@ -56,8 +58,13 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
     return (
       <EmptyState
         title="Growth tiers unavailable"
-        description="Growth milestones will appear here once the AARVETHU Score engine is active."
+        description="The portal API is running an older release than this page. Retry after the latest API deploy is live."
         icon={<I.Award size={28} />}
+        action={
+          <Btn tone="trust" variant="outline" onClick={() => portal.refetch()} disabled={portal.isFetching}>
+            {portal.isFetching ? 'Retrying…' : 'Retry'}
+          </Btn>
+        }
       />
     );
   }

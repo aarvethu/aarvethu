@@ -14,6 +14,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -133,6 +134,164 @@ var requiredFunctions = []string{
 	"system.fn_get_app_config",
 }
 
+// requiredObjectMigrations maps every object VerifySchema checks to the
+// migration file that creates it. The guard error reports missing objects by
+// their VerifySchema string ("relation x", "function x", "enum name.label");
+// this map turns those into a copy-pasteable, correctly-ordered remediation so
+// an operator never has to reverse-engineer which migration is pending. Keys
+// must exactly match what VerifySchema appends to its missing list, and every
+// value must name a real file in server/migrations (enforced by
+// TestEveryRequiredObjectMapsToAMigration).
+var requiredObjectMigrations = map[string]string{
+	// Relations — base schemas (004-009), later additions by feature.
+	"relation admissions.application_drafts":         "007_admissions.sql",
+	"relation admissions.application_timeline":       "007_admissions.sql",
+	"relation admissions.applications":               "007_admissions.sql",
+	"relation admissions.payments":                   "007_admissions.sql",
+	"relation admissions.refund_requests":            "007_admissions.sql",
+	"relation catalog.college_admission":             "005_catalog.sql",
+	"relation catalog.college_bank_details":          "005_catalog.sql",
+	"relation catalog.college_card_clicks":           "057_college_sponsorship.sql",
+	"relation catalog.college_earnings":              "053_college_earnings.sql",
+	"relation catalog.college_food":                  "005_catalog.sql",
+	"relation catalog.college_food_menu":             "005_catalog.sql",
+	"relation catalog.college_growth_unlocks":        "061_college_growth_tiers.sql",
+	"relation catalog.college_hostel":                "005_catalog.sql",
+	"relation catalog.college_infra":                 "005_catalog.sql",
+	"relation catalog.college_invoices":              "059_college_invoices.sql",
+	"relation catalog.college_legal":                 "005_catalog.sql",
+	"relation catalog.college_payouts":               "053_college_earnings.sql",
+	"relation catalog.college_photos":                "038_college_logo_gallery.sql",
+	"relation catalog.college_placement":             "005_catalog.sql",
+	"relation catalog.college_profile_views":         "021_college_profile_views.sql",
+	"relation catalog.college_representative":        "005_catalog.sql",
+	"relation catalog.college_score_events":          "052_score_engine.sql",
+	"relation catalog.colleges":                      "005_catalog.sql",
+	"relation catalog.course_fees":                   "005_catalog.sql",
+	"relation catalog.courses":                       "005_catalog.sql",
+	"relation catalog.reviews":                       "005_catalog.sql",
+	"relation crm.access_grants":                     "041_crm_schema.sql",
+	"relation crm.credit_holds":                      "044_crm_escrow.sql",
+	"relation crm.crm_notes":                         "041_crm_schema.sql",
+	"relation crm.crm_stage_log":                     "041_crm_schema.sql",
+	"relation crm.crm_students":                      "041_crm_schema.sql",
+	"relation crm.guidance_requests":                 "041_crm_schema.sql",
+	"relation crm.guide_profiles":                    "041_crm_schema.sql",
+	"relation crm.guide_reviews":                     "045_crm_reviews.sql",
+	"relation crm.lead_acquisitions":                 "041_crm_schema.sql",
+	"relation crm.lead_events":                       "041_crm_schema.sql",
+	"relation crm.leads":                             "041_crm_schema.sql",
+	"relation crm.wallet_txns":                       "041_crm_schema.sql",
+	"relation crm.wallets":                           "041_crm_schema.sql",
+	"relation engagement.chat_messages":              "008_engagement.sql",
+	"relation engagement.chats":                      "008_engagement.sql",
+	"relation engagement.notifications":              "008_engagement.sql",
+	"relation engagement.questions":                  "008_engagement.sql",
+	"relation engagement.support_tickets":            "008_engagement.sql",
+	"relation platform.sessions":                     "004_platform.sql",
+	"relation platform.users":                        "004_platform.sql",
+	"relation student.compare_list":                  "006_student.sql",
+	"relation student.saved_colleges":                "006_student.sql",
+	"relation student.student_academic":              "006_student.sql",
+	"relation student.student_personal":              "006_student.sql",
+	"relation student.student_preferences":           "006_student.sql",
+	"relation student.student_profiles":              "006_student.sql",
+	"relation system.app_config":                     "009_system.sql",
+	"relation system.audit_log":                      "009_system.sql",
+	"relation system.important_dates":                "029_important_dates.sql",
+	"relation system.landing_partners":               "049_landing_partners.sql",
+	"relation system.terms_documents":                "009_system.sql",
+
+	// Functions.
+	"function catalog.fn_college_app_contact":        "055_college_contact_reveals.sql",
+	"function catalog.fn_college_applicant_profile":  "058_college_applicant_profile.sql",
+	"function catalog.fn_college_reveal_contact":     "055_college_contact_reveals.sql",
+	"function catalog.fn_record_college_card_click":  "057_college_sponsorship.sql",
+	"function catalog.fn_record_growth_unlock":       "061_college_growth_tiers.sql",
+	"function catalog.fn_record_score_event":         "052_score_engine.sql",
+	"function crm.fn_acquire_lead":                   "051_guidance_lead_marketplace.sql",
+	"function crm.fn_capture_hold":                   "044_crm_escrow.sql",
+	"function crm.fn_grant_signup_credits":           "051_guidance_lead_marketplace.sql",
+	"function crm.fn_guide_application_draft":        "042_security_definer_crm_rls.sql",
+	"function crm.fn_guide_reveal_contact":           "042_security_definer_crm_rls.sql",
+	"function crm.fn_guide_student_profile":          "042_security_definer_crm_rls.sql",
+	"function crm.fn_guide_submit_application":       "046_crm_application_binding.sql",
+	"function crm.fn_guide_update_student_profile":   "042_security_definer_crm_rls.sql",
+	"function crm.fn_guide_upsert_application_draft": "042_security_definer_crm_rls.sql",
+	"function crm.fn_hold_credits":                   "044_crm_escrow.sql",
+	"function crm.fn_payment_lock_application":       "046_crm_application_binding.sql",
+	"function crm.fn_recalc_guide_rating":            "045_crm_reviews.sql",
+	"function crm.fn_refund_hold":                    "044_crm_escrow.sql",
+	"function platform.fn_create_college":            "020_security_definer_create_college.sql",
+	"function platform.fn_create_student_profile":    "019_security_definer_create_student_profile.sql",
+	"function platform.fn_decrement_seat":            "017_security_definer_seat_fn.sql",
+	"function platform.fn_public_college_cutoffs":    "027_security_definer_public_college_cutoffs.sql",
+	"function platform.fn_public_college_metric":     "023_security_definer_public_college_metrics.sql",
+	"function platform.fn_public_college_metrics":    "023_security_definer_public_college_metrics.sql",
+	"function platform.fn_public_platform_stats":     "028_security_definer_landing_stats.sql",
+	"function platform.fn_public_search_facets":      "030_search_facets.sql",
+	"function platform.fn_record_college_view":       "021_college_profile_views.sql",
+	"function system.fn_get_app_config":              "052_score_engine.sql",
+
+	// Enum labels (split into their own files when added after the enum's
+	// creation because PostgreSQL cannot use a label in the transaction that
+	// adds it: 050 guidance, 056 sponsor, 060 growth).
+	"enum crm_wallet_kind.topup":           "041_crm_schema.sql",
+	"enum crm_wallet_kind.lead_purchase":   "041_crm_schema.sql",
+	"enum crm_wallet_kind.guidance_escrow": "041_crm_schema.sql",
+	"enum crm_wallet_kind.guidance_payout": "041_crm_schema.sql",
+	"enum crm_wallet_kind.refund":          "041_crm_schema.sql",
+	"enum crm_wallet_kind.adjustment":      "041_crm_schema.sql",
+	"enum crm_wallet_kind.signup_bonus":    "050_guidance_lead_enums.sql",
+	"enum crm_wallet_kind.contact_unlock":  "050_guidance_lead_enums.sql",
+	"enum crm_wallet_kind.sponsor_topup":   "056_sponsor_enums.sql",
+	"enum crm_wallet_kind.sponsor_click":   "056_sponsor_enums.sql",
+	"enum crm_wallet_kind.growth_bonus":    "060_growth_tier_enums.sql",
+
+	"enum crm_guidance_status.requested": "041_crm_schema.sql",
+	"enum crm_guidance_status.accepted":  "041_crm_schema.sql",
+	"enum crm_guidance_status.rejected":  "041_crm_schema.sql",
+	"enum crm_guidance_status.cancelled": "041_crm_schema.sql",
+	"enum crm_guidance_status.completed": "041_crm_schema.sql",
+	"enum crm_guidance_status.acquired":  "050_guidance_lead_enums.sql",
+}
+
+// migrationOrder extracts the numeric prefix from a migration filename
+// ("061_college_growth_tiers.sql" -> 61) so pending files can be reported in
+// the order they must run. A file with no numeric prefix sorts last.
+func migrationOrder(name string) int {
+	prefix, _, _ := strings.Cut(name, "_")
+	n, err := strconv.Atoi(prefix)
+	if err != nil {
+		return 1 << 30
+	}
+	return n
+}
+
+// PendingMigrations maps the missing-object strings from VerifySchema to the
+// ordered, de-duplicated migration files that would create them. It is a pure
+// function so the guard's remediation hints and their ordering are unit-tested
+// without a database.
+func PendingMigrations(missing []string) []string {
+	seen := map[string]bool{}
+	var files []string
+	for _, object := range missing {
+		file, ok := requiredObjectMigrations[object]
+		if !ok || seen[file] {
+			continue
+		}
+		seen[file] = true
+		files = append(files, file)
+	}
+	sort.Slice(files, func(i, j int) bool {
+		if left, right := migrationOrder(files[i]), migrationOrder(files[j]); left != right {
+			return left < right
+		}
+		return files[i] < files[j]
+	})
+	return files
+}
+
 // VerifySchema returns a single aggregated error listing every required relation
 // or function that is absent. It is read-only and runs on the runtime app pool,
 // so it proves the same catalog the request path sees. The caller should treat a
@@ -218,7 +377,22 @@ func VerifySchema(ctx context.Context, pool *pgxpool.Pool) error {
 		return nil
 	}
 	sort.Strings(missing)
+
+	var hint strings.Builder
+	if pending := PendingMigrations(missing); len(pending) > 0 {
+		hint.WriteString("\n  pending migration file(s), in order:")
+		for _, file := range pending {
+			fmt.Fprintf(&hint, "\n    %s", file)
+		}
+		hint.WriteString("\n  apply each with the owner-role DDL DSN (one file per run; never server/.env's runtime DSN):")
+		for _, file := range pending {
+			fmt.Fprintf(&hint,
+				"\n    DB_DSN=<owner-direct-dsn> DB_MAINT_DSN=<owner-direct-dsn> go run ./cmd/migrate/ --only=%s",
+				file)
+		}
+		hint.WriteString("\n  before running, verify the DSN host matches this Render service's DB_DSN (check with: go run ./cmd/migrate/ --verify).")
+	}
 	return fmt.Errorf(
-		"database schema is behind the server binary; %d required object(s) missing: %s — apply pending migrations before deploying this binary (docs/DEPLOYMENT.md §5)",
-		len(missing), strings.Join(missing, ", "))
+		"database schema is behind the server binary; %d required object(s) missing: %s — apply pending migrations before deploying this binary (docs/DEPLOYMENT.md §5)%s",
+		len(missing), strings.Join(missing, ", "), hint.String())
 }

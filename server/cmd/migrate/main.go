@@ -12,6 +12,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -42,6 +43,11 @@ const (
 // file to this role. Set only by --local.
 var ownerRoleOverride string
 
+// appliedCount/skippedCount tally runFile outcomes so an all-skipped run (the
+// signature of a wrong or already-migrated target) is visible in the summary
+// rather than hidden behind "all migrations applied successfully".
+var appliedCount, skippedCount int
+
 func main() {
 	slog.Info("starting aarvethu migration runner")
 
@@ -60,12 +66,22 @@ func main() {
 	// --migrations-only skips seed SQL so schema upgrades never mutate seed data.
 	// --local force-overrides the DB DSNs to the documented Docker endpoints so a
 	// local run cannot accidentally target the cloud database.
+	// --verify is a read-only schema preflight (db.VerifySchema) that exits
+	// non-zero when the target is behind the binary.
+	// --plan lists the files that would run without executing anything.
+	// --dsn-env=NAME sources the DDL DSN from an explicit env var instead of
+	// server/.env; --confirm-host=HOST refuses a remote DDL run whose DSN host
+	// does not match (guards against the silent wrong-target failure).
 	reset := false
 	migrationsOnly := false
 	demoOnly := false
 	onlyMigration := ""
 	useMaintenance := false
 	localOnly := false
+	verifyOnly := false
+	planOnly := false
+	dsnEnv := ""
+	confirmHost := ""
 	for _, arg := range os.Args[1:] {
 		switch arg {
 		case "--reset":
@@ -76,18 +92,45 @@ func main() {
 			useMaintenance = true
 		case "--local":
 			localOnly = true
+		case "--verify":
+			verifyOnly = true
+		case "--plan":
+			planOnly = true
 		case "--demo", "-demo":
 			demoOnly = true
 		default:
-			if strings.HasPrefix(arg, "--only=") {
+			switch {
+			case strings.HasPrefix(arg, "--only="):
 				onlyMigration = filepath.Base(strings.TrimPrefix(arg, "--only="))
 				migrationsOnly = true
+			case strings.HasPrefix(arg, "--dsn-env="):
+				dsnEnv = strings.TrimSpace(strings.TrimPrefix(arg, "--dsn-env="))
+			case strings.HasPrefix(arg, "--confirm-host="):
+				confirmHost = strings.TrimSpace(strings.TrimPrefix(arg, "--confirm-host="))
 			}
 		}
 	}
-	if reset && (migrationsOnly || demoOnly) {
-		slog.Error("--reset cannot be combined with --migrations-only or --demo")
+	if reset && (migrationsOnly || demoOnly || verifyOnly || planOnly) {
+		slog.Error("--reset cannot be combined with --migrations-only, --demo, --verify or --plan")
 		os.Exit(1)
+	}
+	if verifyOnly && planOnly {
+		slog.Error("--verify and --plan cannot be combined")
+		os.Exit(1)
+	}
+
+	// --dsn-env makes the DDL target explicit: the named variable supplies the
+	// owner-role DSN for this run while the server's runtime DB_DSN keeps
+	// pointing at the non-BYPASSRLS app role.
+	if dsnEnv != "" {
+		ddlDSN := strings.TrimSpace(os.Getenv(dsnEnv))
+		if ddlDSN == "" {
+			slog.Error("--dsn-env names an empty environment variable", "var", dsnEnv)
+			os.Exit(1)
+		}
+		cfg.DB.DSN = ddlDSN
+		cfg.DB.MaintDSN = ddlDSN
+		slog.Info("DDL DSN sourced from explicit env var", "env", dsnEnv)
 	}
 
 	if localOnly {
@@ -98,11 +141,48 @@ func main() {
 		cfg.DB.MaintDSN = localMaintDSN
 		ownerRoleOverride = localOwnerRole
 	}
+
+	targetHost := parseDSNHost(cfg.DB.DSN)
 	slog.Info("migration targets",
 		"local", localOnly,
+		"target_host", targetHost,
 		"db_dsn", maskDSN(cfg.DB.DSN),
 		"db_maint_dsn", maskDSN(cfg.DB.MaintDSN),
 	)
+
+	// A mutating run against a remote database must prove it is aimed where the
+	// operator intends. Requiring --confirm-host=<host> to equal the DSN host
+	// makes the dangerous silent failure (server/.env pointing somewhere other
+	// than the Render service's database) impossible: the run refuses instead
+	// of reporting a false "all migrations applied". --verify and --plan are
+	// read-only, so they only log the target.
+	if !localOnly && !verifyOnly && !planOnly {
+		if targetHost == "" {
+			slog.Error("could not parse a host from DB_DSN; refusing to run DDL")
+			os.Exit(1)
+		}
+		if confirmHost == "" {
+			slog.Error("refusing to run DDL against a non-local database without --confirm-host=<host>",
+				"target_host", targetHost)
+			os.Exit(1)
+		}
+		if confirmHost != targetHost {
+			slog.Error("target host does not match --confirm-host — refusing to run",
+				"target_host", targetHost, "confirm_host", confirmHost)
+			os.Exit(1)
+		}
+	}
+
+	// Resolve the file list up front so --plan works without touching a
+	// database and --verify can run alone.
+	allFiles := resolveFiles(migrationsOnly, demoOnly, onlyMigration)
+	if planOnly {
+		slog.Info("plan (no files executed)", "count", len(allFiles))
+		for _, file := range allFiles {
+			fmt.Println(file)
+		}
+		return
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -114,6 +194,23 @@ func main() {
 	}
 	defer pool.Close()
 	slog.Info("postgres connected")
+
+	// --verify is the read-only release preflight/postflight: connect to the
+	// target, prove the binary's required schema is present, exit non-zero when
+	// it is not. Run before any deploy and after every migration.
+	if verifyOnly {
+		var dbName, role string
+		if err := pool.QueryRow(ctx, "SELECT current_database(), current_user").Scan(&dbName, &role); err != nil {
+			slog.Warn("could not read target identity", "error", err)
+		}
+		slog.Info("verifying schema", "target_host", targetHost, "database", dbName, "role", role)
+		if err := db.VerifySchema(ctx, pool); err != nil {
+			slog.Error("schema verification failed", "error", err)
+			os.Exit(1)
+		}
+		slog.Info("schema verification passed — target has every object this binary requires")
+		return
+	}
 
 	// Superuser maintenance pool used ONLY for the seed. Seed inserts data into
 	// FORCE-RLS tables owned by aarvethu_app, so running as the app role would
@@ -174,55 +271,6 @@ func main() {
 			os.Exit(1)
 		}
 		slog.Info("reset complete")
-	}
-
-	// Find migration files
-	migrationFiles, err := filepath.Glob("migrations/*.sql")
-	if err != nil {
-		slog.Error("glob migrations failed", "error", err)
-		os.Exit(1)
-	}
-	sort.Strings(migrationFiles)
-
-	seedFiles, err := filepath.Glob("seed/*.sql")
-	if err != nil {
-		slog.Error("glob seed failed", "error", err)
-		os.Exit(1)
-	}
-	sort.Strings(seedFiles)
-
-	allFiles := append(migrationFiles, seedFiles...)
-	filteredFiles := allFiles[:0]
-	for _, file := range allFiles {
-		if filepath.Base(file) != "demo_guide.sql" && filepath.Base(file) != "demo_guide_account.sql" {
-			filteredFiles = append(filteredFiles, file)
-		}
-	}
-	allFiles = filteredFiles
-	if migrationsOnly {
-		allFiles = migrationFiles
-	}
-	if demoOnly {
-		// Account row first: demo_guide.sql derives every CRM row from the guide
-		// user via INSERT ... SELECT, so it would silently no-op on a database
-		// that lacks the account (e.g. Neon).
-		allFiles = []string{
-			filepath.Join("seed", "demo_guide_account.sql"),
-			filepath.Join("seed", "demo_guide.sql"),
-		}
-	}
-	if onlyMigration != "" {
-		allFiles = nil
-		for _, file := range migrationFiles {
-			if filepath.Base(file) == onlyMigration {
-				allFiles = append(allFiles, file)
-				break
-			}
-		}
-		if len(allFiles) == 0 {
-			slog.Error("requested migration not found", "file", onlyMigration)
-			os.Exit(1)
-		}
 	}
 
 	for _, file := range allFiles {
@@ -308,6 +356,7 @@ func main() {
 		}
 	}
 
+	slog.Info("run complete", "applied", appliedCount, "skipped", skippedCount)
 	if demoOnly {
 		slog.Info("additive guide demo data applied successfully")
 	} else if migrationsOnly {
@@ -351,14 +400,95 @@ func runFile(ctx context.Context, pool *pgxpool.Pool, path string) error {
 	if err != nil {
 		// Check if it's a "already exists" error (idempotent re-run)
 		if strings.Contains(err.Error(), "already exists") {
-			slog.Warn("skipping (already exists)", "file", path, "error", err.Error())
+			skippedCount++
+			slog.Warn("skipped (already exists)", "file", path, "error", err.Error())
 			return nil
 		}
 		return fmt.Errorf("exec: %w", err)
 	}
 
+	appliedCount++
 	slog.Info("applied", "file", path)
 	return nil
+}
+
+// resolveFiles expands the migration/seed globs and applies the same filters
+// the runner uses (demo seeds excluded by default; --migrations-only,
+// --demo and --only narrow the set). It is pure file discovery so --plan can
+// print the run without connecting to a database.
+func resolveFiles(migrationsOnly, demoOnly bool, onlyMigration string) []string {
+	migrationFiles, err := filepath.Glob("migrations/*.sql")
+	if err != nil {
+		slog.Error("glob migrations failed", "error", err)
+		os.Exit(1)
+	}
+	sort.Strings(migrationFiles)
+
+	seedFiles, err := filepath.Glob("seed/*.sql")
+	if err != nil {
+		slog.Error("glob seed failed", "error", err)
+		os.Exit(1)
+	}
+	sort.Strings(seedFiles)
+
+	allFiles := append(migrationFiles, seedFiles...)
+	filteredFiles := allFiles[:0]
+	for _, file := range allFiles {
+		if filepath.Base(file) != "demo_guide.sql" && filepath.Base(file) != "demo_guide_account.sql" {
+			filteredFiles = append(filteredFiles, file)
+		}
+	}
+	allFiles = filteredFiles
+	if migrationsOnly {
+		allFiles = migrationFiles
+	}
+	if demoOnly {
+		// Account row first: demo_guide.sql derives every CRM row from the guide
+		// user via INSERT ... SELECT, so it would silently no-op on a database
+		// that lacks the account (e.g. Neon).
+		allFiles = []string{
+			filepath.Join("seed", "demo_guide_account.sql"),
+			filepath.Join("seed", "demo_guide.sql"),
+		}
+	}
+	if onlyMigration != "" {
+		allFiles = nil
+		for _, file := range migrationFiles {
+			if filepath.Base(file) == onlyMigration {
+				allFiles = append(allFiles, file)
+				break
+			}
+		}
+		if len(allFiles) == 0 {
+			slog.Error("requested migration not found", "file", onlyMigration)
+			os.Exit(1)
+		}
+	}
+	return allFiles
+}
+
+// parseDSNHost extracts the host from a Postgres DSN for target logging and the
+// --confirm-host assertion. Credentials and query parameters are discarded.
+func parseDSNHost(dsn string) string {
+	if dsn == "" {
+		return ""
+	}
+	u, err := url.Parse(dsn)
+	if err != nil || u.Hostname() == "" {
+		// Fall back to manual extraction: user:pass@host:port/db.
+		if at := strings.LastIndex(dsn, "@"); at >= 0 {
+			rest := dsn[at+1:]
+			if slash := strings.IndexAny(rest, "/?"); slash >= 0 {
+				rest = rest[:slash]
+			}
+			if colon := strings.LastIndex(rest, ":"); colon >= 0 {
+				rest = rest[:colon]
+			}
+			return rest
+		}
+		return ""
+	}
+	return u.Hostname()
 }
 
 func printSummary(ctx context.Context, pool *pgxpool.Pool) {

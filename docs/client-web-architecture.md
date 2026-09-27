@@ -1685,6 +1685,15 @@ gated on **confirmed admissions made**:
   contract: `{tiers[], metrics[], current_tier, admissions_total, leads_total,
   credits_earned, next?}`. `POST /college/growth/unlock` returns
   `{level,name,credits_granted,balance,txn_id,message}`.
+- **Version-skew empty state (2026-09-27).** A client at HEAD can receive the
+  pre-337fc78 payload (`levels[]`, no `tiers[]`); `normalizePortal` keeps
+  filling `tiers: []` so no consumer dereferences `growth.tiers` directly. What
+  changed is the copy: the guard (`!growth || tiers.length === 0`) previously
+  blamed the score engine ("once the AARVETHU Score engine is active"), which
+  misdiagnosed release skew. It now says the portal API is running an older
+  release and offers a **Retry** that `refetch()`es the shared `college-portal`
+  query (via `useCollegePortal`), so a recovered API or a fresh deploy clears
+  the state in place.
 
 Files: `features/college/tabs/growth.tsx`, `features/college/hooks.ts`,
 `styles/globals.css`, `tailwind.config.ts`.
