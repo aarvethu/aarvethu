@@ -483,6 +483,48 @@ func (r *Repository) PortalLeads(ctx context.Context, tx pgx.Tx, collegeID strin
 	return leads, err
 }
 
+// GrowthUnlockRow is one persisted growth-tier unlock.
+type GrowthUnlockRow struct {
+	Level          int
+	Source         string
+	CreditsGranted int
+	TxnID          string
+	GrantedAt      string
+}
+
+// GrowthUnlockState reads the college's unlocked tiers (RLS scopes the read to
+// the caller's college; the explicit filter is defense-in-depth).
+func (r *Repository) GrowthUnlockState(ctx context.Context, tx pgx.Tx, collegeID string) (map[int]GrowthUnlockRow, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT level, source, credits_granted, COALESCE(txn_id, ''), granted_at::text
+		FROM catalog.college_growth_unlocks WHERE college_id = $1::uuid`, collegeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int]GrowthUnlockRow{}
+	for rows.Next() {
+		var u GrowthUnlockRow
+		if err := rows.Scan(&u.Level, &u.Source, &u.CreditsGranted, &u.TxnID, &u.GrantedAt); err != nil {
+			return nil, err
+		}
+		out[u.Level] = u
+	}
+	return out, rows.Err()
+}
+
+// RecordGrowthUnlock delegates the atomic, idempotent wallet grant + unlock row
+// write to the SECURITY DEFINER function (061). Returns whether this call
+// granted the level, the credits tied to it, and the resulting wallet balance.
+func (r *Repository) RecordGrowthUnlock(ctx context.Context, tx pgx.Tx, collegeID string, level int, source, txnID string) (bool, int, int, error) {
+	var granted bool
+	var credits, balance int
+	err := tx.QueryRow(ctx,
+		`SELECT r_granted, r_credits, r_balance FROM catalog.fn_record_growth_unlock($1::uuid, $2, $3, NULLIF($4, ''))`,
+		collegeID, level, source, txnID).Scan(&granted, &credits, &balance)
+	return granted, credits, balance, err
+}
+
 // PortalEarnings is the analytics-tab sandbox money summary.
 type PortalEarnings struct {
 	Holdings         float64 `json:"holdings"`

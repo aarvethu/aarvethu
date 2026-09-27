@@ -67,14 +67,15 @@ var forceRLSTables = []string{
 	"catalog.courses",
 	"catalog.course_fees",
 	"catalog.reviews",
-	"catalog.college_profile_views", // FORCEd in 021
-	"catalog.college_photos",        // FORCEd in 038
-	"catalog.college_score_events",  // FORCEd in 052
-	"catalog.college_earnings",      // FORCEd in 053
-	"catalog.college_payouts",       // FORCEd in 053
-	"catalog.contact_reveals",       // FORCEd in 055
-	"catalog.college_card_clicks",   // FORCEd in 057
-	"catalog.college_invoices",      // FORCEd in 059
+	"catalog.college_profile_views",  // FORCEd in 021
+	"catalog.college_photos",         // FORCEd in 038
+	"catalog.college_score_events",   // FORCEd in 052
+	"catalog.college_earnings",       // FORCEd in 053
+	"catalog.college_payouts",        // FORCEd in 053
+	"catalog.contact_reveals",        // FORCEd in 055
+	"catalog.college_card_clicks",    // FORCEd in 057
+	"catalog.college_invoices",       // FORCEd in 059
+	"catalog.college_growth_unlocks", // FORCEd in 061
 	// Student (6)
 	"student.student_profiles",
 	"student.student_personal",

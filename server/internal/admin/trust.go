@@ -25,7 +25,7 @@ import (
 // trustRuleKeys are the app_config keys the console owns.
 var trustRuleKeys = []string{
 	"score_penalty_config", "score_bonus_config", "score_cycle_reset",
-	"support_contact", "payout_cycle", "growth_levels",
+	"support_contact", "payout_cycle", "growth_levels", "growth_tiers",
 }
 
 // TrustRulesResponse is the GET payload.
@@ -279,6 +279,28 @@ func validateTrustRule(key string, raw json.RawMessage) error {
 				return phttp.NewBadRequest("growth_levels: thresholds must be strictly ascending")
 			}
 			prev = l.Min
+		}
+	case "growth_tiers":
+		var cfg []trustscore.GrowthTier
+		// Exactly 4 tiers: the metric matrix rows carry one band per tier.
+		if err := json.Unmarshal(raw, &cfg); err != nil || len(cfg) != 4 {
+			return phttp.NewBadRequest("growth_tiers: exactly 4 tiers are required")
+		}
+		prev := -1
+		for _, t := range cfg {
+			if t.Key == "" || t.Name == "" {
+				return phttp.NewBadRequest("growth_tiers: key and name are required")
+			}
+			if t.Min < 0 || t.Credits < 0 || t.PriceInr < 0 {
+				return phttp.NewBadRequest("growth_tiers: min, credits and price must be non-negative")
+			}
+			if t.Level <= 0 {
+				return phttp.NewBadRequest("growth_tiers: level must be positive")
+			}
+			if t.Min <= prev {
+				return phttp.NewBadRequest("growth_tiers: thresholds must be strictly ascending")
+			}
+			prev = t.Min
 		}
 	}
 	return nil

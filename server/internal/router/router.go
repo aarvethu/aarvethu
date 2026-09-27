@@ -154,6 +154,9 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		sponsorSvc := sponsor.NewService(sponsorRepo, creditsSvc, paymentGW, billingSvc)
 		sponsorHandler := sponsor.NewHandler(sponsorSvc)
 		sponsorHandler.Routes(r)
+		// Growth tier paid-skip uses the same internal mock gateway + shared
+		// credits wallet (wired here because portalSvc is built earlier).
+		portalSvc.SetGrowthBilling(paymentGW, creditsSvc)
 		guideRepo := guide.NewRepository()
 		guideSvc := guide.NewService(guideRepo, creditsSvc, paymentGW, publisher, admissionsSvc, sponsorSvc)
 		guideHandler := guide.NewHandler(guideSvc)

@@ -99,20 +99,61 @@ export interface PortalEarnings {
   next_payout_date: string;
 }
 
-export interface GrowthLevel {
+// Growth tier matrix (user-directed 2026-09-27). The tile ladder is gated on
+// CONFIRMED ADMISSIONS; each metric row keeps its own per-column check.
+export interface GrowthTier {
   level: number;
+  key: string;
   name: string;
   min: number;
-  unlock: string;
+  range: string;
+  credits: number;
+  price_inr: number;
   unlocked: boolean;
-  progress_pct: number;
-  leads_to_next: number;
-  next_threshold: number;
+  source?: 'earned' | 'paid';
+}
+
+export interface GrowthMetricCell {
+  range: string;
+  achieved: boolean;
+  hint?: string;
+}
+
+export interface GrowthMetric {
+  key: string;
+  label: string;
+  hint: string;
+  display: string;
+  raw: number;
+  gate?: boolean;
+  cells: GrowthMetricCell[];
+  achieved: number;
+}
+
+export interface GrowthNext {
+  level: number;
+  name: string;
+  admissions_needed: number;
+  price_inr: number;
 }
 
 export interface GrowthSummary {
+  tiers: GrowthTier[];
+  metrics: GrowthMetric[];
+  current_tier: number;
+  admissions_total: number;
   leads_total: number;
-  levels: GrowthLevel[];
+  credits_earned: number;
+  next?: GrowthNext;
+}
+
+export interface GrowthUnlockResult {
+  level: number;
+  name: string;
+  credits_granted: number;
+  balance: number;
+  txn_id: string;
+  message: string;
 }
 
 export interface PortalResponse {
@@ -345,6 +386,21 @@ export function useSponsorTopUp() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['college-sponsor'] });
       qc.invalidateQueries({ queryKey: ['college-portal'] });
+      qc.invalidateQueries({ queryKey: ['college-billing'] });
+    },
+  });
+}
+
+// POST /college/growth/unlock — pay the internal mock gateway to skip to the
+// next growth tier. Invalidates the portal, sponsor and billing views together.
+export function useUnlockGrowthLevel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api<GrowthUnlockResult>(`/college/growth/unlock`, { method: 'POST' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['college-portal'] });
+      qc.invalidateQueries({ queryKey: ['college-sponsor'] });
       qc.invalidateQueries({ queryKey: ['college-billing'] });
     },
   });

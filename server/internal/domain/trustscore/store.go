@@ -59,6 +59,9 @@ func (s *Store) Refresh(ctx context.Context, tx pgx.Tx) error {
 	if err := s.loadKey(ctx, tx, "growth_levels", &rules.Growth); err != nil {
 		return err
 	}
+	if err := s.loadKey(ctx, tx, "growth_tiers", &rules.GrowthTiers); err != nil {
+		return err
+	}
 	s.Set(rules)
 	return nil
 }

@@ -49,7 +49,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/aarvethu/server/internal/domain/credits"
 	"github.com/aarvethu/server/internal/domain/trustscore"
+	"github.com/aarvethu/server/internal/integration/payment"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 )
 
@@ -133,9 +135,11 @@ type UpdateCourseRequest struct {
 
 // PortalService implements the college portal write side.
 type PortalService struct {
-	repo  *Repository
-	r2    ImageStore // presign image URLs + upload college building photos
-	trust *trustscore.Service
+	repo    *Repository
+	r2      ImageStore // presign image URLs + upload college building photos
+	trust   *trustscore.Service
+	gw      *payment.Service
+	credits *credits.Service
 }
 
 // NewPortalService creates the portal service.
@@ -146,6 +150,13 @@ func NewPortalService(repo *Repository, r2 ImageStore) *PortalService {
 // SetTrustScore wires the AARVETHU Score engine (optional; nil disables the
 // live score/penalty/growth sections).
 func (s *PortalService) SetTrustScore(t *trustscore.Service) { s.trust = t }
+
+// SetGrowthBilling wires the internal mock gateway used to pay for the next
+// growth tier. Nil disables the paid-skip action (earned tiers still work).
+func (s *PortalService) SetGrowthBilling(gw *payment.Service, creditsSvc *credits.Service) {
+	s.gw = gw
+	s.credits = creditsSvc
+}
 
 // PartnerStatus returns the college's partner lifecycle status so handlers can
 // gate college-role mutations while a partner is suspended.
@@ -159,8 +170,10 @@ func (s *PortalService) PartnerStatus(ctx context.Context, tx pgx.Tx, collegeID 
 }
 
 // GetPortal returns the college's own full portal payload: detail, completion,
-// ARV, analytics, verification banner state.
-func (s *PortalService) GetPortal(ctx context.Context, tx pgx.Tx, collegeID string) (map[string]interface{}, error) {
+// ARV, analytics, verification banner state. userID is diagnostic only — the
+// growth milestone grant resolves the wallet owner inside the definer function.
+func (s *PortalService) GetPortal(ctx context.Context, tx pgx.Tx, collegeID, userID string) (map[string]interface{}, error) {
+	_ = userID
 	// Load the college's own profile regardless of verification status (a draft
 	// college must be able to render its portal; public GetCollegeByID filters
 	// to verified only, which would 404 for a draft partner).
@@ -217,7 +230,12 @@ func (s *PortalService) GetPortal(ctx context.Context, tx pgx.Tx, collegeID stri
 		if err != nil {
 			return nil, err
 		}
-		payload["growth"] = buildGrowth(leads, s.trust.Rules().Growth)
+		growth, err := s.buildGrowthTiers(ctx, tx, collegeID, leads, analytics,
+			completion.Percent, arv.Score, s.trust.Rules().GrowthTiers)
+		if err != nil {
+			return nil, err
+		}
+		payload["growth"] = growth
 	}
 	return payload, nil
 }
@@ -242,64 +260,266 @@ func arvLevelFor(score int) (ARVLevel, *ARVLevel) {
 	return level, next
 }
 
-// GrowthLevelView is one growth milestone with live progress.
-type GrowthLevelView struct {
-	Level         int    `json:"level"`
-	Name          string `json:"name"`
-	Min           int    `json:"min"`
-	Unlock        string `json:"unlock"`
-	Unlocked      bool   `json:"unlocked"`
-	ProgressPct   int    `json:"progress_pct"`
-	LeadsToNext   int    `json:"leads_to_next"`
-	NextThreshold int    `json:"next_threshold"`
+// GrowthTierView is one configured growth tier with its unlock state.
+type GrowthTierView struct {
+	Level    int    `json:"level"`
+	Key      string `json:"key"`
+	Name     string `json:"name"`
+	Min      int    `json:"min"`
+	Range    string `json:"range"`
+	Credits  int    `json:"credits"`
+	PriceInr int    `json:"price_inr"`
+	Unlocked bool   `json:"unlocked"`
+	Source   string `json:"source,omitempty"`
 }
 
-// GrowthSummary is the Growth Levels tab payload.
+// GrowthMetricCell is one tier column of a metric row.
+type GrowthMetricCell struct {
+	Range    string `json:"range"`
+	Achieved bool   `json:"achieved"`
+	Hint     string `json:"hint,omitempty"`
+}
+
+// GrowthMetric is one row of the horizontal tier matrix.
+type GrowthMetric struct {
+	Key      string             `json:"key"`
+	Label    string             `json:"label"`
+	Hint     string             `json:"hint"`
+	Display  string             `json:"display"`
+	Raw      float64            `json:"raw"`
+	Gate     bool               `json:"gate,omitempty"`
+	Cells    []GrowthMetricCell `json:"cells"`
+	Achieved int                `json:"achieved"` // highest achieved column index (0..n-1)
+}
+
+// GrowthNext is the next purchasable tier.
+type GrowthNext struct {
+	Level            int    `json:"level"`
+	Name             string `json:"name"`
+	AdmissionsNeeded int    `json:"admissions_needed"`
+	PriceInr         int    `json:"price_inr"`
+}
+
+// GrowthSummary is the Growth tab payload: the tier ladder + the metric matrix.
 type GrowthSummary struct {
-	LeadsTotal int               `json:"leads_total"`
-	Levels     []GrowthLevelView `json:"levels"`
+	Tiers           []GrowthTierView `json:"tiers"`
+	Metrics         []GrowthMetric   `json:"metrics"`
+	CurrentTier     int              `json:"current_tier"`
+	AdmissionsTotal int              `json:"admissions_total"`
+	LeadsTotal      int              `json:"leads_total"`
+	CreditsEarned   int              `json:"credits_earned"`
+	Next            *GrowthNext      `json:"next,omitempty"`
 }
 
-// buildGrowth turns the configured thresholds into progress-aware milestones.
-func buildGrowth(leads int, levels []trustscore.GrowthLevel) GrowthSummary {
-	summary := GrowthSummary{LeadsTotal: leads}
-	nextThreshold := 0
-	if len(levels) > 1 {
-		nextThreshold = levels[1].Min
-	}
-	for i, lv := range levels {
-		view := GrowthLevelView{
-			Level:         lv.Level,
-			Name:          lv.Name,
-			Min:           lv.Min,
-			Unlock:        lv.Unlock,
-			Unlocked:      leads >= lv.Min,
-			NextThreshold: nextThreshold,
+// growthBand is one column's lower bound + display label.
+type growthBand struct {
+	Min   int
+	Label string
+}
+
+// Fixed bands for the score / completion / conversion rows (mirror the ARV
+// zones and the reference matrix).
+var (
+	growthScoreBands      = []growthBand{{0, "0 to 49"}, {50, "50 to 69"}, {70, "70 to 84"}, {85, "85 to 100"}}
+	growthCompletionBands = []growthBand{{0, "0 to 49"}, {50, "50 to 74"}, {75, "75 to 99"}, {100, "100"}}
+	growthConversionBands = []growthBand{{0, "0 to 9"}, {10, "10 to 24"}, {25, "25 to 49"}, {50, "50+"}}
+)
+
+// buildCells derives one metric row's cells + highest achieved column from a
+// raw value. hintFn (optional) supplies a per-column hint (e.g. "+100 cr").
+func buildCells(bands []growthBand, raw int, hintFn func(i int) string) ([]GrowthMetricCell, int) {
+	cells := make([]GrowthMetricCell, len(bands))
+	achieved := 0
+	for i, b := range bands {
+		cells[i] = GrowthMetricCell{Range: b.Label, Achieved: raw >= b.Min}
+		if raw >= b.Min {
+			achieved = i
 		}
-		if i+1 < len(levels) {
-			n := levels[i+1]
-			view.NextThreshold = n.Min
-			span := n.Min - lv.Min
-			if span > 0 {
-				done := leads - lv.Min
-				if done < 0 {
-					done = 0
-				}
-				if done > span {
-					done = span
-				}
-				view.ProgressPct = (done * 100) / span
-			}
-			if leads < n.Min {
-				view.LeadsToNext = n.Min - leads
-			}
-		} else {
-			view.ProgressPct = 100
-			view.NextThreshold = lv.Min
+		if hintFn != nil {
+			cells[i].Hint = hintFn(i)
 		}
-		summary.Levels = append(summary.Levels, view)
 	}
-	return summary
+	return cells, achieved
+}
+
+// tierRangeLabel renders "min to next-1" for a tier (last tier is "N+").
+func tierRangeLabel(tiers []trustscore.GrowthTier, i int) string {
+	if i >= len(tiers)-1 {
+		return fmt.Sprintf("%d+", tiers[i].Min)
+	}
+	return fmt.Sprintf("%d to %d", tiers[i].Min, tiers[i+1].Min-1)
+}
+
+// buildGrowthTiers assembles the horizontal tier matrix. Confirmed admissions is
+// the gate metric; the other rows keep independent per-column checks. Every tier
+// whose admissions threshold is already met is auto-completed (idempotent grant,
+// same write-on-read precedent as trust.Recompute).
+func (s *PortalService) buildGrowthTiers(
+	ctx context.Context, tx pgx.Tx, collegeID string,
+	leads int, analytics *PortalAnalytics, completionPct, score int,
+	tiers []trustscore.GrowthTier,
+) (*GrowthSummary, error) {
+	admissions := analytics.ConfirmedApps
+	state, err := s.repo.GrowthUnlockState(ctx, tx, collegeID)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range tiers {
+		if t.Min > admissions {
+			continue
+		}
+		if _, ok := state[t.Level]; ok {
+			continue
+		}
+		// Best-effort: a grant failure must not blank the read path; the tier
+		// simply stays locked until the next successful load.
+		if granted, credits, _, err := s.repo.RecordGrowthUnlock(ctx, tx, collegeID, t.Level, "earned", ""); err == nil && granted {
+			state[t.Level] = GrowthUnlockRow{Level: t.Level, Source: "earned", CreditsGranted: credits}
+		}
+	}
+
+	views := make([]GrowthTierView, 0, len(tiers))
+	countBands := make([]growthBand, len(tiers))
+	currentTier := 0
+	creditsEarned := 0
+	for i, t := range tiers {
+		countBands[i] = growthBand{Min: t.Min, Label: tierRangeLabel(tiers, i)}
+		view := GrowthTierView{
+			Level: t.Level, Key: t.Key, Name: t.Name, Min: t.Min,
+			Range: tierRangeLabel(tiers, i), Credits: t.Credits, PriceInr: t.PriceInr,
+		}
+		if u, ok := state[t.Level]; ok {
+			view.Unlocked = true
+			view.Source = u.Source
+			creditsEarned += u.CreditsGranted
+			if t.Level > currentTier {
+				currentTier = t.Level
+			}
+		}
+		views = append(views, view)
+	}
+
+	var next *GrowthNext
+	for _, t := range tiers {
+		if t.Level <= currentTier {
+			continue
+		}
+		if t.PriceInr > 0 {
+			needed := t.Min - admissions
+			if needed < 0 {
+				needed = 0
+			}
+			next = &GrowthNext{Level: t.Level, Name: t.Name, AdmissionsNeeded: needed, PriceInr: t.PriceInr}
+		}
+		break
+	}
+
+	gateCells, gateAchieved := buildCells(countBands, admissions, func(i int) string {
+		return fmt.Sprintf("+%d cr", tiers[i].Credits)
+	})
+	leadsCells, leadsAchieved := buildCells(countBands, leads, nil)
+	scoreCells, scoreAchieved := buildCells(growthScoreBands, score, nil)
+	completionCells, completionAchieved := buildCells(growthCompletionBands, completionPct, nil)
+	conversionCells, conversionAchieved := buildCells(growthConversionBands, analytics.ConversionRate, nil)
+
+	return &GrowthSummary{
+		Tiers:           views,
+		CurrentTier:     currentTier,
+		AdmissionsTotal: admissions,
+		LeadsTotal:      leads,
+		CreditsEarned:   creditsEarned,
+		Next:            next,
+		Metrics: []GrowthMetric{
+			{Key: "admissions", Label: "Admissions made", Hint: "Confirmed admissions", Display: fmt.Sprint(admissions), Raw: float64(admissions), Gate: true, Cells: gateCells, Achieved: gateAchieved},
+			{Key: "leads", Label: "Total leads", Hint: "Views + applications + questions", Display: fmt.Sprint(leads), Raw: float64(leads), Cells: leadsCells, Achieved: leadsAchieved},
+			{Key: "score", Label: "AARVETHU Score", Hint: "Trust & quality score", Display: fmt.Sprintf("%d / 100", score), Raw: float64(score), Cells: scoreCells, Achieved: scoreAchieved},
+			{Key: "completion", Label: "Profile completion", Hint: "Required profile sections", Display: fmt.Sprintf("%d%%", completionPct), Raw: float64(completionPct), Cells: completionCells, Achieved: completionAchieved},
+			{Key: "conversion", Label: "Admission conversion", Hint: "Confirmed ÷ total applications", Display: fmt.Sprintf("%d%%", analytics.ConversionRate), Raw: float64(analytics.ConversionRate), Cells: conversionCells, Achieved: conversionAchieved},
+		},
+	}, nil
+}
+
+// GrowthUnlockResult is returned by the paid skip-to-next-tier action.
+type GrowthUnlockResult struct {
+	Level          int    `json:"level"`
+	Name           string `json:"name"`
+	CreditsGranted int    `json:"credits_granted"`
+	Balance        int    `json:"balance"`
+	TxnID          string `json:"txn_id"`
+}
+
+// UnlockNextLevel charges the internal mock gateway for the next growth tier and
+// grants its credits immediately. Organically earned tiers are completed first so
+// a college is never charged for a tier it already qualifies for. Growth tiers
+// never affect the AARVETHU Score (trust rule §12.2).
+func (s *PortalService) UnlockNextLevel(ctx context.Context, tx pgx.Tx, collegeID, userID string) (*GrowthUnlockResult, error) {
+	_ = userID
+	if s.gw == nil {
+		return nil, phttp.NewBadRequest("growth billing is not configured")
+	}
+	if s.trust == nil {
+		return nil, phttp.NewBadRequest("growth tiers are unavailable")
+	}
+	tiers := s.trust.Rules().GrowthTiers
+	if len(tiers) == 0 {
+		return nil, phttp.NewBadRequest("no growth tiers are configured")
+	}
+	analytics, err := s.repo.PortalAnalytics(ctx, tx, collegeID)
+	if err != nil {
+		return nil, err
+	}
+	state, err := s.repo.GrowthUnlockState(ctx, tx, collegeID)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range tiers {
+		if t.Min > analytics.ConfirmedApps {
+			continue
+		}
+		if _, ok := state[t.Level]; ok {
+			continue
+		}
+		if granted, credits, _, err := s.repo.RecordGrowthUnlock(ctx, tx, collegeID, t.Level, "earned", ""); err == nil && granted {
+			state[t.Level] = GrowthUnlockRow{Level: t.Level, Source: "earned", CreditsGranted: credits}
+		}
+	}
+	current := 0
+	for level := range state {
+		if level > current {
+			current = level
+		}
+	}
+	var next *trustscore.GrowthTier
+	for i := range tiers {
+		if tiers[i].Level > current {
+			next = &tiers[i]
+			break
+		}
+	}
+	if next == nil {
+		return nil, phttp.NewBadRequest("your college is already at the highest growth tier")
+	}
+	if _, ok := state[next.Level]; ok {
+		return nil, phttp.NewBadRequest("this growth tier is already unlocked")
+	}
+	if next.PriceInr <= 0 {
+		return nil, phttp.NewBadRequest("this growth tier cannot be purchased")
+	}
+	result, err := s.gw.ProcessPayment(ctx, float64(next.PriceInr), "Growth level: "+next.Name)
+	if err != nil {
+		return nil, err
+	}
+	granted, credits, balance, err := s.repo.RecordGrowthUnlock(ctx, tx, collegeID, next.Level, "paid", result.TxnID)
+	if err != nil {
+		return nil, err
+	}
+	if !granted {
+		return nil, phttp.NewBadRequest("this growth tier is already unlocked")
+	}
+	return &GrowthUnlockResult{
+		Level: next.Level, Name: next.Name,
+		CreditsGranted: credits, Balance: balance, TxnID: result.TxnID,
+	}, nil
 }
 
 // presignImageURL turns a stored R2 object key into a displayable presigned GET

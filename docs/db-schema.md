@@ -1195,3 +1195,34 @@ internal mock gateway collects no money, so rows are `status='paid'`,
 (admin/support ALL). The billing console reads these rows plus
 `catalog.college_earnings`/`college_payouts`; see server-architecture §5.16.
 The college ledger row links to its invoice via `crm.wallet_txns.ref_id`.
+
+### 14.5 `catalog.college_growth_unlocks` (append-only, migration 061)
+
+One row per growth tier a college has unlocked, written **only** by the
+SECURITY DEFINER `catalog.fn_record_growth_unlock` (server-architecture §5.18).
+`source='earned'` auto-completes when confirmed admissions reach the tier
+threshold on a portal read; `source='paid'` records a mock-gateway skip. The
+grant into `crm.wallets`/`crm.wallet_txns` (kind `growth_bonus`, migration 060)
+is written in the same transaction. Growth tiers never affect the AARVETHU
+Score.
+
+| # | Column | Type | Null | Default | Key | Constraints | Description |
+|---|---|---|---|---|---|---|---|
+| 1 | `college_id` | UUID | NO | | **PK (1)** **FK** `catalog.colleges(id)` | | Unlocking college |
+| 2 | `level` | INT | NO | | **PK (2)** | **CK** `> 0` | Tier level (1–4) |
+| 3 | `source` | TEXT | NO | | | **CK** `IN ('earned','paid')` | How it was unlocked |
+| 4 | `credits_granted` | INT | NO | `0` | | **CK** `>= 0` | One-time wallet grant |
+| 5 | `txn_id` | TEXT | YES | | | | Mock gateway txn for a paid skip |
+| 6 | `granted_at` | TIMESTAMPTZ | NO | `now()` | | | |
+
+**Primary key:** `(college_id, level)` — the idempotency guard; a tier can never
+pay out twice. **Append-only:** `fn_prevent_modify` triggers block UPDATE/DELETE.
+**RLS (FORCE):** `growth_unlocks_college` (SELECT own),
+`growth_unlocks_admin` (admin/support ALL); no INSERT policy — only the definer
+function writes. Tier thresholds/credits/prices live in
+`system.app_config.growth_tiers`.
+
+### 14.6 `crm_wallet_kind` additions (migration 060)
+
+Enum value added: `growth_bonus` (growth-tier milestone credits granted to the
+college's shared wallet).

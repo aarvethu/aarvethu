@@ -1,80 +1,210 @@
-// features/college/tabs/growth.tsx — Growth Levels (WS6).
-// Leads = profile views + applications + student questions (user-directed
-// definition 2026-09-24). Monochrome enterprise canvas, Lumina primitives only.
+// features/college/tabs/growth.tsx — College Growth Portal, horizontal tier
+// matrix (user-directed deviation 2026-09-27).
+//
+// Four tiers (Basic / Standard / Advanced / Premium) gated on CONFIRMED
+// ADMISSIONS made. Reaching a threshold auto-completes the milestone and credits
+// the shared AARVETHU Credits wallet once; "Pay for next level" charges the
+// internal mock gateway and skips straight to the next tier. Confirmed
+// admissions is the gate row; the other rows keep independent per-column checks.
+// Growth tiers never affect the AARVETHU Score.
 'use client';
+import { Fragment } from 'react';
+import { useRouter } from 'next/navigation';
+import { Btn } from '@/components/ui';
 import { I } from '@/components/ui/icons';
-import { StudentBadge, StudentProgress } from '@/components/ui/student-feedback';
+import {
+  StudentCard,
+  StudentCardHeader,
+  StudentCardContent,
+} from '@/components/ui/student-card';
+import { StudentBadge } from '@/components/ui/student-feedback';
 import { PrimaryStatTile } from '@/components/ui/student-stats';
 import { EmptyState } from '@/components/ui';
+import { useUnlockGrowthLevel } from '@/features/college/hooks';
 import type { GrowthSummary } from '@/features/college/hooks';
+import { useToast } from '@/lib/toast-context';
+
+// Tier header palette. Colors resolve to the --growth-tier-* tokens
+// (globals.css / tailwind.config.ts) — never a raw hex in page code (§3.8).
+const TIER_HEADER: Record<string, string> = {
+  basic: 'bg-growthTier-basic text-lumina-foreground',
+  standard: 'bg-growthTier-standard text-white',
+  advanced: 'bg-growthTier-advanced text-white',
+  premium: 'bg-growthTier-premium text-white',
+};
+
+function tierHeaderClass(index: number, total: number, key: string): string {
+  const ends = [
+    index === 0 ? 'rounded-tl-xl' : '',
+    index === total - 1 ? 'rounded-tr-xl' : '',
+  ].join(' ');
+  return `${TIER_HEADER[key] || 'bg-lumina-secondary text-lumina-foreground'} ${ends}`;
+}
 
 export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
-  if (!growth || growth.levels.length === 0) {
+  const router = useRouter();
+  const { notify } = useToast();
+  const unlock = useUnlockGrowthLevel();
+
+  if (!growth || growth.tiers.length === 0) {
     return (
       <EmptyState
-        title="Growth levels unavailable"
+        title="Growth tiers unavailable"
         description="Growth milestones will appear here once the AARVETHU Score engine is active."
         icon={<I.Award size={28} />}
       />
     );
   }
 
-  const current = [...growth.levels].reverse().find((lv) => lv.unlocked) || growth.levels[0];
+  const currentCol = growth.tiers.findIndex((t) => t.level === growth.current_tier);
+  const current = growth.tiers.find((t) => t.level === growth.current_tier) || growth.tiers[0];
 
   return (
     <div className="space-y-5">
       <div>
         <p className="text-sm font-bold uppercase tracking-wide text-lumina-muted-foreground">Visibility milestones</p>
         <h2 className="type-h2 mt-1 text-lumina-foreground">Growth Levels</h2>
+        <p className="mt-1 text-sm text-lumina-muted-foreground">
+          Tiers unlock as you make confirmed admissions. Every milestone credits your shared
+          AARVETHU Credits wallet, spendable on sponsored leads.
+        </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <PrimaryStatTile icon={<I.Award size={20} />} value={current.name} label="Current level" hint={`Level ${current.level}`} />
-        <PrimaryStatTile icon={<I.Users size={20} />} value={growth.leads_total} label="Total leads" hint="Views + applications + questions" />
-        <PrimaryStatTile
-          icon={<I.TrendingUp size={20} />}
-          value={current.leads_to_next > 0 ? current.leads_to_next : 'Max'}
-          label={current.leads_to_next > 0 ? `Leads to next level` : 'Top level reached'}
-          hint={current.leads_to_next > 0 ? `at ${current.next_threshold} leads` : undefined}
-        />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <PrimaryStatTile icon={<I.Award size={18} />} value={current.name} label="Current level" hint={`Level ${current.level}`} />
+        <PrimaryStatTile icon={<I.Users size={18} />} value={growth.admissions_total} label="Admissions made" hint="Confirmed admissions" />
+        <PrimaryStatTile icon={<I.Wallet size={18} />} value={growth.credits_earned} label="Milestone credits earned" hint="Spend on sponsored leads" />
+        <PrimaryStatTile icon={<I.TrendingUp size={18} />} value={growth.leads_total} label="Total leads" hint="Views + applications + questions" />
       </div>
 
-      <div className="space-y-4">
-        {growth.levels.map((lv) => (
-          <div
-            key={lv.level}
-            className="student-card-hover rounded-2xl border border-lumina-border bg-lumina-card p-4"
-          >
+      <StudentCard>
+        <StudentCardContent className="flex flex-col gap-3 p-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex items-start gap-2 text-sm text-lumina-muted-foreground">
+            <span className="mt-0.5 text-lumina-primary"><I.Info size={16} /></span>
+            Milestone credits land in your shared AARVETHU Credits wallet and are spent on
+            sponsored leads (1 credit / click).
+          </p>
+          <Btn size="sm" variant="outline" onClick={() => router.push('/college/dashboard?tab=sponsor')}>
+            Sponsor console
+          </Btn>
+        </StudentCardContent>
+      </StudentCard>
+
+      {growth.next && (
+        <StudentCard className="border border-lumina-border">
+          <StudentCardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-lumina-primary/10 text-lumina-primary font-bold">
-                  {lv.level}
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-lumina-foreground">{lv.name}</p>
-                  <p className="text-xs text-lumina-muted-foreground">{lv.unlock}</p>
-                </div>
+              <div>
+                <p className="text-sm font-bold uppercase tracking-wide">Unlock the next level</p>
+                <p className="mt-1 text-lg font-semibold text-lumina-foreground">
+                  {growth.next.name} — ₹{growth.next.price_inr.toLocaleString('en-IN')}
+                </p>
               </div>
-              {lv.unlocked ? (
-                <StudentBadge variant="success">Unlocked</StudentBadge>
-              ) : (
-                <StudentBadge variant="info">Needs {lv.leads_to_next} more leads</StudentBadge>
-              )}
+              <Btn
+                disabled={unlock.isPending}
+                onClick={() =>
+                  unlock.mutate(undefined, {
+                    onSuccess: (res) => notify(res.message || `${res.name} tier unlocked.`),
+                  })
+                }
+              >
+                {unlock.isPending ? 'Processing…' : 'Pay for next level'}
+              </Btn>
             </div>
-            <div className="mt-3 flex items-center gap-3">
-              <StudentProgress
-                value={lv.unlocked ? 100 : lv.progress_pct}
-                tone={lv.unlocked ? 'positive' : 'active'}
-                className="h-2.5 flex-1"
-              />
-              <span className="text-xs font-medium text-lumina-muted-foreground tabular-nums">
-                {lv.unlocked ? '100%' : `${lv.progress_pct}%`}
-              </span>
+            <p className="mt-2 text-sm text-lumina-muted-foreground">
+              {growth.next.admissions_needed > 0
+                ? `${growth.next.admissions_needed.toLocaleString('en-IN')} more confirmed admissions to earn it, or skip ahead now.`
+                : 'Your admissions already qualify — reload to claim it, or skip ahead now.'}{' '}
+              Charged via the internal mock gateway; no money is collected.
+            </p>
+          </StudentCardHeader>
+        </StudentCard>
+      )}
+
+      <StudentCard>
+        <StudentCardHeader>
+          <p className="text-sm font-bold uppercase tracking-wide">Tier matrix</p>
+          <h3 className="type-h3 mt-1 text-lumina-foreground">Where you stand</h3>
+          <p className="mt-1 text-sm text-lumina-muted-foreground">
+            Each row is measured against its own bands — a row may clear a different tier than
+            the admissions gate.
+          </p>
+        </StudentCardHeader>
+        <StudentCardContent>
+          <div className="aur-scroll-x">
+            <div className="grid min-w-[880px] grid-cols-[240px_120px_repeat(4,minmax(130px,1fr))]">
+              {/* Header row */}
+              <div className="px-4 py-3 text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
+                Metric Name
+              </div>
+              <div className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
+                Your Performance
+              </div>
+              {growth.tiers.map((t, i) => (
+                <div key={t.key} className={`px-3 py-3 text-center ${tierHeaderClass(i, growth.tiers.length, t.key)}`}>
+                  <p className="text-sm font-bold">{t.name}</p>
+                  <p className="mt-0.5 text-[10px] opacity-80">{t.range} admissions</p>
+                  <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-white/25 px-2 py-0.5 text-[10px] font-semibold">
+                    +{t.credits} cr
+                  </p>
+                  {t.source === 'paid' && (
+                    <span className="mt-1 block">
+                      <StudentBadge variant="warning" appearance="solid">Paid</StudentBadge>
+                    </span>
+                  )}
+                  {i === currentCol && (
+                    <p className="mt-1 text-[10px] font-semibold">Your trending level</p>
+                  )}
+                </div>
+              ))}
+
+              {/* Metric rows */}
+              {growth.metrics.map((m) => (
+                <Fragment key={m.key}>
+                  <div className="sticky left-0 z-10 flex items-center gap-1.5 border-b border-lumina-border bg-lumina-card px-4 py-3">
+                    <span className={`text-sm text-lumina-foreground ${m.gate ? 'font-bold' : 'font-medium'}`}>
+                      {m.label}
+                    </span>
+                    <span title={m.hint} className="cursor-help text-lumina-muted-foreground">
+                      <I.Info size={13} />
+                    </span>
+                  </div>
+                  <div className="flex items-end justify-end border-b border-lumina-border px-4 py-3 text-right">
+                    <span className="text-sm font-bold tabular-nums text-lumina-foreground">{m.display}</span>
+                  </div>
+                  {m.cells.map((cell, ci) => (
+                    <div
+                      key={ci}
+                      className={`flex flex-col items-center justify-center border-b border-lumina-border px-3 py-3 text-center ${
+                        ci === currentCol ? 'bg-growthTier-active' : ''
+                      }`}
+                    >
+                      {cell.achieved ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-lumina-success/15 text-lumina-success">
+                            <I.CheckCircle size={15} />
+                          </span>
+                          <span className="text-[11px] font-medium text-lumina-foreground">{cell.range}</span>
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-lumina-muted-foreground">{cell.range}</span>
+                      )}
+                      {m.gate && cell.hint && (
+                        <span className="mt-1 text-[10px] text-lumina-muted-foreground">{cell.hint}</span>
+                      )}
+                      {m.gate && cell.achieved && growth.tiers[ci]?.source === 'paid' && (
+                        <span className="mt-1">
+                          <StudentBadge variant="warning">Paid</StudentBadge>
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </Fragment>
+              ))}
             </div>
-            <p className="mt-1.5 text-[10px] text-lumina-muted-foreground">Unlocks at {lv.min} leads</p>
           </div>
-        ))}
-      </div>
+        </StudentCardContent>
+      </StudentCard>
     </div>
   );
 }

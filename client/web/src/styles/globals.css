@@ -24,6 +24,15 @@
   --lumina-destructive: 0 84.2% 60.2%;
   --lumina-card-shadow: 0 10px 40px -15px rgba(0, 0, 0, 0.09);
   --lumina-radius: 0.625rem;
+
+  /* Growth tier matrix (user-directed 2026-09-27) — the four tier header
+     colors sampled from the reference matrix, plus the current-column tint.
+     Only these variables may name the tier palette (AGENTS §3.8). */
+  --growth-tier-basic: #14b8c6;
+  --growth-tier-standard: #0b3d3b;
+  --growth-tier-advanced: #6d9e12;
+  --growth-tier-premium: #ff9f0a;
+  --growth-tier-active: #eaf7fa;
 }
 
 .dark {
@@ -36,6 +45,7 @@
   --lumina-primary: 160 84% 45%;
   --lumina-secondary: 220 7% 18%;
   --lumina-card-shadow: 0 10px 40px -15px rgba(0, 0, 0, 0.3);
+  --growth-tier-active: #10262c;
 }
 
 .student-page-canvas,

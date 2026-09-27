@@ -59,6 +59,15 @@ const config: Config = {
           info: 'hsl(var(--lumina-info) / <alpha-value>)',
           destructive: 'hsl(var(--lumina-destructive) / <alpha-value>)',
         },
+        // Growth tier matrix (user-directed 2026-09-27). Values resolve to the
+        // --growth-tier-* tokens in globals.css so no page code names a hex.
+        growthTier: {
+          basic: 'var(--growth-tier-basic)',
+          standard: 'var(--growth-tier-standard)',
+          advanced: 'var(--growth-tier-advanced)',
+          premium: 'var(--growth-tier-premium)',
+          active: 'var(--growth-tier-active)',
+        },
       },
       fontFamily: {
         // Platform-wide Inter (next/font self-hosted, user-directed deviation

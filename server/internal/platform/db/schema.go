@@ -34,6 +34,7 @@ var requiredRelations = []string{
 	"catalog.college_earnings",
 	"catalog.college_food",
 	"catalog.college_food_menu",
+	"catalog.college_growth_unlocks",
 	"catalog.college_hostel",
 	"catalog.college_infra",
 	"catalog.college_invoices",
@@ -90,7 +91,7 @@ var requiredEnumValues = map[string][]string{
 	"crm_wallet_kind": {
 		"topup", "lead_purchase", "guidance_escrow", "guidance_payout",
 		"refund", "adjustment", "signup_bonus", "contact_unlock",
-		"sponsor_topup", "sponsor_click",
+		"sponsor_topup", "sponsor_click", "growth_bonus",
 	},
 	"crm_guidance_status": {
 		"requested", "accepted", "rejected", "cancelled", "completed", "acquired",
@@ -105,6 +106,7 @@ var requiredFunctions = []string{
 	"catalog.fn_college_applicant_profile",
 	"catalog.fn_college_reveal_contact",
 	"catalog.fn_record_college_card_click",
+	"catalog.fn_record_growth_unlock",
 	"catalog.fn_record_score_event",
 	"crm.fn_acquire_lead",
 	"crm.fn_capture_hold",

@@ -366,8 +366,9 @@ penalties/bonuses); the score continues to be persisted on
 `catalog.colleges.score` (single mutation path — the portal service recomputes
 and writes on read). All weights, thresholds, caps and expiries are data-driven
 from `system.app_config` (`score_penalty_config`, `score_bonus_config`,
-`score_cycle_reset`, `support_contact`, `payout_cycle`, `growth_levels`) via
-`system.fn_get_app_config` and an in-memory `store.Store` cache.
+`score_cycle_reset`, `support_contact`, `payout_cycle`, `growth_levels`,
+`growth_tiers`) via `system.fn_get_app_config` and an in-memory `store.Store`
+cache.
 
 - **Penalties:** seat-update-stale, SLA-breach, paid-application-rejected, and
   admission-cancelled (with a warn → auto-suspend ladder that sets
@@ -515,3 +516,41 @@ migrations fails at startup instead of returning `42P01` at request time
 
 Files: `server/internal/platform/db/schema.go`,
 `server/cmd/server/main.go`.
+
+### 5.18 College growth tiers (`/api/college/growth/unlock`)
+(user-directed deviation, 2026-09-27)
+
+`internal/domain/catalog` `PortalService` owns the college Growth Portal. The
+tier ladder (Basic/Standard/Advanced/Premium) is gated on **confirmed
+admissions made**; thresholds, credits and skip prices are data-driven from
+`system.app_config.growth_tiers` (parsed into `trustscore.Rules.GrowthTiers`,
+Super-Admin tunable via the `growth_tiers` trust-rules key).
+
+- **Earned milestones (write-on-read):** `GET /api/college/portal` auto-completes
+  every tier whose admissions threshold is already met and grants its credits
+  once — the same write-on-read precedent as `trustscore.Recompute`. The grant is
+  idempotent (`PRIMARY KEY (college_id, level)`).
+- **Paid skip:** `POST /api/college/growth/unlock` (college role) completes any
+  organically earned tiers first, then charges the internal mock gateway the next
+  tier's `price_inr` and grants its credits immediately. Credits stay reserved
+  for sponsored leads (the price is money, never credits). No invoice is emitted
+  (invoices are credits-topup-specific); the mock `txn_id` is stored on the
+  unlock row.
+- **Single mutation path:** all grants flow through the SECURITY DEFINER
+  `catalog.fn_record_growth_unlock(college, level, source, txn)` (migration 061),
+  which resolves the college-owner wallet from `platform.users`, reads the
+  configured credits, `INSERT … ON CONFLICT DO NOTHING`s
+  `catalog.college_growth_unlocks`, and writes a `growth_bonus`
+  `crm.wallet_txns` row (`ref_type='college'`) on first unlock.
+- **Payload:** `growth` is now `{ tiers[], metrics[], current_tier,
+  admissions_total, leads_total, credits_earned, next? }` (metric rows: confirmed
+  admissions gate, total leads, AARVETHU Score, profile completion %, admission
+  conversion %). Growth tiers **never** affect the AARVETHU Score (§12.2).
+- **RLS:** `growth_unlocks_college` (SELECT own), `growth_unlocks_admin`
+  (admin/support ALL); append-only (`fn_prevent_modify`); FORCEd and added to
+  `rls_unforce.go`. Migrations: `060_growth_tier_enums.sql` (enum value
+  `growth_bonus`), `061_college_growth_tiers.sql` (table, function, config).
+
+Files: `server/internal/domain/catalog/college_portal_{service,repository,handler}.go`,
+`server/internal/domain/trustscore/{model,store}.go`, `server/internal/admin/trust.go`,
+`server/internal/router/router.go`, `server/migrations/{060_growth_tier_enums,061_college_growth_tiers}.sql`.

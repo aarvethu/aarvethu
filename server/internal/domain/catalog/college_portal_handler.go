@@ -11,6 +11,7 @@
 //	                                           admission, placement, hostel, food
 //	PUT    /college/food-menu/{day}           weekly menu editor
 //	POST   /college/submit-verification       submit for AARVETHU verification
+//	POST   /college/growth/unlock             pay (mock) to skip to next tier
 //	POST   /college/courses                   add course
 //	PATCH  /college/courses/{id}              edit course
 //	DELETE /college/courses/{id}             archive-or-delete (linked apps → archive)
@@ -20,6 +21,7 @@
 package catalog
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -46,6 +48,7 @@ func (h *PortalHandler) Routes(r chi.Router) {
 		r.Patch("/profile", h.UpdateProfile)
 		r.Patch("/scholarships", h.UpdateScholarships)
 		r.Post("/submit-verification", h.SubmitVerification)
+		r.Post("/growth/unlock", h.UnlockGrowthLevel)
 		r.Post("/media/image", h.UploadImage)
 		r.Post("/media/logo", h.UploadLogo)
 		r.Post("/media/photos", h.UploadPhoto)
@@ -253,12 +256,34 @@ func (h *PortalHandler) GetPortal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tx := pmw.GetTx(r.Context())
-	payload, err := h.svc.GetPortal(r.Context(), tx, collegeID)
+	payload, err := h.svc.GetPortal(r.Context(), tx, collegeID, pmw.GetUserID(r.Context()))
 	if err != nil {
 		phttp.WriteError(w, err)
 		return
 	}
 	phttp.JSON(w, http.StatusOK, payload)
+}
+
+// UnlockGrowthLevel handles POST /college/growth/unlock: pay the internal mock
+// gateway to skip to the next growth tier and grant its credits immediately.
+func (h *PortalHandler) UnlockGrowthLevel(w http.ResponseWriter, r *http.Request) {
+	collegeID, ok := h.requireCollege(w, r)
+	if !ok {
+		return
+	}
+	result, err := h.svc.UnlockNextLevel(r.Context(), pmw.GetTx(r.Context()), collegeID, pmw.GetUserID(r.Context()))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{
+		"level":           result.Level,
+		"name":            result.Name,
+		"credits_granted": result.CreditsGranted,
+		"balance":         result.Balance,
+		"txn_id":          result.TxnID,
+		"message":         result.Name + " tier unlocked. " + fmt.Sprint(result.CreditsGranted) + " AARVETHU Credits added.",
+	})
 }
 
 // GetMotivation handles GET /college/portal/motivation — the honest

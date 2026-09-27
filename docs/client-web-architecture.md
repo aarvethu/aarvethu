@@ -1386,8 +1386,9 @@ self-hosted via `next/font`** (`client/web/src/app/layout.tsx`, exposed as
   profile sidebar. A suspended banner in `college-area.tsx` shows `suspend_reason`
   + the configured support contact, hides the verification action and makes the
   Seats tab read-only (the server is the authoritative gate).
-- **Growth tab** (`features/college/tabs/growth.tsx`) renders the configured
-  levels: leads = profile views + applications + questions.
+- **Growth tab** (`features/college/tabs/growth.tsx`) renders a horizontal tier
+  matrix (Basic/Standard/Advanced/Premium) gated on confirmed admissions; see
+  §6.1ag. Leads = profile views + applications + questions.
 - **Applications / Admissions:** both show the masked phone with a
   `Reveal for 100 credits` action (`useRevealCollegeContact`), the fee split, the
   student ID, and the app-fee numbers; **both** export the filtered/visible rows to
@@ -1631,3 +1632,45 @@ Files: `features/college/student-details-dialog.tsx`,
 `features/college/{hooks.ts,college-area.tsx}`,
 `features/admissions/hooks.ts`, `features/student/application-card.tsx`,
 `components/nav-config.ts`.
+
+### §6.1ag College Growth Portal — horizontal tier matrix
+(user-directed deviation, 2026-09-27)
+
+The Growth tab (college role, `/college/dashboard?tab=growth`) is rebuilt as a
+horizontal tier matrix. The four tiers and their one-time credit grants are
+gated on **confirmed admissions made**:
+
+| Tier | Header color | Admissions | Credits | Pay-for-next (₹, mock) |
+|---|---|---|---|---|
+| Basic | light teal `--growth-tier-basic` | 0–99 | 10 | free starting tier |
+| Standard | dark teal `--growth-tier-standard` | 100–999 | 100 | 999 |
+| Advanced | green `--growth-tier-advanced` | 1,000–9,999 | 1,000 | 4,999 |
+| Premium | orange `--growth-tier-premium` | 10,000+ | 10,000 | 24,999 |
+
+- **Gate metric = admissions.** Confirmed applications index the gate row; the
+  other four rows (Total leads, AARVETHU Score, Profile completion %, Admission
+  conversion %) keep independent per-column checks. `current_tier` is the highest
+  unlocked tier, so a paid skip advances the "Your trending level" column even
+  before the admissions are earned.
+- **Tier colors are tokens.** `globals.css` adds `--growth-tier-basic/-standard/
+  -advanced/-premium` plus `--growth-tier-active` (current-column tint), exposed
+  as the `growthTier` Tailwind namespace. No page code names a hex (§3.8).
+- **Credits + paid skip.** Reaching a threshold auto-completes the milestone and
+  grants the tier's credits to the shared AARVETHU Credits wallet once
+  (idempotent). "Pay for next level" charges the internal mock gateway and grants
+  the credits immediately, so credits stay reserved for sponsored leads. Growth
+  tiers **never** affect the AARVETHU Score (§12.2). Prices/thresholds live in
+  `system.app_config.growth_tiers` (Super-Admin `growth_tiers` put).
+- **Layout.** `StudentCard` → `StudentCardContent` → `.aur-scroll-x` →
+  `min-w-[880px]` grid `[240px_120px_repeat(4,minmax(130px,1fr))]`; the metric
+  column is `sticky left-0`, achieved cells show a green `CheckCircle`, the gate
+  row carries per-cell `+N cr` hints and a `Paid` badge, and the current tier
+  column is tinted `--growth-tier-active`. The `Btn` default is trust-blue (not
+  the orange value-CTA set).
+- **Payload.** `GrowthSummary` replaces the old `levels[]`/`progress_pct`
+  contract: `{tiers[], metrics[], current_tier, admissions_total, leads_total,
+  credits_earned, next?}`. `POST /college/growth/unlock` returns
+  `{level,name,credits_granted,balance,txn_id,message}`.
+
+Files: `features/college/tabs/growth.tsx`, `features/college/hooks.ts`,
+`styles/globals.css`, `tailwind.config.ts`.

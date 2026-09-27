@@ -268,7 +268,11 @@ func main() {
 			base == "058_college_applicant_profile.sql" ||
 			// 059 creates the invoice sequence + table and seeds/updates the
 			// sponsor_config rate, all owner-role operations.
-			base == "059_college_invoices.sql"
+			base == "059_college_invoices.sql" ||
+			// 060 alters the owner-role enum; 061 defines the SECURITY DEFINER
+			// growth-unlock function reassigned to neondb_owner + seeds config.
+			base == "060_growth_tier_enums.sql" ||
+			base == "061_college_growth_tiers.sql"
 		target := pool
 		if needsSuperuser || useMaintenance {
 			target = seedPool
@@ -359,22 +363,22 @@ func runFile(ctx context.Context, pool *pgxpool.Pool, path string) error {
 
 func printSummary(ctx context.Context, pool *pgxpool.Pool) {
 	queries := map[string]string{
-		"users":           "SELECT count(*) FROM platform.users",
+		"users":            "SELECT count(*) FROM platform.users",
 		"colleges":         "SELECT count(*) FROM catalog.colleges",
 		"landing_partners": "SELECT count(*) FROM system.landing_partners",
-		"courses":         "SELECT count(*) FROM catalog.courses",
-		"applications":    "SELECT count(*) FROM admissions.applications",
-		"payments":        "SELECT count(*) FROM admissions.payments",
-		"timeline":        "SELECT count(*) FROM admissions.application_timeline",
-		"reviews":         "SELECT count(*) FROM catalog.reviews",
-		"notifications":   "SELECT count(*) FROM engagement.notifications",
-		"chats":           "SELECT count(*) FROM engagement.chats",
-		"messages":        "SELECT count(*) FROM engagement.chat_messages",
-		"audit_log":       "SELECT count(*) FROM system.audit_log",
-		"states":          "SELECT count(*) FROM system.reference_states",
-		"districts":       "SELECT count(*) FROM system.reference_districts",
-		"terms_docs":      "SELECT count(*) FROM system.terms_documents",
-		"important_dates": "SELECT count(*) FROM system.important_dates",
+		"courses":          "SELECT count(*) FROM catalog.courses",
+		"applications":     "SELECT count(*) FROM admissions.applications",
+		"payments":         "SELECT count(*) FROM admissions.payments",
+		"timeline":         "SELECT count(*) FROM admissions.application_timeline",
+		"reviews":          "SELECT count(*) FROM catalog.reviews",
+		"notifications":    "SELECT count(*) FROM engagement.notifications",
+		"chats":            "SELECT count(*) FROM engagement.chats",
+		"messages":         "SELECT count(*) FROM engagement.chat_messages",
+		"audit_log":        "SELECT count(*) FROM system.audit_log",
+		"states":           "SELECT count(*) FROM system.reference_states",
+		"districts":        "SELECT count(*) FROM system.reference_districts",
+		"terms_docs":       "SELECT count(*) FROM system.terms_documents",
+		"important_dates":  "SELECT count(*) FROM system.important_dates",
 	}
 
 	fmt.Println("\n═══════════════════════════════════════════")

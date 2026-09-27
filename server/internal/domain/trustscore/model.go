@@ -82,7 +82,9 @@ type PayoutConfig struct {
 	Days int `json:"days"`
 }
 
-// GrowthLevel is one college growth milestone.
+// GrowthLevel is one legacy college growth milestone (leads-keyed). Retained for
+// append-only historical config compatibility; the portal payload is now driven
+// by GrowthTier.
 type GrowthLevel struct {
 	Level  int    `json:"level"`
 	Name   string `json:"name"`
@@ -90,16 +92,30 @@ type GrowthLevel struct {
 	Unlock string `json:"unlock"`
 }
 
+// GrowthTier is one admissions-gated growth tier (user-directed 2026-09-27):
+// reaching Min confirmed admissions auto-grants Credits once; a college may pay
+// PriceInr (internal mock gateway) to skip to the next tier immediately.
+type GrowthTier struct {
+	Level    int    `json:"level"`
+	Key      string `json:"key"`
+	Name     string `json:"name"`
+	Min      int    `json:"min"`
+	Credits  int    `json:"credits"`
+	PriceInr int    `json:"price_inr"`
+	Unlock   string `json:"unlock"`
+}
+
 // Rules is the fully-parsed scoring configuration. Lowercase JSON tags keep
 // the portal payload contract aligned with the web client's ScoringRules
 // interface (`scoring_rules.penalties` / `.bonuses` / `.support`).
 type Rules struct {
-	Penalties PenaltyConfig  `json:"penalties"`
-	Bonuses   BonusConfig    `json:"bonuses"`
-	Cycle     CycleConfig    `json:"cycle"`
-	Support   SupportContact `json:"support"`
-	Payout    PayoutConfig   `json:"payout"`
-	Growth    []GrowthLevel  `json:"growth"`
+	Penalties   PenaltyConfig  `json:"penalties"`
+	Bonuses     BonusConfig    `json:"bonuses"`
+	Cycle       CycleConfig    `json:"cycle"`
+	Support     SupportContact `json:"support"`
+	Payout      PayoutConfig   `json:"payout"`
+	Growth      []GrowthLevel  `json:"growth"`
+	GrowthTiers []GrowthTier   `json:"growth_tiers"`
 }
 
 // DefaultRules mirrors the migration 052 seed. Used as a fallback when the
@@ -129,6 +145,12 @@ func DefaultRules() Rules {
 			{Level: 2, Name: "Rising", Min: 100, Unlock: "Enhanced search visibility"},
 			{Level: 3, Name: "Premium", Min: 1000, Unlock: "Priority search placement"},
 			{Level: 4, Name: "Elite", Min: 10000, Unlock: "Top visibility + priority support"},
+		},
+		GrowthTiers: []GrowthTier{
+			{Level: 1, Key: "basic", Name: "Basic", Min: 0, Credits: 10, PriceInr: 0, Unlock: "Standard listing"},
+			{Level: 2, Key: "standard", Name: "Standard", Min: 100, Credits: 100, PriceInr: 999, Unlock: "Enhanced search visibility"},
+			{Level: 3, Key: "advanced", Name: "Advanced", Min: 1000, Credits: 1000, PriceInr: 4999, Unlock: "Priority search placement"},
+			{Level: 4, Key: "premium", Name: "Premium", Min: 10000, Credits: 10000, PriceInr: 24999, Unlock: "Top visibility + priority support"},
 		},
 	}
 }
