@@ -17,6 +17,22 @@
   one-time-ticket auth makes that work without `SameSite=None` (§6).
 - Full topology and env matrix: `docs/DEPLOYMENT.md`.
 
+> **DB keepalive + honest health probe (2026-09-27).** `db.StartKeepalive`
+> (`platform/db/keepalive.go`) pings the pool every `DB_KEEPALIVE_INTERVAL`
+> (default `60s`, `0` disables) for the process lifetime. pgxpool's built-in
+> health check only discards expired connections and never pings idle ones, so
+> without this a scale-to-zero Neon compute suspends between visits and the
+> first request pays the full cold-wake penalty. `/healthz` additionally reports
+> `pool` stats (`max_conns`, `total_conns`, `idle_conns`, `acquired_conns`,
+> `acquire_count`, `acquire_duration_ms`) so a slow probe can be attributed to a
+> cold dependency vs pool starvation vs a slow query, and `middleware.Logger`
+> logs any request over 5s at WARN (`slow request`). Identity login/OTP run
+> their RLS-scoped user lookup and their session+audit writes as pipelined
+> `tx.SendBatch` batches (one round trip each) — same transaction, same RLS
+> semantics, fewer cross-region round trips. Region alignment (Neon
+> `ap-south-1` ↔ Render Singapore) is the structural fix; see
+> `docs/DEPLOYMENT.md` §5.
+
 > **Rate limiting — fixed window, two budget classes (`platform/middleware/ratelimit.go`).**
 > The global limiter keys a Valkey `INCR ratelimit:{class}:{ip}:{unix-minute}` window
 > per client IP. Two independent classes: public `GET`/`HEAD /api/colleges*` reads

@@ -20,22 +20,6 @@ type Repository struct{}
 
 func NewRepository() *Repository { return &Repository{} }
 
-// SetAuthEmail scopes the app.auth_email RLS session variable to the current
-// transaction so the users_auth_lookup policy can match during the
-// unauthenticated login credential check (set_config is_local=true).
-func (r *Repository) SetAuthEmail(ctx context.Context, tx pgx.Tx, email string) error {
-	_, err := tx.Exec(ctx, "SELECT set_config('app.auth_email', $1, true)", email)
-	return err
-}
-
-// SetAuthMobile scopes the app.auth_mobile RLS session variable to the current
-// transaction so the users_auth_lookup policy can match during the
-// unauthenticated student OTP-login check (set_config is_local=true).
-func (r *Repository) SetAuthMobile(ctx context.Context, tx pgx.Tx, mobile string) error {
-	_, err := tx.Exec(ctx, "SELECT set_config('app.auth_mobile', $1, true)", mobile)
-	return err
-}
-
 // SetRefreshUserID scopes the refresh-only user lookup to the user referenced
 // by an already validated platform.sessions row. The value is set only after
 // the refresh-token hash has been found, and the matching RLS policy is
@@ -45,14 +29,55 @@ func (r *Repository) SetRefreshUserID(ctx context.Context, tx pgx.Tx, userID str
 	return err
 }
 
-// GetUserByMobile looks up a student user by mobile (OTP login identity).
-func (r *Repository) GetUserByMobile(ctx context.Context, tx pgx.Tx, mobile string) (*User, error) {
-	row := tx.QueryRow(ctx,
-		`SELECT id, email, password_hash, role, name, mobile,
-		        student_id, college_id, suspended, suspend_reason, created_at
-		 FROM platform.users
-		 WHERE mobile = $1 AND role = 'student' AND deleted_at IS NULL`, mobile)
+// SetAuthEmailAndGetUserByEmail runs set_config + the RLS-gated lookup as one
+// pipelined batch on the transaction connection (single network round trip).
+// Ordering is preserved server-side, so app.auth_email is set before the SELECT
+// evaluates the users_auth_lookup policy — identical RLS semantics to two
+// sequential statements, one round trip cheaper.
+func (r *Repository) SetAuthEmailAndGetUserByEmail(ctx context.Context, tx pgx.Tx, email string) (*User, error) {
+	batch := &pgx.Batch{}
+	batch.Queue("SELECT set_config('app.auth_email', $1, true)", email)
+	batch.Queue(getUserByEmailQuery, email)
 
+	br := tx.SendBatch(ctx, batch)
+	defer br.Close()
+
+	if _, err := br.Exec(); err != nil {
+		return nil, err
+	}
+	return scanUser(br.QueryRow())
+}
+
+// SetAuthMobileAndGetUserByMobile is the mobile analogue of
+// SetAuthEmailAndGetUserByEmail for the student OTP-login lookup.
+func (r *Repository) SetAuthMobileAndGetUserByMobile(ctx context.Context, tx pgx.Tx, mobile string) (*User, error) {
+	batch := &pgx.Batch{}
+	batch.Queue("SELECT set_config('app.auth_mobile', $1, true)", mobile)
+	batch.Queue(getUserByMobileQuery, mobile)
+
+	br := tx.SendBatch(ctx, batch)
+	defer br.Close()
+
+	if _, err := br.Exec(); err != nil {
+		return nil, err
+	}
+	return scanUser(br.QueryRow())
+}
+
+// getUserByEmailQuery is shared by the single and batched email lookups.
+const getUserByEmailQuery = `SELECT id, email, password_hash, role, name, mobile,
+	        student_id, college_id, suspended, suspend_reason, created_at
+	 FROM platform.users
+	 WHERE email = $1 AND deleted_at IS NULL`
+
+// getUserByMobileQuery is shared by the single and batched mobile lookups.
+const getUserByMobileQuery = `SELECT id, email, password_hash, role, name, mobile,
+	        student_id, college_id, suspended, suspend_reason, created_at
+	 FROM platform.users
+	 WHERE mobile = $1 AND role = 'student' AND deleted_at IS NULL`
+
+// scanUser decodes one platform.users row (the shared column list above).
+func scanUser(row pgx.Row) (*User, error) {
 	var u User
 	var passwordHash string
 	var suspendReason *string
@@ -80,39 +105,37 @@ func (r *Repository) GetUserByMobile(ctx context.Context, tx pgx.Tx, mobile stri
 	return &u, nil
 }
 
+// CreateSessionAndAuditLog inserts the session row and its audit entry as one
+// pipelined batch (single network round trip). A session write failure is
+// returned; the audit write stays best-effort (its error is ignored) exactly as
+// the separate calls behaved.
+func (r *Repository) CreateSessionAndAuditLog(ctx context.Context, tx pgx.Tx, userID, tokenHash, ip, ua string, expiresAt time.Time, email, role, action, resource string) error {
+	batch := &pgx.Batch{}
+	batch.Queue(`INSERT INTO platform.sessions (user_id, token_hash, ip_address, user_agent, expires_at)
+ 		 VALUES ($1, $2, $3, $4, $5)`,
+		userID, tokenHash, nullIfEmpty(ip), nullIfEmpty(ua), expiresAt)
+	batch.Queue(`INSERT INTO system.audit_log (user_email, role, action, resource, result)
+ 		 VALUES ($1, $2, $3, $4, 'success')`,
+		nullIfEmpty(email), nullIfEmpty(role), action, resource)
+
+	br := tx.SendBatch(ctx, batch)
+	defer br.Close()
+
+	if _, err := br.Exec(); err != nil {
+		return err
+	}
+	_, _ = br.Exec() // audit is best-effort
+	return nil
+}
+
+// GetUserByMobile looks up a student user by mobile (OTP login identity).
+func (r *Repository) GetUserByMobile(ctx context.Context, tx pgx.Tx, mobile string) (*User, error) {
+	return scanUser(tx.QueryRow(ctx, getUserByMobileQuery, mobile))
+}
+
 // GetUserByEmail looks up a user by case-insensitive email.
 func (r *Repository) GetUserByEmail(ctx context.Context, tx pgx.Tx, email string) (*User, error) {
-	row := tx.QueryRow(ctx,
-		`SELECT id, email, password_hash, role, name, mobile,
- 		        student_id, college_id, suspended, suspend_reason, created_at
- 		 FROM platform.users
- 		 WHERE email = $1 AND deleted_at IS NULL`, email)
-
-	var u User
-	var passwordHash string
-	var suspendReason *string
-	var studentID, collegeID, mobile *string
-	var createdAt time.Time
-
-	if err := row.Scan(&u.ID, &u.Email, &passwordHash, &u.Role, &u.Name,
-		&mobile, &studentID, &collegeID, &u.Suspended, &suspendReason, &createdAt); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrNotFound
-		}
-		return nil, err
-	}
-	u.CreatedAt = createdAt.Format(time.RFC3339)
-	u.PasswordHash = passwordHash
-	if mobile != nil {
-		u.Mobile = *mobile
-	}
-	if studentID != nil {
-		u.StudentID = *studentID
-	}
-	if collegeID != nil {
-		u.CollegeID = *collegeID
-	}
-	return &u, nil
+	return scanUser(tx.QueryRow(ctx, getUserByEmailQuery, email))
 }
 
 // GetUserByID looks up a user by UUID.

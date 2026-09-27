@@ -43,6 +43,15 @@ func main() {
 	defer pool.Close()
 	slog.Info("postgres connected")
 
+	// Keep a scale-to-zero Postgres compute awake for the whole process
+	// lifetime so an idle period never turns into a cold-wake timeout on the
+	// next request. Disabled by DB_KEEPALIVE_INTERVAL=0.
+	stopKeepalive := db.StartKeepalive(context.Background(), pool, cfg.DB.KeepaliveInterval)
+	defer stopKeepalive()
+	if cfg.DB.KeepaliveInterval > 0 {
+		slog.Info("db keepalive started", "interval", cfg.DB.KeepaliveInterval)
+	}
+
 	// Fail fast when the binary is ahead of the database. Migrations do not run
 	// from server startup, so a deploy that ships code before its migrations
 	// must not serve traffic (docs/DEPLOYMENT.md §5).

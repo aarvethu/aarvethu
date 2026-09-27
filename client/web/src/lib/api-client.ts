@@ -11,7 +11,17 @@ import { markApiAvailable, markApiUnavailable, markAuthFailure } from '@/lib/api
 
 const API_BASE = '/api';
 const REQUEST_TIMEOUT_MS = 10_000;
+// Self-authenticating bootstrap POSTs get extra headroom: the first credential
+// request after an idle period can pay a scale-to-zero database wake on top of
+// the normal login cost, so a 15s deadline avoids a spurious client abort while
+// every other route keeps the tighter 10s guard.
+const AUTH_TIMEOUT_MS = 15_000;
 const READ_RETRY_DELAYS_MS = [250, 750];
+// One retry for a timed-out auth bootstrap POST. The aborted first attempt
+// still runs server-side and warms the dependency, so the retry lands on a warm
+// path. Only a timeout is retried — a hard network failure is surfaced for the
+// user to retry explicitly.
+const AUTH_RETRY_DELAY_MS = 500;
 
 // Self-authenticating bootstrap routes. A 401 from one of these is a credential
 // outcome (wrong password, invalid OTP, suspended account), not a dead-session
@@ -82,10 +92,11 @@ function sleep(ms: number): Promise<void> {
 async function fetchWithDeadline(path: string, options?: RequestInit): Promise<Response> {
   const controller = new AbortController();
   let timedOut = false;
+  const timeoutMs = AUTH_SELF_401.has(path) ? AUTH_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
   const timeout = window.setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, REQUEST_TIMEOUT_MS);
+  }, timeoutMs);
   const signal = options?.signal;
   const abortFromCaller = () => controller.abort();
 
@@ -150,7 +161,9 @@ function refreshOnce(): Promise<boolean> {
 }
 
 async function requestWithReadRetry(path: string, options?: RequestInit): Promise<Response> {
-  const attempts = isSafeRead(options) ? READ_RETRY_DELAYS_MS.length + 1 : 1;
+  const safeRead = isSafeRead(options);
+  const authSelfPost = AUTH_SELF_401.has(path) && !safeRead;
+  const attempts = safeRead ? READ_RETRY_DELAYS_MS.length + 1 : authSelfPost ? 2 : 1;
   let lastError: ApiTransportError | undefined;
 
   for (let attempt = 0; attempt < attempts; attempt++) {
@@ -159,7 +172,12 @@ async function requestWithReadRetry(path: string, options?: RequestInit): Promis
     } catch (error) {
       if (!(error instanceof ApiTransportError)) throw error;
       lastError = error;
-      if (attempt < attempts - 1) await sleep(retryDelay(attempt));
+      // Auth bootstrap POSTs retry a timeout once; a hard network failure is
+      // not retried (the user retries that explicitly).
+      if (authSelfPost && error.kind !== 'timeout') break;
+      if (attempt < attempts - 1) {
+        await sleep(authSelfPost ? AUTH_RETRY_DELAY_MS : retryDelay(attempt));
+      }
     }
   }
 

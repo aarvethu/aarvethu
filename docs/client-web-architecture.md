@@ -148,11 +148,17 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   guard), and it attaches `X-CSRF-Token` defensively. `logout()` in
   `auth-context.tsx` always clears the local user even if the request fails, so a
   dead session never leaves ghost UI.
-- **Transport recovery (`lib/api-client.ts`)** bounds every request at 10 seconds.
-  GET/HEAD retries at most twice with jittered backoff; login, OTP, refresh, and
-  every other mutation never retry automatically, so users explicitly retry an
-  ambiguous mutation. A terminal network/timeout result marks the API unavailable
-  for auth UI messaging; any HTTP response marks it reachable again.
+- **Transport recovery (`lib/api-client.ts`)** bounds every request at 10 seconds,
+  except the self-auth bootstrap POSTs (`AUTH_SELF_401`), which get a 15-second
+  deadline (`AUTH_TIMEOUT_MS`) so a scale-to-zero database cold wake cannot
+  abort a valid login. GET/HEAD retries at most twice with jittered backoff;
+  login, OTP, refresh, and every other mutation never retry automatically — with
+  one exception: a self-auth POST retries **once, on a timeout only** (~500 ms
+  backoff), because the aborted first attempt still warms the dependency
+  server-side, exactly reproducing the "second try works" case automatically. A
+  hard network error is never retried; users explicitly retry an ambiguous
+  mutation. A terminal network/timeout result marks the API unavailable for auth
+  UI messaging; any HTTP response marks it reachable again.
 - **Query retry policy (`lib/query-provider.tsx`, §5.1)** is deliberately narrow:
   TanStack never retries an `ApiError` 4xx (429/401/403 included) — a 4xx is
   deterministic within its window, and retrying a 429 only burns rate-limit quota

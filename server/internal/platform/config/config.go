@@ -53,6 +53,13 @@ type DBConfig struct {
 	MaxConns         int
 	MinConns         int
 	StatementTimeout time.Duration
+	// KeepaliveInterval is how often the server pings Postgres to keep a
+	// scale-to-zero compute (Neon) awake. pgxpool's own health check only
+	// destroys expired connections; it never pings idle ones, so without this
+	// loop the first request after an idle period pays the full cold-wake
+	// penalty. 0 disables the loop; the 60s default is far below Neon's
+	// autosuspend window, so a running API keeps the compute warm.
+	KeepaliveInterval time.Duration
 }
 
 type ValkeyConfig struct {
@@ -135,11 +142,12 @@ func Load() (*Config, error) {
 		Port: getEnv("PORT", "8080"),
 		Env:  getEnv("ENV", "development"),
 		DB: DBConfig{
-			DSN:              getEnv("DB_DSN", ""),
-			MaintDSN:         getEnv("DB_MAINT_DSN", ""),
-			MaxConns:         getEnvInt("PGPOOL_MAX_CONNS", 25),
-			MinConns:         getEnvInt("PGPOOL_MIN_CONNS", 5),
-			StatementTimeout: getEnvDuration("PG_STATEMENT_TIMEOUT", 8*time.Second),
+			DSN:               getEnv("DB_DSN", ""),
+			MaintDSN:          getEnv("DB_MAINT_DSN", ""),
+			MaxConns:          getEnvInt("PGPOOL_MAX_CONNS", 25),
+			MinConns:          getEnvInt("PGPOOL_MIN_CONNS", 5),
+			StatementTimeout:  getEnvDuration("PG_STATEMENT_TIMEOUT", 8*time.Second),
+			KeepaliveInterval: getEnvDuration("DB_KEEPALIVE_INTERVAL", 60*time.Second),
 		},
 		Valkey: ValkeyConfig{
 			Addr:     getEnv("VALKEY_ADDR", "localhost:6379"),

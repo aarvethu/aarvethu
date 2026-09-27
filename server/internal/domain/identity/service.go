@@ -240,14 +240,10 @@ func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest, 
 // Mirrors LoginModal (ARCHITECTURE.md §14.6 X-1).
 func (s *Service) Login(ctx context.Context, tx pgx.Tx, req LoginRequest, ip, ua string) (*User, string, string, error) {
 	// The login lookup is unauthenticated, so the RLS middleware sets no user
-	// context. Make the users_auth_lookup policy (WHERE email = app.auth_email)
-	// functional by scoping the target email to this transaction. This is
-	// defense-in-depth for non-owner roles; the owner path is unaffected.
-	if err := s.repo.SetAuthEmail(ctx, tx, req.Email); err != nil {
-		return nil, "", "", fmt.Errorf("set auth email: %w", err)
-	}
-
-	user, err := s.repo.GetUserByEmail(ctx, tx, req.Email)
+	// context. SetAuthEmailAndGetUserByEmail scopes app.auth_email to this
+	// transaction and runs the users_auth_lookup-gated SELECT in the same
+	// pipelined batch — one round trip, identical RLS semantics.
+	user, err := s.repo.SetAuthEmailAndGetUserByEmail(ctx, tx, req.Email)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			return nil, "", "", phttp.NewUnauthorized("invalid email or password")
@@ -271,15 +267,12 @@ func (s *Service) Login(ctx context.Context, tx pgx.Tx, req LoginRequest, ip, ua
 		return nil, "", "", err
 	}
 
-	// Create session
+	// Create session + audit in one pipelined batch (single round trip).
 	tokenHash := HashToken(refreshToken)
 	expiresAt := time.Now().Add(s.loginRefreshTTL(req))
-	if err := s.repo.CreateSession(ctx, tx, user.ID, tokenHash, ip, ua, expiresAt); err != nil {
+	if err := s.repo.CreateSessionAndAuditLog(ctx, tx, user.ID, tokenHash, ip, ua, expiresAt, user.Email, user.Role, "Login", "session"); err != nil {
 		return nil, "", "", fmt.Errorf("create session: %w", err)
 	}
-
-	// Audit
-	_ = s.repo.InsertAuditLog(ctx, tx, user.Email, user.Role, "Login", "session")
 
 	return user, accessToken, refreshToken, nil
 }
@@ -293,10 +286,8 @@ func (s *Service) CheckEmailRegistered(ctx context.Context, tx pgx.Tx, email str
 	if email == "" || !emailRegex.MatchString(email) {
 		return false, phttp.NewBadRequest("valid email is required")
 	}
-	if err := s.repo.SetAuthEmail(ctx, tx, email); err != nil {
-		return false, fmt.Errorf("set auth email: %w", err)
-	}
-	_, err := s.repo.GetUserByEmail(ctx, tx, email)
+	// Scope app.auth_email and run the RLS-gated lookup in one pipelined batch.
+	_, err := s.repo.SetAuthEmailAndGetUserByEmail(ctx, tx, email)
 	if err == nil {
 		return true, nil
 	}
@@ -347,13 +338,9 @@ func (s *Service) VerifyOTP(ctx context.Context, tx pgx.Tx, req OTPVerifyRequest
 		return nil, "", "", phttp.NewUnauthorized("invalid OTP")
 	}
 
-	// Scope the mobile lookup for the users_auth_lookup RLS policy (defense-in-
-	// depth parity with email login).
-	if err := s.repo.SetAuthMobile(ctx, tx, req.Mobile); err != nil {
-		return nil, "", "", fmt.Errorf("set auth mobile: %w", err)
-	}
-
-	user, err := s.repo.GetUserByMobile(ctx, tx, req.Mobile)
+	// Scope the mobile lookup for the users_auth_lookup RLS policy and run the
+	// lookup in one pipelined batch (parity with email login).
+	user, err := s.repo.SetAuthMobileAndGetUserByMobile(ctx, tx, req.Mobile)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			return nil, "", "", phttp.NewUnauthorized("no student account found for this mobile")
@@ -372,10 +359,9 @@ func (s *Service) VerifyOTP(ctx context.Context, tx pgx.Tx, req OTPVerifyRequest
 	}
 	tokenHash := HashToken(refreshToken)
 	expiresAt := time.Now().Add(s.otpLoginRefreshTTL(req))
-	if err := s.repo.CreateSession(ctx, tx, user.ID, tokenHash, ip, ua, expiresAt); err != nil {
+	if err := s.repo.CreateSessionAndAuditLog(ctx, tx, user.ID, tokenHash, ip, ua, expiresAt, user.Email, user.Role, "Login", "session"); err != nil {
 		return nil, "", "", fmt.Errorf("create session: %w", err)
 	}
-	_ = s.repo.InsertAuditLog(ctx, tx, user.Email, user.Role, "Login", "session")
 
 	return user, accessToken, refreshToken, nil
 }

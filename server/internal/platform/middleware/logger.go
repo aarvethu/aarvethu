@@ -56,6 +56,10 @@ func (w *statusWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return nil, nil, http.ErrNotSupported
 }
 
+// slowRequestThreshold is the duration above which a request is logged at WARN
+// so cold-dependency and pool-starvation regressions surface in logs.
+const slowRequestThreshold = 5 * time.Second
+
 // Logger logs one structured line per request with status and duration.
 // Health-check traffic is skipped to keep logs clean. The request ID, when
 // present (set by RequestID), is attached to the log line.
@@ -69,11 +73,12 @@ func Logger(next http.Handler) http.Handler {
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(sw, r)
 
+		duration := time.Since(start)
 		attrs := []any{
 			"method", r.Method,
 			"path", r.URL.Path,
 			"status", sw.status,
-			"duration_ms", time.Since(start).Milliseconds(),
+			"duration_ms", duration.Milliseconds(),
 			"request_id", r.Header.Get("X-Request-ID"),
 		}
 		// Distinguish "no valid credentials" from "bad credentials" on 401s:
@@ -81,6 +86,10 @@ func Logger(next http.Handler) http.Handler {
 		// "not authenticated") written by phttp.WriteError.
 		if reason := errorReason(&sw.body); reason != "" {
 			attrs = append(attrs, "reason", reason)
+		}
+		if duration >= slowRequestThreshold {
+			slog.Warn("slow request", attrs...)
+			return
 		}
 		slog.Info("request", attrs...)
 	})

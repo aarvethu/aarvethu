@@ -40,6 +40,10 @@ Vercel (client)  ──rewrite──▶  Render (Go API, :8080)
   role (`neondb_owner`) owns the tables and, on this project, carries
   `BYPASSRLS` (so it can seed); the runtime role is a dedicated non-`BYPASSRLS`
   `aarvethu_app` that the server connects as so RLS genuinely binds.
+  **Region must be AWS `ap-south-1` (Mumbai)**, paired with Render Singapore
+  (§5). A Neon project in another region (e.g. `us-east-2`) makes every DB round
+  trip ~200 ms and is the root cause of the login cold-wake timeout — see the
+  region-alignment runbook in §5.
 - **Valkey (Aiven):** managed Valkey in AWS **ap-south-1 (Mumbai)**, TLS-required
   (`rediss://`). `VALKEY_ADDR=<host>:<port>`, `VALKEY_PASSWORD=...`,
   `VALKEY_TLS=true`. Hard startup dependency (`os.Exit(1)` on failure).
@@ -74,6 +78,10 @@ DB_MAINT_DSN=postgresql://<NEON_USER>:<NEON_PASSWORD>@<EP_ID>.<REGION>.aws.neon.
 PGPOOL_MAX_CONNS=10
 PGPOOL_MIN_CONNS=2
 PG_STATEMENT_TIMEOUT=8s
+# Keep a scale-to-zero Neon compute awake for the API process lifetime. pgxpool
+# never pings idle connections on its own, so without this the first request
+# after an idle period pays the full cold-wake penalty. 0 disables the loop.
+DB_KEEPALIVE_INTERVAL=60s
 VALKEY_ADDR=<VALKEY_HOST>:6379
 VALKEY_PASSWORD=<VALKEY_PASSWORD>
 VALKEY_DB=0
@@ -174,6 +182,44 @@ failed login).
 > 5 legacy rows, guide login returns `401 invalid email or password` until this
 > deliberate ops step runs. The deployed API itself is correct — this is missing
 > data, not a code bug.
+
+### Cold-wake login timeout + region alignment (2026-09-27)
+
+**Symptom:** the first `POST /api/auth/login` (or `/auth/email/check` /
+`/auth/otp/verify`) after an idle period fails with the client message "The
+service took too long to respond. Please try again."; the *second* attempt
+succeeds. This is Neon scale-to-zero: the aborted first request wakes the
+compute server-side, so attempt #2 lands warm. Three compounding factors:
+cross-region latency (Neon in `us-east-2` vs Render Singapore), the per-request
+DB round trips on the login path, and the cold-wake ping penalty.
+
+**Code fixes already in place:**
+- `DB_KEEPALIVE_INTERVAL` (default `60s`) — the server pings the pool on a
+  ticker so the compute never suspends while the API runs (`db.StartKeepalive`).
+- Auth bootstrap POSTs use a 15s deadline and retry a timeout once, so a
+  residual cold wake self-heals without a manual second click (`lib/api-client.ts`).
+- Login/OTP issue session + audit and run the RLS-scoped user lookup as
+  pipelined batches, one round trip each (`identity.Repository`).
+
+**Ops runbook — move Neon to the correct region (biggest structural win):**
+
+1. Create a new Neon project in **AWS `ap-south-1` (Mumbai)** and note the
+   pooled + direct URIs (pooled toggle ON for `DB_DSN`).
+2. Point `DB_DSN`/`DB_MAINT_DSN` at the new project (override on the command
+   line for owner-role DDL, per §5) and run migrations + seed against it.
+3. Update the runtime `DB_DSN` in `server/.env` and the Render dashboard, then
+   restart the API.
+4. Verify: `curl -s https://<api>/healthz` — `postgres.latency_ms` should drop
+   from ~400 ms to <50 ms, and a warm login from ~4.6 s to ~1.5–2 s.
+
+**Verify the cold path:** idle the API/database for ≥5 minutes, then send a
+single `POST /api/auth/login`; it must succeed within the 15s auth deadline
+(and normally well under 10s once the region is aligned).
+
+> **`/healthz` now reports pgxpool stats** (`pool.total_conns`, `idle_conns`,
+> `acquired_conns`, `acquire_count`, `acquire_duration_ms`) so a slow probe can
+> be attributed to a cold dependency vs pool starvation vs a slow query.
+> Requests over 5s are logged at WARN (`middleware.Logger`, `slow request`).
 
 ---
 
