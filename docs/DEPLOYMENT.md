@@ -427,10 +427,12 @@ in `server/migrations`.
 > can use them. After migration, `db.VerifySchema` passes against Neon.
 >
 > **Verification lesson.** An unauthenticated `GET /api/college/sponsor`
-> returning `403 {"error":"college role required"}` does **not** prove the
-> table exists: the handler (`internal/domain/sponsor/handler.go`) rejects the
-> caller before any SQL runs. Prove a schema-dependent read with an
-> authenticated role session or a DB-level probe under the matching RLS
+> returning `401 {"error":"unauthorized"}` does **not** prove the table exists:
+> the handler (`internal/domain/sponsor/handler.go`) rejects the caller through
+> `phttp.RequireRole` before any SQL runs. (Before 2026-09-28 this probe returned
+> `403 {"error":"college role required"}`; role gates now answer 401 for an
+> absent identity so the client can refresh.) Prove a schema-dependent read with
+> an authenticated role session or a DB-level probe under the matching RLS
 > context.
 
 ---

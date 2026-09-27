@@ -147,7 +147,11 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   invalidate each other. It never re-refreshes the refresh call itself (nested
   guard), and it attaches `X-CSRF-Token` defensively. `logout()` in
   `auth-context.tsx` always clears the local user even if the request fails, so a
-  dead session never leaves ghost UI.
+  dead session never leaves ghost UI. This recovery depends on a server invariant
+  (2026-09-28): role-gated routes answer **401** when no identity is present and
+  **403** only for a present-but-wrong role (`phttp.RequireRole`), so an expired
+  15-min `aarvethu_at` reaches `refreshOnce()` instead of surfacing an
+  authorization error the client never refreshes.
 - **Transport recovery (`lib/api-client.ts`)** bounds every request at 10 seconds,
   except the self-auth bootstrap POSTs (`AUTH_SELF_401`), which get a 15-second
   deadline (`AUTH_TIMEOUT_MS`) so a scale-to-zero database cold wake cannot

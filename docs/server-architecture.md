@@ -98,6 +98,18 @@
  > routes still run with a zero-user RLS context. Non-listed routes keep the
  > prior behavior (invalid token → 401 + clear).
 
+ > **Role gates: 401 for absent identity, 403 only for a present-but-wrong role
+ > (`platform/http/authorize.go`, 2026-09-28).** Every role-gated handler checks
+ > identity before role through `phttp.RequireRole`: an empty user id (no/expired
+ > `aarvethu_at`) gets `401 {"error":"unauthorized"}` so the client's single-flight
+ > `/auth/refresh` can recover it, while a valid-but-wrong role gets
+ > `403 {"error":"<role> role required"}` (copy unchanged). An anonymous caller
+ > must never receive 403 on a role-gated route — the client only self-heals on
+ > 401, so a 403 would surface the raw authorization error with no refresh. An
+ > authenticated college caller with no `college_id` gets the distinct
+ > `403 "college scope required"`. RLS remains the enforcement layer (AGENTS.md
+ > §3.4).
+
  ### 5.2 Colleges (`/api/colleges`)
  
  | Method | Path | Role | Body / Params | Returns | Service | Why |
@@ -427,7 +439,7 @@ server-side per-click billing. Credits live in the shared AARVETHU wallet
 `catalog.college_card_clicks` is append-only and written only by the SECURITY
 DEFINER `catalog.fn_record_college_card_click` (single mutation path §3.5).
 
-- **Endpoints (college role, RLS-scoped):**
+- **Endpoints (college role, RLS-scoped — anonymous → 401 via `phttp.RequireRole`):**
   - `GET /api/college/sponsor` → `{ sponsored, balance, credits_remaining,
     credits_spent_total, organic_clicks_30d, sponsored_clicks_30d, clicks[] }`.
     Every figure is a real SQL aggregate (no fabricated numbers); click rows
@@ -492,7 +504,8 @@ the display code `COALESCE(u.student_id,'')` into `student_code`; the
 `internal/domain/billing` owns the college Billing & Credits console read path
 and the invoice writer.
 
-- **Endpoint (college role, RLS-scoped):** `GET /api/college/billing` → one
+- **Endpoint (college role, RLS-scoped — anonymous → 401 via `phttp.RequireRole`):**
+  `GET /api/college/billing` → one
   payload with `balance`, `credits_purchased_total`, `credits_spent_total`,
   `spent_by_kind{sponsor_click, contact_unlock}`, `ledger[]` (last 100
   `crm.wallet_txns`, left-joined to `catalog.college_invoices` on `ref_id`),
