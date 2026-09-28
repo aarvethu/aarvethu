@@ -236,9 +236,11 @@
    four `score_bonus_config` weights to sum to 100 (they were previously
    persisted but ignored — `ComputeARV` now consumes them and returns
    `breakdown_max`).
- - **Recorded gap:** the Super-Admin Growth/Schema builder UI and the
-   client-side schema-driven renderer (edit forms, read tiles, public tabs) are
-   the remaining Phase 4/5 work; the mobile mock is untouched by design.
+ - **Recorded gap:** the Super-Admin Growth/Schema builder UI is live
+   (`/admin/dashboard?tab=growth` and `?tab=schema`). The client-side
+   schema-driven renderer (edit forms, read tiles, public tabs still read their
+   code-defined field arrays) is the remaining Phase 5 work; the mobile mock is
+   untouched by design.
 
  ### 3.9 Rate limiting, public reads & client IP (user-directed, 2026-09-28)
  - **Public reads never consume the strict budget.** The limiter has three

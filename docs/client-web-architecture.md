@@ -1912,9 +1912,9 @@ code `SourceRegistry` — admin composes, code computes. The tier ladder accepts
 2–6 active levels with strictly ascending thresholds; each metric carries a band
 per active level and an optional "out of" bound.
 
-**Status:** server endpoints and the table-driven payload are live
-(`GET/PUT /admin/growth-levels`, `GET/PUT /admin/growth-metrics`). The
-Super-Admin Growth tab UI is the remaining Phase 4 client work.
+**Status:** live end-to-end on the server (`GET/PUT /admin/growth-levels`,
+`GET/PUT /admin/growth-metrics`, table-driven portal payload) and in the
+Super-Admin UI (`/admin/dashboard?tab=growth`).
 
 ## §6.1ak Profile Form Builder (user-directed, 2026-09-28)
 
@@ -1933,7 +1933,8 @@ and the API rejects it. Colleges without a listed fee stay below 100% and are
 hidden from student search until they publish one — the intended "unpriced =
 incomplete = hidden".
 
-**Status:** server side (schema-driven validation, completion, fee) is live. The
-Super-Admin builder canvas and the client schema-driven renderer (editing
-`features/college/profile/*`, `components/college-profile/*`) are the remaining
-Phase 4/5 work; the mobile mock is untouched by design.
+**Status:** server side (schema-driven validation, completion, fee) and the
+Super-Admin builder canvas (`/admin/dashboard?tab=schema`) are live. The
+client-side schema-driven renderer (editing `features/college/profile/*`,
+`components/college-profile/*` still read code-defined field arrays) is the
+remaining Phase 5 work; the mobile mock is untouched by design.
