@@ -24,6 +24,7 @@ export function CoursesTab({ c, notify }: { c: CollegeDetail; notify: (m: string
         notify('Course added.');
         setForm({ name: '', degree: '', department: '', duration: '', eligibility: '', exam: '', seatsTotal: '', tuition: '' });
       },
+      onError: (err) => notify(err instanceof Error ? err.message : 'Could not add the course.'),
     });
   }
 
@@ -32,7 +33,13 @@ export function CoursesTab({ c, notify }: { c: CollegeDetail; notify: (m: string
     setEditForm({ name: co.name, degree: co.degree, department: co.department, duration: co.duration, eligibility: co.eligibility, exam: co.exam, tuition: String(co.fees.tuition || '') });
   }
   function saveEdit(id: string) {
-    actions.update.mutate({ id, data: editForm as Record<string, unknown> }, { onSuccess: () => { setEditingId(null); notify('Course updated.'); } });
+    actions.update.mutate(
+      { id, data: { ...editForm, tuition: Number(editForm.tuition) || 0 } },
+      {
+        onSuccess: () => { setEditingId(null); notify('Course updated.'); },
+        onError: (err) => notify(err instanceof Error ? err.message : 'Could not update the course.'),
+      },
+    );
   }
   function removeCourse(co: CourseDetail) {
     if (!window.confirm(`Delete "${co.name}"? If it has linked application records it will be archived (hidden from new applications) rather than deleted, to preserve those records.`)) return;

@@ -107,7 +107,7 @@
      ('growth_levels', '[{"level": 1, "name": "Starter", "min": 10, "unlock": "Standard listing"}, {"level": 2, "name": "Rising", "min": 100, "unlock": "Enhanced search visibility"}, {"level": 3, "name": "Premium", "min": 1000, "unlock": "Priority search placement"}, {"level": 4, "name": "Elite", "min": 10000, "unlock": "Top visibility + priority support"}]', 'College growth-level thresholds (leads)');
  
  -- ═══ Colleges ═══
- INSERT INTO catalog.colleges (id, name, short_name, college_code, institution_type, ownership, state, city, district, locality, pin, address, website, official_email, official_phone, alt_phone, established_year, partner_status, rating, reviews_count, score, sponsored, startup_flags, career_flags, industry_flags, panorama_scenes, scholarships, correction_note, description, students_count, linkedin_url, twitter_url, instagram_url, youtube_url, facebook_url, image_url, suspend_reason)
+ INSERT INTO catalog.colleges (id, name, short_name, college_code, institution_type, ownership, state, city, district, locality, pin, address, website, official_email, official_phone, alt_phone, established_year, partner_status, rating, reviews_count, score, sponsored, startup_flags, career_flags, industry_flags, panorama_scenes, scholarships, correction_note, description, students_count, linkedin_url, twitter_url, instagram_url, youtube_url, facebook_url, image_url, suspend_reason, logo_url)
  VALUES
      -- 1: Meridian
      ('11111111-0000-0000-0000-000000000001', 'Meridian Institute of Technology', 'MIT-C', 'ARV-CLG-00000001', 'Engineering College', 'Private', 'Tamil Nadu', 'Coimbatore', 'Coimbatore', 'Kalapatti', '641048', 'NH-544, Kalapatti Road, Coimbatore', 'www.meridianit.demo', 'info@meridianit.demo', '04224567890', '', 1998, 'verified', 4.3, 214, 84, true,
@@ -120,7 +120,7 @@
       'Meridian Institute of Technology is a premier private engineering institution in Coimbatore, Tamil Nadu, established in 1998. We offer UGC-recognized, AICTE-approved undergraduate and postgraduate programs in engineering, technology and management, with state-of-the-art labs, a dedicated placement cell and a thriving innovation ecosystem.',
       2500,
       'https://www.linkedin.com/school/meridianit', 'https://twitter.com/meridianit', 'https://www.instagram.com/meridianit', 'https://www.youtube.com/@meridianit', 'https://www.facebook.com/meridianit',
-      NULL, NULL),
+      'https://images.unsplash.com/photo-1564981797816-1043664bf78d?auto=format&fit=crop&w=600&q=80', NULL, '/images/colleges/mit.svg'),
      -- 2: GCE Salem
      ('22222222-0000-0000-0000-000000000002', 'Government College of Engineering', 'GCE Salem', 'ARV-CLG-00000002', 'Engineering College', 'Government', 'Tamil Nadu', 'Salem', 'Salem', 'Ammapettai', '636011', 'Salem-Bengaluru Highway, Ammapettai, Salem', 'www.gcesalem.demo', 'principal@gcesalem.demo', '04272345678', '', 1966, 'verified', 4.6, 502, 91, false,
       '{"available":"available","incubation":true,"lab":false,"eCell":true,"mentorship":false,"funding":false,"hackathons":true,"programs":false,"collaboration":true}',
@@ -128,16 +128,24 @@
       '{"partnerships":true,"corporateVisits":true,"guestLectures":true,"projects":false,"internshipTieups":true,"mous":true,"recruiterNetwork":true}',
       ARRAY['Main Block'],
       'Government fee waiver and post-matric scholarship schemes applicable per eligibility category.',
-      NULL, NULL, NULL, '', '', '', '', '', NULL, NULL),
+      NULL, NULL, NULL, '', '', '', '', '', 'https://images.unsplash.com/photo-1607237138185-eedd9c632b0b?auto=format&fit=crop&w=600&q=80', NULL, '/images/colleges/gce.svg'),
       -- 3: SASC
-      ('33333333-0000-0000-0000-000000000003', 'Sundaram Arts & Science College', 'SASC', 'ARV-CLG-00000003', 'Arts & Science College', 'Private', 'Tamil Nadu', 'Madurai', 'Madurai', '', '', '', '', '', '', '', 1985, 'verified', 4.0, 88, 76, false,
-       '{"available":"not_provided"}', '{}', '{}', NULL, '', NULL, NULL, NULL, '', '', '', '', '', NULL, NULL),
+      ('33333333-0000-0000-0000-000000000003', 'Sundaram Arts & Science College', 'SASC', 'ARV-CLG-00000003', 'Arts & Science College', 'Private', 'Tamil Nadu', 'Madurai', 'Madurai', 'Thiruparankundram', '625005', 'Thiruparankundram, Madurai', '', '', '', '', 1985, 'verified', 4.0, 88, 76, false,
+       '{"available":"available","incubation":false,"lab":true,"eCell":true,"mentorship":true,"funding":false,"hackathons":false,"programs":true,"collaboration":false}',
+       '{"counselling":true,"higherStudies":true,"examSupport":true,"internshipAssistance":false,"industryProjects":false,"alumniNetwork":true}',
+       '{}', NULL, '', NULL,
+       'Sundaram Arts & Science College is a private arts and science college in Madurai, Tamil Nadu, offering undergraduate programmes in commerce, science and the humanities with an active placement and counselling cell.',
+       1200, '', '', '', '', '',
+       'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=600&q=80', NULL, '/images/colleges/sasc.svg'),
       -- 4: CUS
-      ('44444444-0000-0000-0000-000000000004', 'Coastal University of Sciences', 'CUS', 'ARV-CLG-00000004', 'University', 'Private', 'Andhra Pradesh', 'Visakhapatnam', 'Visakhapatnam', '', '', '', '', '', '', '', 2004, 'verified', 4.1, 156, 79, false,
-       '{"available":"not_available"}', '{"counselling":true}', '{"partnerships":true}', NULL, '', NULL, NULL, NULL, '', '', '', '', '', NULL, NULL),
+      ('44444444-0000-0000-0000-000000000004', 'Coastal University of Sciences', 'CUS', 'ARV-CLG-00000004', 'University', 'Private', 'Andhra Pradesh', 'Visakhapatnam', 'Visakhapatnam', 'Rushikonda', '530045', 'Rushikonda, Visakhapatnam', '', '', '', '', 2004, 'verified', 4.1, 156, 79, false,
+       '{"available":"not_available"}', '{"counselling":true}', '{"partnerships":true}', NULL, '', NULL,
+       'Coastal University of Sciences is a private university on the Visakhapatnam coast offering science, technology and management programmes with strong industry linkages.',
+       1800, '', '', '', '', '',
+       'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=600&q=80', NULL, '/images/colleges/cus.svg'),
       -- 5: NHCA
       ('55555555-0000-0000-0000-000000000005', 'New Horizon College of Arts', 'NHCA', 'ARV-CLG-00000005', 'Design College', 'Private', 'Karnataka', 'Bengaluru', 'Bengaluru Urban', 'HSR Layout', '560102', 'HSR Layout, Bengaluru', 'www.newhorizonarts.demo', 'info@newhorizonarts.demo', '08023456789', '', 2019, 'submitted', 0, 0, 0, false,
-       '{"available":"not_provided"}', '{}', '{}', NULL, '', NULL, NULL, NULL, '', '', '', '', '', NULL, NULL);
+       '{"available":"not_provided"}', '{}', '{}', NULL, '', NULL, NULL, NULL, '', '', '', '', '', NULL, NULL, NULL);
  
  -- ═══ College Legal ═══
  INSERT INTO catalog.college_legal (college_id, aishe, ugc, aicte, naac, nba, nirf, affiliation_number, validity) VALUES
@@ -151,8 +159,8 @@
  INSERT INTO catalog.college_representative (college_id, name, designation, email, mobile, department) VALUES
      ('11111111-0000-0000-0000-000000000001', 'Dr. R. Kumaran', 'Dean of Admissions', 'admissions@meridianit.demo', '9840011223', 'Admissions Office'),
      ('22222222-0000-0000-0000-000000000002', 'Dr. S. Meenakshi', 'Principal', 'principal@gcesalem.demo', '9865512340', 'Administration'),
-     ('33333333-0000-0000-0000-000000000003', '', '', '', '', ''),
-     ('44444444-0000-0000-0000-000000000004', '', '', '', '', ''),
+     ('33333333-0000-0000-0000-000000000003', 'Dr. K. Sundaram', 'Principal', 'principal@sasc.demo', '9843312211', 'Administration'),
+     ('44444444-0000-0000-0000-000000000004', 'Dr. P. Ramesh', 'Registrar', 'registrar@cus.demo', '9866712345', 'Admissions Office'),
      ('55555555-0000-0000-0000-000000000005', 'Arjun Rao', 'Founder', 'arjun@newhorizonarts.demo', '9900011122', 'Founder''s Office');
  
  -- ═══ College Bank Details ═══
@@ -206,7 +214,7 @@
  INSERT INTO catalog.college_placement (college_id, percentage, avg_package, median_package, highest_package, lowest_package, students_placed, recruiters, year, training_mock_interviews, training_resume_support, training_aptitude, training_soft_skills, training_industry_interaction) VALUES
      ('11111111-0000-0000-0000-000000000001', 88.00, 620000, 550000, 2400000, 320000, 264, ARRAY['TCS','Infosys','Zoho','Cognizant','Wipro'], '2025-26', true, true, true, true, true),
      ('22222222-0000-0000-0000-000000000002', 81.00, 480000, 430000, 1800000, 280000, 210, ARRAY['TCS','HCL','Ashok Leyland','L&T'], '2025-26', true, true, true, false, true),
-     ('33333333-0000-0000-0000-000000000003', NULL, NULL, NULL, NULL, NULL, NULL, '{}', '', false, false, false, false, false),
+     ('33333333-0000-0000-0000-000000000003', 68.00, 320000, 300000, 900000, 240000, 142, ARRAY['TCS','Infosys','Zoho'], '2025-26', true, true, false, false, true),
      ('44444444-0000-0000-0000-000000000004', 74.00, 410000, NULL, 1200000, NULL, NULL, ARRAY['Tech Mahindra','Genpact'], '2025-26', true, false, true, false, false),
      ('55555555-0000-0000-0000-000000000005', NULL, NULL, NULL, NULL, NULL, NULL, '{}', '', false, false, false, false, false);
  
@@ -214,14 +222,17 @@
  INSERT INTO catalog.college_hostel (college_id, boys_available, boys_capacity, boys_room_types, girls_available, girls_capacity, girls_room_types, fee, deposit, mess_fee, electricity, laundry, amenities, visitor_rules, curfew, distance_from_academic, last_updated, verification_status) VALUES
      ('11111111-0000-0000-0000-000000000001', true, 600, ARRAY['Double','Triple'], true, 400, ARRAY['Double','Triple'], 60000, 10000, 36000, 'Metered, billed quarterly', true, ARRAY['Wi-Fi','Study room','Common room','CCTV','24x7 Security','Resident warden','Medical support on-call'], 'Visitors allowed 4-6 PM in common areas only', '10:00 PM', '5 min walk', '2026-07-01', 'Recently Updated'),
      ('22222222-0000-0000-0000-000000000002', true, 800, ARRAY['Triple','Dormitory'], true, 500, ARRAY['Triple','Dormitory'], 22000, 5000, 28000, 'Included in mess fee', false, ARRAY['Study room','CCTV','Security','Resident warden'], 'Visitors allowed weekends only, main gate register', '9:30 PM', '10 min walk', '2026-06-20', 'College Provided'),
-     ('44444444-0000-0000-0000-000000000004', true, 300, ARRAY['Double'], true, 200, ARRAY['Double'], 50000, 8000, 30000, '', false, ARRAY['Wi-Fi'], '', '', '', '2026-04-12', 'College Provided');
- -- SASC and NHCA have no hostel (nullable)
+     ('44444444-0000-0000-0000-000000000004', true, 300, ARRAY['Double'], true, 200, ARRAY['Double'], 50000, 8000, 30000, '', false, ARRAY['Wi-Fi'], '', '', '', '2026-04-12', 'College Provided'),
+     ('33333333-0000-0000-0000-000000000003', true, 200, ARRAY['Double','Triple'], true, 150, ARRAY['Double','Triple'], 40000, 5000, 24000, 'Included in mess fee', false, ARRAY['Study room','CCTV','Security','Resident warden'], 'Visitors allowed weekends only', '9:30 PM', '8 min walk', '2026-06-15', 'College Provided');
+ -- NHCA has no hostel (the incomplete/unverified example)
  
  -- ═══ College Food ═══
  INSERT INTO catalog.college_food (college_id, options, last_updated) VALUES
      ('11111111-0000-0000-0000-000000000001', ARRAY['Vegetarian','Non-Vegetarian','Egg'], '2026-07-01'),
-     ('22222222-0000-0000-0000-000000000002', ARRAY['Vegetarian','Non-Vegetarian'], '2026-06-20');
- -- SASC, CUS, NHCA have no food (nullable)
+     ('22222222-0000-0000-0000-000000000002', ARRAY['Vegetarian','Non-Vegetarian'], '2026-06-20'),
+     ('33333333-0000-0000-0000-000000000003', ARRAY['Vegetarian','Non-Vegetarian'], '2026-06-15'),
+     ('44444444-0000-0000-0000-000000000004', ARRAY['Vegetarian','Non-Vegetarian','Egg'], '2026-05-30');
+ -- NHCA has no food (the incomplete/unverified example)
  
  -- ═══ College Food Menu ═══
  INSERT INTO catalog.college_food_menu (college_id, day, breakfast, lunch, snacks, dinner) VALUES

@@ -40,6 +40,12 @@
  };
  
  export const SLA_HOURS = 24;
+
+ // College fee caps. Mirror the server's maxCollegeApplicationFee /
+ // maxCollegeAdmissionFee (college_portal_service.go) and the 062 CHECK
+ // constraints; the platform adds a flat ₹250 on top of the application fee.
+ export const MAX_COLLEGE_APPLICATION_FEE = 750;
+ export const MAX_COLLEGE_ADMISSION_FEE = 10000;
  
  // College partner status maps (reference aarvethu-app-v8.html COLLEGE_STATUS_COLOR
  // / COLLEGE_STATUS_LABEL). Rendered by the college portal overview.

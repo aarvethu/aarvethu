@@ -15,7 +15,7 @@ export function CoursesTab({ college }: { college: CollegeDetail }) {
 export function AdmissionsTab({ college }: { college: CollegeDetail }) {
   const admission = college.admission;
   if (!admission) return <Empty title="Admission details unavailable" />;
-  const rows = [['Eligibility', admission.eligibility], ['Entrance exam', admission.entrance_exam], ['Merit criteria', admission.merit_criteria], ['Selection process', admission.selection_process], ['Counselling', admission.counselling], ['Deadline', admission.deadline], ['Required documents', admission.required_documents], ['Application fee', money(admission.application_fee)]];
+  const rows = [['Eligibility', admission.eligibility], ['Entrance exam', admission.entrance_exam], ['Merit criteria', admission.merit_criteria], ['Selection process', admission.selection_process], ['Counselling', admission.counselling], ['Deadline', admission.deadline], ['Required documents', admission.required_documents], ['Application fee', money(admission.application_fee)], ['Admission fee', money(admission.admission_fee)]];
   return <StudentCard className="p-6"><h2 className="text-2xl font-semibold">Admissions</h2><dl className="mt-5 grid gap-5 sm:grid-cols-2">{rows.filter(([, value]) => value && value !== '—').map(([label, value]) => <div key={label}><dt className="text-[11px] font-bold uppercase tracking-wide text-lumina-muted-foreground">{label}</dt><dd className="mt-1 text-sm leading-6">{value}</dd></div>)}</dl></StudentCard>;
 }
 

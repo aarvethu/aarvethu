@@ -21,6 +21,16 @@ export const REQUIRED_FIELDS: Record<string, readonly string[]> = {
 
 export const REQUIRED_MESSAGE = 'Required';
 
+// FEE_LIMITS mirrors the numeric bounds in the server's sectionNumericFields
+// (server/internal/domain/catalog/college_portal_service.go →
+// normalizeSectionFields) and the 062 CHECK constraints. The platform adds a
+// flat ₹250 on top of the application fee, so its cap is ₹750.
+export const FEE_LIMITS = {
+  application_fee: 750,
+  admission_fee: 10000,
+  admission_cancellation_days: 365,
+} as const;
+
 export function isBlank(v: unknown): boolean {
   return v == null || String(v).trim() === '';
 }
@@ -65,6 +75,24 @@ export function fieldError(
         : 'Enter a valid IFSC code (e.g. ABCD0123456).';
     case 'account_number':
       return /^\d{9,18}$/.test(text) ? undefined : 'Account number must be 9–18 digits.';
+    case 'application_fee': {
+      const fee = Number(text);
+      return Number.isFinite(fee) && fee <= FEE_LIMITS.application_fee
+        ? undefined
+        : `Application fee must be between ₹0 and ₹${FEE_LIMITS.application_fee}.`;
+    }
+    case 'admission_fee': {
+      const fee = Number(text);
+      return Number.isFinite(fee) && fee <= FEE_LIMITS.admission_fee
+        ? undefined
+        : `Admission fee must be between ₹0 and ₹${FEE_LIMITS.admission_fee.toLocaleString('en-IN')}.`;
+    }
+    case 'admission_cancellation_days': {
+      const days = Number(text);
+      return Number.isInteger(days) && days >= 0 && days <= FEE_LIMITS.admission_cancellation_days
+        ? undefined
+        : `Admission cancellation window must be between 0 and ${FEE_LIMITS.admission_cancellation_days} days.`;
+    }
     default:
       return undefined;
   }

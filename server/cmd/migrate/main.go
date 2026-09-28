@@ -320,7 +320,10 @@ func main() {
 			// 060 alters the owner-role enum; 061 defines the SECURITY DEFINER
 			// growth-unlock function reassigned to neondb_owner + seeds config.
 			base == "060_growth_tier_enums.sql" ||
-			base == "061_college_growth_tiers.sql"
+			base == "061_college_growth_tiers.sql" ||
+			// 063 re-creates owner-owned SECURITY DEFINER public aggregate
+			// functions (027/028/030) with the completion gate.
+			base == "063_profile_completion_gate.sql"
 		target := pool
 		if needsSuperuser || useMaintenance {
 			target = seedPool

@@ -141,3 +141,88 @@ func TestValidateProfileFormats(t *testing.T) {
 		})
 	}
 }
+
+// TestNormalizeSectionFields covers the numeric/date coercion that fixes the
+// former string→numeric 500s (plan 2026-09-28 F1/F2/F4).
+func TestNormalizeSectionFields(t *testing.T) {
+	t.Run("numeric string within cap is coerced", func(t *testing.T) {
+		fields := map[string]interface{}{"application_fee": "750"}
+		if err := normalizeSectionFields("admission", fields); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got, ok := fields["application_fee"].(float64); !ok || got != 750 {
+			t.Fatalf("application_fee = %#v, want 750", fields["application_fee"])
+		}
+	})
+	t.Run("over cap returns the exact message", func(t *testing.T) {
+		fields := map[string]interface{}{"application_fee": "751"}
+		err := normalizeSectionFields("admission", fields)
+		if err == nil || err.Error() != "Application fee must be between ₹0 and ₹750." {
+			t.Fatalf("err = %v", err)
+		}
+	})
+	t.Run("admission fee over cap returns the exact message", func(t *testing.T) {
+		fields := map[string]interface{}{"admission_fee": "10001"}
+		err := normalizeSectionFields("admission", fields)
+		if err == nil || err.Error() != "Admission fee must be between ₹0 and ₹10,000." {
+			t.Fatalf("err = %v", err)
+		}
+	})
+	t.Run("blank numeric clears to nil", func(t *testing.T) {
+		fields := map[string]interface{}{"application_fee": ""}
+		if err := normalizeSectionFields("admission", fields); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if v, present := fields["application_fee"]; !present || v != nil {
+			t.Fatalf("application_fee = %#v, want nil", v)
+		}
+	})
+	t.Run("placement percentage over 100 rejected", func(t *testing.T) {
+		fields := map[string]interface{}{"percentage": "101"}
+		if err := normalizeSectionFields("placement", fields); err == nil {
+			t.Fatal("expected an error")
+		}
+	})
+	t.Run("non-numeric rejected", func(t *testing.T) {
+		fields := map[string]interface{}{"avg_package": "abc"}
+		err := normalizeSectionFields("placement", fields)
+		if err == nil || err.Error() != "avg_package must be a number" {
+			t.Fatalf("err = %v", err)
+		}
+	})
+	t.Run("blank deadline clears to nil", func(t *testing.T) {
+		fields := map[string]interface{}{"deadline": ""}
+		if err := normalizeSectionFields("admission", fields); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if v, present := fields["deadline"]; !present || v != nil {
+			t.Fatalf("deadline = %#v, want nil", v)
+		}
+	})
+	t.Run("malformed deadline rejected", func(t *testing.T) {
+		fields := map[string]interface{}{"deadline": "soon"}
+		err := normalizeSectionFields("admission", fields)
+		if err == nil || err.Error() != "Deadline must be a date (YYYY-MM-DD)." {
+			t.Fatalf("err = %v", err)
+		}
+	})
+	t.Run("integer rule accepts whole number", func(t *testing.T) {
+		fields := map[string]interface{}{"admission_cancellation_days": "7"}
+		if err := normalizeSectionFields("admission", fields); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got, ok := fields["admission_cancellation_days"].(int); !ok || got != 7 {
+			t.Fatalf("days = %#v, want 7", fields["admission_cancellation_days"])
+		}
+	})
+}
+
+// TestSubmitCompletionError locks the server-side 100% submit guard.
+func TestSubmitCompletionError(t *testing.T) {
+	if err := submitCompletionError(99); err == nil {
+		t.Fatal("expected an error below 100%")
+	}
+	if err := submitCompletionError(100); err != nil {
+		t.Fatalf("100%% rejected: %v", err)
+	}
+}

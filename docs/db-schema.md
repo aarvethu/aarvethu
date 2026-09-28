@@ -279,6 +279,7 @@ RLS policies: admin/support retain `FOR ALL` profile access while
  | 40 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
  | 41 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
  | 42 | `deleted_at` | TIMESTAMPTZ | YES | | | | Soft delete |
+ | 43 | `completion_percent` | SMALLINT | NO | `0` | | **CK** `BETWEEN 0 AND 100` | Stored profile completion (migration 063), maintained by triggers from `catalog.fn_profile_completion` — the single number behind the % bar, the score's completeness component and the 100% public visibility gate. Partial index `idx_colleges_completion` on `(completion_percent) WHERE partner_status='verified' AND deleted_at IS NULL`. |
  
  **Sample rows (5):**
  
@@ -538,13 +539,14 @@ lookups remain supported, while pre-038 UUID-suffixed slugs are not aliases.
  | 5 | `cutoff` | TEXT | YES | | | | |
  | 6 | `counselling` | TEXT | YES | | | | |
  | 7 | `required_documents` | TEXT | YES | | | | |
- | 8 | `application_fee` | NUMERIC(10,2) | YES | | | | |
+ | 8 | `application_fee` | NUMERIC(10,2) | YES | | | **CK** `ck_college_admission_application_fee` `NULL OR BETWEEN 0 AND 750` | College's own application fee; the platform adds a flat ₹250 on top |
  | 9 | `selection_process` | TEXT | YES | | | | |
  | 10 | `interview` | TEXT | YES | | | | |
  | 11 | `deadline` | DATE | YES | | | | |
  | 12 | `refund_cancellation` | TEXT | YES | | | | |
  | 13 | `admission_cancellation_days` | SMALLINT | YES | | | **CK** `BETWEEN 0 AND 365` | Cancellation window for admission fee refunds |
  | 14 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+ | 15 | `admission_fee` | NUMERIC(12,2) | YES | | | **CK** `NULL OR BETWEEN 0 AND 10000` | Display-only profile fee (062). The student admission payment stays `round(tuition × 0.1)` — this column never drives a charge |
  
  **Sample rows (5):**
  

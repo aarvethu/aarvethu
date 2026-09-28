@@ -538,8 +538,11 @@ func (s *PortalService) presignImageURL(ctx context.Context, key string) string 
 	return u
 }
 
-// ComputeCompletion applies the 12 reference checks plus the user-directed
-// media parity check to a CollegeDetail.
+// ComputeCompletion returns the stored completion percent plus the missing
+// section labels derived from the loaded detail. The percent is the single
+// stored number (catalog.colleges.completion_percent, migration 063) so the %
+// bar, the AARVETHU score's completeness component and the 100% visibility gate
+// can never disagree.
 func (s *PortalService) ComputeCompletion(d *CollegeDetail) CollegeCompletion {
 	anyFlag := func(m map[string]any) bool {
 		for _, v := range m {
@@ -583,17 +586,14 @@ func (s *PortalService) ComputeCompletion(d *CollegeDetail) CollegeCompletion {
 		// 13. Hero & gallery
 		d.LogoURL != "" && d.ImageURL != "",
 	}
-	done := 0
 	missing := []string{}
 	for i, ok := range checks {
-		if ok {
-			done++
-		} else if i < len(MissingSectionLabels) {
+		if !ok && i < len(MissingSectionLabels) {
 			missing = append(missing, MissingSectionLabels[i])
 		}
 	}
 	return CollegeCompletion{
-		Percent:         (done * 100) / len(checks),
+		Percent:         d.ProfileCompletion,
 		MissingSections: missing,
 	}
 }
@@ -643,6 +643,13 @@ func (s *PortalService) SubmitForVerification(ctx context.Context, tx pgx.Tx, co
 	if current == "verified" {
 		return "", phttp.NewBadRequest("college is already verified")
 	}
+	pct, err := s.repo.GetCompletionPercent(ctx, tx, collegeID)
+	if err != nil {
+		return "", err
+	}
+	if err := submitCompletionError(pct); err != nil {
+		return "", err
+	}
 	next := "submitted"
 	if current == "correction_required" {
 		next = "under_verification"
@@ -651,6 +658,15 @@ func (s *PortalService) SubmitForVerification(ctx context.Context, tx pgx.Tx, co
 		return "", err
 	}
 	return next, nil
+}
+
+// submitCompletionError enforces the server-side 100% rule for
+// SubmitForVerification (mirrors the client gate at college-area.tsx).
+func submitCompletionError(pct int) error {
+	if pct < 100 {
+		return phttp.NewBadRequest("Complete your profile to 100% before submitting for verification.")
+	}
+	return nil
 }
 
 // UpdateBasicDetails patches the college's own basic fields (profile editor,
@@ -1012,22 +1028,17 @@ func (s *PortalService) ReorderCollegePhotos(ctx context.Context, tx pgx.Tx, col
 // infra, admission, placement, hostel, food) or the JSONB flag sets (startup,
 // career). Mirrors the reference CollegeProfileEditor section editors
 // (aarvethu-app-v8.html L1270–1374).
+//
+// Every section first passes through normalizeSectionFields, which coerces
+// numeric strings to numbers (or NULL) and rejects out-of-range values with a
+// field-level 400 — fixing the former 500 when a numeric field arrived as a
+// string ("") or the date column received "".
 func (s *PortalService) UpdateSection(ctx context.Context, tx pgx.Tx, collegeID, section string, fields map[string]interface{}) error {
+	if err := normalizeSectionFields(section, fields); err != nil {
+		return err
+	}
 	switch section {
-	case "admission":
-		// The college's own application fee is bounded ₹0–750 (the platform
-		// adds a flat ₹250 on top; deviation 2026-09-24).
-		if v, ok := fields["application_fee"]; ok && v != nil {
-			fee, ok := toFloat(v)
-			if !ok {
-				return phttp.NewBadRequest("application_fee must be a number")
-			}
-			if fee < 0 || fee > 750 {
-				return phttp.NewBadRequest("Application fee must be between ₹0 and ₹750.")
-			}
-		}
-		fallthrough
-	case "legal", "representative", "bank", "infra", "placement", "hostel", "food":
+	case "legal", "representative", "bank", "infra", "admission", "placement", "hostel", "food":
 		// Mandatory fields are enforced server-side too (trust rule §3.4),
 		// mirroring the client edit-mode gate.
 		if err := validateRequiredSectionFields(section, fields); err != nil {
@@ -1041,6 +1052,139 @@ func (s *PortalService) UpdateSection(ctx context.Context, tx pgx.Tx, collegeID,
 	default:
 		return phttp.NewBadRequest("unknown section: " + section)
 	}
+}
+
+// College fee caps. The application fee mirrors admissions.MaxCollegeApplicationFee
+// (the platform adds a flat ₹250 on top); the admission fee is a display-only
+// profile field. Both mirror the 062 CHECK constraints.
+const (
+	maxCollegeApplicationFee = 750.0
+	maxCollegeAdmissionFee   = 10000.0
+)
+
+// numericFieldRule bounds one numeric section field. max < 0 means unbounded.
+type numericFieldRule struct {
+	integer bool
+	min     float64
+	max     float64
+	message string
+}
+
+// sectionNumericFields is the numeric-key table for each section. Every key that
+// arrives here is normalized to a number / nil before the write; a value that
+// cannot be coerced or is out of range yields a 400 with the rule's message.
+// Mirrored by FEE_LIMITS / fieldError in
+// client/web/src/features/college/profile/required-fields.ts.
+var sectionNumericFields = map[string]map[string]numericFieldRule{
+	"admission": {
+		"application_fee":             {min: 0, max: maxCollegeApplicationFee, message: "Application fee must be between ₹0 and ₹750."},
+		"admission_fee":               {min: 0, max: maxCollegeAdmissionFee, message: "Admission fee must be between ₹0 and ₹10,000."},
+		"admission_cancellation_days": {integer: true, min: 0, max: 365, message: "Admission cancellation window must be between 0 and 365 days."},
+	},
+	"placement": {
+		"percentage":      {min: 0, max: 100, message: "Placement percentage must be between 0 and 100."},
+		"avg_package":     {min: 0, max: -1, message: "Average package must be a non-negative number."},
+		"median_package":  {min: 0, max: -1, message: "Median package must be a non-negative number."},
+		"highest_package": {min: 0, max: -1, message: "Highest package must be a non-negative number."},
+		"lowest_package":  {min: 0, max: -1, message: "Lowest package must be a non-negative number."},
+		"students_placed": {integer: true, min: 0, max: -1, message: "Students placed must be a non-negative integer."},
+	},
+	"hostel": {
+		"boys_capacity":  {integer: true, min: 0, max: -1, message: "Boys capacity must be a non-negative integer."},
+		"girls_capacity": {integer: true, min: 0, max: -1, message: "Girls capacity must be a non-negative integer."},
+		"fee":            {min: 0, max: -1, message: "Hostel fee must be a non-negative number."},
+		"deposit":        {min: 0, max: -1, message: "Deposit must be a non-negative number."},
+		"mess_fee":       {min: 0, max: -1, message: "Mess fee must be a non-negative number."},
+	},
+	"infra": {
+		"buildings":  {integer: true, min: 0, max: -1, message: "Buildings must be a non-negative integer."},
+		"classrooms": {integer: true, min: 0, max: -1, message: "Classrooms must be a non-negative integer."},
+		"labs":       {integer: true, min: 0, max: -1, message: "Labs must be a non-negative integer."},
+	},
+}
+
+// dateSectionFields validates present date columns: blank clears to NULL, a
+// non-blank value must be ISO YYYY-MM-DD (the DB DATE cast would otherwise 500).
+var dateSectionFields = map[string]map[string]string{
+	"admission": {"deadline": "Deadline must be a date (YYYY-MM-DD)."},
+}
+
+var dateFieldRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+
+// normalizeSectionFields coerces each present numeric/date field in place. It is
+// pure and DB-free so it is unit-testable.
+func normalizeSectionFields(section string, fields map[string]interface{}) error {
+	for key, rule := range sectionNumericFields[section] {
+		v, present := fields[key]
+		if !present {
+			continue
+		}
+		if v == nil || isEmptyString(v) {
+			fields[key] = nil
+			continue
+		}
+		if rule.integer {
+			n, ok := toIntStrict(v)
+			if !ok {
+				return phttp.NewBadRequest(key + " must be a number")
+			}
+			if float64(n) < rule.min || (rule.max >= 0 && float64(n) > rule.max) {
+				return phttp.NewBadRequest(rule.message)
+			}
+			fields[key] = n
+			continue
+		}
+		f, ok := toFloatStrict(v)
+		if !ok {
+			return phttp.NewBadRequest(key + " must be a number")
+		}
+		if f < rule.min || (rule.max >= 0 && f > rule.max) {
+			return phttp.NewBadRequest(rule.message)
+		}
+		fields[key] = f
+	}
+	for key, message := range dateSectionFields[section] {
+		v, present := fields[key]
+		if !present {
+			continue
+		}
+		s := strings.TrimSpace(toStr(v))
+		if s == "" {
+			fields[key] = nil
+			continue
+		}
+		if !dateFieldRe.MatchString(s) {
+			return phttp.NewBadRequest(message)
+		}
+		fields[key] = s
+	}
+	return nil
+}
+
+// toFloatStrict is toFloat plus numeric strings.
+func toFloatStrict(v interface{}) (float64, bool) {
+	if s, ok := v.(string); ok {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			return 0, false
+		}
+		f, err := strconv.ParseFloat(s, 64)
+		return f, err == nil
+	}
+	return toFloat(v)
+}
+
+// toIntStrict is toInt plus integer strings.
+func toIntStrict(v interface{}) (int, bool) {
+	if s, ok := v.(string); ok {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			return 0, false
+		}
+		n, err := strconv.Atoi(s)
+		return n, err == nil
+	}
+	return toInt(v)
 }
 
 // requiredSectionFields lists the mandatory columns per section; a section that
@@ -1083,6 +1227,12 @@ func isEmptyFieldValue(v interface{}) bool {
 	default:
 		return false
 	}
+}
+
+// isEmptyString reports whether a value is a blank string.
+func isEmptyString(v interface{}) bool {
+	s, ok := v.(string)
+	return ok && strings.TrimSpace(s) == ""
 }
 
 // startupFlagKeys are the reference CollegeStartupEditor fields (L1346–1350).

@@ -27,6 +27,18 @@ func (r *Repository) GetPartnerStatus(ctx context.Context, tx pgx.Tx, collegeID 
 	return status, err
 }
 
+// GetCompletionPercent reads catalog.colleges.completion_percent (migration 063).
+// Used by the server-side submit guard so the 100% rule is enforced beyond the UI.
+func (r *Repository) GetCompletionPercent(ctx context.Context, tx pgx.Tx, collegeID string) (int, error) {
+	var pct int
+	err := tx.QueryRow(ctx,
+		`SELECT completion_percent FROM catalog.colleges WHERE id = $1::uuid`, collegeID).Scan(&pct)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, fmt.Errorf("college not found")
+	}
+	return pct, err
+}
+
 // SetPartnerStatus updates the college's partner status (college submit path;
 // admin verify/suspend path calls this too under the admin context).
 func (r *Repository) SetPartnerStatus(ctx context.Context, tx pgx.Tx, collegeID, status string) error {
@@ -160,7 +172,7 @@ var sectionTables = map[string]struct {
 	"admission": {table: "college_admission", cols: map[string]string{
 		"eligibility": "eligibility", "entrance_exam": "entrance_exam", "merit_criteria": "merit_criteria",
 		"cutoff": "cutoff", "counselling": "counselling", "required_documents": "required_documents",
-		"application_fee": "application_fee", "selection_process": "selection_process",
+		"application_fee": "application_fee", "admission_fee": "admission_fee", "selection_process": "selection_process",
 		"interview": "interview", "deadline": "deadline", "refund_cancellation": "refund_cancellation",
 		"admission_cancellation_days": "admission_cancellation_days",
 	}},

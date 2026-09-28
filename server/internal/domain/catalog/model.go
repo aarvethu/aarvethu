@@ -54,36 +54,41 @@ type Review struct {
 // Optional 1:1 extension tables may be absent — missing rows yield zero/empty
 // values (nil pointers omitted, empty slices/strings returned), never a 404.
 type CollegeDetail struct {
-	ID              string         `json:"id"`
-	SEOSlug         string         `json:"seo_slug"`
-	CollegeCode     string         `json:"college_code"`
-	Name            string         `json:"name"`
-	ShortName       string         `json:"short_name"`
-	InstitutionType string         `json:"institution_type"`
-	Ownership       string         `json:"ownership"`
-	State           string         `json:"state"`
-	City            string         `json:"city"`
-	District        string         `json:"district"`
-	Locality        string         `json:"locality"`
-	Pin             string         `json:"pin"`
-	Address         string         `json:"address"`
-	Website         string         `json:"website"`
-	OfficialEmail   string         `json:"official_email"`
-	OfficialPhone   string         `json:"official_phone"`
-	AltPhone        string         `json:"alt_phone"`
-	EstablishedYear *int           `json:"established_year,omitempty"`
-	PartnerStatus   string         `json:"partner_status"`
-	Rating          float64        `json:"rating"`
-	ReviewsCount    int            `json:"reviews_count"`
-	Score           int            `json:"score"`
-	Sponsored       bool           `json:"sponsored"`
-	MinTuition      *float64       `json:"min_tuition,omitempty"`
-	StartupFlags    map[string]any `json:"startup_flags"`
-	CareerFlags     map[string]any `json:"career_flags"`
-	IndustryFlags   map[string]any `json:"industry_flags"`
-	PanoramaScenes  []string       `json:"panorama_scenes"`
-	Scholarships    string         `json:"scholarships"`
-	CorrectionNote  string         `json:"correction_note"`
+	ID              string   `json:"id"`
+	SEOSlug         string   `json:"seo_slug"`
+	CollegeCode     string   `json:"college_code"`
+	Name            string   `json:"name"`
+	ShortName       string   `json:"short_name"`
+	InstitutionType string   `json:"institution_type"`
+	Ownership       string   `json:"ownership"`
+	State           string   `json:"state"`
+	City            string   `json:"city"`
+	District        string   `json:"district"`
+	Locality        string   `json:"locality"`
+	Pin             string   `json:"pin"`
+	Address         string   `json:"address"`
+	Website         string   `json:"website"`
+	OfficialEmail   string   `json:"official_email"`
+	OfficialPhone   string   `json:"official_phone"`
+	AltPhone        string   `json:"alt_phone"`
+	EstablishedYear *int     `json:"established_year,omitempty"`
+	PartnerStatus   string   `json:"partner_status"`
+	Rating          float64  `json:"rating"`
+	ReviewsCount    int      `json:"reviews_count"`
+	Score           int      `json:"score"`
+	Sponsored       bool     `json:"sponsored"`
+	MinTuition      *float64 `json:"min_tuition,omitempty"`
+	// ProfileCompletion is the stored catalog.colleges.completion_percent
+	// (migration 063). It is the single source the % bar, the AARVETHU score's
+	// completeness component and the 100% visibility gate all read. Kept out of
+	// the public JSON: the portal exposes it through the completion payload.
+	ProfileCompletion int            `json:"-"`
+	StartupFlags      map[string]any `json:"startup_flags"`
+	CareerFlags       map[string]any `json:"career_flags"`
+	IndustryFlags     map[string]any `json:"industry_flags"`
+	PanoramaScenes    []string       `json:"panorama_scenes"`
+	Scholarships      string         `json:"scholarships"`
+	CorrectionNote    string         `json:"correction_note"`
 	// SuspendReason is set by the AARVETHU Score auto-suspension ladder; shown
 	// on the college's own suspended banner (migration 052).
 	SuspendReason string `json:"suspend_reason,omitempty"`
@@ -184,6 +189,7 @@ type CollegeAdmission struct {
 	Counselling               string   `json:"counselling"`
 	RequiredDocuments         string   `json:"required_documents"`
 	ApplicationFee            *float64 `json:"application_fee,omitempty"`
+	AdmissionFee              *float64 `json:"admission_fee,omitempty"`
 	SelectionProcess          string   `json:"selection_process"`
 	Interview                 string   `json:"interview"`
 	Deadline                  string   `json:"deadline"`

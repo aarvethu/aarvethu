@@ -21,7 +21,7 @@
     type EligibilityCheckResult,
   } from '@/features/admissions/hooks';
  import { api } from '@/lib/api-client';
- import { fmtMoney, maskMobile, validPct } from '@/lib/admissions-constants';
+ import { fmtMoney, maskMobile, validPct, MAX_COLLEGE_APPLICATION_FEE } from '@/lib/admissions-constants';
  import { StudentPageShell } from '@/components/ui/student-page-shell';
  import { StudentCard } from '@/components/ui/student-card';
  import { StudentSkeleton } from '@/components/ui/student-feedback';
@@ -252,7 +252,7 @@
    // Application fee model (2026-09-24): the college sets its own fee (₹0–750,
    // transparent) plus a flat ₹250 AARVETHU platform fee. Mirrors the server's
    // admission.application_fee bound so the displayed total never drifts.
-   const collegeFee = Math.max(0, Math.min(750, Math.round(Number(college?.admission?.application_fee) || 0)));
+   const collegeFee = Math.max(0, Math.min(MAX_COLLEGE_APPLICATION_FEE, Math.round(Number(college?.admission?.application_fee) || 0)));
    const platformFee = 250;
    const appFee = collegeFee + platformFee;
  

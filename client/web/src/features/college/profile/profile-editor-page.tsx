@@ -215,6 +215,11 @@ export function CollegeProfileEditorPage({ college, completion, arv, verificatio
               <StudentBadge variant="info" appearance="solid">ARV {arv.level.name} · {arv.score}</StudentBadge>
             </div>
             <p className="mt-1 text-sm text-lumina-muted-foreground">Your editable profile mirrors what students see publicly.</p>
+            {completion.percent < 100 && (
+              <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                Complete your profile to 100% — currently your college won&apos;t show for students.
+              </div>
+            )}
             <div className="mt-4 flex items-center gap-3"><StudentProgress value={completion.percent} tone={progressTone(completion.percent).tone} label="Profile completion" className="max-w-sm flex-1" /><span className="text-sm font-bold">{completion.percent}%</span></div>
           </div>
           {arv.next_level && <p className="text-xs text-lumina-muted-foreground">Next: {arv.next_level.name} at {arv.next_level.min}</p>}

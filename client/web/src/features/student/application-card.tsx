@@ -39,6 +39,7 @@ import {
   fmtMoney,
   fmtDateShort,
   daysUntil,
+  MAX_COLLEGE_APPLICATION_FEE,
 } from '@/lib/admissions-constants';
 import { categoryDisplayName } from '@/lib/category-icons';
 import { collegeImage } from '@/lib/campus-photo';
@@ -147,7 +148,7 @@ export const StudentApplicationCard: React.FC<{
   const admissionFee = course ? Math.round(course.fees.tuition * 0.1) : 0;
   // Application fee model (2026-09-24): the college sets its own fee (₹0–750)
   // plus a flat ₹250 AARVETHU platform fee. Mirrors apply-wizard + the server.
-  const collegeAppFee = Math.max(0, Math.min(750, Math.round(Number(college?.admission?.application_fee) || 0)));
+  const collegeAppFee = Math.max(0, Math.min(MAX_COLLEGE_APPLICATION_FEE, Math.round(Number(college?.admission?.application_fee) || 0)));
   const platformAppFee = 250;
   const applicationFee = college && course ? collegeAppFee + platformAppFee : 0;
   const payMeta: PayMeta | undefined =

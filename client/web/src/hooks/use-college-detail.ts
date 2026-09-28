@@ -56,6 +56,7 @@
    counselling: string;
    required_documents: string;
    application_fee?: number;
+   admission_fee?: number;
    selection_process: string;
    interview: string;
    deadline: string;

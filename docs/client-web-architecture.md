@@ -1825,3 +1825,70 @@ this change.
 Files: `features/college/profile/section-save.tsx`,
 `features/college/profile/profile-editor-page.tsx`,
 `features/college/tabs/{profile-basic,profile-sections,admission,placement,startup,career,hostel,food,infrastructure}.tsx`.
+
+### §6.1aj Admission fee fields + section numeric coercion (user-directed, 2026-09-28)
+
+The Admission card now publishes two independent fees: the existing
+`application_fee` (₹0–750; the platform adds a flat ₹250) and a new
+**`admission_fee`** (₹0–10,000) that is **display only** — the student admission
+payment stays `round(tuition × 0.1)` server-side (payment_service.go). Both appear
+on the college read view and the public `/colleges/[id]` Admissions tab via
+`components/college-profile/profile-tab-content.tsx`.
+
+**The string→number bug (fixed).** Every admission numeric field arrives from an
+`<input>` as a string; the server used `toFloat`, which rejected numeric strings
+(500), and a blank `deadline` was cast straight to `DATE` (500). The single fix is
+`normalizeSectionFields` in `college_portal_service.go`: a numeric-key table per
+section (admission/placement/hostel/infra) coerces `""`/`null` → SQL NULL and
+numeric strings → numbers, returning a field-level 400 with the exact message for
+out-of-range values; the admission `deadline` must match `^\d{4}-\d{2}-\d{2}$`.
+It runs before `validateRequiredSectionFields` for every section. The client mirror
+is `FEE_LIMITS`/`fieldError` in `features/college/profile/required-fields.ts`:
+the Admission editor strips non-digits, shows the red `Field` error, fires an
+over-cap toast once per episode (verbatim: "Limit has been set for application
+fees to less than 750rs" / "…admission fees to less than 10000rs"), and disables
+`Save changes` while invalid. `MAX_COLLEGE_APPLICATION_FEE` in
+`lib/admissions-constants.ts` is now the one cap value shared by `apply-wizard`,
+`application-card` and the editor. Courses edit gained the same number coercion
+for `tuition` plus visible `onError` toasts (`tabs/courses.tsx`).
+
+Migration 062 adds the column and both CHECKs; the show-only semantics are
+recorded in `docs/db-schema.md` §5.8.
+
+### §6.1ak 100% profile-completion visibility gate (user-directed, 2026-09-28)
+
+A verified college is withheld from **every public listing** until its profile is
+100% complete. The gate is one stored number,
+`catalog.colleges.completion_percent` (migration 063), maintained by triggers from
+`catalog.fn_profile_completion` (the same 13 checks as `MissingSectionLabels`):
+a BEFORE trigger on `colleges` scores `NEW`, and AFTER triggers on the eight
+profile tables refresh the owning row. The `%` bar, the AARVETHU score's
+completeness component and the gate all read that one number, so they can never
+disagree.
+
+**Gate surface.** `catalog.SearchColleges` (home Popular, student search,
+dashboard Recommended, compare/guide pickers), `ListCategoryCounts`,
+`ListSearchFacets` (states) and `ListSitemapEntries` each add
+`AND completion_percent = 100`; migrations 027/028/030 are re-created in 063 with
+the same filter so landing/facet counts can never disagree with search.
+**`GET /colleges/:id` stays reachable** at any completion % (seeded applications,
+shared links, support review), and admin/support lists keep their own queries.
+`SubmitForVerification` now enforces `completion_percent = 100` server-side (400
+otherwise), not just in the UI.
+
+**Client alert.** The profile editor header shows the red alert
+"Complete your profile to 100% — currently your college won't show for students."
+above the progress bar whenever `completion.percent < 100`
+(`features/college/profile/profile-editor-page.tsx`); the same sentence sits
+beside `Profile completion: X%` in `features/college/college-area.tsx`. The
+existing "Complete `<label>`" quick links remain beneath it.
+
+**Media passthrough + seed.** `r2.PresignGet` now returns a key unchanged when it
+starts with `/` or `http(s)://`, so the seeded monogram logos
+(`client/web/public/images/colleges/{mit,gce,sasc,cus}.svg`) and deterministic
+stock `image_url` values are never signed into dead links once real R2
+credentials exist. `server/seed/seed.sql` completes SASC/CUS (representative,
+address, placement, startup/career flags, hostel, food, media) so all four
+verified colleges reach 100% and stay listed; NHCA stays `submitted` + incomplete
+as the unverified example.
+

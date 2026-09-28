@@ -133,7 +133,8 @@ func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilt
 	                coalesce(c.image_url, ''), coalesce(c.logo_url, ''), c.updated_at
 	         FROM catalog.colleges c
 	         LEFT JOIN catalog.college_legal l ON l.college_id = c.id
-	         WHERE c.deleted_at IS NULL AND c.partner_status = 'verified'`
+	         WHERE c.deleted_at IS NULL AND c.partner_status = 'verified'
+	           AND c.completion_percent = 100`
 	args := []interface{}{}
 	argIdx := 1
 
@@ -303,6 +304,7 @@ func (r *Repository) ListSitemapEntries(ctx context.Context, tx pgx.Tx) ([]Sitem
 		SELECT seo_slug, updated_at
 		FROM catalog.colleges
 		WHERE deleted_at IS NULL AND partner_status = 'verified'
+		  AND completion_percent = 100
 		ORDER BY seo_slug ASC`)
 	if err != nil {
 		return nil, err
@@ -342,6 +344,7 @@ func (r *Repository) ListCategoryCounts(ctx context.Context, tx pgx.Tx) ([]Categ
 		SELECT institution_type::text, COUNT(*)
 		FROM catalog.colleges
 		WHERE deleted_at IS NULL AND partner_status = 'verified'
+		  AND completion_percent = 100
 		GROUP BY institution_type
 		ORDER BY COUNT(*) DESC, institution_type ASC`)
 	if err != nil {
@@ -404,6 +407,7 @@ func (r *Repository) ListSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFac
 		SELECT state, COUNT(*)
 		FROM catalog.colleges
 		WHERE deleted_at IS NULL AND partner_status = 'verified' AND state <> ''
+		  AND completion_percent = 100
 		GROUP BY state
 		ORDER BY COUNT(*) DESC, state ASC`)
 	if err != nil {
@@ -442,7 +446,7 @@ func (r *Repository) GetCollegeByID(ctx context.Context, tx pgx.Tx, id string) (
 		institution_type, ownership::text, state, city, coalesce(district,''), coalesce(locality,''),
 		coalesce(pin,''), coalesce(address,''), coalesce(website,''), coalesce(official_email,''),
 		coalesce(official_phone,''), coalesce(alt_phone,''), established_year, partner_status::text,
-		rating, reviews_count, score, sponsored, min_tuition, startup_flags, career_flags,
+		rating, reviews_count, score, completion_percent, sponsored, min_tuition, startup_flags, career_flags,
 		industry_flags, coalesce(panorama_scenes, ARRAY[]::text[]), coalesce(scholarships,''),
 		coalesce(correction_note,''),
 		coalesce(description,''), students_count, coalesce(image_url,''), coalesce(logo_url,''),
@@ -454,7 +458,7 @@ func (r *Repository) GetCollegeByID(ctx context.Context, tx pgx.Tx, id string) (
 			&d.InstitutionType, &d.Ownership, &d.State, &d.City, &d.District, &d.Locality,
 			&d.Pin, &d.Address, &d.Website, &d.OfficialEmail,
 			&d.OfficialPhone, &d.AltPhone, &est, &d.PartnerStatus,
-			&d.Rating, &d.ReviewsCount, &d.Score, &d.Sponsored, &minTuition, &d.StartupFlags,
+			&d.Rating, &d.ReviewsCount, &d.Score, &d.ProfileCompletion, &d.Sponsored, &minTuition, &d.StartupFlags,
 			&d.CareerFlags, &d.IndustryFlags, &d.PanoramaScenes, &d.Scholarships, &d.CorrectionNote,
 			&d.Description, &students, &d.ImageURL, &d.LogoURL,
 			&d.LinkedInURL, &d.TwitterURL, &d.InstagramURL, &d.YouTubeURL, &d.FacebookURL, &d.UpdatedAt)
@@ -518,7 +522,7 @@ func (r *Repository) GetCollegeByIDAnyStatus(ctx context.Context, tx pgx.Tx, id 
 		institution_type, ownership::text, state, city, coalesce(district,''), coalesce(locality,''),
 		coalesce(pin,''), coalesce(address,''), coalesce(website,''), coalesce(official_email,''),
 		coalesce(official_phone,''), coalesce(alt_phone,''), established_year, partner_status::text,
-		rating, reviews_count, score, sponsored, min_tuition, startup_flags, career_flags,
+		rating, reviews_count, score, completion_percent, sponsored, min_tuition, startup_flags, career_flags,
 		industry_flags, coalesce(panorama_scenes, ARRAY[]::text[]), coalesce(scholarships,''),
 		coalesce(correction_note,''), coalesce(suspend_reason,''),
 		coalesce(description,''), students_count, coalesce(image_url,''), coalesce(logo_url,''),
@@ -530,7 +534,7 @@ func (r *Repository) GetCollegeByIDAnyStatus(ctx context.Context, tx pgx.Tx, id 
 			&d.InstitutionType, &d.Ownership, &d.State, &d.City, &d.District, &d.Locality,
 			&d.Pin, &d.Address, &d.Website, &d.OfficialEmail,
 			&d.OfficialPhone, &d.AltPhone, &est, &d.PartnerStatus,
-			&d.Rating, &d.ReviewsCount, &d.Score, &d.Sponsored, &minTuition, &d.StartupFlags,
+			&d.Rating, &d.ReviewsCount, &d.Score, &d.ProfileCompletion, &d.Sponsored, &minTuition, &d.StartupFlags,
 			&d.CareerFlags, &d.IndustryFlags, &d.PanoramaScenes, &d.Scholarships, &d.CorrectionNote,
 			&d.SuspendReason, &d.Description, &students, &d.ImageURL, &d.LogoURL,
 			&d.LinkedInURL, &d.TwitterURL, &d.InstagramURL, &d.YouTubeURL, &d.FacebookURL, &d.UpdatedAt)
@@ -564,7 +568,7 @@ func (r *Repository) ListCollegeCompletionDetails(ctx context.Context, tx pgx.Tx
 	}
 	rows, err := tx.Query(ctx, `
 		SELECT c.id::text, c.name, c.institution_type, c.ownership::text,
-		       c.established_year, c.state, c.city, COALESCE(c.address,''),
+		       c.established_year, c.state, c.city, COALESCE(c.address,''), c.completion_percent,
 		       c.startup_flags, c.career_flags, COALESCE(c.logo_url,''), COALESCE(c.image_url,''),
 		       l.college_id IS NOT NULL, COALESCE(l.aishe,''), COALESCE(l.ugc,''),
 		       COALESCE(l.naac,''), COALESCE(l.aicte,''),
@@ -603,7 +607,7 @@ func (r *Repository) ListCollegeCompletionDetails(ctx context.Context, tx pgx.Tx
 		)
 		if err := rows.Scan(
 			&d.ID, &d.Name, &d.InstitutionType, &d.Ownership, &est,
-			&d.State, &d.City, &d.Address, &d.StartupFlags, &d.CareerFlags,
+			&d.State, &d.City, &d.Address, &d.ProfileCompletion, &d.StartupFlags, &d.CareerFlags,
 			&d.LogoURL, &d.ImageURL,
 			&legalExists, &legal.Aishe, &legal.UGC, &legal.NAAC, &legal.AICTE,
 			&repExists, &representative.Name,
@@ -790,16 +794,16 @@ func (r *Repository) queryInfra(ctx context.Context, tx pgx.Tx, id string) (*Col
 // queryAdmission loads catalog.college_admission, or nil when absent.
 func (r *Repository) queryAdmission(ctx context.Context, tx pgx.Tx, id string) (*CollegeAdmission, error) {
 	var v CollegeAdmission
-	var fee *float64
+	var fee, admissionFee *float64
 	var cancellationDays *int
 	err := tx.QueryRow(ctx, `SELECT coalesce(eligibility,''), coalesce(entrance_exam,''),
  		coalesce(merit_criteria,''), coalesce(cutoff,''), coalesce(counselling,''),
- 		coalesce(required_documents,''), application_fee, coalesce(selection_process,''),
+ 		coalesce(required_documents,''), application_fee, admission_fee, coalesce(selection_process,''),
  		coalesce(interview,''), coalesce(deadline::text,''), coalesce(refund_cancellation,''),
  		admission_cancellation_days
  		FROM catalog.college_admission WHERE college_id=$1`, id).
 		Scan(&v.Eligibility, &v.EntranceExam, &v.MeritCriteria, &v.Cutoff, &v.Counselling,
-			&v.RequiredDocuments, &fee, &v.SelectionProcess, &v.Interview, &v.Deadline,
+			&v.RequiredDocuments, &fee, &admissionFee, &v.SelectionProcess, &v.Interview, &v.Deadline,
 			&v.RefundCancellation, &cancellationDays)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -808,6 +812,7 @@ func (r *Repository) queryAdmission(ctx context.Context, tx pgx.Tx, id string) (
 		return nil, err
 	}
 	v.ApplicationFee = fee
+	v.AdmissionFee = admissionFee
 	v.AdmissionCancellationDays = cancellationDays
 	return &v, nil
 }

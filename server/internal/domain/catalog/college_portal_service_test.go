@@ -9,25 +9,26 @@ func TestComputeCompletion(t *testing.T) {
 	year := 2001
 	avgPackage := 6.5
 	complete := &CollegeDetail{
-		Name:            "Example College",
-		InstitutionType: "College",
-		Ownership:       "Private",
-		EstablishedYear: &year,
-		State:           "Karnataka",
-		City:            "Bengaluru",
-		Address:         "Example address",
-		LogoURL:         "colleges/id/logo/logo.webp",
-		ImageURL:        "colleges/id/cover/cover.webp",
-		Legal:           &CollegeLegal{Aishe: "C-123"},
-		Representative:  &CollegeRepresentative{Name: "Representative"},
-		Infra:           &CollegeInfra{Library: true},
-		Courses:         []CourseDetail{{Name: "B.Tech"}},
-		Admission:       &CollegeAdmission{Eligibility: "10+2"},
-		Placement:       &CollegePlacement{AvgPackage: &avgPackage},
-		StartupFlags:    map[string]any{"available": "available"},
-		CareerFlags:     map[string]any{"placement_cell": true},
-		Hostel:          &CollegeHostel{},
-		Food:            &CollegeFood{},
+		Name:              "Example College",
+		InstitutionType:   "College",
+		Ownership:         "Private",
+		EstablishedYear:   &year,
+		State:             "Karnataka",
+		City:              "Bengaluru",
+		Address:           "Example address",
+		LogoURL:           "colleges/id/logo/logo.webp",
+		ImageURL:          "colleges/id/cover/cover.webp",
+		Legal:             &CollegeLegal{Aishe: "C-123"},
+		Representative:    &CollegeRepresentative{Name: "Representative"},
+		Infra:             &CollegeInfra{Library: true},
+		Courses:           []CourseDetail{{Name: "B.Tech"}},
+		Admission:         &CollegeAdmission{Eligibility: "10+2"},
+		Placement:         &CollegePlacement{AvgPackage: &avgPackage},
+		StartupFlags:      map[string]any{"available": "available"},
+		CareerFlags:       map[string]any{"placement_cell": true},
+		Hostel:            &CollegeHostel{},
+		Food:              &CollegeFood{},
+		ProfileCompletion: 100,
 	}
 
 	tests := []struct {
@@ -43,6 +44,7 @@ func TestComputeCompletion(t *testing.T) {
 				copy := *complete
 				copy.LogoURL = ""
 				copy.ImageURL = ""
+				copy.ProfileCompletion = 92
 				return &copy
 			}(),
 			percent: 92,

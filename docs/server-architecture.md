@@ -143,15 +143,15 @@
  
  | Method | Path | Role | Body / Params | Returns | Service | Why |
  |---|---|---|---|---|---|---|
- | GET | `/colleges` | Public | `?query&state&ownership&institutionType&courseLevel&hostel&openOnly&availOnly&minFee&maxFee&sort&limit` | `{colleges[], count}` | `catalog.Service.SearchColleges` | §14.3 S-4 — verified only; `courseLevel`/`minFee` added in the search redesign (§6.1f) |
+ | GET | `/colleges` | Public | `?query&state&ownership&institutionType&courseLevel&hostel&openOnly&availOnly&minFee&maxFee&sort&limit` | `{colleges[], count}` | `catalog.Service.SearchColleges` | §14.3 S-4 — verified **and 100% complete** only (`completion_percent = 100`, migration 063); `courseLevel`/`minFee` added in the search redesign (§6.1f) |
 | GET | `/colleges/cutoffs` | Public | — | `{cutoffs[], count}` | `catalog.Service.ListCutoffs` (migration 027) | Cutoff Predictor page — real college-published admission text; deterministic, no fabricated history |
 | GET | `/colleges/stats` | Public | — | `{stats:{verified_colleges, students, courses, applications}}` | `catalog.Service.GetPlatformStats` (migration 028; 60s Valkey cache) | Home trust-strip aggregates (doc §6.1c) — real counts, supersedes 026's "no landing aggregates" rationale |
 | GET | `/colleges/categories` | Public | — | `{categories:[{category,count}]}` | `catalog.Service.GetCategoryCounts` (60s Valkey cache) | Home "Explore by Category" tiles — only categories present in verified data |
 | GET | `/colleges/facets` | Public | — | `{facets:{ownership:[{value,count}], course_level:[{value,count}], states:[{value,count}]}}` | `catalog.Service.GetSearchFacets` (migration 030; states via direct GROUP BY) | Search sidebar + landing location options (redesign §6.1f) — real counts over verified colleges; `states` lets the landing selector avoid fetching 100 full cards |
 | GET | `/colleges/sitemap` | Public | — | `{colleges:[{seo_slug,updated_at}]}` | `catalog.Service.ListSitemapEntries` | Next.js sitemap source — verified, non-deleted canonical URLs only; no profile or applicant data |
- | GET | `/colleges/:id` | Public | — | `College` (full profile) | `college_service.GetProfile` | §14.3 S-6 |
+ | GET | `/colleges/:id` | Public | — | `College` (full profile) | `college_service.GetProfile` | §14.3 S-6 — still reachable at any completion % so seeded applications, shared links and support review keep working |
  | PATCH | `/colleges/:id` | College (own) | Partial college fields | `College` | `college_service.Update` | §14.4 C-2 |
- | POST | `/colleges/:id/submit-verification` | College (own) | — | `College` | `college_service.SubmitVerification` | §14.4 C-3, §7.2 |
+ | POST | `/colleges/:id/submit-verification` | College (own) | — | `College` | `college_service.SubmitVerification` | §14.4 C-3, §7.2 — server-enforced: rejected with 400 unless `completion_percent = 100` |
  | GET | `/colleges/:id/courses` | Public | — | `Course[]` | `course_service.List` | §14.3 S-6 courses tab |
  | POST | `/colleges/:id/courses` | College (own) | Course fields | `Course` | `course_service.Create` | §14.4 C-2 |
  | PATCH | `/colleges/:id/courses/:cid` | College (own) | Course fields | `Course` | `course_service.Update` | §14.4 C-2 |

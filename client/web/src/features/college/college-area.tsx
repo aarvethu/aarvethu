@@ -116,7 +116,12 @@ export function CollegeArea() {
           style={{ background: `${T.action}14`, borderColor: T.action }}
         >
           <div>
-            <p className="text-sm font-medium">Profile completion: {data.completion.percent}%</p>
+            <p className="text-sm font-medium">
+              Profile completion: {data.completion.percent}%
+              {data.completion.percent < 100 && (
+                <span className="ml-2 text-red-700">Complete your profile to 100% — currently your college won&apos;t show for students.</span>
+              )}
+            </p>
             {missing.length > 0 && (
               <p className="text-xs mt-1" style={{ color: '#475569' }}>
                 Missing: {missing.join(', ')}

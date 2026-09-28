@@ -13,14 +13,14 @@ import (
 
 // CollegeCutoff mirrors one row of platform.fn_public_college_cutoffs().
 type CollegeCutoff struct {
-	CollegeID    string `json:"college_id"`
-	Name         string `json:"name"`
-	City         string `json:"city"`
-	State        string `json:"state"`
-	EntranceExam string `json:"entrance_exam"`
-	Eligibility  string `json:"eligibility"`
+	CollegeID     string `json:"college_id"`
+	Name          string `json:"name"`
+	City          string `json:"city"`
+	State         string `json:"state"`
+	EntranceExam  string `json:"entrance_exam"`
+	Eligibility   string `json:"eligibility"`
 	MeritCriteria string `json:"merit_criteria"`
-	Cutoff       string `json:"cutoff"`
+	Cutoff        string `json:"cutoff"`
 }
 
 // ListCutoffs returns every verified college's published cutoff/eligibility

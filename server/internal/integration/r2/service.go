@@ -180,6 +180,12 @@ func (s *Service) Get(ctx context.Context, key string) ([]byte, string, error) {
 // PresignGet returns a presigned GET URL for an object, valid for the given
 // expiry (default 15 min matching server-architecture.md §8.3).
 func (s *Service) PresignGet(ctx context.Context, key string, expiry time.Duration) (string, error) {
+	// Local static paths ("/images/...") and absolute URLs (seed stock photos,
+	// externally hosted media) are already displayable: return them unchanged so
+	// a real-credential deployment never signs them into a dead link.
+	if strings.HasPrefix(key, "/") || strings.HasPrefix(key, "http://") || strings.HasPrefix(key, "https://") {
+		return key, nil
+	}
 	if s.IsMock() {
 		return "", ErrNoCredentials
 	}
