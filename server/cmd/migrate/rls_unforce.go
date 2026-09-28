@@ -102,6 +102,11 @@ var forceRLSTables = []string{
 	"system.app_config",
 	"system.important_dates",  // FORCEd in 029
 	"system.landing_partners", // FORCEd in 049
+	// Admin config definition tables (user-directed 2026-09-28), FORCEd in 064.
+	"system.growth_levels",
+	"system.growth_metrics",
+	"system.profile_sections",
+	"system.profile_fields",
 }
 
 // unforceRLS removes the FORCE flag from all data tables so the table owner

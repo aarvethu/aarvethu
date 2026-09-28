@@ -323,7 +323,11 @@ func main() {
 			base == "061_college_growth_tiers.sql" ||
 			// 063 re-creates owner-owned SECURITY DEFINER public aggregate
 			// functions (027/028/030) with the completion gate.
-			base == "063_profile_completion_gate.sql"
+			base == "063_profile_completion_gate.sql" ||
+			// 064 creates the admin config definition tables, reassigns the
+			// SECURITY DEFINER growth-unlock fn to the owner and seeds
+			// FORCE-RLS tables.
+			base == "064_admin_config_tables.sql"
 		target := pool
 		if needsSuperuser || useMaintenance {
 			target = seedPool

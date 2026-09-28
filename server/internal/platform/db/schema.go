@@ -78,8 +78,12 @@ var requiredRelations = []string{
 	"student.student_profiles",
 	"system.app_config",
 	"system.audit_log",
+	"system.growth_levels",
+	"system.growth_metrics",
 	"system.important_dates",
 	"system.landing_partners",
+	"system.profile_fields",
+	"system.profile_sections",
 	"system.terms_documents",
 }
 
@@ -199,8 +203,12 @@ var requiredObjectMigrations = map[string]string{
 	"relation student.student_profiles":              "006_student.sql",
 	"relation system.app_config":                     "009_system.sql",
 	"relation system.audit_log":                      "009_system.sql",
+	"relation system.growth_levels":                  "064_admin_config_tables.sql",
+	"relation system.growth_metrics":                 "064_admin_config_tables.sql",
 	"relation system.important_dates":                "029_important_dates.sql",
 	"relation system.landing_partners":               "049_landing_partners.sql",
+	"relation system.profile_fields":                 "064_admin_config_tables.sql",
+	"relation system.profile_sections":               "064_admin_config_tables.sql",
 	"relation system.terms_documents":                "009_system.sql",
 
 	// Functions.
