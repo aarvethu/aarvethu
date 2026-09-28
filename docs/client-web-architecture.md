@@ -715,7 +715,8 @@ tabs. `features/college/profile/profile-editor-page.tsx` composes the pure
 `components/college-profile/*` read views with the existing editors in
 `features/college/tabs/*`; edit mode swaps the content inside a Lumina
 `StudentCard`, so the established TanStack mutation paths remain authoritative.
-The former tab modules remain importable for rollback and reuse.
+The former tab modules remain importable for rollback and reuse. The per-card
+save UX is superseded by §6.1ai (one `Save changes` per card).
 
 The college shell now exposes one **My Profile** item. Applications, Seats,
 Reviews, Questions, and Analytics remain separate operational consoles. Inner
@@ -1734,3 +1735,64 @@ shared rate-limit key (server-architecture §4).
 
 Files: `app/page.tsx`, `app/landing-view.tsx`, `lib/public-catalog.ts`,
 `lib/api-client.ts`, `lib/query-provider.tsx`, `hooks/use-*.ts`.
+
+### §6.1ai One save per college-profile card (user-directed, 2026-09-28)
+
+The unified profile editor (`/college/dashboard?tab=profile`, §6.1j-a) used to
+show a header **Done** (a pure `?edit=1` URL toggle that persisted nothing) plus
+one save button per panel — two on `basic` (grid + About), three on
+`hostel` (`hostel` + `food` menu + `food` options), two on `startup`. Every card
+that holds inputs now presents **exactly one primary `Save changes` at the
+bottom-right**; it persists everything typed in the card and then collapses the
+card back to its read view. The client-side consolidation reuses the same hooks
+and endpoints, so §3.5's single mutation path and every server-side validation
+are untouched.
+
+**Mechanism.** `features/college/profile/section-save.tsx` holds the whole
+feature: `SectionSaveContext` (value = only the stable `register` callback),
+`useSectionSaveAction` (a panel publishes `{dirty, pending, error, invalid, save}`;
+the save fn lives in a ref so the registration effect never loops),
+`useSectionSaveRegistry` (the card owns the entries), `useSectionSaveFooter`
+(the one visual language: real dirty badge + Cancel + `Save changes`), and
+`useSectionDraft` (explicit dirty flag). `SectionCard` derives
+`hasActions/dirty/pending/invalid/error`, runs every registered save in one
+`Promise.all`, then notifies once and calls `onSaved()` → `setEditing(false)`.
+`Cancel` discards drafts through unmount — no reset token.
+
+**Header.** While editing a card with registered actions the header shows a
+non-interactive `Editing` badge (the word **Done** disappears platform-wide);
+the two action-less cards (`Hero & gallery`, `Courses`) show `Close`, and the
+support-role `Admin role only` bank badge is unchanged.
+
+**food.tsx data-bug fix.** The weekly menu draft is now per-day
+(`Record<day, meals>` seeded from every real menu row) instead of seeded once
+from Monday, so switching the Day select preserves edits and the card save PUTs
+only the dirty days plus one `PATCH /college/food` for options.
+
+**Button → endpoint (unchanged).**
+
+| Card (`?s=`) | Panels / endpoints fired by the one save |
+|---|---|
+| `basic` | `PATCH /college/profile` (basic grid + `description`, one payload) |
+| `legal` | `PATCH /college/legal` |
+| `representative` | `PATCH /college/representative` |
+| `location` | `PATCH /college/profile` |
+| `bank` | `PATCH /college/bank` |
+| `admission` | `PATCH /college/admission` |
+| `placement` | `PATCH /college/placement` |
+| `startup` | `PATCH /college/startup` + `PATCH /college/career` |
+| `infrastructure` | `PATCH /college/infra` |
+| `hostel` | `PATCH /college/hostel` + dirty `PUT /college/food-menu/{day}` + `PATCH /college/food` |
+| `scholarships` | `PATCH /college/scholarships` |
+
+**Out of scope (recorded):** Hero & gallery (uploads auto-persist through
+`MediaUploadDialog`), Courses (each row is its own entity endpoint), and
+`MediaPanel`/`SocialPanel` (only reachable from the dead `tabs/profile.tsx`).
+No server, endpoint, table, RLS, or token changes. Known follow-up: jumping to
+another card with unsaved edits still discards that card's drafts silently
+(the same as the old Done); a dirty-guard dialog is deliberately not part of
+this change.
+
+Files: `features/college/profile/section-save.tsx`,
+`features/college/profile/profile-editor-page.tsx`,
+`features/college/tabs/{profile-basic,profile-sections,admission,placement,startup,career,hostel,food,infrastructure}.tsx`.

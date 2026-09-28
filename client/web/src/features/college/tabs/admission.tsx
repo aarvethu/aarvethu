@@ -1,16 +1,14 @@
 // features/college/tabs/admission.tsx — the college portal Admission section
 // editor tab (generic section editor used for the admission process fields).
 'use client';
-import { useState } from 'react';
-import { Card, Btn, Field, TInput } from '@/components/ui';
+import { Card, Field, TInput } from '@/components/ui';
 import { useUpdateSection } from '@/features/college/hooks';
-import { useToast } from '@/lib/toast-context';
+import { SectionSaveFooter, useSectionDraft, useSectionSaveAction } from '../profile/section-save';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
 
 export function SectionEditorTab({ c, section, title }: { c: CollegeDetail; section: string; title: string }) {
-  const { notify } = useToast();
   const updateSection = useUpdateSection();
-  const [a, setA] = useState<Record<string, string>>(() => {
+  const a = useSectionDraft<Record<string, string>>(() => {
     const src = c.admission as Record<string, unknown> | undefined;
     const out: Record<string, string> = {};
     if (src) {
@@ -21,6 +19,12 @@ export function SectionEditorTab({ c, section, title }: { c: CollegeDetail; sect
     }
     return out;
   });
+  const error = updateSection.error ? (updateSection.error instanceof Error ? updateSection.error.message : 'Could not save.') : null;
+  async function save() {
+    await updateSection.mutateAsync({ section, data: a.value as Record<string, unknown> });
+    a.markSaved();
+  }
+  const { inCard } = useSectionSaveAction(section, { dirty: a.dirty, pending: updateSection.isPending, error, save });
   const REQUIRED = new Set(['eligibility', 'required_documents']);
   const admissionFields = [
     ['eligibility', 'Eligibility'], ['entrance_exam', 'Entrance exam'], ['merit_criteria', 'Merit criteria'],
@@ -35,13 +39,11 @@ export function SectionEditorTab({ c, section, title }: { c: CollegeDetail; sect
       <div className="grid md:grid-cols-2 gap-3">
         {admissionFields.map(([k, l]) => (
           <Field key={k} label={l} required={REQUIRED.has(k)}>
-            <TInput required={REQUIRED.has(k)} inputMode={k === 'application_fee' || k === 'admission_cancellation_days' ? 'numeric' : undefined} value={a[k] || ''} onChange={(e) => setA({ ...a, [k]: e.target.value })} />
+            <TInput required={REQUIRED.has(k)} inputMode={k === 'application_fee' || k === 'admission_cancellation_days' ? 'numeric' : undefined} value={a.value[k] || ''} onChange={(e) => a.setValue({ ...a.value, [k]: e.target.value })} />
           </Field>
         ))}
       </div>
-      <Btn className="!text-xs" onClick={() => updateSection.mutate({ section, data: a as Record<string, unknown> }, { onSuccess: () => notify('Saved.') })}>
-        Save {title}
-      </Btn>
+      {!inCard && <SectionSaveFooter dirty={a.dirty} pending={updateSection.isPending} error={error} onSave={save} />}
     </Card>
   );
 }

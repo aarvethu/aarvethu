@@ -153,9 +153,10 @@ client/web/
     │   ├── college/
     │   │   ├── hooks.ts           # useUpdateProfile, useUploadCollegeImage, … (college portal)
     │   │   ├── college-area.tsx   # College console — unified profile + operational ?tab= sections (§6.1j-a)
-    │   │   ├── profile/
-    │   │   │   ├── profile-editor-page.tsx # Stacked read/edit public-profile composition
-    │   │   │   └── editable-images.tsx # Real logo/cover/gallery mutations
+     │   │   ├── profile/
+     │   │   │   ├── profile-editor-page.tsx # Stacked read/edit public-profile composition
+     │   │   │   ├── section-save.tsx # One save-per-card mechanism (§6.1ai)
+     │   │   │   └── editable-images.tsx # Real logo/cover/gallery mutations
     │   │   └── tabs/              # Preserved editors: admission, analytics, applications, career, courses, food,
     │   │                          #   hostel, infrastructure, overview, placement, profile, profile-basic,
     │   │                          #   profile-sections, questions, reviews, seats, startup (§6.1j/k/l)

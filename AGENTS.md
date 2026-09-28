@@ -163,7 +163,32 @@
   `GET /college/applications/{id}/student`). **No API returns a student PK to
   another tenant** — college surfaces use `student_code` (`ARV-STU-…`). See
   `docs/server-architecture.md` §5.15/§5.16 and
-  `docs/client-web-architecture.md` §6.1af.
+   `docs/client-web-architecture.md` §6.1af.
+
+ ### 3.8d One save per college-profile card (user-directed, 2026-09-28)
+ - `/college/dashboard?tab=profile` shows **exactly one `Save changes` at the
+   bottom-right of every card that holds inputs** (basic, legal, representative,
+   location, bank, admission, placement, startup, infrastructure, hostel,
+   scholarships). One click persists everything typed in the card and then
+   collapses it back to the read view. The single mechanism lives in
+   `features/college/profile/section-save.tsx` (`SectionSaveContext` +
+   `useSectionSaveAction` + `useSectionSaveRegistry` + `SectionSaveFooter` +
+   `useSectionDraft`); a card may hold two panels (Hostel & food, Startup &
+   career) and its one footer runs all registered writes in one `Promise.all`.
+ - The header **Done** button is gone: while editing a card with actions the
+   header shows an `Editing` badge; action-less cards (`Hero & gallery`,
+   `Courses`) show `Close`; the support-role `Admin role only` bank badge is
+   unchanged. `Cancel` discards drafts via unmount.
+ - **Scope exclusions (recorded):** Hero & gallery (uploads already auto-persist
+   through `MediaUploadDialog`), Courses (per-row entity endpoints), and
+   `MediaPanel`/`SocialPanel` (only reachable from the dead `tabs/profile.tsx`).
+ - **food.tsx bug fix:** the weekly menu draft is per-day, so switching the Day
+   select preserves edits instead of writing Monday's text into another day.
+ - **Zero server change:** no new endpoints, tables, RLS, or tokens; every save
+   still rides the existing hooks → `PATCH /college/{section}`,
+   `PATCH /college/profile`, `PUT /college/food-menu/{day}`,
+   `PATCH /college/scholarships` (§3.5 single mutation path). See
+   `docs/client-web-architecture.md` §6.1ai.
 
  ### 3.9 Rate limiting, public reads & client IP (user-directed, 2026-09-28)
  - **Public reads never consume the strict budget.** The limiter has three

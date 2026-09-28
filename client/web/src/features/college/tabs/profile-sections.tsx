@@ -25,6 +25,7 @@ import {
 import { useToast } from '@/lib/toast-context';
 import { INDIA_STATES, DISTRICTS_BY_STATE } from '@/lib/india';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
+import { SectionSaveFooter, useSectionDraft, useSectionSaveAction } from '../profile/section-save';
 import { MediaUploadDialog, type MediaUploadKind } from '../profile/media-upload-dialog';
 
 // SectionCard — shared card chrome: title + subtitle + optional right slot.
@@ -47,120 +48,130 @@ function SectionCard({ title, subtitle, children, right, embedded = false }: {
 }
 
 export function LegalPanel({ c, embedded = false }: { c: CollegeDetail; embedded?: boolean }) {
-  const { notify } = useToast();
   const updateSection = useUpdateSection();
-  const [legal, setLegal] = useState({
+  const legal = useSectionDraft<Record<string, string>>({
     aishe: c.legal?.aishe || '', ugc: c.legal?.ugc || '', aicte: c.legal?.aicte || '',
     naac: c.legal?.naac || '', nba: c.legal?.nba || '', nirf: c.legal?.nirf || '',
     affiliation_number: c.legal?.affiliation_number || '', validity: c.legal?.validity || '',
   });
-  const save = () => updateSection.mutate({ section: 'legal', data: legal as Record<string, unknown> }, { onSuccess: () => notify('All changes saved') });
+  const error = updateSection.error ? (updateSection.error instanceof Error ? updateSection.error.message : 'Could not save.') : null;
+  async function save() {
+    await updateSection.mutateAsync({ section: 'legal', data: legal.value as Record<string, unknown> });
+    legal.markSaved();
+  }
+  const { inCard } = useSectionSaveAction('legal', { dirty: legal.dirty, pending: updateSection.isPending, error, save });
   return (
     <SectionCard embedded={embedded} title="Legal & Recognition" subtitle="Approvals, accreditations and registration codes.">
       <div className="grid md:grid-cols-2 gap-3">
         {(
           [['aishe', 'AISHE Code'], ['ugc', 'UGC recognition'], ['aicte', 'AICTE approval'],
             ['naac', 'NAAC'], ['nba', 'NBA'], ['nirf', 'NIRF'],
-            ['affiliation_number', 'Affiliation number'], ['validity', 'Accreditation validity']] as [keyof typeof legal, string][]
+            ['affiliation_number', 'Affiliation number'], ['validity', 'Accreditation validity']] as [keyof typeof legal.value, string][]
         ).map(([k, l]) => (
-          <Field key={k} label={l}><TInput value={legal[k] || ''} onChange={(e) => setLegal({ ...legal, [k]: e.target.value })} /></Field>
+          <Field key={k} label={l}><TInput value={legal.value[k] || ''} onChange={(e) => legal.setValue({ ...legal.value, [k]: e.target.value })} /></Field>
         ))}
       </div>
-      <Btn tone="trust" className="!text-xs" onClick={save} disabled={updateSection.isPending}>Save changes</Btn>
+      {!inCard && <SectionSaveFooter dirty={legal.dirty} pending={updateSection.isPending} error={error} onSave={save} />}
     </SectionCard>
   );
 }
 
 export function RepresentativePanel({ c, embedded = false }: { c: CollegeDetail; embedded?: boolean }) {
-  const { notify } = useToast();
   const updateSection = useUpdateSection();
-  const [rep, setRep] = useState({
+  const rep = useSectionDraft<Record<string, string>>({
     name: c.representative?.name || '', designation: c.representative?.designation || '',
     email: c.representative?.email || '', mobile: c.representative?.mobile || '',
     department: c.representative?.department || '',
   });
-  const save = () => updateSection.mutate({ section: 'representative', data: rep as Record<string, unknown> }, { onSuccess: () => notify('All changes saved') });
+  const error = updateSection.error ? (updateSection.error instanceof Error ? updateSection.error.message : 'Could not save.') : null;
+  async function save() {
+    await updateSection.mutateAsync({ section: 'representative', data: rep.value as Record<string, unknown> });
+    rep.markSaved();
+  }
+  const { inCard } = useSectionSaveAction('representative', { dirty: rep.dirty, pending: updateSection.isPending, error, save });
   return (
     <SectionCard embedded={embedded} title="Official Representative" subtitle="The point of contact for admission and portal enquiries.">
       <div className="grid md:grid-cols-2 gap-3">
         {(
           [['name', 'Name', true], ['designation', 'Designation', true], ['email', 'Official email', true],
-            ['mobile', 'Official mobile', true], ['department', 'Department', false]] as [keyof typeof rep, string, boolean][]
+            ['mobile', 'Official mobile', true], ['department', 'Department', false]] as [keyof typeof rep.value, string, boolean][]
         ).map(([k, l, required]) => (
-          <Field key={k} label={l} required={required}><TInput required={required} value={rep[k] || ''} onChange={(e) => setRep({ ...rep, [k]: e.target.value })} /></Field>
+          <Field key={k} label={l} required={required}><TInput required={required} value={rep.value[k] || ''} onChange={(e) => rep.setValue({ ...rep.value, [k]: e.target.value })} /></Field>
         ))}
       </div>
-      {updateSection.isError && (
-        <p className="text-xs text-red-600">{updateSection.error instanceof Error ? updateSection.error.message : 'Could not save.'}</p>
-      )}
-      <Btn tone="trust" className="!text-xs" onClick={save} disabled={updateSection.isPending}>Save changes</Btn>
+      {!inCard && <SectionSaveFooter dirty={rep.dirty} pending={updateSection.isPending} error={error} onSave={save} />}
     </SectionCard>
   );
 }
 
 export function ContactPanel({ c, embedded = false }: { c: CollegeDetail; embedded?: boolean }) {
-  const { notify } = useToast();
   const updateProfile = useUpdateProfile();
-  const [loc, setLoc] = useState({
+  const loc = useSectionDraft<Record<string, string>>({
     state: c.state || '', district: c.district || '', city: c.city || '',
     locality: c.locality || '', pin: c.pin || '', address: c.address || '',
   });
-  const save = () => updateProfile.mutate(loc as Record<string, string>, { onSuccess: () => notify('All changes saved') });
+  const error = updateProfile.error ? (updateProfile.error instanceof Error ? updateProfile.error.message : 'Could not save.') : null;
+  async function save() {
+    await updateProfile.mutateAsync(loc.value);
+    loc.markSaved();
+  }
+  const { inCard } = useSectionSaveAction('contact', { dirty: loc.dirty, pending: updateProfile.isPending, error, save });
   return (
     <SectionCard embedded={embedded} title="Contact & Location" subtitle="Campus address and where your institution is located.">
       <div className="grid md:grid-cols-2 gap-3">
         <Field label="State">
           <SearchSelect
             options={INDIA_STATES.map((s) => ({ value: s, label: s }))}
-            value={loc.state}
-            onChange={(v) => { setLoc({ ...loc, state: v, district: '', city: '' }); }}
+            value={loc.value.state}
+            onChange={(v) => { loc.setValue({ ...loc.value, state: v, district: '', city: '' }); }}
             placeholder="Search state…"
           />
         </Field>
         <Field label="District">
-          {DISTRICTS_BY_STATE[loc.state] ? (
+          {DISTRICTS_BY_STATE[loc.value.state] ? (
             <SearchSelect
-              options={DISTRICTS_BY_STATE[loc.state].map((d) => ({ value: d, label: d }))}
-              value={loc.district}
-              onChange={(v) => setLoc({ ...loc, district: v, city: '' })}
+              options={DISTRICTS_BY_STATE[loc.value.state].map((d) => ({ value: d, label: d }))}
+              value={loc.value.district}
+              onChange={(v) => loc.setValue({ ...loc.value, district: v, city: '' })}
               placeholder="Search district…"
-              disabled={!loc.state}
+              disabled={!loc.value.state}
               emptyText="No districts available yet."
             />
           ) : (
-            <TInput value={loc.district} disabled={!loc.state} onChange={(e) => setLoc({ ...loc, district: e.target.value })}
-              placeholder={loc.state ? 'Type your district' : 'Select a state first'} />
+            <TInput value={loc.value.district} disabled={!loc.value.state} onChange={(e) => loc.setValue({ ...loc.value, district: e.target.value })}
+              placeholder={loc.value.state ? 'Type your district' : 'Select a state first'} />
           )}
         </Field>
-        <Field label="City / Town"><TInput value={loc.city} onChange={(e) => setLoc({ ...loc, city: e.target.value })} /></Field>
-        <Field label="Locality"><TInput value={loc.locality} onChange={(e) => setLoc({ ...loc, locality: e.target.value })} /></Field>
-        <Field label="PIN code"><TInput value={loc.pin} onChange={(e) => setLoc({ ...loc, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} /></Field>
-        <Field label="Full address"><TInput value={loc.address} onChange={(e) => setLoc({ ...loc, address: e.target.value })} /></Field>
+        <Field label="City / Town"><TInput value={loc.value.city} onChange={(e) => loc.setValue({ ...loc.value, city: e.target.value })} /></Field>
+        <Field label="Locality"><TInput value={loc.value.locality} onChange={(e) => loc.setValue({ ...loc.value, locality: e.target.value })} /></Field>
+        <Field label="PIN code"><TInput value={loc.value.pin} onChange={(e) => loc.setValue({ ...loc.value, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} /></Field>
+        <Field label="Full address"><TInput value={loc.value.address} onChange={(e) => loc.setValue({ ...loc.value, address: e.target.value })} /></Field>
       </div>
-      <Btn tone="trust" className="!text-xs" onClick={save} disabled={updateProfile.isPending}>Save changes</Btn>
+      {!inCard && <SectionSaveFooter dirty={loc.dirty} pending={updateProfile.isPending} error={error} onSave={save} />}
     </SectionCard>
   );
 }
 
 export function BankPanel({ c, embedded = false }: { c: CollegeDetail; embedded?: boolean }) {
-  const { notify } = useToast();
   const updateSection = useUpdateSection();
-  const [bank, setBank] = useState({
+  const bank = useSectionDraft<Record<string, string>>({
     account_name: c.bank_details?.account_name || '', account_number: c.bank_details?.account_number || '',
     ifsc: c.bank_details?.ifsc || '',
   });
-  const save = () => updateSection.mutate({ section: 'bank', data: bank as Record<string, unknown> }, { onSuccess: () => notify('All changes saved') });
+  const error = updateSection.error ? (updateSection.error instanceof Error ? updateSection.error.message : 'Could not save.') : null;
+  async function save() {
+    await updateSection.mutateAsync({ section: 'bank', data: bank.value as Record<string, unknown> });
+    bank.markSaved();
+  }
+  const { inCard } = useSectionSaveAction('bank', { dirty: bank.dirty, pending: updateSection.isPending, error, save });
   return (
     <SectionCard embedded={embedded} title="Bank Details" subtitle="Where admission payments and refunds are settled (self-reported).">
       <div className="grid md:grid-cols-2 gap-3">
-        <Field label="Account name" required><TInput required value={bank.account_name} onChange={(e) => setBank({ ...bank, account_name: e.target.value })} /></Field>
-        <Field label="Account number" required><TInput required value={bank.account_number} onChange={(e) => setBank({ ...bank, account_number: e.target.value })} /></Field>
-        <Field label="IFSC" required><TInput required value={bank.ifsc} onChange={(e) => setBank({ ...bank, ifsc: e.target.value })} /></Field>
+        <Field label="Account name" required><TInput required value={bank.value.account_name} onChange={(e) => bank.setValue({ ...bank.value, account_name: e.target.value })} /></Field>
+        <Field label="Account number" required><TInput required value={bank.value.account_number} onChange={(e) => bank.setValue({ ...bank.value, account_number: e.target.value })} /></Field>
+        <Field label="IFSC" required><TInput required value={bank.value.ifsc} onChange={(e) => bank.setValue({ ...bank.value, ifsc: e.target.value })} /></Field>
       </div>
-      {updateSection.isError && (
-        <p className="text-xs text-red-600">{updateSection.error instanceof Error ? updateSection.error.message : 'Could not save.'}</p>
-      )}
-      <Btn tone="trust" className="!text-xs" onClick={save} disabled={updateSection.isPending}>Save changes</Btn>
+      {!inCard && <SectionSaveFooter dirty={bank.dirty} pending={updateSection.isPending} error={error} onSave={save} />}
     </SectionCard>
   );
 }

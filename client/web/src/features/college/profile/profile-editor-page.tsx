@@ -6,6 +6,13 @@ import { I } from '@/components/ui/icons';
 import { StudentBadge, StudentProgress } from '@/components/ui/student-feedback';
 import { progressTone } from '@/lib/progress-status';
 import { StudentCard } from '@/components/ui/student-card';
+import {
+  SectionSaveContext,
+  SectionSaveFooter,
+  useSectionDraft,
+  useSectionSaveAction,
+  useSectionSaveRegistry,
+} from './section-save';
 import { ProfileHero } from '@/components/college-profile/profile-hero';
 import {
   AdmissionsTab as AdmissionRead,
@@ -55,15 +62,29 @@ const COMPLETION_SECTION: Record<string, SectionId> = {
   'Food & mess': 'hostel',
 };
 
-function SectionCard({ id, title, complete, editing, onEdit, readOnlyNote, children }: {
+function SectionCard({ id, title, complete, editing, onEdit, onSaved, readOnlyNote, children }: {
   id: SectionId;
   title: string;
   complete: boolean;
   editing: boolean;
   onEdit: () => void;
+  onSaved?: () => void;
   readOnlyNote?: string;
   children: React.ReactNode;
 }) {
+  const { notify } = useToast();
+  const { value, hasActions, dirty, pending, invalid, error, saveAll } = useSectionSaveRegistry();
+
+  async function runSave() {
+    try {
+      await saveAll();
+    } catch {
+      return; // the failing panel surfaces its server message in the footer
+    }
+    notify('All changes saved');
+    onSaved?.();
+  }
+
   return (
     <StudentCard id={`profile-section-${id}`} className="scroll-mt-6 p-5 sm:p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -73,11 +94,27 @@ function SectionCard({ id, title, complete, editing, onEdit, readOnlyNote, child
             {complete ? <><I.ShieldCheck size={13} /> Complete</> : 'Incomplete'}
           </StudentBadge>
         </div>
-        {readOnlyNote ? <StudentBadge variant="info">{readOnlyNote}</StudentBadge> : <Btn tone="trust" variant={editing || complete ? 'outline' : 'solid'} className="!text-xs" onClick={onEdit}>
-          {editing ? 'Done' : complete ? <><I.Pencil size={13} className="mr-1 inline" /> Edit</> : <>Complete now <I.ArrowR size={13} className="ml-1 inline" /></>}
+        {readOnlyNote ? <StudentBadge variant="info">{readOnlyNote}</StudentBadge> : editing ? (
+          hasActions ? <StudentBadge variant="info">Editing</StudentBadge> : <Btn tone="trust" variant="outline" className="!text-xs" onClick={onEdit}>Close</Btn>
+        ) : <Btn tone="trust" variant={complete ? 'outline' : 'solid'} className="!text-xs" onClick={onEdit}>
+          {complete ? <><I.Pencil size={13} className="mr-1 inline" /> Edit</> : <>Complete now <I.ArrowR size={13} className="ml-1 inline" /></>}
         </Btn>}
       </div>
-      {children}
+      {editing ? (
+        <SectionSaveContext.Provider value={value}>
+          {children}
+          {hasActions && (
+            <SectionSaveFooter
+              dirty={dirty}
+              pending={pending}
+              error={error}
+              invalid={invalid}
+              onSave={() => { void runSave(); }}
+              onCancel={onEdit}
+            />
+          )}
+        </SectionSaveContext.Provider>
+      ) : children}
     </StudentCard>
   );
 }
@@ -102,18 +139,33 @@ function FlagBadges({ flags }: { flags: Record<string, unknown> }) {
 }
 
 function ScholarshipsEditor({ college }: { college: CollegeDetail }) {
-  const [value, setValue] = useState(college.scholarships || '');
   const update = useUpdateScholarships();
-  const { notify } = useToast();
+  const draft = useSectionDraft(college.scholarships || '');
+  const error = update.error ? (update.error instanceof Error ? update.error.message : 'Could not save.') : null;
+
+  async function save() {
+    await update.mutateAsync(draft.value);
+    draft.markSaved();
+  }
+
+  const { inCard } = useSectionSaveAction('scholarships', {
+    dirty: draft.dirty,
+    pending: update.isPending,
+    error,
+    save,
+  });
+
   return (
     <div>
       <Field label="Scholarship schemes and eligibility">
-        <textarea value={value} maxLength={4000} rows={6} onChange={(event) => setValue(event.target.value)} className="aur-input w-full rounded-xl px-3 py-2.5 text-sm outline-none" placeholder="Describe merit, government, sports and other scholarship schemes…" />
+        <textarea value={draft.value} maxLength={4000} rows={6} onChange={(event) => draft.setValue(event.target.value)} className="aur-input w-full rounded-xl px-3 py-2.5 text-sm outline-none" placeholder="Describe merit, government, sports and other scholarship schemes…" />
       </Field>
       <div className="mt-2 flex items-center justify-between gap-3">
-        <span className="text-[11px] text-lumina-muted-foreground">{value.length}/4000</span>
-        <Btn tone="trust" disabled={update.isPending} onClick={() => update.mutate(value, { onSuccess: () => notify('Scholarships saved.') })}>{update.isPending ? 'Saving…' : 'Save scholarships'}</Btn>
+        <span className="text-[11px] text-lumina-muted-foreground">{draft.value.length}/4000</span>
       </div>
+      {!inCard && (
+        <SectionSaveFooter dirty={draft.dirty} pending={update.isPending} error={error} onSave={save} />
+      )}
     </div>
   );
 }
@@ -139,6 +191,10 @@ export function CollegeProfileEditorPage({ college, completion, arv, verificatio
   function toggle(id: SectionId) {
     if (isEditing(id)) setEditing(false);
     else setSection(id, true);
+  }
+
+  function closeEditor() {
+    setEditing(false);
   }
 
   function complete(label: string) {
@@ -183,23 +239,23 @@ export function CollegeProfileEditorPage({ college, completion, arv, verificatio
         {isEditing('hero') && <div className="mt-5"><h3 className="mb-3 text-sm font-bold uppercase tracking-wide">Gallery</h3><EditableGallery college={college} /></div>}
       </SectionCard>
 
-      <SectionCard id="basic" title="Basic information" complete={complete('Basic details')} editing={isEditing('basic')} onEdit={() => toggle('basic')}>
+      <SectionCard id="basic" title="Basic information" complete={complete('Basic details')} editing={isEditing('basic')} onEdit={() => toggle('basic')} onSaved={closeEditor}>
         {isEditing('basic') ? <BasicInfoPanel c={college} embedded /> : <div className="space-y-5"><TileGrid rows={[["Name", college.name], ["Short name", college.short_name], ["Established", college.established_year], ["Website", college.website], ["Official email", college.official_email], ["Official phone", college.official_phone], ["Students", college.students_count]]} /><div><h3 className="text-sm font-bold uppercase tracking-wide">About</h3><p className="mt-2 whitespace-pre-line text-sm leading-7 text-lumina-muted-foreground">{college.description || 'Not provided yet.'}</p></div></div>}
       </SectionCard>
 
-      <SectionCard id="legal" title="Legal & recognition" complete={complete('Legal & recognition')} editing={isEditing('legal')} onEdit={() => toggle('legal')}>
+      <SectionCard id="legal" title="Legal & recognition" complete={complete('Legal & recognition')} editing={isEditing('legal')} onEdit={() => toggle('legal')} onSaved={closeEditor}>
         {isEditing('legal') ? <LegalPanel c={college} embedded /> : <TileGrid rows={legalRows} />}
       </SectionCard>
 
-      <SectionCard id="representative" title="Official representative" complete={complete('Official representative')} editing={isEditing('representative')} onEdit={() => toggle('representative')}>
+      <SectionCard id="representative" title="Official representative" complete={complete('Official representative')} editing={isEditing('representative')} onEdit={() => toggle('representative')} onSaved={closeEditor}>
         {isEditing('representative') ? <RepresentativePanel c={college} embedded /> : <TileGrid rows={[["Name", college.representative?.name], ["Designation", college.representative?.designation], ["Department", college.representative?.department], ["Email", college.representative?.email], ["Phone", college.representative?.mobile]]} />}
       </SectionCard>
 
-      <SectionCard id="location" title="Contact & location" complete={complete('Location')} editing={isEditing('location')} onEdit={() => toggle('location')}>
+      <SectionCard id="location" title="Contact & location" complete={complete('Location')} editing={isEditing('location')} onEdit={() => toggle('location')} onSaved={closeEditor}>
         {isEditing('location') ? <ContactPanel c={college} embedded /> : <TileGrid rows={[["City", college.city], ["District", college.district], ["State", college.state], ["PIN", college.pin], ["Locality", college.locality], ["Address", college.address]]} />}
       </SectionCard>
 
-      <SectionCard id="bank" title="Bank details" complete={!!college.bank_details?.account_name} editing={!bankReadOnly && isEditing('bank')} onEdit={() => toggle('bank')} readOnlyNote={bankReadOnly ? 'Admin role only' : undefined}>
+      <SectionCard id="bank" title="Bank details" complete={!!college.bank_details?.account_name} editing={!bankReadOnly && isEditing('bank')} onEdit={() => toggle('bank')} onSaved={closeEditor} readOnlyNote={bankReadOnly ? 'Admin role only' : undefined}>
         {!bankReadOnly && isEditing('bank') ? <BankPanel c={college} embedded /> : <TileGrid rows={[["Account name", college.bank_details?.account_name], ["Account number", college.bank_details?.account_number], ["IFSC", college.bank_details?.ifsc]]} />}
       </SectionCard>
 
@@ -207,27 +263,27 @@ export function CollegeProfileEditorPage({ college, completion, arv, verificatio
         {isEditing('courses') ? <CoursesTab c={college} notify={notify} /> : <CoursesRead college={college} />}
       </SectionCard>
 
-      <SectionCard id="admission" title="Admission process" complete={!admissionMissing} editing={isEditing('admission')} onEdit={() => toggle('admission')}>
+      <SectionCard id="admission" title="Admission process" complete={!admissionMissing} editing={isEditing('admission')} onEdit={() => toggle('admission')} onSaved={closeEditor}>
         {isEditing('admission') ? <SectionEditorTab c={college} section="admission" title="admission process" /> : <AdmissionRead college={college} />}
       </SectionCard>
 
-      <SectionCard id="placement" title="Placement" complete={complete('Placement data')} editing={isEditing('placement')} onEdit={() => toggle('placement')}>
+      <SectionCard id="placement" title="Placement" complete={complete('Placement data')} editing={isEditing('placement')} onEdit={() => toggle('placement')} onSaved={closeEditor}>
         {isEditing('placement') ? <PlacementTab c={college} /> : <PlacementRead college={college} />}
       </SectionCard>
 
-      <SectionCard id="startup" title="Startup & career support" complete={complete('Startup & innovation') && complete('Career support')} editing={isEditing('startup')} onEdit={() => toggle('startup')}>
+      <SectionCard id="startup" title="Startup & career support" complete={complete('Startup & innovation') && complete('Career support')} editing={isEditing('startup')} onEdit={() => toggle('startup')} onSaved={closeEditor}>
         {isEditing('startup') ? <div className="grid gap-4 lg:grid-cols-2"><StartupTab c={college} /><CareerTab c={college} /></div> : <div className="grid gap-5 lg:grid-cols-2"><div><h3 className="mb-3 text-sm font-bold uppercase tracking-wide">Startup support</h3><FlagBadges flags={college.startup_flags} /></div><div><h3 className="mb-3 text-sm font-bold uppercase tracking-wide">Career support</h3><FlagBadges flags={college.career_flags} /></div></div>}
       </SectionCard>
 
-      <SectionCard id="infrastructure" title="Infrastructure" complete={complete('Infrastructure')} editing={isEditing('infrastructure')} onEdit={() => toggle('infrastructure')}>
+      <SectionCard id="infrastructure" title="Infrastructure" complete={complete('Infrastructure')} editing={isEditing('infrastructure')} onEdit={() => toggle('infrastructure')} onSaved={closeEditor}>
         {isEditing('infrastructure') ? <InfraTab c={college} /> : <CampusRead college={college} />}
       </SectionCard>
 
-      <SectionCard id="hostel" title="Hostel & food" complete={complete('Hostel') && complete('Food & mess')} editing={isEditing('hostel')} onEdit={() => toggle('hostel')}>
+      <SectionCard id="hostel" title="Hostel & food" complete={complete('Hostel') && complete('Food & mess')} editing={isEditing('hostel')} onEdit={() => toggle('hostel')} onSaved={closeEditor}>
         {isEditing('hostel') ? <div className="grid gap-4 xl:grid-cols-2"><HostelTab c={college} /><FoodTab c={college} /></div> : college.hostel || college.food ? <div className="space-y-5"><TileGrid rows={[["Boys hostel", college.hostel?.boys_available ? 'Available' : 'Not listed'], ["Girls hostel", college.hostel?.girls_available ? 'Available' : 'Not listed'], ["Hostel fee", college.hostel?.fee ? `₹${college.hostel.fee.toLocaleString('en-IN')}` : '—'], ["Food options", college.food?.options?.join(', ') || '—']]} />{college.food?.menu?.length ? <div><p className="mb-2 text-[11px] text-lumina-muted-foreground sm:hidden">Swipe to view the full weekly menu →</p><div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-xs"><thead><tr className="border-b border-lumina-border">{['Day', 'Breakfast', 'Lunch', 'Snacks', 'Dinner'].map((label) => <th key={label} className="p-3 font-bold uppercase tracking-wide">{label}</th>)}</tr></thead><tbody>{college.food.menu.map((row) => <tr key={row.day} className="border-b border-lumina-border"><td className="p-3 font-semibold">{row.day}</td><td className="p-3">{row.breakfast || '—'}</td><td className="p-3">{row.lunch || '—'}</td><td className="p-3">{row.snacks || '—'}</td><td className="p-3">{row.dinner || '—'}</td></tr>)}</tbody></table></div></div> : null}</div> : <EmptyState title="Hostel and food details unavailable" description="Add facilities, fees and the weekly menu." icon={<I.Bed size={26} />} action={<Btn onClick={() => setSection('hostel', true)}>Add now</Btn>} />}
       </SectionCard>
 
-      <SectionCard id="scholarships" title="Scholarships" complete={!!college.scholarships} editing={isEditing('scholarships')} onEdit={() => toggle('scholarships')}>
+      <SectionCard id="scholarships" title="Scholarships" complete={!!college.scholarships} editing={isEditing('scholarships')} onEdit={() => toggle('scholarships')} onSaved={closeEditor}>
         {isEditing('scholarships') ? <ScholarshipsEditor college={college} /> : <ScholarshipsRead college={college} />}
       </SectionCard>
     </div>
