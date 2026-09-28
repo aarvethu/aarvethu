@@ -1,0 +1,180 @@
+// features/admin/growth-panel.tsx — Super-Admin Growth engine console
+// (user-directed 2026-09-28). Levels and metrics are rows in system.growth_*
+// (migration 064): the admin rearranges the furniture, the code keeps the walls
+// (2–6 levels, ascending thresholds, one band per level, registry-only sources).
+'use client';
+import { useEffect, useState } from 'react';
+import { Btn, Card, Field, TInput } from '@/components/ui';
+import { I } from '@/components/ui/icons';
+import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/ui/student-feedback';
+import { useToast } from '@/lib/toast-context';
+import {
+  GrowthLevel, GrowthMetric,
+  useGrowthLevels, useGrowthMetrics, useSaveGrowthLevels, useSaveGrowthMetrics,
+} from './hooks';
+
+function Num({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+  return (
+    <Field label={label}>
+      <TInput type="number" value={String(value)} onChange={(e) => onChange(Number(e.target.value) || 0)} />
+    </Field>
+  );
+}
+
+export function GrowthPanel() {
+  const { notify } = useToast();
+  const { data: levelsData, isLoading: levelsLoading } = useGrowthLevels();
+  const { data: metricsData, isLoading: metricsLoading } = useGrowthMetrics();
+  const saveLevels = useSaveGrowthLevels();
+  const saveMetrics = useSaveGrowthMetrics();
+
+  const [levels, setLevels] = useState<GrowthLevel[]>([]);
+  const [metrics, setMetrics] = useState<GrowthMetric[]>([]);
+
+  useEffect(() => { if (levelsData?.levels) setLevels(levelsData.levels); }, [levelsData]);
+  useEffect(() => { if (metricsData?.metrics) setMetrics(metricsData.metrics); }, [metricsData]);
+
+  const activeLevels = levels.filter((l) => l.active);
+  const sources = metricsData?.sources ?? [];
+
+  function patchLevel(i: number, patch: Partial<GrowthLevel>) {
+    setLevels(levels.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
+  }
+  function addLevel() {
+    if (levels.length >= 6) return notify('A maximum of 6 levels is allowed.');
+    const last = levels[levels.length - 1];
+    setLevels([...levels, {
+      id: '', level: 0, key: `level${levels.length + 1}`, name: 'New level',
+      min_threshold: last ? last.min_threshold + 1 : 0, credits: 0, price_inr: 0,
+      unlock_text: '', active: true, sort_order: levels.length + 1,
+    }]);
+  }
+  function removeLevel(i: number) {
+    if (levels.length <= 2) return notify('At least 2 levels are required.');
+    setLevels(levels.filter((_, idx) => idx !== i));
+  }
+  function move(i: number, dir: -1 | 1) {
+    const j = i + dir;
+    if (j < 0 || j >= levels.length) return;
+    const next = [...levels];
+    [next[i], next[j]] = [next[j], next[i]];
+    setLevels(next);
+  }
+
+  function patchMetric(i: number, patch: Partial<GrowthMetric>) {
+    setMetrics(metrics.map((m, idx) => (idx === i ? { ...m, ...patch } : m)));
+  }
+  function setBand(i: number, level: number, min: number) {
+    const m = metrics[i];
+    const bands = activeLevels.map((l) => {
+      const existing = m.bands.find((b) => b.level === l.level);
+      return { level: l.level, min: l.level === level ? min : (existing?.min ?? l.min_threshold), label: existing?.label ?? String(existing?.min ?? l.min_threshold) };
+    });
+    patchMetric(i, { bands });
+  }
+  function addMetric() {
+    setMetrics([...metrics, {
+      id: '', key: `metric${metrics.length + 1}`, label: 'New metric', hint: '',
+      source_key: sources[0]?.key ?? 'confirmed_admissions', gate: false, unit: 'count',
+      bands: activeLevels.map((l) => ({ level: l.level, min: l.min_threshold, label: String(l.min_threshold) })),
+      active: true, sort_order: metrics.length + 1,
+    }]);
+  }
+
+  async function onSave() {
+    try {
+      await saveLevels.mutateAsync(levels.map((l, i) => ({ ...l, active: true, sort_order: i + 1 })));
+      await saveMetrics.mutateAsync(metrics.filter((m) => m.active).map((m, i) => ({ ...m, sort_order: i + 1 })));
+      notify('Growth engine saved.');
+    } catch (e) {
+      notify(e instanceof Error ? e.message : 'Could not save.');
+    }
+  }
+
+  if (levelsLoading || metricsLoading) return <StudentSkeleton className="h-64 rounded-2xl" />;
+
+  return (
+    <div className="space-y-5">
+      <Card className="space-y-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-base font-bold text-lumina-foreground">Growth levels</p>
+            <p className="text-xs text-lumina-muted-foreground">2–6 admissions-gated tiers. Reaching a threshold auto-grants its credits.</p>
+          </div>
+          <Btn tone="trust" variant="outline" className="!text-xs" onClick={addLevel}>Add level</Btn>
+        </div>
+        <div className="space-y-3">
+          {levels.map((l, i) => (
+            <div key={i} className="rounded-2xl border border-lumina-border p-4">
+              <div className="mb-3 flex items-center gap-2">
+                <StudentBadge variant="info">Level {i + 1}</StudentBadge>
+                <div className="ml-auto flex gap-1">
+                  <button type="button" aria-label="Move up" className="rounded-lg border p-1.5" onClick={() => move(i, -1)}><I.ArrowL size={14} /></button>
+                  <button type="button" aria-label="Move down" className="rounded-lg border p-1.5" onClick={() => move(i, 1)}><I.ArrowR size={14} /></button>
+                  <button type="button" aria-label="Remove" className="rounded-lg border p-1.5 text-red-600" onClick={() => removeLevel(i)}><I.Trash2 size={14} /></button>
+                </div>
+              </div>
+              <div className="grid gap-3 md:grid-cols-3">
+                <Field label="Name"><TInput value={l.name} onChange={(e) => patchLevel(i, { name: e.target.value })} /></Field>
+                <Field label="Key"><TInput value={l.key} onChange={(e) => patchLevel(i, { key: e.target.value })} /></Field>
+                <Num label="Min admissions" value={l.min_threshold} onChange={(n) => patchLevel(i, { min_threshold: n })} />
+                <Num label="Credits grant" value={l.credits} onChange={(n) => patchLevel(i, { credits: n })} />
+                <Num label="Skip price (₹)" value={l.price_inr} onChange={(n) => patchLevel(i, { price_inr: n })} />
+                <Field label="Unlock text"><TInput value={l.unlock_text} onChange={(e) => patchLevel(i, { unlock_text: e.target.value })} /></Field>
+              </div>
+            </div>
+          ))}
+        </div>
+        {saveLevels.error && <StudentInlineError>{saveLevels.error.message}</StudentInlineError>}
+      </Card>
+
+      <Card className="space-y-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-base font-bold text-lumina-foreground">Metrics</p>
+            <p className="text-xs text-lumina-muted-foreground">Each row wires to a code data source and sets a threshold per level.</p>
+          </div>
+          <Btn tone="trust" variant="outline" className="!text-xs" onClick={addMetric}>Add metric</Btn>
+        </div>
+        <div className="space-y-3">
+          {metrics.map((m, i) => (
+            <div key={i} className="rounded-2xl border border-lumina-border p-4">
+              <div className="mb-3 flex items-center gap-2">
+                <StudentBadge variant={m.gate ? 'warning' : 'info'}>{m.gate ? 'Gate' : 'Metric'}</StudentBadge>
+                <label className="flex items-center gap-1 text-xs text-lumina-muted-foreground">
+                  <input type="checkbox" checked={m.gate} onChange={(e) => patchMetric(i, { gate: e.target.checked })} /> gate
+                </label>
+                <button type="button" aria-label="Remove" className="ml-auto rounded-lg border p-1.5 text-red-600"
+                  onClick={() => setMetrics(metrics.filter((_, idx) => idx !== i))}><I.Trash2 size={14} /></button>
+              </div>
+              <div className="grid gap-3 md:grid-cols-3">
+                <Field label="Label"><TInput value={m.label} onChange={(e) => patchMetric(i, { label: e.target.value })} /></Field>
+                <Field label="Data source">
+                  <select className="w-full rounded-xl border border-lumina-border bg-white px-3 py-2 text-sm"
+                    value={m.source_key} onChange={(e) => patchMetric(i, { source_key: e.target.value })}>
+                    {sources.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
+                  </select>
+                </Field>
+                <Field label="Hint"><TInput value={m.hint} onChange={(e) => patchMetric(i, { hint: e.target.value })} /></Field>
+              </div>
+              <div className="mt-3 grid gap-3 md:grid-cols-4">
+                {activeLevels.map((l) => (
+                  <Num key={l.level} label={`${l.name} threshold`}
+                    value={m.bands.find((b) => b.level === l.level)?.min ?? 0}
+                    onChange={(n) => setBand(i, l.level, n)} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        {saveMetrics.error && <StudentInlineError>{saveMetrics.error.message}</StudentInlineError>}
+      </Card>
+
+      <div className="flex justify-end">
+        <Btn tone="trust" onClick={onSave} disabled={saveLevels.isPending || saveMetrics.isPending}>
+          {saveLevels.isPending || saveMetrics.isPending ? 'Saving…' : 'Save growth engine'}
+        </Btn>
+      </div>
+    </div>
+  );
+}

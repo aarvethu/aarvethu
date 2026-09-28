@@ -457,3 +457,183 @@ export function useSettlePayout() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-payouts'] }),
   });
 }
+
+// ─── Growth engine + Profile Form Builder (migration 064, 2026-09-28) ─────────
+
+export interface GrowthLevel {
+  id: string;
+  level: number;
+  key: string;
+  name: string;
+  min_threshold: number;
+  credits: number;
+  price_inr: number;
+  unlock_text: string;
+  active: boolean;
+  sort_order: number;
+}
+
+export interface GrowthBand {
+  level: number;
+  min: number;
+  label: string;
+}
+
+export interface GrowthMetric {
+  id: string;
+  key: string;
+  label: string;
+  hint: string;
+  source_key: string;
+  gate: boolean;
+  unit: string;
+  out_of?: number;
+  bands: GrowthBand[];
+  active: boolean;
+  sort_order: number;
+}
+
+export interface GrowthSource {
+  key: string;
+  name: string;
+}
+
+export interface SchemaField {
+  id: string;
+  section_key: string;
+  key: string;
+  label: string;
+  input_type: string;
+  required: boolean;
+  completion: boolean;
+  has_min: boolean;
+  min_value?: number;
+  has_max: boolean;
+  max_value?: number;
+  max_length?: number;
+  placeholder: string;
+  help_text: string;
+  options?: string[];
+  source: 'column' | 'custom';
+  source_table?: string;
+  source_column?: string;
+  active: boolean;
+  sort_order: number;
+}
+
+export interface SchemaSection {
+  id: string;
+  key: string;
+  title: string;
+  subtitle: string;
+  icon: string;
+  kind: 'fields' | 'custom';
+  completion_kind: 'all_required' | 'any_required' | 'custom' | 'none';
+  include_in_completion: boolean;
+  active: boolean;
+  sort_order: number;
+}
+
+export interface ProfileSchema {
+  sections: SchemaSection[];
+  fields: SchemaField[];
+}
+
+export function useGrowthLevels() {
+  return useQuery<{ levels: GrowthLevel[] }>({
+    queryKey: ['admin-growth-levels'],
+    queryFn: () => api('/admin/growth-levels'),
+  });
+}
+
+export function useSaveGrowthLevels() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (levels: GrowthLevel[]) =>
+      api<{ levels: GrowthLevel[] }>('/admin/growth-levels', {
+        method: 'PUT',
+        body: JSON.stringify({ levels }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-growth-levels'] }),
+  });
+}
+
+export function useGrowthMetrics() {
+  return useQuery<{ metrics: GrowthMetric[]; sources: GrowthSource[] }>({
+    queryKey: ['admin-growth-metrics'],
+    queryFn: () => api('/admin/growth-metrics'),
+  });
+}
+
+export function useSaveGrowthMetrics() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (metrics: GrowthMetric[]) =>
+      api<{ metrics: GrowthMetric[] }>('/admin/growth-metrics', {
+        method: 'PUT',
+        body: JSON.stringify({ metrics }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-growth-metrics'] }),
+  });
+}
+
+export function useProfileSchema() {
+  return useQuery<ProfileSchema>({
+    queryKey: ['admin-profile-schema'],
+    queryFn: () => api('/admin/profile-schema'),
+  });
+}
+
+export function useCreateSchemaSection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (s: Partial<SchemaSection>) =>
+      api<SchemaSection>('/admin/profile-schema/sections', { method: 'POST', body: JSON.stringify(s) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-profile-schema'] }),
+  });
+}
+
+export function useUpdateSchemaSection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (s: SchemaSection) =>
+      api<ProfileSchema>(`/admin/profile-schema/sections/${s.id}`, { method: 'PATCH', body: JSON.stringify(s) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-profile-schema'] }),
+  });
+}
+
+export function useDeleteSchemaSection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ message: string }>(`/admin/profile-schema/sections/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-profile-schema'] }),
+  });
+}
+
+export function useCreateSchemaField() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (f: Partial<SchemaField>) =>
+      api<SchemaField>('/admin/profile-schema/fields', { method: 'POST', body: JSON.stringify(f) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-profile-schema'] }),
+  });
+}
+
+export function useUpdateSchemaField() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (f: SchemaField) =>
+      api<ProfileSchema>(`/admin/profile-schema/fields/${f.id}`, { method: 'PATCH', body: JSON.stringify(f) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-profile-schema'] }),
+  });
+}
+
+export function useDeleteSchemaField() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ message: string }>(`/admin/profile-schema/fields/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-profile-schema'] }),
+  });
+}

@@ -36,7 +36,6 @@ interface BonusConfig {
 interface CycleConfig { month: number; day: number }
 interface SupportContact { email: string; phone: string }
 interface PayoutConfig { days: number }
-interface GrowthLevel { level: number; name: string; min: number; unlock: string }
 
 const PENALTY_LABELS: Record<string, string> = {
   seat_update_stale: 'Stale seat update',
@@ -83,7 +82,6 @@ export function TrustPanel() {
   const [cycle, setCycle] = useState<CycleConfig>({ month: 1, day: 1 });
   const [support, setSupport] = useState<SupportContact>({ email: '', phone: '' });
   const [payout, setPayout] = useState<PayoutConfig>({ days: 7 });
-  const [growth, setGrowth] = useState<GrowthLevel[]>([]);
 
   useEffect(() => {
     const r = rules.data?.rules;
@@ -93,7 +91,6 @@ export function TrustPanel() {
     if (r.score_cycle_reset) setCycle(r.score_cycle_reset as CycleConfig);
     if (r.support_contact) setSupport(r.support_contact as SupportContact);
     if (r.payout_cycle) setPayout(r.payout_cycle as PayoutConfig);
-    if (r.growth_levels) setGrowth(r.growth_levels as GrowthLevel[]);
   }, [rules.data]);
 
   if (rules.isLoading) {
@@ -117,9 +114,6 @@ export function TrustPanel() {
   function updateEarn(key: keyof Pick<BonusConfig, 'seat_update_streak' | 'sla_fast_response' | 'admission_secured'>, patch: Partial<EarnRule>) {
     setBonuses((prev) => (prev ? { ...prev, [key]: { ...prev[key], ...patch } } : prev));
   }
-  function updateGrowth(i: number, patch: Partial<GrowthLevel>) {
-    setGrowth((prev) => prev.map((g, idx) => (idx === i ? { ...g, ...patch } : g)));
-  }
 
   function saveAll() {
     save.mutate(
@@ -129,7 +123,6 @@ export function TrustPanel() {
         score_cycle_reset: cycle,
         support_contact: support,
         payout_cycle: payout,
-        growth_levels: growth,
       },
       {
         onSuccess: () => notify('Trust rules updated.'),
@@ -257,21 +250,6 @@ export function TrustPanel() {
           <Field label="Phone"><TInput value={support.phone} onChange={(e) => setSupport({ ...support, phone: e.target.value })} /></Field>
         </Card>
       </div>
-
-      {/* Growth levels */}
-      <Card className="p-4 sm:p-5 space-y-4">
-        <p className="text-sm font-semibold text-lumina-foreground">Growth levels</p>
-        <div className="space-y-3">
-          {growth.map((lv, i) => (
-            <div key={i} className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <Num label="Level" value={lv.level} onChange={(n) => updateGrowth(i, { level: n })} />
-              <Field label="Name"><TInput value={lv.name} onChange={(e) => updateGrowth(i, { name: e.target.value })} /></Field>
-              <Num label="Min leads" value={lv.min} onChange={(n) => updateGrowth(i, { min: n })} />
-              <Field label="Unlock"><TInput value={lv.unlock} onChange={(e) => updateGrowth(i, { unlock: e.target.value })} /></Field>
-            </div>
-          ))}
-        </div>
-      </Card>
 
       {/* Pending payouts */}
       <Card className="p-4 sm:p-5 space-y-4">
