@@ -55,6 +55,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		phttp.WriteError(w, err)
 		return
 	}
+	phttp.PublicCache(w)
 	phttp.JSON(w, http.StatusOK, map[string]interface{}{"partners": partners})
 }
 

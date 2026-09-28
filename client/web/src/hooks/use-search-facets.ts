@@ -22,13 +22,16 @@ interface FacetsResponse {
 
 // useSearchFacets fetches the search-sidebar option counts. The counts come
 // from the same course-level CASE expression used by the /colleges filter, so
-// the sidebar counts and the results they filter can never disagree.
-export function useSearchFacets() {
+// the sidebar counts and the results they filter can never disagree. Landing
+// ISR passes initialData so the client does not re-fetch on mount.
+export function useSearchFacets(initialData?: SearchFacets, staleTime?: number) {
   return useQuery<SearchFacets>({
     queryKey: ['search-facets'],
     queryFn: async () => {
       const res = await api<FacetsResponse>('/colleges/facets');
       return res.facets;
     },
+    initialData,
+    staleTime,
   });
 }

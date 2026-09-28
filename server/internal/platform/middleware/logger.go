@@ -8,6 +8,8 @@ import (
 	"net"
 	"net/http"
 	"time"
+
+	"github.com/aarvethu/server/internal/platform/config"
 )
 
 // maxErrorBodyBytes caps how much of an error response body the logger buffers
@@ -62,37 +64,45 @@ const slowRequestThreshold = 5 * time.Second
 
 // Logger logs one structured line per request with status and duration.
 // Health-check traffic is skipped to keep logs clean. The request ID, when
-// present (set by RequestID), is attached to the log line.
-func Logger(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/healthz" {
-			next.ServeHTTP(w, r)
-			return
-		}
-		start := time.Now()
-		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
-		next.ServeHTTP(sw, r)
+// present (set by RequestID), is attached to the log line. The resolved client
+// IP and the raw forwarded header are included so a shared/spoofed rate-limit
+// key can be diagnosed directly from production logs.
+func Logger(rateCfg config.RateLimitConfig) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/healthz" {
+				next.ServeHTTP(w, r)
+				return
+			}
+			start := time.Now()
+			sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
+			next.ServeHTTP(sw, r)
 
-		duration := time.Since(start)
-		attrs := []any{
-			"method", r.Method,
-			"path", r.URL.Path,
-			"status", sw.status,
-			"duration_ms", duration.Milliseconds(),
-			"request_id", r.Header.Get("X-Request-ID"),
-		}
-		// Distinguish "no valid credentials" from "bad credentials" on 401s:
-		// surface the API error message (e.g. "invalid email or password" vs
-		// "not authenticated") written by phttp.WriteError.
-		if reason := errorReason(&sw.body); reason != "" {
-			attrs = append(attrs, "reason", reason)
-		}
-		if duration >= slowRequestThreshold {
-			slog.Warn("slow request", attrs...)
-			return
-		}
-		slog.Info("request", attrs...)
-	})
+			duration := time.Since(start)
+			attrs := []any{
+				"method", r.Method,
+				"path", r.URL.Path,
+				"status", sw.status,
+				"duration_ms", duration.Milliseconds(),
+				"request_id", r.Header.Get("X-Request-ID"),
+				"ip", ClientIP(r, rateCfg),
+			}
+			if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+				attrs = append(attrs, "xff", xff)
+			}
+			// Distinguish "no valid credentials" from "bad credentials" on 401s:
+			// surface the API error message (e.g. "invalid email or password" vs
+			// "not authenticated") written by phttp.WriteError.
+			if reason := errorReason(&sw.body); reason != "" {
+				attrs = append(attrs, "reason", reason)
+			}
+			if duration >= slowRequestThreshold {
+				slog.Warn("slow request", attrs...)
+				return
+			}
+			slog.Info("request", attrs...)
+		})
+	}
 }
 
 // errorReason extracts the "error" field from a buffered API error JSON body.

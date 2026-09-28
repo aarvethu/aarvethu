@@ -38,6 +38,8 @@ export interface CollegeCard {
  export interface UseCollegesOptions {
    enabled?: boolean;
    placeholderData?: (previousData: CollegesResponse | undefined) => CollegesResponse | undefined;
+   initialData?: CollegesResponse;
+   staleTime?: number;
  }
  
   // SearchFilters mirrors the backend catalog.SearchFilters.
@@ -86,5 +88,7 @@ export interface CollegeCard {
     queryFn: () => api<CollegesResponse>(`/colleges${params}`),
     enabled: options?.enabled,
     placeholderData: options?.placeholderData,
+    initialData: options?.initialData,
+    staleTime: options?.staleTime,
   });
 }

@@ -95,14 +95,25 @@ JWT_SECRET=<openssl_rand_base64_32>
 JWT_ACCESS_TTL=15m
 JWT_REFRESH_TTL=720h
 CORS_ORIGINS=http://localhost:3000,http://localhost:3001,https://<YOUR-APP>.vercel.app
-# Fixed-window rate limiter (server-architecture §4). Public GET /api/colleges*
-# reads use the catalog budget; auth/mutations/consoles use the strict budget.
-# Each class has its own Valkey window key, so read traffic never consumes the
-# strict budget. Rejected requests are rolled back (DECR) and return Retry-After.
-RATE_LIMIT_PER_MINUTE=300 # catalog reads per IP per minute
-RATE_LIMIT_BURST=900 # catalog burst ceiling
-RATE_LIMIT_STRICT_PER_MINUTE=100 # strict (auth/mutations/consoles) per IP per minute
-RATE_LIMIT_STRICT_BURST=200 # strict burst ceiling
+# Fixed-window rate limiter (server-architecture §4). Three classes:
+#   public  — GET/HEAD /api/colleges*, /api/partners, /api/legal/*, /api/ws
+#   strict  — everything else under /api (auth/mutations/consoles)
+#   internal— /healthz and non-/api paths: never limited
+# The effective ceiling of a class is limit + burst (burst extends, never
+# replaces, the steady rate). A rejected request is rolled back (DECR) and
+# returns Retry-After + RateLimit-* headers. RATE_LIMIT_PER_MINUTE/_BURST remain
+# aliases for the public class.
+RATE_LIMIT_PUBLIC_PER_MINUTE=600 # public reads per client per minute
+RATE_LIMIT_PUBLIC_BURST=600 # public burst allowance (ceiling = 1200)
+RATE_LIMIT_STRICT_PER_MINUTE=120 # strict (auth/mutations/consoles) per client per minute
+RATE_LIMIT_STRICT_BURST=180 # strict burst allowance (ceiling = 300)
+RATE_LIMIT_IP_CEILING_PER_MINUTE=3000 # coarse per-IP abuse ceiling over the public class
+# Trusted-proxy client-IP resolution. The client IP is counted from the RIGHT of
+# the forwarded chain, so a client-supplied prefix can never move its own bucket.
+# Production is browser → Vercel → Render LB → Go = 2. A wrong value collapses
+# many users into one bucket — see the 429 triage runbook below.
+CLIENT_IP_HEADER=X-Forwarded-For # or CF-Connecting-IP / X-Real-IP
+TRUSTED_PROXY_HOPS=1 # production = 2
 # Realtime WebSocket (server-architecture §5.6a). WS_ORIGINS defaults to CORS_ORIGINS.
 WS_ORIGINS=
 WS_MAX_CONNS_PER_USER=5
@@ -220,6 +231,46 @@ single `POST /api/auth/login`; it must succeed within the 15s auth deadline
 > `acquired_conns`, `acquire_count`, `acquire_duration_ms`) so a slow probe can
 > be attributed to a cold dependency vs pool starvation vs a slow query.
 > Requests over 5s are logged at WARN (`middleware.Logger`, `slow request`).
+
+### Rate-limit 429 triage (2026-09-28)
+
+**Symptom:** a whole landing-page bootstrap set (`/api/colleges`, `/stats`,
+`/categories`, `/facets`, `/partners`, `/auth/me`) is rejected at once; the page
+loads with empty rails and only recovers on a manual reload.
+
+**Why it happened:** the client IP was parsed from the **left** of
+`X-Forwarded-For`, so behind Vercel→Render every visitor shared one bucket (or a
+client could spoof the key); the public reads `/api/partners` and `/auth/me`
+were charged to the strict class; and `burst` *replaced* rather than *extended*
+the per-minute limit (`max(limit, burst)`), so the documented knobs were dead.
+The fix (server-architecture §4): rightmost-anchored trusted-hop parsing,
+three classes, original client with a 60s revalidate and `initialData`, and a
+public `Cache-Control` on the identity-free reads.
+
+**Diagnosis runbook (no behaviour change):**
+
+1. Reload the landing page from a known IP; note the visitor's real IP.
+2. In the Render logs, filter `rate limited` (the limiter logs `class`, `key`,
+   `count`, `limit`, `retry_after`, `reason`); request logs now also carry `ip`
+   and `xff` (`middleware.Logger`).
+3. Compare the logged resolved `ip` with the visitor's real IP:
+   - a Vercel/Render/proxy IP → the hop count is wrong (set
+     `TRUSTED_PROXY_HOPS=2` in production).
+   - the visitor's real IP → the cause is volume/bots; raise the public budget
+     or let the edge/ISR absorb it.
+   - **no** Render `status=429` line while the browser got one → the 429 came
+     from Vercel's edge, not this API (check Vercel usage/WAF/DDoS mitigation).
+
+**Immediate mitigation without a deploy:** the enforced ceiling is
+`limit + burst`; raising `RATE_LIMIT_PUBLIC_BURST` / `RATE_LIMIT_STRICT_BURST`
+in the Render dashboard is the only lever that takes effect on the running
+process. Restart the API after changing any env var (Go does not hot-reload,
+AGENTS.md §4).
+
+**Verify locally:** run the API with `RATE_LIMIT_PUBLIC_PER_MINUTE=5` and
+`RATE_LIMIT_PUBLIC_BURST=0`, then confirm `RateLimit-*` headers, the logged
+`rate limited` line, client auto-retry for a short `Retry-After`, and that
+`/healthz` is never limited.
 
 ---
 

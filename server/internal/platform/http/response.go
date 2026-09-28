@@ -27,6 +27,15 @@ func NoContent(w http.ResponseWriter) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// PublicCache marks an identity-free public read as cacheable by browsers and
+// shared caches. s-maxage/stale-while-revalidate let an edge (Vercel) absorb
+// bursts, so the landing/search hot path stops translating traffic into
+// upstream rate-limit budget. Only apply to handlers that read no cookie or
+// session context.
+func PublicCache(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "public, max-age=30, s-maxage=60, stale-while-revalidate=300")
+}
+
 // Error writes a standard error response: {"error": "message"}.
 func Error(w http.ResponseWriter, status int, message string) {
 	JSON(w, status, map[string]string{"error": message})

@@ -78,7 +78,8 @@ client/web/
     │   └── login_image.webp       # /login right-panel brand image
     ├── app/                       # App Router — thin orchestrators, dispatch to features/
     │   ├── layout.tsx             # Root layout: QueryProvider + AuthProvider + RealtimeBridge + AppShell
-    │   ├── page.tsx               # / landing — hero + popular colleges (useColleges)
+    │   ├── page.tsx               # / landing — ISR server component (§6.1ah)
+    │   ├── landing-view.tsx       # / landing client view (unchanged pixel markup, initialData)
     │   ├── about/page.tsx         # /about — static About page
     │   ├── terms/page.tsx         # /terms — GET /api/legal/terms
     │   ├── refund-policy/page.tsx # /refund-policy — GET /api/legal/refund_policy

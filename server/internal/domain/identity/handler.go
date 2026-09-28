@@ -5,34 +5,24 @@ package identity
 
 import (
 	"errors"
-	"net"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/aarvethu/server/internal/platform/config"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	pmw "github.com/aarvethu/server/internal/platform/middleware"
 )
-
-// clientIP extracts the bare IP address from an http.Request's RemoteAddr.
-// RemoteAddr is "host:port"; the sessions.ip_address column is inet, so the
-// port must be stripped before it can be stored.
-func clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
-}
 
 // Handler holds the identity HTTP handler dependencies.
 type Handler struct {
 	svc          *Service
 	isProduction bool
+	rateCfg      config.RateLimitConfig
 }
 
-func NewHandler(svc *Service, isProduction bool) *Handler {
-	return &Handler{svc: svc, isProduction: isProduction}
+func NewHandler(svc *Service, isProduction bool, rateCfg config.RateLimitConfig) *Handler {
+	return &Handler{svc: svc, isProduction: isProduction, rateCfg: rateCfg}
 }
 
 // Register handles POST /auth/register.
@@ -49,7 +39,7 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ip := clientIP(r)
+	ip := pmw.ClientIP(r, h.rateCfg)
 	ua := r.UserAgent()
 
 	user, access, refresh, err := h.svc.Register(r.Context(), tx, req, ip, ua)
@@ -81,7 +71,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ip := clientIP(r)
+	ip := pmw.ClientIP(r, h.rateCfg)
 	ua := r.UserAgent()
 
 	user, access, refresh, err := h.svc.Login(r.Context(), tx, req, ip, ua)
@@ -131,7 +121,7 @@ func (h *Handler) VerifyOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ip := clientIP(r)
+	ip := pmw.ClientIP(r, h.rateCfg)
 	ua := r.UserAgent()
 
 	user, access, refresh, err := h.svc.VerifyOTP(r.Context(), tx, req, ip, ua)
@@ -163,7 +153,7 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ip := clientIP(r)
+	ip := pmw.ClientIP(r, h.rateCfg)
 	ua := r.UserAgent()
 
 	user, access, refresh, err := h.svc.Refresh(r.Context(), tx, cookie.Value, ip, ua)

@@ -33,23 +33,52 @@
 > `ap-south-1` ↔ Render Singapore) is the structural fix; see
 > `docs/DEPLOYMENT.md` §5.
 
-> **Rate limiting — fixed window, two budget classes (`platform/middleware/ratelimit.go`).**
-> The global limiter keys a Valkey `INCR ratelimit:{class}:{ip}:{unix-minute}` window
-> per client IP. Two independent classes: public `GET`/`HEAD /api/colleges*` reads
-> (list/profile/stats/categories/facets/cutoffs) use the generous catalog budget
-> (`RATE_LIMIT_PER_MINUTE`, default 300), while auth, mutations and console routes
-> use the strict budget (`RATE_LIMIT_STRICT_PER_MINUTE`, default 100). Class-scoped
-> keys mean catalog reads never consume the strict budget. A rejected request has
-> its `INCR` rolled back with `DECR` and receives a `Retry-After` header, so a 429
-> never consumes quota and a saturated window recovers as soon as traffic eases.
-> `clientIP()` strips the ephemeral port and honors the first `X-Forwarded-For`
-> entry, so direct clients (mobile) are keyed by IP rather than by connection.
-> Fail-open on Valkey outage (availability over strict limiting).
+> **Rate limiting — fixed window, three budget classes (`platform/middleware/ratelimit.go`).**
+> The global limiter keys a Valkey `INCR ratelimit:{class}:{key}:{unix-minute}`
+> window per client. Three classes:
+>
+> - **public** — `GET`/`HEAD /api/colleges*`, `/api/partners`, `/api/legal/*`
+>   and the `/api/ws` upgrade. Generous. Keyed by a server-issued, HMAC-signed,
+>   HttpOnly `aarvethu_cid` cookie (issued on first anonymous sight) with a
+>   coarse per-IP ceiling (`RATE_LIMIT_IP_CEILING_PER_MINUTE`) so a client that
+>   deletes its cookie cannot mint unbounded buckets.
+> - **strict** — everything else under `/api` (auth bootstrap/OTP/refresh, all
+>   mutations, all console reads). Keyed by authenticated identity when present
+>   (so one NAT/proxy share cannot collapse every user), else IP. The limiter
+>   runs *after* Auth for this reason.
+> - **internal** — `/healthz` and any non-`/api` path: **never** limited. A
+>   health probe must never be able to read as an unhealthy service.
+>
+> The effective ceiling of a class is **limit + burst** (burst extends the
+> steady rate; it never replaces it). `RATE_LIMIT_PUBLIC_PER_MINUTE`/`_BURST`
+> (defaults 600+600), `RATE_LIMIT_STRICT_PER_MINUTE`/`_BURST` (120+180);
+> `RATE_LIMIT_PER_MINUTE`/`_BURST` remain aliases for the public class.
+> `config.validate()` refuses a strict ceiling larger than the public one.
+> A rejected request has its `INCR` rolled back with `DECR` and receives
+> `Retry-After` plus `RateLimit-Limit`/`-Remaining`/`-Reset`; every rejection is
+> logged with its class and key (`rate limited`), and `middleware.Logger`
+> records the resolved `ip` and raw `xff`, so a shared/spoofed key is
+> diagnosable from logs. Fail-open on Valkey outage (availability over strict
+> limiting).
+>
+> **Trusted-proxy client IP.** `ClientIP(r, cfg)` counts from the **right** of
+> the configured forwarded header (`CLIENT_IP_HEADER`, default
+> `X-Forwarded-For`; `CF-Connecting-IP`/`X-Real-IP` used verbatim when named),
+> skipping `TRUSTED_PROXY_HOPS` entries (production browser → Vercel → Render LB
+> → Go = **2**). A client-supplied prefix can therefore never move its own
+> bucket; a chain shorter than the hop count falls back to `RemoteAddr`
+> (untrusted). A one-time WARN fires when the resolved key looks
+> private/loopback while a forwarded header is present, so a wrong hop count is
+> loud rather than silent. `identity.Handler` uses the same resolver for
+> `sessions.ip_address`, so audit rows record the real client, not the LB.
 >
 > **Public aggregate cache.** `GetPlatformStats` / `GetCategoryCounts` are
 > memoized in Valkey for 60s (`catalog/service.go`, `platform/cache`), so the hot
 > landing-page aggregates cost at most one DB hit per minute regardless of traffic.
-> This is what makes the generous catalog read budget safe for Neon.
+> The identity-free public reads additionally send `Cache-Control: public,
+> max-age=30, s-maxage=60, stale-while-revalidate=300` (`phttp.PublicCache`) so a
+> shared edge can absorb bursts. Together these keep the generous public budget
+> safe for Neon.
 
 ## 5. API Endpoint Map
  

@@ -39,7 +39,12 @@ import (
 
 // New builds the chi router with the full middleware chain and all domain routes.
 // Middleware order (server-architecture.md §4):
-// Request → recover → request-id → logger → cors → ratelimit → csrf → auth → rls → handler
+// Request → recover → request-id → logger → cors → csrf → auth → ratelimit → rls → handler
+//
+// RateLimit runs after Auth so the strict class can key by authenticated
+// identity (one NAT/proxy share cannot collapse every user). Auth lets the
+// pre-session /api/auth/* routes through untouched, so login/OTP stay
+// IP-bounded.
 //
 // It returns the handler plus a close func that gracefully shuts down the
 // realtime hub (all hijacked WebSocket connections + the Valkey bridge).
@@ -54,15 +59,25 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 	hub := realtime.NewHub(cfg.WS, authorizer, vclient)
 	rtHandler := realtime.NewHandler(cfg.WS, hub, vclient)
 
+	// Log the enforced budgets once at boot so the running values are visible
+	// in Render logs rather than inferred from a dashboard that may be stale.
+	slog.Info("ratelimit config",
+		"public_ceiling", cfg.RateLimit.PublicPerMinute+cfg.RateLimit.PublicBurst,
+		"strict_ceiling", cfg.RateLimit.StrictPerMinute+cfg.RateLimit.StrictBurst,
+		"ip_ceiling", cfg.RateLimit.IPCeilingPerMinute,
+		"client_ip_header", cfg.RateLimit.ClientIPHeader,
+		"trusted_hops", cfg.RateLimit.TrustedHops,
+	)
+
 	// Middleware chain — each function returns func(http.Handler) http.Handler,
 	// which is exactly what chi's r.Use expects.
 	r.Use(middleware.Recover)
 	r.Use(middleware.RequestID)
-	r.Use(middleware.Logger)
+	r.Use(middleware.Logger(cfg.RateLimit))
 	r.Use(middleware.CORS(cfg.CORS))
-	r.Use(middleware.RateLimit(vclient, cfg.RateLimit))
 	r.Use(middleware.CSRF(vclient))
 	r.Use(middleware.Auth(cfg.JWT))
+	r.Use(middleware.RateLimit(vclient, cfg.RateLimit, cfg.JWT.Secret, cfg.IsProduction()))
 	r.Use(middleware.RLS(pool, cfg.DB.StatementTimeout))
 	r.Use(middleware.SecurityHeaders)
 	r.Use(middleware.BodyLimit(10 << 20)) // 10MB
@@ -115,7 +130,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		// Identity domain — /api/auth/{register,login,refresh,logout,me}.
 		identityRepo := identity.NewRepository()
 		identitySvc := identity.NewService(identityRepo, cfg.JWT, cfg.OTPDevCode, cfg.OTPMockEnabled, cfg.IsProduction())
-		identityHandler := identity.NewHandler(identitySvc, cfg.IsProduction())
+		identityHandler := identity.NewHandler(identitySvc, cfg.IsProduction(), cfg.RateLimit)
 		identityHandler.Routes(r)
 
 		// System domain — /api/legal/terms (public read of current legal docs).

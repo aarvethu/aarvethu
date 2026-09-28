@@ -55,6 +55,7 @@ func (h *Handler) Routes(r chi.Router) {
 		return
 	}
 
+	phttp.PublicCache(w)
 	phttp.JSON(w, http.StatusOK, doc)
 }
 

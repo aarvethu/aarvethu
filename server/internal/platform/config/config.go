@@ -90,19 +90,45 @@ type CORSConfig struct {
 	Origins []string
 }
 
-// RateLimitConfig bounds requests per client IP over a fixed 60s window. The
-// catalog class covers public GET /api/colleges* reads (list/profile/stats/
-// categories/facets/cutoffs); all other traffic uses the strict class so the
-// generous read budget can never weaken auth or mutation protection.
+// RateLimitConfig bounds requests per client over a fixed 60s window. Three
+// classes (server-architecture.md §4):
+//
+//   - public  — anonymous GET/HEAD reads on /api/colleges*, /api/partners,
+//     /api/legal/* and the /api/ws upgrade. Generous; the landing/search hot
+//     path. These reads never consume the strict budget.
+//   - strict  — everything else under /api (auth bootstrap/OTP/refresh, all
+//     mutations, all console reads). Keyed by authenticated identity when
+//     present, so one NAT/proxy share cannot collapse every user.
+//   - internal — /healthz and non-/api paths: never limited (a health probe
+//     must not be able to read as an unhealthy service).
+//
+// The effective ceiling for a class is limit + burst (never max()); burst is a
+// genuine small allowance above the steady rate, not a replacement for it.
 type RateLimitConfig struct {
-	// CatalogPerMinute / CatalogBurst apply to public catalog reads. A single
-	// landing-page visit costs ~10–12 requests, so the default is calibrated
-	// for ~25+ visitors/min/IP of headroom.
-	CatalogPerMinute int
-	CatalogBurst     int
+	// PublicPerMinute / PublicBurst apply to public reads. A single landing
+	// page visit costs a handful of requests, so the default leaves headroom
+	// for many visitors/min/client. RATE_LIMIT_PER_MINUTE / RATE_LIMIT_BURST
+	// remain aliases for these two knobs.
+	PublicPerMinute int
+	PublicBurst     int
 	// StrictPerMinute / StrictBurst apply to auth, mutations and console routes.
 	StrictPerMinute int
 	StrictBurst     int
+	// IPCeilingPerMinute is the coarse per-IP abuse ceiling applied on top of
+	// per-client keying for the public class. It tolerates NAT/proxy sharing
+	// (defaults high) but stops a client that deletes its client cookie from
+	// getting an unbounded number of buckets.
+	IPCeilingPerMinute int
+	// ClientIPHeader names the header carrying the client IP in production.
+	// Defaults to X-Forwarded-For; CF-Connecting-IP / X-Real-IP are also
+	// supported when named explicitly.
+	ClientIPHeader string
+	// TrustedHops is the number of trusted proxies between the client and the
+	// API. The client IP is counted from the RIGHT of the forwarded chain, so
+	// a client-supplied prefix can never move its own bucket. Production is
+	// browser → Vercel → Render LB → Go = 2. A wrong value collapses many
+	// users into one bucket — see docs/DEPLOYMENT.md §3 (429 triage).
+	TrustedHops int
 }
 
 // WSConfig tunes the realtime WebSocket channel (server-architecture §5.6a).
@@ -171,10 +197,14 @@ func Load() (*Config, error) {
 			Origins: strings.Split(getEnv("CORS_ORIGINS", "http://localhost:3000"), ","),
 		},
 		RateLimit: RateLimitConfig{
-			CatalogPerMinute: getEnvInt("RATE_LIMIT_PER_MINUTE", 300),
-			CatalogBurst:     getEnvInt("RATE_LIMIT_BURST", 900),
-			StrictPerMinute:  getEnvInt("RATE_LIMIT_STRICT_PER_MINUTE", 100),
-			StrictBurst:      getEnvInt("RATE_LIMIT_STRICT_BURST", 200),
+			PublicPerMinute: getEnvInt("RATE_LIMIT_PUBLIC_PER_MINUTE", getEnvInt("RATE_LIMIT_PER_MINUTE", 600)),
+			PublicBurst:     getEnvInt("RATE_LIMIT_PUBLIC_BURST", getEnvInt("RATE_LIMIT_BURST", 600)),
+			StrictPerMinute: getEnvInt("RATE_LIMIT_STRICT_PER_MINUTE", 120),
+			StrictBurst:     getEnvInt("RATE_LIMIT_STRICT_BURST", 180),
+
+			IPCeilingPerMinute: getEnvInt("RATE_LIMIT_IP_CEILING_PER_MINUTE", 3000),
+			ClientIPHeader:     getEnv("CLIENT_IP_HEADER", "X-Forwarded-For"),
+			TrustedHops:        getEnvInt("TRUSTED_PROXY_HOPS", 1),
 		},
 		// Payment: PaymentConfig{
 		// 	Mode:           getEnv("PAYMENT_MODE", "sandbox"),
@@ -211,6 +241,16 @@ func (c *Config) validate() error {
 	}
 	if len(c.JWT.Secret) < 32 {
 		return fmt.Errorf("JWT_SECRET must be at least 32 bytes")
+	}
+	// Never let the strict budget exceed the public one: a copy-paste that
+	// silently inverted them would weaken auth/mutation protection
+	// (server-architecture.md §4).
+	if strict, public := c.RateLimit.StrictPerMinute+c.RateLimit.StrictBurst,
+		c.RateLimit.PublicPerMinute+c.RateLimit.PublicBurst; strict > public {
+		return fmt.Errorf("rate limit: strict ceiling %d must not exceed public ceiling %d", strict, public)
+	}
+	if c.RateLimit.TrustedHops < 1 {
+		return fmt.Errorf("TRUSTED_PROXY_HOPS must be at least 1")
 	}
 	// In development, external integration keys (R2, Razorpay,
 	// bank encryption) are optional — their services fall back to mock mode.

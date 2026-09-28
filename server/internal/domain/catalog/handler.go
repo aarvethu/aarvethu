@@ -55,6 +55,7 @@ func (h *Handler) GetStats(w http.ResponseWriter, r *http.Request) {
 		phttp.WriteError(w, err)
 		return
 	}
+	phttp.PublicCache(w)
 	phttp.JSON(w, http.StatusOK, map[string]interface{}{
 		"stats": stats,
 	})
@@ -77,6 +78,7 @@ func (h *Handler) GetCategories(w http.ResponseWriter, r *http.Request) {
 	if categories == nil {
 		categories = []CategoryCount{}
 	}
+	phttp.PublicCache(w)
 	phttp.JSON(w, http.StatusOK, map[string]interface{}{
 		"categories": categories,
 	})
@@ -106,6 +108,7 @@ func (h *Handler) GetSearchFacets(w http.ResponseWriter, r *http.Request) {
 	if facets.States == nil {
 		facets.States = []SearchFacetCount{}
 	}
+	phttp.PublicCache(w)
 	phttp.JSON(w, http.StatusOK, map[string]interface{}{
 		"facets": facets,
 	})
@@ -125,6 +128,7 @@ func (h *Handler) GetCutoffs(w http.ResponseWriter, r *http.Request) {
 		phttp.WriteError(w, err)
 		return
 	}
+	phttp.PublicCache(w)
 	phttp.JSON(w, http.StatusOK, map[string]interface{}{
 		"cutoffs": cutoffs,
 		"count":   len(cutoffs),
@@ -218,6 +222,7 @@ func (h *Handler) SearchColleges(w http.ResponseWriter, r *http.Request) {
 	if cards == nil {
 		cards = []CollegeCard{}
 	}
+	phttp.PublicCache(w)
 	phttp.JSON(w, http.StatusOK, map[string]interface{}{
 		"colleges": cards,
 		"count":    len(cards),
@@ -256,6 +261,7 @@ func (h *Handler) GetSitemap(w http.ResponseWriter, r *http.Request) {
 	if entries == nil {
 		entries = []SitemapEntry{}
 	}
+	phttp.PublicCache(w)
 	phttp.JSON(w, http.StatusOK, map[string]interface{}{"colleges": entries})
 }
 

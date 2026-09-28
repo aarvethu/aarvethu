@@ -13,15 +13,18 @@
    categories: CategoryCount[];
  }
 
- // useCollegeCategories fetches the institution-type buckets. Only categories
- // present in verified data are returned (real counts — the tiles fill toward the
- // image as data grows, doc §6.1c).
- export function useCollegeCategories() {
-   return useQuery<CategoryCount[]>({
-     queryKey: ['college-categories'],
-     queryFn: async () => {
-       const res = await api<CategoriesResponse>('/colleges/categories');
-       return res.categories;
-     },
-   });
- }
+// useCollegeCategories fetches the institution-type buckets. Only categories
+// present in verified data are returned (real counts — the tiles fill toward the
+// image as data grows, doc §6.1c). Landing ISR passes initialData so the client
+// does not re-fetch on mount.
+export function useCollegeCategories(initialData?: CategoryCount[], staleTime?: number) {
+  return useQuery<CategoryCount[]>({
+    queryKey: ['college-categories'],
+    queryFn: async () => {
+      const res = await api<CategoriesResponse>('/colleges/categories');
+      return res.categories;
+    },
+    initialData,
+    staleTime,
+  });
+}

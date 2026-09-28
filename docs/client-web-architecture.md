@@ -1701,3 +1701,36 @@ gated on **confirmed admissions made**:
 
 Files: `features/college/tabs/growth.tsx`, `features/college/hooks.ts`,
 `styles/globals.css`, `tailwind.config.ts`.
+
+### §6.1ah Landing ISR + 429 UX (user-directed, 2026-09-28)
+
+Fix for the platform-wide 429s caused by an uncached, chatty landing page plus a
+shared rate-limit key (server-architecture §4).
+
+- **`/` is now ISR**, not a client-only page. `app/page.tsx` is a **server
+  component** (`export const revalidate = 60`) that reads the five public
+  payloads via `lib/public-catalog.ts` helpers and renders the unchanged pixel
+  markup from `app/landing-view.tsx`. N visitors therefore cost at most one
+  upstream read per TTL instead of five uncached client calls each.
+- **`initialData` handoff.** `useColleges`, `usePlatformStats`,
+  `useCollegeCategories`, `useSearchFacets` and `useLandingPartners` accept an
+  optional `initialData` (+ `staleTime`) and are seeded from the server payload
+  with `staleTime: 5 * 60_000`, mirroring the proven `useCollegeDetail` +
+  `/colleges/[id]` pattern. A failed server fetch (null) falls back to the
+  normal client fetch. Zero markup change — §3.3 fidelity is preserved.
+- **Public read cache headers.** Identity-free reads (catalog list/stats/
+  categories/facets/cutoffs/sitemap, `/partners`, `/legal/*`) send
+  `Cache-Control: public, max-age=30, s-maxage=60, stale-while-revalidate=300`
+  (`phttp.PublicCache`). College **detail** is intentionally excluded — it
+  records a real profile view, so edge-caching it would undercount analytics.
+- **429 UX.** `api-client.ts` parses `Retry-After` into a `RateLimitError`
+  (`retryAfterMs`). A safe read retries once when the wait is ≤5s; the
+  `QueryProvider` retry policy retries a GET 429 up to twice honouring
+  `retryAfterMs`, while 401/403 stay terminal and mutations are never retried.
+  The landing rail shows a friendly "High traffic right now — retrying in ~Ns"
+  state instead of an empty rail. `/healthz` is never rate-limited.
+- **Crawlers.** AI crawlers stay allowed (`app/robots.ts`); ISR is the
+  mitigation for their load, per the product decision of 2026-09-28.
+
+Files: `app/page.tsx`, `app/landing-view.tsx`, `lib/public-catalog.ts`,
+`lib/api-client.ts`, `lib/query-provider.tsx`, `hooks/use-*.ts`.

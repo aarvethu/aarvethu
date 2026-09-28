@@ -23,10 +23,11 @@ export interface LandingPartner {
 
 const TEN_MINUTES = 10 * 60 * 1000;
 
-export function useLandingPartners() {
+export function useLandingPartners(initialData?: LandingPartner[], staleTime = TEN_MINUTES) {
   return useQuery<{ partners: LandingPartner[] }>({
     queryKey: ['landing-partners'],
     queryFn: () => api('/partners'),
-    staleTime: TEN_MINUTES,
+    initialData: initialData ? { partners: initialData } : undefined,
+    staleTime,
   });
 }

@@ -165,6 +165,26 @@
   `docs/server-architecture.md` §5.15/§5.16 and
   `docs/client-web-architecture.md` §6.1af.
 
+ ### 3.9 Rate limiting, public reads & client IP (user-directed, 2026-09-28)
+ - **Public reads never consume the strict budget.** The limiter has three
+   classes — `public` (GET/HEAD `/api/colleges*`, `/api/partners`, `/api/legal/*`,
+   `/api/ws`), `strict` (all other `/api`), and `internal` (`/healthz` + non-API:
+   **never** limited, so a health probe can never read as unhealthy).
+ - **Every 429 is logged with its class and key** (`rate limited`), every
+   response carries `RateLimit-Limit/-Remaining/-Reset`, and rejection is rolled
+   back with `DECR`. `middleware.Logger` records the resolved `ip` and raw `xff`.
+ - **Burst extends the limit; the ceiling is `limit + burst`** — never `max()`.
+   `config.validate()` rejects a strict ceiling larger than the public one.
+ - **Client IP is counted from the RIGHT of the forwarded chain**, skipping
+   `TRUSTED_PROXY_HOPS` (production = 2: browser → Vercel → Render LB → Go), so a
+   client-supplied prefix cannot move its bucket. A wrong hop count collapses
+   users into one bucket — the limiter warns once if the resolved key is
+   private/loopback with a forwarded header present. See `docs/DEPLOYMENT.md` §3
+   (429 triage) and `docs/server-architecture.md` §4.
+ - **Landing data is ISR, not per-visitor.** `/` is a server component
+   (`revalidate = 60`) that seeds the client hooks with `initialData`; do not add
+   new uncached landing fetches. Identity-free public reads send `phttp.PublicCache`.
+
  ### 4. Verification
  - **Server:** `go build ./...`, `go vet ./...`, `go test ./...`.
  - **Client:** `npx tsc --noEmit`, `npm run lint`, `npm run build`.

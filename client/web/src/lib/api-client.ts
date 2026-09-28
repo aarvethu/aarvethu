@@ -53,6 +53,31 @@ export class ApiTransportError extends Error {
   }
 }
 
+// A 429 carries the server's Retry-After as retryAfterMs so callers (and the
+// query retry policy) can wait exactly one window instead of giving up — a
+// rate-limited read is transient, not terminal.
+export class RateLimitError extends ApiError {
+  constructor(
+    public retryAfterMs: number,
+    body: { error: string; fields?: Record<string, string> },
+  ) {
+    super(429, body);
+    this.name = 'RateLimitError';
+  }
+}
+
+// parseRetryAfterMs reads Retry-After in either delta-seconds or HTTP-date form.
+// Returns 0 when absent/unparseable.
+function parseRetryAfterMs(res: Response): number {
+  const raw = res.headers.get('Retry-After');
+  if (!raw) return 0;
+  const seconds = Number.parseInt(raw, 10);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+  const date = Date.parse(raw);
+  if (!Number.isNaN(date)) return Math.max(0, date - Date.now());
+  return 0;
+}
+
 export type UploadProgress = { loaded: number; total: number; percent: number };
 
 // readErrorBody turns a non-2xx Response into an ApiError body. A JSON body with
@@ -227,6 +252,27 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
     const retry = await requestWithReadRetry(path, options);
     if (!retry.ok) throw new ApiError(retry.status, await readErrorBody(retry));
     return retry.json() as Promise<T>;
+  }
+
+  // A 429 is transient. For a safe read, wait out a short Retry-After once and
+  // retry — this absorbs a window boundary without a manual reload. Never retry
+  // a mutation, and never wait out a long window here (the query retry policy
+  // handles that with the full retryAfterMs).
+  if (res.status === 429) {
+    const retryAfterMs = parseRetryAfterMs(res);
+    if (isSafeRead(options) && retryAfterMs > 0 && retryAfterMs <= 5000) {
+      await sleep(retryAfterMs);
+      const retry = await requestWithReadRetry(path, options);
+      if (retry.ok) {
+        if (retry.status === 204) return undefined as T;
+        return retry.json() as Promise<T>;
+      }
+      if (retry.status === 429) {
+        throw new RateLimitError(parseRetryAfterMs(retry), await readErrorBody(retry));
+      }
+      throw new ApiError(retry.status, await readErrorBody(retry));
+    }
+    throw new RateLimitError(retryAfterMs, await readErrorBody(res));
   }
 
   if (!res.ok) {
