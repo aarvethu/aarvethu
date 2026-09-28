@@ -242,8 +242,16 @@ func (s *PortalService) GetPortal(ctx context.Context, tx pgx.Tx, collegeID, use
 		if err != nil {
 			return nil, err
 		}
-		growth, err := s.buildGrowthTiers(ctx, tx, collegeID, leads, analytics,
-			completion.Percent, arv.Score, s.trust.Rules().GrowthTiers)
+		levels, err := s.cfg.LoadGrowthLevels(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		metrics, err := s.cfg.LoadGrowthMetrics(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		growth, err := s.buildGrowthTiers(ctx, tx, collegeID, detail, leads, analytics,
+			completion.Percent, arv.Score, levels, metrics)
 		if err != nil {
 			return nil, err
 		}
@@ -329,14 +337,6 @@ type growthBand struct {
 	Label string
 }
 
-// Fixed bands for the score / completion / conversion rows (mirror the ARV
-// zones and the reference matrix).
-var (
-	growthScoreBands      = []growthBand{{0, "0 to 49"}, {50, "50 to 69"}, {70, "70 to 84"}, {85, "85 to 100"}}
-	growthCompletionBands = []growthBand{{0, "0 to 49"}, {50, "50 to 74"}, {75, "75 to 99"}, {100, "100"}}
-	growthConversionBands = []growthBand{{0, "0 to 9"}, {10, "10 to 24"}, {25, "25 to 49"}, {50, "50+"}}
-)
-
 // buildCells derives one metric row's cells + highest achieved column from a
 // raw value. hintFn (optional) supplies a per-column hint (e.g. "+100 cr").
 func buildCells(bands []growthBand, raw int, hintFn func(i int) string) ([]GrowthMetricCell, int) {
@@ -354,30 +354,82 @@ func buildCells(bands []growthBand, raw int, hintFn func(i int) string) ([]Growt
 	return cells, achieved
 }
 
-// tierRangeLabel renders "min to next-1" for a tier (last tier is "N+").
-func tierRangeLabel(tiers []trustscore.GrowthTier, i int) string {
-	if i >= len(tiers)-1 {
-		return fmt.Sprintf("%d+", tiers[i].Min)
-	}
-	return fmt.Sprintf("%d to %d", tiers[i].Min, tiers[i+1].Min-1)
+// growthValues carries every addressable data-source value for one college. The
+// metric rows may only wire to keys in configschema.GrowthSourceKeys.
+type growthValues struct {
+	admissions  int
+	leads       int
+	score       int
+	completion  int
+	conversion  int
+	rating      int
+	reviews     int
+	courses     int
 }
 
-// buildGrowthTiers assembles the horizontal tier matrix. Confirmed admissions is
-// the gate metric; the other rows keep independent per-column checks. Every tier
-// whose admissions threshold is already met is auto-completed (idempotent grant,
-// same write-on-read precedent as trust.Recompute).
+// raw resolves a source key to its integer value.
+func (v growthValues) raw(source string) int {
+	switch source {
+	case "confirmed_admissions":
+		return v.admissions
+	case "total_leads":
+		return v.leads
+	case "aarvethu_score":
+		return v.score
+	case "profile_completion":
+		return v.completion
+	case "admission_conversion":
+		return v.conversion
+	case "rating":
+		return v.rating
+	case "reviews_count":
+		return v.reviews
+	case "courses_count":
+		return v.courses
+	}
+	return 0
+}
+
+// display renders a metric value for the given unit.
+func display(value int, unit string, outOf *int) string {
+	switch unit {
+	case "percent":
+		return fmt.Sprintf("%d%%", value)
+	case "inr":
+		return fmt.Sprintf("₹%d", value)
+	case "points":
+		if outOf != nil {
+			return fmt.Sprintf("%d / %d", value, *outOf)
+		}
+		return fmt.Sprint(value)
+	default:
+		return fmt.Sprint(value)
+	}
+}
+
+// buildGrowthTiers assembles the horizontal tier matrix from the Super-Admin
+// growth definition tables (migration 064). Confirmed admissions is the gate
+// metric; every other row resolves its own data source. Every tier whose
+// admissions threshold is already met is auto-completed (idempotent grant, same
+// write-on-read precedent as trust.Recompute).
 func (s *PortalService) buildGrowthTiers(
 	ctx context.Context, tx pgx.Tx, collegeID string,
-	leads int, analytics *PortalAnalytics, completionPct, score int,
-	tiers []trustscore.GrowthTier,
+	detail *CollegeDetail, leads int, analytics *PortalAnalytics, completionPct, score int,
+	levels []configschema.GrowthLevel, metrics []configschema.GrowthMetric,
 ) (*GrowthSummary, error) {
+	active := make([]configschema.GrowthLevel, 0, len(levels))
+	for _, l := range levels {
+		if l.Active {
+			active = append(active, l)
+		}
+	}
 	admissions := analytics.ConfirmedApps
 	state, err := s.repo.GrowthUnlockState(ctx, tx, collegeID)
 	if err != nil {
 		return nil, err
 	}
-	for _, t := range tiers {
-		if t.Min > admissions {
+	for _, t := range active {
+		if t.MinThreshold > admissions {
 			continue
 		}
 		if _, ok := state[t.Level]; ok {
@@ -390,15 +442,22 @@ func (s *PortalService) buildGrowthTiers(
 		}
 	}
 
-	views := make([]GrowthTierView, 0, len(tiers))
-	countBands := make([]growthBand, len(tiers))
+	rangeLabel := func(i int) string {
+		if i >= len(active)-1 {
+			return fmt.Sprintf("%d+", active[i].MinThreshold)
+		}
+		return fmt.Sprintf("%d to %d", active[i].MinThreshold, active[i+1].MinThreshold-1)
+	}
+
+	views := make([]GrowthTierView, 0, len(active))
+	countBands := make([]growthBand, len(active))
 	currentTier := 0
 	creditsEarned := 0
-	for i, t := range tiers {
-		countBands[i] = growthBand{Min: t.Min, Label: tierRangeLabel(tiers, i)}
+	for i, t := range active {
+		countBands[i] = growthBand{Min: t.MinThreshold, Label: rangeLabel(i)}
 		view := GrowthTierView{
-			Level: t.Level, Key: t.Key, Name: t.Name, Min: t.Min,
-			Range: tierRangeLabel(tiers, i), Credits: t.Credits, PriceInr: t.PriceInr,
+			Level: t.Level, Key: t.Key, Name: t.Name, Min: t.MinThreshold,
+			Range: rangeLabel(i), Credits: t.Credits, PriceInr: t.PriceINR,
 		}
 		if u, ok := state[t.Level]; ok {
 			view.Unlocked = true
@@ -412,27 +471,56 @@ func (s *PortalService) buildGrowthTiers(
 	}
 
 	var next *GrowthNext
-	for _, t := range tiers {
+	for _, t := range active {
 		if t.Level <= currentTier {
 			continue
 		}
-		if t.PriceInr > 0 {
-			needed := t.Min - admissions
+		if t.PriceINR > 0 {
+			needed := t.MinThreshold - admissions
 			if needed < 0 {
 				needed = 0
 			}
-			next = &GrowthNext{Level: t.Level, Name: t.Name, AdmissionsNeeded: needed, PriceInr: t.PriceInr}
+			next = &GrowthNext{Level: t.Level, Name: t.Name, AdmissionsNeeded: needed, PriceInr: t.PriceINR}
 		}
 		break
 	}
 
-	gateCells, gateAchieved := buildCells(countBands, admissions, func(i int) string {
-		return fmt.Sprintf("+%d cr", tiers[i].Credits)
-	})
-	leadsCells, leadsAchieved := buildCells(countBands, leads, nil)
-	scoreCells, scoreAchieved := buildCells(growthScoreBands, score, nil)
-	completionCells, completionAchieved := buildCells(growthCompletionBands, completionPct, nil)
-	conversionCells, conversionAchieved := buildCells(growthConversionBands, analytics.ConversionRate, nil)
+	values := growthValues{
+		admissions: admissions, leads: leads, score: score, completion: completionPct,
+		conversion: analytics.ConversionRate, rating: round(detail.Rating),
+		reviews: detail.ReviewsCount, courses: len(detail.Courses),
+	}
+
+	rows := make([]GrowthMetric, 0, len(metrics))
+	for _, m := range metrics {
+		if !m.Active {
+			continue
+		}
+		raw := values.raw(m.SourceKey)
+		// Bands are keyed by level; map them onto the tier columns in order.
+		byLevel := map[int]configschema.GrowthBand{}
+		for _, b := range m.Bands {
+			byLevel[b.Level] = b
+		}
+		bands := make([]growthBand, len(active))
+		for i, t := range active {
+			if b, ok := byLevel[t.Level]; ok {
+				bands[i] = growthBand{Min: b.Min, Label: b.Label}
+			} else {
+				bands[i] = growthBand{Min: t.MinThreshold, Label: rangeLabel(i)}
+			}
+		}
+		var hintFn func(int) string
+		if m.Gate {
+			hintFn = func(i int) string { return fmt.Sprintf("+%d cr", active[i].Credits) }
+		}
+		cells, achieved := buildCells(bands, raw, hintFn)
+		rows = append(rows, GrowthMetric{
+			Key: m.Key, Label: m.Label, Hint: m.Hint,
+			Display: display(raw, m.Unit, m.OutOf), Raw: float64(raw),
+			Gate: m.Gate, Cells: cells, Achieved: achieved,
+		})
+	}
 
 	return &GrowthSummary{
 		Tiers:           views,
@@ -441,13 +529,7 @@ func (s *PortalService) buildGrowthTiers(
 		LeadsTotal:      leads,
 		CreditsEarned:   creditsEarned,
 		Next:            next,
-		Metrics: []GrowthMetric{
-			{Key: "admissions", Label: "Admissions made", Hint: "Confirmed admissions", Display: fmt.Sprint(admissions), Raw: float64(admissions), Gate: true, Cells: gateCells, Achieved: gateAchieved},
-			{Key: "leads", Label: "Total leads", Hint: "Views + applications + questions", Display: fmt.Sprint(leads), Raw: float64(leads), Cells: leadsCells, Achieved: leadsAchieved},
-			{Key: "score", Label: "AARVETHU Score", Hint: "Trust & quality score", Display: fmt.Sprintf("%d / 100", score), Raw: float64(score), Cells: scoreCells, Achieved: scoreAchieved},
-			{Key: "completion", Label: "Profile completion", Hint: "Required profile sections", Display: fmt.Sprintf("%d%%", completionPct), Raw: float64(completionPct), Cells: completionCells, Achieved: completionAchieved},
-			{Key: "conversion", Label: "Admission conversion", Hint: "Confirmed ÷ total applications", Display: fmt.Sprintf("%d%%", analytics.ConversionRate), Raw: float64(analytics.ConversionRate), Cells: conversionCells, Achieved: conversionAchieved},
-		},
+		Metrics:         rows,
 	}, nil
 }
 
@@ -472,7 +554,16 @@ func (s *PortalService) UnlockNextLevel(ctx context.Context, tx pgx.Tx, collegeI
 	if s.trust == nil {
 		return nil, phttp.NewBadRequest("growth tiers are unavailable")
 	}
-	tiers := s.trust.Rules().GrowthTiers
+	levels, err := s.cfg.LoadGrowthLevels(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	tiers := make([]configschema.GrowthLevel, 0, len(levels))
+	for _, l := range levels {
+		if l.Active {
+			tiers = append(tiers, l)
+		}
+	}
 	if len(tiers) == 0 {
 		return nil, phttp.NewBadRequest("no growth tiers are configured")
 	}
@@ -485,7 +576,7 @@ func (s *PortalService) UnlockNextLevel(ctx context.Context, tx pgx.Tx, collegeI
 		return nil, err
 	}
 	for _, t := range tiers {
-		if t.Min > analytics.ConfirmedApps {
+		if t.MinThreshold > analytics.ConfirmedApps {
 			continue
 		}
 		if _, ok := state[t.Level]; ok {
@@ -501,7 +592,7 @@ func (s *PortalService) UnlockNextLevel(ctx context.Context, tx pgx.Tx, collegeI
 			current = level
 		}
 	}
-	var next *trustscore.GrowthTier
+	var next *configschema.GrowthLevel
 	for i := range tiers {
 		if tiers[i].Level > current {
 			next = &tiers[i]
@@ -514,10 +605,10 @@ func (s *PortalService) UnlockNextLevel(ctx context.Context, tx pgx.Tx, collegeI
 	if _, ok := state[next.Level]; ok {
 		return nil, phttp.NewBadRequest("this growth tier is already unlocked")
 	}
-	if next.PriceInr <= 0 {
+	if next.PriceINR <= 0 {
 		return nil, phttp.NewBadRequest("this growth tier cannot be purchased")
 	}
-	result, err := s.gw.ProcessPayment(ctx, float64(next.PriceInr), "Growth level: "+next.Name)
+	result, err := s.gw.ProcessPayment(ctx, float64(next.PriceINR), "Growth level: "+next.Name)
 	if err != nil {
 		return nil, err
 	}

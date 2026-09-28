@@ -56,12 +56,8 @@ func (s *Store) Refresh(ctx context.Context, tx pgx.Tx) error {
 	if err := s.loadKey(ctx, tx, "payout_cycle", &rules.Payout); err != nil {
 		return err
 	}
-	if err := s.loadKey(ctx, tx, "growth_levels", &rules.Growth); err != nil {
-		return err
-	}
-	if err := s.loadKey(ctx, tx, "growth_tiers", &rules.GrowthTiers); err != nil {
-		return err
-	}
+	// Growth levels/metrics moved to the system.growth_* tables (migration 064);
+	// they are no longer app_config keys.
 	s.Set(rules)
 	return nil
 }
