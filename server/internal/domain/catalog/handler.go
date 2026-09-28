@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/aarvethu/server/internal/domain/configschema"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	pmw "github.com/aarvethu/server/internal/platform/middleware"
 )
@@ -17,10 +18,11 @@ import (
 // Handler holds the catalog HTTP handler dependencies.
 type Handler struct {
 	svc *Service
+	cfg *configschema.Repository
 }
 
 func NewHandler(svc *Service) *Handler {
-	return &Handler{svc: svc}
+	return &Handler{svc: svc, cfg: configschema.NewRepository()}
 }
 
 // Routes registers the catalog routes on the chi router.
@@ -38,6 +40,26 @@ func (h *Handler) Routes(r chi.Router) {
 	// Student review submission (reference ReviewForm L1072–1078: eligibility =
 	// has an application at the college; sandbox auto-approves).
 	r.Post("/colleges/{id}/reviews", h.PostReview)
+	// Public profile schema (Super-Admin-authored form definition) so the
+	// public college profile renders from the same source as the editor.
+	r.Get("/profile-schema", h.GetProfileSchema)
+}
+
+// GetProfileSchema handles GET /profile-schema — the public, read-only profile
+// definition (sections + fields). Identity-free and cacheable.
+func (h *Handler) GetProfileSchema(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	schema, err := h.cfg.LoadSchema(r.Context(), tx)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.PublicCache(w)
+	phttp.JSON(w, http.StatusOK, schema)
 }
 
 // GetStats handles GET /colleges/stats — the landing-page trust aggregates

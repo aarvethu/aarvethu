@@ -177,7 +177,7 @@ ALTER TABLE system.growth_metrics   FORCE ROW LEVEL SECURITY;
 ALTER TABLE system.profile_sections FORCE ROW LEVEL SECURITY;
 ALTER TABLE system.profile_fields   FORCE ROW LEVEL SECURITY;
 
-GRANT SELECT ON system.growth_levels, system.growth_metrics,
+GRANT SELECT, INSERT, UPDATE, DELETE ON system.growth_levels, system.growth_metrics,
     system.profile_sections, system.profile_fields TO aarvethu_app;
 
 -- ═══ 7. Seeds (owner bypasses FORCE for the duration; policies untouched) ═══

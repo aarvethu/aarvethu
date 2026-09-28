@@ -29,6 +29,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/aarvethu/server/internal/domain/configschema"
 	"github.com/aarvethu/server/internal/domain/trustscore"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	pmw "github.com/aarvethu/server/internal/platform/middleware"
@@ -39,12 +40,13 @@ type Handler struct {
 	svc        *Service
 	repo       *Repository
 	console    *ConsoleService
+	cfg        *configschema.Repository
 	trustStore *trustscore.Store
 	rescoreAll func(ctx context.Context, tx pgx.Tx) error
 }
 
 func NewHandler(svc *Service, repo *Repository, console *ConsoleService) *Handler {
-	return &Handler{svc: svc, repo: repo, console: console}
+	return &Handler{svc: svc, repo: repo, console: console, cfg: configschema.NewRepository()}
 }
 
 // SetTrustStore wires the score rule cache so rule edits apply immediately.
@@ -83,6 +85,18 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Put("/trust-rules", h.PutTrustRules)
 		r.Get("/payouts", h.ListPayouts)
 		r.Post("/payouts/{id}/settle", h.SettlePayout)
+		// Growth engine + Profile Form Builder (user-directed 2026-09-28).
+		r.Get("/growth-levels", h.GetGrowthLevels)
+		r.Put("/growth-levels", h.PutGrowthLevels)
+		r.Get("/growth-metrics", h.GetGrowthMetrics)
+		r.Put("/growth-metrics", h.PutGrowthMetrics)
+		r.Get("/profile-schema", h.GetProfileSchema)
+		r.Post("/profile-schema/sections", h.CreateSchemaSection)
+		r.Patch("/profile-schema/sections/{id}", h.UpdateSchemaSection)
+		r.Delete("/profile-schema/sections/{id}", h.DeleteSchemaSection)
+		r.Post("/profile-schema/fields", h.CreateSchemaField)
+		r.Patch("/profile-schema/fields/{id}", h.UpdateSchemaField)
+		r.Delete("/profile-schema/fields/{id}", h.DeleteSchemaField)
 	})
 }
 

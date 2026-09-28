@@ -51,6 +51,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/aarvethu/server/internal/domain/configschema"
 	"github.com/aarvethu/server/internal/domain/credits"
 	"github.com/aarvethu/server/internal/domain/trustscore"
 	"github.com/aarvethu/server/internal/integration/payment"
@@ -89,10 +90,11 @@ type CollegeCompletion struct {
 
 // ARVResult mirrors the reference computeARV return.
 type ARVResult struct {
-	Score     int            `json:"score"`
-	Breakdown map[string]int `json:"breakdown"`
-	Level     ARVLevel       `json:"level"`
-	NextLevel *ARVLevel      `json:"next_level,omitempty"`
+	Score        int            `json:"score"`
+	Breakdown    map[string]int `json:"breakdown"`
+	BreakdownMax map[string]int `json:"breakdown_max,omitempty"`
+	Level        ARVLevel       `json:"level"`
+	NextLevel    *ARVLevel      `json:"next_level,omitempty"`
 }
 
 // PortalAnalytics mirrors the college analytics tab (L1264). All figures are
@@ -139,6 +141,7 @@ type UpdateCourseRequest struct {
 type PortalService struct {
 	repo    *Repository
 	r2      ImageStore // presign image URLs + upload college building photos
+	cfg     *configschema.Repository
 	trust   *trustscore.Service
 	gw      *payment.Service
 	credits *credits.Service
@@ -146,7 +149,7 @@ type PortalService struct {
 
 // NewPortalService creates the portal service.
 func NewPortalService(repo *Repository, r2 ImageStore) *PortalService {
-	return &PortalService{repo: repo, r2: r2}
+	return &PortalService{repo: repo, r2: r2, cfg: configschema.NewRepository()}
 }
 
 // SetTrustScore wires the AARVETHU Score engine (optional; nil disables the
@@ -204,6 +207,13 @@ func (s *PortalService) GetPortal(ctx context.Context, tx pgx.Tx, collegeID, use
 		"completion": completion,
 		"arv":        arv,
 		"analytics":  analytics,
+	}
+	// The Super-Admin profile definition rides the portal payload so the editor
+	// needs no extra round-trip (Phase 2.3).
+	if schema, err := s.cfg.LoadSchema(ctx, tx); err != nil {
+		return nil, err
+	} else {
+		payload["profile_schema"] = schema
 	}
 	if s.trust != nil {
 		// Final score = reward base − active penalties (bounded, rolling).
@@ -598,15 +608,21 @@ func (s *PortalService) ComputeCompletion(d *CollegeDetail) CollegeCompletion {
 	}
 }
 
-// ComputeARV applies the reference formula (L478–487). Sponsored never
-// affects the score (trust rule §12.2).
+// ComputeARV applies the reference formula (L478–487), with the four component
+// weights read from the Super-Admin score_bonus_config (Phase 2d — the config
+// was previously persisted but never consumed). Sponsored never affects the
+// score (trust rule §12.2).
 func (s *PortalService) ComputeARV(d *CollegeDetail, completionPct int) ARVResult {
-	ratingPts := round(float64(d.Rating) / 5.0 * 40)
-	completePts := round(float64(completionPct) / 100.0 * 30)
-	engagementPts := min(10, round(float64(d.ReviewsCount)/20.0))
+	w := trustscore.DefaultRules().Bonuses
+	if s.trust != nil {
+		w = s.trust.Rules().Bonuses
+	}
+	ratingPts := round(float64(d.Rating) / 5.0 * float64(w.RatingWeight))
+	completePts := round(float64(completionPct) / 100.0 * float64(w.CompletionWeight))
+	engagementPts := min(w.EngagementWeight, round(float64(d.ReviewsCount)*float64(w.EngagementWeight)/200.0))
 	verifiedPts := 0
 	if d.PartnerStatus == "verified" {
-		verifiedPts = 20
+		verifiedPts = w.VerifiedWeight
 	}
 	score := min(100, ratingPts+completePts+engagementPts+verifiedPts)
 	level, next := arvLevelFor(score)
@@ -614,10 +630,16 @@ func (s *PortalService) ComputeARV(d *CollegeDetail, completionPct int) ARVResul
 	return ARVResult{
 		Score: score,
 		Breakdown: map[string]int{
-			"rating":       ratingPts,     // /40
-			"completeness": completePts,   // /30
-			"engagement":   engagementPts, // /10
-			"verification": verifiedPts,   // /20
+			"rating":       ratingPts,
+			"completeness": completePts,
+			"engagement":   engagementPts,
+			"verification": verifiedPts,
+		},
+		BreakdownMax: map[string]int{
+			"rating":       w.RatingWeight,
+			"completeness": w.CompletionWeight,
+			"engagement":   w.EngagementWeight,
+			"verification": w.VerifiedWeight,
 		},
 		Level:     level,
 		NextLevel: next,
@@ -726,15 +748,20 @@ func (s *PortalService) UpdateBasicDetails(ctx context.Context, tx pgx.Tx, colle
 	// endpoint but are separate cards, so the rule is card-scoped: the card is
 	// identified by which of its keys the patch carries, and the patch is merged
 	// over the stored row before the check. A union rule would make saving one
-	// card impossible until the other is complete.
+	// card impossible until the other is complete. The required sets come from
+	// the Super-Admin profile schema (Phase 2c).
+	schema, err := s.cfg.LoadSchema(ctx, tx)
+	if err != nil {
+		return err
+	}
 	for _, card := range []struct {
 		name     string
 		required []string
 	}{
-		{"basic", basicRequiredFields},
-		{"location", locationRequiredFields},
+		{"basic", requiredKeys(schema, "basic")},
+		{"location", requiredKeys(schema, "location")},
 	} {
-		if !containsAnyKey(fields, card.required) {
+		if len(card.required) == 0 || !containsAnyKey(fields, card.required) {
 			continue
 		}
 		current, err := s.repo.GetCollegeColumns(ctx, tx, collegeID, card.required)
@@ -746,6 +773,17 @@ func (s *PortalService) UpdateBasicDetails(ctx context.Context, tx pgx.Tx, colle
 		}
 	}
 	return s.repo.UpdateCollegeFields(ctx, tx, collegeID, fields, allowed)
+}
+
+// requiredKeys lists the active required field keys of a section from the
+// Super-Admin profile schema.
+func requiredKeys(schema *configschema.Schema, section string) []string {
+	fields := schema.RequiredFields(section)
+	out := make([]string, 0, len(fields))
+	for _, f := range fields {
+		out = append(out, f.Key)
+	}
+	return out
 }
 
 // basicRequiredFields and locationRequiredFields are the mandatory keys of the
@@ -1034,14 +1072,22 @@ func (s *PortalService) ReorderCollegePhotos(ctx context.Context, tx pgx.Tx, col
 // field-level 400 — fixing the former 500 when a numeric field arrived as a
 // string ("") or the date column received "".
 func (s *PortalService) UpdateSection(ctx context.Context, tx pgx.Tx, collegeID, section string, fields map[string]interface{}) error {
-	if err := normalizeSectionFields(section, fields); err != nil {
+	// Schema-driven enforcement (Phase 2c): required/min/max/type come from the
+	// Super-Admin profile definition, never from a code map. If the schema
+	// cannot be read the request fails closed rather than skipping validation.
+	schema, err := s.cfg.LoadSchema(ctx, tx)
+	if err != nil {
+		return err
+	}
+	required, numeric, dates := schemaSectionRules(schema, section)
+	if err := normalizeSectionFieldsWith(section, fields, numeric, dates); err != nil {
 		return err
 	}
 	switch section {
 	case "legal", "representative", "bank", "infra", "admission", "placement", "hostel", "food":
 		// Mandatory fields are enforced server-side too (trust rule §3.4),
 		// mirroring the client edit-mode gate.
-		if err := validateRequiredSectionFields(section, fields); err != nil {
+		if err := validateRequiredFieldsWith(section, fields, required); err != nil {
 			return err
 		}
 		return s.repo.UpsertSection(ctx, tx, collegeID, section, fields)
@@ -1052,6 +1098,95 @@ func (s *PortalService) UpdateSection(ctx context.Context, tx pgx.Tx, collegeID,
 	default:
 		return phttp.NewBadRequest("unknown section: " + section)
 	}
+}
+
+// schemaSectionRules derives the required keys and numeric/date coercion rules
+// for one section from the Super-Admin profile schema.
+func schemaSectionRules(schema *configschema.Schema, section string) ([]string, map[string]numericFieldRule, map[string]string) {
+	var required []string
+	numeric := map[string]numericFieldRule{}
+	dates := map[string]string{}
+	for _, f := range schema.FieldsBySection(section) {
+		if f.Required {
+			required = append(required, f.Key)
+		}
+		switch f.InputType {
+		case "number", "year":
+			rule := numericFieldRule{integer: f.InputType == "year", min: 0, max: -1}
+			if f.HasMin && f.MinValue != nil {
+				rule.min = *f.MinValue
+			}
+			if f.HasMax && f.MaxValue != nil {
+				rule.max = *f.MaxValue
+			}
+			rule.message = fmt.Sprintf("%s is out of range.", f.Label)
+			numeric[f.Key] = rule
+		case "date":
+			dates[f.Key] = f.Label + " must be a date (YYYY-MM-DD)."
+		}
+	}
+	return required, numeric, dates
+}
+
+// normalizeSectionFieldsWith is the schema-fed form of normalizeSectionFields.
+func normalizeSectionFieldsWith(section string, fields map[string]interface{}, numeric map[string]numericFieldRule, dates map[string]string) error {
+	for key, rule := range numeric {
+		v, present := fields[key]
+		if !present {
+			continue
+		}
+		if v == nil || isEmptyString(v) {
+			fields[key] = nil
+			continue
+		}
+		if rule.integer {
+			n, ok := toIntStrict(v)
+			if !ok {
+				return phttp.NewBadRequest(key + " must be a number")
+			}
+			if float64(n) < rule.min || (rule.max >= 0 && float64(n) > rule.max) {
+				return phttp.NewBadRequest(rule.message)
+			}
+			fields[key] = n
+			continue
+		}
+		f, ok := toFloatStrict(v)
+		if !ok {
+			return phttp.NewBadRequest(key + " must be a number")
+		}
+		if f < rule.min || (rule.max >= 0 && f > rule.max) {
+			return phttp.NewBadRequest(rule.message)
+		}
+		fields[key] = f
+	}
+	for key, message := range dates {
+		v, present := fields[key]
+		if !present {
+			continue
+		}
+		s := strings.TrimSpace(toStr(v))
+		if s == "" {
+			fields[key] = nil
+			continue
+		}
+		if !dateFieldRe.MatchString(s) {
+			return phttp.NewBadRequest(message)
+		}
+		fields[key] = s
+	}
+	return nil
+}
+
+// validateRequiredFieldsWith is the schema-fed form of
+// validateRequiredSectionFields.
+func validateRequiredFieldsWith(section string, fields map[string]interface{}, required []string) error {
+	for _, key := range required {
+		v, present := fields[key]
+		if !present || isEmptyFieldValue(v) {
+			return phttp.NewBadRequest("missing required field: " + section + "." + key)
+		}
+	}
+	return nil
 }
 
 // College fee caps. The application fee mirrors admissions.MaxCollegeApplicationFee

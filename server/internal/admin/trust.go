@@ -22,10 +22,11 @@ import (
 	pmw "github.com/aarvethu/server/internal/platform/middleware"
 )
 
-// trustRuleKeys are the app_config keys the console owns.
+// trustRuleKeys are the app_config keys the console owns. Growth levels and
+// metrics moved to their own admin tab / tables (migration 064, 2026-09-28).
 var trustRuleKeys = []string{
 	"score_penalty_config", "score_bonus_config", "score_cycle_reset",
-	"support_contact", "payout_cycle", "growth_levels", "growth_tiers",
+	"support_contact", "payout_cycle",
 }
 
 // TrustRulesResponse is the GET payload.
@@ -233,6 +234,9 @@ func validateTrustRule(key string, raw json.RawMessage) error {
 		if cfg.RatingWeight < 0 || cfg.CompletionWeight < 0 || cfg.EngagementWeight < 0 || cfg.VerifiedWeight < 0 {
 			return phttp.NewBadRequest("score_bonus_config: weights must be non-negative")
 		}
+		if sum := cfg.RatingWeight + cfg.CompletionWeight + cfg.EngagementWeight + cfg.VerifiedWeight; sum != 100 {
+			return phttp.NewBadRequest("score_bonus_config: rating, completion, engagement and verified weights must sum to 100")
+		}
 		for _, r := range []trustscore.EarnRule{cfg.SeatUpdateStreak, cfg.SLAFastResponse, cfg.AdmissionSecured} {
 			if r.Points < 0 || r.Cap < 0 {
 				return phttp.NewBadRequest("score_bonus_config: points and cap must be non-negative")
@@ -264,43 +268,6 @@ func validateTrustRule(key string, raw json.RawMessage) error {
 		}
 		if cfg.Days < 1 || cfg.Days > 90 {
 			return phttp.NewBadRequest("payout_cycle: days must be 1–90")
-		}
-	case "growth_levels":
-		var cfg []trustscore.GrowthLevel
-		if err := json.Unmarshal(raw, &cfg); err != nil || len(cfg) == 0 {
-			return phttp.NewBadRequest("growth_levels: a non-empty array is required")
-		}
-		prev := -1
-		for _, l := range cfg {
-			if l.Name == "" || l.Min < 0 {
-				return phttp.NewBadRequest("growth_levels: name required and min non-negative")
-			}
-			if l.Min <= prev {
-				return phttp.NewBadRequest("growth_levels: thresholds must be strictly ascending")
-			}
-			prev = l.Min
-		}
-	case "growth_tiers":
-		var cfg []trustscore.GrowthTier
-		// Exactly 4 tiers: the metric matrix rows carry one band per tier.
-		if err := json.Unmarshal(raw, &cfg); err != nil || len(cfg) != 4 {
-			return phttp.NewBadRequest("growth_tiers: exactly 4 tiers are required")
-		}
-		prev := -1
-		for _, t := range cfg {
-			if t.Key == "" || t.Name == "" {
-				return phttp.NewBadRequest("growth_tiers: key and name are required")
-			}
-			if t.Min < 0 || t.Credits < 0 || t.PriceInr < 0 {
-				return phttp.NewBadRequest("growth_tiers: min, credits and price must be non-negative")
-			}
-			if t.Level <= 0 {
-				return phttp.NewBadRequest("growth_tiers: level must be positive")
-			}
-			if t.Min <= prev {
-				return phttp.NewBadRequest("growth_tiers: thresholds must be strictly ascending")
-			}
-			prev = t.Min
 		}
 	}
 	return nil
