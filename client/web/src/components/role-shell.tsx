@@ -188,9 +188,9 @@ export function RoleShell({
               <Image
                 src={logoUrl}
                 alt="AARVETHU"
-                width={140}
-                height={32}
-                className="h-8 w-auto object-contain"
+                width={146}
+                height={40}
+                className="h-10 w-auto object-contain"
               />
             </button>
           )}

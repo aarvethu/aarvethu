@@ -44,9 +44,9 @@ export function SiteFooter() {
               <Image
                 src={logoUrl}
                 alt="AARVETHU"
-                width={193}
-                height={44}
-                className="h-11 w-auto object-contain"
+                width={204}
+                height={56}
+                className="h-14 w-auto object-contain"
               />
             </div>
             <p className="text-sm mt-3 leading-relaxed" style={{ color: C.body }}>

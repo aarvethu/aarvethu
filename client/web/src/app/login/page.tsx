@@ -157,9 +157,9 @@ export default function LoginPage() {
          <Image
            src={logoUrl}
            alt="AARVETHU"
-           width={158}
-           height={36}
-           className="h-9 w-auto object-contain"
+           width={160}
+           height={44}
+           className="h-11 w-auto object-contain"
          />
        </div>
 
