@@ -427,22 +427,6 @@ export function BillingTab() {
         </StudentCardContent>
       </StudentCard>
 
-      {/* How billing works */}
-      <StudentCard>
-        <StudentCardHeader>
-          <p className="text-sm font-bold uppercase tracking-wide">How billing works</p>
-        </StudentCardHeader>
-        <StudentCardContent>
-          <ul className="space-y-1.5 text-sm text-lumina-muted-foreground">
-            <li>1 credit per first daily sponsored click; prices come from the platform <b className="text-lumina-foreground">sponsor_config</b>.</li>
-            <li>100 credits per student contact reveal (once per application).</li>
-            <li>Application-fee share: the college&apos;s own fee (₹0–750) plus a flat ₹250 AARVETHU platform fee.</li>
-            <li>Weekly payout cycles, released by the AARVETHU Super Admin.</li>
-            <li>AARVETHU Credits are a sandbox ledger — the internal mock gateway collects no money.</li>
-          </ul>
-        </StudentCardContent>
-      </StudentCard>
-
       <InvoiceDialog
         invoice={invoiceOpen}
         collegeName={data.college_name}
