@@ -1740,11 +1740,20 @@ shared rate-limit key (server-architecture §4).
   `retryAfterMs`, while 401/403 stay terminal and mutations are never retried.
   The landing rail shows a friendly "High traffic right now — retrying in ~Ns"
   state instead of an empty rail. `/healthz` is never rate-limited.
+- **Session-restore 429 self-heal (user-directed, 2026-09-29).** `/auth/me` is
+  not a TanStack query, so `auth-context.tsx` treats a `RateLimitError` as
+  transient: it does **not** conclude "no session" (which would push the user
+  into the login flow that is also 429ing) and instead schedules exactly one
+  background re-probe after `min(retryAfterMs, 30s)`, cleared on unmount. The
+  login page's `requestError()` maps a `RateLimitError` to "Too many requests —
+  please wait ~Ns and try again." so a transient 429 never reads as a hard
+  logout/failure needing manual intervention.
 - **Crawlers.** AI crawlers stay allowed (`app/robots.ts`); ISR is the
   mitigation for their load, per the product decision of 2026-09-28.
 
 Files: `app/page.tsx`, `app/landing-view.tsx`, `lib/public-catalog.ts`,
-`lib/api-client.ts`, `lib/query-provider.tsx`, `hooks/use-*.ts`.
+`lib/api-client.ts`, `lib/query-provider.tsx`, `lib/auth-context.tsx`,
+`app/login/page.tsx`, `hooks/use-*.ts`.
 
 ### §6.1ai One save per college-profile card (user-directed, 2026-09-28)
 

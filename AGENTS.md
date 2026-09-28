@@ -204,17 +204,29 @@
    classes — `public` (GET/HEAD `/api/colleges*`, `/api/partners`, `/api/legal/*`,
    `/api/ws`), `strict` (all other `/api`), and `internal` (`/healthz` + non-API:
    **never** limited, so a health probe can never read as unhealthy).
- - **Every 429 is logged with its class and key** (`rate limited`), every
-   response carries `RateLimit-Limit/-Remaining/-Reset`, and rejection is rolled
-   back with `DECR`. `middleware.Logger` records the resolved `ip` and raw `xff`.
+ - **Every 429 is logged with its class, key, method, path and reason**
+   (`rate limited`), every response carries `RateLimit-Limit/-Remaining/-Reset`,
+   and rejection is rolled back with `DECR`. `middleware.Logger` records the
+   resolved `ip` and raw `xff`.
+ - **Strict keys are identity → signed client cookie → IP (`u:`/`c:`/`ip:`).**
+   The `aarvethu_cid` cookie is minted only on credential bootstrap routes
+   (`login`/`register`/`otp/*`/`email/check`) and the public class, so
+   login/refresh/tokenless-`/auth/me` bucket per browser and cannot collapse on
+   a shared proxy node. Coarse per-IP ceilings still bound abuse
+   (`RATE_LIMIT_CREDENTIAL_IP_CEILING_PER_MINUTE`, default 100/min on credential
+   routes; `RATE_LIMIT_IP_CEILING_PER_MINUTE` on strict `c:`/`ip:` keys, never
+   `u:`).
  - **Burst extends the limit; the ceiling is `limit + burst`** — never `max()`.
    `config.validate()` rejects a strict ceiling larger than the public one.
  - **Client IP is counted from the RIGHT of the forwarded chain**, skipping
-   `TRUSTED_PROXY_HOPS` (production = 2: browser → Vercel → Render LB → Go), so a
-   client-supplied prefix cannot move its bucket. A wrong hop count collapses
-   users into one bucket — the limiter warns once if the resolved key is
-   private/loopback with a forwarded header present. See `docs/DEPLOYMENT.md` §3
-   (429 triage) and `docs/server-architecture.md` §4.
+   `TRUSTED_PROXY_HOPS` (production = 4: browser → Vercel → Cloudflare → Render
+   edge → Render internal LB; dev = 1). The env var wins; when unset the default
+   is environment-derived (`production` = 4, otherwise 1). A client-supplied
+   prefix cannot move its bucket. A wrong hop count collapses users into one
+   bucket — the limiter warns once if the resolved key is private/loopback with
+   a forwarded header present, and once if the chain is shorter than the hop
+   count. See `docs/DEPLOYMENT.md` §3 (429 triage) and
+   `docs/server-architecture.md` §4.
  - **Landing data is ISR, not per-visitor.** `/` is a server component
    (`revalidate = 60`) that seeds the client hooks with `initialData`; do not add
    new uncached landing fetches. Identity-free public reads send `phttp.PublicCache`.

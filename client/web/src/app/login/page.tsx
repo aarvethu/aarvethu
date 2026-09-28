@@ -16,7 +16,7 @@ import { T, C } from '@/lib/tokens';
 import { Btn, Field, TInput } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { useAuth } from '@/lib/auth-context';
-import { ApiTransportError } from '@/lib/api-client';
+import { ApiTransportError, RateLimitError } from '@/lib/api-client';
 import { PartnerRegisterModal } from '@/components/auth-modals';
 import { consumePendingRedirect } from '@/lib/auth-redirect';
 import logoUrl from '@/assets/logo.webp';
@@ -46,6 +46,12 @@ function requestError(error: unknown, fallback: string): string {
     return error.kind === 'timeout'
       ? 'The service took too long to respond. Please try again.'
       : 'The service is unavailable. Check your connection and try again.';
+  }
+  if (error instanceof RateLimitError) {
+    const seconds = Math.ceil((error.retryAfterMs || 0) / 1000);
+    return seconds > 0
+      ? `Too many requests — please wait ~${seconds}s and try again.`
+      : 'Too many requests — please wait a moment and try again.';
   }
   return (error as { body?: { error?: string } })?.body?.error || fallback;
 }

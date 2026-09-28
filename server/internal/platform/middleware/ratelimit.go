@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -59,34 +60,40 @@ func RateLimit(client valkey.Client, cfg config.RateLimitConfig, secret string, 
 			ip := ClientIP(r, cfg)
 			// A private/loopback key in production usually means
 			// TRUSTED_PROXY_HOPS is wrong and every user is sharing a bucket.
-			// Warn once so the misconfiguration is loud, not silent.
+			// Warn once so the misconfiguration is loud, not silent. A chain
+			// shorter than the hop count (e.g. the WS path) also warns once.
 			maybeWarnPrivateKey(ip, r, cfg)
+			maybeWarnShortChain(r, cfg)
 
 			now := time.Now()
 			window := now.Format("20060102-1504")
 			allowed := effectiveCeiling(limit, burst)
 
-			// Coarse per-IP abuse ceiling for the public class: a client that
-			// deletes its client cookie cannot mint unbounded buckets.
-			if class == "public" && cfg.IPCeilingPerMinute > 0 {
-				ceilKey := "ratelimit:ipceil:" + ip + ":" + window
-				res := client.Do(r.Context(), client.B().Incr().Key(ceilKey).Build())
-				c, err := res.AsInt64()
-				if err != nil {
-					slog.Warn("ratelimit: valkey unavailable, fail-open", "error", err.Error())
+			key, setCookie := primaryKey(r, class, ip, secret, isProduction)
+			if setCookie != nil {
+				http.SetCookie(w, setCookie)
+			}
+
+			// Coarse per-IP abuse ceiling layered on top of per-client keying.
+			// Public: a client that deletes its client cookie cannot mint
+			// unbounded buckets. Credential routes: cookie keying makes those
+			// buckets per-browser, so this replaces the accidental shared-node
+			// bound on brute force. Strict c:/ip: keys: bounds cid minting and
+			// cookie-less floods. Authenticated u: keys are exempt so a CGNAT
+			// block of signed-in users can never false-positive.
+			if name, climit, reason := ipCeilingFor(class, key, r.URL.Path, cfg); climit > 0 {
+				ceilKey := "ratelimit:" + name + ":" + ip + ":" + window
+				c, ok := applyIPCeiling(r.Context(), client, ceilKey)
+				if !ok {
 					next.ServeHTTP(w, r)
 					return
 				}
-				if c == 1 {
-					_ = client.Do(r.Context(), client.B().Expire().Key(ceilKey).Seconds(60).Build()).Error()
-				}
-				if c > int64(cfg.IPCeilingPerMinute) {
-					writeLimited(w, class, ip, c, cfg.IPCeilingPerMinute, now, "ip_ceiling")
+				if c > int64(climit) {
+					writeLimited(w, r, class, ip, c, climit, now, reason)
 					return
 				}
 			}
 
-			key, setCookie := primaryKey(r, class, ip, secret, isProduction)
 			fullKey := "ratelimit:" + class + ":" + key + ":" + window
 
 			res := client.Do(r.Context(), client.B().Incr().Key(fullKey).Build())
@@ -100,16 +107,12 @@ func RateLimit(client valkey.Client, cfg config.RateLimitConfig, secret string, 
 				_ = client.Do(r.Context(), client.B().Expire().Key(fullKey).Seconds(60).Build()).Error()
 			}
 
-			if setCookie != nil {
-				http.SetCookie(w, setCookie)
-			}
-
 			// Observable limits on every response (success and rejection).
 			setRateLimitHeaders(w, allowed, int(n), now)
 
 			if n > int64(allowed) {
 				_ = client.Do(r.Context(), client.B().Decr().Key(fullKey).Build()).Error()
-				writeLimited(w, class, key, n, allowed, now, "rate_limit")
+				writeLimited(w, r, class, key, n, allowed, now, "rate_limit")
 				return
 			}
 			next.ServeHTTP(w, r)
@@ -158,14 +161,26 @@ func isPublicRead(r *http.Request) bool {
 }
 
 // primaryKey returns the bucket key for the request. The strict class prefers
-// the authenticated identity (so one NAT/proxy cannot collapse every user);
-// the public class prefers the signed client-id cookie (issued on first sight).
-// Both fall back to the trusted-proxy-derived IP. When a cookie is newly
-// issued it is returned so the caller can set it on the response.
+// the authenticated identity, then the signed client-id cookie (so login /
+// refresh / tokenless-/auth/me bucket per browser rather than per shared proxy
+// node), and only falls back to the trusted-proxy-derived IP. The signed cookie
+// is minted at most on credential bootstrap routes, so a cookie-less client
+// cannot obtain unbounded strict buckets. The public class prefers the signed
+// client-id cookie (issued on first sight). When a cookie is newly issued it is
+// returned so the caller can set it on the response.
 func primaryKey(r *http.Request, class, ip, secret string, isProduction bool) (string, *http.Cookie) {
 	if class == "strict" {
 		if uid := GetUserID(r.Context()); uid != "" {
 			return "u:" + uid, nil
+		}
+		if c, err := r.Cookie(clientIDCookieName); err == nil {
+			if id, ok := verifyClientID(c.Value, secret); ok {
+				return "c:" + id, nil
+			}
+		}
+		if isCredentialPath(r.URL.Path) {
+			id, cookie := issueClientID(secret, isProduction)
+			return "c:" + id, cookie
 		}
 		return "ip:" + ip, nil
 	}
@@ -176,6 +191,53 @@ func primaryKey(r *http.Request, class, ip, secret string, isProduction bool) (s
 	}
 	id, cookie := issueClientID(secret, isProduction)
 	return "c:" + id, cookie
+}
+
+// isCredentialPath reports whether the path is a credential bootstrap route.
+// The signed client-id cookie is minted only here (never on arbitrary strict
+// reads) so a cookie-less client cannot obtain unbounded strict buckets. These
+// are exactly the pre-session routes whose response already sets cookies.
+func isCredentialPath(path string) bool {
+	switch path {
+	case "/api/auth/login",
+		"/api/auth/register",
+		"/api/auth/otp/request",
+		"/api/auth/otp/verify",
+		"/api/auth/email/check":
+		return true
+	}
+	return false
+}
+
+// ipCeilingFor reports whether a coarse per-IP ceiling applies to this request
+// and, if so, the valkey key segment, the limit, and the log reason. It is pure
+// so the keying policy is unit-testable without a Valkey broker.
+func ipCeilingFor(class, key, path string, cfg config.RateLimitConfig) (name string, limit int, reason string) {
+	switch {
+	case class == "public" && cfg.IPCeilingPerMinute > 0:
+		return "ipceil", cfg.IPCeilingPerMinute, "ip_ceiling"
+	case class == "strict" && isCredentialPath(path) && cfg.CredentialIPCeilingPerMinute > 0:
+		return "credceil", cfg.CredentialIPCeilingPerMinute, "credential_ip_ceiling"
+	case class == "strict" && cfg.IPCeilingPerMinute > 0 && !strings.HasPrefix(key, "u:"):
+		return "strictceil", cfg.IPCeilingPerMinute, "strict_ip_ceiling"
+	}
+	return "", 0, ""
+}
+
+// applyIPCeiling INCRs a coarse per-IP ceiling key and returns the new count.
+// ok=false means Valkey was unavailable (the caller must fail-open). The 60s
+// expiry is set on the first hit so a ceiling key cannot leak.
+func applyIPCeiling(ctx context.Context, client valkey.Client, key string) (int64, bool) {
+	res := client.Do(ctx, client.B().Incr().Key(key).Build())
+	c, err := res.AsInt64()
+	if err != nil {
+		slog.Warn("ratelimit: valkey unavailable, fail-open", "error", err.Error())
+		return 0, false
+	}
+	if c == 1 {
+		_ = client.Do(ctx, client.B().Expire().Key(key).Seconds(60).Build()).Error()
+	}
+	return c, true
 }
 
 // effectiveCeiling is the fixed-window ceiling: the steady limit plus the burst
@@ -200,13 +262,16 @@ func setRateLimitHeaders(w http.ResponseWriter, limit, count int, now time.Time)
 	w.Header().Set("RateLimit-Reset", strconv.Itoa(secondsToWindowEnd(now)))
 }
 
-// writeLimited emits a 429, logs it with the class and key, and sets
-// Retry-After + RateLimit-* headers.
-func writeLimited(w http.ResponseWriter, class, key string, count int64, limit int, now time.Time, reason string) {
+// writeLimited emits a 429, logs it with the request path/method, class and
+// key, and sets Retry-After + RateLimit-* headers. The path is logged so every
+// future 429 names the endpoint directly instead of being inferred.
+func writeLimited(w http.ResponseWriter, r *http.Request, class, key string, count int64, limit int, now time.Time, reason string) {
 	retry := secondsToWindowEnd(now)
 	slog.Warn("rate limited",
 		"class", class,
 		"key", key,
+		"method", r.Method,
+		"path", r.URL.Path,
 		"count", count,
 		"limit", limit,
 		"retry_after", retry,
@@ -237,6 +302,46 @@ func maybeWarnPrivateKey(ip string, r *http.Request, cfg config.RateLimitConfig)
 }
 
 var privateKeyWarnOnce sync.Once
+
+// maybeWarnShortChain logs a one-time warning when the forwarded chain carries
+// fewer entries than TRUSTED_PROXY_HOPS, so ClientIP cannot trust it and falls
+// back to RemoteAddr (a shared/internal address). This is intended to be loud:
+// the realtime WS path has a short chain, and a topology change that shortens
+// the REST chain should surface immediately rather than silently re-sharing a
+// bucket. Single-value headers (CF-Connecting-IP / X-Real-IP) are exempt — they
+// are used verbatim by design.
+func maybeWarnShortChain(r *http.Request, cfg config.RateLimitConfig) {
+	header := cfg.ClientIPHeader
+	if header == "" {
+		header = "X-Forwarded-For"
+	}
+	if strings.EqualFold(header, "CF-Connecting-IP") || strings.EqualFold(header, "X-Real-IP") {
+		return
+	}
+	fwd := r.Header.Get(header)
+	if fwd == "" {
+		return
+	}
+	parts := 0
+	for _, part := range strings.Split(fwd, ",") {
+		if strings.TrimSpace(part) != "" {
+			parts++
+		}
+	}
+	hops := cfg.TrustedHops
+	if hops < 1 {
+		hops = 1
+	}
+	if parts >= hops {
+		return
+	}
+	shortChainWarnOnce.Do(func() {
+		slog.Warn("ratelimit: forwarded chain shorter than TRUSTED_PROXY_HOPS; falling back to RemoteAddr",
+			"chain_entries", parts, "trusted_hops", hops, "header", header, "path", r.URL.Path)
+	})
+}
+
+var shortChainWarnOnce sync.Once
 
 func isPrivateIP(ip string) bool {
 	parsed := net.ParseIP(ip)

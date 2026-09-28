@@ -115,20 +115,43 @@ type RateLimitConfig struct {
 	StrictPerMinute int
 	StrictBurst     int
 	// IPCeilingPerMinute is the coarse per-IP abuse ceiling applied on top of
-	// per-client keying for the public class. It tolerates NAT/proxy sharing
-	// (defaults high) but stops a client that deletes its client cookie from
-	// getting an unbounded number of buckets.
+	// per-client keying. It tolerates NAT/proxy sharing (defaults high) but
+	// stops a client that deletes its client cookie from getting an unbounded
+	// number of buckets. It backs both the public (ipceil) and the strict
+	// non-identity (strictceil) ceilings; authenticated u: keys are exempt.
 	IPCeilingPerMinute int
+	// CredentialIPCeilingPerMinute is the per-IP ceiling for credential
+	// bootstrap routes (login/register/otp/*/email-check). Cookie keying makes
+	// those buckets per-browser, so this replaces the shared-node bucket that
+	// accidentally bounded brute force before: an attacker rotating client
+	// cookies must still be capped per source IP.
+	CredentialIPCeilingPerMinute int
 	// ClientIPHeader names the header carrying the client IP in production.
 	// Defaults to X-Forwarded-For; CF-Connecting-IP / X-Real-IP are also
 	// supported when named explicitly.
 	ClientIPHeader string
 	// TrustedHops is the number of trusted proxies between the client and the
 	// API. The client IP is counted from the RIGHT of the forwarded chain, so
-	// a client-supplied prefix can never move its own bucket. Production is
-	// browser → Vercel → Render LB → Go = 2. A wrong value collapses many
-	// users into one bucket — see docs/DEPLOYMENT.md §3 (429 triage).
+	// a client-supplied prefix can never move its own bucket. The observed
+	// production chain is browser → Vercel → Cloudflare → Render edge → Render
+	// internal LB = 4 appends (see docs/DEPLOYMENT.md §3 / server-architecture
+	// §4); dev is a direct connection = 1. A wrong value collapses many users
+	// into one bucket. The env var always wins; when unset the default is
+	// environment-derived (production=4, otherwise 1).
 	TrustedHops int
+}
+
+// defaultTrustedHops returns the environment-derived hop count used when
+// TRUSTED_PROXY_HOPS is unset. Production is the observed
+// browser → Vercel → Cloudflare → Render edge → Render internal LB chain = 4
+// appends (forensic log evidence: a REST line's resolved ip must equal the
+// leftmost of 4 X-Forwarded-For entries). Every other environment is a direct
+// connection to the API = 1.
+func defaultTrustedHops(env string) int {
+	if env == "production" {
+		return 4
+	}
+	return 1
 }
 
 // WSConfig tunes the realtime WebSocket channel (server-architecture §5.6a).
@@ -164,9 +187,10 @@ type WSConfig struct {
 // Load reads all configuration from environment variables.
 // It validates that required fields are present and panics if any are missing.
 func Load() (*Config, error) {
+	env := getEnv("ENV", "development")
 	cfg := &Config{
 		Port: getEnv("PORT", "8080"),
-		Env:  getEnv("ENV", "development"),
+		Env:  env,
 		DB: DBConfig{
 			DSN:               getEnv("DB_DSN", ""),
 			MaintDSN:          getEnv("DB_MAINT_DSN", ""),
@@ -202,9 +226,10 @@ func Load() (*Config, error) {
 			StrictPerMinute: getEnvInt("RATE_LIMIT_STRICT_PER_MINUTE", 120),
 			StrictBurst:     getEnvInt("RATE_LIMIT_STRICT_BURST", 180),
 
-			IPCeilingPerMinute: getEnvInt("RATE_LIMIT_IP_CEILING_PER_MINUTE", 3000),
-			ClientIPHeader:     getEnv("CLIENT_IP_HEADER", "X-Forwarded-For"),
-			TrustedHops:        getEnvInt("TRUSTED_PROXY_HOPS", 1),
+			IPCeilingPerMinute:           getEnvInt("RATE_LIMIT_IP_CEILING_PER_MINUTE", 3000),
+			CredentialIPCeilingPerMinute: getEnvInt("RATE_LIMIT_CREDENTIAL_IP_CEILING_PER_MINUTE", 100),
+			ClientIPHeader:               getEnv("CLIENT_IP_HEADER", "X-Forwarded-For"),
+			TrustedHops:                  getEnvInt("TRUSTED_PROXY_HOPS", defaultTrustedHops(env)),
 		},
 		// Payment: PaymentConfig{
 		// 	Mode:           getEnv("PAYMENT_MODE", "sandbox"),

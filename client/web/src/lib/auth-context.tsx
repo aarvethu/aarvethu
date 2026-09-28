@@ -12,7 +12,7 @@ import React, {
    useEffect,
    useState,
 } from 'react';
-import { api } from '@/lib/api-client';
+import { api, RateLimitError } from '@/lib/api-client';
 import { hasSessionCookie } from '@/lib/session-cookie';
 import {
   apiConnectivity,
@@ -107,22 +107,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    // The server stays authoritative; hasSessionCookie is just a heuristic.
    useEffect(() => {
      let cancelled = false;
+     let retryTimer: ReturnType<typeof setTimeout> | undefined;
      if (!hasSessionCookie()) {
        setLoading(false);
        return;
      }
-     (async () => {
+     // One background re-probe is allowed: a 429 on session restore is
+     // transient, not proof of "no session". Concluding logout here would push
+     // the user into the login flow, which is itself rate-limited — the exact
+     // double-error this avoids. TanStack queries already retry 429s; /auth/me
+     // bypasses TanStack, so it self-heals directly.
+     const probe = async (isRetry: boolean) => {
        try {
          const res = await api<AuthResponse>('/auth/me');
          if (!cancelled) setUser(res.user);
-       } catch {
+       } catch (e) {
+         if (cancelled) return;
+         if (e instanceof RateLimitError && !isRetry) {
+           const wait = Math.min(e.retryAfterMs || 30_000, 30_000);
+           retryTimer = setTimeout(() => probe(true), wait);
+           return;
+         }
          // No session — leave user null.
        } finally {
          if (!cancelled) setLoading(false);
        }
-     })();
+     };
+     probe(false);
      return () => {
        cancelled = true;
+       if (retryTimer) clearTimeout(retryTimer);
      };
    }, []);
  

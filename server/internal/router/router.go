@@ -65,6 +65,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		"public_ceiling", cfg.RateLimit.PublicPerMinute+cfg.RateLimit.PublicBurst,
 		"strict_ceiling", cfg.RateLimit.StrictPerMinute+cfg.RateLimit.StrictBurst,
 		"ip_ceiling", cfg.RateLimit.IPCeilingPerMinute,
+		"credential_ip_ceiling", cfg.RateLimit.CredentialIPCeilingPerMinute,
 		"client_ip_header", cfg.RateLimit.ClientIPHeader,
 		"trusted_hops", cfg.RateLimit.TrustedHops,
 	)

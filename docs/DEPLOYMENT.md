@@ -107,13 +107,18 @@ RATE_LIMIT_PUBLIC_PER_MINUTE=600 # public reads per client per minute
 RATE_LIMIT_PUBLIC_BURST=600 # public burst allowance (ceiling = 1200)
 RATE_LIMIT_STRICT_PER_MINUTE=120 # strict (auth/mutations/consoles) per client per minute
 RATE_LIMIT_STRICT_BURST=180 # strict burst allowance (ceiling = 300)
-RATE_LIMIT_IP_CEILING_PER_MINUTE=3000 # coarse per-IP abuse ceiling over the public class
+RATE_LIMIT_IP_CEILING_PER_MINUTE=3000 # coarse per-IP abuse ceiling over public + strict c:/ip: keys
+RATE_LIMIT_CREDENTIAL_IP_CEILING_PER_MINUTE=100 # per-IP ceiling on login/register/otp/*/email-check
 # Trusted-proxy client-IP resolution. The client IP is counted from the RIGHT of
 # the forwarded chain, so a client-supplied prefix can never move its own bucket.
-# Production is browser → Vercel → Render LB → Go = 2. A wrong value collapses
-# many users into one bucket — see the 429 triage runbook below.
+# Production is browser → Vercel → Cloudflare → Render edge → Render internal LB
+# = 4 trusted appends; dev is a direct connection = 1. When unset the default is
+# environment-derived (production=4, otherwise 1); an explicit value always wins.
+# A wrong value collapses many users into one bucket — see the 429 triage below.
+# Calibration: read any REST line in the Render logs — the resolved `ip=` must
+# equal the LEFTmost entry of `xff`; if it does not, adjust the hop count.
 CLIENT_IP_HEADER=X-Forwarded-For # or CF-Connecting-IP / X-Real-IP
-TRUSTED_PROXY_HOPS=1 # production = 2
+TRUSTED_PROXY_HOPS=4 # production = 4 (browser → Vercel → Cloudflare → Render edge → Render internal)
 # Realtime WebSocket (server-architecture §5.6a). WS_ORIGINS defaults to CORS_ORIGINS.
 WS_ORIGINS=
 WS_MAX_CONNS_PER_USER=5
@@ -232,45 +237,72 @@ single `POST /api/auth/login`; it must succeed within the 15s auth deadline
 > be attributed to a cold dependency vs pool starvation vs a slow query.
 > Requests over 5s are logged at WARN (`middleware.Logger`, `slow request`).
 
-### Rate-limit 429 triage (2026-09-28)
+### Rate-limit 429 triage (2026-09-28, revised 2026-09-29)
 
-**Symptom:** a whole landing-page bootstrap set (`/api/colleges`, `/stats`,
-`/categories`, `/facets`, `/partners`, `/auth/me`) is rejected at once; the page
-loads with empty rails and only recovers on a manual reload.
+**Symptom:** `/api/auth/login` and/or `/api/auth/me` intermittently returns
+429; a saturated window renders the client logged-out, and the login flow then
+429s too. Landscape reads can be rejected at the same time; the page recovers
+only after the window refills.
 
-**Why it happened:** the client IP was parsed from the **left** of
+**Why it happened (original):** the client IP was parsed from the **left** of
 `X-Forwarded-For`, so behind Vercel→Render every visitor shared one bucket (or a
 client could spoof the key); the public reads `/api/partners` and `/auth/me`
 were charged to the strict class; and `burst` *replaced* rather than *extended*
 the per-minute limit (`max(limit, burst)`), so the documented knobs were dead.
-The fix (server-architecture §4): rightmost-anchored trusted-hop parsing,
-three classes, original client with a 60s revalidate and `initialData`, and a
-public `Cache-Control` on the identity-free reads.
+
+**Why it recurred (2026-09-29 forensics):** tokenless strict requests — the
+always-tokenless `POST /api/auth/login` and a returning visitor's `/auth/me`
+(15-min access cookie expired, 30-day CSRF cookie alive) — were keyed by the
+resolved IP. With `TRUSTED_PROXY_HOPS=1` the resolved IP was Render's **private
+internal LB node** (`10.x`), so every user routed to that node shared one
+300/min bucket per platform, re-saturating every 60s. The docs said production
+was 2 hops; the real chain is **4** (browser → Vercel → Cloudflare → Render edge
+→ Render internal LB). The fix (server-architecture §4): strict-class keying is
+now **uid → signed client-id cookie → IP**, so login/refresh/tokenless-
+`/auth/me` bucket per browser and cannot collapse on a shared node regardless of
+hop misconfiguration; the hop count is corrected/version-controlled; and both a
+credential per-IP ceiling and a friendly client 429 message were added.
 
 **Diagnosis runbook (no behaviour change):**
 
 1. Reload the landing page from a known IP; note the visitor's real IP.
 2. In the Render logs, filter `rate limited` (the limiter logs `class`, `key`,
-   `count`, `limit`, `retry_after`, `reason`); request logs now also carry `ip`
-   and `xff` (`middleware.Logger`).
-3. Compare the logged resolved `ip` with the visitor's real IP:
-   - a Vercel/Render/proxy IP → the hop count is wrong (set
-     `TRUSTED_PROXY_HOPS=2` in production).
-   - the visitor's real IP → the cause is volume/bots; raise the public budget
-     or let the edge/ISR absorb it.
+   `method`, `path`, `count`, `limit`, `retry_after`, `reason`); request logs
+   also carry `ip` and `xff`.
+3. Read the `key` prefix — it names the cause directly:
+   - `u:<id>` → authenticated bucket (normal).
+   - `c:<opaque>` → per-browser bucket from the signed `aarvethu_cid` cookie
+     (normal; login/refresh/tokenless-`/auth/me` and public reads).
+   - `ip:<public>` → cookie-less client (normal for non-browser paths; if this
+     is a browser on a credential path, the cid cookie is not being stored).
+   - `ip:10.x` (private) for a browser → hop drift again: compare the resolved
+     `ip` with the **leftmost** `xff` entry and set `TRUSTED_PROXY_HOPS` to the
+     number of appends that makes them equal (production = 4).
    - **no** Render `status=429` line while the browser got one → the 429 came
      from Vercel's edge, not this API (check Vercel usage/WAF/DDoS mitigation).
+
+**Ceiling reasons:** `ip_ceiling` (public cookie-deletion abuse),
+`credential_ip_ceiling` (101st login/OTP/email-check from one IP/min — bounds
+brute force now that cookie keying makes buckets per-browser),
+`strict_ip_ceiling` (strict `c:`/`ip:` flood before the DB path; **never** an
+authenticated `u:` key), `rate_limit` (the normal per-client class budget).
 
 **Immediate mitigation without a deploy:** the enforced ceiling is
 `limit + burst`; raising `RATE_LIMIT_PUBLIC_BURST` / `RATE_LIMIT_STRICT_BURST`
 in the Render dashboard is the only lever that takes effect on the running
 process. Restart the API after changing any env var (Go does not hot-reload,
-AGENTS.md §4).
+AGENTS.md §4). Note that raising budgets masks a **shared key** — fix
+`TRUSTED_PROXY_HOPS` first; with per-client keys the 120+180 strict budget is
+generous.
 
-**Verify locally:** run the API with `RATE_LIMIT_PUBLIC_PER_MINUTE=5` and
-`RATE_LIMIT_PUBLIC_BURST=0`, then confirm `RateLimit-*` headers, the logged
-`rate limited` line, client auto-retry for a short `Retry-After`, and that
+**Verify locally:** run the API with `RATE_LIMIT_STRICT_PER_MINUTE=5` and
+`RATE_LIMIT_STRICT_BURST=0`, then confirm `RateLimit-*` + `Retry-After` headers,
+the logged `rate limited` line carries `path`, the key sequence on `/auth/login`
+is `ip:` → `c:` → `u:`, the credential ceiling trips on the 101st attempt, and
 `/healthz` is never limited.
+
+**Hop simulation:** `curl -H 'X-Forwarded-For: 1.2.3.4, 5.6.7.8, 9.10.11.12,
+10.0.0.5'` with hops 1 vs 4 must resolve to `10.0.0.5` vs `1.2.3.4`.
 
 ---
 

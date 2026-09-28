@@ -43,9 +43,18 @@
 >   coarse per-IP ceiling (`RATE_LIMIT_IP_CEILING_PER_MINUTE`) so a client that
 >   deletes its cookie cannot mint unbounded buckets.
 > - **strict** — everything else under `/api` (auth bootstrap/OTP/refresh, all
->   mutations, all console reads). Keyed by authenticated identity when present
->   (so one NAT/proxy share cannot collapse every user), else IP. The limiter
->   runs *after* Auth for this reason.
+>   mutations, all console reads). Keyed by **authenticated identity (`u:`) →
+>   the signed `aarvethu_cid` cookie (`c:`) → IP (`ip:`)** (2026-09-29). The
+>   cookie is minted on credential bootstrap routes only (`login`, `register`,
+>   `otp/request`, `otp/verify`, `email/check`) and on the public class, so a
+>   cookie-less client cannot obtain unbounded strict buckets from arbitrary
+>   strict reads. This makes login/refresh/tokenless-`/auth/me` bucket per
+>   browser, immune to a shared Render-node IP, hop miscounting, CGNAT and
+>   topology drift. Coarse per-IP ceilings bound abuse without keying by
+>   identity: `RATE_LIMIT_CREDENTIAL_IP_CEILING_PER_MINUTE` (default 100/min) on
+>   the credential routes, and `RATE_LIMIT_IP_CEILING_PER_MINUTE` on strict
+>   `c:`/`ip:` keys (never `u:`, so a CGNAT block of signed-in users cannot
+>   false-positive). The limiter runs *after* Auth so `u:` is available.
 > - **internal** — `/healthz` and any non-`/api` path: **never** limited. A
 >   health probe must never be able to read as an unhealthy service.
 >
@@ -56,21 +65,26 @@
 > `config.validate()` refuses a strict ceiling larger than the public one.
 > A rejected request has its `INCR` rolled back with `DECR` and receives
 > `Retry-After` plus `RateLimit-Limit`/`-Remaining`/`-Reset`; every rejection is
-> logged with its class and key (`rate limited`), and `middleware.Logger`
-> records the resolved `ip` and raw `xff`, so a shared/spoofed key is
-> diagnosable from logs. Fail-open on Valkey outage (availability over strict
-> limiting).
+> logged with its class, key, method, path and reason (`rate limited`), and
+> `middleware.Logger` records the resolved `ip` and raw `xff`, so a
+> shared/spoofed key is diagnosable from logs. Fail-open on Valkey outage
+> (availability over strict limiting).
 >
 > **Trusted-proxy client IP.** `ClientIP(r, cfg)` counts from the **right** of
 > the configured forwarded header (`CLIENT_IP_HEADER`, default
 > `X-Forwarded-For`; `CF-Connecting-IP`/`X-Real-IP` used verbatim when named),
-> skipping `TRUSTED_PROXY_HOPS` entries (production browser → Vercel → Render LB
-> → Go = **2**). A client-supplied prefix can therefore never move its own
+> skipping `TRUSTED_PROXY_HOPS` entries. The observed production chain is
+> browser → Vercel → Cloudflare → Render edge → Render internal LB = **4**
+> appends; dev is a direct connection = **1**. When the env var is unset the
+> default is environment-derived (`production` = 4, otherwise 1); an explicit
+> value always wins. A client-supplied prefix can therefore never move its own
 > bucket; a chain shorter than the hop count falls back to `RemoteAddr`
-> (untrusted). A one-time WARN fires when the resolved key looks
-> private/loopback while a forwarded header is present, so a wrong hop count is
-> loud rather than silent. `identity.Handler` uses the same resolver for
-> `sessions.ip_address`, so audit rows record the real client, not the LB.
+> (untrusted). Two one-time WARNs make a misconfiguration loud rather than
+> silent: the resolved key looks private/loopback while a forwarded header is
+> present, and the forwarded chain is shorter than the hop count. `identity.Handler`
+> uses the same resolver for `sessions.ip_address`, so audit rows record the real
+> client, not the LB — with the corrected hop count the pre-fix `10.x` rows are
+> replaced by the real client.
 >
 > **Public aggregate cache.** `GetPlatformStats` / `GetCategoryCounts` are
 > memoized in Valkey for 60s (`catalog/service.go`, `platform/cache`), so the hot

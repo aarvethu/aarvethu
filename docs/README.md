@@ -38,7 +38,7 @@ These facts were verified by reading actual files on **2026-09-21**.
 | Client state: TanStack Query v5.59.0 (QueryClientProvider in root layout) | `client/web/package.json`, `client/web/src/lib/query-provider.tsx` | 2026-09-16 |
 | Backend language: Go 1.22 on the **chi router** (`github.com/go-chi/chi/v5 v5.0.12`) | `server/go.mod`, `server/internal/router/router.go` (`chi.NewRouter()`, `r.Route("/api", …)`) | 2026-09-16 |
 | Router mounts **all** active domains: catalog, college-portal, identity (`/auth/*`), student, guide/CRM, admissions, engagement, admin, system, and realtime/WS | `server/internal/router/router.go` | 2026-09-21 |
-| Middleware chain (chi): Recover → RequestID → Logger → CORS → RateLimit → CSRF → Auth → RLS → SecurityHeaders → BodyLimit(10MB); plus dependency-latency `/healthz` | `server/internal/router/router.go` `r.Use(...)` block | 2026-09-22 |
+| Middleware chain (chi): Recover → RequestID → Logger → CORS → CSRF → Auth → RateLimit → RLS → SecurityHeaders → BodyLimit(10MB); plus dependency-latency `/healthz` | `server/internal/router/router.go` `r.Use(...)` block | 2026-09-29 |
 | DB driver: `pgx/v5` v5.7.1 (pool + a transaction per request via the RLS middleware) | `server/go.mod`, `server/internal/platform/db/postgres.go` | 2026-09-16 |
 | Database: PostgreSQL 16 (Docker `postgres:16-alpine`) | `docker-compose.yml` | 2026-09-16 |
 | Cache: Valkey 8 via `valkey-io/valkey-go` v1.0.48 (rate limit + CSRF + realtime pub/sub) | `docker-compose.yml`, `server/go.mod` | 2026-09-16 |
