@@ -16,6 +16,7 @@ import { I } from '@/components/ui/icons';
 import { T, C } from '@/lib/tokens';
 import { useUpdateProfile } from '@/features/college/hooks';
 import { SectionSaveFooter, useSectionDraft, useSectionSaveAction } from '../profile/section-save';
+import { fieldError, missingRequired } from '../profile/required-fields';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
 
 // InfoTile — the image's read-mode tile: pastel icon square + xs label + value.
@@ -78,6 +79,20 @@ export function BasicInfoPanel({ c, embedded = false }: { c: CollegeDetail; embe
   const dirty = basic.dirty || about.dirty;
   const error = updateProfile.error ? (updateProfile.error instanceof Error ? updateProfile.error.message : 'Could not save.') : null;
 
+  // Mandatory gate (user-directed 2026-09-28): every Basic field is required.
+  // The rule is mirrored server-side in UpdateBasicDetails, so the asterisk is
+  // real rather than client-only theatre (§3.4).
+  const values = { ...basic.value, description: about.value };
+  const missing = missingRequired('basic', values);
+  const showErrors = dirty;
+  const err = (key: string) => fieldError('basic', key, values, showErrors);
+  const invalid = missing.length > 0 || !aboutValid;
+
+  // Website read-mode link: never double the scheme (https://https://…).
+  const websiteHref = c.website
+    ? (/^https?:\/\//i.test(c.website) ? c.website : `https://${c.website}`)
+    : undefined;
+
   async function save() {
     const payload: Record<string, string | number | null> = {
       ...basic.value,
@@ -93,7 +108,7 @@ export function BasicInfoPanel({ c, embedded = false }: { c: CollegeDetail; embe
     dirty,
     pending: updateProfile.isPending,
     error,
-    invalid: !aboutValid,
+    invalid,
     save,
   });
 
@@ -120,6 +135,24 @@ export function BasicInfoPanel({ c, embedded = false }: { c: CollegeDetail; embe
       accent: T.action,
       icon: <I.MapPin size={17} />,
     },
+  ];
+
+  // basicFields drives the edit grid. Every Basic field is mandatory
+  // (user-directed 2026-09-28); the same list lives server-side.
+  const basicFields: Array<{ key: string; label: string; placeholder?: string; numeric?: boolean; year?: boolean }> = [
+    { key: 'name', label: 'Name' },
+    { key: 'short_name', label: 'Short name' },
+    { key: 'established_year', label: 'Year established', year: true },
+    { key: 'website', label: 'Website', placeholder: 'https://…' },
+    { key: 'official_email', label: 'Official email' },
+    { key: 'official_phone', label: 'Official phone' },
+    { key: 'alt_phone', label: 'Alt phone' },
+    { key: 'students_count', label: 'Students', numeric: true },
+    { key: 'linkedin_url', label: 'LinkedIn', placeholder: 'https://…' },
+    { key: 'twitter_url', label: 'Twitter / X', placeholder: 'https://…' },
+    { key: 'instagram_url', label: 'Instagram', placeholder: 'https://…' },
+    { key: 'youtube_url', label: 'YouTube', placeholder: 'https://…' },
+    { key: 'facebook_url', label: 'Facebook', placeholder: 'https://…' },
   ];
 
   return (
@@ -153,19 +186,22 @@ export function BasicInfoPanel({ c, embedded = false }: { c: CollegeDetail; embe
       {/* Basic details grid — read or edit mode */}
       {editing ? (
         <div className="grid md:grid-cols-2 gap-3">
-          <Field label="Name" required><TInput required value={basic.value.name} onChange={(e) => basic.setValue({ ...basic.value, name: e.target.value })} /></Field>
-          <Field label="Short name"><TInput value={basic.value.short_name} onChange={(e) => basic.setValue({ ...basic.value, short_name: e.target.value })} /></Field>
-          <Field label="Year established" required><TInput required value={basic.value.established_year} onChange={(e) => basic.setValue({ ...basic.value, established_year: e.target.value.replace(/\D/g, '').slice(0, 4) })} /></Field>
-          <Field label="Website"><TInput value={basic.value.website} onChange={(e) => basic.setValue({ ...basic.value, website: e.target.value })} /></Field>
-          <Field label="Official email"><TInput value={basic.value.official_email} onChange={(e) => basic.setValue({ ...basic.value, official_email: e.target.value })} /></Field>
-          <Field label="Official phone"><TInput value={basic.value.official_phone} onChange={(e) => basic.setValue({ ...basic.value, official_phone: e.target.value })} /></Field>
-          <Field label="Alt phone"><TInput value={basic.value.alt_phone} onChange={(e) => basic.setValue({ ...basic.value, alt_phone: e.target.value })} /></Field>
-          <Field label="Students"><TInput inputMode="numeric" value={basic.value.students_count} onChange={(e) => basic.setValue({ ...basic.value, students_count: e.target.value.replace(/\D/g, '') })} /></Field>
-          <Field label="LinkedIn"><TInput placeholder="https://…" value={basic.value.linkedin_url} onChange={(e) => basic.setValue({ ...basic.value, linkedin_url: e.target.value })} /></Field>
-          <Field label="Twitter / X"><TInput placeholder="https://…" value={basic.value.twitter_url} onChange={(e) => basic.setValue({ ...basic.value, twitter_url: e.target.value })} /></Field>
-          <Field label="Instagram"><TInput placeholder="https://…" value={basic.value.instagram_url} onChange={(e) => basic.setValue({ ...basic.value, instagram_url: e.target.value })} /></Field>
-          <Field label="YouTube"><TInput placeholder="https://…" value={basic.value.youtube_url} onChange={(e) => basic.setValue({ ...basic.value, youtube_url: e.target.value })} /></Field>
-          <Field label="Facebook"><TInput placeholder="https://…" value={basic.value.facebook_url} onChange={(e) => basic.setValue({ ...basic.value, facebook_url: e.target.value })} /></Field>
+          {basicFields.map(({ key, label, placeholder, numeric, year }) => (
+            <Field key={key} label={label} required error={err(key)}>
+              <TInput
+                required
+                placeholder={placeholder}
+                inputMode={numeric ? 'numeric' : undefined}
+                value={basic.value[key]}
+                onChange={(e) => {
+                  let v = e.target.value;
+                  if (year) v = v.replace(/\D/g, '').slice(0, 4);
+                  else if (numeric) v = v.replace(/\D/g, '');
+                  basic.setValue({ ...basic.value, [key]: v });
+                }}
+              />
+            </Field>
+          ))}
         </div>
       ) : (
         <div className="grid md:grid-cols-2 gap-3">
@@ -178,8 +214,8 @@ export function BasicInfoPanel({ c, embedded = false }: { c: CollegeDetail; embe
           <InfoTile
             icon={<I.Globe size={17} />} label="Website" accent="#7C3AED"
             value={c.website || '—'}
-            action={c.website ? (
-              <a href={`https://${c.website}`} target="_blank" rel="noreferrer"
+            action={websiteHref ? (
+              <a href={websiteHref} target="_blank" rel="noreferrer"
                 className="text-[11px] font-semibold inline-flex items-center gap-1"
                 style={{ color: T.trust }}>
                 <I.ExternalLink size={12} />
@@ -191,30 +227,38 @@ export function BasicInfoPanel({ c, embedded = false }: { c: CollegeDetail; embe
 
       {/* About your institution */}
       <div className="space-y-2 pt-1">
+        <Field
+          label="About your institution"
+          required
+          error={!aboutValid ? 'Description must be 500 characters or fewer.' : err('description')}
+        >
+          <textarea
+            value={about.value}
+            onChange={(e) => about.setValue(e.target.value)}
+            rows={4}
+            maxLength={500}
+            placeholder="Write a brief description of your institution…"
+            className="w-full rounded-xl border bg-white px-3 py-2.5 text-sm outline-none focus:ring-2"
+            style={{ borderColor: C.border, color: T.ink, fontFamily: 'inherit' }}
+          />
+        </Field>
         <div className="flex items-center justify-between">
-          <p className="text-sm font-bold" style={{ color: T.ink }}>About your institution</p>
+          <p className="text-xs" style={{ color: C.body }}>Brief description shown on your public college profile.</p>
           <p className="text-[11px] font-medium" style={{ color: aboutValid ? C.muted : C.danger }}>
             {about.value.length}/500
           </p>
         </div>
-        <p className="text-xs" style={{ color: C.body }}>Brief description shown on your public college profile.</p>
-        <textarea
-          value={about.value}
-          onChange={(e) => about.setValue(e.target.value)}
-          rows={4}
-          maxLength={500}
-          placeholder="Write a brief description of your institution…"
-          className="w-full rounded-xl border bg-white px-3 py-2.5 text-sm outline-none focus:ring-2"
-          style={{ borderColor: C.border, color: T.ink, fontFamily: 'inherit' }}
-        />
-        {!aboutValid && <p className="text-xs text-red-600">Description must be 500 characters or fewer.</p>}
       </div>
+      <p className="text-[11px]" style={{ color: C.muted }}>
+        Institution type and Ownership are set by AARVETHU at verification, so they are not editable here.
+      </p>
       {!inCard && editing && (
         <SectionSaveFooter
           dirty={dirty}
           pending={updateProfile.isPending}
           error={error}
-          invalid={!aboutValid}
+          invalid={invalid}
+          invalidMessage="Fill every required field (marked *) before saving."
           onSave={save}
           onCancel={editing ? () => setEditing(false) : undefined}
         />

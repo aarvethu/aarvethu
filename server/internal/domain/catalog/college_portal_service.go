@@ -44,6 +44,8 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -699,7 +701,144 @@ func (s *PortalService) UpdateBasicDetails(ctx context.Context, tx pgx.Tx, colle
 			}
 		}
 	}
+	// Format rules (present keys only) + scheme normalization for website and
+	// IFSC. Mirrored by fieldError() in features/college/profile/required-fields.ts.
+	if err := validateProfileFormats(fields); err != nil {
+		return err
+	}
+	// Mandatory gate (user-directed 2026-09-28). Basic and Location share this
+	// endpoint but are separate cards, so the rule is card-scoped: the card is
+	// identified by which of its keys the patch carries, and the patch is merged
+	// over the stored row before the check. A union rule would make saving one
+	// card impossible until the other is complete.
+	for _, card := range []struct {
+		name     string
+		required []string
+	}{
+		{"basic", basicRequiredFields},
+		{"location", locationRequiredFields},
+	} {
+		if !containsAnyKey(fields, card.required) {
+			continue
+		}
+		current, err := s.repo.GetCollegeColumns(ctx, tx, collegeID, card.required)
+		if err != nil {
+			return err
+		}
+		if missing := mergedMissingRequired(card.required, current, fields); len(missing) > 0 {
+			return phttp.NewBadRequest("missing required field: " + card.name + "." + missing[0])
+		}
+	}
 	return s.repo.UpdateCollegeFields(ctx, tx, collegeID, fields, allowed)
+}
+
+// basicRequiredFields and locationRequiredFields are the mandatory keys of the
+// two cards that ride PATCH /college/profile. They mirror REQUIRED_FIELDS in the
+// client (features/college/profile/required-fields.ts) — keep both in sync (§3.4).
+var basicRequiredFields = []string{
+	"name", "short_name", "established_year", "website", "official_email",
+	"official_phone", "alt_phone", "students_count", "linkedin_url",
+	"twitter_url", "instagram_url", "youtube_url", "facebook_url", "description",
+}
+
+var locationRequiredFields = []string{"state", "district", "city", "locality", "pin", "address"}
+
+var (
+	emailFormatRe   = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
+	pinFormatRe     = regexp.MustCompile(`^\d{6}$`)
+	ifscFormatRe    = regexp.MustCompile(`^[A-Z]{4}0[A-Z0-9]{6}$`)
+	accountFormatRe = regexp.MustCompile(`^\d{9,18}$`)
+)
+
+// validateProfileFormats validates the present basic/location keys and
+// normalizes website (adds a missing scheme) and IFSC (uppercase). It is
+// deliberately present-only: a patch that only touches one card never fails
+// because of pre-existing format debt in the other.
+func validateProfileFormats(fields map[string]interface{}) error {
+	for k, v := range fields {
+		switch k {
+		case "established_year":
+			var year int
+			switch t := v.(type) {
+			case string:
+				n, err := strconv.Atoi(strings.TrimSpace(t))
+				if err != nil {
+					return phttp.NewBadRequest(fmt.Sprintf("Enter a year between 1800 and %d.", time.Now().Year()))
+				}
+				year = n
+			default:
+				n, ok := toInt(v)
+				if !ok {
+					return phttp.NewBadRequest(fmt.Sprintf("Enter a year between 1800 and %d.", time.Now().Year()))
+				}
+				year = n
+			}
+			if year < 1800 || year > time.Now().Year() {
+				return phttp.NewBadRequest(fmt.Sprintf("Enter a year between 1800 and %d.", time.Now().Year()))
+			}
+			fields[k] = year
+		case "official_email":
+			s, _ := v.(string)
+			if strings.TrimSpace(s) != "" && !emailFormatRe.MatchString(strings.TrimSpace(s)) {
+				return phttp.NewBadRequest("Enter a valid email address.")
+			}
+		case "website":
+			s, _ := v.(string)
+			if s != "" && !strings.HasPrefix(s, "http://") && !strings.HasPrefix(s, "https://") {
+				fields[k] = "https://" + s
+			}
+		case "pin":
+			s, _ := v.(string)
+			if strings.TrimSpace(s) != "" && !pinFormatRe.MatchString(strings.TrimSpace(s)) {
+				return phttp.NewBadRequest("PIN code must be 6 digits.")
+			}
+		case "ifsc":
+			s := strings.ToUpper(strings.TrimSpace(toStr(v)))
+			if s != "" && !ifscFormatRe.MatchString(s) {
+				return phttp.NewBadRequest("Enter a valid IFSC code (e.g. ABCD0123456).")
+			}
+			fields[k] = s
+		case "account_number":
+			s, _ := v.(string)
+			if strings.TrimSpace(s) != "" && !accountFormatRe.MatchString(strings.TrimSpace(s)) {
+				return phttp.NewBadRequest("Account number must be 9–18 digits.")
+			}
+		}
+	}
+	return nil
+}
+
+func toStr(v interface{}) string {
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return ""
+}
+
+// containsAnyKey reports whether the patch carries any of the card's keys.
+func containsAnyKey(fields map[string]interface{}, keys []string) bool {
+	for _, k := range keys {
+		if _, ok := fields[k]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// mergedMissingRequired overlays a patch over the stored row and returns the
+// required keys still blank. Pure and DB-free so it is unit-testable.
+func mergedMissingRequired(required []string, current, patch map[string]interface{}) []string {
+	var missing []string
+	for _, key := range required {
+		v, ok := patch[key]
+		if !ok {
+			v = current[key]
+		}
+		if isEmptyFieldValue(v) {
+			missing = append(missing, key)
+		}
+	}
+	return missing
 }
 
 // UpdateScholarships updates only the public scholarship description. The
@@ -908,7 +1047,8 @@ func (s *PortalService) UpdateSection(ctx context.Context, tx pgx.Tx, collegeID,
 // is being saved must carry all of them (empty values are rejected). Mirrors
 // the client edit-mode gate (WS9).
 var requiredSectionFields = map[string][]string{
-	"representative": {"name", "designation", "email", "mobile"},
+	"legal":          {"aishe", "ugc", "aicte", "naac", "nba", "nirf", "affiliation_number", "validity"},
+	"representative": {"name", "designation", "email", "mobile", "department"},
 	"bank":           {"account_name", "account_number", "ifsc"},
 	"infra":          {"campus_area"},
 	"admission":      {"eligibility", "required_documents"},

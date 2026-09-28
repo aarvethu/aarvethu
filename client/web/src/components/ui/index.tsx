@@ -151,13 +151,13 @@ export const Modal: React.FC<{
  // label to inputs/selects without requiring every caller to duplicate ids.
  // `required` renders the red mandatory asterisk (and an SR-only "(required)")
  // so the star is not the only cue for screen readers.
- export const Field: React.FC<{ label?: string; required?: boolean; children: React.ReactNode }> = ({ label, required, children }) => {
+ export const Field: React.FC<{ label?: string; required?: boolean; error?: string; children: React.ReactNode }> = ({ label, required, error, children }) => {
    const generatedId = React.useId();
    const controlId = React.isValidElement<{ id?: string }>(children)
      ? children.props.id || generatedId
      : generatedId;
-   const child = React.isValidElement<{ id?: string }>(children)
-     ? React.cloneElement(children, { id: controlId })
+   const child = React.isValidElement<{ id?: string; 'aria-invalid'?: boolean }>(children)
+     ? React.cloneElement(children, { id: controlId, 'aria-invalid': error ? true : undefined })
      : children;
    return (
      <div>
@@ -169,6 +169,7 @@ export const Modal: React.FC<{
          </label>
        )}
        {child}
+       {error && <p className="mt-1 text-xs" style={{ color: C.danger }}>{error}</p>}
      </div>
    );
  };
@@ -225,13 +226,14 @@ export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = 
  
  // SearchSelect — filterable dropdown (reference line 507).
  export const SearchSelect: React.FC<{
+   id?: string;
    options: SelectOption[];
    value?: string;
    onChange: (v: string) => void;
    placeholder?: string;
    disabled?: boolean;
    emptyText?: string;
- }> = ({ options, value, onChange, placeholder = 'Search…', disabled = false, emptyText = 'No options available yet.' }) => {
+ }> = ({ id, options, value, onChange, placeholder = 'Search…', disabled = false, emptyText = 'No options available yet.' }) => {
    const [open, setOpen] = useState(false);
    const [q, setQ] = useState('');
    const selected = options.find((o) => o.value === value);
@@ -239,6 +241,7 @@ export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = 
    return (
      <div className="relative">
         <button
+          id={id}
           type="button"
           disabled={disabled}
           onClick={() => setOpen(!open)}

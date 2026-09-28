@@ -189,6 +189,15 @@
    `PATCH /college/profile`, `PUT /college/food-menu/{day}`,
    `PATCH /college/scholarships` (§3.5 single mutation path). See
    `docs/client-web-architecture.md` §6.1ai.
+ - **Mandatory gate on the basic → bank cards (same date):** every input in
+   `basic`, `legal`, `representative`, `location`, and `bank` is required while
+   editing — the one `Save changes` stays disabled and each blank field shows an
+   inline `Required`. The list lives in
+   `features/college/profile/required-fields.ts` and is mirrored server-side
+   (`requiredSectionFields`, plus a card-scoped merged-row check in
+   `UpdateBasicDetails` because Basic and Location share
+   `PATCH /college/profile`). The later cards keep their existing mandatory sets
+   unchanged. The one-save mechanism above is unchanged.
 
  ### 3.9 Rate limiting, public reads & client IP (user-directed, 2026-09-28)
  - **Public reads never consume the strict budget.** The limiter has three

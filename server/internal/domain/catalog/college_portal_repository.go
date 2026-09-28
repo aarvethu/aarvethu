@@ -57,6 +57,33 @@ func (r *Repository) UpdateCollegeFields(ctx context.Context, tx pgx.Tx, college
 	return err
 }
 
+// GetCollegeColumns reads the requested catalog.colleges columns for the
+// merged-row mandatory check. Column names come only from the fixed
+// basic/location allowlists in the service, never from request input.
+func (r *Repository) GetCollegeColumns(ctx context.Context, tx pgx.Tx, collegeID string, columns []string) (map[string]interface{}, error) {
+	if len(columns) == 0 {
+		return map[string]interface{}{}, nil
+	}
+	query := fmt.Sprintf(`SELECT %s FROM catalog.colleges WHERE id = $1::uuid`, strings.Join(columns, ", "))
+	rows, err := tx.Query(ctx, query, collegeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		return nil, phttp.NewNotFound("college not found")
+	}
+	values, err := rows.Values()
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]interface{}, len(columns))
+	for i, col := range columns {
+		out[col] = values[i]
+	}
+	return out, nil
+}
+
 // SetCollegeImageURL records the R2 object key of the college's uploaded
 // building photo (migration 032). RLS colleges_own scopes the write to the
 // caller's own college.

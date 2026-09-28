@@ -109,6 +109,7 @@ function SectionCard({ id, title, complete, editing, onEdit, onSaved, readOnlyNo
               pending={pending}
               error={error}
               invalid={invalid}
+              invalidMessage="Fill every required field (marked *) before saving."
               onSave={() => { void runSave(); }}
               onCancel={onEdit}
             />

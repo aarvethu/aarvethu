@@ -1406,16 +1406,26 @@ self-hosted via `next/font`** (`client/web/src/app/layout.tsx`, exposed as
   a real `.xlsx` (SheetJS, lazily imported). `features/college/tabs/admissions.tsx`
   is an admitted-students register; `admissions-trends.tsx` adds year-on-year,
   monthly and custom-range admission counts as inline SVG bars (no chart library).
-- **Mandatory profile fields (WS9):** `Submit for verification` is disabled until
-  completion is 100%; mandatory fields carry a red `*` via `<Field required>`
-  (an SR-only "(required)" backs the visual cue) and the matching input gets
-  `required`. Marked: Basic `name`/`year established`, Representative
-  `name`/`designation`/`email`/`mobile`, Bank `account_name`/`account_number`/`ifsc`,
-  Admission `eligibility`/`required_documents`, Placement
-  `percentage`/`avg_package`, Infra `campus_area`, Hostel `amenities`, Food
-  `options` — exactly mirroring the server's `requiredSectionFields`; server field
-  errors surface inline. The server owns the rule
-  (`validateRequiredSectionFields`).
+- **Mandatory profile fields (WS9, extended 2026-09-28):** `Submit for
+  verification` is disabled until completion is 100%. Mandatory fields carry a red
+  `*` via `<Field required>` (an SR-only "(required)" backs the visual cue), an
+  inline `Required` message, and a card-level `Save changes` that stays disabled
+  while any required field is blank. For the **basic → bank** cards every
+  data-entry control is mandatory — Basic `name`/`short_name`/`established_year`/
+  `website`/`official_email`/`official_phone`/`alt_phone`/`students_count`/all 5
+  social URLs/`description`; Legal all 8; Representative `name`/`designation`/
+  `email`/`mobile`/`department`; Location `state`/`district`/`city`/`locality`/
+  `pin`/`address`; Bank `account_name`/`account_number`/`ifsc`. The later cards
+  (Admission, Placement, Startup & career, Infrastructure, Hostel & food, Courses,
+  Scholarships) keep their existing mandatory logic unchanged. The single client
+  source of truth is `features/college/profile/required-fields.ts`; the server
+  owns the rule in `requiredSectionFields` plus the card-scoped merged-row check
+  in `UpdateBasicDetails` (`basicRequiredFields`/`locationRequiredFields`), and
+  present-key format checks (year 1800–current, email, PIN, IFSC, account number,
+  website scheme). `SearchSelect` now forwards `id` so the `*` label binds on the
+  location card too. Server field errors surface inline. The Basic card notes that
+  `institution_type`/`ownership` are set by AARVETHU at verification (needed by
+  completion check 1 but not editable here).
 - **Transparent fee:** the Apply step-3 shows `college fee + ₹250 platform fee`
   (`components/apply-wizard.tsx`); the student application card derives the same
   `college.admission.application_fee + 250` amount and the receipt prints the
@@ -1784,6 +1794,25 @@ only the dirty days plus one `PATCH /college/food` for options.
 | `infrastructure` | `PATCH /college/infra` |
 | `hostel` | `PATCH /college/hostel` + dirty `PUT /college/food-menu/{day}` + `PATCH /college/food` |
 | `scholarships` | `PATCH /college/scholarships` |
+
+**Mandatory gate (user-directed 2026-09-28).** The same change makes every
+control in the `basic` → `bank` cards mandatory while editing, with the rule
+enforced on both sides: `required-fields.ts` drives the `*`, the inline `Required`
+message, and the disabled `Save changes`; `UpdateBasicDetails` applies a
+card-scoped merged-row check (Basic and Location share `PATCH /college/profile`,
+so the patch is overlaid on the stored row and only the card actually being saved
+is validated), and `requiredSectionFields` gains Legal and Representative
+`department`. The later cards keep their existing mandatory sets, per the
+user's direction. Because Basic and Location share one endpoint, the merge is
+deliberately per-card — a union rule would block saving one card until the other
+was complete. Note that completion check 1 still needs `institution_type` and
+`ownership`, which have no input in this editor, so even a fully filled Basic
+card leaves `Submit for verification` blocked until AARVETHU sets them; the Basic
+card now states this explicitly. The card-scoped gate is coercive by design:
+fields some colleges
+legitimately lack (NBA/NIRF, alt phone, social URLs, locality) must be filled or
+the card will not save. The website read link no longer double-prefixes the
+scheme.
 
 **Out of scope (recorded):** Hero & gallery (uploads auto-persist through
 `MediaUploadDialog`), Courses (each row is its own entity endpoint), and

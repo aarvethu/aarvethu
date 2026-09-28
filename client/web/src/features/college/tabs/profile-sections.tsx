@@ -26,6 +26,7 @@ import { useToast } from '@/lib/toast-context';
 import { INDIA_STATES, DISTRICTS_BY_STATE } from '@/lib/india';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
 import { SectionSaveFooter, useSectionDraft, useSectionSaveAction } from '../profile/section-save';
+import { fieldError, missingRequired } from '../profile/required-fields';
 import { MediaUploadDialog, type MediaUploadKind } from '../profile/media-upload-dialog';
 
 // SectionCard — shared card chrome: title + subtitle + optional right slot.
@@ -55,23 +56,27 @@ export function LegalPanel({ c, embedded = false }: { c: CollegeDetail; embedded
     affiliation_number: c.legal?.affiliation_number || '', validity: c.legal?.validity || '',
   });
   const error = updateSection.error ? (updateSection.error instanceof Error ? updateSection.error.message : 'Could not save.') : null;
+  // All 8 legal fields are mandatory (user-directed 2026-09-28); mirrored
+  // server-side in requiredSectionFields["legal"].
+  const missing = missingRequired('legal', legal.value);
+  const err = (key: string) => fieldError('legal', key, legal.value, legal.dirty);
   async function save() {
     await updateSection.mutateAsync({ section: 'legal', data: legal.value as Record<string, unknown> });
     legal.markSaved();
   }
-  const { inCard } = useSectionSaveAction('legal', { dirty: legal.dirty, pending: updateSection.isPending, error, save });
+  const { inCard } = useSectionSaveAction('legal', { dirty: legal.dirty, pending: updateSection.isPending, error, invalid: missing.length > 0, save });
   return (
     <SectionCard embedded={embedded} title="Legal & Recognition" subtitle="Approvals, accreditations and registration codes.">
       <div className="grid md:grid-cols-2 gap-3">
         {(
-          [['aishe', 'AISHE Code'], ['ugc', 'UGC recognition'], ['aicte', 'AICTE approval'],
-            ['naac', 'NAAC'], ['nba', 'NBA'], ['nirf', 'NIRF'],
-            ['affiliation_number', 'Affiliation number'], ['validity', 'Accreditation validity']] as [keyof typeof legal.value, string][]
-        ).map(([k, l]) => (
-          <Field key={k} label={l}><TInput value={legal.value[k] || ''} onChange={(e) => legal.setValue({ ...legal.value, [k]: e.target.value })} /></Field>
+          [['aishe', 'AISHE Code', true], ['ugc', 'UGC recognition', true], ['aicte', 'AICTE approval', true],
+            ['naac', 'NAAC', true], ['nba', 'NBA', true], ['nirf', 'NIRF', true],
+            ['affiliation_number', 'Affiliation number', true], ['validity', 'Accreditation validity', true]] as [keyof typeof legal.value, string, boolean][]
+        ).map(([k, l, required]) => (
+          <Field key={k} label={l} required={required} error={err(k)}><TInput required={required} value={legal.value[k] || ''} onChange={(e) => legal.setValue({ ...legal.value, [k]: e.target.value })} /></Field>
         ))}
       </div>
-      {!inCard && <SectionSaveFooter dirty={legal.dirty} pending={updateSection.isPending} error={error} onSave={save} />}
+      {!inCard && <SectionSaveFooter dirty={legal.dirty} pending={updateSection.isPending} error={error} invalid={missing.length > 0} invalidMessage="Fill every required field (marked *) before saving." onSave={save} />}
     </SectionCard>
   );
 }
@@ -84,22 +89,26 @@ export function RepresentativePanel({ c, embedded = false }: { c: CollegeDetail;
     department: c.representative?.department || '',
   });
   const error = updateSection.error ? (updateSection.error instanceof Error ? updateSection.error.message : 'Could not save.') : null;
+  // Department joined the mandatory set (user-directed 2026-09-28); mirrored
+  // server-side in requiredSectionFields["representative"].
+  const missing = missingRequired('representative', rep.value);
+  const err = (key: string) => fieldError('representative', key, rep.value, rep.dirty);
   async function save() {
     await updateSection.mutateAsync({ section: 'representative', data: rep.value as Record<string, unknown> });
     rep.markSaved();
   }
-  const { inCard } = useSectionSaveAction('representative', { dirty: rep.dirty, pending: updateSection.isPending, error, save });
+  const { inCard } = useSectionSaveAction('representative', { dirty: rep.dirty, pending: updateSection.isPending, error, invalid: missing.length > 0, save });
   return (
     <SectionCard embedded={embedded} title="Official Representative" subtitle="The point of contact for admission and portal enquiries.">
       <div className="grid md:grid-cols-2 gap-3">
         {(
           [['name', 'Name', true], ['designation', 'Designation', true], ['email', 'Official email', true],
-            ['mobile', 'Official mobile', true], ['department', 'Department', false]] as [keyof typeof rep.value, string, boolean][]
+            ['mobile', 'Official mobile', true], ['department', 'Department', true]] as [keyof typeof rep.value, string, boolean][]
         ).map(([k, l, required]) => (
-          <Field key={k} label={l} required={required}><TInput required={required} value={rep.value[k] || ''} onChange={(e) => rep.setValue({ ...rep.value, [k]: e.target.value })} /></Field>
+          <Field key={k} label={l} required={required} error={err(k)}><TInput required={required} value={rep.value[k] || ''} onChange={(e) => rep.setValue({ ...rep.value, [k]: e.target.value })} /></Field>
         ))}
       </div>
-      {!inCard && <SectionSaveFooter dirty={rep.dirty} pending={updateSection.isPending} error={error} onSave={save} />}
+      {!inCard && <SectionSaveFooter dirty={rep.dirty} pending={updateSection.isPending} error={error} invalid={missing.length > 0} invalidMessage="Fill every required field (marked *) before saving." onSave={save} />}
     </SectionCard>
   );
 }
@@ -111,15 +120,19 @@ export function ContactPanel({ c, embedded = false }: { c: CollegeDetail; embedd
     locality: c.locality || '', pin: c.pin || '', address: c.address || '',
   });
   const error = updateProfile.error ? (updateProfile.error instanceof Error ? updateProfile.error.message : 'Could not save.') : null;
+  // All 6 location fields are mandatory (user-directed 2026-09-28); the merged
+  // rule lives server-side in UpdateBasicDetails (location card).
+  const missing = missingRequired('location', loc.value);
+  const err = (key: string) => fieldError('location', key, loc.value, loc.dirty);
   async function save() {
     await updateProfile.mutateAsync(loc.value);
     loc.markSaved();
   }
-  const { inCard } = useSectionSaveAction('contact', { dirty: loc.dirty, pending: updateProfile.isPending, error, save });
+  const { inCard } = useSectionSaveAction('contact', { dirty: loc.dirty, pending: updateProfile.isPending, error, invalid: missing.length > 0, save });
   return (
     <SectionCard embedded={embedded} title="Contact & Location" subtitle="Campus address and where your institution is located.">
       <div className="grid md:grid-cols-2 gap-3">
-        <Field label="State">
+        <Field label="State" required error={err('state')}>
           <SearchSelect
             options={INDIA_STATES.map((s) => ({ value: s, label: s }))}
             value={loc.value.state}
@@ -127,7 +140,7 @@ export function ContactPanel({ c, embedded = false }: { c: CollegeDetail; embedd
             placeholder="Search state…"
           />
         </Field>
-        <Field label="District">
+        <Field label="District" required error={err('district')}>
           {DISTRICTS_BY_STATE[loc.value.state] ? (
             <SearchSelect
               options={DISTRICTS_BY_STATE[loc.value.state].map((d) => ({ value: d, label: d }))}
@@ -142,12 +155,12 @@ export function ContactPanel({ c, embedded = false }: { c: CollegeDetail; embedd
               placeholder={loc.value.state ? 'Type your district' : 'Select a state first'} />
           )}
         </Field>
-        <Field label="City / Town"><TInput value={loc.value.city} onChange={(e) => loc.setValue({ ...loc.value, city: e.target.value })} /></Field>
-        <Field label="Locality"><TInput value={loc.value.locality} onChange={(e) => loc.setValue({ ...loc.value, locality: e.target.value })} /></Field>
-        <Field label="PIN code"><TInput value={loc.value.pin} onChange={(e) => loc.setValue({ ...loc.value, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} /></Field>
-        <Field label="Full address"><TInput value={loc.value.address} onChange={(e) => loc.setValue({ ...loc.value, address: e.target.value })} /></Field>
+        <Field label="City / Town" required error={err('city')}><TInput value={loc.value.city} onChange={(e) => loc.setValue({ ...loc.value, city: e.target.value })} /></Field>
+        <Field label="Locality" required error={err('locality')}><TInput value={loc.value.locality} onChange={(e) => loc.setValue({ ...loc.value, locality: e.target.value })} /></Field>
+        <Field label="PIN code" required error={err('pin')}><TInput inputMode="numeric" value={loc.value.pin} onChange={(e) => loc.setValue({ ...loc.value, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} /></Field>
+        <Field label="Full address" required error={err('address')}><TInput value={loc.value.address} onChange={(e) => loc.setValue({ ...loc.value, address: e.target.value })} /></Field>
       </div>
-      {!inCard && <SectionSaveFooter dirty={loc.dirty} pending={updateProfile.isPending} error={error} onSave={save} />}
+      {!inCard && <SectionSaveFooter dirty={loc.dirty} pending={updateProfile.isPending} error={error} invalid={missing.length > 0} invalidMessage="Fill every required field (marked *) before saving." onSave={save} />}
     </SectionCard>
   );
 }
@@ -159,19 +172,23 @@ export function BankPanel({ c, embedded = false }: { c: CollegeDetail; embedded?
     ifsc: c.bank_details?.ifsc || '',
   });
   const error = updateSection.error ? (updateSection.error instanceof Error ? updateSection.error.message : 'Could not save.') : null;
+  // Bank fields were already mandatory; the gate now enforces them in the UI
+  // too, plus IFSC/account-number shape (a bad IFSC silently breaks payouts).
+  const missing = missingRequired('bank', bank.value);
+  const err = (key: string) => fieldError('bank', key, bank.value, bank.dirty);
   async function save() {
     await updateSection.mutateAsync({ section: 'bank', data: bank.value as Record<string, unknown> });
     bank.markSaved();
   }
-  const { inCard } = useSectionSaveAction('bank', { dirty: bank.dirty, pending: updateSection.isPending, error, save });
+  const { inCard } = useSectionSaveAction('bank', { dirty: bank.dirty, pending: updateSection.isPending, error, invalid: missing.length > 0, save });
   return (
     <SectionCard embedded={embedded} title="Bank Details" subtitle="Where admission payments and refunds are settled (self-reported).">
       <div className="grid md:grid-cols-2 gap-3">
-        <Field label="Account name" required><TInput required value={bank.value.account_name} onChange={(e) => bank.setValue({ ...bank.value, account_name: e.target.value })} /></Field>
-        <Field label="Account number" required><TInput required value={bank.value.account_number} onChange={(e) => bank.setValue({ ...bank.value, account_number: e.target.value })} /></Field>
-        <Field label="IFSC" required><TInput required value={bank.value.ifsc} onChange={(e) => bank.setValue({ ...bank.value, ifsc: e.target.value })} /></Field>
+        <Field label="Account name" required error={err('account_name')}><TInput required value={bank.value.account_name} onChange={(e) => bank.setValue({ ...bank.value, account_name: e.target.value })} /></Field>
+        <Field label="Account number" required error={err('account_number')}><TInput required inputMode="numeric" value={bank.value.account_number} onChange={(e) => bank.setValue({ ...bank.value, account_number: e.target.value.replace(/\D/g, '').slice(0, 18) })} /></Field>
+        <Field label="IFSC" required error={err('ifsc')}><TInput required value={bank.value.ifsc} onChange={(e) => bank.setValue({ ...bank.value, ifsc: e.target.value.toUpperCase().slice(0, 11) })} /></Field>
       </div>
-      {!inCard && <SectionSaveFooter dirty={bank.dirty} pending={updateSection.isPending} error={error} onSave={save} />}
+      {!inCard && <SectionSaveFooter dirty={bank.dirty} pending={updateSection.isPending} error={error} invalid={missing.length > 0} invalidMessage="Fill every required field (marked *) before saving." onSave={save} />}
     </SectionCard>
   );
 }

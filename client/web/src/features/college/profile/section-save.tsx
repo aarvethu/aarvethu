@@ -58,6 +58,7 @@ export function SectionSaveFooter({
   pending,
   error,
   invalid = false,
+  invalidMessage,
   onSave,
   onCancel,
   label = 'Save changes',
@@ -67,6 +68,7 @@ export function SectionSaveFooter({
   pending: boolean;
   error?: string | null;
   invalid?: boolean;
+  invalidMessage?: string;
   onSave: () => void;
   onCancel?: () => void;
   label?: string;
@@ -75,10 +77,13 @@ export function SectionSaveFooter({
   return (
     <div className="mt-4 border-t border-lumina-border pt-4">
       {error && <div className="mb-3"><StudentInlineError>{error}</StudentInlineError></div>}
+      {invalid && invalidMessage && (
+        <p className="mb-3 text-xs" style={{ color: '#DC2626' }}>{invalidMessage}</p>
+      )}
       <div className="flex flex-wrap items-center justify-end gap-3">
         <div className="mr-auto">
-          <StudentBadge variant={pending ? 'info' : dirty ? 'warning' : 'success'}>
-            {pending ? savingLabel : dirty ? 'Unsaved changes' : 'All changes saved'}
+          <StudentBadge variant={pending ? 'info' : invalid ? 'danger' : dirty ? 'warning' : 'success'}>
+            {pending ? savingLabel : invalid ? 'Missing required fields' : dirty ? 'Unsaved changes' : 'All changes saved'}
           </StudentBadge>
         </div>
         {onCancel && (
