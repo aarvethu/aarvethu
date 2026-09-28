@@ -652,6 +652,30 @@ Super-Admin tunable via the `growth_tiers` trust-rules key).
   `rls_unforce.go`. Migrations: `060_growth_tier_enums.sql` (enum value
   `growth_bonus`), `061_college_growth_tiers.sql` (table, function, config).
 
+### 5.x Admin config: growth + profile schema (migration 064, user-directed 2026-09-28)
+
+- **Definition tables:** `system.{growth_levels,growth_metrics,profile_sections,
+  profile_fields}`. The portal `growth` payload and the college profile form now
+  read them through `internal/domain/configschema`; the old hardcoded tiers,
+  bands and field maps are retired. `system.app_config.{growth_levels,
+  growth_tiers,admission_fee_pct}` were deleted.
+- **Endpoints:** `GET/PUT /admin/growth-levels`, `GET/PUT /admin/growth-metrics`
+  (+ `sources[]` registry), `GET/POST/PATCH/DELETE /admin/profile-schema/`
+  `{sections,fields}`; public `GET /profile-schema`; `profile_schema` embedded in
+  `GET /college/portal`. Writes are super-admin only, validated by
+  `configschema.Validate*` and audited.
+- **Admission fee:** `payment_service.go` charges the college's listed
+  `admission_fee` (schema-bounded), writes a `catalog.college_earnings` row with
+  `platform_amount = 0`, and rejects an unset fee. `round(tuition × 0.1)` is
+  gone (`GetCourseTuition` removed).
+- **Score weights:** `ComputeARV` consumes `score_bonus_config` weights and
+  returns `breakdown_max`; `PUT /admin/trust-rules` requires the four weights to
+  sum to 100.
+- **Files:** `server/internal/domain/configschema/*`,
+  `server/internal/admin/{config,trust}.go`,
+  `server/internal/domain/catalog/college_portal_{service,handler}.go`,
+  `server/migrations/064_admin_config_tables.sql`.
+
 Files: `server/internal/domain/catalog/college_portal_{service,repository,handler}.go`,
 `server/internal/domain/trustscore/{model,store}.go`, `server/internal/admin/trust.go`,
 `server/internal/router/router.go`, `server/migrations/{060_growth_tier_enums,061_college_growth_tiers}.sql`.

@@ -1221,10 +1221,63 @@ Score.
 pay out twice. **Append-only:** `fn_prevent_modify` triggers block UPDATE/DELETE.
 **RLS (FORCE):** `growth_unlocks_college` (SELECT own),
 `growth_unlocks_admin` (admin/support ALL); no INSERT policy — only the definer
-function writes. Tier thresholds/credits/prices live in
-`system.app_config.growth_tiers`.
+function writes. Tier thresholds/credits/prices live in `system.growth_levels`
+(migration 064; previously `system.app_config.growth_tiers`, now removed).
 
 ### 14.6 `crm_wallet_kind` additions (migration 060)
 
 Enum value added: `growth_bonus` (growth-tier milestone credits granted to the
 college's shared wallet).
+
+### 15. Admin config definition tables (migration 064)
+
+The Super-Admin-authored Growth engine and Profile Form Builder store their
+definitions as rows (never code). All four tables are SELECT-open (the public
+profile reads them) and admin-write-only; definitions are FORCEd RLS.
+
+#### 15.1 `system.growth_levels` — 2–6 admissions-gated tiers
+
+| Column | Type | Null | Default | Constraints | Description |
+|---|---|---|---|---|---|
+| `id` | UUID | NO | `gen_random_uuid()` | **PK** | |
+| `level` | INT | NO | | **UQ**, **CK** `>= 1` | 1..N, contiguous |
+| `key` | TEXT | NO | | **UQ** | Slug used for theming |
+| `name` | TEXT | NO | | | Tier name |
+| `min_threshold` | INT | NO | `0` | **CK** `>= 0` | Confirmed-admissions gate |
+| `credits` | INT | NO | `0` | **CK** `>= 0` | One-time wallet grant |
+| `price_inr` | INT | NO | `0` | **CK** `>= 0` | Paid-skip price |
+| `unlock_text` | TEXT | NO | `''` | | Benefit copy |
+| `active` | BOOLEAN | NO | `true` | | |
+| `sort_order` | INT | NO | `0` | | |
+| `created_at`/`updated_at` | TIMESTAMPTZ | NO | `now()` | | |
+
+#### 15.2 `system.growth_metrics` — free-form metric rows
+
+`key`/`label`/`hint`; `source_key` must exist in the code SourceRegistry
+(`confirmed_admissions`, `total_leads`, `aarvethu_score`, `profile_completion`,
+`admission_conversion`, `rating`, `reviews_count`, `courses_count`); `gate`
+marks the admissions gate row; `unit` ∈ `count|percent|points|inr`; `out_of`
+(NULL = unbounded); `bands` JSONB `[{level,min,label}]` (one per active level).
+
+#### 15.3 `system.profile_sections` — profile cards
+
+`key`, `title`, `subtitle`, `icon`, `kind` ∈ `fields|custom`, `completion_kind`
+∈ `all_required|any_required|custom|none`, `include_in_completion`, `active`,
+`sort_order`. Seeded with the 13 completion cards + bank + scholarships.
+
+#### 15.4 `system.profile_fields` — every card field
+
+`section_key` FK, `key`, `label`, `input_type` ∈ text/textarea/number/email/
+url/tel/year/date/select/checkbox, `required` (save gate), `completion`
+(completion score), `has_min`/`min_value`, `has_max`/`max_value`, `max_length`,
+`placeholder`, `help_text`, `options` JSONB, `source` ∈ `column|custom`,
+`source_table`/`source_column`, `active`, `sort_order`; **UQ**
+`(section_key, key)`. Fee caps: `application_fee` max ≤ 750, `admission_fee`
+max ≤ 10,000, fee mins ≥ 1. Admin-created fields (`source='custom'`) persist as
+JSONB `custom_fields` on the owning section table — no runtime DDL.
+
+`catalog.fn_profile_completion_row` (063, recreated in 064) is now
+schema-driven: it loops `profile_sections` (in `include_in_completion`) and, for
+`all_required`/`any_required`, evaluates the fields flagged `completion`;
+`custom` sections keep a bespoke SQL check keyed by section key.
+

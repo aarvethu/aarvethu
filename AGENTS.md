@@ -199,6 +199,47 @@
    `PATCH /college/profile`). The later cards keep their existing mandatory sets
    unchanged. The one-save mechanism above is unchanged.
 
+ ### 3.8e Admin-authored Growth engine + Profile Form Builder (user-directed, 2026-09-28)
+ - **Definition is data.** Four tables (migration `064_admin_config_tables.sql`)
+   are the single source for the Growth tab and the college profile form:
+   `system.growth_levels` (2–6 tiers), `system.growth_metrics` (free-form rows
+   wired to a code `SourceRegistry`), `system.profile_sections` and
+   `system.profile_fields` (type/required/min/max/source). Seeded to reproduce
+   today's 4 tiers, 5 metrics and 13 completion checks exactly. Definitions are
+   SELECT-open (the public profile reads them) and admin-write-only.
+ - **Admission fee = the college's listed `admission_fee`.** The
+   `round(tuition × 0.1)` formula is retired; the listed fee is charged and
+   credited **100%** to the college (a `catalog.college_earnings` row with
+   `platform_amount = 0`). Fee bounds come from `system.profile_fields`
+   (defaults ₹1–₹750 application, ₹1–₹10,000 admission; the DB CHECKs remain
+   the outer wall). An unset admission fee leaves the offer CTA disabled; the
+   API rejects payment with a clear message. **Consequence:** colleges that have
+   not listed an admission fee stay below 100% and are hidden from student
+   search until they do (the intended "unpriced = incomplete = hidden").
+ - **Completion is schema-driven.** `catalog.fn_profile_completion_row` loops
+   `system.profile_sections` (completion_kind `all_required`/`any_required`/
+   `custom`/`none`); a `completion` flag on `profile_fields` separates the
+   *save* gate (`required`) from the *completion* score, preserving seed parity.
+   Changing a field's completion flag changes `completion_percent` and the
+   public visibility gate; changing `required` changes the save gate.
+ - **Custom fields never DDL.** Admin-created fields persist as JSONB
+   `custom_fields` on the owning section table (`source='custom'`); code columns
+   use `source='column'`.
+ - **Code-provided data sources.** Admin metrics may only wire to
+   `confirmed_admissions`, `total_leads`, `aarvethu_score`, `profile_completion`,
+   `admission_conversion`, `rating`, `reviews_count`, `courses_count` — the
+   honest limit of the builder ("admin composes, code computes").
+ - **Endpoints:** `GET/PUT /admin/growth-levels`, `GET/PUT /admin/growth-metrics`,
+   `GET/POST/PATCH/DELETE /admin/profile-schema/{sections,fields}`, public
+   `GET /profile-schema`; the schema is embedded in `GET /college/portal`. The
+   Trust tab keeps score rules only. `PUT /admin/trust-rules` now requires the
+   four `score_bonus_config` weights to sum to 100 (they were previously
+   persisted but ignored — `ComputeARV` now consumes them and returns
+   `breakdown_max`).
+ - **Recorded gap:** the Super-Admin Growth/Schema builder UI and the
+   client-side schema-driven renderer (edit forms, read tiles, public tabs) are
+   the remaining Phase 4/5 work; the mobile mock is untouched by design.
+
  ### 3.9 Rate limiting, public reads & client IP (user-directed, 2026-09-28)
  - **Public reads never consume the strict budget.** The limiter has three
    classes — `public` (GET/HEAD `/api/colleges*`, `/api/partners`, `/api/legal/*`,

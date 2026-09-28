@@ -1901,3 +1901,39 @@ address, placement, startup/career flags, hostel, food, media) so all four
 verified colleges reach 100% and stay listed; NHCA stays `submitted` + incomplete
 as the unverified example.
 
+
+## §6.1aj Admin-authored Growth engine (user-directed, 2026-09-28)
+
+**Definition is data.** Growth levels and metrics are rows in
+`system.growth_levels` / `system.growth_metrics` (migration 064), editable from a
+new Super-Admin **Growth** tab (separate from Trust, which keeps score rules
+only). The portal `growth` payload is built server-side from those rows via a
+code `SourceRegistry` — admin composes, code computes. The tier ladder accepts
+2–6 active levels with strictly ascending thresholds; each metric carries a band
+per active level and an optional "out of" bound.
+
+**Status:** server endpoints and the table-driven payload are live
+(`GET/PUT /admin/growth-levels`, `GET/PUT /admin/growth-metrics`). The
+Super-Admin Growth tab UI is the remaining Phase 4 client work.
+
+## §6.1ak Profile Form Builder (user-directed, 2026-09-28)
+
+**One source of truth.** `system.profile_sections` and `system.profile_fields`
+define every profile card and field (label, type, required, min/max, source
+column or custom JSONB). The schema is embedded in `GET /college/portal` and
+exposed publicly via `GET /profile-schema`, so the college editor, the read
+tiles and the public profile can render from the same definition. The save gate
+(`required`) and the completion score (`completion` flag) are separate, which
+preserves seed parity with the former 13 hardcoded checks (now evaluated by the
+schema-driven `catalog.fn_profile_completion_row`).
+
+**Admission fee (same date).** The student offer payment charges the college's
+listed `admission_fee` (100% to the college); an unset fee disables the offer CTA
+and the API rejects it. Colleges without a listed fee stay below 100% and are
+hidden from student search until they publish one — the intended "unpriced =
+incomplete = hidden".
+
+**Status:** server side (schema-driven validation, completion, fee) is live. The
+Super-Admin builder canvas and the client schema-driven renderer (editing
+`features/college/profile/*`, `components/college-profile/*`) are the remaining
+Phase 4/5 work; the mobile mock is untouched by design.
