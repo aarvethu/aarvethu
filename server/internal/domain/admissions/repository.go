@@ -946,14 +946,48 @@ func (r *Repository) DecrementSeat(ctx context.Context, tx pgx.Tx, courseID stri
 	return remaining, err
 }
 
-// GetCourseTuition returns the course tuition for fee computation
-// (application fee = 0.5% + 300; admission fee = 10%, reference L1133/L892).
-func (r *Repository) GetCourseTuition(ctx context.Context, tx pgx.Tx, courseID string) (float64, error) {
-	var tuition float64
+// GetCollegeAdmissionFee returns the college's listed admission fee
+// (catalog.college_admission.admission_fee), or nil when the college has not
+// published one. The listed fee is charged 100% to the college (user-directed
+// 2026-09-28); the retired round(tuition × 0.1) formula is gone.
+func (r *Repository) GetCollegeAdmissionFee(ctx context.Context, tx pgx.Tx, collegeID string) (*float64, error) {
+	var fee *float64
 	err := tx.QueryRow(ctx, `
- 		SELECT cf.tuition FROM catalog.course_fees cf WHERE cf.course_id = $1::uuid`,
-		courseID).Scan(&tuition)
-	return tuition, err
+ 		SELECT admission_fee FROM catalog.college_admission
+ 		WHERE college_id = $1::uuid`, collegeID).Scan(&fee)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return fee, nil
+}
+
+// FeeBounds returns the configured [min,max] for a fee field from the
+// Super-Admin profile schema (system.profile_fields). Missing bounds fall back
+// to the historical hard caps so payment can never silently drift.
+func (r *Repository) FeeBounds(ctx context.Context, tx pgx.Tx, section, key string, defMin, defMax float64) (float64, float64, error) {
+	var minV, maxV *float64
+	err := tx.QueryRow(ctx, `
+ 		SELECT CASE WHEN has_min THEN min_value END,
+ 		       CASE WHEN has_max THEN max_value END
+ 		FROM system.profile_fields
+ 		WHERE section_key = $1 AND key = $2`, section, key).Scan(&minV, &maxV)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return defMin, defMax, nil
+	}
+	if err != nil {
+		return defMin, defMax, err
+	}
+	min, max := defMin, defMax
+	if minV != nil {
+		min = *minV
+	}
+	if maxV != nil {
+		max = *maxV
+	}
+	return min, max, nil
 }
 
 // SetAdmissionNumber stores the generated admission number on confirmation.

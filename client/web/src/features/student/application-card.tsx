@@ -145,7 +145,11 @@ export const StudentApplicationCard: React.FC<{
   const admissionPaid = payments.find((p) => p.type === 'admission_fee' && p.status === 'paid');
   const confirmedOn = admissionPaid?.created_at || app.offer_accepted_at || timelineDates.confirmed || '';
 
-  const admissionFee = course ? Math.round(course.fees.tuition * 0.1) : 0;
+  // Listed admission fee (user-directed 2026-09-28): the college's published
+  // fee is charged 100% to the college — the old round(tuition × 0.1) formula is
+  // retired. A missing fee blocks the pay CTA below.
+  const admissionFee = Math.max(0, Math.round(Number(college?.admission?.admission_fee) || 0));
+  const admissionFeeSet = admissionFee > 0;
   // Application fee model (2026-09-24): the college sets its own fee (₹0–750)
   // plus a flat ₹250 AARVETHU platform fee. Mirrors apply-wizard + the server.
   const collegeAppFee = Math.max(0, Math.min(MAX_COLLEGE_APPLICATION_FEE, Math.round(Number(college?.admission?.application_fee) || 0)));
@@ -498,7 +502,7 @@ export const StudentApplicationCard: React.FC<{
             <Btn
               tone="trust"
               className="!text-xs !py-2 !min-h-[40px]"
-              disabled={hasConfirmedElsewhere}
+              disabled={hasConfirmedElsewhere || !admissionFeeSet}
               onClick={() =>
                 app.offer_accepted_at
                   ? setPayOpen({ type: 'admission_fee', amount: admissionFee, applicationId: app.id })
@@ -507,10 +511,17 @@ export const StudentApplicationCard: React.FC<{
             >
               {hasConfirmedElsewhere
                 ? 'Admission already secured elsewhere'
-                : app.offer_accepted_at
-                  ? 'Pay admission fee'
-                  : 'Review & Accept Offer'}
+                : !admissionFeeSet
+                  ? 'Admission fee not published'
+                  : app.offer_accepted_at
+                    ? 'Pay admission fee'
+                    : 'Review & Accept Offer'}
             </Btn>
+          )}
+          {showOfferCta && !admissionFeeSet && !hasConfirmedElsewhere && (
+            <p className="text-[11px] text-red-600">
+              This college hasn&apos;t published an admission fee yet — contact the college.
+            </p>
           )}
           <Btn
             variant="outline"

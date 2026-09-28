@@ -1,10 +1,15 @@
 // payment_service.go — application & admission fee payment (M2).
 //
-// Reference logic (aarvethu-app-v8.html):
+// Fee amounts (user-directed 2026-09-28):
 //
-//	Fee formulas:
-//	  application_fee = ROUND(tuition * 0.005) + 300   (L1133, L1158)
-//	  admission_fee   = ROUND(tuition * 0.1)           (L892, L917, L920)
+//	application_fee = college's listed application_fee (bounded by the
+//	                  Super-Admin profile schema, default ₹1–₹750)
+//	                  + flat AARVETHU platform fee (₹250)
+//	admission_fee   = the college's listed admission_fee (bounded by the
+//	                  profile schema, default ₹1–₹10,000), paid 100% to the
+//	                  college. The college must have published a fee; if it
+//	                  has not, the offer card blocks and the API rejects it.
+//	                  The old round(tuition × 0.1) formula is retired.
 //
 //	completePayment (L831–867) — on admission_fee success, ONE transaction:
 //	  0. outcome === "failure"  → no record, toast only (L833)
@@ -48,6 +53,10 @@ const PlatformApplicationFee = 250.0
 // MaxCollegeApplicationFee is the maximum a college may set (₹0–750).
 const MaxCollegeApplicationFee = 750.0
 
+// MaxCollegeAdmissionFee is the outer hard cap a college's listed admission fee
+// may reach (₹0–10,000); the admin schema max is validated ≤ this.
+const MaxCollegeAdmissionFee = 10000.0
+
 // PaymentService wires payments to the repository and gateway.
 type PaymentService struct {
 	repo     *Repository
@@ -78,11 +87,6 @@ func (s *PaymentService) SetObserver(observer PaymentObserver) { s.observer = ob
 
 // SetTrustScore wires the AARVETHU Score engine (admission_secured bonus).
 func (s *PaymentService) SetTrustScore(t *trustscore.Service) { s.trust = t }
-
-// AdmissionFee computes the admission fee (reference L892): ROUND(tuition * 0.1).
-func AdmissionFee(tuition float64) float64 {
-	return math.Round(tuition * 0.1)
-}
 
 // PayRequest is the payment payload from the client.
 type PayRequest struct {
@@ -138,25 +142,27 @@ func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string
 		return nil, phttp.NewConflict("This fee has already been paid.")
 	}
 
-	// Fee amount from the course tuition.
-	tuition, err := s.repo.GetCourseTuition(ctx, tx, app.CourseID)
-	if err != nil {
-		return nil, err
-	}
-
 	var amount, collegeFee, platformFee float64
 	switch req.Type {
 	case "application_fee":
 		if app.Status == "" {
 			return nil, phttp.NewBadRequest("application not yet submitted")
 		}
-		// College fee (₹0–750) + flat AARVETHU platform fee (deviation 2026-09-24).
+		// College fee (schema-bounded, default ₹1–₹750) + flat AARVETHU
+		// platform fee (deviation 2026-09-24).
 		collegeFee, err = s.repo.GetCollegeApplicationFee(ctx, tx, app.CollegeID)
 		if err != nil {
 			return nil, err
 		}
-		if collegeFee < 0 {
-			collegeFee = 0
+		minFee, maxFee, err := s.repo.FeeBounds(ctx, tx, "admission", "application_fee", 0, MaxCollegeApplicationFee)
+		if err != nil {
+			return nil, err
+		}
+		if collegeFee < minFee {
+			collegeFee = minFee
+		}
+		if collegeFee > maxFee {
+			collegeFee = maxFee
 		}
 		if collegeFee > MaxCollegeApplicationFee {
 			collegeFee = MaxCollegeApplicationFee
@@ -168,7 +174,23 @@ func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string
 		if app.Status != "offer" {
 			return nil, phttp.NewBadRequest("admission fee requires an issued offer")
 		}
-		amount = AdmissionFee(tuition)
+		// The college's listed admission fee, 100% to the college. An unset fee
+		// means the profile is incomplete and the offer cannot be paid.
+		fee, err := s.repo.GetCollegeAdmissionFee(ctx, tx, app.CollegeID)
+		if err != nil {
+			return nil, err
+		}
+		if fee == nil {
+			return nil, phttp.NewBadRequest("This college has not published an admission fee yet — contact the college.")
+		}
+		minFee, maxFee, err := s.repo.FeeBounds(ctx, tx, "admission", "admission_fee", 1, MaxCollegeAdmissionFee)
+		if err != nil {
+			return nil, err
+		}
+		if *fee < minFee || *fee > maxFee || *fee > MaxCollegeAdmissionFee {
+			return nil, phttp.NewBadRequest("admission fee is outside the allowed limits")
+		}
+		amount = *fee
 	}
 
 	// Simulated failure: persist NOTHING (reference L833 — toast only).
@@ -310,6 +332,13 @@ func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string
 	// Push a notif hint so the student's badge/list refresh in realtime.
 	if s.pub != nil {
 		s.pub.PublishAfterCommit(ctx, realtime.NotifTopic(studentEmail), `{"reason":"changed"}`)
+	}
+	// College earnings ledger: the listed admission fee is credited 100% to the
+	// college (platform_amount = 0). Billing sums college_amount → holdings and
+	// the weekly payout cycle pick it up automatically.
+	if err := s.repo.InsertCollegeEarning(ctx, tx, app.CollegeID, app.ID, paymentID,
+		amount, 0, res.TxnID); err != nil {
+		return nil, err
 	}
 	// Earn-back: a confirmed admission signals a college students trust.
 	if s.trust != nil {
