@@ -281,6 +281,30 @@
    (`revalidate = 60`) that seeds the client hooks with `initialData`; do not add
    new uncached landing fetches. Identity-free public reads send `phttp.PublicCache`.
 
+ ### 3.10 Migrations ship with the binary in Render's pre-deploy (user-directed, 2026-09-29)
+ - **The invariant is preserved:** migrations still **never** run from server
+   startup. The boot guard `db.VerifySchema` (`cmd/server/main.go`) remains the
+   backstop that turns a drifted deploy into a loud process-start failure.
+ - **New explicit deploy-time path:** `render.yaml`'s `preDeployCommand` runs the
+   freshly built `/bin/migrate --apply-pending --dsn-env=DB_MAINT_DSN
+   --confirm-host=<direct-neon-host>` after the image build and before the new
+   instance goes live. A failure aborts the deploy and the previous healthy
+   instance keeps serving. `server/Dockerfile` ships both `/bin/server` and
+   `/bin/migrate` plus `migrations/` under `WORKDIR /app`. A full
+   `--migrations-only` replay is intentionally **not** used: 037 drops a table
+   that 010/013/015/016 still reference, so replaying from 001 hard-fails on an
+   already-migrated database (`--apply-pending` touches only missing objects).
+ - **One-command remediation:** `cmd/migrate --apply-pending` reads
+   `db.MissingSchemaObjects`, applies exactly the migrations the object→file
+   registry resolves (refusing an unmapped object) through the shared
+   `runFiles`/`needsSuperuser` routing, then re-verifies. The guard's failure
+   hint (`db.RemediationHint`) is now executable: `cd server`,
+   `--confirm-host=<host>`, per-file `--only=` in order, `--apply-pending`, and
+   `--verify`.
+ - **Incident (2026-09-29):** binary required 063/064, production was at 062, the
+   guard failed the deploy as designed. See `docs/DEPLOYMENT.md` §5 and
+   `docs/server-architecture.md` §5.17/§5.17a.
+
  ### 4. Verification
  - **Server:** `go build ./...`, `go vet ./...`, `go test ./...`.
  - **Client:** `npx tsc --noEmit`, `npm run lint`, `npm run build`.

@@ -383,14 +383,52 @@ read. Do **not** point `DB_DSN` at `neondb_owner` for the runtime — its
 `BYPASSRLS` would neutralize every policy.
 
 **Deployment ordering:** whenever a server commit adds a
-`migrations/NNN_*.sql` file, run the owner-role `--migrations-only` command
-against Neon before or together with the Render deployment. The API binary and
-its database schema must ship as one release; deploying the binary first can
-leave current SQL querying objects that do not exist yet. The server now
-enforces this at boot with the startup schema guard (below): a drifted deploy
-exits non-zero instead of serving request-time 500s.
+`migrations/NNN_*.sql` file, the schema must reach Neon in the same release as
+the binary. The API binary and its database schema must ship as one release;
+deploying the binary first can leave current SQL querying objects that do not
+exist yet. **Primary path (2026-09-29):** `render.yaml`'s `preDeployCommand`
+runs `migrate --apply-pending` inside the freshly built image, after the build
+and before the new instance goes live, so the pipeline executes the step humans
+kept skipping. A pre-deploy failure aborts the deploy and the previous healthy
+instance keeps serving. The server also enforces the contract at boot with the
+startup schema guard (below): a drifted deploy exits non-zero instead of serving
+request-time 500s.
 
-**Migration release checklist (required for every schema-changing release).**
+**Primary path — Render pre-deploy (no manual step).** Both binaries and the
+`migrations/` directory ship in the image (`server/Dockerfile`), and
+`render.yaml` sets:
+
+```
+preDeployCommand: /bin/sh -c 'cd /app && /bin/migrate --apply-pending --dsn-env=DB_MAINT_DSN --confirm-host=<direct-neon-host>'
+```
+
+`--apply-pending` reads the boot guard's missing-object set
+(`db.MissingSchemaObjects`), applies exactly the migrations that create them
+(`PendingMigrations`/`RequiredObjectMigration`) in order through the same
+per-file routing as a manual run, then re-runs `db.VerifySchema`; it is a no-op
+when the database is current and refuses to guess any missing object with no
+mapping. `--dsn-env=DB_MAINT_DSN` names the owner DDL target explicitly, and
+`--confirm-host` is version-controlled topology (the same precedent as
+`TRUSTED_PROXY_HOPS=4`): if the dashboard's `DB_MAINT_DSN` is ever repointed at
+another project, the pre-deploy aborts instead of migrating the wrong database.
+Migrations still **never** run from server startup — the boot guard remains the
+backstop.
+
+> **Why not a full `--migrations-only` replay (2026-09-29 finding).** A full
+> replay is *not* idempotent end-to-end: `037_drop_application_documents.sql`
+> drops `admissions.application_documents`, but `010_indexes.sql` (masked by an
+> earlier "already exists" on an earlier statement), `011_rls_policies.sql`,
+> `013_rls_force.sql`, `015_fix_rls_uuid_cast.sql`, and `016_write_policies.sql`
+> still reference it, so replaying from 001 against an already-migrated database
+> hard-fails with `42P01 relation "admissions.application_documents" does not
+> exist`. `--apply-pending` sidesteps this by touching only the migrations whose
+> tracked objects are absent. Residual gap: a future migration that adds **no**
+> guard-tracked object (e.g. a data backfill) is not seen by `--apply-pending`;
+> keep `requiredRelations`/`requiredFunctions`/`requiredEnumValues` in sync so
+> every server-queried object is tracked.
+
+**Migration release checklist (manual fallback).** Use this only when the
+pre-deploy path is unavailable.
 
 1. **Protected DDL run.** Never rely on `server/.env` alone to pick the target:
    the same DSN variables are also present on a developer machine, and
@@ -411,15 +449,25 @@ exits non-zero instead of serving request-time 500s.
    A remote DDL run **refuses to start** without `--confirm-host=<host>`, and
    refuses when the host does not match the DSN host.
 
-2. **Apply** the planned files in order (`--only` one file per run; split the
-   enum files 050/056/060 from the migrations that use their labels). The run
-   prints a per-file `applied | skipped` line and a final
-   `run complete applied=N skipped=M`; an all-skipped run is the signature of a
-   wrong or already-current target.
+2. **Apply** the pending files with the one-command, self-verifying path:
+
+   ```bash
+   cd server
+   go run ./cmd/migrate/ --apply-pending --confirm-host='<direct-host>'
+   ```
+
+   `--apply-pending` reads the missing objects, applies exactly the migrations
+   that create them in order, and re-runs `--verify`; it refuses to guess any
+   object that has no migration mapping. The equivalent manual form is `--only`
+   one file per run, in numeric order (split the enum files 050/056/060 from the
+   migrations that use their labels). Every run prints a per-file
+   `applied | skipped` line and a final `run complete applied=N skipped=M`; an
+   all-skipped run is the signature of a wrong or already-current target.
 
 3. **Verify** before and after the release:
 
    ```bash
+   cd server
    go run ./cmd/migrate/ --verify            # read-only; exits non-zero if behind
    ```
 
@@ -468,10 +516,46 @@ request time — into a loud, deploy-time failure. Keep the guard's
 when a migration adds an object the server queries. The guard is now
 **self-remediating**: `requiredObjectMigrations` maps every required object to
 the migration that creates it, and on failure the error lists the pending files
-in order with the exact `--only=` command for each, plus a reminder to confirm
-the DSN host. `PendingMigrations` is a pure function covered by unit tests, and
+in order as a copy-pasteable runbook — `RemediationHint` leads with `cd server`,
+names the target with `--confirm-host=<host>` (without it `cmd/migrate` always
+refuses a remote DDL run), prefers the one-command
+`go run ./cmd/migrate/ --apply-pending --confirm-host=…`, gives the equivalent
+per-file `--only=` commands in numeric order, and ends with the `--verify`
+reminder. `PendingMigrations`, `RemediationHint`, and
+`RequiredObjectMigration` are pure functions covered by unit tests;
 `TestEveryRequiredObjectMapsToAMigration` proves every mapping names a real file
-in `server/migrations`.
+in `server/migrations`, and `TestRemediationHintIsExecutable` proves the printed
+commands contain `cd server`, `--confirm-host=`, each pending file exactly once
+in order, `--apply-pending`, and `--verify`. `--apply-pending` itself refuses to
+guess any missing object that has no migration mapping.
+
+> **Incident record (2026-09-29) — binary required 063/064, production database
+> at 062; guard failed the deploy as designed.** Commits 56d05f8/16163c4 shipped
+> `063_profile_completion_gate.sql` and `064_admin_config_tables.sql` into
+> `server/migrations/` but migrations are a manual release step and nothing in
+> the pipeline ran them, so Neon stayed at 062. The boot guard found 5 missing
+> objects — `catalog.fn_profile_completion` (063) and
+> `system.{growth_levels,growth_metrics,profile_fields,profile_sections}` (064)
+> — and exited non-zero, so Render aborted the deploy and kept the previous
+> healthy instance (no request-time `42P01`, no downtime). The guard's printed
+> hint was not executable as written: it omitted `cd server` and
+> `--confirm-host=<host>`, so a copy-pasting operator hit a second failure.
+>
+> **Remediation:** read-only `go run ./cmd/migrate/ --verify` reproduced the
+> exact 5 missing objects against the production DSN; `--migrations-only --plan`
+> confirmed the order `063_…` then `064_…`; both were applied as separate runs
+> (064 does `CREATE OR REPLACE FUNCTION catalog.fn_profile_completion_row`, which
+> requires 063's object to exist first, and PostgreSQL cannot add an enum label
+> and use it in one transaction). After the run `--verify` exits 0
+> (`schema verification passed`). Both migrations are additive DDL plus one
+> `completion_percent` backfill, so the old instance kept serving throughout; a
+> redeploy then satisfies the documented restart-across-schema-changes rule.
+>
+> **Structural fix (same session):** `--apply-pending` collapses the
+> hand-typed, correctly-ordered, correctly-targeted sequence into one command;
+> the guard's hint now prints `cd server` + `--confirm-host`; the image ships
+> `/bin/migrate` plus `migrations/`; and `render.yaml` runs the migration in its
+> pre-deploy step so the schema and binary ship as one release.
 
 > **Incident record (2026-09-27) — binary ahead of the production database ⇒ old
 > instance keeps serving.** A deploy whose binary referenced migrations

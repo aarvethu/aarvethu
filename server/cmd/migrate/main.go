@@ -69,12 +69,16 @@ func main() {
 	// --verify is a read-only schema preflight (db.VerifySchema) that exits
 	// non-zero when the target is behind the binary.
 	// --plan lists the files that would run without executing anything.
+	// --apply-pending is the self-remediating counterpart to --verify: it
+	// computes the missing objects, applies exactly the migrations that create
+	// them through the normal per-file routing, then re-verifies.
 	// --dsn-env=NAME sources the DDL DSN from an explicit env var instead of
 	// server/.env; --confirm-host=HOST refuses a remote DDL run whose DSN host
 	// does not match (guards against the silent wrong-target failure).
 	reset := false
 	migrationsOnly := false
 	demoOnly := false
+	applyPending := false
 	onlyMigration := ""
 	useMaintenance := false
 	localOnly := false
@@ -96,6 +100,8 @@ func main() {
 			verifyOnly = true
 		case "--plan":
 			planOnly = true
+		case "--apply-pending":
+			applyPending = true
 		case "--demo", "-demo":
 			demoOnly = true
 		default:
@@ -110,12 +116,18 @@ func main() {
 			}
 		}
 	}
-	if reset && (migrationsOnly || demoOnly || verifyOnly || planOnly) {
-		slog.Error("--reset cannot be combined with --migrations-only, --demo, --verify or --plan")
+	if reset && (migrationsOnly || demoOnly || verifyOnly || planOnly || applyPending) {
+		slog.Error("--reset cannot be combined with --migrations-only, --demo, --verify, --plan or --apply-pending")
 		os.Exit(1)
 	}
 	if verifyOnly && planOnly {
 		slog.Error("--verify and --plan cannot be combined")
+		os.Exit(1)
+	}
+	// --apply-pending selects its own files from the missing-object set, so it
+	// cannot share a run with any other file selector or read-only mode.
+	if applyPending && (verifyOnly || planOnly || demoOnly || onlyMigration != "") {
+		slog.Error("--apply-pending cannot be combined with --verify, --plan, --demo or --only")
 		os.Exit(1)
 	}
 
@@ -174,8 +186,12 @@ func main() {
 	}
 
 	// Resolve the file list up front so --plan works without touching a
-	// database and --verify can run alone.
-	allFiles := resolveFiles(migrationsOnly, demoOnly, onlyMigration)
+	// database and --verify can run alone. --apply-pending derives its files
+	// from the missing-object set after connecting, so it skips discovery.
+	var allFiles []string
+	if !applyPending {
+		allFiles = resolveFiles(migrationsOnly, demoOnly, onlyMigration)
+	}
 	if planOnly {
 		slog.Info("plan (no files executed)", "count", len(allFiles))
 		for _, file := range allFiles {
@@ -229,6 +245,47 @@ func main() {
 	}
 	slog.Info("maintenance postgres connected")
 
+	// --apply-pending is the guard's self-remediation path: read the missing
+	// objects, refuse to guess any object with no migration mapping, apply
+	// exactly those migrations through the same per-file routing as a manual
+	// run, then re-verify. It is mutating, so the --confirm-host gate above
+	// already applied.
+	if applyPending {
+		missing, err := db.MissingSchemaObjects(ctx, pool)
+		if err != nil {
+			slog.Error("schema preflight failed", "error", err)
+			os.Exit(1)
+		}
+		if len(missing) == 0 {
+			slog.Info("schema already current — no pending migrations")
+			return
+		}
+		for _, object := range missing {
+			if _, ok := db.RequiredObjectMigration(object); !ok {
+				slog.Error("missing schema object has no migration mapping — refusing to guess",
+					"object", object)
+				os.Exit(1)
+			}
+		}
+		pending := db.PendingMigrations(missing)
+		files := make([]string, 0, len(pending))
+		for _, name := range pending {
+			files = append(files, filepath.Join("migrations", name))
+		}
+		slog.Info("applying pending migrations", "count", len(files), "files", strings.Join(pending, ", "))
+		if err := runFiles(ctx, pool, seedPool, files, useMaintenance); err != nil {
+			slog.Error("apply pending failed", "error", err)
+			os.Exit(1)
+		}
+		if err := db.VerifySchema(ctx, pool); err != nil {
+			slog.Error("schema still behind after applying pending migrations", "error", err)
+			os.Exit(1)
+		}
+		slog.Info("pending migrations applied and verified",
+			"applied", appliedCount, "skipped", skippedCount)
+		return
+	}
+
 	if reset {
 		slog.Info("reset mode — dropping all schemas and types")
 		// Dropping schemas requires ownership; on a local reset the app role may
@@ -273,94 +330,9 @@ func main() {
 		slog.Info("reset complete")
 	}
 
-	for _, file := range allFiles {
-		// Seed files, SECURITY DEFINER migrations, and enum-owner migrations run
-		// through the maintenance connection (RLS bypass + object ownership).
-		// user_role predates the split app role in some existing installations,
-		// so migration 040 cannot reliably ALTER it as the runtime app role.
-		// Regular migrations run as the app role so it owns the tables.
-		base := filepath.Base(file)
-		// Glob returns relative paths ("seed/foo.sql"), so detect seed files by
-		// their directory rather than a "/seed/" substring (which never matches
-		// a relative path and silently routed demo seeds to the app role).
-		isSeed := filepath.Dir(file) == "seed"
-		needsSuperuser := isSeed ||
-			strings.Contains(base, "security_definer") ||
-			// 030 creates a SECURITY DEFINER function then reassigns it to the
-			// owner role (neondb_owner); without "security_definer" in the
-			// filename it would otherwise run as the app role and fail the
-			// ALTER OWNER on local Docker, where the app role is not superuser.
-			base == "030_search_facets.sql" ||
-			base == "040_guide_role.sql" ||
-			base == "041_crm_schema.sql" ||
-			base == "044_crm_escrow.sql" ||
-			base == "045_crm_reviews.sql" ||
-			base == "046_crm_application_binding.sql" ||
-			// 050 alters enum types owned by the owner role; 051 defines
-			// SECURITY DEFINER functions reassigned to neondb_owner and
-			// rebuilds RLS policies on owner-owned tables.
-			base == "050_guidance_lead_enums.sql" ||
-			base == "051_guidance_lead_marketplace.sql" ||
-			// 052/053 create SECURITY DEFINER functions + insert app_config
-			// seeds, both owner-role operations.
-			base == "052_score_engine.sql" ||
-			base == "053_college_earnings.sql" ||
-			base == "054_payment_fee_breakdown.sql" ||
-			base == "055_college_contact_reveals.sql" ||
-			// 056 alters the owner-role enum; 057 defines the SECURITY DEFINER
-			// click-billing function reassigned to neondb_owner + seeds config.
-			base == "056_sponsor_enums.sql" ||
-			base == "057_college_sponsorship.sql" ||
-			// 058 defines a SECURITY DEFINER profile function reassigned to
-			// neondb_owner.
-			base == "058_college_applicant_profile.sql" ||
-			// 059 creates the invoice sequence + table and seeds/updates the
-			// sponsor_config rate, all owner-role operations.
-			base == "059_college_invoices.sql" ||
-			// 060 alters the owner-role enum; 061 defines the SECURITY DEFINER
-			// growth-unlock function reassigned to neondb_owner + seeds config.
-			base == "060_growth_tier_enums.sql" ||
-			base == "061_college_growth_tiers.sql" ||
-			// 063 re-creates owner-owned SECURITY DEFINER public aggregate
-			// functions (027/028/030) with the completion gate.
-			base == "063_profile_completion_gate.sql" ||
-			// 064 creates the admin config definition tables, reassigns the
-			// SECURITY DEFINER growth-unlock fn to the owner and seeds
-			// FORCE-RLS tables.
-			base == "064_admin_config_tables.sql"
-		target := pool
-		if needsSuperuser || useMaintenance {
-			target = seedPool
-		}
-
-		// Seed files insert into FORCE-RLS tables. On Neon there is no superuser
-		// (the Neon owner role has no BYPASSRLS), so FORCE binds even the table
-		// owner. Toggle FORCE off around the seed so the owner can insert, then
-		// re-apply it. See rls_unforce.go. Idempotent + safe — seed only runs
-		// deliberately.
-		if isSeed {
-			if err := unforceRLS(ctx, seedPool); err != nil {
-				slog.Error("unforce RLS failed before seed", "file", file, "error", err)
-				os.Exit(1)
-			}
-			// Re-apply FORCE even if the seed fails, so a failed run never leaves
-			// the data tables un-forced (trust rule §3.4).
-			seedErr := runFile(ctx, seedPool, file)
-			if ferr := reforceRLS(ctx, seedPool); ferr != nil {
-				slog.Error("re-force RLS failed after seed", "file", file, "error", ferr)
-				os.Exit(1)
-			}
-			if seedErr != nil {
-				slog.Error("migration failed", "file", file, "error", seedErr)
-				os.Exit(1)
-			}
-			continue
-		}
-
-		if err := runFile(ctx, target, file); err != nil {
-			slog.Error("migration failed", "file", file, "error", err)
-			os.Exit(1)
-		}
+	if err := runFiles(ctx, pool, seedPool, allFiles, useMaintenance); err != nil {
+		slog.Error("migration failed", "error", err)
+		os.Exit(1)
 	}
 
 	slog.Info("run complete", "applied", appliedCount, "skipped", skippedCount)
@@ -417,6 +389,102 @@ func runFile(ctx context.Context, pool *pgxpool.Pool, path string) error {
 	appliedCount++
 	slog.Info("applied", "file", path)
 	return nil
+}
+
+// runFiles executes files in order through the correct pool. Seed files,
+// SECURITY DEFINER migrations, and enum-owner migrations run through the
+// maintenance connection (RLS bypass + object ownership); regular migrations run
+// as the app role so it owns the tables. It returns the first error instead of
+// exiting so --apply-pending can re-verify before choosing its exit code. It is
+// shared by the normal run, --only, --migrations-only and --apply-pending so
+// every path preserves the same needsSuperuser / owner-pool rules.
+func runFiles(ctx context.Context, pool, seedPool *pgxpool.Pool, files []string, forceMaintenance bool) error {
+	for _, file := range files {
+		base := filepath.Base(file)
+		// Glob returns relative paths ("seed/foo.sql"), so detect seed files by
+		// their directory rather than a "/seed/" substring (which never matches
+		// a relative path and silently routed demo seeds to the app role).
+		isSeed := filepath.Dir(file) == "seed"
+		target := pool
+		if needsSuperuser(base) || forceMaintenance {
+			target = seedPool
+		}
+
+		// Seed files insert into FORCE-RLS tables. On Neon there is no superuser
+		// (the Neon owner role has no BYPASSRLS), so FORCE binds even the table
+		// owner. Toggle FORCE off around the seed so the owner can insert, then
+		// re-apply it. See rls_unforce.go. Idempotent + safe — seed only runs
+		// deliberately.
+		if isSeed {
+			if err := unforceRLS(ctx, seedPool); err != nil {
+				return fmt.Errorf("unforce RLS before seed %s: %w", file, err)
+			}
+			// Re-apply FORCE even if the seed fails, so a failed run never leaves
+			// the data tables un-forced (trust rule §3.4).
+			seedErr := runFile(ctx, seedPool, file)
+			if ferr := reforceRLS(ctx, seedPool); ferr != nil {
+				return fmt.Errorf("re-force RLS after seed %s: %w", file, ferr)
+			}
+			if seedErr != nil {
+				return fmt.Errorf("seed %s: %w", file, seedErr)
+			}
+			continue
+		}
+
+		if err := runFile(ctx, target, file); err != nil {
+			return fmt.Errorf("migration %s: %w", file, err)
+		}
+	}
+	return nil
+}
+
+// needsSuperuser reports whether a migration must run through the owner/
+// maintenance pool. user_role predates the split app role in some existing
+// installations, so 040 cannot reliably ALTER it as the runtime app role.
+func needsSuperuser(base string) bool {
+	return strings.Contains(base, "security_definer") ||
+		// 030 creates a SECURITY DEFINER function then reassigns it to the
+		// owner role (neondb_owner); without "security_definer" in the filename
+		// it would otherwise run as the app role and fail the ALTER OWNER on
+		// local Docker, where the app role is not superuser.
+		base == "030_search_facets.sql" ||
+		base == "040_guide_role.sql" ||
+		base == "041_crm_schema.sql" ||
+		base == "044_crm_escrow.sql" ||
+		base == "045_crm_reviews.sql" ||
+		base == "046_crm_application_binding.sql" ||
+		// 050 alters enum types owned by the owner role; 051 defines
+		// SECURITY DEFINER functions reassigned to neondb_owner and rebuilds
+		// RLS policies on owner-owned tables.
+		base == "050_guidance_lead_enums.sql" ||
+		base == "051_guidance_lead_marketplace.sql" ||
+		// 052/053 create SECURITY DEFINER functions + insert app_config seeds,
+		// both owner-role operations.
+		base == "052_score_engine.sql" ||
+		base == "053_college_earnings.sql" ||
+		base == "054_payment_fee_breakdown.sql" ||
+		base == "055_college_contact_reveals.sql" ||
+		// 056 alters the owner-role enum; 057 defines the SECURITY DEFINER
+		// click-billing function reassigned to neondb_owner + seeds config.
+		base == "056_sponsor_enums.sql" ||
+		base == "057_college_sponsorship.sql" ||
+		// 058 defines a SECURITY DEFINER profile function reassigned to
+		// neondb_owner.
+		base == "058_college_applicant_profile.sql" ||
+		// 059 creates the invoice sequence + table and seeds/updates the
+		// sponsor_config rate, all owner-role operations.
+		base == "059_college_invoices.sql" ||
+		// 060 alters the owner-role enum; 061 defines the SECURITY DEFINER
+		// growth-unlock function reassigned to neondb_owner + seeds config.
+		base == "060_growth_tier_enums.sql" ||
+		base == "061_college_growth_tiers.sql" ||
+		// 063 re-creates owner-owned SECURITY DEFINER public aggregate functions
+		// (027/028/030) with the completion gate.
+		base == "063_profile_completion_gate.sql" ||
+		// 064 creates the admin config definition tables, reassigns the
+		// SECURITY DEFINER growth-unlock fn to the owner and seeds FORCE-RLS
+		// tables.
+		base == "064_admin_config_tables.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

@@ -229,7 +229,7 @@ client/web/
 server/
 ├── .env                           # Server env: DB_DSN, DB_MAINT_DSN, JWT, Valkey, R2, OTP_DEV_CODE, OTP_MOCK_ENABLED…
 ├── .gitignore
-├── Dockerfile                     # Multi-stage Go 1.22 build for Render/Docker (cloud deploy)
+├── Dockerfile                     # Multi-stage Go 1.22 build for Render/Docker; ships /bin/server + /bin/migrate + migrations/ (pre-deploy)
 ├── go.mod                          # module github.com/aarvethu/server, go 1.22, chi/v5
 ├── go.sum                          # Dependency checksums
 ├── cmd/
@@ -257,7 +257,7 @@ server/
 │   │   │   └── cache.go            # Valkey-backed Cache interface (Get/Set + TTL); nil = no-op
 │   │   ├── db/
 │   │   │   ├── postgres.go         # NewPostgres (pgxpool) + NewValkey (valkey-go)
-│   │   │   └── schema.go           # VerifySchema: boot-time schema guard (relations/functions/enums)
+│   │   │   └── schema.go           # VerifySchema/MissingSchemaObjects/RemediationHint: boot-time schema guard (relations/functions/enums)
 │   │   ├── http/
 │   │   │   ├── response.go         # JSON(), NoContent(), Error(), ValidationError(), Decode()
 │   │   │   └── errors.go           # APIError + WriteError() error mapping
@@ -371,7 +371,7 @@ server/
 | File | Purpose | Key detail |
 |---|---|---|
 | `cmd/server/main.go` | API server entry | config → pgxpool (aarvethu_app) → Valkey → router → graceful shutdown |
-| `cmd/migrate/main.go` | Migration runner | Migrations as app role, seed as superuser (MaintDSN); --reset |
+| `cmd/migrate/main.go` | Migration runner | Migrations as app role, seed as superuser (MaintDSN); --reset; --verify/--plan/--dsn-env/--confirm-host; --apply-pending |
 | `cmd/cleanup/main.go` | Cleanup job | Expired sessions, >30d drafts, >90d read notifications |
 | `cmd/dbfetch/main.go` | DB context utility | Read-only live columns, constraints, policies, and college-account samples |
 | `router/router.go` | Router setup | chi/v5; mounts realtime, catalog, college-portal, identity, system, partners, student, admissions, engagement, admin, support |

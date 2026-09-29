@@ -25,6 +25,23 @@ services:
     region: singapore
     plan: starter
     healthCheckPath: /healthz
+    # Schema + binary ship as ONE release (docs/DEPLOYMENT.md §5). This runs
+    # after the image builds and before the new instance goes live; a failure
+    # aborts the deploy and the previous healthy instance keeps serving — the
+    # same safety as the boot guard, but self-healing instead of only failing.
+    # --apply-pending reads the guard's missing-object set and applies exactly
+    # the migrations that create them, then re-verifies. It is a no-op when the
+    # database is current. (A full --migrations-only re-run is NOT safe here:
+    # 037_drop_application_documents.sql drops a table that 010/013/015/016
+    # still reference, so replaying from 001 hard-fails on an already-migrated
+    # database.)
+    # --dsn-env=DB_MAINT_DSN puts both pools on the owner DDL role (the
+    # documented production invocation). --confirm-host is version-controlled
+    # topology, the same precedent as TRUSTED_PROXY_HOPS=4: if DB_MAINT_DSN is
+    # ever repointed at another project the pre-deploy aborts instead of
+    # migrating the wrong database. The host below must equal the host of the
+    # dashboard's DB_MAINT_DSN (Neon direct URI).
+    preDeployCommand: /bin/sh -c 'cd /app && /bin/migrate --apply-pending --dsn-env=DB_MAINT_DSN --confirm-host=ep-green-butterfly-aeix9v4o.c-2.us-east-2.aws.neon.tech'
     envVars:
       # Trusted-proxy IP resolution. Counted from the RIGHT of X-Forwarded-For.
       # Production has 4 trusted appends (see the boot log's trusted_hops and

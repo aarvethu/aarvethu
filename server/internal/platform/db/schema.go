@@ -302,30 +302,39 @@ func PendingMigrations(missing []string) []string {
 	return files
 }
 
-// VerifySchema returns a single aggregated error listing every required relation
-// or function that is absent. It is read-only and runs on the runtime app pool,
-// so it proves the same catalog the request path sees. The caller should treat a
-// non-nil error as fatal.
-func VerifySchema(ctx context.Context, pool *pgxpool.Pool) error {
+// RequiredObjectMigration reports the migration file that creates the
+// VerifySchema missing-object string ("relation x", "function x",
+// "enum name.label"). The second result is false when the object is unknown, so
+// --apply-pending can refuse to guess instead of silently skipping it.
+func RequiredObjectMigration(object string) (string, bool) {
+	file, ok := requiredObjectMigrations[object]
+	return file, ok
+}
+
+// MissingSchemaObjects returns every required relation, function, or enum label
+// the target lacks, sorted. It is read-only and runs on the runtime app pool, so
+// it proves the same catalog the request path sees. It is the shared check
+// behind VerifySchema (boot guard) and cmd/migrate --apply-pending.
+func MissingSchemaObjects(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
 	var missing []string
 
 	relationRows, err := pool.Query(ctx, `
 		SELECT q FROM unnest($1::text[]) AS q
 		WHERE to_regclass(q) IS NULL`, requiredRelations)
 	if err != nil {
-		return fmt.Errorf("check relations: %w", err)
+		return nil, fmt.Errorf("check relations: %w", err)
 	}
 	for relationRows.Next() {
 		var name string
 		if err := relationRows.Scan(&name); err != nil {
 			relationRows.Close()
-			return fmt.Errorf("scan relation: %w", err)
+			return nil, fmt.Errorf("scan relation: %w", err)
 		}
 		missing = append(missing, "relation "+name)
 	}
 	relationRows.Close()
 	if err := relationRows.Err(); err != nil {
-		return fmt.Errorf("check relations: %w", err)
+		return nil, fmt.Errorf("check relations: %w", err)
 	}
 
 	functionRows, err := pool.Query(ctx, `
@@ -337,19 +346,19 @@ func VerifySchema(ctx context.Context, pool *pgxpool.Pool) error {
 			  AND p.proname = split_part(q, '.', 2)
 		)`, requiredFunctions)
 	if err != nil {
-		return fmt.Errorf("check functions: %w", err)
+		return nil, fmt.Errorf("check functions: %w", err)
 	}
 	for functionRows.Next() {
 		var name string
 		if err := functionRows.Scan(&name); err != nil {
 			functionRows.Close()
-			return fmt.Errorf("scan function: %w", err)
+			return nil, fmt.Errorf("scan function: %w", err)
 		}
 		missing = append(missing, "function "+name)
 	}
 	functionRows.Close()
 	if err := functionRows.Err(); err != nil {
-		return fmt.Errorf("check functions: %w", err)
+		return nil, fmt.Errorf("check functions: %w", err)
 	}
 
 	enumNames := make([]string, 0, len(requiredEnumValues))
@@ -367,42 +376,68 @@ func VerifySchema(ctx context.Context, pool *pgxpool.Pool) error {
 				WHERE t.typname = $2 AND e.enumlabel = l
 			)`, labels, name)
 		if err != nil {
-			return fmt.Errorf("check enum %s: %w", name, err)
+			return nil, fmt.Errorf("check enum %s: %w", name, err)
 		}
 		for labelRows.Next() {
 			var label string
 			if err := labelRows.Scan(&label); err != nil {
 				labelRows.Close()
-				return fmt.Errorf("scan enum %s: %w", name, err)
+				return nil, fmt.Errorf("scan enum %s: %w", name, err)
 			}
 			missing = append(missing, "enum "+name+"."+label)
 		}
 		labelRows.Close()
 		if err := labelRows.Err(); err != nil {
-			return fmt.Errorf("check enum %s: %w", name, err)
+			return nil, fmt.Errorf("check enum %s: %w", name, err)
 		}
 	}
 
+	sort.Strings(missing)
+	return missing, nil
+}
+
+// RemediationHint returns the copy-pasteable operator runbook for a non-empty
+// missing-object list. It is pure so schema_test.go can prove the printed
+// commands are executable: they lead with `cd server`, name the target with
+// `--confirm-host=<host>` (without it cmd/migrate always refuses a remote DDL
+// run), apply the pending files in numeric order, and prefer the one-command
+// `--apply-pending` path. The previous hint omitted `cd server` and
+// `--confirm-host`, so an operator who copy-pasted it hit a second failure.
+func RemediationHint(missing []string) string {
+	pending := PendingMigrations(missing)
+	if len(pending) == 0 {
+		return ""
+	}
+	var hint strings.Builder
+	hint.WriteString("\n  preferred — apply every pending file in one ordered, self-verifying run (owner-role DDL DSN):")
+	fmt.Fprint(&hint, "\n    cd server")
+	fmt.Fprint(&hint, "\n    DB_DSN=<owner-direct-dsn> DB_MAINT_DSN=<owner-direct-dsn> go run ./cmd/migrate/ --apply-pending --confirm-host=<host-of-that-DSN>")
+	hint.WriteString("\n  or one file per run, in numeric order (earlier files first; enum labels must commit before later files use them):")
+	fmt.Fprint(&hint, "\n    cd server")
+	for _, file := range pending {
+		fmt.Fprintf(&hint,
+			"\n    DB_DSN=<owner-direct-dsn> DB_MAINT_DSN=<owner-direct-dsn> go run ./cmd/migrate/ --only=%s --confirm-host=<host-of-that-DSN>",
+			file)
+	}
+	hint.WriteString("\n  confirm the DSN host matches this Render service's DB_DSN, then re-check with:")
+	fmt.Fprint(&hint, "\n    cd server")
+	fmt.Fprint(&hint, "\n    go run ./cmd/migrate/ --verify")
+	return hint.String()
+}
+
+// VerifySchema returns a single aggregated error listing every required relation
+// or function that is absent. It is read-only and runs on the runtime app pool,
+// so it proves the same catalog the request path sees. The caller should treat a
+// non-nil error as fatal.
+func VerifySchema(ctx context.Context, pool *pgxpool.Pool) error {
+	missing, err := MissingSchemaObjects(ctx, pool)
+	if err != nil {
+		return err
+	}
 	if len(missing) == 0 {
 		return nil
 	}
-	sort.Strings(missing)
-
-	var hint strings.Builder
-	if pending := PendingMigrations(missing); len(pending) > 0 {
-		hint.WriteString("\n  pending migration file(s), in order:")
-		for _, file := range pending {
-			fmt.Fprintf(&hint, "\n    %s", file)
-		}
-		hint.WriteString("\n  apply each with the owner-role DDL DSN (one file per run; never server/.env's runtime DSN):")
-		for _, file := range pending {
-			fmt.Fprintf(&hint,
-				"\n    DB_DSN=<owner-direct-dsn> DB_MAINT_DSN=<owner-direct-dsn> go run ./cmd/migrate/ --only=%s",
-				file)
-		}
-		hint.WriteString("\n  before running, verify the DSN host matches this Render service's DB_DSN (check with: go run ./cmd/migrate/ --verify).")
-	}
 	return fmt.Errorf(
 		"database schema is behind the server binary; %d required object(s) missing: %s — apply pending migrations before deploying this binary (docs/DEPLOYMENT.md §5)%s",
-		len(missing), strings.Join(missing, ", "), hint.String())
+		len(missing), strings.Join(missing, ", "), RemediationHint(missing))
 }

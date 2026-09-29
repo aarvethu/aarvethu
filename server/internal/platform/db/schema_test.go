@@ -120,3 +120,54 @@ func TestPendingMigrationsOrdersAndDeduplicates(t *testing.T) {
 		t.Errorf("PendingMigrations(nil) = %v, want empty", got)
 	}
 }
+
+// TestRemediationHintIsExecutable guards the guard's only runbook: an operator
+// copying it at 21:37 on a failed deploy must not hit a second failure. The
+// hint must cd into the module root (go run fails from the repo root), name the
+// target with --confirm-host (cmd/migrate always refuses a remote DDL run
+// without it), list every pending file exactly once in numeric order, and offer
+// the one-command --apply-pending remediation plus the --verify postflight.
+func TestRemediationHintIsExecutable(t *testing.T) {
+	missing := []string{
+		"relation system.profile_sections",       // 064
+		"function catalog.fn_profile_completion", // 063
+		"relation system.profile_fields",         // 064 (duplicate file)
+	}
+	hint := RemediationHint(missing)
+	for _, want := range []string{"cd server", "--confirm-host=", "--apply-pending", "--verify"} {
+		if !strings.Contains(hint, want) {
+			t.Errorf("RemediationHint missing %q:\n%s", want, hint)
+		}
+	}
+
+	pending := PendingMigrations(missing) // 063 then 064
+	if want := []string{"063_profile_completion_gate.sql", "064_admin_config_tables.sql"}; !reflect.DeepEqual(pending, want) {
+		t.Fatalf("PendingMigrations() = %v, want %v", pending, want)
+	}
+	last := -1
+	for _, file := range pending {
+		if got := strings.Count(hint, file); got != 1 {
+			t.Errorf("pending file %s appears %d times, want exactly 1:\n%s", file, got, hint)
+		}
+		idx := strings.Index(hint, file)
+		if idx <= last {
+			t.Errorf("pending file %s is out of order in:\n%s", file, hint)
+		}
+		last = idx
+	}
+	if got := RemediationHint(nil); got != "" {
+		t.Errorf("RemediationHint(nil) = %q, want empty", got)
+	}
+}
+
+// TestRequiredObjectMigration proves --apply-pending can resolve a mapped
+// object and refuses an unknown one instead of silently skipping it.
+func TestRequiredObjectMigration(t *testing.T) {
+	file, ok := RequiredObjectMigration("function catalog.fn_profile_completion")
+	if !ok || file != "063_profile_completion_gate.sql" {
+		t.Errorf("RequiredObjectMigration(mapped) = %q, %v; want 063_profile_completion_gate.sql, true", file, ok)
+	}
+	if file, ok := RequiredObjectMigration("relation not.a.required.object"); ok {
+		t.Errorf("RequiredObjectMigration(unknown) = %q, true; want no mapping", file)
+	}
+}

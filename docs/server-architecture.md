@@ -585,13 +585,23 @@ migrations fails at startup instead of returning `42P01` at request time
 - **Registry:** `requiredRelations`, `requiredFunctions`, `requiredEnumValues`
   must be kept in sync when a migration adds a server-queried object. Migrations
   that only add enum labels (050, 056, 060) are covered by `requiredEnumValues`.
-- **Self-remediating hints (2026-09-27):** `requiredObjectMigrations` maps every
-  required object to the migration that creates it; `PendingMigrations` turns the
-  guard's missing-object list into the ordered, de-duplicated remediation files.
-  The startup error appends those files plus a copy-pasteable
-  `go run ./cmd/migrate/ --only=<file>` per file and a reminder to confirm the
-  DSN host. Both are pure functions; `schema_test.go` proves every required
-  object maps to a real file and that ordering/dedup is correct.
+- **Self-remediating hints (2026-09-27, corrected 2026-09-29):**
+  `requiredObjectMigrations` maps every required object to the migration that
+  creates it; `MissingSchemaObjects(ctx, pool)` is the read-only check and
+  `PendingMigrations(missing)` turns its output into the ordered, de-duplicated
+  remediation files. `VerifySchema` wraps `MissingSchemaObjects` and appends
+  `RemediationHint(missing)` to its error. The hint is a pure, unit-tested
+  function and now prints an executable runbook: it leads with `cd server`,
+  names the target with `--confirm-host=<host-of-the-DSN>` (without it
+  `cmd/migrate` always refuses a remote DDL run), prefers the one-command
+  `go run ./cmd/migrate/ --apply-pending --confirm-host=…`, gives the equivalent
+  per-file `--only=` commands in numeric order, and ends with `--verify`.
+  `RequiredObjectMigration(object)` exposes the object→file mapping so
+  `--apply-pending` can hard-fail an unmapped object instead of silently
+  skipping it. `schema_test.go` proves every required object maps to a real file,
+  that ordering/dedup is correct, and (`TestRemediationHintIsExecutable`) that
+  the hint contains `cd server`, `--confirm-host=`, each pending file exactly
+  once in order, `--apply-pending`, and `--verify`.
 
 Files: `server/internal/platform/db/schema.go`,
 `server/internal/platform/db/schema_test.go`, `server/cmd/server/main.go`.
@@ -614,6 +624,26 @@ incident, DEPLOYMENT.md §5):
   DSN; the run aborts when the DSN host does not match. It logs
   `target_host` / `database` / `role` and reports a per-file
   `applied | skipped` line plus `run complete applied=N skipped=M`.
+- `--apply-pending` (2026-09-29) — the self-remediating counterpart to
+  `--verify`: connect, call `db.MissingSchemaObjects`, and if anything is
+  missing apply exactly the migrations `PendingMigrations`/`RequiredObjectMigration`
+  resolve (hard-failing an unmapped object) through the same per-file routing as
+  a manual run, then re-run `db.VerifySchema` and exit non-zero if still behind.
+  It is mutating, so the `--confirm-host` gate applies, and it is rejected in
+  combination with `--verify`/`--plan`/`--reset`/`--only`/`--demo`. The per-file
+  routing (seed RLS `FORCE` toggle + owner-pool selection) lives in the shared
+  `runFiles`/`needsSuperuser` helpers so the normal run, `--only`,
+  `--migrations-only`, and `--apply-pending` cannot diverge; `needsSuperuser` is
+  unit-tested in `cmd/migrate/main_test.go`.
+- **Render pre-deploy (2026-09-29):** `render.yaml` runs
+  `/bin/migrate --apply-pending --dsn-env=DB_MAINT_DSN --confirm-host=…`
+  between the image build and the new instance start (the image ships both
+  binaries and `migrations/`). `--apply-pending` applies only the migrations
+  whose guard-tracked objects are absent, so it is safe on an already-migrated
+  database; a full `--migrations-only` replay is not (037 drops a table that
+  010/013/015/016 still reference). The schema therefore ships with the binary;
+  the boot guard stays the backstop. Migrations still **never** run from server
+  startup (the architecture invariant is unchanged).
 
 `resolveFiles` and `parseDSNHost` are pure helpers so file selection and host
 parsing are testable without a database. Files: `server/cmd/migrate/main.go`.
