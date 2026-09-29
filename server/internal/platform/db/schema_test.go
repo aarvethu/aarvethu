@@ -30,6 +30,22 @@ func TestSchemaRegistryWellFormed(t *testing.T) {
 	check("relation", requiredRelations)
 	check("function", requiredFunctions)
 
+	for rel, cols := range requiredColumns {
+		if parts := strings.Split(rel, "."); len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+			t.Errorf("column relation %q is not schema-qualified", rel)
+		}
+		colSeen := map[string]bool{}
+		for _, col := range cols {
+			if col == "" {
+				t.Errorf("relation %s has an empty required column", rel)
+			}
+			if colSeen[col] {
+				t.Errorf("relation %s has duplicate required column %q", rel, col)
+			}
+			colSeen[col] = true
+		}
+	}
+
 	for enum, labels := range requiredEnumValues {
 		if !strings.Contains(enum, "_") {
 			t.Errorf("enum %q does not look like an enum type name", enum)
@@ -72,6 +88,11 @@ func TestEveryRequiredObjectMapsToAMigration(t *testing.T) {
 	for _, name := range requiredFunctions {
 		expected["function "+name] = true
 	}
+	for rel, cols := range requiredColumns {
+		for _, col := range cols {
+			expected["column "+rel+"."+col] = true
+		}
+	}
 	for enum, labels := range requiredEnumValues {
 		for _, label := range labels {
 			expected["enum "+enum+"."+label] = true
@@ -100,18 +121,22 @@ func TestEveryRequiredObjectMapsToAMigration(t *testing.T) {
 // cannot map.
 func TestPendingMigrationsOrdersAndDeduplicates(t *testing.T) {
 	missing := []string{
-		"function catalog.fn_record_growth_unlock",      // 061
-		"enum crm_wallet_kind.growth_bonus",             // 060
-		"relation catalog.college_invoices",             // 059
-		"function catalog.fn_college_applicant_profile", // 058
-		"relation catalog.college_invoices",             // duplicate of 059
-		"relation not.a.required.object",                // unmapped -> ignored
+		"function catalog.fn_record_growth_unlock",       // 061
+		"enum crm_wallet_kind.growth_bonus",              // 060
+		"relation catalog.college_invoices",              // 059
+		"function catalog.fn_college_applicant_profile",  // 058
+		"column catalog.college_admission.admission_fee", // 062 (column-only)
+		"column admissions.payments.college_fee",         // 054 (column-only)
+		"relation catalog.college_invoices",              // duplicate of 059
+		"relation not.a.required.object",                 // unmapped -> ignored
 	}
 	want := []string{
+		"054_payment_fee_breakdown.sql",
 		"058_college_applicant_profile.sql",
 		"059_college_invoices.sql",
 		"060_growth_tier_enums.sql",
 		"061_college_growth_tiers.sql",
+		"062_college_admission_fee.sql",
 	}
 	if got := PendingMigrations(missing); !reflect.DeepEqual(got, want) {
 		t.Errorf("PendingMigrations() = %v, want %v", got, want)

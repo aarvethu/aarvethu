@@ -423,12 +423,30 @@ backstop.
 > hard-fails with `42P01 relation "admissions.application_documents" does not
 > exist`. `--apply-pending` sidesteps this by touching only the migrations whose
 > tracked objects are absent. Residual gap: a future migration that adds **no**
-> guard-tracked object (e.g. a data backfill) is not seen by `--apply-pending`;
-> keep `requiredRelations`/`requiredFunctions`/`requiredEnumValues` in sync so
-> every server-queried object is tracked.
+> guard-tracked object (e.g. a data backfill) is not seen by `--apply-pending`.
+> Column-only migrations were the concrete instance of that gap until
+> 2026-09-29 (see the incident below); they are now covered by
+> `requiredColumns`. Keep `requiredRelations`/`requiredFunctions`/
+> `requiredEnumValues`/`requiredColumns` in sync so every server-queried object
+> is tracked.
+>
+> **Never edit a migration that has been applied — append a new one.** The
+> runner sends each whole file as one implicit transaction and treats any
+> `already exists` error as a whole-file skip, so statements appended to an
+> applied file never execute on an already-migrated database. This is how
+> `010_indexes.sql` silently lost 13 indexes and how `048`'s index was missed;
+> `065_recreate_missing_indexes.sql` repairs them. Editing an applied file is
+> also invisible in review (the changed file was already "applied").
 
 **Migration release checklist (manual fallback).** Use this only when the
 pre-deploy path is unavailable.
+
+> **Rule for every migration commit: never edit a migration that has been
+> applied; append a new one.** The runner skips a whole file on the first
+> `already exists`, so statements added to an applied file never run against an
+> already-migrated database (the 010-index / 062-column drifts above). A schema
+> change the server queries must also get a `requiredRelations` /
+> `requiredFunctions` / `requiredEnumValues` / `requiredColumns` entry.
 
 1. **Protected DDL run.** Never rely on `server/.env` alone to pick the target:
    the same DSN variables are also present on a developer machine, and
@@ -505,15 +523,17 @@ curl https://<render-app>.onrender.com/api/colleges?limit=1   # → 200
 
 **Startup schema guard (2026-09-26).** `cmd/server` calls `db.VerifySchema`
 (`internal/platform/db/schema.go`) after connecting Postgres and before binding
-the port. It checks every relation, database function, and migration-added enum
-label the server references; on any absence it logs the full missing list and
-exits non-zero. Render therefore keeps the previous healthy instance instead of
+the port. It checks every relation, database function, migration-added enum
+label, and migration-added column the server references; on any absence it logs
+the full missing list and exits non-zero. Render therefore keeps the previous healthy instance instead of
 serving a binary whose schema has not shipped. This converts the 2026-09-26
 incident — a deploy running ahead of migrations produced
 `relation "catalog.college_card_clicks" does not exist` (SQLSTATE 42P01) at
 request time — into a loud, deploy-time failure. Keep the guard's
-`requiredRelations` / `requiredFunctions` / `requiredEnumValues` lists in sync
-when a migration adds an object the server queries. The guard is now
+`requiredRelations` / `requiredFunctions` / `requiredEnumValues` /
+`requiredColumns` lists in sync when a migration adds an object the server
+queries. `requiredColumns` exists because a column added by `ALTER TABLE` is
+invisible to the relation/function/enum checks (2026-09-29b incident below). The guard is now
 **self-remediating**: `requiredObjectMigrations` maps every required object to
 the migration that creates it, and on failure the error lists the pending files
 in order as a copy-pasteable runbook — `RemediationHint` leads with `cd server`,
@@ -556,6 +576,38 @@ guess any missing object that has no migration mapping.
 > the guard's hint now prints `cd server` + `--confirm-host`; the image ships
 > `/bin/migrate` plus `migrations/`; and `render.yaml` runs the migration in its
 > pre-deploy step so the schema and binary ship as one release.
+
+> **Incident record (2026-09-29b) — column-only migration invisible to the
+> guard.** `GET /api/college/portal` returned 500
+> `column "admission_fee" does not exist` (SQLSTATE 42703). The column is added
+> only by `062_college_admission_fee.sql`. A read-only inspection of production
+> Neon confirmed `catalog.college_admission.admission_fee` and its
+> `ck_college_admission_application_fee` constraint were absent, and
+> `go run ./cmd/migrate/ --verify` **passed** — because `VerifySchema` checked
+> relations, functions and enum labels but not columns. `--apply-pending`
+> therefore derived an empty file set and the pipeline never applied 062. The
+> earlier "production database at 062" wording in the 2026-09-29 incident above
+> was wrong: 062 creates no guard-tracked object, so the guard could not see it
+> either way; production was at 062 *by number*, but 062's column was missing.
+> Same queryAdmission code path also breaks public `GET /api/colleges/{id}`,
+> `POST /api/payments` (admission_fee) and `PATCH /college/admission`.
+>
+> **Remediation:** apply the one file explicitly through the owner DDL role and
+> direct (non-pooler) host, then re-verify:
+> `go run ./cmd/migrate/ --only=062_college_admission_fee.sql --dsn-env=DB_MAINT_DSN --confirm-host=<direct-host>`
+> (062 is now in `needsSuperuser` so the owner pool is selected even without
+> `--dsn-env`), followed by `--verify` and a redeploy.
+>
+> **Structural fix (same session):** `requiredColumns` in
+> `server/internal/platform/db/schema.go` tracks migration-added columns and
+> `MissingSchemaObjects` now checks `pg_attribute` for each, so a column-only
+> migration is visible to both the boot guard and `--apply-pending`;
+> `requiredObjectMigrations` maps every column to its `ALTER` file. The honesty
+> tests (`TestEveryRequiredObjectMapsToAMigration`,
+> `TestPendingMigrationsOrdersAndDeduplicates`) cover the new key format.
+> Separately, the 13 `010_indexes.sql` indexes and `048`'s index that were
+> never applied (in-place edits to already-applied files) are recreated by
+> `065_recreate_missing_indexes.sql`.
 
 > **Incident record (2026-09-27) — binary ahead of the production database ⇒ old
 > instance keeps serving.** A deploy whose binary referenced migrations

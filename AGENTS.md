@@ -301,9 +301,19 @@
    hint (`db.RemediationHint`) is now executable: `cd server`,
    `--confirm-host=<host>`, per-file `--only=` in order, `--apply-pending`, and
    `--verify`.
- - **Incident (2026-09-29):** binary required 063/064, production was at 062, the
-   guard failed the deploy as designed. See `docs/DEPLOYMENT.md` §5 and
-   `docs/server-architecture.md` §5.17/§5.17a.
+  - **Incident (2026-09-29):** binary required 063/064, production was at 062, the
+    guard failed the deploy as designed. See `docs/DEPLOYMENT.md` §5 and
+    `docs/server-architecture.md` §5.17/§5.17a.
+  - **Column-aware guard (2026-09-29b):** `db.requiredColumns` +
+    a `pg_attribute` check close the blind spot where a column-only migration
+    (`ALTER TABLE ADD COLUMN`, e.g. 062's `admission_fee`) was invisible to the
+    relation/function/enum guard, so `--verify` passed while
+    `GET /college/portal` 500'd with SQLSTATE 42703. 062 now also routes through
+    the owner pool (`needsSuperuser`). `065_recreate_missing_indexes.sql`
+    recreates the 14 indexes lost to in-place edits of already-applied files,
+    and the rule is now explicit: **never edit an applied migration; append a
+    new one.** See `docs/DEPLOYMENT.md` §5 and `docs/server-architecture.md`
+    §5.17.
 
  ### 4. Verification
  - **Server:** `go build ./...`, `go vet ./...`, `go test ./...`.

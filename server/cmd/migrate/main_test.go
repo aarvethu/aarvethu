@@ -3,14 +3,16 @@ package main
 import "testing"
 
 // TestNeedsSuperuserRouting pins the owner/maintenance-pool routing that the
-// runFiles refactor extracted. 063/064 must route through DB_MAINT_DSN (they
-// touch owner-owned SECURITY DEFINER objects and FORCE-RLS seed tables); plain
-// additive migrations must keep running as the app role so it owns the tables.
+// runFiles refactor extracted. 062/063/064 must route through DB_MAINT_DSN (062
+// alters owner-owned catalog tables; 063/064 touch owner-owned SECURITY DEFINER
+// objects and FORCE-RLS seed tables); plain additive migrations must keep
+// running as the app role so it owns the tables.
 func TestNeedsSuperuserRouting(t *testing.T) {
 	owner := []string{
 		"030_search_facets.sql",
 		"042_security_definer_crm_rls.sql",
 		"050_guidance_lead_enums.sql",
+		"062_college_admission_fee.sql",
 		"063_profile_completion_gate.sql",
 		"064_admin_config_tables.sql",
 	}
@@ -22,7 +24,6 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 	app := []string{
 		"004_platform.sql",
 		"049_landing_partners.sql",
-		"062_college_admission_fee.sql",
 	}
 	for _, file := range app {
 		if needsSuperuser(file) {

@@ -257,7 +257,7 @@ server/
 │   │   │   └── cache.go            # Valkey-backed Cache interface (Get/Set + TTL); nil = no-op
 │   │   ├── db/
 │   │   │   ├── postgres.go         # NewPostgres (pgxpool) + NewValkey (valkey-go)
-│   │   │   └── schema.go           # VerifySchema/MissingSchemaObjects/RemediationHint: boot-time schema guard (relations/functions/enums)
+│   │   │   └── schema.go           # VerifySchema/MissingSchemaObjects/RemediationHint: boot-time schema guard (relations/functions/enums/columns)
 │   │   ├── http/
 │   │   │   ├── response.go         # JSON(), NoContent(), Error(), ValidationError(), Decode()
 │   │   │   └── errors.go           # APIError + WriteError() error mapping

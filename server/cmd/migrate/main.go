@@ -478,6 +478,10 @@ func needsSuperuser(base string) bool {
 		// growth-unlock function reassigned to neondb_owner + seeds config.
 		base == "060_growth_tier_enums.sql" ||
 		base == "061_college_growth_tiers.sql" ||
+		// 062 is column-only DDL on owner-owned catalog.college_admission;
+		// route it to the owner pool like 054 so a manual --only run cannot fail
+		// the ALTER as the non-owner app role.
+		base == "062_college_admission_fee.sql" ||
 		// 063 re-creates owner-owned SECURITY DEFINER public aggregate functions
 		// (027/028/030) with the completion gate.
 		base == "063_profile_completion_gate.sql" ||

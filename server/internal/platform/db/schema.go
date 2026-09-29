@@ -103,6 +103,47 @@ var requiredEnumValues = map[string][]string{
 	},
 }
 
+// requiredColumns maps each relation to the columns the server reads or writes
+// that were added by an ALTER TABLE migration. Base-table columns are implied by
+// requiredRelations (a table cannot exist without its CREATE TABLE columns), so
+// only migration-added columns need tracking here.
+//
+// This registry exists because a column-only migration is invisible to the
+// relations/functions/enums checks: 062_college_admission_fee.sql adds
+// `admission_fee` and was never applied to production, yet the guard passed and
+// --apply-pending found nothing pending, so GET /college/portal returned
+// `column "admission_fee" does not exist` (SQLSTATE 42703) at request time.
+// Keep it in sync when a migration adds a column the server queries.
+var requiredColumns = map[string][]string{
+	"admissions.payments": {
+		"college_fee",  // 054
+		"platform_fee", // 054
+	},
+	"catalog.college_admission": {
+		"admission_fee", // 062
+		"custom_fields", // 064
+	},
+	"catalog.college_bank_details":   {"custom_fields"}, // 064
+	"catalog.college_food":           {"custom_fields"}, // 064
+	"catalog.college_hostel":         {"custom_fields"}, // 064
+	"catalog.college_infra":          {"custom_fields"}, // 064
+	"catalog.college_legal":          {"custom_fields"}, // 064
+	"catalog.college_placement":      {"custom_fields"}, // 064
+	"catalog.college_representative": {"custom_fields"}, // 064
+	"catalog.colleges": {
+		"description", "students_count", // 031
+		"linkedin_url", "twitter_url", "instagram_url", "youtube_url", "facebook_url", // 031
+		"image_url",          // 032
+		"seo_slug",           // 034
+		"logo_url",           // 038
+		"seats_updated_at",   // 052
+		"completion_percent", // 063
+		"custom_fields",      // 064
+	},
+	"crm.crm_students": {"active_application_id"}, // 046
+	"crm.leads":        {"guidance_request_id"},   // 051
+}
+
 // requiredFunctions is every schema-qualified database function the server
 // invokes. Signatures are intentionally omitted: names are unique within their
 // schema, so a present name is sufficient to prove the migration applied.
@@ -141,7 +182,8 @@ var requiredFunctions = []string{
 
 // requiredObjectMigrations maps every object VerifySchema checks to the
 // migration file that creates it. The guard error reports missing objects by
-// their VerifySchema string ("relation x", "function x", "enum name.label");
+// their VerifySchema string ("relation x", "function x", "enum name.label",
+// "column rel.col");
 // this map turns those into a copy-pasteable, correctly-ordered remediation so
 // an operator never has to reverse-engineer which migration is pending. Keys
 // must exactly match what VerifySchema appends to its missing list, and every
@@ -149,67 +191,97 @@ var requiredFunctions = []string{
 // TestEveryRequiredObjectMapsToAMigration).
 var requiredObjectMigrations = map[string]string{
 	// Relations — base schemas (004-009), later additions by feature.
-	"relation admissions.application_drafts":         "007_admissions.sql",
-	"relation admissions.application_timeline":       "007_admissions.sql",
-	"relation admissions.applications":               "007_admissions.sql",
-	"relation admissions.payments":                   "007_admissions.sql",
-	"relation admissions.refund_requests":            "007_admissions.sql",
-	"relation catalog.college_admission":             "005_catalog.sql",
-	"relation catalog.college_bank_details":          "005_catalog.sql",
-	"relation catalog.college_card_clicks":           "057_college_sponsorship.sql",
-	"relation catalog.college_earnings":              "053_college_earnings.sql",
-	"relation catalog.college_food":                  "005_catalog.sql",
-	"relation catalog.college_food_menu":             "005_catalog.sql",
-	"relation catalog.college_growth_unlocks":        "061_college_growth_tiers.sql",
-	"relation catalog.college_hostel":                "005_catalog.sql",
-	"relation catalog.college_infra":                 "005_catalog.sql",
-	"relation catalog.college_invoices":              "059_college_invoices.sql",
-	"relation catalog.college_legal":                 "005_catalog.sql",
-	"relation catalog.college_payouts":               "053_college_earnings.sql",
-	"relation catalog.college_photos":                "038_college_logo_gallery.sql",
-	"relation catalog.college_placement":             "005_catalog.sql",
-	"relation catalog.college_profile_views":         "021_college_profile_views.sql",
-	"relation catalog.college_representative":        "005_catalog.sql",
-	"relation catalog.college_score_events":          "052_score_engine.sql",
-	"relation catalog.colleges":                      "005_catalog.sql",
-	"relation catalog.course_fees":                   "005_catalog.sql",
-	"relation catalog.courses":                       "005_catalog.sql",
-	"relation catalog.reviews":                       "005_catalog.sql",
-	"relation crm.access_grants":                     "041_crm_schema.sql",
-	"relation crm.credit_holds":                      "044_crm_escrow.sql",
-	"relation crm.crm_notes":                         "041_crm_schema.sql",
-	"relation crm.crm_stage_log":                     "041_crm_schema.sql",
-	"relation crm.crm_students":                      "041_crm_schema.sql",
-	"relation crm.guidance_requests":                 "041_crm_schema.sql",
-	"relation crm.guide_profiles":                    "041_crm_schema.sql",
-	"relation crm.guide_reviews":                     "045_crm_reviews.sql",
-	"relation crm.lead_acquisitions":                 "041_crm_schema.sql",
-	"relation crm.lead_events":                       "041_crm_schema.sql",
-	"relation crm.leads":                             "041_crm_schema.sql",
-	"relation crm.wallet_txns":                       "041_crm_schema.sql",
-	"relation crm.wallets":                           "041_crm_schema.sql",
-	"relation engagement.chat_messages":              "008_engagement.sql",
-	"relation engagement.chats":                      "008_engagement.sql",
-	"relation engagement.notifications":              "008_engagement.sql",
-	"relation engagement.questions":                  "008_engagement.sql",
-	"relation engagement.support_tickets":            "008_engagement.sql",
-	"relation platform.sessions":                     "004_platform.sql",
-	"relation platform.users":                        "004_platform.sql",
-	"relation student.compare_list":                  "006_student.sql",
-	"relation student.saved_colleges":                "006_student.sql",
-	"relation student.student_academic":              "006_student.sql",
-	"relation student.student_personal":              "006_student.sql",
-	"relation student.student_preferences":           "006_student.sql",
-	"relation student.student_profiles":              "006_student.sql",
-	"relation system.app_config":                     "009_system.sql",
-	"relation system.audit_log":                      "009_system.sql",
-	"relation system.growth_levels":                  "064_admin_config_tables.sql",
-	"relation system.growth_metrics":                 "064_admin_config_tables.sql",
-	"relation system.important_dates":                "029_important_dates.sql",
-	"relation system.landing_partners":               "049_landing_partners.sql",
-	"relation system.profile_fields":                 "064_admin_config_tables.sql",
-	"relation system.profile_sections":               "064_admin_config_tables.sql",
-	"relation system.terms_documents":                "009_system.sql",
+	"relation admissions.application_drafts":   "007_admissions.sql",
+	"relation admissions.application_timeline": "007_admissions.sql",
+	"relation admissions.applications":         "007_admissions.sql",
+	"relation admissions.payments":             "007_admissions.sql",
+	"relation admissions.refund_requests":      "007_admissions.sql",
+	"relation catalog.college_admission":       "005_catalog.sql",
+	"relation catalog.college_bank_details":    "005_catalog.sql",
+	"relation catalog.college_card_clicks":     "057_college_sponsorship.sql",
+	"relation catalog.college_earnings":        "053_college_earnings.sql",
+	"relation catalog.college_food":            "005_catalog.sql",
+	"relation catalog.college_food_menu":       "005_catalog.sql",
+	"relation catalog.college_growth_unlocks":  "061_college_growth_tiers.sql",
+	"relation catalog.college_hostel":          "005_catalog.sql",
+	"relation catalog.college_infra":           "005_catalog.sql",
+	"relation catalog.college_invoices":        "059_college_invoices.sql",
+	"relation catalog.college_legal":           "005_catalog.sql",
+	"relation catalog.college_payouts":         "053_college_earnings.sql",
+	"relation catalog.college_photos":          "038_college_logo_gallery.sql",
+	"relation catalog.college_placement":       "005_catalog.sql",
+	"relation catalog.college_profile_views":   "021_college_profile_views.sql",
+	"relation catalog.college_representative":  "005_catalog.sql",
+	"relation catalog.college_score_events":    "052_score_engine.sql",
+	"relation catalog.colleges":                "005_catalog.sql",
+	"relation catalog.course_fees":             "005_catalog.sql",
+	"relation catalog.courses":                 "005_catalog.sql",
+	"relation catalog.reviews":                 "005_catalog.sql",
+	"relation crm.access_grants":               "041_crm_schema.sql",
+	"relation crm.credit_holds":                "044_crm_escrow.sql",
+	"relation crm.crm_notes":                   "041_crm_schema.sql",
+	"relation crm.crm_stage_log":               "041_crm_schema.sql",
+	"relation crm.crm_students":                "041_crm_schema.sql",
+	"relation crm.guidance_requests":           "041_crm_schema.sql",
+	"relation crm.guide_profiles":              "041_crm_schema.sql",
+	"relation crm.guide_reviews":               "045_crm_reviews.sql",
+	"relation crm.lead_acquisitions":           "041_crm_schema.sql",
+	"relation crm.lead_events":                 "041_crm_schema.sql",
+	"relation crm.leads":                       "041_crm_schema.sql",
+	"relation crm.wallet_txns":                 "041_crm_schema.sql",
+	"relation crm.wallets":                     "041_crm_schema.sql",
+	"relation engagement.chat_messages":        "008_engagement.sql",
+	"relation engagement.chats":                "008_engagement.sql",
+	"relation engagement.notifications":        "008_engagement.sql",
+	"relation engagement.questions":            "008_engagement.sql",
+	"relation engagement.support_tickets":      "008_engagement.sql",
+	"relation platform.sessions":               "004_platform.sql",
+	"relation platform.users":                  "004_platform.sql",
+	"relation student.compare_list":            "006_student.sql",
+	"relation student.saved_colleges":          "006_student.sql",
+	"relation student.student_academic":        "006_student.sql",
+	"relation student.student_personal":        "006_student.sql",
+	"relation student.student_preferences":     "006_student.sql",
+	"relation student.student_profiles":        "006_student.sql",
+	"relation system.app_config":               "009_system.sql",
+	"relation system.audit_log":                "009_system.sql",
+	"relation system.growth_levels":            "064_admin_config_tables.sql",
+	"relation system.growth_metrics":           "064_admin_config_tables.sql",
+	"relation system.important_dates":          "029_important_dates.sql",
+	"relation system.landing_partners":         "049_landing_partners.sql",
+	"relation system.profile_fields":           "064_admin_config_tables.sql",
+	"relation system.profile_sections":         "064_admin_config_tables.sql",
+	"relation system.terms_documents":          "009_system.sql",
+
+	// Columns — added by ALTER TABLE migrations (see requiredColumns). A
+	// column-only migration has no relation/function/enum object, so this is the
+	// only mapping that makes it visible to --apply-pending.
+	"column admissions.payments.college_fee":              "054_payment_fee_breakdown.sql",
+	"column admissions.payments.platform_fee":             "054_payment_fee_breakdown.sql",
+	"column catalog.college_admission.admission_fee":      "062_college_admission_fee.sql",
+	"column catalog.college_admission.custom_fields":      "064_admin_config_tables.sql",
+	"column catalog.college_bank_details.custom_fields":   "064_admin_config_tables.sql",
+	"column catalog.college_food.custom_fields":           "064_admin_config_tables.sql",
+	"column catalog.college_hostel.custom_fields":         "064_admin_config_tables.sql",
+	"column catalog.college_infra.custom_fields":          "064_admin_config_tables.sql",
+	"column catalog.college_legal.custom_fields":          "064_admin_config_tables.sql",
+	"column catalog.college_placement.custom_fields":      "064_admin_config_tables.sql",
+	"column catalog.college_representative.custom_fields": "064_admin_config_tables.sql",
+	"column catalog.colleges.description":                 "031_college_profile_content.sql",
+	"column catalog.colleges.students_count":              "031_college_profile_content.sql",
+	"column catalog.colleges.linkedin_url":                "031_college_profile_content.sql",
+	"column catalog.colleges.twitter_url":                 "031_college_profile_content.sql",
+	"column catalog.colleges.instagram_url":               "031_college_profile_content.sql",
+	"column catalog.colleges.youtube_url":                 "031_college_profile_content.sql",
+	"column catalog.colleges.facebook_url":                "031_college_profile_content.sql",
+	"column catalog.colleges.image_url":                   "032_college_media.sql",
+	"column catalog.colleges.seo_slug":                    "034_college_seo_slugs.sql",
+	"column catalog.colleges.logo_url":                    "038_college_logo_gallery.sql",
+	"column catalog.colleges.seats_updated_at":            "052_score_engine.sql",
+	"column catalog.colleges.completion_percent":          "063_profile_completion_gate.sql",
+	"column catalog.colleges.custom_fields":               "064_admin_config_tables.sql",
+	"column crm.crm_students.active_application_id":       "046_crm_application_binding.sql",
+	"column crm.leads.guidance_request_id":                "051_guidance_lead_marketplace.sql",
 
 	// Functions.
 	"function catalog.fn_college_app_contact":        "055_college_contact_reveals.sql",
@@ -304,15 +376,16 @@ func PendingMigrations(missing []string) []string {
 
 // RequiredObjectMigration reports the migration file that creates the
 // VerifySchema missing-object string ("relation x", "function x",
-// "enum name.label"). The second result is false when the object is unknown, so
+// "enum name.label", "column rel.col"). The second result is false when the
+// object is unknown, so
 // --apply-pending can refuse to guess instead of silently skipping it.
 func RequiredObjectMigration(object string) (string, bool) {
 	file, ok := requiredObjectMigrations[object]
 	return file, ok
 }
 
-// MissingSchemaObjects returns every required relation, function, or enum label
-// the target lacks, sorted. It is read-only and runs on the runtime app pool, so
+// MissingSchemaObjects returns every required relation, function, enum label, or
+// migration-added column the target lacks, sorted. It is read-only and runs on the runtime app pool, so
 // it proves the same catalog the request path sees. It is the shared check
 // behind VerifySchema (boot guard) and cmd/migrate --apply-pending.
 func MissingSchemaObjects(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
@@ -359,6 +432,49 @@ func MissingSchemaObjects(ctx context.Context, pool *pgxpool.Pool) ([]string, er
 	functionRows.Close()
 	if err := functionRows.Err(); err != nil {
 		return nil, fmt.Errorf("check functions: %w", err)
+	}
+
+	// Columns: a migration-added column can be absent while its relation is
+	// present, which the relation check cannot see. Query the flat (relation,
+	// column) pairs in one pass. When the relation itself is missing,
+	// to_regclass is NULL and the column is also reported — harmless, because
+	// PendingMigrations de-duplicates and orders the shared migration file.
+	columnRels := make([]string, 0, len(requiredColumns))
+	for rel := range requiredColumns {
+		columnRels = append(columnRels, rel)
+	}
+	sort.Strings(columnRels)
+	var rels, cols []string
+	for _, rel := range columnRels {
+		for _, col := range requiredColumns[rel] {
+			rels = append(rels, rel)
+			cols = append(cols, col)
+		}
+	}
+	if len(rels) > 0 {
+		columnRows, err := pool.Query(ctx, `
+			SELECT s.rel || '.' || s.col
+			FROM unnest($1::text[], $2::text[]) AS s(rel, col)
+			WHERE NOT EXISTS (
+				SELECT 1 FROM pg_attribute a
+				WHERE a.attrelid = to_regclass(s.rel)
+				  AND a.attname = s.col AND a.attnum > 0 AND NOT a.attisdropped
+			)`, rels, cols)
+		if err != nil {
+			return nil, fmt.Errorf("check columns: %w", err)
+		}
+		for columnRows.Next() {
+			var name string
+			if err := columnRows.Scan(&name); err != nil {
+				columnRows.Close()
+				return nil, fmt.Errorf("scan column: %w", err)
+			}
+			missing = append(missing, "column "+name)
+		}
+		columnRows.Close()
+		if err := columnRows.Err(); err != nil {
+			return nil, fmt.Errorf("check columns: %w", err)
+		}
 	}
 
 	enumNames := make([]string, 0, len(requiredEnumValues))
@@ -425,8 +541,8 @@ func RemediationHint(missing []string) string {
 	return hint.String()
 }
 
-// VerifySchema returns a single aggregated error listing every required relation
-// or function that is absent. It is read-only and runs on the runtime app pool,
+// VerifySchema returns a single aggregated error listing every required relation,
+// function, enum label, or migration-added column that is absent. It is read-only and runs on the runtime app pool,
 // so it proves the same catalog the request path sees. The caller should treat a
 // non-nil error as fatal.
 func VerifySchema(ctx context.Context, pool *pgxpool.Pool) error {

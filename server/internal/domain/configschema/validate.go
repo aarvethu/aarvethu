@@ -50,7 +50,7 @@ var GrowthSourceNames = map[string]string{
 // admin field bound to a column must name an existing column; admin-created
 // fields use source='custom' instead (no DDL at runtime).
 var knownColumns = map[string]map[string]bool{
-	"colleges":                     set("name", "short_name", "institution_type", "ownership", "state", "city", "district", "locality", "pin", "address", "website", "official_email", "official_phone", "alt_phone", "established_year", "description", "tagline", "students_count", "linkedin_url", "twitter_url", "instagram_url", "youtube_url", "facebook_url", "logo_url", "image_url", "scholarships"),
+	"colleges":                     set("name", "short_name", "institution_type", "ownership", "state", "city", "district", "locality", "pin", "address", "website", "official_email", "official_phone", "alt_phone", "established_year", "description", "students_count", "linkedin_url", "twitter_url", "instagram_url", "youtube_url", "facebook_url", "logo_url", "image_url", "scholarships"),
 	"college_legal":                set("aishe", "ugc", "aicte", "naac", "nba", "nirf", "affiliation_number", "validity"),
 	"college_representative":       set("name", "designation", "email", "mobile", "department"),
 	"college_bank_details":         set("account_name", "account_number", "ifsc"),
