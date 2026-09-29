@@ -15,8 +15,6 @@ import {
 } from './section-save';
 import { ProfileHero } from '@/components/college-profile/profile-hero';
 import {
-  AdmissionsTab as AdmissionRead,
-  CampusTab as CampusRead,
   CoursesTab as CoursesRead,
   PlacementsTab as PlacementRead,
   ScholarshipsTab as ScholarshipsRead,
@@ -27,15 +25,14 @@ import { useUpdateScholarships } from '@/features/college/hooks';
 import type { ARVResult, CollegeCompletion } from '@/features/college/hooks';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
 import { BasicInfoPanel } from '../tabs/profile-basic';
-import { BankPanel, ContactPanel, LegalPanel, RepresentativePanel } from '../tabs/profile-sections';
+import { ContactPanel } from '../tabs/profile-sections';
 import { CoursesTab } from '../tabs/courses';
-import { SectionEditorTab } from '../tabs/admission';
 import { PlacementTab } from '../tabs/placement';
 import { StartupTab } from '../tabs/startup';
 import { CareerTab } from '../tabs/career';
-import { InfraTab } from '../tabs/infrastructure';
 import { HostelTab } from '../tabs/hostel';
 import { FoodTab } from '../tabs/food';
+import { SchemaFieldsPanel, SchemaTiles } from './schema-fields';
 import { EditableCoverPhoto, EditableGallery, EditableLogo } from './editable-images';
 
 export const PROFILE_SECTION_IDS = [
@@ -202,7 +199,6 @@ export function CollegeProfileEditorPage({ college, completion, arv, verificatio
     return !missing.has(label);
   }
 
-  const legalRows = [['AISHE', college.legal?.aishe], ['UGC', college.legal?.ugc], ['AICTE', college.legal?.aicte], ['NAAC', college.legal?.naac], ['NBA', college.legal?.nba], ['NIRF', college.legal?.nirf]] as Array<[string, React.ReactNode]>;
   const admissionMissing = missing.has('Admission process');
 
   return (
@@ -250,11 +246,11 @@ export function CollegeProfileEditorPage({ college, completion, arv, verificatio
       </SectionCard>
 
       <SectionCard id="legal" title="Legal & recognition" complete={complete('Legal & recognition')} editing={isEditing('legal')} onEdit={() => toggle('legal')} onSaved={closeEditor}>
-        {isEditing('legal') ? <LegalPanel c={college} embedded /> : <TileGrid rows={legalRows} />}
+        {isEditing('legal') ? <SchemaFieldsPanel section="legal" college={college} /> : <SchemaTiles section="legal" college={college} />}
       </SectionCard>
 
       <SectionCard id="representative" title="Official representative" complete={complete('Official representative')} editing={isEditing('representative')} onEdit={() => toggle('representative')} onSaved={closeEditor}>
-        {isEditing('representative') ? <RepresentativePanel c={college} embedded /> : <TileGrid rows={[["Name", college.representative?.name], ["Designation", college.representative?.designation], ["Department", college.representative?.department], ["Email", college.representative?.email], ["Phone", college.representative?.mobile]]} />}
+        {isEditing('representative') ? <SchemaFieldsPanel section="representative" college={college} /> : <SchemaTiles section="representative" college={college} />}
       </SectionCard>
 
       <SectionCard id="location" title="Contact & location" complete={complete('Location')} editing={isEditing('location')} onEdit={() => toggle('location')} onSaved={closeEditor}>
@@ -262,7 +258,7 @@ export function CollegeProfileEditorPage({ college, completion, arv, verificatio
       </SectionCard>
 
       <SectionCard id="bank" title="Bank details" complete={!!college.bank_details?.account_name} editing={!bankReadOnly && isEditing('bank')} onEdit={() => toggle('bank')} onSaved={closeEditor} readOnlyNote={bankReadOnly ? 'Admin role only' : undefined}>
-        {!bankReadOnly && isEditing('bank') ? <BankPanel c={college} embedded /> : <TileGrid rows={[["Account name", college.bank_details?.account_name], ["Account number", college.bank_details?.account_number], ["IFSC", college.bank_details?.ifsc]]} />}
+        {!bankReadOnly && isEditing('bank') ? <SchemaFieldsPanel section="bank" college={college} /> : <SchemaTiles section="bank" college={college} />}
       </SectionCard>
 
       <SectionCard id="courses" title="Courses" complete={complete('Courses')} editing={isEditing('courses')} onEdit={() => toggle('courses')}>
@@ -270,7 +266,7 @@ export function CollegeProfileEditorPage({ college, completion, arv, verificatio
       </SectionCard>
 
       <SectionCard id="admission" title="Admission process" complete={!admissionMissing} editing={isEditing('admission')} onEdit={() => toggle('admission')} onSaved={closeEditor}>
-        {isEditing('admission') ? <SectionEditorTab c={college} section="admission" title="admission process" /> : <AdmissionRead college={college} />}
+        {isEditing('admission') ? <SchemaFieldsPanel section="admission" college={college} /> : <SchemaTiles section="admission" college={college} />}
       </SectionCard>
 
       <SectionCard id="placement" title="Placement" complete={complete('Placement data')} editing={isEditing('placement')} onEdit={() => toggle('placement')} onSaved={closeEditor}>
@@ -282,7 +278,7 @@ export function CollegeProfileEditorPage({ college, completion, arv, verificatio
       </SectionCard>
 
       <SectionCard id="infrastructure" title="Infrastructure" complete={complete('Infrastructure')} editing={isEditing('infrastructure')} onEdit={() => toggle('infrastructure')} onSaved={closeEditor}>
-        {isEditing('infrastructure') ? <InfraTab c={college} /> : <CampusRead college={college} />}
+        {isEditing('infrastructure') ? <SchemaFieldsPanel section="infrastructure" college={college} /> : <SchemaTiles section="infrastructure" college={college} />}
       </SectionCard>
 
       <SectionCard id="hostel" title="Hostel & food" complete={complete('Hostel') && complete('Food & mess')} editing={isEditing('hostel')} onEdit={() => toggle('hostel')} onSaved={closeEditor}>

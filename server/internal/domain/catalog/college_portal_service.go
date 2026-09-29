@@ -59,12 +59,23 @@ import (
 )
 
 // MissingSectionLabels are the reference MISSING_LABELS (L454), plus the
-// user-directed Hero & gallery parity check (2026-09-20).
+// user-directed Hero & gallery parity check (2026-09-20). The labels are the
+// legacy fallback order; the live list is derived from system.profile_sections
+// (see ComputeCompletionWithSchema) so a Super-Admin title/flag edit shows up.
 var MissingSectionLabels = []string{
 	"Basic details", "Legal & recognition", "Official representative",
 	"Location", "Infrastructure", "Courses", "Admission process",
 	"Placement data", "Startup & innovation", "Career support", "Hostel",
 	"Food & mess", "Hero & gallery",
+}
+
+// completionSectionKeys is parallel to MissingSectionLabels: the section key
+// each legacy label maps to. It keeps the fallback path and the schema-driven
+// path on the same check map.
+var completionSectionKeys = []string{
+	"basic", "legal", "representative", "location", "infrastructure",
+	"courses", "admission", "placement", "startup", "career", "hostel",
+	"food", "hero",
 }
 
 // ARVLevel is one reference ARV_LEVELS entry (L472–477).
@@ -195,7 +206,13 @@ func (s *PortalService) GetPortal(ctx context.Context, tx pgx.Tx, collegeID, use
 		detail.Photos[i].ObjectKey = s.presignImageURL(ctx, detail.Photos[i].ObjectKey)
 	}
 
-	completion := s.ComputeCompletion(detail)
+	// The Super-Admin profile definition drives completion labels and rides the
+	// portal payload so the editor needs no extra round-trip (Phase 2.3/5).
+	schema, err := s.cfg.LoadSchema(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	completion := s.ComputeCompletionWithSchema(schema, detail)
 	arv := s.ComputeARV(detail, completion.Percent)
 	analytics, err := s.repo.PortalAnalytics(ctx, tx, collegeID)
 	if err != nil {
@@ -203,18 +220,13 @@ func (s *PortalService) GetPortal(ctx context.Context, tx pgx.Tx, collegeID, use
 	}
 
 	payload := map[string]interface{}{
-		"college":    detail,
-		"completion": completion,
-		"arv":        arv,
-		"analytics":  analytics,
+		"college":        detail,
+		"completion":     completion,
+		"arv":            arv,
+		"analytics":      analytics,
+		"profile_schema": schema,
 	}
-	// The Super-Admin profile definition rides the portal payload so the editor
-	// needs no extra round-trip (Phase 2.3).
-	if schema, err := s.cfg.LoadSchema(ctx, tx); err != nil {
-		return nil, err
-	} else {
-		payload["profile_schema"] = schema
-	}
+
 	if s.trust != nil {
 		// Final score = reward base − active penalties (bounded, rolling).
 		health, err := s.trust.Recompute(ctx, tx, collegeID, arv.Score)
@@ -357,14 +369,14 @@ func buildCells(bands []growthBand, raw int, hintFn func(i int) string) ([]Growt
 // growthValues carries every addressable data-source value for one college. The
 // metric rows may only wire to keys in configschema.GrowthSourceKeys.
 type growthValues struct {
-	admissions  int
-	leads       int
-	score       int
-	completion  int
-	conversion  int
-	rating      int
-	reviews     int
-	courses     int
+	admissions int
+	leads      int
+	score      int
+	completion int
+	conversion int
+	rating     int
+	reviews    int
+	courses    int
 }
 
 // raw resolves a source key to its integer value.
@@ -645,6 +657,47 @@ func (s *PortalService) presignImageURL(ctx context.Context, key string) string 
 // bar, the AARVETHU score's completeness component and the 100% visibility gate
 // can never disagree.
 func (s *PortalService) ComputeCompletion(d *CollegeDetail) CollegeCompletion {
+	checks := completionChecks(d)
+	missing := []string{}
+	for i, label := range MissingSectionLabels {
+		if i < len(completionSectionKeys) && !checks[completionSectionKeys[i]] {
+			missing = append(missing, label)
+		}
+	}
+	return CollegeCompletion{
+		Percent:         d.ProfileCompletion,
+		MissingSections: missing,
+	}
+}
+
+// ComputeCompletionWithSchema is the schema-driven form of ComputeCompletion:
+// the missing labels are the active include_in_completion section titles, in
+// the Super-Admin's order, filtered by the same code-computed check map the SQL
+// completion function uses (fn_profile_completion_row). Percent stays the one
+// stored number. Unknown admin-added sections are not reported (code computes).
+func (s *PortalService) ComputeCompletionWithSchema(schema *configschema.Schema, d *CollegeDetail) CollegeCompletion {
+	if schema == nil {
+		return s.ComputeCompletion(d)
+	}
+	checks := completionChecks(d)
+	missing := []string{}
+	for _, sec := range schema.Sections {
+		if !sec.Active || !sec.IncludeInCompletion {
+			continue
+		}
+		if ok, known := checks[sec.Key]; known && !ok {
+			missing = append(missing, sec.Title)
+		}
+	}
+	return CollegeCompletion{
+		Percent:         d.ProfileCompletion,
+		MissingSections: missing,
+	}
+}
+
+// completionChecks is the single code-side completion predicate per section
+// key, mirroring catalog.fn_profile_completion_row (migration 064).
+func completionChecks(d *CollegeDetail) map[string]bool {
 	anyFlag := func(m map[string]any) bool {
 		for _, v := range m {
 			if b, ok := v.(bool); ok && b {
@@ -659,43 +712,20 @@ func (s *PortalService) ComputeCompletion(d *CollegeDetail) CollegeCompletion {
 			startupAvailable = v
 		}
 	}
-	checks := []bool{
-		// 1. Basic details
-		d.Name != "" && d.InstitutionType != "" && d.Ownership != "" && d.EstablishedYear != nil && *d.EstablishedYear > 0,
-		// 2. Legal & recognition (any)
-		d.Legal != nil && (d.Legal.Aishe != "" || d.Legal.UGC != "" || d.Legal.NAAC != "" || d.Legal.AICTE != ""),
-		// 3. Official representative
-		d.Representative != nil && d.Representative.Name != "",
-		// 4. Location
-		d.State != "" && d.City != "" && d.Address != "",
-		// 5. Infrastructure (any of library/wifi/hostelBoys)
-		d.Infra != nil && (d.Infra.Library || d.Infra.Wifi || d.Infra.HostelBoys),
-		// 6. Courses
-		len(d.Courses) > 0,
-		// 7. Admission process
-		d.Admission != nil && d.Admission.Eligibility != "",
-		// 8. Placement data
-		d.Placement != nil && d.Placement.AvgPackage != nil && *d.Placement.AvgPackage > 0,
-		// 9. Startup & innovation
-		startupAvailable != "" && startupAvailable != "not_provided",
-		// 10. Career support
-		anyFlag(d.CareerFlags),
-		// 11. Hostel
-		d.Hostel != nil,
-		// 12. Food & mess
-		d.Food != nil,
-		// 13. Hero & gallery
-		d.LogoURL != "" && d.ImageURL != "",
-	}
-	missing := []string{}
-	for i, ok := range checks {
-		if !ok && i < len(MissingSectionLabels) {
-			missing = append(missing, MissingSectionLabels[i])
-		}
-	}
-	return CollegeCompletion{
-		Percent:         d.ProfileCompletion,
-		MissingSections: missing,
+	return map[string]bool{
+		"hero":           d.LogoURL != "" && d.ImageURL != "",
+		"basic":          d.Name != "" && d.InstitutionType != "" && d.Ownership != "" && d.EstablishedYear != nil && *d.EstablishedYear > 0,
+		"legal":          d.Legal != nil && (d.Legal.Aishe != "" || d.Legal.UGC != "" || d.Legal.NAAC != "" || d.Legal.AICTE != ""),
+		"representative": d.Representative != nil && d.Representative.Name != "",
+		"location":       d.State != "" && d.City != "" && d.Address != "",
+		"courses":        len(d.Courses) > 0,
+		"admission":      d.Admission != nil && d.Admission.Eligibility != "",
+		"placement":      d.Placement != nil && d.Placement.AvgPackage != nil && *d.Placement.AvgPackage > 0,
+		"startup":        startupAvailable != "" && startupAvailable != "not_provided",
+		"career":         anyFlag(d.CareerFlags),
+		"infrastructure": d.Infra != nil && (d.Infra.Library || d.Infra.Wifi || d.Infra.HostelBoys),
+		"hostel":         d.Hostel != nil,
+		"food":           d.Food != nil,
 	}
 }
 
@@ -863,7 +893,17 @@ func (s *PortalService) UpdateBasicDetails(ctx context.Context, tx pgx.Tx, colle
 			return phttp.NewBadRequest("missing required field: " + card.name + "." + missing[0])
 		}
 	}
-	return s.repo.UpdateCollegeFields(ctx, tx, collegeID, fields, allowed)
+	if err := s.repo.UpdateCollegeFields(ctx, tx, collegeID, fields, allowed); err != nil {
+		return err
+	}
+	// Admin-created basic/location fields persist as colleges.custom_fields.
+	custom := map[string]interface{}{}
+	for _, key := range []string{"basic", "location"} {
+		for k, v := range customFieldsFor(schema, key, fields) {
+			custom[k] = v
+		}
+	}
+	return s.repo.MergeCustomFields(ctx, tx, collegeID, "basic", custom)
 }
 
 // requiredKeys lists the active required field keys of a section from the
@@ -1181,7 +1221,10 @@ func (s *PortalService) UpdateSection(ctx context.Context, tx pgx.Tx, collegeID,
 		if err := validateRequiredFieldsWith(section, fields, required); err != nil {
 			return err
 		}
-		return s.repo.UpsertSection(ctx, tx, collegeID, section, fields)
+		if err := s.repo.UpsertSection(ctx, tx, collegeID, section, fields); err != nil {
+			return err
+		}
+		return s.repo.MergeCustomFields(ctx, tx, collegeID, section, customFieldsFor(schema, section, fields))
 	case "startup":
 		return s.repo.UpdateFlags(ctx, tx, collegeID, "startup_flags", fields, startupFlagKeys)
 	case "career":
@@ -1197,7 +1240,7 @@ func schemaSectionRules(schema *configschema.Schema, section string) ([]string, 
 	var required []string
 	numeric := map[string]numericFieldRule{}
 	dates := map[string]string{}
-	for _, f := range schema.FieldsBySection(section) {
+	for _, f := range schema.FieldsBySection(schemaSectionKey(section)) {
 		if f.Required {
 			required = append(required, f.Key)
 		}
@@ -1217,6 +1260,30 @@ func schemaSectionRules(schema *configschema.Schema, section string) ([]string, 
 		}
 	}
 	return required, numeric, dates
+}
+
+// schemaSectionKey maps the API section slug to its system.profile_sections
+// key (the one place the two vocabularies differ is infrastructure/infra).
+func schemaSectionKey(section string) string {
+	if section == "infra" {
+		return "infrastructure"
+	}
+	return section
+}
+
+// customFieldsFor selects the admin-created (source='custom') values out of a
+// section patch so they can be persisted as JSONB on the owning table.
+func customFieldsFor(schema *configschema.Schema, section string, fields map[string]interface{}) map[string]interface{} {
+	out := map[string]interface{}{}
+	for _, f := range schema.FieldsBySection(schemaSectionKey(section)) {
+		if f.Source != "custom" {
+			continue
+		}
+		if v, ok := fields[f.Key]; ok {
+			out[f.Key] = v
+		}
+	}
+	return out
 }
 
 // normalizeSectionFieldsWith is the schema-fed form of normalizeSectionFields.

@@ -1935,6 +1935,18 @@ incomplete = hidden".
 
 **Status:** server side (schema-driven validation, completion, fee) and the
 Super-Admin builder canvas (`/admin/dashboard?tab=schema`) are live. The
-client-side schema-driven renderer (editing `features/college/profile/*`,
-`components/college-profile/*` still read code-defined field arrays) is the
-remaining Phase 5 work; the mobile mock is untouched by design.
+client-side renderer landed in Phase 5: `features/college/profile/
+schema-fields.tsx` reads the definition from `GET /profile-schema` and renders
+the field-backed sections whose schema fully covers their columns — **legal,
+representative, bank, admission and infrastructure** — in both edit
+(`SchemaFieldsPanel`) and read (`SchemaTiles`) modes, so an admin label/required/
+type/bound edit is visible in the console without a client release. Saves still
+ride the single path (`PATCH /college/{section}`; `PATCH /college/profile` for
+basic/location). Custom (`source='custom'`) values persist as JSONB through
+`catalog.MergeCustomFields`. Completion labels are now schema-driven server-side
+(`ComputeCompletionWithSchema`). **Recorded remaining gap:** sections with
+unmodelled array/composite state (courses, recruiters, hostel room types, the
+weekly food menu, startup/career flags, gallery, scholarships) and the public
+`components/college-profile/*` read tabs keep their bespoke code-defined panels,
+because the schema does not yet model those composite values; the mobile mock is
+untouched by design.

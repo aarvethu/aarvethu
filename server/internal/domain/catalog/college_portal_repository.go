@@ -196,6 +196,40 @@ var sectionTables = map[string]struct {
 	}},
 }
 
+// customFieldTables maps an API section slug to the table that owns its
+// admin-created (source='custom') JSONB. basic/location live on the college row.
+var customFieldTables = map[string]string{
+	"basic": "colleges", "location": "colleges",
+	"legal": "college_legal", "representative": "college_representative",
+	"bank": "college_bank_details", "infra": "college_infra",
+	"admission": "college_admission", "placement": "college_placement",
+	"hostel": "college_hostel", "food": "college_food",
+}
+
+// MergeCustomFields upserts the admin-created field values as a JSONB merge on
+// the section's owning table (migration 064). It never runs DDL and never
+// touches column-backed data. No-op when there are no custom fields.
+func (r *Repository) MergeCustomFields(ctx context.Context, tx pgx.Tx, collegeID, section string, fields map[string]interface{}) error {
+	if len(fields) == 0 {
+		return nil
+	}
+	table, ok := customFieldTables[section]
+	if !ok {
+		return nil
+	}
+	payload, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, fmt.Sprintf(`
+ 		INSERT INTO catalog.%[1]s (college_id, custom_fields)
+ 		VALUES ($1::uuid, $2::jsonb)
+ 		ON CONFLICT (college_id) DO UPDATE
+ 			SET custom_fields = catalog.%[1]s.custom_fields || EXCLUDED.custom_fields`, table),
+		collegeID, payload)
+	return err
+}
+
 // UpsertSection INSERT ... ON CONFLICT (college_id) DO UPDATE for a 1:1
 // extension table, restricted to the whitelisted columns.
 func (r *Repository) UpsertSection(ctx context.Context, tx pgx.Tx, collegeID, section string, fields map[string]interface{}) error {

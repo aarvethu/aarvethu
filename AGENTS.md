@@ -236,11 +236,18 @@
    four `score_bonus_config` weights to sum to 100 (they were previously
    persisted but ignored — `ComputeARV` now consumes them and returns
    `breakdown_max`).
- - **Recorded gap:** the Super-Admin Growth/Schema builder UI is live
-   (`/admin/dashboard?tab=growth` and `?tab=schema`). The client-side
-   schema-driven renderer (edit forms, read tiles, public tabs still read their
-   code-defined field arrays) is the remaining Phase 5 work; the mobile mock is
-   untouched by design.
+ - **Schema-driven renderer (Phase 5, user-directed 2026-09-28):**
+   `features/college/profile/schema-fields.tsx` reads the definition from
+   `GET /profile-schema` and renders the **legal, representative, bank,
+   admission and infrastructure** sections in edit (`SchemaFieldsPanel`) and
+   read (`SchemaTiles`) modes, so admin edits to a field's label/required/type/
+   bounds show without a client release. `catalog.MergeCustomFields` persists
+   `source='custom'` values as JSONB; `ComputeCompletionWithSchema` derives the
+   missing labels from `system.profile_sections`.
+ - **Recorded gap:** sections with unmodelled array/composite state (courses,
+   recruiters, hostel room types, the weekly food menu, startup/career flags,
+   gallery, scholarships) and the public `components/college-profile/*` read
+   tabs keep their bespoke panels; the mobile mock is untouched by design.
 
  ### 3.9 Rate limiting, public reads & client IP (user-directed, 2026-09-28)
  - **Public reads never consume the strict budget.** The limiter has three
