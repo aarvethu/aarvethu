@@ -437,11 +437,11 @@ export const ADMIN_HELP: Record<string, HelpEntry> = {
     ],
     note: 'Mock gateway — no real payment is taken.',
   },
-  'growth.level.unlock_text': {
-    title: 'Unlock text',
-    what: 'The benefit copy shown on the tier card once the level is reached.',
+  'growth.level.benefits': {
+    title: 'Level benefits',
+    what: 'A short list of benefit chips (up to 8, 160 characters each) authored for this tier.',
     impacts: [
-      { portal: 'College', page: '/college/dashboard?tab=growth', effect: 'Displayed as the unlocked benefit on the tier card.' },
+      { portal: 'College', page: '/college/dashboard?tab=growth', effect: "Shown on the Growth tab's Level benefits card and in the next-level 'Includes' row." },
     ],
   },
   'growth.metrics': {

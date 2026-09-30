@@ -142,6 +142,9 @@ var requiredColumns = map[string][]string{
 	},
 	"crm.crm_students": {"active_application_id"}, // 046
 	"crm.leads":        {"guidance_request_id"},   // 051
+	"system.growth_levels": {
+		"benefits", // 066
+	},
 }
 
 // requiredFunctions is every schema-qualified database function the server
@@ -282,6 +285,7 @@ var requiredObjectMigrations = map[string]string{
 	"column catalog.colleges.custom_fields":               "064_admin_config_tables.sql",
 	"column crm.crm_students.active_application_id":       "046_crm_application_binding.sql",
 	"column crm.leads.guidance_request_id":                "051_guidance_lead_marketplace.sql",
+	"column system.growth_levels.benefits":                "066_growth_level_benefits.sql",
 
 	// Functions.
 	"function catalog.fn_college_app_contact":        "055_college_contact_reveals.sql",

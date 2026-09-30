@@ -1,7 +1,9 @@
 package configschema
 
 import (
+	"fmt"
 	"sort"
+	"strings"
 
 	phttp "github.com/aarvethu/server/internal/platform/http"
 )
@@ -11,6 +13,14 @@ import (
 const (
 	FeeCapApplication = 750.0
 	FeeCapAdmission   = 10000.0
+)
+
+// Growth benefit bounds (066): at most 8 benefit chips per tier, each trimmed
+// to a non-empty string of at most 160 characters, with no duplicates. These
+// are the bounded-magic guardrails on otherwise free-form admin copy.
+const (
+	growthBenefitsMaxPerLevel = 8
+	growthBenefitMaxLen       = 160
 )
 
 // inputTypes mirrors the profile_fields CHECK.
@@ -164,7 +174,35 @@ func ValidateGrowthLevels(levels []GrowthLevel) error {
 		if l.Credits < 0 || l.PriceINR < 0 {
 			return phttp.NewBadRequest("growth levels: credits and price must be non-negative")
 		}
+		if err := validateGrowthBenefits(l); err != nil {
+			return err
+		}
 		prevMin = l.MinThreshold
+	}
+	return nil
+}
+
+// validateGrowthBenefits enforces the bounded shape of one level's benefit
+// list. Every error names the offending level so the admin can find it.
+func validateGrowthBenefits(l GrowthLevel) error {
+	label := fmt.Sprintf("growth level %d (%s)", l.Level, l.Key)
+	if len(l.Benefits) > growthBenefitsMaxPerLevel {
+		return phttp.NewBadRequest(fmt.Sprintf("%s: at most %d benefits are allowed", label, growthBenefitsMaxPerLevel))
+	}
+	seen := map[string]bool{}
+	for _, raw := range l.Benefits {
+		text := strings.TrimSpace(raw)
+		if text == "" {
+			return phttp.NewBadRequest(label + ": benefit text cannot be empty")
+		}
+		if len([]rune(text)) > growthBenefitMaxLen {
+			return phttp.NewBadRequest(fmt.Sprintf("%s: a benefit cannot exceed %d characters", label, growthBenefitMaxLen))
+		}
+		key := strings.ToLower(text)
+		if seen[key] {
+			return phttp.NewBadRequest(label + ": duplicate benefit " + text)
+		}
+		seen[key] = true
 	}
 	return nil
 }

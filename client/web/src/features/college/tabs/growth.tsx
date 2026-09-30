@@ -130,9 +130,80 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
                 : 'Your admissions already qualify — reload to claim it, or skip ahead now.'}{' '}
               Charged via the internal mock gateway; no money is collected.
             </p>
+            {(growth.next.benefits ?? []).length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-semibold text-lumina-muted-foreground">Includes:</span>
+                {(growth.next.benefits ?? []).map((b, bi) => (
+                  <span
+                    key={`${b}-${bi}`}
+                    className="inline-flex items-center gap-1 rounded-full bg-lumina-muted px-2.5 py-1 text-[11px] text-lumina-foreground"
+                  >
+                    <I.CheckCircle size={12} />
+                    {b}
+                  </span>
+                ))}
+              </div>
+            )}
           </StudentCardHeader>
         </StudentCard>
       )}
+
+      <StudentCard>
+        <StudentCardHeader>
+          <p className="text-sm font-bold uppercase tracking-wide">Level benefits</p>
+          <h3 className="type-h3 mt-1 text-lumina-foreground">What each level unlocks</h3>
+        </StudentCardHeader>
+        <StudentCardContent>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {tiers.map((t) => {
+              const benefits = t.benefits ?? [];
+              const isCurrent = t.level === current.level;
+              return (
+                <div key={t.key} className="flex flex-col overflow-hidden rounded-2xl border border-lumina-border">
+                  <div className={`px-4 py-3 ${TIER_HEADER[t.key] || 'bg-lumina-secondary text-lumina-foreground'}`}>
+                    <p className="text-sm font-bold">{t.name}</p>
+                    <p className="mt-0.5 text-[10px] opacity-80">{t.range} admissions</p>
+                  </div>
+                  <div className="flex flex-1 flex-col gap-3 p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {t.unlocked ? (
+                        t.source === 'paid' ? (
+                          <StudentBadge variant="warning">Paid</StudentBadge>
+                        ) : isCurrent ? (
+                          <StudentBadge variant="success">Current</StudentBadge>
+                        ) : (
+                          <StudentBadge variant="success">Unlocked</StudentBadge>
+                        )
+                      ) : (
+                        <span className="text-[11px] font-medium text-lumina-muted-foreground">Locked</span>
+                      )}
+                    </div>
+                    {benefits.length === 0 ? (
+                      <p className="text-xs text-lumina-muted-foreground">No benefits configured yet.</p>
+                    ) : (
+                      <ul className="flex flex-wrap gap-1.5">
+                        {benefits.map((b, bi) => (
+                          <li
+                            key={`${b}-${bi}`}
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] ${
+                              t.unlocked
+                                ? 'bg-lumina-success/15 text-lumina-success'
+                                : 'bg-lumina-muted text-lumina-muted-foreground'
+                            }`}
+                          >
+                            <I.CheckCircle size={12} />
+                            {b}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </StudentCardContent>
+      </StudentCard>
 
       <StudentCard>
         <StudentCardHeader>
@@ -145,7 +216,10 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
         </StudentCardHeader>
         <StudentCardContent>
           <div className="aur-scroll-x">
-            <div className="grid min-w-[880px] grid-cols-[240px_120px_repeat(4,minmax(130px,1fr))]">
+            <div
+              className="grid min-w-[880px]"
+              style={{ gridTemplateColumns: `240px 120px repeat(${tiers.length}, minmax(130px, 1fr))` }}
+            >
               {/* Header row */}
               <div className="px-4 py-3 text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
                 Metric Name

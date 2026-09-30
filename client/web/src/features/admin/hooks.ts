@@ -468,7 +468,7 @@ export interface GrowthLevel {
   min_threshold: number;
   credits: number;
   price_inr: number;
-  unlock_text: string;
+  benefits: string[];
   active: boolean;
   sort_order: number;
 }

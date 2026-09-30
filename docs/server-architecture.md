@@ -727,10 +727,15 @@ Super-Admin tunable via the `growth_tiers` trust-rules key).
 - **Score weights:** `ComputeARV` consumes `score_bonus_config` weights and
   returns `breakdown_max`; `PUT /admin/trust-rules` requires the four weights to
   sum to 100.
+- **Level benefits (migration 066, 2026-09-30):** `system.growth_levels.benefits`
+  JSONB replaces `unlock_text`. The `growth` payload contract gains
+  `tiers[].benefits` and `next.benefits` (nil-safe `[]`); `ValidateGrowthLevels`
+  bounds each list (≤8, ≤160 chars, no blanks/duplicates, error names the level).
+  No new route — benefits ride the existing `PUT /admin/growth-levels`.
 - **Files:** `server/internal/domain/configschema/*`,
   `server/internal/admin/{config,trust}.go`,
   `server/internal/domain/catalog/college_portal_{service,handler}.go`,
-  `server/migrations/064_admin_config_tables.sql`.
+  `server/migrations/{064_admin_config_tables,066_growth_level_benefits}.sql`.
 
 Files: `server/internal/domain/catalog/college_portal_{service,repository,handler}.go`,
 `server/internal/domain/trustscore/{model,store}.go`, `server/internal/admin/trust.go`,

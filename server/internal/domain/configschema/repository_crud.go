@@ -17,11 +17,18 @@ func (r *Repository) ReplaceGrowthLevels(ctx context.Context, tx pgx.Tx, levels 
 		return err
 	}
 	for i, l := range levels {
+		benefits, err := json.Marshal(l.Benefits)
+		if err != nil {
+			return err
+		}
+		if l.Benefits == nil {
+			benefits = []byte("[]")
+		}
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO system.growth_levels
-				(level, key, name, min_threshold, credits, price_inr, unlock_text, active, sort_order)
+				(level, key, name, min_threshold, credits, price_inr, benefits, active, sort_order)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-			i+1, l.Key, l.Name, l.MinThreshold, l.Credits, l.PriceINR, l.UnlockText, true, i+1); err != nil {
+			i+1, l.Key, l.Name, l.MinThreshold, l.Credits, l.PriceINR, benefits, true, i+1); err != nil {
 			return err
 		}
 	}

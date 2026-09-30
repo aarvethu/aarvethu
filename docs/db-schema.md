@@ -1246,7 +1246,7 @@ profile reads them) and admin-write-only; definitions are FORCEd RLS.
 | `min_threshold` | INT | NO | `0` | **CK** `>= 0` | Confirmed-admissions gate |
 | `credits` | INT | NO | `0` | **CK** `>= 0` | One-time wallet grant |
 | `price_inr` | INT | NO | `0` | **CK** `>= 0` | Paid-skip price |
-| `unlock_text` | TEXT | NO | `''` | | Benefit copy |
+| `benefits` | JSONB | NO | `'[]'` | **CK** `jsonb_typeof = 'array'` | Admin-authored benefit chips (≤8, ≤160 chars each); replaced `unlock_text` in migration `066`, which backfilled the old line then dropped the column |
 | `active` | BOOLEAN | NO | `true` | | |
 | `sort_order` | INT | NO | `0` | | |
 | `created_at`/`updated_at` | TIMESTAMPTZ | NO | `now()` | | |

@@ -23,6 +23,78 @@ function Num({ label, value, onChange, info }: { label: string; value: number; o
   );
 }
 
+// BenefitsEditor edits one tier's benefit list: chips with a remove control plus
+// an inline input (Enter also adds). Client mirror of the server limits only —
+// the API is authoritative (≤8 entries, ≤160 chars, no blanks/duplicates).
+const MAX_BENEFITS = 8;
+
+function BenefitsEditor({ value, onChange, info }: { value: string[]; onChange: (b: string[]) => void; info?: ReactNode }) {
+  const [draft, setDraft] = useState('');
+  const benefits = value ?? [];
+
+  function add() {
+    const text = draft.trim();
+    if (!text || benefits.length >= MAX_BENEFITS) return;
+    if (benefits.some((b) => b.toLowerCase() === text.toLowerCase())) {
+      setDraft('');
+      return;
+    }
+    onChange([...benefits, text]);
+    setDraft('');
+  }
+  function remove(i: number) {
+    onChange(benefits.filter((_, idx) => idx !== i));
+  }
+
+  return (
+    <div className="md:col-span-3">
+      <Field label="Benefits" info={info}>
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
+            {benefits.length === 0 && (
+              <span className="text-xs text-lumina-muted-foreground">No benefits configured yet.</span>
+            )}
+            {benefits.map((b, bi) => (
+              <span
+                key={`${b}-${bi}`}
+                className="inline-flex items-center gap-1 rounded-full bg-lumina-muted px-3 py-1 text-xs font-medium text-lumina-foreground"
+              >
+                {b}
+                <button
+                  type="button"
+                  aria-label={`Remove ${b}`}
+                  className="text-lumina-muted-foreground transition-colors hover:text-red-600"
+                  onClick={() => remove(bi)}
+                >
+                  <I.X size={12} />
+                </button>
+              </span>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <TInput
+              value={draft}
+              maxLength={160}
+              placeholder="Add a benefit and press Enter"
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  add();
+                }
+              }}
+            />
+            <Btn tone="trust" variant="outline" className="!text-xs" onClick={add} disabled={benefits.length >= MAX_BENEFITS || !draft.trim()}>
+              Add benefit
+            </Btn>
+          </div>
+          <p className="text-[11px] text-lumina-muted-foreground">{benefits.length}/{MAX_BENEFITS} · rendered as chips on the college Growth tab.</p>
+        </div>
+      </Field>
+    </div>
+  );
+}
+
 export function GrowthPanel() {
   const { notify } = useToast();
   const { data: levelsData, isLoading: levelsLoading } = useGrowthLevels();
@@ -48,7 +120,7 @@ export function GrowthPanel() {
     setLevels([...levels, {
       id: '', level: 0, key: `level${levels.length + 1}`, name: 'New level',
       min_threshold: last ? last.min_threshold + 1 : 0, credits: 0, price_inr: 0,
-      unlock_text: '', active: true, sort_order: levels.length + 1,
+      benefits: [], active: true, sort_order: levels.length + 1,
     }]);
   }
   function removeLevel(i: number) {
@@ -125,7 +197,11 @@ export function GrowthPanel() {
                 <Num label="Min admissions" value={l.min_threshold} onChange={(n) => patchLevel(i, { min_threshold: n })} info={<InfoButton entry={ADMIN_HELP['growth.level.min_threshold']} />} />
                 <Num label="Credits grant" value={l.credits} onChange={(n) => patchLevel(i, { credits: n })} info={<InfoButton entry={ADMIN_HELP['growth.level.credits']} />} />
                 <Num label="Skip price (₹)" value={l.price_inr} onChange={(n) => patchLevel(i, { price_inr: n })} info={<InfoButton entry={ADMIN_HELP['growth.level.price_inr']} />} />
-                <Field label="Unlock text" info={<InfoButton entry={ADMIN_HELP['growth.level.unlock_text']} />}><TInput value={l.unlock_text} onChange={(e) => patchLevel(i, { unlock_text: e.target.value })} /></Field>
+                <BenefitsEditor
+                  value={l.benefits ?? []}
+                  onChange={(benefits) => patchLevel(i, { benefits })}
+                  info={<InfoButton entry={ADMIN_HELP['growth.level.benefits']} />}
+                />
               </div>
             </div>
           ))}

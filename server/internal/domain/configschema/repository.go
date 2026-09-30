@@ -75,7 +75,7 @@ func (r *Repository) LoadSchema(ctx context.Context, tx pgx.Tx) (*Schema, error)
 func (r *Repository) LoadGrowthLevels(ctx context.Context, tx pgx.Tx) ([]GrowthLevel, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT id::text, level, key, name, min_threshold, credits, price_inr,
-		       unlock_text, active, sort_order
+		       COALESCE(benefits, '[]'::jsonb), active, sort_order
 		FROM system.growth_levels
 		ORDER BY sort_order, level`)
 	if err != nil {
@@ -85,9 +85,16 @@ func (r *Repository) LoadGrowthLevels(ctx context.Context, tx pgx.Tx) ([]GrowthL
 	out := []GrowthLevel{}
 	for rows.Next() {
 		var l GrowthLevel
+		var benefits []byte
 		if err := rows.Scan(&l.ID, &l.Level, &l.Key, &l.Name, &l.MinThreshold,
-			&l.Credits, &l.PriceINR, &l.UnlockText, &l.Active, &l.SortOrder); err != nil {
+			&l.Credits, &l.PriceINR, &benefits, &l.Active, &l.SortOrder); err != nil {
 			return nil, err
+		}
+		if len(benefits) > 0 {
+			_ = json.Unmarshal(benefits, &l.Benefits)
+		}
+		if l.Benefits == nil {
+			l.Benefits = []string{}
 		}
 		out = append(out, l)
 	}

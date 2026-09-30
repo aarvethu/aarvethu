@@ -248,6 +248,15 @@
    recruiters, hostel room types, the weekly food menu, startup/career flags,
    gallery, scholarships) and the public `components/college-profile/*` read
    tabs keep their bespoke panels; the mobile mock is untouched by design.
+ - **Level benefits (migration `066_growth_level_benefits.sql`, 2026-09-30).**
+   The single `system.growth_levels.unlock_text` line is replaced by a
+   `benefits JSONB` array (admin-authored chips, ≤8 × ≤160 chars, no blanks/
+   duplicates, validated in Go with the array-shape DB CHECK as the outer wall).
+   It rides the existing `PUT /admin/growth-levels` (no new route) and reaches
+   colleges via `growth.tiers[].benefits` + `growth.next.benefits`; the admin
+   Growth panel edits chips and the college Growth tab renders a "Level benefits"
+   card plus a next-level "Includes:" row. `unlock_text` is backfilled then
+   dropped in 066 (never edit an applied migration).
 
  ### 3.9 Rate limiting, public reads & client IP (user-directed, 2026-09-28)
  - **Public reads never consume the strict budget.** The limiter has three

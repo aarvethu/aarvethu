@@ -488,7 +488,10 @@ func needsSuperuser(base string) bool {
 		// 064 creates the admin config definition tables, reassigns the
 		// SECURITY DEFINER growth-unlock fn to the owner and seeds FORCE-RLS
 		// tables.
-		base == "064_admin_config_tables.sql"
+		base == "064_admin_config_tables.sql" ||
+		// 066 alters the owner-owned system.growth_levels table (adds the
+		// benefits column, toggles FORCE for the backfill, drops unlock_text).
+		base == "066_growth_level_benefits.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

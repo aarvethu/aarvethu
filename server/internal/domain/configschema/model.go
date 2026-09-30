@@ -62,12 +62,12 @@ type GrowthLevel struct {
 	Level        int    `json:"level"`
 	Key          string `json:"key"`
 	Name         string `json:"name"`
-	MinThreshold int    `json:"min_threshold"`
-	Credits      int    `json:"credits"`
-	PriceINR     int    `json:"price_inr"`
-	UnlockText   string `json:"unlock_text"`
-	Active       bool   `json:"active"`
-	SortOrder    int    `json:"sort_order"`
+	MinThreshold int      `json:"min_threshold"`
+	Credits      int      `json:"credits"`
+	PriceINR     int      `json:"price_inr"`
+	Benefits     []string `json:"benefits"`
+	Active       bool     `json:"active"`
+	SortOrder    int      `json:"sort_order"`
 }
 
 // GrowthBand is one per-level threshold band on a growth metric.

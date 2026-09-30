@@ -1695,15 +1695,25 @@ gated on **confirmed admissions made**:
   tiers **never** affect the AARVETHU Score (§12.2). Prices/thresholds live in
   `system.app_config.growth_tiers` (Super-Admin `growth_tiers` put).
 - **Layout.** `StudentCard` → `StudentCardContent` → `.aur-scroll-x` →
-  `min-w-[880px]` grid `[240px_120px_repeat(4,minmax(130px,1fr))]`; the metric
-  column is `sticky left-0`, achieved cells show a green `CheckCircle`, the gate
-  row carries per-cell `+N cr` hints and a `Paid` badge, and the current tier
-  column is tinted `--growth-tier-active`. The `Btn` default is trust-blue (not
-  the orange value-CTA set).
+  `min-w-[880px]` grid whose `gridTemplateColumns` is
+  `240px 120px repeat(tiers.length, minmax(130px,1fr))` (inline style, so 2–6
+  admin-configured tiers never break the grid); the metric column is
+  `sticky left-0`, achieved cells show a green `CheckCircle`, the gate row
+  carries per-cell `+N cr` hints and a `Paid` badge, and the current tier column
+  is tinted `--growth-tier-active`. The `Btn` default is trust-blue (not the
+  orange value-CTA set).
+- **Level benefits card (migration 066, 2026-09-30).** Between the next-level
+  card and the matrix: one `StudentCard` titled "Level benefits" with a
+  `grid-cols-1 sm:grid-cols-2 xl:grid-cols-4` of `rounded-2xl` tiles, one per
+  tier — colored header strip from `TIER_HEADER`, `Unlocked`/`Current`/`Paid`
+  badge, and the tier's `benefits` as `rounded-full` chips (success-tinted when
+  unlocked, `bg-lumina-muted` when locked; "No benefits configured yet." when
+  empty). The next-level card adds an "Includes:" chip row from
+  `next.benefits`. All reads are nil-safe (`t.benefits ?? []`).
 - **Payload.** `GrowthSummary` replaces the old `levels[]`/`progress_pct`
-  contract: `{tiers[], metrics[], current_tier, admissions_total, leads_total,
-  credits_earned, next?}`. `POST /college/growth/unlock` returns
-  `{level,name,credits_granted,balance,txn_id,message}`.
+  contract: `{tiers[{…,benefits[]}], metrics[], current_tier, admissions_total,
+  leads_total, credits_earned, next?{…,benefits[]}}`. `POST /college/growth/unlock`
+  returns `{level,name,credits_granted,balance,txn_id,message}`.
 - **Version-skew empty state (2026-09-27).** A client at HEAD can receive the
   pre-337fc78 payload (`levels[]`, no `tiers[]`); `normalizePortal` keeps
   filling `tiers: []` so no consumer dereferences `growth.tiers` directly. What
@@ -1919,6 +1929,14 @@ per active level and an optional "out of" bound.
 **Status:** live end-to-end on the server (`GET/PUT /admin/growth-levels`,
 `GET/PUT /admin/growth-metrics`, table-driven portal payload) and in the
 Super-Admin UI (`/admin/dashboard?tab=growth`).
+
+**Level benefits (migration 066, 2026-09-30).** The former single "Unlock text"
+field is replaced by a per-level **benefits editor**: existing chips with a ×
+remove, an inline `TInput` where Enter or "Add benefit" appends, trimmed and
+bounded to 8 entries / 160 chars client-side (the server is authoritative). The
+help key is `growth.level.benefits`. The editor sits inside the level card so the
+panel's one-Save flow is unchanged, and benefits ride the same
+`PUT /admin/growth-levels` (no new route, §3.5).
 
 ## §6.1ak Profile Form Builder (user-directed, 2026-09-28)
 

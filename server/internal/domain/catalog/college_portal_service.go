@@ -294,15 +294,16 @@ func arvLevelFor(score int) (ARVLevel, *ARVLevel) {
 
 // GrowthTierView is one configured growth tier with its unlock state.
 type GrowthTierView struct {
-	Level    int    `json:"level"`
-	Key      string `json:"key"`
-	Name     string `json:"name"`
-	Min      int    `json:"min"`
-	Range    string `json:"range"`
-	Credits  int    `json:"credits"`
-	PriceInr int    `json:"price_inr"`
-	Unlocked bool   `json:"unlocked"`
-	Source   string `json:"source,omitempty"`
+	Level    int      `json:"level"`
+	Key      string   `json:"key"`
+	Name     string   `json:"name"`
+	Min      int      `json:"min"`
+	Range    string   `json:"range"`
+	Credits  int      `json:"credits"`
+	PriceInr int      `json:"price_inr"`
+	Benefits []string `json:"benefits"`
+	Unlocked bool     `json:"unlocked"`
+	Source   string   `json:"source,omitempty"`
 }
 
 // GrowthMetricCell is one tier column of a metric row.
@@ -326,10 +327,11 @@ type GrowthMetric struct {
 
 // GrowthNext is the next purchasable tier.
 type GrowthNext struct {
-	Level            int    `json:"level"`
-	Name             string `json:"name"`
-	AdmissionsNeeded int    `json:"admissions_needed"`
-	PriceInr         int    `json:"price_inr"`
+	Level            int      `json:"level"`
+	Name             string   `json:"name"`
+	AdmissionsNeeded int      `json:"admissions_needed"`
+	PriceInr         int      `json:"price_inr"`
+	Benefits         []string `json:"benefits"`
 }
 
 // GrowthSummary is the Growth tab payload: the tier ladder + the metric matrix.
@@ -364,6 +366,15 @@ func buildCells(bands []growthBand, raw int, hintFn func(i int) string) ([]Growt
 		}
 	}
 	return cells, achieved
+}
+
+// safeBenefits guarantees the portal JSON never emits null for a benefits
+// list, so the college client can always read an array (version-skew safe).
+func safeBenefits(in []string) []string {
+	if in == nil {
+		return []string{}
+	}
+	return in
 }
 
 // growthValues carries every addressable data-source value for one college. The
@@ -470,6 +481,7 @@ func (s *PortalService) buildGrowthTiers(
 		view := GrowthTierView{
 			Level: t.Level, Key: t.Key, Name: t.Name, Min: t.MinThreshold,
 			Range: rangeLabel(i), Credits: t.Credits, PriceInr: t.PriceINR,
+			Benefits: safeBenefits(t.Benefits),
 		}
 		if u, ok := state[t.Level]; ok {
 			view.Unlocked = true
@@ -492,7 +504,10 @@ func (s *PortalService) buildGrowthTiers(
 			if needed < 0 {
 				needed = 0
 			}
-			next = &GrowthNext{Level: t.Level, Name: t.Name, AdmissionsNeeded: needed, PriceInr: t.PriceINR}
+			next = &GrowthNext{
+				Level: t.Level, Name: t.Name, AdmissionsNeeded: needed, PriceInr: t.PriceINR,
+				Benefits: safeBenefits(t.Benefits),
+			}
 		}
 		break
 	}

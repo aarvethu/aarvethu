@@ -109,6 +109,7 @@ export interface GrowthTier {
   range: string;
   credits: number;
   price_inr: number;
+  benefits: string[];
   unlocked: boolean;
   source?: 'earned' | 'paid';
 }
@@ -135,6 +136,7 @@ export interface GrowthNext {
   name: string;
   admissions_needed: number;
   price_inr: number;
+  benefits?: string[];
 }
 
 export interface GrowthSummary {
