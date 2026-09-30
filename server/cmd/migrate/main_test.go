@@ -18,6 +18,7 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		"064_admin_config_tables.sql",
 		"066_growth_level_benefits.sql",
 		"067_public_college_profile_backfill.sql",
+		"068_incident_log.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {

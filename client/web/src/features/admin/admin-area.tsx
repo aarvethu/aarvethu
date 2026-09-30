@@ -20,6 +20,7 @@ import { PartnersPanel } from './partners-panel';
 import { TrustPanel } from './trust-panel';
 import { GrowthPanel } from './growth-panel';
 import { ProfileSchemaPanel } from './profile-schema-panel';
+import { IncidentsPanel } from './incidents-panel';
  import { CollegesTable } from '@/features/shared/colleges-table';
  import { useSupportTickets } from '../support/hooks';
 import { Card, Btn, Modal, TInput, InfoButton } from '@/components/ui';
@@ -31,8 +32,8 @@ import { ADMIN_HELP } from './help-content';
  import { LuminaPageShell } from '@/components/ui/student-page-shell';
  import { PastelStatTile } from '@/components/ui/student-stats';
  
-const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'growth', 'schema', 'reviews', 'questions', 'partners', 'analytics', 'auditlogs'] as const;
-const TAB_LABEL: Record<string, string> = { auditlogs: 'Audit Logs', partners: 'Landing Partners', trust: 'Trust & Payouts', growth: 'Growth', schema: 'Profile Schema' };
+const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'growth', 'schema', 'reviews', 'questions', 'partners', 'analytics', 'incidents', 'auditlogs'] as const;
+const TAB_LABEL: Record<string, string> = { auditlogs: 'Audit Logs', partners: 'Landing Partners', trust: 'Trust & Payouts', growth: 'Growth', schema: 'Profile Schema', incidents: 'Incidents' };
  const FUNNEL_STAGES = ['submitted', 'under_review', 'shortlisted', 'offer', 'confirmed'];
  
 export function AdminArea() {
@@ -362,6 +363,7 @@ export function AdminArea() {
       {tab === 'reviews' && <ReviewModerationPanel />}
        {tab === 'questions' && <TicketsPanel />}
        {tab === 'partners' && <PartnersPanel />}
+       {tab === 'incidents' && <IncidentsPanel />}
        {tab === 'analytics' && (
          <div className="space-y-3">
            <div className="flex items-center gap-1">

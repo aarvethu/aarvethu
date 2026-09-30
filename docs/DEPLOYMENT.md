@@ -795,3 +795,46 @@ in ignored `.env` files.
 > ```
 >
 > (MinIO credentials match `docker-compose.yml` `minio` + `minio-init`.)
+
+## 8. Incident pipeline operations (2026-09-30)
+
+**Apply 068 (once, on the owner DSN):**
+
+```
+cd server
+DB_DSN=<owner-direct-dsn> DB_MAINT_DSN=<owner-direct-dsn> \
+  go run ./cmd/migrate/ --only=068_incident_log.sql --confirm-host=<host-of-that-DSN>
+go run ./cmd/migrate/ --verify
+```
+
+**Monthly partition (manual, per AGENTS §3.10).** 068 pre-creates 13 month
+partitions plus a DEFAULT. `cmd/server` logs a log-only warning when the newest
+partition is < 30 days from its horizon or the DEFAULT is non-empty. Add the
+next month as a NEW appended migration (never edit 068):
+
+```sql
+CREATE TABLE IF NOT EXISTS system.incident_log_yYYYYmMM
+  PARTITION OF system.incident_log
+  FOR VALUES FROM ('YYYY-MM-01 00:00:00+00') TO ('YYYY-MM+1-01 00:00:00+00');
+```
+
+If the DEFAULT already holds rows, move them out with the definer remedy:
+
+```sql
+SELECT system.fn_split_incident_default();
+```
+
+**Retention / archival.** `cmd/cleanup` runs `runIncidentMaintenance` on its
+existing schedule: partitions older than `INCIDENT_ARCHIVE_AFTER_DAYS` (30) are
+gzipped to R2 under `incidents/YYYY/MM/incidents-<partition>.jsonl.gz`, verified
+by re-read (and skipped if the object already exists), then incidents older than
+`INCIDENT_RETENTION_DAYS` (90) are pruned via `system.fn_prune_incidents` (whole
+expired partitions are DROPped). A non-zero exit from the archive step is
+non-fatal and logged; pruning still runs.
+
+**Triaging a user-quoted reference.** A user reports `ERR-XXXXXXXX` (or a
+screenshot of the friendly panel). Search that code in
+`/admin/dashboard?tab=incidents`; the row carries the `request_id` that joins to
+the Render log line (`{"msg":"request failed","incident_code":"ERR-…",
+"request_id":"…"}`). 5xx log lines intentionally omit the response body; the
+sanitized message lives on the incident row.

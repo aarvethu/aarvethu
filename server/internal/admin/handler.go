@@ -34,6 +34,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/aarvethu/server/internal/domain/configschema"
+	"github.com/aarvethu/server/internal/domain/incidents"
 	"github.com/aarvethu/server/internal/domain/trustscore"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	pmw "github.com/aarvethu/server/internal/platform/middleware"
@@ -47,11 +48,17 @@ type Handler struct {
 	cfg        *configschema.Repository
 	trustStore *trustscore.Store
 	rescoreAll func(ctx context.Context, tx pgx.Tx) error
+	incidents  *incidents.Service
 }
 
 func NewHandler(svc *Service, repo *Repository, console *ConsoleService) *Handler {
 	return &Handler{svc: svc, repo: repo, console: console, cfg: configschema.NewRepository()}
 }
+
+// SetIncidents wires the incident console service (§5.18). Optional: when
+// unset the incident routes are still registered but return 503-style errors;
+// the composition root always sets it.
+func (h *Handler) SetIncidents(s *incidents.Service) { h.incidents = s }
 
 // SetTrustStore wires the score rule cache so rule edits apply immediately.
 func (h *Handler) SetTrustStore(s *trustscore.Store) { h.trustStore = s }
@@ -102,6 +109,12 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/profile-schema/fields", h.CreateSchemaField)
 		r.Patch("/profile-schema/fields/{id}", h.UpdateSchemaField)
 		r.Delete("/profile-schema/fields/{id}", h.DeleteSchemaField)
+		// Incident console (server-architecture.md §5.18). Static children are
+		// registered before {id} so chi prefers them.
+		r.Get("/incidents", h.ListIncidents)
+		r.Get("/incidents/metrics", h.IncidentMetrics)
+		r.Get("/incidents/{id}", h.IncidentDetail)
+		r.Patch("/incidents/{id}", h.UpdateIncidentStatus)
 	})
 
 	// /admin/colleges/{id} family — deliberately registered on the parent

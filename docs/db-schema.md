@@ -1281,3 +1281,28 @@ schema-driven: it loops `profile_sections` (in `include_in_completion`) and, for
 `all_required`/`any_required`, evaluates the fields flagged `completion`;
 `custom` sections keep a bespoke SQL check keyed by section key.
 
+### system.incident_log (migration 068, 2026-09-30)
+
+Mutable incident store — **not** `system.audit_log`. Partitioned
+`RANGE (logged_at)` by month (13 pre-created partitions + `incident_log_default`),
+`PRIMARY KEY (id, logged_at)`. Columns: `incident_code`, `correlation_id`,
+`fingerprint`, `severity`/`source`/`status` enums, `service`, `environment`,
+`release`, `http_method`/`http_path`/`http_status`/`duration_ms`, `user_id`,
+`user_role`, `college_id`, `client_ip`, `user_agent`, `error_type`,
+`error_message`, `stack_trace` (zstd when available), `context` JSONB,
+`occurrence_count`, `last_seen_at`, `resolved_at`/`resolved_by`.
+
+- **RLS:** ENABLE, deliberately **not FORCE** — the runtime app role is fully
+  policy-bound (`incident_insert_all` inserts for the async writer,
+  `incident_admin_read` for admin/support, `incident_admin_update` for admin),
+  while the table owner (which the SECURITY DEFINER prune function runs as) can
+  DELETE. This mirrors the `platform.users`/`sessions` exclusion in 013.
+- **Functions:** `system.fn_prune_incidents(before, dry)` (DROP whole expired
+  partitions, else DELETE) and `system.fn_split_incident_default()` (move
+  DEFAULT-partition rows into their month partitions).
+- **Indexes:** `(incident_code, logged_at)` unique, partial `(correlation_id)`,
+  `(fingerprint, last_seen_at)`, partial `critical`, partial `unresolved`, BRIN
+  on `logged_at`.
+- **Retention:** archive to R2 at 30d, prune at 90d (see
+  `docs/DEPLOYMENT.md` §8). See `docs/server-architecture.md` §5.19.
+

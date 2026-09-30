@@ -2027,3 +2027,38 @@ table so the support-shared component stays role-neutral.
 gained `growth` and `schema` items, which existed in `AdminArea.TABS` but were
 reachable only from the in-page tab strip.
 
+### 6.1ag Error handling & incident reporting (2026-09-30)
+
+The client is a first-class incident reporter and never shows a raw server
+message for a 5xx.
+
+- **Correlation.** `lib/api-client.ts` sends `X-Request-ID` on every request
+  (and on XHR uploads). `ApiError` carries `incidentId` (from `X-Incident-Id`)
+  and `requestId`. For a 5xx the server body message is replaced with friendly
+  copy plus the public reference (`Something went wrong on our side. Reference:
+  ERR-XXXXXXXX`) at `toApiError` — the single choke point every hook uses.
+- **Boundaries.** `app/error.tsx` (route) and `app/global-error.tsx` (root,
+  renders its own `<html>`) render the shared `components/ui/friendly-error.tsx`
+  panel and report the failure. They did not exist before, so a render crash was
+  a blank page.
+- **Global capture.** `lib/incident-bridge.tsx` (mounted once in
+  `app/layout.tsx`) listens for `window.onerror` and `unhandledrejection` —
+  the async/chunk failures React boundaries cannot see.
+- **Reporter.** `lib/incident.ts` `reportIncident()` POSTs keepalive JSON to
+  `/api/incidents`, dedupes per session (one fingerprint/60s, cap 5), redacts as
+  a courtesy (the server is authoritative), and never throws or loops.
+  `lib/query-provider.tsx` reports a failed query/mutation once per fingerprint
+  via `QueryCache`/`MutationCache` `onError`, leaving the retry policy
+  untouched.
+- **Toasts.** `lib/toast-context.tsx` now carries a variant background (the
+  former toast had none — white text on transparent, so error toasts were
+  invisible) and replaces an unfiltered `internal server error` fallback.
+- **Admin console.** `features/admin/incidents-panel.tsx` (filter bar, KPI
+  tiles, `incident-trend-chart.tsx` inline-SVG trend, feed) plus
+  `incident-detail-dialog.tsx` (summary, request meta with IP masked, message,
+  collapsible stack, copy/resolve/ignore actions). Lumina only:
+  `StudentCard`/`rounded-2xl`/`StudentBadge`/`PastelStatTile`/`EmptyState`, no
+  new hex and no chart dependency. `hooks.ts` adds `useAdminIncidents`,
+  `useAdminIncidentMetrics`, `useAdminIncident`, `useUpdateIncidentStatus`; the
+  tab is wired into `AdminArea.TABS`, `ADMIN_SHELL.nav` and `help-content.ts`.
+

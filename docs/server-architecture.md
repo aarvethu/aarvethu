@@ -740,3 +740,64 @@ Super-Admin tunable via the `growth_tiers` trust-rules key).
 Files: `server/internal/domain/catalog/college_portal_{service,repository,handler}.go`,
 `server/internal/domain/trustscore/{model,store}.go`, `server/internal/admin/trust.go`,
 `server/internal/router/router.go`, `server/migrations/{060_growth_tier_enums,061_college_growth_tiers}.sql`.
+
+### 5.19 Incident pipeline (`system.incident_log`)
+
+An **incident** is an unexpected server or client failure worth investigating
+(panic, 5xx, deduplicated browser crash). It is deliberately NOT
+`system.audit_log` — the audit log stays the append-only user-action trail
+(trust rule §12.8); incidents are a mutable investigation store
+(`unresolved → resolved|ignored`) that is pruned by retention.
+
+```
+browser ──X-Request-ID──► Next /api rewrite ──► Render Go API
+   ▲                                              │
+   │ ERR-XXXXXXXX (friendly panel)   Recover ─┐    │
+   │ X-Incident-Id header                      ├─ incident.Entry ─► bounded queue
+   │                                Logger ────┘   (code now, row later) │ (1s / 50 rows)
+   └── POST /api/incidents (keepalive)                              ▼
+                                              system.incident_log (partitioned, RLS)
+admin ?tab=incidents ◄── GET /api/admin/incidents* ◄──────┘
+```
+
+- **Capture is off-transaction.** The RLS middleware rolls the request
+  transaction back on any status ≥ 400 (`middleware/rls.go`) — exactly the
+  failures we record. `incident.Recorder` therefore batches onto its own pool
+  connection. The queue is bounded and drops-on-full with a counter; write
+  failures are warned and swallowed. Capture must never block or crash a
+  response.
+- **Middleware order is fixed** (`Recover → RequestID → Logger → …`). `Recover`
+  is outside `Logger`, so panic capture lives in `Recover` (exactly one
+  CRITICAL entry); non-panic 5xx capture lives in `Logger`. The
+  `statusWriter.WriteHeader` hook mints the stable `ERR-XXXXXXXX` code (derived
+  from `sha256(service|source|error_type|normalised message|route|status)`)
+  synchronously, sets `X-Incident-Id`, and `Logger`/`Recover` enqueue the row.
+- **Sanitisation is authoritative** (`incident.Sanitize`): emails, Indian
+  mobiles, JWTs, bearer/basic tokens, `?token=`/`?otp=`, auth cookies, DSNs,
+  ANSI escapes and long digit runs are redacted; messages/stacks are capped.
+  Request bodies, email and card data are never stored.
+- **Endpoints:** `POST /api/incidents` (unauthenticated, `IsIdentitySelfAuthPath`
+  exempt from CSRF/Auth, 8KB body cap, strict/IP rate-limited, fingerprint
+  dedupe); `GET /api/admin/incidents`, `GET /api/admin/incidents/metrics`
+  (admin/support), `GET /api/admin/incidents/{id}` (admin/support),
+  `PATCH /api/admin/incidents/{id}` (admin; audited to `system.audit_log`).
+- **Schema (`068_incident_log.sql`):** enums `incident_severity` /
+  `incident_source` / `incident_status`; `RANGE (logged_at)` partitions (13
+  pre-created + DEFAULT); zstd on `stack_trace` guarded by a fallback; partial
+  + BRIN indexes; RLS ENABLE (not FORCE, so the SECURITY DEFINER prune owner can
+  DELETE); `system.fn_prune_incidents` and `system.fn_split_incident_default`.
+- **Operations:** `cmd/server` warns (log-only) when the newest partition is
+  < 30 days from its horizon or DEFAULT has rows; `cmd/cleanup` archives whole
+  expired partitions to R2 gzip-JSONL
+  (`incidents/YYYY/MM/incidents-*.jsonl.gz`), verifies by re-read, then prunes.
+  Migrations are manual (§3.10) — a new month partition is an appended file.
+- **Correlation:** every log line carries `service`/`env`/`release` (set by
+  `platform/observability.Setup`); `RequestID` validates inbound
+  `X-Request-ID`; every 5xx log line carries `request_id` + `incident_code`.
+
+Files: `server/internal/platform/incident/*.go`,
+`server/internal/platform/observability/logging.go`,
+`server/internal/domain/incidents/*.go`, `server/internal/admin/incidents.go`,
+`server/internal/platform/middleware/{request_id,logger,recover}.go`,
+`server/internal/platform/db/schema.go`, `server/cmd/cleanup/incident_archive.go`,
+`server/migrations/068_incident_log.sql`.

@@ -349,6 +349,62 @@
      dev-only — never run it against Neon; production data repairs ship as a
      numbered migration.** See `docs/DEPLOYMENT.md` §5.
 
+ ### 3.11 Incident capture & user-facing error references (user-directed, 2026-09-30)
+ - **`system.incident_log` is not `system.audit_log`.** The audit log stays the
+   append-only user-action trail (trust rule §12.8); incidents are a separate,
+   mutable investigation store (status `unresolved → resolved|ignored`) with
+   severity, request metadata, sanitisation, retention and an admin console.
+ - **One write path.** Middleware builds an `incident.Entry`; the single
+   `incident.Recorder` enqueues on a bounded channel and a background writer
+   batches to `system.incident_log` on its own pool connection. Capture must
+   never block or crash a response: the queue drops-on-full with a counter and
+   write failures are warned and swallowed. Capture happens off the request
+   transaction because RLS rolls that transaction back on exactly the 4xx/5xx
+   failures we record (`middleware/rls.go`).
+ - **What is written.** `WARN`/`ERROR`/`CRITICAL`, panics (`Recover`) and
+   deduplicated client crashes. `INFO`/`DEBUG` are never written; 4xx (except a
+   sampled WARN) are counters only — 4xx bodies carry validation text and
+   user-typed values, so they are PII risk and noise.
+ - **Correlation + public code.** `RequestID` validates an inbound
+   `X-Request-ID` (`^[A-Za-z0-9._:-]{8,64}$`) and regenerates otherwise. A 5xx
+   mints a stable, fingerprint-derived public code `ERR-XXXXXXXX` in the
+   `statusWriter.WriteHeader` hook, returns it as `X-Incident-Id`, and the
+   client renders friendly copy plus that reference (§3.2-friendly errors). The
+   server sanitises every message authoritatively (emails, mobiles, JWTs,
+   bearer tokens, `?token=`, cookies, DSNs, long digit runs) and never stores
+   request bodies, email, or card data.
+ - **Storage is blueprint-faithful:** migration `068_incident_log.sql` creates
+   the enums + a `RANGE (logged_at)`-partitioned table with 13 pre-created
+   month partitions plus a DEFAULT, zstd compression guarded by a fallback,
+   partial/BRIN indexes, RLS (ENABLE, deliberately not FORCE so the
+   SECURITY DEFINER prune owner can DELETE), and `system.fn_prune_incidents` /
+   `system.fn_split_incident_default`. Because migrations are manual (§3.10),
+   `cmd/server` logs a log-only warning when the newest partition is < 30 days
+   from its horizon or the DEFAULT has rows; a new month partition is an
+   appended migration.
+ - **Retention:** `cmd/cleanup` archives every whole partition older than
+   `INCIDENT_ARCHIVE_AFTER_DAYS` (gzip JSONL to R2 `incidents/YYYY/MM/…`,
+   verified by re-read, idempotent) and prunes older than
+   `INCIDENT_RETENTION_DAYS` via the definer function (expired partitions are
+   DROPped). Env: `LOG_LEVEL`, `INCIDENT_CAPTURE_ENABLED`,
+   `INCIDENT_SAMPLE_RATE_PCT`, `INCIDENT_QUEUE_SIZE`,
+   `INCIDENT_FLUSH_INTERVAL`, `INCIDENT_MAX_BATCH`,
+   `INCIDENT_MAX_BODY_BYTES`, `INCIDENT_RETENTION_DAYS`,
+   `INCIDENT_ARCHIVE_AFTER_DAYS` (topology lives in `render.yaml`).
+ - **Client:** every `api()` call sends `X-Request-ID`; `ApiError` carries
+   `incidentId`/`requestId`; a 5xx body message is replaced with friendly copy
+   before it reaches the UI; `app/error.tsx` + `app/global-error.tsx`,
+   `lib/incident-bridge.tsx` (window `onerror`/`unhandledrejection`) and the
+   TanStack caches report once per fingerprint via `lib/incident.ts`. The admin
+   console gains an **Incidents** tab (`features/admin/incidents-panel.tsx` +
+   inline-SVG trend + detail dialog). `POST /api/incidents` is the one
+   intentionally unauthenticated mutation: it is added to
+   `IsIdentitySelfAuthPath` (CSRF/Auth exempt) and bounded by the strict/IP
+   limiter, an 8KB body cap and fingerprint dedupe. Logging is one JSON object
+   per line on `slog.Default` (`platform/observability`). See
+   `docs/server-architecture.md` §5.19 and
+   `docs/client-web-architecture.md` §6.1ag.
+
  ### 4. Verification
  - **Server:** `go build ./...`, `go vet ./...`, `go test ./...`.
  - **Client:** `npx tsc --noEmit`, `npm run lint`, `npm run build`.

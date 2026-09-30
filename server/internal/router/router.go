@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -19,6 +20,7 @@ import (
 	"github.com/aarvethu/server/internal/domain/engagement"
 	"github.com/aarvethu/server/internal/domain/guide"
 	"github.com/aarvethu/server/internal/domain/identity"
+	"github.com/aarvethu/server/internal/domain/incidents"
 	"github.com/aarvethu/server/internal/domain/partners"
 	"github.com/aarvethu/server/internal/domain/sponsor"
 	"github.com/aarvethu/server/internal/domain/student"
@@ -29,6 +31,7 @@ import (
 	platformcache "github.com/aarvethu/server/internal/platform/cache"
 	"github.com/aarvethu/server/internal/platform/config"
 	platformdb "github.com/aarvethu/server/internal/platform/db"
+	"github.com/aarvethu/server/internal/platform/incident"
 	"github.com/aarvethu/server/internal/platform/middleware"
 	"github.com/aarvethu/server/internal/platform/realtime"
 	"github.com/aarvethu/server/internal/support"
@@ -59,6 +62,30 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 	hub := realtime.NewHub(cfg.WS, authorizer, vclient)
 	rtHandler := realtime.NewHandler(cfg.WS, hub, vclient)
 
+	// Incident pipeline (server-architecture.md §5.18). One recorder owns the
+	// bounded async writer; middleware only enqueues. Capture is real, never a
+	// mock, and uses its own pool connection because the request's RLS
+	// transaction is rolled back on exactly the failures we want to record.
+	recorder := incident.NewRecorder(pool, incident.Config{
+		Enabled:       cfg.Incidents.Enabled,
+		Service:       "aarvethu-api",
+		Environment:   cfg.Env,
+		Release:       releaseOf(cfg),
+		QueueSize:     cfg.Incidents.QueueSize,
+		FlushInterval: cfg.Incidents.FlushInterval,
+		MaxBatch:      cfg.Incidents.MaxBatch,
+		SampleRatePct: cfg.Incidents.SampleRatePct,
+	})
+	slog.Info("incident capture",
+		"enabled", cfg.Incidents.Enabled,
+		"queue_size", cfg.Incidents.QueueSize,
+		"flush_interval", cfg.Incidents.FlushInterval,
+		"max_batch", cfg.Incidents.MaxBatch,
+		"sample_rate_pct", cfg.Incidents.SampleRatePct,
+		"retention_days", cfg.Incidents.RetentionDays,
+		"archive_after_days", cfg.Incidents.ArchiveAfterDays,
+	)
+
 	// Log the enforced budgets once at boot so the running values are visible
 	// in Render logs rather than inferred from a dashboard that may be stale.
 	slog.Info("ratelimit config",
@@ -72,9 +99,9 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 
 	// Middleware chain — each function returns func(http.Handler) http.Handler,
 	// which is exactly what chi's r.Use expects.
-	r.Use(middleware.Recover)
+	r.Use(middleware.Recover(recorder))
 	r.Use(middleware.RequestID)
-	r.Use(middleware.Logger(cfg.RateLimit))
+	r.Use(middleware.Logger(cfg.RateLimit, recorder))
 	r.Use(middleware.CORS(cfg.CORS))
 	r.Use(middleware.CSRF(vclient))
 	r.Use(middleware.Auth(cfg.JWT))
@@ -205,6 +232,12 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		adminConsole := admin.NewConsoleService(adminRepo, &portalAdapter{repo: catalogRepo, portal: portalSvc}, publisher)
 		adminHandler := admin.NewHandler(adminSvc, adminRepo, adminConsole)
 		adminHandler.SetTrustStore(trustStore)
+		// Incident console + the public client report endpoint (§5.18). One
+		// service backs both; the recorder is the single capture write path.
+		incidentsSvc := incidents.NewService(incidents.NewRepository(incident.NewStore(pool)), recorder)
+		adminHandler.SetIncidents(incidentsSvc)
+		incidentsHandler := incidents.NewHandler(incidentsSvc, cfg.RateLimit, cfg.Incidents.MaxBodyBytes)
+		incidentsHandler.Routes(r)
 		adminHandler.SetRescoreAll(func(ctx context.Context, tx pgx.Tx) error {
 			ids, err := trustSvc.CollegeIDs(ctx, tx)
 			if err != nil {
@@ -238,7 +271,20 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		supportHandler.Routes(r)
 	})
 
-	return r, hub.Close
+	// Graceful shutdown: drain the incident writer before the realtime hub so
+	// in-flight entries are persisted, then close WS connections.
+	return r, func() {
+		recorder.Close()
+		hub.Close()
+	}
+}
+
+// releaseOf returns the deployed revision for log/incident attribution.
+func releaseOf(cfg *config.Config) string {
+	if v := os.Getenv("RENDER_GIT_COMMIT"); v != "" {
+		return v
+	}
+	return ""
 }
 
 // registerAdminCollegeRoutes mounts the catalog portal editor and the admin

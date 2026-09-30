@@ -14,6 +14,7 @@ import (
 	"github.com/aarvethu/server/internal/domain/trustscore"
 	"github.com/aarvethu/server/internal/platform/config"
 	"github.com/aarvethu/server/internal/platform/db"
+	"github.com/aarvethu/server/internal/platform/observability"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -30,6 +31,12 @@ func main() {
 		slog.Error("config load failed", "error", err)
 		os.Exit(1)
 	}
+	observability.Setup(observability.Config{
+		ServiceName: "aarvethu-cleanup",
+		Environment: cfg.Env,
+		Release:     os.Getenv("RENDER_GIT_COMMIT"),
+		Level:       cfg.LogLevel,
+	})
 
 	ctx := context.Background()
 	pool, err := db.NewPostgres(ctx, cfg.DB)
@@ -46,6 +53,10 @@ func main() {
 	if err := runTrustScan(ctx, pool); err != nil {
 		// Trustscan failures are non-fatal: cleanup still completed.
 		slog.Warn("trustscan failed", "error", err)
+	}
+	if err := runIncidentMaintenance(ctx, pool, cfg); err != nil {
+		// Incident archival/prune failures are non-fatal but loud.
+		slog.Warn("incident maintenance failed", "error", err)
 	}
 	slog.Info("cleanup completed")
 }

@@ -410,3 +410,23 @@ reference/
 - Seed is applied by the migrate tool over a superuser connection (`DB_MAINT_DSN`), with RLS `FORCE` toggled off around each seed (Neon has no `BYPASSRLS`).
 
 *Last verified: 2026-09-16*
+
+---
+
+## Incident pipeline (added 2026-09-30)
+
+```
+server/internal/platform/observability/logging.go   # JSON slog setup (service/env/release/level)
+server/internal/platform/incident/                  # model, fingerprint, sanitize, store, recorder
+server/internal/domain/incidents/                   # repository, service, public report handler
+server/internal/admin/incidents.go                  # /admin/incidents console endpoints
+server/internal/platform/db/incident_partitions.go  # boot partition-health warning
+server/cmd/cleanup/incident_archive.go              # R2 archive + partition prune
+server/migrations/068_incident_log.sql              # partitioned incident table + functions
+client/web/src/lib/incident.ts                      # browser reporter (deduped, keepalive)
+client/web/src/lib/incident-bridge.tsx              # window onerror/unhandledrejection
+client/web/src/app/error.tsx, global-error.tsx      # error boundaries
+client/web/src/components/ui/friendly-error.tsx     # shared failure panel
+client/web/src/features/admin/incidents-panel.tsx   # admin console tab
+client/web/src/features/admin/incident-trend-chart.tsx, incident-detail-dialog.tsx
+```

@@ -21,6 +21,7 @@ import (
 
 	"github.com/aarvethu/server/internal/platform/config"
 	"github.com/aarvethu/server/internal/platform/db"
+	"github.com/aarvethu/server/internal/platform/observability"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -61,6 +62,12 @@ func main() {
 		slog.Error("config load failed", "error", err)
 		os.Exit(1)
 	}
+	observability.Setup(observability.Config{
+		ServiceName: "aarvethu-migrate",
+		Environment: cfg.Env,
+		Release:     os.Getenv("RENDER_GIT_COMMIT"),
+		Level:       cfg.LogLevel,
+	})
 
 	// --reset flag drops all schemas/types and re-applies everything from scratch.
 	// --migrations-only skips seed SQL so schema upgrades never mutate seed data.
@@ -492,10 +499,13 @@ func needsSuperuser(base string) bool {
 		// 066 alters the owner-owned system.growth_levels table (adds the
 		// benefits column, toggles FORCE for the backfill, drops unlock_text).
 		base == "066_growth_level_benefits.sql" ||
-		// 067 toggles FORCE on owner-owned FORCE-RLS catalog tables and writes
-		// them (colleges + four profile extension tables) to backfill the public
-		// profile data the 063 visibility gate requires.
-		base == "067_public_college_profile_backfill.sql"
+	// 067 toggles FORCE on owner-owned FORCE-RLS catalog tables and writes
+	// them (colleges + four profile extension tables) to backfill the public
+	// profile data the 063 visibility gate requires.
+	base == "067_public_college_profile_backfill.sql" ||
+		// 068 creates the incident enums/partitioned table, policies and the
+		// SECURITY DEFINER prune/split functions reassigned to neondb_owner.
+		base == "068_incident_log.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

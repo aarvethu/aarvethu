@@ -45,6 +45,37 @@ type Config struct {
 	// governs cookie Secure/CSRF). Defaults on; set OTP_MOCK_ENABLED=false to
 	// disable.
 	OTPMockEnabled bool
+	// LogLevel is the minimum slog level (LOG_LEVEL). Empty means
+	// environment-derived: debug in development, info otherwise. See
+	// internal/platform/observability.
+	LogLevel string
+	// Incidents configures the incident capture pipeline (§3.11). Capture is
+	// real (no mock): the async writer persists to system.incident_log.
+	Incidents IncidentConfig
+}
+
+// IncidentConfig tunes the incident pipeline. Every knob is env-tunable so the
+// pipeline can be disabled, damped or resized without a client release.
+type IncidentConfig struct {
+	// Enabled turns server-side capture on/off (INCIDENT_CAPTURE_ENABLED).
+	Enabled bool
+	// SampleRatePct is the percentage of qualifying events written (0–100).
+	// WARN/ERROR/CRITICAL always qualify; 4xx only at a sampled rate.
+	SampleRatePct int
+	// QueueSize bounds the in-memory buffer. When full, entries are dropped and
+	// counted (never blocking a response).
+	QueueSize int
+	// FlushInterval is how often the writer flushes a partial batch.
+	FlushInterval time.Duration
+	// MaxBatch caps how many rows one INSERT carries.
+	MaxBatch int
+	// MaxBodyBytes caps a client-reported body (POST /api/incidents).
+	MaxBodyBytes int
+	// RetentionDays is the age at which an incident row is pruned.
+	RetentionDays int
+	// ArchiveAfterDays is the age at which a month partition is archived to R2
+	// by the cleanup job before final pruning.
+	ArchiveAfterDays int
 }
 
 type DBConfig struct {
@@ -249,6 +280,17 @@ func Load() (*Config, error) {
 		},
 		OTPDevCode:     getEnv("OTP_DEV_CODE", "123456"),
 		OTPMockEnabled: getEnvBool("OTP_MOCK_ENABLED", true),
+		LogLevel:       getEnv("LOG_LEVEL", ""),
+		Incidents: IncidentConfig{
+			Enabled:          getEnvBool("INCIDENT_CAPTURE_ENABLED", true),
+			SampleRatePct:    getEnvInt("INCIDENT_SAMPLE_RATE_PCT", 100),
+			QueueSize:        getEnvInt("INCIDENT_QUEUE_SIZE", 2048),
+			FlushInterval:    getEnvDuration("INCIDENT_FLUSH_INTERVAL", time.Second),
+			MaxBatch:         getEnvInt("INCIDENT_MAX_BATCH", 50),
+			MaxBodyBytes:     getEnvInt("INCIDENT_MAX_BODY_BYTES", 8*1024),
+			RetentionDays:    getEnvInt("INCIDENT_RETENTION_DAYS", 90),
+			ArchiveAfterDays: getEnvInt("INCIDENT_ARCHIVE_AFTER_DAYS", 30),
+		},
 	}
 
 	if err := cfg.validate(); err != nil {
@@ -276,6 +318,23 @@ func (c *Config) validate() error {
 	}
 	if c.RateLimit.TrustedHops < 1 {
 		return fmt.Errorf("TRUSTED_PROXY_HOPS must be at least 1")
+	}
+	if c.Incidents.SampleRatePct < 0 || c.Incidents.SampleRatePct > 100 {
+		return fmt.Errorf("INCIDENT_SAMPLE_RATE_PCT must be between 0 and 100")
+	}
+	if c.Incidents.QueueSize < 1 {
+		return fmt.Errorf("INCIDENT_QUEUE_SIZE must be at least 1")
+	}
+	if c.Incidents.MaxBatch < 1 {
+		return fmt.Errorf("INCIDENT_MAX_BATCH must be at least 1")
+	}
+	// Archive must precede retention, otherwise the archive window is empty and
+	// every expired row is deleted before it can be copied to cold storage.
+	if c.Incidents.ArchiveAfterDays < 1 || c.Incidents.ArchiveAfterDays >= c.Incidents.RetentionDays {
+		return fmt.Errorf("INCIDENT_ARCHIVE_AFTER_DAYS must be >= 1 and less than INCIDENT_RETENTION_DAYS")
+	}
+	if c.Incidents.RetentionDays < 1 {
+		return fmt.Errorf("INCIDENT_RETENTION_DAYS must be at least 1")
 	}
 	// In development, external integration keys (R2, Razorpay,
 	// bank encryption) are optional — their services fall back to mock mode.

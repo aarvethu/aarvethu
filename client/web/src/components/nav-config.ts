@@ -123,6 +123,7 @@ export const ADMIN_SHELL: RoleShellConfig = {
     { id: 'questions', label: 'Questions', icon: I.Chat },
     { id: 'partners', label: 'Landing Partners', icon: I.Globe },
     { id: 'analytics', label: 'Analytics', icon: I.TrendingUp },
+    { id: 'incidents', label: 'Incidents', icon: I.Alert },
     { id: 'auditlogs', label: 'Audit Logs', icon: I.Lock },
   ],
 };

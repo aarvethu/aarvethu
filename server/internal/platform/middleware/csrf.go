@@ -57,6 +57,13 @@ func CSRF(client valkey.Client) func(http.Handler) http.Handler {
 // email/check are the bootstrap routes that issue the aarvethu_csrf cookie in
 // their response; refresh re-issues it on rotation; logout must never be
 // CSRF-blockable. See the CSRF doc comment above and auth.go.
+//
+// /api/incidents is included as a deliberate extension (user-directed
+// 2026-09-30): it is the unauthenticated client crash report, so no CSRF pair
+// can exist for an anonymous visitor, and a stale access cookie must not veto a
+// logged-in user's crash report. It is not credentials-bearing; abuse is bounded
+// by the strict/IP rate limiter, an 8KB body cap and server-side fingerprint
+// dedupe (server-architecture.md §5.18) — never by a token.
 func IsIdentitySelfAuthPath(path string) bool {
 	switch path {
 	case "/api/auth/login",
@@ -65,7 +72,8 @@ func IsIdentitySelfAuthPath(path string) bool {
 		"/api/auth/otp/request",
 		"/api/auth/otp/verify",
 		"/api/auth/refresh",
-		"/api/auth/logout":
+		"/api/auth/logout",
+		"/api/incidents":
 		return true
 	}
 	return false

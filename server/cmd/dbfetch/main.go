@@ -11,11 +11,18 @@ import (
 	"strings"
 
 	"github.com/aarvethu/server/internal/platform/config"
+	"github.com/aarvethu/server/internal/platform/observability"
 	"github.com/jackc/pgx/v5"
 )
 
 func main() {
 	_ = config.LoadEnvFile(".env")
+	observability.Setup(observability.Config{
+		ServiceName: "aarvethu-dbfetch",
+		Environment: os.Getenv("ENV"),
+		Release:     os.Getenv("RENDER_GIT_COMMIT"),
+		Level:       os.Getenv("LOG_LEVEL"),
+	})
 	dsn := os.Getenv("DB_DSN")
 	if dsn == "" {
 		log.Fatal("DB_DSN is required")

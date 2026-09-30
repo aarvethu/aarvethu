@@ -637,3 +637,109 @@ export function useDeleteSchemaField() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-profile-schema'] }),
   });
 }
+
+// ─── Incident console (server-architecture.md §5.18) ─────────────────────────
+
+export interface IncidentRow {
+  id: string;
+  incident_code: string;
+  logged_at: string;
+  last_seen_at: string;
+  occurrence_count: number;
+  correlation_id?: string;
+  fingerprint: string;
+  severity: 'debug' | 'info' | 'warn' | 'error' | 'critical';
+  source: 'server' | 'client';
+  service: string;
+  environment: string;
+  release?: string;
+  http_method?: string;
+  http_path?: string;
+  http_status?: number;
+  duration_ms?: number;
+  user_id?: string;
+  user_role?: string;
+  college_id?: string;
+  client_ip_masked?: string;
+  user_agent?: string;
+  error_type?: string;
+  error_message?: string;
+  stack_trace?: string;
+  context?: Record<string, unknown>;
+  status: 'unresolved' | 'resolved' | 'ignored';
+  resolved_at?: string;
+  resolved_by?: string;
+}
+
+export interface IncidentMetrics {
+  total: number;
+  unresolved: number;
+  last_24h: number;
+  critical_last_24h: number;
+  by_severity: Record<string, number>;
+}
+
+export interface IncidentBucket {
+  hour: string;
+  total: number;
+  critical: number;
+}
+
+export interface IncidentFilter {
+  severity?: string;
+  source?: string;
+  service?: string;
+  status?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+function incidentQuery(f: IncidentFilter): string {
+  const p = new URLSearchParams();
+  if (f.severity) p.set('severity', f.severity);
+  if (f.source) p.set('source', f.source);
+  if (f.service) p.set('service', f.service);
+  if (f.status) p.set('status', f.status);
+  if (f.q) p.set('q', f.q);
+  if (f.limit) p.set('limit', String(f.limit));
+  if (f.offset) p.set('offset', String(f.offset));
+  const s = p.toString();
+  return s ? `?${s}` : '';
+}
+
+export function useAdminIncidents(filter: IncidentFilter, enabled = true) {
+  return useQuery<{ incidents: IncidentRow[]; total: number }>({
+    queryKey: ['admin-incidents', filter],
+    queryFn: () => api(`/admin/incidents${incidentQuery(filter)}`),
+    enabled,
+  });
+}
+
+export function useAdminIncidentMetrics(hours = 24, enabled = true) {
+  return useQuery<{ metrics: IncidentMetrics; timeseries: IncidentBucket[] }>({
+    queryKey: ['admin-incident-metrics', hours],
+    queryFn: () => api(`/admin/incidents/metrics?hours=${hours}`),
+    enabled,
+  });
+}
+
+export function useAdminIncident(id: string, enabled = true) {
+  return useQuery<IncidentRow>({
+    queryKey: ['admin-incident', id],
+    queryFn: () => api(`/admin/incidents/${id}`),
+    enabled: enabled && id.length > 0,
+  });
+}
+
+export function useUpdateIncidentStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) =>
+      api<IncidentRow>(`/admin/incidents/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-incidents'] });
+      qc.invalidateQueries({ queryKey: ['admin-incident-metrics'] });
+    },
+  });
+}

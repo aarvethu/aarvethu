@@ -81,6 +81,7 @@ var requiredRelations = []string{
 	"system.growth_levels",
 	"system.growth_metrics",
 	"system.important_dates",
+	"system.incident_log",
 	"system.landing_partners",
 	"system.profile_fields",
 	"system.profile_sections",
@@ -101,6 +102,9 @@ var requiredEnumValues = map[string][]string{
 	"crm_guidance_status": {
 		"requested", "accepted", "rejected", "cancelled", "completed", "acquired",
 	},
+	"incident_severity": {"debug", "info", "warn", "error", "critical"},
+	"incident_source":   {"server", "client"},
+	"incident_status":   {"unresolved", "resolved", "ignored"},
 }
 
 // requiredColumns maps each relation to the columns the server reads or writes
@@ -181,6 +185,8 @@ var requiredFunctions = []string{
 	"platform.fn_public_search_facets",
 	"platform.fn_record_college_view",
 	"system.fn_get_app_config",
+	"system.fn_prune_incidents",
+	"system.fn_split_incident_default",
 }
 
 // requiredObjectMigrations maps every object VerifySchema checks to the
@@ -251,6 +257,7 @@ var requiredObjectMigrations = map[string]string{
 	"relation system.growth_levels":            "064_admin_config_tables.sql",
 	"relation system.growth_metrics":           "064_admin_config_tables.sql",
 	"relation system.important_dates":          "029_important_dates.sql",
+	"relation system.incident_log":             "068_incident_log.sql",
 	"relation system.landing_partners":         "049_landing_partners.sql",
 	"relation system.profile_fields":           "064_admin_config_tables.sql",
 	"relation system.profile_sections":         "064_admin_config_tables.sql",
@@ -318,6 +325,8 @@ var requiredObjectMigrations = map[string]string{
 	"function platform.fn_public_search_facets":      "030_search_facets.sql",
 	"function platform.fn_record_college_view":       "021_college_profile_views.sql",
 	"function system.fn_get_app_config":              "052_score_engine.sql",
+	"function system.fn_prune_incidents":             "068_incident_log.sql",
+	"function system.fn_split_incident_default":      "068_incident_log.sql",
 
 	// Enum labels (split into their own files when added after the enum's
 	// creation because PostgreSQL cannot use a label in the transaction that
@@ -340,6 +349,18 @@ var requiredObjectMigrations = map[string]string{
 	"enum crm_guidance_status.cancelled": "041_crm_schema.sql",
 	"enum crm_guidance_status.completed": "041_crm_schema.sql",
 	"enum crm_guidance_status.acquired":  "050_guidance_lead_enums.sql",
+
+	// Incident pipeline enums (068).
+	"enum incident_severity.debug":    "068_incident_log.sql",
+	"enum incident_severity.info":     "068_incident_log.sql",
+	"enum incident_severity.warn":     "068_incident_log.sql",
+	"enum incident_severity.error":    "068_incident_log.sql",
+	"enum incident_severity.critical": "068_incident_log.sql",
+	"enum incident_source.server":     "068_incident_log.sql",
+	"enum incident_source.client":     "068_incident_log.sql",
+	"enum incident_status.unresolved": "068_incident_log.sql",
+	"enum incident_status.resolved":   "068_incident_log.sql",
+	"enum incident_status.ignored":    "068_incident_log.sql",
 }
 
 // migrationOrder extracts the numeric prefix from a migration filename

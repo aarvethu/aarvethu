@@ -55,3 +55,15 @@ services:
         value: "3000"
       - key: RATE_LIMIT_CREDENTIAL_IP_CEILING_PER_MINUTE
         value: "100"
+      # Structured logging + incident pipeline (server-architecture §5.18).
+      # LOG_LEVEL: empty = debug in development, info elsewhere.
+      - key: LOG_LEVEL
+        value: info
+      - key: INCIDENT_CAPTURE_ENABLED
+        value: "true"
+      - key: INCIDENT_SAMPLE_RATE_PCT
+        value: "100"
+      - key: INCIDENT_RETENTION_DAYS
+        value: "90"
+      - key: INCIDENT_ARCHIVE_AFTER_DAYS
+        value: "30"

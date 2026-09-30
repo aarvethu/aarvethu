@@ -531,7 +531,9 @@ export const ActionGroup: React.FC<{
   <div className={`aur-action-group ${right ? 'md:justify-end' : ''} ${className}`}>{children}</div>
 );
 
-// Inline help primitive barrel re-export (user-directed 2026-09-30).
-// Placed last so the Modal binding above is defined before info-button resolves.
-export { InfoButton } from './info-button';
-export type { HelpEntry, HelpImpact } from './info-button';
+ // Inline help primitive barrel re-export (user-directed 2026-09-30).
+ // Placed last so the Modal binding above is defined before info-button resolves.
+ export { InfoButton } from './info-button';
+ export type { HelpEntry, HelpImpact } from './info-button';
+ export { FriendlyError } from './friendly-error';
+ export type { FriendlyErrorProps } from './friendly-error';

@@ -13,6 +13,7 @@ import (
 
 	"github.com/aarvethu/server/internal/platform/config"
 	"github.com/aarvethu/server/internal/platform/db"
+	"github.com/aarvethu/server/internal/platform/observability"
 	"github.com/aarvethu/server/internal/router"
 )
 
@@ -30,6 +31,15 @@ func main() {
 		slog.Error("config load failed", "error", err)
 		os.Exit(1)
 	}
+	// One JSON log stream for the whole process: service/env/release on every
+	// line, level from LOG_LEVEL (default info; debug in development) so a
+	// Render drain can parse and filter without guesswork.
+	observability.Setup(observability.Config{
+		ServiceName: "aarvethu-api",
+		Environment: cfg.Env,
+		Release:     os.Getenv("RENDER_GIT_COMMIT"),
+		Level:       cfg.LogLevel,
+	})
 	slog.Info("config loaded", "env", cfg.Env, "port", cfg.Port)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -82,6 +92,24 @@ func main() {
 			"verified_colleges", verified,
 			"public_colleges", public,
 			"remediation", "apply migration 067_public_college_profile_backfill.sql or complete the profiles in the college console")
+	}
+
+	// Warn (never fail) when the incident log's newest month partition is close
+	// to its horizon, or rows have spilled into DEFAULT: retention is DROP-based
+	// but migrations are manual, so this is the only signal before the write path
+	// degrades. Log-only, in the style of the visibility guard above.
+	if cfg.Incidents.Enabled {
+		partCtx, partCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		newestUpper, defaultRows, partErr := db.IncidentPartitionHealth(partCtx, pool)
+		partCancel()
+		if partErr != nil {
+			slog.Warn("could not read incident partition health", "error", partErr)
+		} else if db.ShouldWarnIncidentPartitions(newestUpper, defaultRows, time.Now()) {
+			slog.Warn("incident log partitions need attention",
+				"newest_partition_upper", newestUpper.Format(time.RFC3339),
+				"default_partition_rows", defaultRows,
+				"remediation", "add the next month partition (cd server && go run ./cmd/migrate/ --only=NNN_incident_partitions.sql --confirm-host=<host>) and split any DEFAULT rows with system.fn_split_incident_default()")
+		}
 	}
 
 	vclient, err := db.NewValkey(ctx, cfg.Valkey)

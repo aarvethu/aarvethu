@@ -5,6 +5,7 @@
 import { AuthProvider } from '@/lib/auth-context';
 import { ToastProvider } from '@/lib/toast-context';
 import { RealtimeBridge } from '@/lib/realtime-bridge';
+import { IncidentBridge } from '@/lib/incident-bridge';
 import { AppShell } from '@/components/app-shell';
  import '@/styles/globals.css';
 import { siteUrl } from '@/lib/site-url';
@@ -60,6 +61,7 @@ const organizationSchema = {
           <QueryProvider>
             <AuthProvider>
               <RealtimeBridge />
+              <IncidentBridge />
               <ToastProvider>
                 <AppShell>{children}</AppShell>
               </ToastProvider>

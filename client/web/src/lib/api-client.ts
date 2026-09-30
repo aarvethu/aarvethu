@@ -8,6 +8,7 @@
 // 401/403, later 401s fail fast without another refresh until a session is
 // re-established — a burst of dead-session 401s produces at most one refresh.
 import { markApiAvailable, markApiUnavailable, markAuthFailure } from '@/lib/api-connectivity';
+import { newRequestId } from '@/lib/incident';
 
 const API_BASE = '/api';
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -40,6 +41,10 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public body: { error: string; fields?: Record<string, string> },
+    /** Public incident reference (X-Incident-Id) for 5xx, when present. */
+    public incidentId?: string,
+    /** Correlation id (X-Request-ID) for support triage. */
+    public requestId?: string,
   ) {
     super(body.error);
     this.name = 'ApiError';
@@ -98,6 +103,29 @@ async function readErrorBody(res: Response): Promise<{ error: string; fields?: R
   return fallback;
 }
 
+// toApiError builds the client error for a non-2xx response, attaching the
+// correlation/incident headers RequestID/the incident pipeline set. For a 5xx
+// the raw server message is replaced with friendly copy plus the public
+// reference code, so no internal detail ever reaches the UI (§1).
+async function toApiError(res: Response): Promise<ApiError> {
+  const requestId = res.headers.get('X-Request-ID') || undefined;
+  const incidentId = res.headers.get('X-Incident-Id') || undefined;
+  const body = await readErrorBody(res);
+  if (res.status >= 500) {
+    return new ApiError(
+      res.status,
+      {
+        error: incidentId
+          ? `Something went wrong on our side. Reference: ${incidentId}`
+          : 'Something went wrong on our side. Please try again.',
+      },
+      incidentId,
+      requestId,
+    );
+  }
+  return new ApiError(res.status, body, incidentId, requestId);
+}
+
 function getCsrfToken(): string | undefined {
   if (typeof document === 'undefined') return undefined;
   const match = document.cookie.match(/aarvethu_csrf=([^;]+)/);
@@ -114,6 +142,8 @@ function buildHeaders(options?: RequestInit): Record<string, string> {
   return {
     ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
     ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
+    // Correlation id: lets a user-quoted incident join to this exact request.
+    'X-Request-ID': newRequestId(),
     ...(options?.headers as Record<string, string> | undefined),
   };
 }
@@ -237,7 +267,7 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
     // or password", "invalid OTP") directly, with no refresh or auth-failure
     // side effects.
     if (AUTH_SELF_401.has(path)) {
-      throw new ApiError(res.status, await readErrorBody(res));
+      throw await toApiError(res);
     }
     // Do not attempt a nested refresh when the failing request is itself the
     // refresh call — that would double-rotate the one-time token. Once a refresh
@@ -250,7 +280,7 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
       throw new ApiError(401, { error: 'Unauthorized' });
     }
     const retry = await requestWithReadRetry(path, options);
-    if (!retry.ok) throw new ApiError(retry.status, await readErrorBody(retry));
+    if (!retry.ok) throw await toApiError(retry);
     return retry.json() as Promise<T>;
   }
 
@@ -276,7 +306,7 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   }
 
   if (!res.ok) {
-    throw new ApiError(res.status, await readErrorBody(res));
+    throw await toApiError(res);
   }
 
   // A successful self-authenticating route means a fresh session was just
@@ -303,6 +333,7 @@ export function apiUpload<T>(
     xhr.open('POST', `${API_BASE}${path}`);
     xhr.withCredentials = true;
     xhr.timeout = REQUEST_TIMEOUT_MS;
+    xhr.setRequestHeader('X-Request-ID', newRequestId());
     const csrf = getCsrfToken();
     if (csrf) xhr.setRequestHeader('X-CSRF-Token', csrf);
 
@@ -329,10 +360,27 @@ export function apiUpload<T>(
         : undefined;
       if (xhr.status < 200 || xhr.status >= 300) {
         if (xhr.status === 401) markAuthFailure();
+        const incidentId = xhr.getResponseHeader('X-Incident-Id') || undefined;
+        const requestId = xhr.getResponseHeader('X-Request-ID') || undefined;
+        if (xhr.status >= 500) {
+          reject(
+            new ApiError(
+              xhr.status,
+              {
+                error: incidentId
+                  ? `Something went wrong on our side. Reference: ${incidentId}`
+                  : 'Something went wrong on our side. Please try again.',
+              },
+              incidentId,
+              requestId,
+            ),
+          );
+          return;
+        }
         const body = parsed && typeof parsed === 'object' && 'error' in parsed
           ? { error: parsed.error || `Request failed (HTTP ${xhr.status}).`, fields: parsed.fields }
           : { error: `Request failed (HTTP ${xhr.status}).` };
-        reject(new ApiError(xhr.status, body));
+        reject(new ApiError(xhr.status, body, incidentId, requestId));
         return;
       }
       onProgress?.({ loaded: file.size, total: file.size, percent: 100 });

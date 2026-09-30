@@ -10,6 +10,7 @@ import (
 	"github.com/aarvethu/server/internal/domain/identity"
 	"github.com/aarvethu/server/internal/platform/config"
 	"github.com/aarvethu/server/internal/platform/db"
+	"github.com/aarvethu/server/internal/platform/observability"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -20,6 +21,12 @@ func main() {
 		slog.Error("config", "err", err)
 		os.Exit(1)
 	}
+	observability.Setup(observability.Config{
+		ServiceName: "aarvethu-diag",
+		Environment: cfg.Env,
+		Release:     os.Getenv("RENDER_GIT_COMMIT"),
+		Level:       cfg.LogLevel,
+	})
 	ctx := context.Background()
 	pool, err := db.NewPostgres(ctx, cfg.DB)
 	if err != nil {

@@ -722,4 +722,43 @@ export const ADMIN_HELP: Record<string, HelpEntry> = {
       { portal: 'Support', page: '/support/dashboard?tab=reviews', effect: 'A reported review is flagged in the shared support queue.' },
     ],
   },
+
+  // ── Incident console (server-architecture.md §5.18) ───────────────────────
+  'admin.incidents': {
+    title: 'Incidents',
+    what: 'Unexpected server or client failures captured automatically (panics, 5xx, deduplicated browser crashes). This is NOT the audit log — it is a mutable investigation queue that is pruned by retention.',
+    impacts: [
+      { portal: 'All portals', page: '—', effect: 'Captured failures come from every portal. Users are shown a short public code (ERR-XXXXXXXX) they can quote; searching that code here finds the exact incident.' },
+      { portal: 'Support', page: '/support/dashboard', effect: 'Support resolves incidents from the same queue; status changes are recorded in the append-only audit log.' },
+    ],
+    note: 'Email, request bodies and card data are never stored. IPs are stored for abuse triage but masked in the console by default.',
+  },
+  'incidents.total': {
+    title: 'Total incidents',
+    what: 'Every stored incident in the retention window, resolved or not.',
+    impacts: [
+      { portal: 'All portals', page: '—', effect: 'A rising total with a flat critical count is usually noise; watch the critical and unresolved tiles instead.' },
+    ],
+  },
+  'incidents.unresolved': {
+    title: 'Unresolved',
+    what: 'Incidents still awaiting a decision. Only Super Admin status changes are audited; support can read and resolve.',
+    impacts: [
+      { portal: 'Support', page: '/support/dashboard', effect: 'The same unresolved incidents are visible to support for resolution.' },
+    ],
+  },
+  'incidents.last24': {
+    title: 'Last 24 hours',
+    what: 'Incidents recorded in the last day — the health signal for a fresh deploy.',
+    impacts: [
+      { portal: 'All portals', page: '—', effect: 'A spike after a release usually points at the new revision (see the release on each detail row).' },
+    ],
+  },
+  'incidents.critical': {
+    title: 'Critical (24h)',
+    what: 'Panics and other critical failures in the last day. These are always captured (never sampled) and always warrant investigation.',
+    impacts: [
+      { portal: 'All portals', page: '—', effect: 'A non-zero critical count should be treated as a page-worthy regression.' },
+    ],
+  },
 };
