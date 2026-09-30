@@ -731,6 +731,74 @@ server console warns once per ISR refresh on an empty rail
 > `TRUNCATE`). Never run it against Neon. Production data repairs ship as a
 > numbered, idempotent migration under `server/migrations/`.
 
+> **Incident record (2026-09-30c) — the dark catalog survived two
+> remediations because `--verify` had no expression for it.** Read-only
+> production probes agreed the 2026-09-30b repair was still unapplied: `GET
+> /healthz` returned `"catalog":{"verified":4,"public":0,"dark":true}`, `GET
+> /api/colleges/stats` returned `verified_colleges: 0`, and `go run
+> ./cmd/migrate/ --verify` failed at the schema guard on 13 missing objects —
+> `068_incident_log.sql` was unapplied (it was authored in the same session and
+> 067 was named only by the data-repair registry). The per-college matrix showed
+> every hidden college (38/69/92/92%) with exactly the blank columns 067 writes,
+> and `db.MissingDataRepairs` still reported `067_public_college_profile_backfill.sql`.
+> This was not a code bug: RLS, the read-path filter, `system.profile_sections`
+> parity, the local seed path and the client's empty-payload guard were all
+> correct.
+>
+> **Remediation:** apply 067 + 068 in one ordered run through the owner DDL role
+> (both are routed to the maintenance pool by `needsSuperuser`, and
+> `--apply-pending` schedules 067 before 068), then re-verify and smoke-check:
+>
+> ```bash
+> cd server
+> DB_DSN='postgresql://neondb_owner:...@...direct.../neondb?sslmode=require' \
+> DB_MAINT_DSN='postgresql://neondb_owner:...@...direct.../neondb?sslmode=require' \
+>   go run ./cmd/migrate/ --apply-pending --confirm-host='<direct-host>'
+> go run ./cmd/migrate/ --verify
+> curl -s https://<render-app>.onrender.com/api/colleges/stats   # verified_colleges: 4
+> curl -s https://<render-app>.onrender.com/healthz              # catalog:{verified:4,public:4,dark:false}
+> ```
+>
+> Then hard-reload after the cache caveat above; no API restart is needed (only
+> data changed).
+>
+> **Follow-on finding (`070_repair_sasc_placement.sql`):** after 067 the catalog
+> was still partially dark — `verified: 4, public: 3`. SASC held a *placeholder*
+> `catalog.college_placement` row whose every column was NULL, and 067 §6 repairs
+> placement with `INSERT … WHERE NOT EXISTS`, so the existing row was never
+> touched and completion check #8 (`avg_package > 0`) left SASC at 92%. (067's
+> fixes elsewhere were correct; only its placement step had this insert-only
+> blind spot.) 070 heals the existing row in place with the correct
+> un-force → UPDATE → recompute → re-force window, is idempotent, mirrors 067
+> §6/seed, and is registered as a tracked data repair so `--verify` fails and
+> `--apply-pending` schedules it. The claim that "067 is sufficient" was wrong;
+> the general lesson is that an `INSERT … WHERE NOT EXISTS` repair must also
+> handle a pre-existing placeholder row.
+>
+> **Structural fix (the missing release gate):** `--verify` was the documented
+> preflight but could only see schema objects and a demo-UUID-scoped data repair
+> — it had no expression for "the public catalog returns zero colleges", which is
+> how this outage survived two remediations. `cmd/migrate --verify` now calls
+> `db.VisibilityCounts` + the pure `db.ShouldWarnPublicCatalog(verified, public)`
+> and, when `verified > 0 && public == 0`, logs ERROR, prints
+> `db.DarkCatalogRemediationHint` (which names the hidden colleges via
+> `db.HiddenVerifiedColleges`, prints the triage SQL, the `--apply-pending`
+> runbook and the cache caveat) and exits non-zero. An empty platform (0/0) and a
+> legitimately incomplete single college never trip it; `--verify` is a manual
+> preflight, so a non-zero exit does not gate deploys (AGENTS §3.10 intact).
+> `db/data_repairs.go` keeps scheduling specific repairs only — the general
+> catalog invariant lives in `catalog_visibility.go`.
+>
+> **Latent trap removed (`069_recompute_profile_completion.sql`):** 067 §8
+> re-forces RLS before its §9 recompute, so §9's `UPDATE` matched 0 rows and did
+> nothing (FORCE binds even the owner, and a migration has no
+> `app.current_college_id`). Values were correct only because the 063 triggers
+> recomputed during 067 §§4–7b — an unstated dependency. 069 recomputes with the
+> correct un-force → UPDATE → re-force window, is idempotent, and is routed to the
+> owner pool by `needsSuperuser`. This removes a trap for the next repair; it is
+> not what ended the outage (drift was measured at 0 rows).
+
+
 > **Incident record (2026-09-27) — binary ahead of the production database ⇒ old
 > instance keeps serving.** A deploy whose binary referenced migrations
 > 058–061 (`catalog.fn_college_applicant_profile`, `catalog.college_invoices`,

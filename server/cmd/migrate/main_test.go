@@ -8,11 +8,12 @@ import (
 )
 
 // TestNeedsSuperuserRouting pins the owner/maintenance-pool routing that the
-// runFiles refactor extracted. 062/063/064/066 must route through DB_MAINT_DSN
-// (062 alters owner-owned catalog tables; 063/064 touch owner-owned SECURITY
-// DEFINER objects and FORCE-RLS seed tables; 066 alters an owner-owned
-// FORCE-RLS table); plain additive migrations must keep
-// running as the app role so it owns the tables.
+// runFiles refactor extracted. 062/063/064/066/067/068/069/070 must route through
+// DB_MAINT_DSN (062 alters owner-owned catalog tables; 063/064 touch owner-owned
+// SECURITY DEFINER objects and FORCE-RLS seed tables; 066 alters an owner-owned
+// FORCE-RLS table; 067/069/070 toggle FORCE on owner-owned FORCE-RLS tables and
+// write them; 068 creates owner-owned SECURITY DEFINER functions); plain
+// additive migrations must keep running as the app role so it owns the tables.
 func TestNeedsSuperuserRouting(t *testing.T) {
 	owner := []string{
 		"030_search_facets.sql",
@@ -24,9 +25,10 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		"066_growth_level_benefits.sql",
 		"067_public_college_profile_backfill.sql",
 		"068_incident_log.sql",
+		"069_recompute_profile_completion.sql",
+		"070_repair_sasc_placement.sql",
 	}
-	for _, file := range owner {
-		if !needsSuperuser(file) {
+	for _, file := range owner {		if !needsSuperuser(file) {
 			t.Errorf("needsSuperuser(%q) = false, want true", file)
 		}
 	}

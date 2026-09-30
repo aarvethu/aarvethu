@@ -247,7 +247,29 @@ func main() {
 			fmt.Fprintln(os.Stderr, db.DataRepairRemediationHint(pendingRepairs))
 			os.Exit(1)
 		}
-		slog.Info("schema and data verification passed — target has every object this binary requires and no pending data repair")
+		// The two guards above cannot express the catastrophic runtime state the
+		// 063 gate hides: every schema object and data repair present, yet zero
+		// colleges publicly visible. Verified > 0 with public == 0 means every
+		// gated list endpoint returns HTTP 200 + empty and the landing catalog
+		// is dark (2026-09-30b). Make it a hard preflight failure so --verify
+		// can never again report green on a dark catalog.
+		verified, public, err := db.VisibilityCounts(ctx, pool)
+		if err != nil {
+			slog.Error("catalog visibility verification failed", "error", err)
+			os.Exit(1)
+		}
+		if db.ShouldWarnPublicCatalog(verified, public) {
+			hidden, hErr := db.HiddenVerifiedColleges(ctx, pool)
+			if hErr != nil {
+				slog.Warn("could not list hidden verified colleges", "error", hErr)
+			}
+			slog.Error("catalog verification failed — verified colleges exist but zero are publicly visible, so every gated list endpoint returns an empty payload and the public catalog is dark",
+				"verified_colleges", verified, "public_colleges", public)
+			fmt.Fprintln(os.Stderr, db.DarkCatalogRemediationHint(verified, public, hidden))
+			os.Exit(1)
+		}
+		slog.Info("schema, data and catalog verification passed — target has every object this binary requires, no pending data repair, and a visible public catalog",
+			"verified_colleges", verified, "public_colleges", public)
 		return
 	}
 
@@ -537,7 +559,14 @@ func needsSuperuser(base string) bool {
 	base == "067_public_college_profile_backfill.sql" ||
 		// 068 creates the incident enums/partitioned table, policies and the
 		// SECURITY DEFINER prune/split functions reassigned to neondb_owner.
-		base == "068_incident_log.sql"
+		base == "068_incident_log.sql" ||
+		// 069 toggles FORCE on owner-owned catalog.colleges and recomputes its
+		// stored completion_percent (the correct FORCE window 067 §9 lacked).
+		base == "069_recompute_profile_completion.sql" ||
+		// 070 toggles FORCE on owner-owned catalog.colleges/college_placement
+		// and repairs SASC's placeholder placement row (067 §6's insert-only
+		// blind spot).
+		base == "070_repair_sasc_placement.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

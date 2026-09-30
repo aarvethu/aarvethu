@@ -615,7 +615,8 @@ migration step, never to process startup (DEPLOYMENT.md §5).
   production while `--verify` still passed.
 - **Data-repair registry (user-directed, 2026-09-30b):** `data_repairs.go` is
   the counterpart for data-only migrations that create no schema object (067
-  `067_public_college_profile_backfill.sql`). Each `DataRepair` names its
+  `067_public_college_profile_backfill.sql` and 070
+  `070_repair_sasc_placement.sql`). Each `DataRepair` names its
   migration `File`, an operator `Name`, and an `Applied` SQL predicate;
   `MissingDataRepairs(ctx, pool)` returns the pending files in numeric order and
   `MergePendingMigrations(schema, data)` unions them with the object-mapped
@@ -623,7 +624,10 @@ migration step, never to process startup (DEPLOYMENT.md §5).
   deployment never false-alarms. `cmd/migrate --verify` exits non-zero on a
   pending data repair and `--apply-pending` applies it alongside the schema
   migrations. Before this, `--verify` passed green on a dark public catalog
-  because 067 has no guard-tracked object to be missing.
+  because 067 has no guard-tracked object to be missing. 070 exists because 067
+  §6's `INSERT … WHERE NOT EXISTS` skipped SASC's pre-existing all-NULL
+  placement row; both entries are tracked so a future replay cannot silently
+  leave a partial catalog.
 - **Dark-catalog observability:** `cmd/server` derives the "public catalog is
   empty" warning's remediation from `db.MissingDataRepairs`; the catalog service
   emits a throttled WARN (`Service.noteEmptyPublicRead`, atomic-gated once per
@@ -633,6 +637,23 @@ migration step, never to process startup (DEPLOYMENT.md §5).
   `ShouldWarnPublicCatalog`). `status` deliberately stays `ok` so Render never
   pulls the service (AGENTS §3.9); the block is for an external monitor or a
   human reading the health JSON.
+- **Dark-catalog release gate (user-directed, 2026-09-30c):**
+  `catalog_visibility.go` also provides `HiddenVerifiedColleges(ctx, pool)`
+  (the verified, non-deleted colleges below the 100% gate, worst first) and the
+  pure `DarkCatalogRemediationHint(verified, public, hidden)` runbook. The
+  `--verify` path in `cmd/migrate` calls both and exits non-zero on a dark
+  catalog, so the invariant is enforced before a release instead of only
+  observed on `/healthz`. Division of responsibility: `data_repairs.go` only
+  schedules specific demo-scoped repairs; this is the general catalog
+  invariant, and it must not move into the repair registry (a
+  `public_colleges > 0` predicate there would false-alarm a legitimate
+  deployment).
+- **069 recompute (user-directed, 2026-09-30c):**
+  `069_recompute_profile_completion.sql` recomputes
+  `catalog.colleges.completion_percent` with the correct FORCE-RLS window
+  (un-force → UPDATE → re-force), fixing the latent no-op in 067 §9, and is
+  routed to the owner pool by `needsSuperuser`. Idempotent; ends with a WARNING
+  (never an abort) naming any verified college still below 100%.
 - **Self-remediating hints (2026-09-27, corrected 2026-09-29):**
   `requiredObjectMigrations` maps every required object to the migration that
   creates it; `MissingSchemaObjects(ctx, pool)` is the read-only check and
@@ -655,8 +676,11 @@ migration step, never to process startup (DEPLOYMENT.md §5).
 
 Files: `server/internal/platform/db/schema.go`,
 `server/internal/platform/db/data_repairs.go`,
+`server/internal/platform/db/catalog_visibility.go`,
 `server/internal/platform/db/schema_test.go`,
-`server/internal/platform/db/data_repairs_test.go`, `server/cmd/server/main.go`.
+`server/internal/platform/db/data_repairs_test.go`,
+`server/internal/platform/db/catalog_visibility_test.go`,
+`server/cmd/server/main.go`.
 
 ### 5.17a Migration safety harness (`cmd/migrate`)
 (user-directed, 2026-09-27)
@@ -665,11 +689,15 @@ Files: `server/internal/platform/db/schema.go`,
 silently run against the wrong database (the failure mode behind the 2026-09-27
 incident, DEPLOYMENT.md §5):
 
-- `--verify` — connect to the target and run `db.VerifySchema` **and**
-  `db.MissingDataRepairs`; prints the missing objects/pending data repairs and
-  exits non-zero. Read-only pre/post release gate; honors `--local`. Since
-  2026-09-30b it no longer passes green on a dark catalog when a data-only
-  repair (067) is pending.
+- `--verify` — connect to the target and run `db.VerifySchema`, then
+  `db.MissingDataRepairs`, then the dark-catalog gate; prints the missing
+  objects/pending data repairs and exits non-zero. Read-only pre/post release
+  gate; honors `--local`. Since 2026-09-30b it no longer passes green on a dark
+  catalog when a data-only repair (067) is pending, and since 2026-09-30c it
+  also fails when `db.ShouldWarnPublicCatalog(verified, public)` is true
+  (`verified > 0 && public == 0`): it logs the hidden colleges
+  (`db.HiddenVerifiedColleges`) and prints `db.DarkCatalogRemediationHint`. This
+  is the release gate the 2026-09-30b outage slipped through twice.
 - `--plan` — list the migration/seed files that would run, ordered, without
   executing or connecting.
 - `--dsn-env=NAME` — source the DDL DSN from an explicit env var, keeping the

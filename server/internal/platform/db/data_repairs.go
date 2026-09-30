@@ -19,6 +19,14 @@
 // hardcoded UUIDs 067 and seed.sql use), not to "public_colleges > 0": a
 // deployment with no demo data, or a real college that is legitimately
 // incomplete, must never raise a false alarm.
+//
+// Division of responsibility: this registry only *schedules specific data
+// repairs* — each entry is scoped to the rows one migration heals. It is not,
+// and must not become, a general health invariant for the catalog: a predicate
+// like "public_colleges > 0" would false-alarm a legitimate deployment. The
+// general invariant ("verified colleges exist but none are publicly visible")
+// lives in catalog_visibility.go's ShouldWarnPublicCatalog, which cmd/migrate
+// --verify enforces directly. Keep the two separate.
 package db
 
 import (
@@ -59,6 +67,17 @@ var dataRepairs = []DataRepair{
 				'33333333-0000-0000-0000-000000000003',
 				'44444444-0000-0000-0000-000000000004')
 			  AND (COALESCE(btrim(logo_url), '') = '' OR COALESCE(btrim(image_url), '') = ''))`,
+	},
+	{
+		File: "070_repair_sasc_placement.sql",
+		Name: "SASC placement row repair (067 §6 skipped an existing NULL placeholder row)",
+		// True when SASC has no placement row still missing avg_package. NOT
+		// EXISTS is true when the demo row is absent, so a real deployment never
+		// trips the check; scoped to the demo UUID 067/seed write.
+		Applied: `SELECT NOT EXISTS (
+			SELECT 1 FROM catalog.college_placement p
+			WHERE p.college_id = '33333333-0000-0000-0000-000000000003'
+			  AND (p.avg_package IS NULL OR p.avg_package <= 0))`,
 	},
 }
 

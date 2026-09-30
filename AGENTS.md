@@ -326,12 +326,13 @@
     data-only, idempotent repairs that create no schema object. Each entry names
     the migration file and an `Applied` SQL predicate; `MissingDataRepairs`
     returns the pending files and `--verify` now exits non-zero on one instead of
-    passing green. The only entry is 067
-    (`067_public_college_profile_backfill.sql`); its predicate is scoped to the
-    four demo UUIDs 067/seed write, so a real deployment with no demo data (or a
-    genuinely incomplete real college) never false-alarms. Keep the registry in
-    sync when a new data backfill is written; `data_repairs_test.go` enforces
-    that every `File` exists under `server/migrations`.
+    passing green. The entries are 067
+    (`067_public_college_profile_backfill.sql`) and 070
+    (`070_repair_sasc_placement.sql`); each predicate is scoped to the demo rows
+    those migrations write, so a real deployment with no demo data (or a genuinely
+    incomplete real college) never false-alarms. Keep the registry in sync when a
+    new data backfill is written; `data_repairs_test.go` enforces that every
+    `File` exists under `server/migrations`.
   - **Incident (2026-09-29):** binary required 063/064, production was behind by
     number (063/064 missing); the guard failed the deploy as designed. See
     `docs/DEPLOYMENT.md` §5 and `docs/server-architecture.md` §5.17/§5.17a.
@@ -373,6 +374,25 @@
      latches an empty ISR payload as `initialData`. **Rule: `seed/seed.sql` is
      dev-only — never run it against Neon; production data repairs ship as a
      numbered migration.** See `docs/DEPLOYMENT.md` §5.
+   - **Dark-catalog `--verify` gate (2026-09-30c fix):** `--verify` is the
+     release preflight, but it could only see schema objects and a demo-scoped
+     data repair — no expression for "the public catalog returns zero colleges",
+     which is how the 2026-09-30b outage survived two remediations. It now also
+     calls `db.VisibilityCounts` + the pure `db.ShouldWarnPublicCatalog` and, on
+     `verified > 0 && public == 0`, logs the hidden colleges
+     (`db.HiddenVerifiedColleges`), prints `db.DarkCatalogRemediationHint`
+     (triage SQL, `--apply-pending` runbook, cache caveat) and exits non-zero.
+     `(0,0)` and a legitimately incomplete single college never trip it;
+     `--verify` is manual, so a non-zero exit does not gate deploys (§3.10
+     intact). `db/data_repairs.go` schedules specific repairs only — the general
+     catalog invariant lives in `catalog_visibility.go` and must not move into
+     the registry. `069_recompute_profile_completion.sql` (owner-pool via
+     `needsSuperuser`) removes 067 §9's latent FORCE-RLS no-op with a correct
+     un-force → UPDATE → re-force window, and `070_repair_sasc_placement.sql`
+     (same routing, also a tracked data repair) heals SASC's placeholder
+     placement row that 067 §6's insert-only guard skipped — the reason
+     production was still partially dark (verified 4, public 3) after 067. See
+     `docs/DEPLOYMENT.md` §5 and `docs/server-architecture.md` §5.17/§5.17a.
 
  ### 3.11 Incident capture & user-facing error references (user-directed, 2026-09-30)
  - **`system.incident_log` is not `system.audit_log`.** The audit log stays the
