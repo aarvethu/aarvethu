@@ -39,7 +39,7 @@
  		return nil, err
  	}
  	defer rows.Close()
- 	var out []Notification
+ 	out := []Notification{}
  	for rows.Next() {
  		var n Notification
  		if err := rows.Scan(&n.ID, &n.UserEmail, &n.Text, &n.Read, &n.CreatedAt); err != nil {

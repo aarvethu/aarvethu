@@ -358,8 +358,8 @@ the REST endpoints above remain the fetch/fallback/mutation path.
 | DELETE | `/admin/colleges/:id` | Admin/Support | `{reason}` | message | `admin.Service.DeleteCollege` | Soft-deletes college + linked user; audited |
 | GET/PATCH | `/admin/colleges/:id/profile` | Admin/Support | portal profile / partial fields | portal shape / message | `catalog.PortalService` | Explicit-id wrapper over the single portal mutation path |
 | POST/PATCH/PUT/DELETE | `/admin/colleges/:id/{media,scholarships,sections,courses,food-menu}/*` | Admin/Support | Same as college portal | Same as college portal | `catalog.PortalService` | Shared editor routes; support bank writes return 403 |
- | POST | `/admin/colleges/:id/approve` | Admin | — | `College` | `admin_service.ApproveCollege` | §7.2, §14.5 SA-2 |
- | POST | `/admin/colleges/:id/correction` | Admin | `{note}` | `College` | `admin_service.RequestCorrection` | §7.2 |
+  | POST | `/admin/colleges/:id/verify` | Admin | — | `College` | `admin_service.VerifyCollege` | §7.2, §14.5 SA-2 |
+  | POST | `/admin/colleges/:id/correct` | Admin | `{note}` | `College` | `admin_service.CorrectCollege` | §7.2 |
  | POST | `/admin/colleges/:id/suspend` | Admin | `{reason}` | `College` | `admin_service.SuspendCollege` | §14.5 SA-4 |
  | POST | `/admin/colleges/:id/restore` | Admin | — | `College` | `admin_service.RestoreCollege` | §14.5 SA-4 |
  | POST | `/admin/questions` | Admin | `{toUserEmail?, toCollegeId?, subject, message}` | `Question` | `admin_service.RaiseQuestion` | §14.5 SA-5 |
@@ -368,9 +368,29 @@ the REST endpoints above remain the fetch/fallback/mutation path.
  | POST | `/questions/:id/responses` | Student/College | `{text}` | `QuestionResponse` | `question_service.Respond` | Target user/college responds to an admin question. Writes to `engagement.question_responses`. |
  | GET | `/admin/audit-log` | Admin | `?page` | `AuditEntry[]` | `admin_service.AuditLog` | §14.5 SA-2 auditlogs |
  | GET | `/support/tickets` | Support/Admin | `?page&limit` | `{tickets[], total, page}` | `support_service.ListTickets` | §14.5 SA-1. Paginated. |
- | POST | `/support/tickets/:id/resolve` | Support/Admin | — | `Ticket` | `support_service.ResolveTicket` | §14.5 SA-1 |
- 
- ### 5.10 Legal (`/api/legal`)
+  | POST | `/support/tickets/:id/resolve` | Support/Admin | — | `Ticket` | `support_service.ResolveTicket` | §14.5 SA-1 |
+
+  > **Route composition: the `/admin/colleges/{id}` family shares the portal
+  > editor's chi param node (2026-09-30).** `catalog.PortalHandler.AdminRoutes`
+  > mounts `/admin/colleges/{collegeId}` (the explicit-id profile editor) while
+  > `admin.Handler.Routes` registers the `/admin/colleges/{id}` family (detail,
+  > verify, correct, suspend, reset-password, delete). chi's static+param
+  > precedence makes an exact param node win over the `/admin/*` catch-all that
+  > feeds the admin subrouter, so the family is registered on the **parent
+  > router**, not inside the subrouter. The composition root mounts the portal
+  > editor **first**, then the admin routes, because a later registration
+  > overwrites the shared node's per-method endpoints; the portal's static
+  > children (`/profile`, `/legal`, …) keep routing to the portal.
+  > `internal/router/routes_test.go` is the precedence regression test, and the
+  > single registration order lives in `registerAdminCollegeRoutes`.
+  >
+  > The `/admin/overview` data-quality panel reads verified-college completion
+  > in **two queries** (`ListVerifiedCollegeSummaries` + the bulk
+  > `ListCollegeCompletionDetails` via `CollegeCompletionSummaries`) rather
+  > than one full portal graph per college, so it stays well under the client's
+  > 10s request timeout.
+
+  ### 5.10 Legal (`/api/legal`)
  
  | Method | Path | Role | Body / Params | Returns | Service | Why |
  |---|---|---|---|---|---|---|

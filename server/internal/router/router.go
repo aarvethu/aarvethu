@@ -223,8 +223,12 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 			}
 			return nil
 		})
-		adminHandler.Routes(r)
-		portalHandler.AdminRoutes(r)
+		// Portal editor FIRST, admin second: both mount under
+		// /admin/colleges/{…} and share one chi param node. The later admin
+		// registration must win the shared node's GET/POST/DELETE endpoints
+		// and its static children (/verify, …) must beat the portal's /* ;
+		// see admin/handler.go and registerAdminCollegeRoutes below.
+		registerAdminCollegeRoutes(r, adminHandler, portalHandler)
 
 		// Support domain — /api/support (tickets list/close). Backs the
 		// SupportArea console; review moderation is shared
@@ -235,4 +239,22 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 	})
 
 	return r, hub.Close
+}
+
+// registerAdminCollegeRoutes mounts the catalog portal editor and the admin
+// routes on the shared /admin router in the one order that keeps every
+// documented URL resolvable.
+//
+// catalog.PortalHandler.AdminRoutes mounts /admin/colleges/{collegeId} (the
+// explicit-id profile editor) and admin.Handler.Routes registers the
+// /admin/colleges/{id} family (detail, verify, correct, suspend,
+// reset-password, delete) on the same parent node. chi's static+param
+// precedence makes an exact param node win over the /admin/* catch-all that
+// feeds the admin subrouter, so the family must live on this node. It must be
+// registered AFTER the portal mount, because a later registration overwrites
+// the shared node's per-method endpoints. The portal's static children
+// (/profile, /legal, …) are unaffected. See internal/router/routes_test.go.
+func registerAdminCollegeRoutes(r chi.Router, adminHandler *admin.Handler, portalHandler *catalog.PortalHandler) {
+	portalHandler.AdminRoutes(r)
+	adminHandler.Routes(r)
 }

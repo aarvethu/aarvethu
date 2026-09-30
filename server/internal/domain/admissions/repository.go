@@ -835,7 +835,7 @@ func (r *Repository) ListRefundsForStudent(ctx context.Context, tx pgx.Tx, stude
 		return nil, err
 	}
 	defer rows.Close()
-	var out []RefundRequest
+	out := []RefundRequest{}
 	for rows.Next() {
 		rr := RefundRequest{}
 		if err := rows.Scan(&rr.ID, &rr.ApplicationID, &rr.StudentEmail, &rr.CollegeName,
@@ -861,7 +861,7 @@ func (r *Repository) ListAllRefunds(ctx context.Context, tx pgx.Tx) ([]RefundReq
 		return nil, err
 	}
 	defer rows.Close()
-	var out []RefundRequest
+	out := []RefundRequest{}
 	for rows.Next() {
 		rr := RefundRequest{}
 		if err := rows.Scan(&rr.ID, &rr.ApplicationID, &rr.StudentEmail, &rr.CollegeName,

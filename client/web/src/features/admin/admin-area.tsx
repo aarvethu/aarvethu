@@ -73,9 +73,10 @@ export function AdminArea() {
    const raiseQuestion = useRaiseQuestion();
    const decideRefund = useDecideRefund();
  
-   const pendingColleges = colleges?.colleges.filter(
+   const collegeRows = colleges?.colleges ?? [];
+   const pendingColleges = collegeRows.filter(
      (c) => c.partner_status === 'submitted' || c.partner_status === 'under_verification'
-   ) || [];
+   );
    const openTickets = (supportTickets?.tickets || []).filter((t) => t.status === 'open').length;
    const reportCount = (reviews?.reviews || []).filter((r) => r.status === 'reported').length;
    const verifiedCount = overview?.verified_colleges ?? 0;
@@ -106,26 +107,26 @@ export function AdminArea() {
            onChange={(e) => setGlobalQ(e.target.value)}
            placeholder="Global search — student, college, application ID, course…"
          />
-         {globalQ.trim() && globalResults && (
-           <Card className="p-3 mt-2 text-xs space-y-2">
-             {globalResults.students.length > 0 && (
-               <p><b>Students: </b>{globalResults.students.map((s) => s.name).join(', ')}</p>
-             )}
-             {globalResults.colleges.length > 0 && (
-               <p><b>Colleges: </b>{globalResults.colleges.map((c) => c.name).join(', ')}</p>
-             )}
-             {globalResults.applications.length > 0 && (
-               <p><b>Applications: </b>{globalResults.applications.map((a) => a.id).join(', ')}</p>
-             )}
-             {globalResults.courses.length > 0 && (
-               <p><b>Courses: </b>{globalResults.courses.map((c) => `${c.name} (${c.college})`).join(', ')}</p>
-             )}
-             {globalResults.students.length === 0 && globalResults.colleges.length === 0 &&
-               globalResults.applications.length === 0 && globalResults.courses.length === 0 && (
-                 <p style={{ color: C.faint }}>No matches.</p>
-               )}
-           </Card>
-         )}
+          {globalQ.trim() && globalResults && (
+            <Card className="p-3 mt-2 text-xs space-y-2">
+              {(globalResults.students ?? []).length > 0 && (
+                <p><b>Students: </b>{(globalResults.students ?? []).map((s) => s.name).join(', ')}</p>
+              )}
+              {(globalResults.colleges ?? []).length > 0 && (
+                <p><b>Colleges: </b>{(globalResults.colleges ?? []).map((c) => c.name).join(', ')}</p>
+              )}
+              {(globalResults.applications ?? []).length > 0 && (
+                <p><b>Applications: </b>{(globalResults.applications ?? []).map((a) => a.id).join(', ')}</p>
+              )}
+              {(globalResults.courses ?? []).length > 0 && (
+                <p><b>Courses: </b>{(globalResults.courses ?? []).map((c) => `${c.name} (${c.college})`).join(', ')}</p>
+              )}
+              {(globalResults.students ?? []).length === 0 && (globalResults.colleges ?? []).length === 0 &&
+                (globalResults.applications ?? []).length === 0 && (globalResults.courses ?? []).length === 0 && (
+                  <p style={{ color: C.faint }}>No matches.</p>
+                )}
+            </Card>
+          )}
        </div>
  
        {/* Tabs (reference L1454–1455) */}
@@ -240,8 +241,8 @@ export function AdminArea() {
        )}
  
        {tab === 'colleges' && (
-         <CollegesTable
-           colleges={colleges?.colleges}
+           <CollegesTable
+             colleges={collegeRows}
            onViewDetails={(college) => { setDetailTarget(college.id); setShowBank(false); }}
            onVerify={(college) => verifyCollege.mutate(college.id)}
            onCorrect={(college) => { setCorrectionTarget(college); setCorrectionNote(''); }}

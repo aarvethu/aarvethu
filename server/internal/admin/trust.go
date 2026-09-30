@@ -105,7 +105,7 @@ func (r *Repository) ListPayouts(ctx context.Context, tx pgx.Tx) ([]PayoutRow, e
 		return nil, err
 	}
 	defer rows.Close()
-	var out []PayoutRow
+	out := []PayoutRow{}
 	for rows.Next() {
 		var p PayoutRow
 		if err := rows.Scan(&p.ID, &p.CollegeID, &p.College, &p.CycleStart, &p.CycleEnd,

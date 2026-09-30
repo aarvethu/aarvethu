@@ -1,0 +1,61 @@
+package router
+
+import (
+	"testing"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/aarvethu/server/internal/admin"
+	"github.com/aarvethu/server/internal/domain/catalog"
+)
+
+// newAdminCollegeMux reproduces the production composition of the portal
+// editor + admin routes (router.New's /api group) without any middleware or
+// database, so the route tree can be matched in isolation. It uses only the
+// constructors: registering routes never dereferences the nil services, and
+// chi.Mux.Match never executes a handler.
+func newAdminCollegeMux() *chi.Mux {
+	r := chi.NewRouter()
+	r.Route("/api", func(r chi.Router) {
+		registerAdminCollegeRoutes(r, admin.NewHandler(nil, nil, nil), catalog.NewPortalHandler(nil))
+	})
+	return r
+}
+
+const uuid = "11111111-1111-1111-1111-111111111111"
+
+// TestAdminCollegeRouteComposition is the regression proof that the admin
+// /admin/colleges/{id} family is not shadowed by the portal editor's
+// /admin/colleges/{collegeId} mount. Before the fix, the first six cases
+// matched no endpoint (chi 404) because the portal's exact param node beat the
+// admin subrouter's /admin/* catch-all.
+func TestAdminCollegeRouteComposition(t *testing.T) {
+	mux := newAdminCollegeMux()
+
+	cases := []struct {
+		method, path string
+		wantPattern  string
+	}{
+		{"GET", "/api/admin/colleges/" + uuid, "/api/admin/colleges/{id}"},
+		{"DELETE", "/api/admin/colleges/" + uuid, "/api/admin/colleges/{id}"},
+		{"POST", "/api/admin/colleges/" + uuid + "/verify", "/api/admin/colleges/{id}/verify"},
+		{"POST", "/api/admin/colleges/" + uuid + "/correct", "/api/admin/colleges/{id}/correct"},
+		{"POST", "/api/admin/colleges/" + uuid + "/suspend", "/api/admin/colleges/{id}/suspend"},
+		{"POST", "/api/admin/colleges/" + uuid + "/reset-password", "/api/admin/colleges/{id}/reset-password"},
+		{"GET", "/api/admin/colleges", "/api/admin/colleges"},
+		{"GET", "/api/admin/colleges/" + uuid + "/profile", "/api/admin/colleges/{collegeId}/profile"},
+		{"PATCH", "/api/admin/colleges/" + uuid + "/legal", "/api/admin/colleges/{collegeId}/legal"},
+		{"GET", "/api/admin/overview", "/api/admin/overview"},
+	}
+
+	for _, tc := range cases {
+		rctx := chi.NewRouteContext()
+		if !mux.Match(rctx, tc.method, tc.path) {
+			t.Errorf("%s %s: no route matched (production 404)", tc.method, tc.path)
+			continue
+		}
+		if got := rctx.RoutePattern(); got != tc.wantPattern {
+			t.Errorf("%s %s: RoutePattern = %q, want %q", tc.method, tc.path, got, tc.wantPattern)
+		}
+	}
+}

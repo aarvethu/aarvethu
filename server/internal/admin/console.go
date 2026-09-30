@@ -51,6 +51,11 @@ type PortalProvider interface {
 	// CollegeCompletions computes the same canonical result for a list in one
 	// bulk read, avoiding the admin table's former N+1 portal loads.
 	CollegeCompletions(ctx context.Context, tx pgx.Tx, collegeIDs []string) (map[string]int, error)
+	// CollegeCompletionSummaries returns the full completion summary (percent
+	// + missing-section labels) for a list in one bulk read — used by the
+	// data-quality overview panel so it no longer loads the portal graph once
+	// per verified college.
+	CollegeCompletionSummaries(ctx context.Context, tx pgx.Tx, collegeIDs []string) (map[string]*CompletionSummary, error)
 }
 
 // ARVView is the admin-facing ARV summary (reference L1492 pill).
@@ -153,13 +158,18 @@ func (s *ConsoleService) DataQuality(ctx context.Context, tx pgx.Tx) ([]DataQual
 	if err != nil {
 		return nil, err
 	}
+	ids := make([]string, 0, len(summaries))
+	for _, cs := range summaries {
+		ids = append(ids, cs.ID)
+	}
+	completions, err := s.portal.CollegeCompletionSummaries(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
 	out := []DataQualityCollege{}
 	for _, cs := range summaries {
-		completion, err := s.portal.CollegeCompletion(ctx, tx, cs.ID)
-		if err != nil {
-			return nil, err
-		}
-		if len(completion.Missing) > 0 {
+		completion := completions[cs.ID]
+		if completion != nil && len(completion.Missing) > 0 {
 			out = append(out, DataQualityCollege{ID: cs.ID, Name: cs.Name, Missing: completion.Missing})
 		}
 	}

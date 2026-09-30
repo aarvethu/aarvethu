@@ -167,7 +167,7 @@ func (r *Repository) ListColleges(ctx context.Context, tx pgx.Tx) ([]CollegeRow,
 		return nil, err
 	}
 	defer rows.Close()
-	var out []CollegeRow
+	out := []CollegeRow{}
 	for rows.Next() {
 		var c CollegeRow
 		if err := rows.Scan(&c.ID, &c.Name, &c.City, &c.State, &c.Status,
@@ -192,7 +192,7 @@ func (r *Repository) ListStudents(ctx context.Context, tx pgx.Tx) ([]StudentRow,
 		return nil, err
 	}
 	defer rows.Close()
-	var out []StudentRow
+	out := []StudentRow{}
 	for rows.Next() {
 		var s StudentRow
 		if err := rows.Scan(&s.ID, &s.Email, &s.Name, &s.Suspended, &s.SuspendReason, &s.AppsCount); err != nil {
@@ -270,7 +270,7 @@ func (r *Repository) RecentApplications(ctx context.Context, tx pgx.Tx, limit in
 		return nil, err
 	}
 	defer rows.Close()
-	var out []map[string]interface{}
+	out := []map[string]interface{}{}
 	for rows.Next() {
 		var id, num, status, created, student, college, course string
 		if err := rows.Scan(&id, &num, &status, &created, &student, &college, &course); err != nil {
@@ -304,7 +304,7 @@ func (r *Repository) ListReviews(ctx context.Context, tx pgx.Tx) ([]map[string]i
 		return nil, err
 	}
 	defer rows.Close()
-	var out []map[string]interface{}
+	out := []map[string]interface{}{}
 	for rows.Next() {
 		var id, cid, college, student, text, status, response string
 		if err := rows.Scan(&id, &cid, &college, &student, &text, &status, &response); err != nil {
@@ -330,7 +330,7 @@ func (r *Repository) ListAuditLog(ctx context.Context, tx pgx.Tx, limit int) ([]
 		return nil, err
 	}
 	defer rows.Close()
-	var out []map[string]interface{}
+	out := []map[string]interface{}{}
 	for rows.Next() {
 		var email, role, action, resource, result, created string
 		if err := rows.Scan(&email, &role, &action, &resource, &result, &created); err != nil {
@@ -477,7 +477,7 @@ func (r *Repository) ListApplicationsForAdmin(ctx context.Context, tx pgx.Tx) ([
 		return nil, err
 	}
 	defer rows.Close()
-	var out []map[string]interface{}
+	out := []map[string]interface{}{}
 	for rows.Next() {
 		var id, student, college, course, status string
 		if err := rows.Scan(&id, &student, &college, &course, &status); err != nil {
@@ -505,7 +505,7 @@ func (r *Repository) ListPaymentsForAdmin(ctx context.Context, tx pgx.Tx) ([]map
 		return nil, err
 	}
 	defer rows.Close()
-	var out []map[string]interface{}
+	out := []map[string]interface{}{}
 	for rows.Next() {
 		var id, txn, college, method, status string
 		var amount float64
@@ -551,7 +551,7 @@ func (r *Repository) ListQuestions(ctx context.Context, tx pgx.Tx) ([]map[string
 		return nil, err
 	}
 	defer rows.Close()
-	var out []map[string]interface{}
+	out := []map[string]interface{}{}
 	for rows.Next() {
 		var id, from, toUser, toCollege, subject, message, status, created string
 		if err := rows.Scan(&id, &from, &toUser, &toCollege, &subject, &message, &status, &created); err != nil {

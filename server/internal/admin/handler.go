@@ -20,6 +20,10 @@
 //	GET  /admin/colleges/{id}    college detail + ARV + completion (Super Admin)
 //	GET  /admin/questions        all admin/support questions
 //	POST /admin/questions        raise a question to a student + notify
+//
+// The /admin/colleges/{id} family is registered on the parent router (see
+// Routes) so it shares the portal editor's exact param node and is not
+// shadowed by the admin subrouter's catch-all.
 package admin
 
 import (
@@ -64,11 +68,6 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Get("/applications/recent", h.Recent)
 		r.Get("/colleges", h.Colleges)
 		r.Post("/colleges", h.CreateCollege)
-		r.Post("/colleges/{id}/reset-password", h.ResetCollegePassword)
-		r.Delete("/colleges/{id}", h.DeleteCollege)
-		r.Post("/colleges/{id}/verify", h.VerifyCollege)
-		r.Post("/colleges/{id}/correct", h.CorrectCollege)
-		r.Post("/colleges/{id}/suspend", h.SuspendCollege)
 		r.Get("/students", h.Students)
 		r.Post("/students/{id}/suspend", h.SuspendStudent)
 		r.Get("/search", h.Search)
@@ -77,7 +76,13 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Get("/audit-log", h.AuditLog)
 		r.Get("/applications", h.Applications)
 		r.Get("/payments", h.Payments)
-		r.Get("/colleges/{id}", h.CollegeDetail)
+		// NOTE: the GET /admin/colleges/{id} family is deliberately NOT
+		// registered inside this /admin subrouter. catalog.PortalHandler.
+		// AdminRoutes mounts /admin/colleges/{collegeId} (the explicit-id
+		// profile editor) on the same parent router; chi prefers a
+		// static+param match over this subrouter's /admin/* catch-all, so the
+		// {id} routes must sit on the very node the portal mount occupies.
+		// See the registrations below and router/routes_test.go.
 		r.Get("/questions", h.ListQuestions)
 		r.Post("/questions", h.RaiseQuestion)
 		// Trust Rules console + payout settlement (WS2.5 / WS3).
@@ -98,6 +103,23 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Patch("/profile-schema/fields/{id}", h.UpdateSchemaField)
 		r.Delete("/profile-schema/fields/{id}", h.DeleteSchemaField)
 	})
+
+	// /admin/colleges/{id} family — deliberately registered on the parent
+	// (/api) router, not inside the /admin subrouter above. The portal editor
+	// (catalog.PortalHandler.AdminRoutes) mounts /admin/colleges/{collegeId}
+	// on this same router; chi's static+param precedence means an exact param
+	// node always beats the /admin/* catch-all feeding the subrouter. The
+	// composition root registers portalHandler.AdminRoutes BEFORE
+	// adminHandler.Routes, so these later handlers win the shared node's
+	// GET/POST/DELETE endpoints while the portal's static children
+	// (/profile, /legal, …) keep routing to the portal. Regression test:
+	// internal/router/routes_test.go.
+	r.Get("/admin/colleges/{id}", h.CollegeDetail)
+	r.Post("/admin/colleges/{id}/verify", h.VerifyCollege)
+	r.Post("/admin/colleges/{id}/correct", h.CorrectCollege)
+	r.Post("/admin/colleges/{id}/suspend", h.SuspendCollege)
+	r.Post("/admin/colleges/{id}/reset-password", h.ResetCollegePassword)
+	r.Delete("/admin/colleges/{id}", h.DeleteCollege)
 }
 
 func (h *Handler) CreateCollege(w http.ResponseWriter, r *http.Request) {

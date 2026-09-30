@@ -130,7 +130,7 @@ export function TrustPanel() {
     );
   }
 
-  const pending = payouts.data?.payouts.filter((p) => p.status === 'pending') || [];
+  const pending = (payouts.data?.payouts ?? []).filter((p) => p.status === 'pending');
 
   // Live preview — a college at the full reward base with one SLA breach and
   // one cancellation, scored under the rules currently in the form.

@@ -43,7 +43,7 @@ func (r *Repository) ListTickets(ctx context.Context, tx pgx.Tx) ([]Ticket, erro
 		return nil, err
 	}
 	defer rows.Close()
-	var out []Ticket
+	out := []Ticket{}
 	for rows.Next() {
 		var t Ticket
 		if err := rows.Scan(&t.ID, &t.Subject, &t.Category, &t.Message, &t.Status); err != nil {

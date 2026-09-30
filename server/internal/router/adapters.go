@@ -2,6 +2,7 @@ package router
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -79,6 +80,9 @@ type portalAdapter struct {
 func (a *portalAdapter) CollegeDetail(ctx context.Context, tx pgx.Tx, collegeID string) (*admin.CollegeDetailView, error) {
 	detail, err := a.repo.GetCollegeByIDAnyStatus(ctx, tx, collegeID)
 	if err != nil {
+		if errors.Is(err, catalog.ErrNotFound) {
+			return nil, phttp.NewNotFound("college not found")
+		}
 		return nil, err
 	}
 	if detail == nil {
@@ -149,6 +153,9 @@ func (a *portalAdapter) CollegeDetail(ctx context.Context, tx pgx.Tx, collegeID 
 func (a *portalAdapter) CollegeCompletion(ctx context.Context, tx pgx.Tx, collegeID string) (*admin.CompletionSummary, error) {
 	detail, err := a.repo.GetCollegeByIDAnyStatus(ctx, tx, collegeID)
 	if err != nil {
+		if errors.Is(err, catalog.ErrNotFound) {
+			return nil, phttp.NewNotFound("college not found")
+		}
 		return nil, err
 	}
 	if detail == nil {
@@ -172,6 +179,27 @@ func (a *portalAdapter) CollegeCompletions(ctx context.Context, tx pgx.Tx, colle
 	out := make(map[string]int, len(details))
 	for id, detail := range details {
 		out[id] = a.portal.ComputeCompletion(detail).Percent
+	}
+	return out, nil
+}
+
+// CollegeCompletionSummaries implements admin.PortalProvider. It reuses the
+// same one-query bulk loader as CollegeCompletions and the catalog
+// PortalService's completion formula, returning the missing-section labels
+// the data-quality panel needs — one query for N colleges instead of N full
+// portal graphs.
+func (a *portalAdapter) CollegeCompletionSummaries(ctx context.Context, tx pgx.Tx, collegeIDs []string) (map[string]*admin.CompletionSummary, error) {
+	details, err := a.repo.ListCollegeCompletionDetails(ctx, tx, collegeIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]*admin.CompletionSummary, len(details))
+	for id, detail := range details {
+		completion := a.portal.ComputeCompletion(detail)
+		out[id] = &admin.CompletionSummary{
+			Percent: completion.Percent,
+			Missing: completion.MissingSections,
+		}
 	}
 	return out, nil
 }
