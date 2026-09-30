@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -88,10 +89,18 @@ func main() {
 	if visibilityErr != nil {
 		slog.Warn("could not read public catalog visibility", "error", visibilityErr)
 	} else if db.ShouldWarnPublicCatalog(verified, public) {
+		// Name the exact pending data repair when the registry can see one,
+		// instead of a hardcoded remediation hint that can rot (2026-09-30b).
+		remediation := "complete the profiles in the college console"
+		repairCtx, repairCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if pendingRepairs, err := db.MissingDataRepairs(repairCtx, pool); err == nil && len(pendingRepairs) > 0 {
+			remediation = "apply " + strings.Join(pendingRepairs, ", ")
+		}
+		repairCancel()
 		slog.Warn("public catalog is empty — verified colleges are hidden by the 100% completion gate",
 			"verified_colleges", verified,
 			"public_colleges", public,
-			"remediation", "apply migration 067_public_college_profile_backfill.sql or complete the profiles in the college console")
+			"remediation", remediation)
 	}
 
 	// Warn (never fail) when the incident log's newest month partition is close

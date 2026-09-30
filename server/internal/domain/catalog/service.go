@@ -8,10 +8,13 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	platformdb "github.com/aarvethu/server/internal/platform/db"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 )
 
@@ -35,6 +38,45 @@ type Cache interface {
 // matches the client staleTime and keeps the hot aggregates at one DB hit per
 // minute under any traffic (server-architecture.md §4).
 const publicAggCacheTTL = 60 * time.Second
+
+// emptyCatalogWarnInterval bounds how often the "verified but invisible" WARN
+// can be emitted. The gate below is atomic, so the check costs zero DB queries
+// on the hot path and at most one extra query per window under any traffic.
+const emptyCatalogWarnInterval = 5 * time.Minute
+
+// lastEmptyCatalogWarn holds the UnixNano of the last emitted empty-catalog
+// WARN. A single process-wide stamp (not per-request or per-endpoint) is
+// deliberate: a dark catalog trips every gated endpoint at once and one line
+// per five minutes is enough to be unmissable without flooding the log.
+var lastEmptyCatalogWarn atomic.Int64
+
+// noteEmptyPublicRead logs a WARN (at most once per window) when a public
+// catalog read returned zero rows because the 063 completion gate hides every
+// verified college. In that state the endpoint returns HTTP 200 with an empty
+// array — invisible on every surface (2026-09-30b) — so this is the
+// request-time signal that complements the boot warning and /healthz.
+func (s *Service) noteEmptyPublicRead(ctx context.Context, tx pgx.Tx, path string) {
+	now := time.Now().UnixNano()
+	prev := lastEmptyCatalogWarn.Load()
+	if prev != 0 && now-prev < int64(emptyCatalogWarnInterval) {
+		return
+	}
+	if !lastEmptyCatalogWarn.CompareAndSwap(prev, now) {
+		return
+	}
+	verified, public, err := platformdb.CatalogVisibilityCountsTx(ctx, tx)
+	if err != nil {
+		return
+	}
+	if !platformdb.ShouldWarnPublicCatalog(verified, public) {
+		return
+	}
+	slog.Warn("public catalog read returned zero rows — verified colleges are hidden by the 100% completion gate",
+		"path", path,
+		"verified_colleges", verified,
+		"public_colleges", public,
+		"remediation", "apply 067_public_college_profile_backfill.sql or complete the profiles in the college console")
+}
 
 // ImageStore is the minimal R2 surface the catalog domain needs: turn a stored
 // image object key into a displayable presigned URL, and store an uploaded
@@ -92,6 +134,9 @@ func (s *Service) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilters
 		cards[i].ImageURL = s.presignImageURL(ctx, cards[i].ImageURL)
 		cards[i].LogoURL = s.presignImageURL(ctx, cards[i].LogoURL)
 	}
+	if len(cards) == 0 {
+		s.noteEmptyPublicRead(ctx, tx, "/api/colleges")
+	}
 	return cards, nil
 }
 
@@ -112,7 +157,14 @@ func (s *Service) GetCollegeByID(ctx context.Context, tx pgx.Tx, id string) (*Co
 
 // ListSitemapEntries exposes only canonical URL data for the Next.js sitemap.
 func (s *Service) ListSitemapEntries(ctx context.Context, tx pgx.Tx) ([]SitemapEntry, error) {
-	return s.repo.ListSitemapEntries(ctx, tx)
+	entries, err := s.repo.ListSitemapEntries(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	if len(entries) == 0 {
+		s.noteEmptyPublicRead(ctx, tx, "/api/colleges/sitemap")
+	}
+	return entries, nil
 }
 
 // GetCutoffs returns every verified college's published cutoff/eligibility text
@@ -120,7 +172,14 @@ func (s *Service) ListSitemapEntries(ctx context.Context, tx pgx.Tx) ([]SitemapE
 // DEFINER function platform.fn_public_college_cutoffs() (migration 027) — no
 // fabricated historical cutoffs.
 func (s *Service) GetCutoffs(ctx context.Context, tx pgx.Tx) ([]CollegeCutoff, error) {
-	return s.repo.ListCutoffs(ctx, tx)
+	cutoffs, err := s.repo.ListCutoffs(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	if len(cutoffs) == 0 {
+		s.noteEmptyPublicRead(ctx, tx, "/api/colleges/cutoffs")
+	}
+	return cutoffs, nil
 }
 
 // GetPlatformStats returns the landing-page trust aggregates (verified colleges
@@ -140,6 +199,9 @@ func (s *Service) GetPlatformStats(ctx context.Context, tx pgx.Tx) (PlatformStat
 	if err != nil {
 		return stats, err
 	}
+	if stats.VerifiedColleges == 0 {
+		s.noteEmptyPublicRead(ctx, tx, "/api/colleges/stats")
+	}
 	s.cacheSet(ctx, key, stats)
 	return stats, nil
 }
@@ -158,6 +220,9 @@ func (s *Service) GetCategoryCounts(ctx context.Context, tx pgx.Tx) ([]CategoryC
 	cats, err := s.repo.ListCategoryCounts(ctx, tx)
 	if err != nil {
 		return cats, err
+	}
+	if len(cats) == 0 {
+		s.noteEmptyPublicRead(ctx, tx, "/api/colleges/categories")
 	}
 	s.cacheSet(ctx, key, cats)
 	return cats, nil
@@ -193,7 +258,14 @@ func (s *Service) cacheSet(ctx context.Context, key string, value any) {
 // course level) over verified colleges. Single read path: handler → service →
 // repo (AGENTS.md §3.5). Real counts from migration 030 — no fabricated figures.
 func (s *Service) GetSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFacets, error) {
-	return s.repo.ListSearchFacets(ctx, tx)
+	facets, err := s.repo.ListSearchFacets(ctx, tx)
+	if err != nil {
+		return facets, err
+	}
+	if len(facets.Ownership) == 0 && len(facets.CourseLevel) == 0 && len(facets.States) == 0 {
+		s.noteEmptyPublicRead(ctx, tx, "/api/colleges/facets")
+	}
+	return facets, nil
 }
 
 // RecordCollegeView records one profile view for the analytics counter. The

@@ -17,8 +17,19 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// visibilityCountsSQL is the one definition of the two numbers (verified vs
+// publicly visible). It is shared by the boot-time pool check and the
+// request-time transaction check so the two can never drift.
+const visibilityCountsSQL = `
+	SELECT
+		count(*) FILTER (WHERE partner_status = 'verified' AND deleted_at IS NULL),
+		count(*) FILTER (WHERE partner_status = 'verified' AND deleted_at IS NULL
+		                    AND completion_percent = 100)
+	FROM catalog.colleges`
 
 // VisibilityCounts returns the number of live verified colleges and how many of
 // them clear the 100% completion gate (i.e. are visible in public listings).
@@ -26,13 +37,20 @@ import (
 // (colleges_public_read, partner_status = 'verified'), so the caller sees the
 // same rows the request path does.
 func VisibilityCounts(ctx context.Context, pool *pgxpool.Pool) (verified, public int, err error) {
-	err = pool.QueryRow(ctx, `
-		SELECT
-			count(*) FILTER (WHERE partner_status = 'verified' AND deleted_at IS NULL),
-			count(*) FILTER (WHERE partner_status = 'verified' AND deleted_at IS NULL
-			                    AND completion_percent = 100)
-		FROM catalog.colleges`).Scan(&verified, &public)
-	if err != nil {
+	return scanVisibilityCounts(pool.QueryRow(ctx, visibilityCountsSQL))
+}
+
+// CatalogVisibilityCountsTx is the transaction-scoped counterpart to
+// VisibilityCounts, used by the catalog service to explain an empty public read
+// inside the request's own RLS context (server-architecture.md §5.2).
+func CatalogVisibilityCountsTx(ctx context.Context, tx pgx.Tx) (verified, public int, err error) {
+	return scanVisibilityCounts(tx.QueryRow(ctx, visibilityCountsSQL))
+}
+
+// scanVisibilityCounts scans the shared visibility query from either a pool or
+// a transaction row.
+func scanVisibilityCounts(row pgx.Row) (verified, public int, err error) {
+	if err := row.Scan(&verified, &public); err != nil {
 		return 0, 0, fmt.Errorf("catalog visibility counts: %w", err)
 	}
 	return verified, public, nil

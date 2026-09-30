@@ -390,12 +390,7 @@ func PendingMigrations(missing []string) []string {
 		seen[file] = true
 		files = append(files, file)
 	}
-	sort.Slice(files, func(i, j int) bool {
-		if left, right := migrationOrder(files[i]), migrationOrder(files[j]); left != right {
-			return left < right
-		}
-		return files[i] < files[j]
-	})
+	sortMigrationFiles(files)
 	return files
 }
 

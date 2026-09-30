@@ -413,12 +413,15 @@ healthy release) and was not reliably invoked, so it was deleted from
 > hard-fails with `42P01 relation "admissions.application_documents" does not
 > exist`. `--apply-pending` sidesteps this by touching only the migrations whose
 > tracked objects are absent. Residual gap: a future migration that adds **no**
-> guard-tracked object (e.g. a data backfill) is not seen by `--apply-pending`.
+> guard-tracked object (e.g. a data backfill) is not seen by the object registry.
 > Column-only migrations were the concrete instance of that gap until
 > 2026-09-29 (see the incident below); they are now covered by
-> `requiredColumns`. Keep `requiredRelations`/`requiredFunctions`/
-> `requiredEnumValues`/`requiredColumns` in sync so every server-queried object
-> is tracked.
+> `requiredColumns`. **Data-only migrations** are the current instance and are
+> now covered by the `db/data_repairs.go` registry (below): `--verify` exits
+> non-zero and `--apply-pending` schedules them alongside the schema migrations.
+> Keep `requiredRelations`/`requiredFunctions`/`requiredEnumValues`/
+> `requiredColumns` and `dataRepairs` in sync so every server-queried object and
+> every production data repair is tracked.
 >
 > **Never edit a migration that has been applied — append a new one.** The
 > runner sends each whole file as one implicit transaction and treats any
@@ -541,6 +544,40 @@ commands contain `cd server`, `--confirm-host=`, each pending file exactly once
 in order, `--apply-pending`, and `--verify`. `--apply-pending` itself refuses to
 guess any missing object that has no migration mapping.
 
+**Data-only migrations (the `db/data_repairs.go` registry, 2026-09-30).** A
+numbered, idempotent migration that heals rows but creates no schema object is
+invisible to the relation/function/enum/column guard — which is exactly how
+`067_public_college_profile_backfill.sql` was authored, never applied, and
+skipped again when the 2026-09-30b remediation hint named only 068. The fix is
+`server/internal/platform/db/data_repairs.go`: a `DataRepair` registry where
+each entry names the migration `File`, an operator `Name`, and an `Applied` SQL
+predicate that is true once the repair's effect is present. `MissingDataRepairs`
+returns the pending files in numeric order; `MergePendingMigrations` unions them
+with the object-mapped schema files; `DataRepairRemediationHint` prints the
+same executable runbook as `RemediationHint`.
+
+- `--verify` now runs `db.VerifySchema` **and** `MissingDataRepairs` and exits
+  non-zero if either is pending. It is no longer a false green on a dark
+  catalog. (Read-only; `--verify` remains the developer preflight, so the
+  log-only boot rule for `cmd/server` is untouched.)
+- `--apply-pending` unions both sets (`db.MergePendingMigrations`) and applies
+  them in one ordered run (067 before 068), then re-verifies both.
+- The predicate is scoped to the demo rows 067/seed write (the four hardcoded
+  demo UUIDs), not `public_colleges > 0`, so a real deployment with no demo data
+  — or a genuinely incomplete real college — never false-alarms.
+- `data_repairs_test.go` enforces that every `File` exists under
+  `server/migrations`; keep the registry in sync when a new data backfill ships.
+
+**Dark-catalog observability (2026-09-30).** Beyond the guard, the empty-but-200
+catalog is now loud on every surface: `cmd/server` logs a boot warning whose
+remediation is derived from `db.MissingDataRepairs`; the request path logs a
+throttled WARN when a public read returns zero rows
+(`catalog.Service.noteEmptyPublicRead`, atomic-gated to once per 5 minutes);
+`/healthz` carries an additive `catalog:{verified,public,dark}` block
+(`db.ProbeDependencies`, memoized 60s, `status` stays `ok`); and the Vercel
+server console warns once per ISR refresh on an empty rail
+(`client/web/src/lib/public-catalog.ts`). Note the cache caveat below.
+
 > **Incident record (2026-09-29) — binary required 063/064, production database
 > at 062 *by number*; guard failed the deploy as designed.** Commits 56d05f8/16163c4 shipped
 > `063_profile_completion_gate.sql` and `064_admin_config_tables.sql` into
@@ -639,17 +676,24 @@ guess any missing object that has no migration mapping.
 > `server/migrations/067_public_college_profile_backfill.sql`** backfills the
 > four seeded verified colleges to 100% (idempotent `COALESCE`/`INSERT … WHERE
 > NOT EXISTS`; a real college's console edits are never overwritten; NHCA stays
-> the deliberately incomplete `submitted` example). Apply it explicitly — a
-> data-only backfill creates no guard-tracked schema object, so `--verify` /
-> `--apply-pending` cannot discover it (the residual gap in the checklist above):
+> the deliberately incomplete `submitted` example). At the time it had to be
+> applied explicitly — a data-only backfill created no guard-tracked schema
+> object, so `--verify` / `--apply-pending` could not discover it:
 >
 > ```bash
 > cd server
 > DB_DSN='postgresql://neondb_owner:...@...direct.../neondb?sslmode=require' \
 > DB_MAINT_DSN='postgresql://neondb_owner:...@...direct.../neondb?sslmode=require' \
 >   go run ./cmd/migrate/ --only=067_public_college_profile_backfill.sql --confirm-host='<direct-host>'
-> go run ./cmd/migrate/ --verify            # unchanged — 067 adds no schema object
+> go run ./cmd/migrate/ --verify
 > ```
+>
+> **Correction (2026-09-30, follow-up):** 067 was authored but never applied to
+> production, and the 2026-09-30b remediation hint printed only `--only=068_…`
+> (the object guard cannot see a data-only file), so an operator following the
+> hint applied 068 and left 067 unapplied — the dark catalog persisted. The
+> `db/data_repairs.go` registry below closes this: `--verify` now exits
+> non-zero on the pending 067 and `--apply-pending` schedules it before 068.
 >
 > Then redeploy/restart the API (§ restart rule) and smoke
 > `curl -s https://<render-app>.onrender.com/api/colleges/stats` (`verified_colleges > 0`)
@@ -657,6 +701,12 @@ guess any missing object that has no migration mapping.
 > Triage query for a dark catalog (owner/any role): compare
 > `SELECT count(*) FILTER (WHERE partner_status='verified' AND deleted_at IS NULL) AS verified,`
 > `count(*) FILTER (WHERE partner_status='verified' AND deleted_at IS NULL AND completion_percent=100) AS public FROM catalog.colleges;`
+>
+> **Cache caveat:** `/colleges*` sends
+> `Cache-Control: public, max-age=30, s-maxage=60, stale-while-revalidate=300`
+> and the landing page is ISR `revalidate = 60`, so empty rails can persist for
+> up to ~5 minutes after the data is repaired. Do not read that as "the fix
+> failed"; re-check `GET /api/colleges/stats` and hard-reload.
 >
 > **Structural fixes (same session):** `printSummary` now prints
 > `verified_colleges` and `public_colleges` so any migration run shows a dark
@@ -667,6 +717,15 @@ guess any missing object that has no migration mapping.
 > `initialData` (an empty array is truthy in JS, so the 5-minute staleTime pinned
 > the empty rails for the tab's lifetime and made a repaired backend look
 > unshipped).
+>
+> **Structural fixes (follow-up, 2026-09-30):** the `db/data_repairs.go` registry
+> makes the data-only 067 visible to `--verify`/`--apply-pending` (below); the
+> boot warning's remediation is derived from `db.MissingDataRepairs`; the request
+> path logs a throttled WARN on a zero-row public read
+> (`catalog.Service.noteEmptyPublicRead`); `/healthz` carries an additive
+> `catalog:{verified,public,dark}` block (`db.ProbeDependencies`, memoized 60s,
+> `status` stays `ok`); and `lib/public-catalog.ts` warns once per ISR refresh on
+> an empty rail.
 >
 > **Rule recorded:** `server/seed/seed.sql` is **dev-only** (it begins with
 > `TRUNCATE`). Never run it against Neon. Production data repairs ship as a

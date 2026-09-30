@@ -73,12 +73,14 @@ func main() {
 	// --migrations-only skips seed SQL so schema upgrades never mutate seed data.
 	// --local force-overrides the DB DSNs to the documented Docker endpoints so a
 	// local run cannot accidentally target the cloud database.
-	// --verify is a read-only schema preflight (db.VerifySchema) that exits
-	// non-zero when the target is behind the binary.
+	// --verify is a read-only preflight (db.VerifySchema + db.MissingDataRepairs)
+	// that exits non-zero when the target is behind the binary on schema objects
+	// OR on a data-only repair.
 	// --plan lists the files that would run without executing anything.
 	// --apply-pending is the self-remediating counterpart to --verify: it
-	// computes the missing objects, applies exactly the migrations that create
-	// them through the normal per-file routing, then re-verifies.
+	// computes the missing schema objects and data repairs, applies exactly the
+	// migrations that create/heal them through the normal per-file routing, then
+	// re-verifies.
 	// --dsn-env=NAME sources the DDL DSN from an explicit env var instead of
 	// server/.env; --confirm-host=HOST refuses a remote DDL run whose DSN host
 	// does not match (guards against the silent wrong-target failure).
@@ -231,7 +233,21 @@ func main() {
 			slog.Error("schema verification failed", "error", err)
 			os.Exit(1)
 		}
-		slog.Info("schema verification passed — target has every object this binary requires")
+		// The object guard cannot see a data-only migration (067), so --verify
+		// also checks the data-repair registry. Without this it passed green on
+		// a dark catalog (2026-09-30b); see db/data_repairs.go.
+		pendingRepairs, err := db.MissingDataRepairs(ctx, pool)
+		if err != nil {
+			slog.Error("data-repair verification failed", "error", err)
+			os.Exit(1)
+		}
+		if len(pendingRepairs) > 0 {
+			slog.Error("data verification failed — pending production data repair(s) create no schema object, so the object guard cannot see them",
+				"pending_data_repairs", strings.Join(pendingRepairs, ", "))
+			fmt.Fprintln(os.Stderr, db.DataRepairRemediationHint(pendingRepairs))
+			os.Exit(1)
+		}
+		slog.Info("schema and data verification passed — target has every object this binary requires and no pending data repair")
 		return
 	}
 
@@ -263,8 +279,15 @@ func main() {
 			slog.Error("schema preflight failed", "error", err)
 			os.Exit(1)
 		}
-		if len(missing) == 0 {
-			slog.Info("schema already current — no pending migrations")
+		// Data-only repairs (067) create no guard-tracked object, so they are
+		// read from their own registry and merged into the same ordered run.
+		pendingRepairs, err := db.MissingDataRepairs(ctx, pool)
+		if err != nil {
+			slog.Error("data-repair preflight failed", "error", err)
+			os.Exit(1)
+		}
+		if len(missing) == 0 && len(pendingRepairs) == 0 {
+			slog.Info("schema and data already current — no pending migrations")
 			return
 		}
 		for _, object := range missing {
@@ -274,12 +297,12 @@ func main() {
 				os.Exit(1)
 			}
 		}
-		pending := db.PendingMigrations(missing)
+		pending := db.MergePendingMigrations(db.PendingMigrations(missing), pendingRepairs)
 		files := make([]string, 0, len(pending))
 		for _, name := range pending {
 			files = append(files, filepath.Join("migrations", name))
 		}
-		slog.Info("applying pending migrations", "count", len(files), "files", strings.Join(pending, ", "))
+		slog.Info("applying pending migrations and data repairs", "count", len(files), "files", strings.Join(pending, ", "))
 		if err := runFiles(ctx, pool, seedPool, files, useMaintenance); err != nil {
 			slog.Error("apply pending failed", "error", err)
 			os.Exit(1)
@@ -288,7 +311,16 @@ func main() {
 			slog.Error("schema still behind after applying pending migrations", "error", err)
 			os.Exit(1)
 		}
-		slog.Info("pending migrations applied and verified",
+		if remaining, err := db.MissingDataRepairs(ctx, pool); err != nil {
+			slog.Error("data-repair re-verification failed", "error", err)
+			os.Exit(1)
+		} else if len(remaining) > 0 {
+			slog.Error("data repairs still pending after applying",
+				"pending_data_repairs", strings.Join(remaining, ", "))
+			fmt.Fprintln(os.Stderr, db.DataRepairRemediationHint(remaining))
+			os.Exit(1)
+		}
+		slog.Info("pending migrations and data repairs applied and verified",
 			"applied", appliedCount, "skipped", skippedCount)
 		return
 	}

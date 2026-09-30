@@ -1748,6 +1748,18 @@ shared rate-limit key (server-architecture §4).
   `Cache-Control: public, max-age=30, s-maxage=60, stale-while-revalidate=300`
   (`phttp.PublicCache`). College **detail** is intentionally excluded — it
   records a real profile view, so edge-caching it would undercount analytics.
+- **Empty-rail logging (user-directed, 2026-09-30b).** `lib/public-catalog.ts`
+  `publicFetch` logs the endpoint alongside a thrown error
+  (`console.error('[public-catalog]', path, error)`) instead of a bare
+  `console.error(error)`, and `warnEmptyRail` emits one `console.warn` per ISR
+  regeneration when a 2xx payload is empty for a rail that is expected to be
+  non-empty (`/colleges`, `/colleges/stats`, `/colleges/categories`,
+  `/colleges/facets`). A dark catalog is a legitimate HTTP 200 with an empty
+  array — invisible to every other surface — so the Vercel function log is the
+  missing signal; the browser console deliberately stays quiet and the honest
+  Lumina empty state renders. The server-side counterparts are the throttled
+  request-time WARN and the `/healthz` `catalog` block
+  (server-architecture.md §5.17).
 - **429 UX.** `api-client.ts` parses `Retry-After` into a `RateLimitError`
   (`retryAfterMs`). A safe read retries once when the wait is ≤5s; the
   `QueryProvider` retry policy retries a GET 429 up to twice honouring

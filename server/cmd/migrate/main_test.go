@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+
+	"github.com/aarvethu/server/internal/platform/db"
+)
 
 // TestNeedsSuperuserRouting pins the owner/maintenance-pool routing that the
 // runFiles refactor extracted. 062/063/064/066 must route through DB_MAINT_DSN
@@ -32,6 +37,29 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 	for _, file := range app {
 		if needsSuperuser(file) {
 			t.Errorf("needsSuperuser(%q) = true, want false", file)
+		}
+	}
+}
+
+// TestApplyPendingMergesDataRepairs pins the union --apply-pending uses: the
+// data-only repair 067 must be scheduled alongside schema migration 068, in
+// numeric order, through the same runFiles/needsSuperuser routing (067 is
+// already in needsSuperuser's owner set above). Without this the guard could
+// apply 068 and leave a dark catalog (2026-09-30b).
+func TestApplyPendingMergesDataRepairs(t *testing.T) {
+	schema := []string{"068_incident_log.sql"}
+	repairs := []string{"067_public_college_profile_backfill.sql"}
+	got := db.MergePendingMigrations(schema, repairs)
+	want := []string{
+		"067_public_college_profile_backfill.sql",
+		"068_incident_log.sql",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("MergePendingMigrations(%v, %v) = %v, want %v", schema, repairs, got, want)
+	}
+	for _, file := range got {
+		if !needsSuperuser(file) {
+			t.Errorf("pending file %q does not route through the owner pool", file)
 		}
 	}
 }

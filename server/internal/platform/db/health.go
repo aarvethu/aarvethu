@@ -26,6 +26,54 @@ type HealthProbe struct {
 	// Pool exposes pgxpool saturation so a slow /healthz can be attributed to a
 	// cold dependency rather than pool starvation without log archaeology.
 	Pool *PoolStats `json:"pool,omitempty"`
+	// Catalog is an additive, non-fatal public-catalog visibility signal so a
+	// dark catalog (verified colleges exist but the 063 gate hides them all) is
+	// observable on the health surface without log archaeology. It never changes
+	// Status: /healthz must never read as unhealthy (AGENTS §3.9), so an uptime
+	// monitor keyword-checks catalog.dark instead and Render never pulls the
+	// service. Memoized for catalogVisibilityMemoTTL to keep Render's frequent
+	// health pings off Neon.
+	Catalog *CatalogVisibility `json:"catalog,omitempty"`
+}
+
+// CatalogVisibility is the /healthz dark-catalog summary: how many colleges are
+// verified and how many clear the 100% completion gate.
+type CatalogVisibility struct {
+	Verified int  `json:"verified"`
+	Public   int  `json:"public"`
+	Dark     bool `json:"dark"`
+}
+
+// catalogVisibilityMemoTTL bounds how often /healthz recomputes the counts.
+const catalogVisibilityMemoTTL = 60 * time.Second
+
+var (
+	catalogVisibilityMu  sync.Mutex
+	catalogVisibilityVal *CatalogVisibility
+	catalogVisibilityAt  time.Time
+)
+
+// catalogVisibilityCached returns the visibility summary, recomputing at most
+// once per TTL. On a query error it returns the last known value (possibly nil)
+// rather than failing: the health signal is advisory and must never turn a
+// blip into a 503.
+func catalogVisibilityCached(ctx context.Context, pool *pgxpool.Pool) *CatalogVisibility {
+	catalogVisibilityMu.Lock()
+	defer catalogVisibilityMu.Unlock()
+	if catalogVisibilityVal != nil && time.Since(catalogVisibilityAt) < catalogVisibilityMemoTTL {
+		return catalogVisibilityVal
+	}
+	verified, public, err := VisibilityCounts(ctx, pool)
+	if err != nil {
+		return catalogVisibilityVal
+	}
+	catalogVisibilityVal = &CatalogVisibility{
+		Verified: verified,
+		Public:   public,
+		Dark:     ShouldWarnPublicCatalog(verified, public),
+	}
+	catalogVisibilityAt = time.Now()
+	return catalogVisibilityVal
 }
 
 // PoolStats is a credential-free snapshot of pgxpool state.
@@ -67,6 +115,10 @@ func ProbeDependencies(ctx context.Context, pool *pgxpool.Pool, client valkey.Cl
 		AcquireCount:      stat.AcquireCount(),
 		AcquireDurationMS: milliseconds(stat.AcquireDuration()),
 	}
+
+	// Additive, memoized, non-fatal: a dark catalog is visible here but never
+	// degrades Status.
+	probe.Catalog = catalogVisibilityCached(ctx, pool)
 
 	probe.Status = "ok"
 	if !probe.Postgres.OK || !probe.Valkey.OK {

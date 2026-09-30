@@ -1,0 +1,150 @@
+// data_repairs.go closes the remaining blind spot in the schema guard.
+//
+// VerifySchema (schema.go) proves every relation, function, enum label and
+// migration-added column is present, but it cannot see a *data-only* repair: a
+// numbered, idempotent migration that creates no schema object and only heals
+// rows. 067_public_college_profile_backfill.sql is the concrete instance — it
+// fixes the four seeded verified colleges so the 063 100%-completion visibility
+// gate stops hiding them. It creates nothing the object guard tracks, so
+// go run ./cmd/migrate --verify passed green on a dark catalog, --apply-pending
+// could never schedule it, and the incident remediation hint named only 068,
+// leaving 067 unapplied (the 2026-09-30b incident, docs/DEPLOYMENT.md §5).
+//
+// This registry makes such a repair visible: each entry carries an `Applied`
+// SQL predicate that is true once the repair's effect is present. cmd/migrate
+// --verify turns a missing data repair into a non-zero exit, and
+// --apply-pending applies it alongside the schema migrations, in numeric order.
+//
+// The predicate is deliberately scoped to the demo rows 067 writes (the same
+// hardcoded UUIDs 067 and seed.sql use), not to "public_colleges > 0": a
+// deployment with no demo data, or a real college that is legitimately
+// incomplete, must never raise a false alarm.
+package db
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// DataRepair is one data-only, numbered migration the guard can reason about.
+type DataRepair struct {
+	// File is the migration filename under server/migrations.
+	File string
+	// Name is the short operator-facing label used in logs.
+	Name string
+	// Applied is a SQL query returning a single boolean: true once the
+	// repair's effect is present, false while the repair is still pending.
+	Applied string
+}
+
+// dataRepairs is the registry of data-only migrations the guard tracks. Keep it
+// in sync when a new data backfill is written; the migration it names must
+// exist under server/migrations (enforced by TestDataRepairsWellFormed).
+var dataRepairs = []DataRepair{
+	{
+		File: "067_public_college_profile_backfill.sql",
+		Name: "public college profile backfill (hero media + SASC/CUS profile rows)",
+		// True when no seeded verified college is missing hero media. NOT EXISTS
+		// is true when the demo rows are absent entirely, so a real deployment
+		// without demo data never trips the check.
+		Applied: `SELECT NOT EXISTS (
+			SELECT 1 FROM catalog.colleges
+			WHERE id IN (
+				'11111111-0000-0000-0000-000000000001',
+				'22222222-0000-0000-0000-000000000002',
+				'33333333-0000-0000-0000-000000000003',
+				'44444444-0000-0000-0000-000000000004')
+			  AND (COALESCE(btrim(logo_url), '') = '' OR COALESCE(btrim(image_url), '') = ''))`,
+	},
+}
+
+// MissingDataRepairs returns the migration files whose data-repair effect is
+// absent, in numeric order. It runs on the runtime app pool: catalog.colleges
+// has a public read policy (colleges_public_read), so the check sees the same
+// rows the request path does. It is the data counterpart to
+// MissingSchemaObjects and shares migrationOrder so --apply-pending can merge
+// both sets into one correctly-ordered run.
+func MissingDataRepairs(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
+	var missing []string
+	for _, repair := range dataRepairs {
+		var applied bool
+		if err := pool.QueryRow(ctx, repair.Applied).Scan(&applied); err != nil {
+			return nil, fmt.Errorf("check data repair %s: %w", repair.File, err)
+		}
+		if !applied {
+			missing = append(missing, repair.File)
+		}
+	}
+	sortMigrationFiles(missing)
+	return missing, nil
+}
+
+// MergePendingMigrations unions the schema-migration files with the data-repair
+// files into one ordered, de-duplicated list. It is pure so the union ordering
+// (a data repair must run alongside the schema migrations, earliest number
+// first — 067 before 068) is unit-tested without a database.
+func MergePendingMigrations(schemaFiles, dataRepairFiles []string) []string {
+	seen := map[string]bool{}
+	var files []string
+	for _, file := range schemaFiles {
+		if file == "" || seen[file] {
+			continue
+		}
+		seen[file] = true
+		files = append(files, file)
+	}
+	for _, file := range dataRepairFiles {
+		if file == "" || seen[file] {
+			continue
+		}
+		seen[file] = true
+		files = append(files, file)
+	}
+	sortMigrationFiles(files)
+	return files
+}
+
+// DataRepairRemediationHint is the copy-pasteable operator runbook for pending
+// data repairs. Mirrors RemediationHint's contract: prefixed with `cd server`,
+// targeted with --confirm-host, offering the one-command --apply-pending path
+// plus the per-file --only commands in numeric order.
+func DataRepairRemediationHint(files []string) string {
+	if len(files) == 0 {
+		return ""
+	}
+	var hint strings.Builder
+	hint.WriteString("\n  pending data repair(s) — these create no schema object, so the schema object guard cannot see them:")
+	for _, file := range files {
+		fmt.Fprintf(&hint, "\n    %s", file)
+	}
+	hint.WriteString("\n  preferred — apply every pending migration and data repair in one ordered, self-verifying run (owner-role DDL DSN):")
+	fmt.Fprint(&hint, "\n    cd server")
+	fmt.Fprint(&hint, "\n    DB_DSN=<owner-direct-dsn> DB_MAINT_DSN=<owner-direct-dsn> go run ./cmd/migrate/ --apply-pending --confirm-host=<host-of-that-DSN>")
+	hint.WriteString("\n  or one file per run, in numeric order (earlier files first; enum labels must commit before later files use them):")
+	fmt.Fprint(&hint, "\n    cd server")
+	for _, file := range files {
+		fmt.Fprintf(&hint,
+			"\n    DB_DSN=<owner-direct-dsn> DB_MAINT_DSN=<owner-direct-dsn> go run ./cmd/migrate/ --only=%s --confirm-host=<host-of-that-DSN>",
+			file)
+	}
+	hint.WriteString("\n  confirm the DSN host matches this Render service's DB_DSN, then re-check with:")
+	fmt.Fprint(&hint, "\n    cd server")
+	fmt.Fprint(&hint, "\n    go run ./cmd/migrate/ --verify")
+	return hint.String()
+}
+
+// sortMigrationFiles orders filenames by their numeric prefix then name, the
+// same order migrations must run in. Shared by MissingSchemaObjects' consumers
+// (PendingMigrations) and MissingDataRepairs so the two never disagree.
+func sortMigrationFiles(files []string) {
+	sort.Slice(files, func(i, j int) bool {
+		if left, right := migrationOrder(files[i]), migrationOrder(files[j]); left != right {
+			return left < right
+		}
+		return files[i] < files[j]
+	})
+}

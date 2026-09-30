@@ -25,9 +25,23 @@ async function publicFetch<T>(path: string, revalidate = 300): Promise<T | null>
     if (!response.ok) throw new Error(`public catalog request failed: ${response.status}`);
     return response.json() as Promise<T>;
   } catch (error) {
-    console.error(error);
+    // Keep the endpoint in the log line; a bare `console.error(error)` lost the
+    // context of which public read failed.
+    console.error('[public-catalog]', path, error);
     return null;
   }
+}
+
+// warnEmptyRail surfaces a 2xx-but-empty public rail in the server-function log
+// (Vercel). A dark catalog is a legitimate HTTP 200 with an empty array, so it
+// produced no error on any surface (2026-09-30b); one line per ISR regeneration
+// is that missing signal. The browser console stays quiet on purpose — an empty
+// catalog renders the honest Lumina empty state (a recorded decision, not an
+// oversight).
+function warnEmptyRail(path: string, detail: string): void {
+  console.warn(
+    `[public-catalog] ${path} returned an empty payload (${detail}) — the public catalog may be dark; see docs/DEPLOYMENT.md §5`,
+  );
 }
 
 export const getPublicCollege = cache(async (identifier: string): Promise<CollegeDetail | null> => {
@@ -47,21 +61,37 @@ export async function getPublicCollegeSitemap(): Promise<CollegeSitemapEntry[]> 
 // falls back to the client hook fetching normally.
 
 export async function getLandingColleges(): Promise<LandingColleges | null> {
-  return publicFetch<LandingColleges>('/colleges?sort=rating&limit=4', 60);
+  const payload = await publicFetch<LandingColleges>('/colleges?sort=rating&limit=4', 60);
+  if (payload && payload.colleges.length === 0) warnEmptyRail('/colleges', 'colleges: 0');
+  return payload;
 }
 
 export async function getLandingPlatformStats(): Promise<PlatformStats | null> {
   const payload = await publicFetch<{ stats: PlatformStats }>('/colleges/stats', 60);
+  if (payload && payload.stats.verified_colleges === 0) {
+    warnEmptyRail('/colleges/stats', 'verified_colleges: 0');
+  }
   return payload?.stats ?? null;
 }
 
 export async function getLandingCategories(): Promise<CategoryCount[] | null> {
   const payload = await publicFetch<{ categories: CategoryCount[] }>('/colleges/categories', 60);
+  if (payload && payload.categories.length === 0) warnEmptyRail('/colleges/categories', 'categories: 0');
   return payload?.categories ?? null;
 }
 
 export async function getLandingSearchFacets(): Promise<SearchFacets | null> {
   const payload = await publicFetch<{ facets: SearchFacets }>('/colleges/facets', 60);
+  if (payload) {
+    const { ownership, course_level, states } = payload.facets;
+    if (
+      (ownership?.length ?? 0) === 0 &&
+      (course_level?.length ?? 0) === 0 &&
+      (states?.length ?? 0) === 0
+    ) {
+      warnEmptyRail('/colleges/facets', 'facets: empty');
+    }
+  }
   return payload?.facets ?? null;
 }
 

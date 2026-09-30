@@ -613,6 +613,26 @@ migration step, never to process startup (DEPLOYMENT.md §5).
   (`admission_fee`) is otherwise invisible to the relation/function/enum
   checks, which is how `GET /college/portal` 500'd with SQLSTATE 42703 in
   production while `--verify` still passed.
+- **Data-repair registry (user-directed, 2026-09-30b):** `data_repairs.go` is
+  the counterpart for data-only migrations that create no schema object (067
+  `067_public_college_profile_backfill.sql`). Each `DataRepair` names its
+  migration `File`, an operator `Name`, and an `Applied` SQL predicate;
+  `MissingDataRepairs(ctx, pool)` returns the pending files in numeric order and
+  `MergePendingMigrations(schema, data)` unions them with the object-mapped
+  files. The predicate is scoped to the demo rows the repair writes, so a real
+  deployment never false-alarms. `cmd/migrate --verify` exits non-zero on a
+  pending data repair and `--apply-pending` applies it alongside the schema
+  migrations. Before this, `--verify` passed green on a dark public catalog
+  because 067 has no guard-tracked object to be missing.
+- **Dark-catalog observability:** `cmd/server` derives the "public catalog is
+  empty" warning's remediation from `db.MissingDataRepairs`; the catalog service
+  emits a throttled WARN (`Service.noteEmptyPublicRead`, atomic-gated once per
+  5 minutes) when a public read returns zero rows; and
+  `db.ProbeDependencies` adds a non-fatal, 60s-memoized
+  `catalog:{verified,public,dark}` block to `/healthz` (`db.VisibilityCounts` +
+  `ShouldWarnPublicCatalog`). `status` deliberately stays `ok` so Render never
+  pulls the service (AGENTS §3.9); the block is for an external monitor or a
+  human reading the health JSON.
 - **Self-remediating hints (2026-09-27, corrected 2026-09-29):**
   `requiredObjectMigrations` maps every required object to the migration that
   creates it; `MissingSchemaObjects(ctx, pool)` is the read-only check and
@@ -629,10 +649,14 @@ migration step, never to process startup (DEPLOYMENT.md §5).
   skipping it. `schema_test.go` proves every required object maps to a real file,
   that ordering/dedup is correct, and (`TestRemediationHintIsExecutable`) that
   the hint contains `cd server`, `--confirm-host=`, each pending file exactly
-  once in order, `--apply-pending`, and `--verify`.
+  once in order, `--apply-pending`, and `--verify`. `data_repairs_test.go`
+  mirrors this for `DataRepairRemediationHint` and proves every `DataRepair.File`
+  exists under `server/migrations`.
 
 Files: `server/internal/platform/db/schema.go`,
-`server/internal/platform/db/schema_test.go`, `server/cmd/server/main.go`.
+`server/internal/platform/db/data_repairs.go`,
+`server/internal/platform/db/schema_test.go`,
+`server/internal/platform/db/data_repairs_test.go`, `server/cmd/server/main.go`.
 
 ### 5.17a Migration safety harness (`cmd/migrate`)
 (user-directed, 2026-09-27)
@@ -641,9 +665,11 @@ Files: `server/internal/platform/db/schema.go`,
 silently run against the wrong database (the failure mode behind the 2026-09-27
 incident, DEPLOYMENT.md §5):
 
-- `--verify` — connect to the target and run `db.VerifySchema`; prints the
-  missing objects and exits non-zero. Read-only pre/post release gate; honors
-  `--local`.
+- `--verify` — connect to the target and run `db.VerifySchema` **and**
+  `db.MissingDataRepairs`; prints the missing objects/pending data repairs and
+  exits non-zero. Read-only pre/post release gate; honors `--local`. Since
+  2026-09-30b it no longer passes green on a dark catalog when a data-only
+  repair (067) is pending.
 - `--plan` — list the migration/seed files that would run, ordered, without
   executing or connecting.
 - `--dsn-env=NAME` — source the DDL DSN from an explicit env var, keeping the
@@ -652,17 +678,21 @@ incident, DEPLOYMENT.md §5):
   DSN; the run aborts when the DSN host does not match. It logs
   `target_host` / `database` / `role` and reports a per-file
   `applied | skipped` line plus `run complete applied=N skipped=M`.
-- `--apply-pending` (2026-09-29) — the self-remediating counterpart to
-  `--verify`: connect, call `db.MissingSchemaObjects`, and if anything is
-  missing apply exactly the migrations `PendingMigrations`/`RequiredObjectMigration`
-  resolve (hard-failing an unmapped object) through the same per-file routing as
-  a manual run, then re-run `db.VerifySchema` and exit non-zero if still behind.
+- `--apply-pending` (2026-09-29; data repairs 2026-09-30b) — the
+  self-remediating counterpart to `--verify`: connect, call
+  `db.MissingSchemaObjects` and `db.MissingDataRepairs`, union the two file sets
+  with `db.MergePendingMigrations` (numeric order), and if anything is pending
+  apply exactly the migrations `PendingMigrations`/`RequiredObjectMigration` and
+  the `dataRepairs` registry resolve (hard-failing an unmapped object) through
+  the same per-file routing as a manual run, then re-run both checks and exit
+  non-zero if still behind.
   It is mutating, so the `--confirm-host` gate applies, and it is rejected in
   combination with `--verify`/`--plan`/`--reset`/`--only`/`--demo`. The per-file
   routing (seed RLS `FORCE` toggle + owner-pool selection) lives in the shared
   `runFiles`/`needsSuperuser` helpers so the normal run, `--only`,
   `--migrations-only`, and `--apply-pending` cannot diverge; `needsSuperuser` is
-  unit-tested in `cmd/migrate/main_test.go`.
+  unit-tested in `cmd/migrate/main_test.go` (which also pins that 067 and 068 are
+  merged and routable).
 - **No deploy-time migration path (user-directed, 2026-09-30):** `render.yaml`
   has **no** `preDeployCommand` (the former Render pre-deploy added 2026-09-29
   was removed) and migrations never run from server startup. The image still

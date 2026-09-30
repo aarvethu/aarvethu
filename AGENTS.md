@@ -213,9 +213,15 @@
    `platform_amount = 0`). Fee bounds come from `system.profile_fields`
    (defaults ₹1–₹750 application, ₹1–₹10,000 admission; the DB CHECKs remain
    the outer wall). An unset admission fee leaves the offer CTA disabled; the
-   API rejects payment with a clear message. **Consequence:** colleges that have
-   not listed an admission fee stay below 100% and are hidden from student
-   search until they do (the intended "unpriced = incomplete = hidden").
+   API rejects payment with a clear message. **Correction (2026-09-30):**
+   `admission_fee` is `required = true` but `completion = false` in the 064
+   seed (`system.profile_fields`, migration 064 line ~306), so it gates the
+   profile *save* and the payment CTA only — it does **not** affect
+   `completion_percent` or the public visibility gate. The earlier
+   "unpriced = incomplete = hidden" claim was false and actively misdirected
+   the 2026-09-30b triage; the completion score is 13 fixed checks in
+   `catalog.fn_profile_completion_row` (063), none of which read
+   `admission_fee`.
  - **Completion is schema-driven.** `catalog.fn_profile_completion_row` loops
    `system.profile_sections` (completion_kind `all_required`/`any_required`/
    `custom`/`none`); a `completion` flag on `profile_fields` separates the
@@ -308,12 +314,24 @@
  - **Server image still ships the tools:** `server/Dockerfile` carries both
    `/bin/server` and `/bin/migrate` plus `migrations/` under `WORKDIR /app`.
  - **One-command remediation:** `cmd/migrate --apply-pending` reads
-   `db.MissingSchemaObjects`, applies exactly the migrations the object→file
-   registry resolves (refusing an unmapped object) through the shared
-   `runFiles`/`needsSuperuser` routing, then re-verifies. The guard's failure
-   hint (`db.RemediationHint`) is executable: `cd server`,
-   `--confirm-host=<host>`, per-file `--only=` in order, `--apply-pending`, and
-   `--verify`.
+   `db.MissingSchemaObjects` **and** `db.MissingDataRepairs`, unions the two file
+   sets (`db.MergePendingMigrations`, numeric order), applies exactly the
+   migrations the object→file registry and the data-repair registry resolve
+   (refusing an unmapped object) through the shared
+   `runFiles`/`needsSuperuser` routing, then re-verifies both. The guard's
+   failure hints (`db.RemediationHint`, `db.DataRepairRemediationHint`) are
+   executable: `cd server`, `--confirm-host=<host>`, per-file `--only=` in order,
+   `--apply-pending`, and `--verify`.
+  - **Data-repair registry (2026-09-30b fix):** `db/data_repairs.go` tracks
+    data-only, idempotent repairs that create no schema object. Each entry names
+    the migration file and an `Applied` SQL predicate; `MissingDataRepairs`
+    returns the pending files and `--verify` now exits non-zero on one instead of
+    passing green. The only entry is 067
+    (`067_public_college_profile_backfill.sql`); its predicate is scoped to the
+    four demo UUIDs 067/seed write, so a real deployment with no demo data (or a
+    genuinely incomplete real college) never false-alarms. Keep the registry in
+    sync when a new data backfill is written; `data_repairs_test.go` enforces
+    that every `File` exists under `server/migrations`.
   - **Incident (2026-09-29):** binary required 063/064, production was behind by
     number (063/064 missing); the guard failed the deploy as designed. See
     `docs/DEPLOYMENT.md` §5 and `docs/server-architecture.md` §5.17/§5.17a.
@@ -340,11 +358,18 @@
      with `TRUNCATE`) could never repair Neon. All gated list endpoints returned
      HTTP 200 with empty arrays; detail pages still worked; nothing logged it.
      `067_public_college_profile_backfill.sql` is the production-safe, idempotent
-     data repair (apply with `--only=067_…`; a data-only migration has no
-     guard-tracked object, so `--verify`/`--apply-pending` cannot see it). To end
+     data repair (now tracked by the `db/data_repairs.go` registry, so `--verify`
+     exits non-zero until it is applied and `--apply-pending` schedules it
+     alongside 068). To end
      the silence: `printSummary` prints `verified_colleges` vs `public_colleges`,
      `cmd/server` logs a boot warning via `db.VisibilityCounts` /
-     `ShouldWarnPublicCatalog` (log-only), and `landing-view.tsx` no longer
+     `ShouldWarnPublicCatalog` (log-only), `cmd/server` also derives the warning's
+     remediation from `db.MissingDataRepairs`, the request path logs a throttled
+     WARN when a public read returns zero rows (`catalog.Service.noteEmptyPublicRead`),
+     `/healthz` carries an additive `catalog:{verified,public,dark}` block
+     (`db.ProbeDependencies`, memoized 60s, never degrades `status`), the Vercel
+     server console warns once per ISR refresh on an empty rail
+     (`lib/public-catalog.ts`), and `landing-view.tsx` no longer
      latches an empty ISR payload as `initialData`. **Rule: `seed/seed.sql` is
      dev-only — never run it against Neon; production data repairs ship as a
      numbered migration.** See `docs/DEPLOYMENT.md` §5.
