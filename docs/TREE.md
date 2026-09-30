@@ -229,7 +229,7 @@ client/web/
 server/
 ├── .env                           # Server env: DB_DSN, DB_MAINT_DSN, JWT, Valkey, R2, OTP_DEV_CODE, OTP_MOCK_ENABLED…
 ├── .gitignore
-├── Dockerfile                     # Multi-stage Go 1.22 build for Render/Docker; ships /bin/server + /bin/migrate + migrations/ (pre-deploy)
+├── Dockerfile                     # Multi-stage Go 1.22 build for Render/Docker; ships /bin/server + /bin/migrate + migrations/ (manual migration, no deploy-time step)
 ├── go.mod                          # module github.com/aarvethu/server, go 1.22, chi/v5
 ├── go.sum                          # Dependency checksums
 ├── cmd/

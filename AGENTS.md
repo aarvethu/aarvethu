@@ -281,29 +281,33 @@
    (`revalidate = 60`) that seeds the client hooks with `initialData`; do not add
    new uncached landing fetches. Identity-free public reads send `phttp.PublicCache`.
 
- ### 3.10 Migrations ship with the binary in Render's pre-deploy (user-directed, 2026-09-29)
- - **The invariant is preserved:** migrations still **never** run from server
-   startup. The boot guard `db.VerifySchema` (`cmd/server/main.go`) remains the
-   backstop that turns a drifted deploy into a loud process-start failure.
- - **New explicit deploy-time path:** `render.yaml`'s `preDeployCommand` runs the
-   freshly built `/bin/migrate --apply-pending --dsn-env=DB_MAINT_DSN
-   --confirm-host=<direct-neon-host>` after the image build and before the new
-   instance goes live. A failure aborts the deploy and the previous healthy
-   instance keeps serving. `server/Dockerfile` ships both `/bin/server` and
-   `/bin/migrate` plus `migrations/` under `WORKDIR /app`. A full
+ ### 3.10 Migrations are manual; never run at deploy time (user-directed, 2026-09-30)
+ - **No deploy-time migration path.** `render.yaml` has **no**
+   `preDeployCommand` (removed 2026-09-30) and migrations **never** run from
+   server startup. Every schema change is applied manually from a developer
+   machine with `go run ./cmd/migrate/ --only=NNN_….sql --confirm-host=…` (or
+   `--apply-pending`); `docs/DEPLOYMENT.md` §5 is the runbook. A full
    `--migrations-only` replay is intentionally **not** used: 037 drops a table
    that 010/013/015/016 still reference, so replaying from 001 hard-fails on an
    already-migrated database (`--apply-pending` touches only missing objects).
+ - **Boot check is a warning, not a gate.** `cmd/server` still calls
+   `db.VerifySchema` (so drift is reported loudly with a copy-pasteable fix
+   command) but on failure it logs and **continues booting** — it no longer
+   `os.Exit(1)`. A deploy is therefore never blocked by schema drift; the
+   accepted trade-off is that an endpoint whose columns have not shipped can 500
+   until the migration is run.
+ - **Server image still ships the tools:** `server/Dockerfile` carries both
+   `/bin/server` and `/bin/migrate` plus `migrations/` under `WORKDIR /app`.
  - **One-command remediation:** `cmd/migrate --apply-pending` reads
    `db.MissingSchemaObjects`, applies exactly the migrations the object→file
    registry resolves (refusing an unmapped object) through the shared
    `runFiles`/`needsSuperuser` routing, then re-verifies. The guard's failure
-   hint (`db.RemediationHint`) is now executable: `cd server`,
+   hint (`db.RemediationHint`) is executable: `cd server`,
    `--confirm-host=<host>`, per-file `--only=` in order, `--apply-pending`, and
    `--verify`.
-  - **Incident (2026-09-29):** binary required 063/064, production was at 062, the
-    guard failed the deploy as designed. See `docs/DEPLOYMENT.md` §5 and
-    `docs/server-architecture.md` §5.17/§5.17a.
+  - **Incident (2026-09-29):** binary required 063/064, production was behind by
+    number (063/064 missing); the guard failed the deploy as designed. See
+    `docs/DEPLOYMENT.md` §5 and `docs/server-architecture.md` §5.17/§5.17a.
   - **Column-aware guard (2026-09-29b):** `db.requiredColumns` +
     a `pg_attribute` check close the blind spot where a column-only migration
     (`ALTER TABLE ADD COLUMN`, e.g. 062's `admission_fee`) was invisible to the
@@ -314,6 +318,13 @@
     and the rule is now explicit: **never edit an applied migration; append a
     new one.** See `docs/DEPLOYMENT.md` §5 and `docs/server-architecture.md`
     §5.17.
+  - **Incident (2026-09-30):** the 062 column and the 14 `065` indexes were still
+    absent in production and the guard (then fatal) blocked a healthy deploy.
+    Both were applied manually (`applied=1 skipped=0`), the `preDeployCommand`
+    was deleted, and the guard was demoted to log-only. The earlier "production
+    was at 062" wording was false and is corrected in `docs/DEPLOYMENT.md` §5.
+    Out of scope: the latent `configschema` tagline allowlist entry (column
+    dropped in 032).
 
  ### 4. Verification
  - **Server:** `go build ./...`, `go vet ./...`, `go test ./...`.

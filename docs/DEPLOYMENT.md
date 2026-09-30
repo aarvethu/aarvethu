@@ -386,33 +386,23 @@ read. Do **not** point `DB_DSN` at `neondb_owner` for the runtime — its
 `migrations/NNN_*.sql` file, the schema must reach Neon in the same release as
 the binary. The API binary and its database schema must ship as one release;
 deploying the binary first can leave current SQL querying objects that do not
-exist yet. **Primary path (2026-09-29):** `render.yaml`'s `preDeployCommand`
-runs `migrate --apply-pending` inside the freshly built image, after the build
-and before the new instance goes live, so the pipeline executes the step humans
-kept skipping. A pre-deploy failure aborts the deploy and the previous healthy
-instance keeps serving. The server also enforces the contract at boot with the
-startup schema guard (below): a drifted deploy exits non-zero instead of serving
-request-time 500s.
+exist yet. **Migrations are a manual release step (user-directed deviation,
+2026-09-30).** Nothing migration-related runs when the backend deploys —
+`render.yaml` has **no** `preDeployCommand` and the server's boot schema check is
+log-only (it warns, it never exits). The operator applies the migration from a
+developer machine before or alongside the release per the checklist below. The
+trade-off is explicit and accepted: if a deploy ships code ahead of its columns,
+the affected endpoint can 500 until someone runs the migration — but the boot log
+contains the full copy-pasteable fix command (the guard's `RemediationHint`).
 
-**Primary path — Render pre-deploy (no manual step).** Both binaries and the
-`migrations/` directory ship in the image (`server/Dockerfile`), and
-`render.yaml` sets:
-
-```
-preDeployCommand: /bin/sh -c 'cd /app && /bin/migrate --apply-pending --dsn-env=DB_MAINT_DSN --confirm-host=<direct-neon-host>'
-```
-
-`--apply-pending` reads the boot guard's missing-object set
-(`db.MissingSchemaObjects`), applies exactly the migrations that create them
-(`PendingMigrations`/`RequiredObjectMigration`) in order through the same
-per-file routing as a manual run, then re-runs `db.VerifySchema`; it is a no-op
-when the database is current and refuses to guess any missing object with no
-mapping. `--dsn-env=DB_MAINT_DSN` names the owner DDL target explicitly, and
-`--confirm-host` is version-controlled topology (the same precedent as
-`TRUSTED_PROXY_HOPS=4`): if the dashboard's `DB_MAINT_DSN` is ever repointed at
-another project, the pre-deploy aborts instead of migrating the wrong database.
-Migrations still **never** run from server startup — the boot guard remains the
-backstop.
+**Primary path — manual migration from a developer machine (2026-09-30).** The
+release checklist below is the primary path. The former Render `preDeployCommand`
+"primary path (2026-09-29)" is **deprecated/removed** (user-directed, 2026-09-30):
+it added a deploy-time failure mode (an aborted pre-deploy blocked an otherwise
+healthy release) and was not reliably invoked, so it was deleted from
+`render.yaml`. `server/Dockerfile` still ships both `/bin/server` and
+`/bin/migrate` plus `migrations/` under `WORKDIR /app`, and the local tools
+(`--verify` / `--apply-pending` / `--only`) are unchanged.
 
 > **Why not a full `--migrations-only` replay (2026-09-29 finding).** A full
 > replay is *not* idempotent end-to-end: `037_drop_application_documents.sql`
@@ -438,8 +428,8 @@ backstop.
 > `065_recreate_missing_indexes.sql` repairs them. Editing an applied file is
 > also invisible in review (the changed file was already "applied").
 
-**Migration release checklist (manual fallback).** Use this only when the
-pre-deploy path is unavailable.
+**Migration release checklist (primary path, 2026-09-30).** There is no
+deploy-time migration path; this is how every schema change ships.
 
 > **Rule for every migration commit: never edit a migration that has been
 > applied; append a new one.** The runner skips a whole file on the first
@@ -521,15 +511,17 @@ Verification: the migrate tool's `printSummary` prints row counts (expect
 curl https://<render-app>.onrender.com/api/colleges?limit=1   # → 200
 ```
 
-**Startup schema guard (2026-09-26).** `cmd/server` calls `db.VerifySchema`
-(`internal/platform/db/schema.go`) after connecting Postgres and before binding
-the port. It checks every relation, database function, migration-added enum
-label, and migration-added column the server references; on any absence it logs
-the full missing list and exits non-zero. Render therefore keeps the previous healthy instance instead of
-serving a binary whose schema has not shipped. This converts the 2026-09-26
+**Startup schema guard (2026-09-26; log-only since 2026-09-30).** `cmd/server`
+calls `db.VerifySchema` (`internal/platform/db/schema.go`) after connecting
+Postgres and before binding the port. It checks every relation, database
+function, migration-added enum label, and migration-added column the server
+references; on any absence it **logs** the full missing list (with its
+copy-pasteable remediation command) and **continues booting** — it no longer
+exits non-zero (user-directed deviation, 2026-09-30). It converts the 2026-09-26
 incident — a deploy running ahead of migrations produced
 `relation "catalog.college_card_clicks" does not exist` (SQLSTATE 42P01) at
-request time — into a loud, deploy-time failure. Keep the guard's
+request time — into a loud boot-time warning; enforcement belongs to the manual
+migration step, never to process startup. Keep the guard's
 `requiredRelations` / `requiredFunctions` / `requiredEnumValues` /
 `requiredColumns` lists in sync when a migration adds an object the server
 queries. `requiredColumns` exists because a column added by `ALTER TABLE` is
@@ -550,10 +542,12 @@ in order, `--apply-pending`, and `--verify`. `--apply-pending` itself refuses to
 guess any missing object that has no migration mapping.
 
 > **Incident record (2026-09-29) — binary required 063/064, production database
-> at 062; guard failed the deploy as designed.** Commits 56d05f8/16163c4 shipped
+> at 062 *by number*; guard failed the deploy as designed.** Commits 56d05f8/16163c4 shipped
 > `063_profile_completion_gate.sql` and `064_admin_config_tables.sql` into
 > `server/migrations/` but migrations are a manual release step and nothing in
-> the pipeline ran them, so Neon stayed at 062. The boot guard found 5 missing
+> the pipeline ran them, so Neon stayed behind. *(Corrected 2026-09-30: the
+> "production was at 062" claim was false — 062's `admission_fee` column was
+> never applied either; see the 2026-09-30 incident below.)* The boot guard found 5 missing
 > objects — `catalog.fn_profile_completion` (063) and
 > `system.{growth_levels,growth_metrics,profile_fields,profile_sections}` (064)
 > — and exited non-zero, so Render aborted the deploy and kept the previous
@@ -608,6 +602,20 @@ guess any missing object that has no migration mapping.
 > Separately, the 13 `010_indexes.sql` indexes and `048`'s index that were
 > never applied (in-place edits to already-applied files) are recreated by
 > `065_recreate_missing_indexes.sql`.
+
+> **Incident record (2026-09-30) — boot guard blocked deploys; deploy-time
+> triggers removed.** The 2026-09-29b column gap was never actually applied to
+> production: `062_college_admission_fee.sql` (its `admission_fee` column + the
+> `ck_college_admission_application_fee` constraint) was absent, and the same
+> was true of the 14 indexes repaired by `065_recreate_missing_indexes.sql`
+> (applied 2026-09-30: `applied=1 skipped=0` for both, verified by a direct
+> read). The deploy-time guard then aborted a deploy that would otherwise have
+> booted clean, blocking a healthy release. Per user direction, both deploy-time
+> triggers were removed: `render.yaml`'s `preDeployCommand` was deleted and the
+> server boot guard was demoted to log-only (it warns with the full remediation
+> command, never exits). The manual migration checklist above is now the primary
+> path. Out of scope and unaddressed: the latent `configschema` tagline
+> allowlist entry (its column was dropped in 032).
 
 > **Incident record (2026-09-27) — binary ahead of the production database ⇒ old
 > instance keeps serving.** A deploy whose binary referenced migrations

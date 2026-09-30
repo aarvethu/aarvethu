@@ -52,17 +52,20 @@ func main() {
 		slog.Info("db keepalive started", "interval", cfg.DB.KeepaliveInterval)
 	}
 
-	// Fail fast when the binary is ahead of the database. Migrations do not run
-	// from server startup, so a deploy that ships code before its migrations
-	// must not serve traffic (docs/DEPLOYMENT.md §5).
+	// Report schema drift loudly but never block the deploy (user-directed
+	// deviation, 2026-09-30). Migrations are a manual release step
+	// (docs/DEPLOYMENT.md §5); if the binary is ahead of the database the check
+	// logs the full missing list with its copy-pasteable remediation command
+	// and boot continues. Enforcement belongs to the manual migration step, not
+	// to process startup.
 	schemaCtx, schemaCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	schemaErr := db.VerifySchema(schemaCtx, pool)
 	schemaCancel()
 	if schemaErr != nil {
-		slog.Error("schema verification failed", "error", schemaErr)
-		os.Exit(1)
+		slog.Error("schema verification failed — run the manual migration step (docs/DEPLOYMENT.md §5)", "error", schemaErr)
+	} else {
+		slog.Info("schema verified")
 	}
-	slog.Info("schema verified")
 
 	vclient, err := db.NewValkey(ctx, cfg.Valkey)
 	if err != nil {

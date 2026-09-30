@@ -575,9 +575,11 @@ and the invoice writer.
 relations, database functions, migration-added enum labels, and migration-added
 columns the server queries. `cmd/server/main.go` runs `db.VerifySchema` after the Postgres pool is
 created and before the listener starts. If any object is missing it logs the
-full list and exits non-zero, so a deploy whose binary is ahead of its
-migrations fails at startup instead of returning `42P01` at request time
-(DEPLOYMENT.md §5).
+full list (with the copy-pasteable remediation command) and **continues
+booting** — it does not exit (user-directed deviation, 2026-09-30). A deploy
+whose binary is ahead of its migrations therefore boots with a loud warning
+instead of returning `42P01` at request time; enforcement belongs to the manual
+migration step, never to process startup (DEPLOYMENT.md §5).
 
 - **Read-only and RLS-free:** it runs on the runtime `aarvethu_app` pool so it
   checks the same catalog the request path sees; `to_regclass`, `pg_proc`, and
@@ -641,15 +643,13 @@ incident, DEPLOYMENT.md §5):
   `runFiles`/`needsSuperuser` helpers so the normal run, `--only`,
   `--migrations-only`, and `--apply-pending` cannot diverge; `needsSuperuser` is
   unit-tested in `cmd/migrate/main_test.go`.
-- **Render pre-deploy (2026-09-29):** `render.yaml` runs
-  `/bin/migrate --apply-pending --dsn-env=DB_MAINT_DSN --confirm-host=…`
-  between the image build and the new instance start (the image ships both
-  binaries and `migrations/`). `--apply-pending` applies only the migrations
-  whose guard-tracked objects are absent, so it is safe on an already-migrated
-  database; a full `--migrations-only` replay is not (037 drops a table that
-  010/013/015/016 still reference). The schema therefore ships with the binary;
-  the boot guard stays the backstop. Migrations still **never** run from server
-  startup (the architecture invariant is unchanged).
+- **No deploy-time migration path (user-directed, 2026-09-30):** `render.yaml`
+  has **no** `preDeployCommand` (the former Render pre-deploy added 2026-09-29
+  was removed) and migrations never run from server startup. The image still
+  ships both binaries and `migrations/`, and the local tools (`--verify` /
+  `--plan` / `--only` / `--apply-pending`) are unchanged; the operator runs them
+  manually per DEPLOYMENT.md §5. The boot guard is now log-only — it warns, it
+  does not exit — so a deploy is never blocked by schema drift.
 
 `resolveFiles` and `parseDSNHost` are pure helpers so file selection and host
 parsing are testable without a database. Files: `server/cmd/migrate/main.go`.
