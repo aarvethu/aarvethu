@@ -8,11 +8,12 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import { Btn, Modal, TInput } from '@/components/ui';
+import { Btn, Modal, TInput, InfoButton } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/ui/student-feedback';
 import { StudentCard, StudentCardHeader, StudentCardTitle } from '@/components/ui/student-card';
 import { useToast } from '@/lib/toast-context';
+import { ADMIN_HELP } from './help-content';
 import {
   useAdminPartners, useCreatePartner, useUpdatePartner, useDeletePartner, useReorderPartners,
   type AdminPartner,
@@ -66,7 +67,10 @@ export function PartnersPanel() {
         return (
           <StudentCard key={kind}>
             <StudentCardHeader className="flex items-center justify-between gap-3 pb-2">
-              <StudentCardTitle className="text-lg">{KIND_LABEL[kind]}</StudentCardTitle>
+              <div className="flex items-center gap-1">
+                <StudentCardTitle className="text-lg">{KIND_LABEL[kind]}</StudentCardTitle>
+                <InfoButton entry={ADMIN_HELP['partners.rails']} />
+              </div>
               <Btn tone="trust" variant="outline" className="!text-xs !py-1.5" onClick={() => setAddKind(kind)}>
                 <I.Plus size={14} className="mr-1 inline" /> Add partner
               </Btn>
@@ -98,18 +102,23 @@ export function PartnersPanel() {
                         <StudentBadge variant={p.uploaded ? 'success' : 'warning'}>
                           {p.uploaded ? `Logo ${p.width}×${p.height}` : 'Placeholder'}
                         </StudentBadge>
+                        {!p.uploaded && <InfoButton entry={ADMIN_HELP['partners.placeholder']} />}
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Btn variant="ghost" className="!min-h-0 !px-2 !py-1" disabled={index === 0 || reorder.isPending} onClick={() => move(kind, index, -1)}>↑</Btn>
                       <Btn variant="ghost" className="!min-h-0 !px-2 !py-1" disabled={index === list.length - 1 || reorder.isPending} onClick={() => move(kind, index, 1)}>↓</Btn>
+                      <InfoButton entry={ADMIN_HELP['partners.row.reorder']} />
                       <Btn variant="outline" tone="trust" className="!text-xs !py-1.5" onClick={() => setUploadTarget(p)}>Replace logo</Btn>
+                      <InfoButton entry={ADMIN_HELP['partners.row.logo']} />
                       <Btn variant="outline" tone="trust" className="!text-xs !py-1.5" onClick={() => setEditTarget(p)}>
                         <I.Pencil size={12} className="mr-1 inline" /> Edit
                       </Btn>
+                      <InfoButton entry={ADMIN_HELP['partners.row.edit']} />
                       <Btn variant="outline" tone="danger" className="!text-xs !py-1.5" onClick={() => setDeleteTarget(p)}>
                         <I.Trash2 size={12} className="mr-1 inline" /> Delete
                       </Btn>
+                      <InfoButton entry={ADMIN_HELP['partners.row.delete']} />
                     </div>
                   </div>
                 ))

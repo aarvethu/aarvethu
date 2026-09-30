@@ -4,12 +4,14 @@
 // and settles pending college payouts via POST /admin/payouts/{id}/settle.
 'use client';
 import { useEffect, useState } from 'react';
-import { Btn, Card, Field, TInput } from '@/components/ui';
+import type { ReactNode } from 'react';
+import { Btn, Card, Field, TInput, InfoButton } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/ui/student-feedback';
 import { PrimaryStatTile } from '@/components/ui/student-stats';
 import { fmtDateShort } from '@/lib/admissions-constants';
 import { useToast } from '@/lib/toast-context';
+import { ADMIN_HELP } from './help-content';
 import { usePayouts, useSettlePayout, useTrustRules, useUpdateTrustRules } from './hooks';
 
 interface PenaltyRule {
@@ -49,15 +51,17 @@ function Num({
   value,
   onChange,
   hint,
+  info,
 }: {
   label: string;
   value: number;
   onChange: (n: number) => void;
   hint?: string;
+  info?: ReactNode;
 }) {
   return (
     <div>
-      <Field label={label}>
+      <Field label={label} info={info}>
         <TInput
           type="number"
           inputMode="numeric"
@@ -145,7 +149,10 @@ export function TrustPanel() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm font-bold uppercase tracking-wide text-lumina-muted-foreground">Scoring configuration</p>
-          <h2 className="type-h2 mt-1 text-lumina-foreground">Trust &amp; Payouts</h2>
+          <div className="mt-1 flex items-center gap-2">
+            <h2 className="type-h2 text-lumina-foreground">Trust &amp; Payouts</h2>
+            <InfoButton entry={ADMIN_HELP['trust.page']} variant="modal" />
+          </div>
         </div>
         <Btn className="!text-xs" disabled={save.isPending} onClick={saveAll}>
           {save.isPending ? 'Saving…' : 'Save all rules'}
@@ -163,11 +170,14 @@ export function TrustPanel() {
       )}
 
       <Card className="border-lumina-primary/20 bg-lumina-primary/[0.04] p-4">
-        <p className="text-xs font-semibold text-lumina-primary">
-          Live preview · a college at the full reward base ({baseMax} pts) with one SLA breach (−{penalties.sla_breach?.points || 0}) and one
-          cancellation (−{penalties.admission_cancelled?.points || 0}) would score{' '}
-          <span className="text-sm font-bold">{previewScore}/100</span>.
-        </p>
+        <div className="flex items-start gap-1.5">
+          <p className="text-xs font-semibold text-lumina-primary">
+            Live preview · a college at the full reward base ({baseMax} pts) with one SLA breach (−{penalties.sla_breach?.points || 0}) and one
+            cancellation (−{penalties.admission_cancelled?.points || 0}) would score{' '}
+            <span className="text-sm font-bold">{previewScore}/100</span>.
+          </p>
+          <InfoButton entry={ADMIN_HELP['trust.preview']} />
+        </div>
       </Card>
 
       {/* Penalty factors */}
@@ -176,28 +186,31 @@ export function TrustPanel() {
         <div className="space-y-4">
           {Object.entries(penalties).map(([key, rule]) => (
             <div key={key} className="rounded-2xl border border-lumina-border p-3">
-              <p className="mb-3 text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
-                {PENALTY_LABELS[key] || key}
-              </p>
+              <div className="mb-3 flex items-center gap-1">
+                <p className="text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
+                  {PENALTY_LABELS[key] || key}
+                </p>
+                {ADMIN_HELP[`trust.penalty.${key}`] && <InfoButton entry={ADMIN_HELP[`trust.penalty.${key}`]} />}
+              </div>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                <Num label="Points" value={rule.points} onChange={(n) => updatePenalty(key, { points: n })} />
-                <Num label="Weekly cap" value={rule.weekly_cap || 0} onChange={(n) => updatePenalty(key, { weekly_cap: n })} />
-                <Num label="Expiry (days)" value={rule.expiry_days} onChange={(n) => updatePenalty(key, { expiry_days: n })} />
+                <Num label="Points" value={rule.points} onChange={(n) => updatePenalty(key, { points: n })} info={<InfoButton entry={ADMIN_HELP['trust.penalty.points']} />} />
+                <Num label="Weekly cap" value={rule.weekly_cap || 0} onChange={(n) => updatePenalty(key, { weekly_cap: n })} info={<InfoButton entry={ADMIN_HELP['trust.penalty.weekly_cap']} />} />
+                <Num label="Expiry (days)" value={rule.expiry_days} onChange={(n) => updatePenalty(key, { expiry_days: n })} info={<InfoButton entry={ADMIN_HELP['trust.penalty.expiry']} />} />
                 {key === 'admission_cancelled' && (
                   <>
-                    <Num label="Warn threshold" value={rule.warn_threshold || 0} onChange={(n) => updatePenalty(key, { warn_threshold: n })} />
-                    <Num label="Suspend threshold" value={rule.suspend_threshold || 0} onChange={(n) => updatePenalty(key, { suspend_threshold: n })} />
+                    <Num label="Warn threshold" value={rule.warn_threshold || 0} onChange={(n) => updatePenalty(key, { warn_threshold: n })} info={<InfoButton entry={ADMIN_HELP['trust.penalty.warn_threshold']} />} />
+                    <Num label="Suspend threshold" value={rule.suspend_threshold || 0} onChange={(n) => updatePenalty(key, { suspend_threshold: n })} info={<InfoButton entry={ADMIN_HELP['trust.penalty.suspend_threshold']} />} />
                   </>
                 )}
                 {key === 'seat_update_stale' && (
                   <>
-                    <Num label="Warn after (h)" value={rule.warn_hours || 0} onChange={(n) => updatePenalty(key, { warn_hours: n })} />
-                    <Num label="Deduct after (h)" value={rule.deduct_hours || 0} onChange={(n) => updatePenalty(key, { deduct_hours: n })} />
-                    <Num label="Repeat (days)" value={rule.repeat_days || 0} onChange={(n) => updatePenalty(key, { repeat_days: n })} />
+                    <Num label="Warn after (h)" value={rule.warn_hours || 0} onChange={(n) => updatePenalty(key, { warn_hours: n })} info={<InfoButton entry={ADMIN_HELP['trust.penalty.warn_hours']} />} />
+                    <Num label="Deduct after (h)" value={rule.deduct_hours || 0} onChange={(n) => updatePenalty(key, { deduct_hours: n })} info={<InfoButton entry={ADMIN_HELP['trust.penalty.deduct_hours']} />} />
+                    <Num label="Repeat (days)" value={rule.repeat_days || 0} onChange={(n) => updatePenalty(key, { repeat_days: n })} info={<InfoButton entry={ADMIN_HELP['trust.penalty.repeat_days']} />} />
                   </>
                 )}
                 {key === 'sla_breach' && (
-                  <Num label="SLA hours" value={rule.sla_hours || 0} onChange={(n) => updatePenalty(key, { sla_hours: n })} />
+                  <Num label="SLA hours" value={rule.sla_hours || 0} onChange={(n) => updatePenalty(key, { sla_hours: n })} info={<InfoButton entry={ADMIN_HELP['trust.penalty.sla_hours']} />} />
                 )}
               </div>
             </div>
@@ -208,12 +221,15 @@ export function TrustPanel() {
       {/* Reward base + earn-back */}
       {bonuses && (
         <Card className="p-4 sm:p-5 space-y-4">
-          <p className="text-sm font-semibold text-lumina-foreground">Reward base weights</p>
+          <div className="flex items-center gap-1">
+            <p className="text-sm font-semibold text-lumina-foreground">Reward base weights</p>
+            <InfoButton entry={ADMIN_HELP['trust.bonus.weight']} />
+          </div>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Num label="Rating" value={bonuses.rating_weight} onChange={(n) => updateBonus({ rating_weight: n })} />
-            <Num label="Completion" value={bonuses.completion_weight} onChange={(n) => updateBonus({ completion_weight: n })} />
-            <Num label="Engagement" value={bonuses.engagement_weight} onChange={(n) => updateBonus({ engagement_weight: n })} />
-            <Num label="Verified" value={bonuses.verified_weight} onChange={(n) => updateBonus({ verified_weight: n })} />
+            <Num label="Rating" value={bonuses.rating_weight} onChange={(n) => updateBonus({ rating_weight: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.weight']} />} />
+            <Num label="Completion" value={bonuses.completion_weight} onChange={(n) => updateBonus({ completion_weight: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.weight']} />} />
+            <Num label="Engagement" value={bonuses.engagement_weight} onChange={(n) => updateBonus({ engagement_weight: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.weight']} />} />
+            <Num label="Verified" value={bonuses.verified_weight} onChange={(n) => updateBonus({ verified_weight: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.weight']} />} />
           </div>
           <p className="pt-1 text-sm font-semibold text-lumina-foreground">Earn-back factors</p>
           <div className="space-y-3">
@@ -224,9 +240,9 @@ export function TrustPanel() {
             ] as const).map(([key, label]) => (
               <div key={key} className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <p className="col-span-2 self-center text-xs font-medium text-lumina-muted-foreground md:col-span-1">{label}</p>
-                <Num label="Points" value={bonuses[key].points} onChange={(n) => updateEarn(key, { points: n })} />
-                <Num label="Cap" value={bonuses[key].cap || 0} onChange={(n) => updateEarn(key, { cap: n })} />
-                <Num label="Expiry (days)" value={bonuses[key].expiry_days} onChange={(n) => updateEarn(key, { expiry_days: n })} />
+                <Num label="Points" value={bonuses[key].points} onChange={(n) => updateEarn(key, { points: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.points']} />} />
+                <Num label="Cap" value={bonuses[key].cap || 0} onChange={(n) => updateEarn(key, { cap: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.cap']} />} />
+                <Num label="Expiry (days)" value={bonuses[key].expiry_days} onChange={(n) => updateEarn(key, { expiry_days: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.expiry']} />} />
               </div>
             ))}
           </div>
@@ -236,25 +252,31 @@ export function TrustPanel() {
       {/* Cycle / support / payout */}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-4 sm:p-5 space-y-3">
-          <p className="text-sm font-semibold text-lumina-foreground">Cancellation cycle reset</p>
+          <div className="flex items-center gap-1">
+            <p className="text-sm font-semibold text-lumina-foreground">Cancellation cycle reset</p>
+            <InfoButton entry={ADMIN_HELP['trust.cycle.month']} />
+          </div>
           <div className="grid grid-cols-2 gap-3">
-            <Num label="Month" value={cycle.month} onChange={(n) => setCycle({ ...cycle, month: Math.min(12, Math.max(1, n)) })} hint="1–12" />
-            <Num label="Day" value={cycle.day} onChange={(n) => setCycle({ ...cycle, day: Math.min(28, Math.max(1, n)) })} hint="1–28" />
+            <Num label="Month" value={cycle.month} onChange={(n) => setCycle({ ...cycle, month: Math.min(12, Math.max(1, n)) })} hint="1–12" info={<InfoButton entry={ADMIN_HELP['trust.cycle.month']} />} />
+            <Num label="Day" value={cycle.day} onChange={(n) => setCycle({ ...cycle, day: Math.min(28, Math.max(1, n)) })} hint="1–28" info={<InfoButton entry={ADMIN_HELP['trust.cycle.day']} />} />
           </div>
           <p className="pt-2 text-sm font-semibold text-lumina-foreground">Payout cycle</p>
-          <Num label="Cycle length (days)" value={payout.days} onChange={(n) => setPayout({ days: Math.min(90, Math.max(1, n)) })} hint="1–90" />
+          <Num label="Cycle length (days)" value={payout.days} onChange={(n) => setPayout({ days: Math.min(90, Math.max(1, n)) })} hint="1–90" info={<InfoButton entry={ADMIN_HELP['trust.payout.days']} />} />
         </Card>
         <Card className="p-4 sm:p-5 space-y-3">
           <p className="text-sm font-semibold text-lumina-foreground">Support contact (suspended colleges)</p>
-          <Field label="Email"><TInput value={support.email} onChange={(e) => setSupport({ ...support, email: e.target.value })} /></Field>
-          <Field label="Phone"><TInput value={support.phone} onChange={(e) => setSupport({ ...support, phone: e.target.value })} /></Field>
+          <Field label="Email" info={<InfoButton entry={ADMIN_HELP['trust.support.email']} />}><TInput value={support.email} onChange={(e) => setSupport({ ...support, email: e.target.value })} /></Field>
+          <Field label="Phone" info={<InfoButton entry={ADMIN_HELP['trust.support.phone']} />}><TInput value={support.phone} onChange={(e) => setSupport({ ...support, phone: e.target.value })} /></Field>
         </Card>
       </div>
 
       {/* Pending payouts */}
       <Card className="p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-lumina-foreground">College payouts</p>
+          <div className="flex items-center gap-1">
+            <p className="text-sm font-semibold text-lumina-foreground">College payouts</p>
+            <InfoButton entry={ADMIN_HELP['trust.payouts']} />
+          </div>
           <StudentBadge variant={pending.length > 0 ? 'warning' : 'success'}>{pending.length} pending</StudentBadge>
         </div>
         {settle.error && (

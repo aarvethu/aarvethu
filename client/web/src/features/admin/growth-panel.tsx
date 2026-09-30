@@ -4,18 +4,20 @@
 // (2–6 levels, ascending thresholds, one band per level, registry-only sources).
 'use client';
 import { useEffect, useState } from 'react';
-import { Btn, Card, Field, TInput } from '@/components/ui';
+import type { ReactNode } from 'react';
+import { Btn, Card, Field, TInput, InfoButton } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/ui/student-feedback';
 import { useToast } from '@/lib/toast-context';
+import { ADMIN_HELP } from './help-content';
 import {
   GrowthLevel, GrowthMetric,
   useGrowthLevels, useGrowthMetrics, useSaveGrowthLevels, useSaveGrowthMetrics,
 } from './hooks';
 
-function Num({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+function Num({ label, value, onChange, info }: { label: string; value: number; onChange: (n: number) => void; info?: ReactNode }) {
   return (
-    <Field label={label}>
+    <Field label={label} info={info}>
       <TInput type="number" value={String(value)} onChange={(e) => onChange(Number(e.target.value) || 0)} />
     </Field>
   );
@@ -98,7 +100,10 @@ export function GrowthPanel() {
       <Card className="space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-base font-bold text-lumina-foreground">Growth levels</p>
+            <div className="flex items-center gap-1">
+              <p className="text-base font-bold text-lumina-foreground">Growth levels</p>
+              <InfoButton entry={ADMIN_HELP['growth.levels']} />
+            </div>
             <p className="text-xs text-lumina-muted-foreground">2–6 admissions-gated tiers. Reaching a threshold auto-grants its credits.</p>
           </div>
           <Btn tone="trust" variant="outline" className="!text-xs" onClick={addLevel}>Add level</Btn>
@@ -115,12 +120,12 @@ export function GrowthPanel() {
                 </div>
               </div>
               <div className="grid gap-3 md:grid-cols-3">
-                <Field label="Name"><TInput value={l.name} onChange={(e) => patchLevel(i, { name: e.target.value })} /></Field>
-                <Field label="Key"><TInput value={l.key} onChange={(e) => patchLevel(i, { key: e.target.value })} /></Field>
-                <Num label="Min admissions" value={l.min_threshold} onChange={(n) => patchLevel(i, { min_threshold: n })} />
-                <Num label="Credits grant" value={l.credits} onChange={(n) => patchLevel(i, { credits: n })} />
-                <Num label="Skip price (₹)" value={l.price_inr} onChange={(n) => patchLevel(i, { price_inr: n })} />
-                <Field label="Unlock text"><TInput value={l.unlock_text} onChange={(e) => patchLevel(i, { unlock_text: e.target.value })} /></Field>
+                <Field label="Name" info={<InfoButton entry={ADMIN_HELP['growth.level.name']} />}><TInput value={l.name} onChange={(e) => patchLevel(i, { name: e.target.value })} /></Field>
+                <Field label="Key" info={<InfoButton entry={ADMIN_HELP['growth.level.key']} />}><TInput value={l.key} onChange={(e) => patchLevel(i, { key: e.target.value })} /></Field>
+                <Num label="Min admissions" value={l.min_threshold} onChange={(n) => patchLevel(i, { min_threshold: n })} info={<InfoButton entry={ADMIN_HELP['growth.level.min_threshold']} />} />
+                <Num label="Credits grant" value={l.credits} onChange={(n) => patchLevel(i, { credits: n })} info={<InfoButton entry={ADMIN_HELP['growth.level.credits']} />} />
+                <Num label="Skip price (₹)" value={l.price_inr} onChange={(n) => patchLevel(i, { price_inr: n })} info={<InfoButton entry={ADMIN_HELP['growth.level.price_inr']} />} />
+                <Field label="Unlock text" info={<InfoButton entry={ADMIN_HELP['growth.level.unlock_text']} />}><TInput value={l.unlock_text} onChange={(e) => patchLevel(i, { unlock_text: e.target.value })} /></Field>
               </div>
             </div>
           ))}
@@ -131,7 +136,10 @@ export function GrowthPanel() {
       <Card className="space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-base font-bold text-lumina-foreground">Metrics</p>
+            <div className="flex items-center gap-1">
+              <p className="text-base font-bold text-lumina-foreground">Metrics</p>
+              <InfoButton entry={ADMIN_HELP['growth.metrics']} />
+            </div>
             <p className="text-xs text-lumina-muted-foreground">Each row wires to a code data source and sets a threshold per level.</p>
           </div>
           <Btn tone="trust" variant="outline" className="!text-xs" onClick={addMetric}>Add metric</Btn>
@@ -143,25 +151,27 @@ export function GrowthPanel() {
                 <StudentBadge variant={m.gate ? 'warning' : 'info'}>{m.gate ? 'Gate' : 'Metric'}</StudentBadge>
                 <label className="flex items-center gap-1 text-xs text-lumina-muted-foreground">
                   <input type="checkbox" checked={m.gate} onChange={(e) => patchMetric(i, { gate: e.target.checked })} /> gate
+                  <InfoButton entry={ADMIN_HELP['growth.metric.gate']} />
                 </label>
                 <button type="button" aria-label="Remove" className="ml-auto rounded-lg border p-1.5 text-red-600"
                   onClick={() => setMetrics(metrics.filter((_, idx) => idx !== i))}><I.Trash2 size={14} /></button>
               </div>
               <div className="grid gap-3 md:grid-cols-3">
-                <Field label="Label"><TInput value={m.label} onChange={(e) => patchMetric(i, { label: e.target.value })} /></Field>
-                <Field label="Data source">
+                <Field label="Label" info={<InfoButton entry={ADMIN_HELP['growth.metric.label']} />}><TInput value={m.label} onChange={(e) => patchMetric(i, { label: e.target.value })} /></Field>
+                <Field label="Data source" info={<InfoButton entry={ADMIN_HELP['growth.metric.source_key']} />}>
                   <select className="w-full rounded-xl border border-lumina-border bg-white px-3 py-2 text-sm"
                     value={m.source_key} onChange={(e) => patchMetric(i, { source_key: e.target.value })}>
                     {sources.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
                   </select>
                 </Field>
-                <Field label="Hint"><TInput value={m.hint} onChange={(e) => patchMetric(i, { hint: e.target.value })} /></Field>
+                <Field label="Hint" info={<InfoButton entry={ADMIN_HELP['growth.metric.hint']} />}><TInput value={m.hint} onChange={(e) => patchMetric(i, { hint: e.target.value })} /></Field>
               </div>
               <div className="mt-3 grid gap-3 md:grid-cols-4">
                 {activeLevels.map((l) => (
                   <Num key={l.level} label={`${l.name} threshold`}
                     value={m.bands.find((b) => b.level === l.level)?.min ?? 0}
-                    onChange={(n) => setBand(i, l.level, n)} />
+                    onChange={(n) => setBand(i, l.level, n)}
+                    info={<InfoButton entry={ADMIN_HELP['growth.metric.threshold']} />} />
                 ))}
               </div>
             </div>
@@ -170,7 +180,8 @@ export function GrowthPanel() {
         {saveMetrics.error && <StudentInlineError>{saveMetrics.error.message}</StudentInlineError>}
       </Card>
 
-      <div className="flex justify-end">
+      <div className="flex items-center justify-end gap-2">
+        <InfoButton entry={ADMIN_HELP['growth.save']} />
         <Btn tone="trust" onClick={onSave} disabled={saveLevels.isPending || saveMetrics.isPending}>
           {saveLevels.isPending || saveMetrics.isPending ? 'Saving…' : 'Save growth engine'}
         </Btn>

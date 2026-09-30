@@ -113,6 +113,8 @@ export const ADMIN_SHELL: RoleShellConfig = {
     { id: 'applications', label: 'Applications', icon: I.Send },
     { id: 'payments', label: 'Payments', icon: I.Wallet },
     { id: 'trust', label: 'Trust & Payouts', icon: I.Shield },
+    { id: 'growth', label: 'Growth', icon: I.Award },
+    { id: 'schema', label: 'Profile Schema', icon: I.Layers },
     { id: 'reviews', label: 'Reviews', icon: I.Star },
     { id: 'questions', label: 'Questions', icon: I.Chat },
     { id: 'partners', label: 'Landing Partners', icon: I.Globe },

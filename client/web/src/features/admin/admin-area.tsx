@@ -22,8 +22,9 @@ import { GrowthPanel } from './growth-panel';
 import { ProfileSchemaPanel } from './profile-schema-panel';
  import { CollegesTable } from '@/features/shared/colleges-table';
  import { useSupportTickets } from '../support/hooks';
- import { Card, Btn, Modal, TInput } from '@/components/ui';
- import { I } from '@/components/ui/icons';
+import { Card, Btn, Modal, TInput, InfoButton } from '@/components/ui';
+import { I } from '@/components/ui/icons';
+import { ADMIN_HELP } from './help-content';
  import { StudentBadge, studentStatusVariant } from '@/components/ui/student-feedback';
   import { T, C } from '@/lib/tokens';
  import { STATUS_LABEL, COLLEGE_STATUS_LABEL, fmtMoney } from '@/lib/admissions-constants';
@@ -93,16 +94,23 @@ export function AdminArea() {
  
    return (
       <LuminaPageShell>
-       <h1 className="type-h1 mb-2" style={{ color: T.trust }}>
-         AARVETHU Super Admin
-       </h1>
+       <div className="mb-2 flex items-center gap-2">
+         <h1 className="type-h1" style={{ color: T.trust }}>
+           AARVETHU Super Admin
+         </h1>
+         <InfoButton entry={ADMIN_HELP['admin.page']} variant="modal" />
+       </div>
        <p className="text-sm mb-4" style={{ color: C.body }}>
          Full platform oversight — {gate.user?.name}
        </p>
  
        {/* Global search (reference L1449–1455) */}
-       <div className="mb-5">
-         <TInput
+        <div className="mb-5">
+          <div className="mb-1 flex items-center gap-1">
+            <span className="text-xs font-medium" style={{ color: C.body }}>Global search</span>
+            <InfoButton entry={ADMIN_HELP['admin.global-search']} />
+          </div>
+          <TInput
            value={globalQ}
            onChange={(e) => setGlobalQ(e.target.value)}
            placeholder="Global search — student, college, application ID, course…"
@@ -156,29 +164,35 @@ export function AdminArea() {
  
        {/* Pending-verification banner (reference L1455) */}
        {pendingColleges.length > 0 && tab === 'overview' && (
-         <button
-           onClick={() => setTab('colleges')}
-           className="w-full text-left rounded-xl p-3 mb-4 flex items-center gap-2"
-           style={{ background: '#E11D4814', border: '1px solid #E11D4844' }}
-         >
-           <I.Alert size={16} color="#E11D48" />
-           <span className="text-sm font-semibold" style={{ color: '#E11D48' }}>
-             🔴 {pendingColleges.length} college{pendingColleges.length > 1 ? 's' : ''} awaiting verification — tap to review
-           </span>
-         </button>
+         <div className="mb-4 flex items-center gap-2">
+           <button
+             onClick={() => setTab('colleges')}
+             className="flex-1 text-left rounded-xl p-3 flex items-center gap-2"
+             style={{ background: '#E11D4814', border: '1px solid #E11D4844' }}
+           >
+             <I.Alert size={16} color="#E11D48" />
+             <span className="text-sm font-semibold" style={{ color: '#E11D48' }}>
+               🔴 {pendingColleges.length} college{pendingColleges.length > 1 ? 's' : ''} awaiting verification — tap to review
+             </span>
+           </button>
+           <InfoButton entry={ADMIN_HELP['admin.pending-banner']} />
+         </div>
        )}
  
        {tab === 'overview' && (
          <div className="space-y-5">
-           <div className="grid md:grid-cols-4 gap-3">
-             <PastelStatTile tone="indigo" label="Total colleges" value={totalColleges} icon={<I.Building size={18} />} />
-             <PastelStatTile tone="teal" label="Verified colleges" value={verifiedCount} icon={<I.ShieldCheck size={18} />} />
-             <PastelStatTile tone="sky" label="Total applications" value={overview?.total_applications ?? 0} icon={<I.File size={18} />} />
-             <PastelStatTile tone="orange" label="Revenue" value={fmtMoney(overview?.revenue ?? 0)} icon={<I.IndianRupee size={18} />} />
-           </div>
+            <div className="grid md:grid-cols-4 gap-3">
+              <PastelStatTile tone="indigo" label="Total colleges" value={totalColleges} icon={<I.Building size={18} />} info={<InfoButton entry={ADMIN_HELP['overview.total-colleges']} />} />
+              <PastelStatTile tone="teal" label="Verified colleges" value={verifiedCount} icon={<I.ShieldCheck size={18} />} info={<InfoButton entry={ADMIN_HELP['overview.verified']} />} />
+              <PastelStatTile tone="sky" label="Total applications" value={overview?.total_applications ?? 0} icon={<I.File size={18} />} info={<InfoButton entry={ADMIN_HELP['overview.applications']} />} />
+              <PastelStatTile tone="orange" label="Revenue" value={fmtMoney(overview?.revenue ?? 0)} icon={<I.IndianRupee size={18} />} info={<InfoButton entry={ADMIN_HELP['overview.revenue']} />} />
+            </div>
  
-           <Card className="p-4">
-             <p className="text-sm font-bold mb-3">Application funnel</p>
+            <Card className="p-4">
+              <div className="mb-3 flex items-center gap-1">
+                <p className="text-sm font-bold">Application funnel</p>
+                <InfoButton entry={ADMIN_HELP['admin.funnel']} />
+              </div>
              <div className="flex gap-2 overflow-x-auto">
                {FUNNEL_STAGES.map((s) => (
                  <div key={s} className="text-center shrink-0" style={{ minWidth: 90 }}>
@@ -190,20 +204,26 @@ export function AdminArea() {
            </Card>
  
            <div className="grid md:grid-cols-2 gap-3">
-             <Card className="p-4">
-               <p className="text-sm font-bold mb-2">Data quality — colleges with missing sections</p>
-               {(!overview?.data_quality || overview.data_quality.length === 0) ? (
-                 <p className="text-xs" style={{ color: C.faint }}>All verified colleges have complete profiles.</p>
-               ) : (
-                 overview.data_quality.map((c) => (
-                   <p key={c.id} className="text-xs py-1">
-                     <b>{c.name}</b>: {c.missing.join(', ')}
-                   </p>
-                 ))
-               )}
-             </Card>
-             <Card className="p-4">
-               <p className="text-sm font-bold mb-2">Recent applications</p>
+              <Card className="p-4">
+                <div className="mb-2 flex items-center gap-1">
+                  <p className="text-sm font-bold">Data quality — colleges with missing sections</p>
+                  <InfoButton entry={ADMIN_HELP['admin.data-quality']} />
+                </div>
+                {(!overview?.data_quality || overview.data_quality.length === 0) ? (
+                  <p className="text-xs" style={{ color: C.faint }}>All verified colleges have complete profiles.</p>
+                ) : (
+                  overview.data_quality.map((c) => (
+                    <p key={c.id} className="text-xs py-1">
+                      <b>{c.name}</b>: {c.missing.join(', ')}
+                    </p>
+                  ))
+                )}
+              </Card>
+              <Card className="p-4">
+                <div className="mb-2 flex items-center gap-1">
+                  <p className="text-sm font-bold">Recent applications</p>
+                  <InfoButton entry={ADMIN_HELP['admin.recent-apps']} />
+                </div>
                {(recent?.applications || []).map((a) => (
                  <p key={a.id} className="text-xs py-1 flex items-center justify-between">
                    <span>{a.student} → {a.college}</span>
@@ -217,6 +237,10 @@ export function AdminArea() {
  
        {tab === 'students' && (
          <div className="space-y-2">
+           <div className="mb-2 flex items-center gap-1">
+             <p className="text-sm font-bold">Students</p>
+             <InfoButton entry={ADMIN_HELP['admin.students']} />
+           </div>
            {(students?.students || []).map((u) => (
              <Card key={u.id} className="p-4 flex items-center justify-between flex-wrap gap-2">
                <div>
@@ -227,13 +251,15 @@ export function AdminArea() {
                    {u.email} · {u.applications_count} application(s)
                  </p>
                </div>
-               <div className="flex gap-2">
+               <div className="flex items-center gap-2">
                  <Btn variant="outline" tone="trust" className="!text-xs !py-1.5" onClick={() => setQuestionTarget({ type: 'student', email: u.email })}>
                    Raise question
                  </Btn>
+                 <InfoButton entry={ADMIN_HELP['students.raise-question']} />
                  <Btn variant="outline" tone={u.suspended ? 'jade' : 'danger'} className="!text-xs !py-1.5" onClick={() => setSuspendTarget({ type: 'student', email: u.email })}>
                    {u.suspended ? 'Restore' : 'Suspend'}
                  </Btn>
+                 <InfoButton entry={ADMIN_HELP['students.suspend']} />
                </div>
              </Card>
            ))}
@@ -241,42 +267,62 @@ export function AdminArea() {
        )}
  
        {tab === 'colleges' && (
+         <div className="space-y-3">
+           <div className="flex flex-wrap items-center gap-1">
+             <p className="text-sm font-bold">Colleges</p>
+             <InfoButton entry={ADMIN_HELP['admin.colleges']} />
+             <span className="mx-1 text-xs" style={{ color: C.faint }}>·</span>
+             <span className="text-xs font-medium" style={{ color: C.body }}>Partner status</span>
+             <InfoButton entry={ADMIN_HELP['admin.colleges-status']} />
+           </div>
            <CollegesTable
              colleges={collegeRows}
-           onViewDetails={(college) => { setDetailTarget(college.id); setShowBank(false); }}
-           onVerify={(college) => verifyCollege.mutate(college.id)}
-           onCorrect={(college) => { setCorrectionTarget(college); setCorrectionNote(''); }}
-           onSuspend={(college) => setSuspendTarget({ type: 'college', id: college.id })}
-           onRestore={(college) => suspendCollege.mutate({ id: college.id, reason: '' })}
-         />
-       )}
- 
-       {tab === 'applications' && (
-         <div className="space-y-2">
-           {(applications?.applications || []).map((a: AdminAppRow) => (
-             <Card key={a.id} className="p-4 flex items-center justify-between flex-wrap gap-2">
-               <div>
-                 <p className="font-semibold text-sm">{a.student} → {a.college}</p>
-                 <p className="text-xs" style={{ color: C.body }}>{a.course}</p>
-               </div>
-               <StudentBadge variant={studentStatusVariant(a.status)}>{STATUS_LABEL[a.status]}</StudentBadge>
-             </Card>
-           ))}
+            onViewDetails={(college) => { setDetailTarget(college.id); setShowBank(false); }}
+            onVerify={(college) => verifyCollege.mutate(college.id)}
+            onCorrect={(college) => { setCorrectionTarget(college); setCorrectionNote(''); }}
+            onSuspend={(college) => setSuspendTarget({ type: 'college', id: college.id })}
+            onRestore={(college) => suspendCollege.mutate({ id: college.id, reason: '' })}
+          />
          </div>
        )}
  
-       {tab === 'payments' && (
-         <div className="space-y-5">
-           <div className="space-y-2">
-             {(payments?.payments || []).map((p: AdminPaymentRow) => (
-               <Card key={p.id} className="p-3 flex items-center justify-between text-xs">
-                 <span>{p.txn_id} · {p.college} · {p.method}</span>
-                 <span className="font-semibold">{fmtMoney(p.amount)}</span>
-               </Card>
-             ))}
-           </div>
-           <div>
-             <p className="text-sm font-bold mb-2">Refund Requests</p>
+        {tab === 'applications' && (
+          <div className="space-y-2">
+            <div className="mb-2 flex items-center gap-1">
+              <p className="text-sm font-bold">Applications</p>
+              <InfoButton entry={ADMIN_HELP['admin.applications']} />
+            </div>
+            {(applications?.applications || []).map((a: AdminAppRow) => (
+              <Card key={a.id} className="p-4 flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <p className="font-semibold text-sm">{a.student} → {a.college}</p>
+                  <p className="text-xs" style={{ color: C.body }}>{a.course}</p>
+                </div>
+                <StudentBadge variant={studentStatusVariant(a.status)}>{STATUS_LABEL[a.status]}</StudentBadge>
+              </Card>
+            ))}
+          </div>
+        )}
+ 
+        {tab === 'payments' && (
+          <div className="space-y-5">
+            <div className="flex items-center gap-1">
+              <p className="text-sm font-bold">Payments</p>
+              <InfoButton entry={ADMIN_HELP['admin.payments']} />
+            </div>
+            <div className="space-y-2">
+              {(payments?.payments || []).map((p: AdminPaymentRow) => (
+                <Card key={p.id} className="p-3 flex items-center justify-between text-xs">
+                  <span>{p.txn_id} · {p.college} · {p.method}</span>
+                  <span className="font-semibold">{fmtMoney(p.amount)}</span>
+                </Card>
+              ))}
+            </div>
+            <div>
+              <div className="mb-2 flex items-center gap-1">
+                <p className="text-sm font-bold">Refund Requests</p>
+                <InfoButton entry={ADMIN_HELP['payments.refunds']} />
+              </div>
              {refundRows.length === 0 ? (
                <p className="text-sm" style={{ color: C.faint }}>No refund or cancellation requests yet.</p>
              ) : (
@@ -295,12 +341,13 @@ export function AdminArea() {
                        </div>
                        <StudentBadge variant={studentStatusVariant(r.status)}>{r.status}</StudentBadge>
                      </div>
-                     {r.status === 'requested' && (
-                       <div className="flex gap-2 mt-2">
-                         <Btn className="!text-xs !py-1" onClick={() => setRefundStatus(r.id, 'approved')}>Approve</Btn>
-                         <Btn variant="outline" tone="danger" className="!text-xs !py-1" onClick={() => setRefundStatus(r.id, 'rejected')}>Reject</Btn>
-                       </div>
-                     )}
+                      {r.status === 'requested' && (
+                        <div className="flex items-center gap-2 mt-2">
+                          <Btn className="!text-xs !py-1" onClick={() => setRefundStatus(r.id, 'approved')}>Approve</Btn>
+                          <Btn variant="outline" tone="danger" className="!text-xs !py-1" onClick={() => setRefundStatus(r.id, 'rejected')}>Reject</Btn>
+                          <InfoButton entry={ADMIN_HELP['payments.refund-action']} />
+                        </div>
+                      )}
                    </Card>
                  ))}
                </div>
@@ -316,25 +363,35 @@ export function AdminArea() {
        {tab === 'questions' && <TicketsPanel />}
        {tab === 'partners' && <PartnersPanel />}
        {tab === 'analytics' && (
-         <div className="grid md:grid-cols-3 gap-3">
-           <Card className="p-4">
-             <p className="text-xs" style={{ color: C.body }}>Verification rate</p>
-             <p className="text-xl font-bold mt-1">{verificationRate}%</p>
-           </Card>
-           <Card className="p-4">
-             <p className="text-xs" style={{ color: C.body }}>Review reports</p>
-             <p className="text-xl font-bold mt-1">{reportCount}</p>
-           </Card>
-           <Card className="p-4">
-             <p className="text-xs" style={{ color: C.body }}>Open support tickets</p>
-             <p className="text-xl font-bold mt-1">{openTickets}</p>
-           </Card>
+         <div className="space-y-3">
+           <div className="flex items-center gap-1">
+             <p className="text-sm font-bold">Analytics</p>
+             <InfoButton entry={ADMIN_HELP['admin.analytics']} />
+           </div>
+           <div className="grid md:grid-cols-3 gap-3">
+             <Card className="p-4">
+               <p className="text-xs" style={{ color: C.body }}>Verification rate</p>
+               <p className="text-xl font-bold mt-1">{verificationRate}%</p>
+             </Card>
+             <Card className="p-4">
+               <p className="text-xs" style={{ color: C.body }}>Review reports</p>
+               <p className="text-xl font-bold mt-1">{reportCount}</p>
+             </Card>
+             <Card className="p-4">
+               <p className="text-xs" style={{ color: C.body }}>Open support tickets</p>
+               <p className="text-xl font-bold mt-1">{openTickets}</p>
+             </Card>
+           </div>
          </div>
        )}
  
-       {tab === 'auditlogs' && (
-         <div className="space-y-2">
-           {(audit?.audit_log || []).map((a) => (
+        {tab === 'auditlogs' && (
+          <div className="space-y-2">
+            <div className="mb-2 flex items-center gap-1">
+              <p className="text-sm font-bold">Audit Logs</p>
+              <InfoButton entry={ADMIN_HELP['admin.auditlogs']} />
+            </div>
+            {(audit?.audit_log || []).map((a) => (
              <Card key={a.created_at + a.action + a.resource} className="p-3 flex items-center justify-between text-xs">
                <span><b>{a.action}</b> · {a.resource} · {a.user_email}</span>
                <span style={{ color: C.faint }}>{a.created_at}</span>
@@ -347,6 +404,10 @@ export function AdminArea() {
        <Modal open={!!suspendTarget} onClose={() => setSuspendTarget(null)} title="Confirm action">
          {suspendTarget && (
            <div className="space-y-3">
+             <div className="flex items-center gap-2">
+               <span className="text-xs font-medium" style={{ color: C.body }}>What this affects</span>
+               <InfoButton entry={ADMIN_HELP['admin.suspend-modal']} />
+             </div>
              <div className="flex items-center gap-2 text-xs p-2 rounded-lg" style={{ background: '#E11D4814', color: '#E11D48' }}>
                <I.Alert size={14} /> This action is logged in the audit trail.
              </div>

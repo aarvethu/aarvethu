@@ -1950,3 +1950,58 @@ weekly food menu, startup/career flags, gallery, scholarships) and the public
 `components/college-profile/*` read tabs keep their bespoke code-defined panels,
 because the schema does not yet model those composite values; the mobile mock is
 untouched by design.
+
+### §6.1al Super Admin inline help (i-buttons) (user-directed, 2026-09-30)
+
+Every Super-Admin control that changes another portal's behaviour carries an
+inline **`InfoButton`** that explains what it does and, crucially, names the
+**portal + page** it changes. The feature is client-only: no API, migration,
+RLS or token change, and the single mutation path (§3.5) is untouched.
+
+**Primitive.** `components/ui/info-button.tsx` exports `InfoButton` plus the
+`HelpEntry` / `HelpImpact` types. It follows the hand-rolled `ScorePill` popover
+pattern (`score-gauge.tsx` L122–144) — no new dependency. Two variants:
+
+- `popover` (default) — an anchored `rounded-2xl` card (`max-w-[min(18rem,calc(100vw-2rem))]`)
+  for card headers and form fields; dismisses on pointerdown-outside and Escape.
+- `modal` — the shared wide `Modal`, for page/tab-level walkthroughs.
+
+The trigger is a real `<button>` with `aria-label="About {title}"` and
+`aria-expanded`; the popover is `role="dialog"`. `align` flips the card to the
+right edge to avoid viewport overflow at 375px. A card body has three sections:
+**What this does**, **Where it changes things** (bulleted `portal · page — effect`),
+and an optional amber `note` for sandbox/mock or immutability caveats.
+
+**Content registry.** All copy lives in `features/admin/help-content.ts`
+(`ADMIN_HELP: Record<string, HelpEntry>`, ~90 namespaced keys such as
+`trust.penalty.sla_breach`, `growth.level.credits`, `schema.field.required`).
+One file keeps the cross-portal claims auditable and forces every entry to name
+the affected portal + page. Copy is written to be true for the Support and
+Super-Admin consoles wherever a surface is shared.
+
+**Prop pass-through.** `Field`, `StatCard` (`components/ui/index.tsx`) and
+`PastelStatTile`/`PrimaryStatTile` (`components/ui/student-stats.tsx`) gained an
+optional `info?: React.ReactNode` rendered in the label row, so the ~50 form
+fields in Trust/Growth/Schema get an identically placed `i` with one prop;
+`Field` keeps its generated `htmlFor` binding (the info button is a sibling of
+the `<label>`, never a child). `InfoButton`/`HelpEntry` are re-exported from the
+`components/ui` barrel.
+
+**Placement inventory.** `admin-area.tsx` (page header modal, global search,
+pending banner, 4 overview tiles, funnel/data-quality/recent-apps cards,
+students tab + per-row actions, colleges tab + status, applications, payments,
+refund section + decision, analytics, audit logs, suspend modal);
+`trust-panel.tsx` (page header modal, live preview, each penalty card header +
+all penalty fields, reward-base weights, earn-back rows, cycle/payout/support,
+payouts card); `growth-panel.tsx` (levels + metric headers and every field, save
+button); `profile-schema-panel.tsx` (intro modal, section header/fields, field
+editor, add/disable); `partners-panel.tsx` (rails, reorder/logo/edit/delete,
+placeholder); `features/shared/shared-panels.tsx` (tickets header + resolve,
+reviews header + actions). `features/shared/colleges-table.tsx` is left
+untouched; its status vocabulary is explained from the admin header above the
+table so the support-shared component stays role-neutral.
+
+**Also fixed (same pass):** `ADMIN_SHELL.nav` in `components/nav-config.ts`
+gained `growth` and `schema` items, which existed in `AdminArea.TABS` but were
+reachable only from the in-page tab strip.
+

@@ -67,6 +67,7 @@ export function PastelStatTile({
   label,
   hint,
   action,
+  info,
   onClick,
 }: {
   tone: PastelStatTone;
@@ -75,6 +76,7 @@ export function PastelStatTile({
   label: string;
   hint?: string;
   action?: string;
+  info?: ReactNode;
   onClick?: () => void;
 }) {
   const content = (
@@ -85,7 +87,10 @@ export function PastelStatTile({
         </span>
         <span className="min-w-0">
           <span className="block text-2xl font-bold leading-none text-lumina-foreground">{value}</span>
-          <span className="mt-1 block truncate text-[11px] font-medium text-lumina-muted-foreground sm:text-xs">{label}</span>
+          <span className="mt-1 flex items-center gap-1 text-[11px] font-medium text-lumina-muted-foreground sm:text-xs">
+            <span className="truncate">{label}</span>
+            {info}
+          </span>
           {hint && <span className="mt-1 block text-[10px] text-lumina-muted-foreground">{hint}</span>}
         </span>
       </div>
@@ -108,6 +113,7 @@ export function PrimaryStatTile({
   label,
   hint,
   action,
+  info,
   onClick,
 }: {
   icon: ReactNode;
@@ -115,6 +121,7 @@ export function PrimaryStatTile({
   label: string;
   hint?: string;
   action?: string;
+  info?: ReactNode;
   onClick?: () => void;
 }) {
   const content = (
@@ -125,7 +132,10 @@ export function PrimaryStatTile({
         </span>
         <span className="min-w-0">
           <span className="block text-2xl font-bold leading-none text-lumina-foreground">{value}</span>
-          <span className="mt-1 block truncate text-[11px] font-medium text-lumina-muted-foreground sm:text-xs">{label}</span>
+          <span className="mt-1 flex items-center gap-1 text-[11px] font-medium text-lumina-muted-foreground sm:text-xs">
+            <span className="truncate">{label}</span>
+            {info}
+          </span>
           {hint && <span className="mt-1 block text-[10px] text-lumina-muted-foreground">{hint}</span>}
         </span>
       </div>

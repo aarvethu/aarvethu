@@ -151,7 +151,7 @@ export const Modal: React.FC<{
  // label to inputs/selects without requiring every caller to duplicate ids.
  // `required` renders the red mandatory asterisk (and an SR-only "(required)")
  // so the star is not the only cue for screen readers.
- export const Field: React.FC<{ label?: string; required?: boolean; error?: string; children: React.ReactNode }> = ({ label, required, error, children }) => {
+ export const Field: React.FC<{ label?: string; required?: boolean; error?: string; info?: React.ReactNode; children: React.ReactNode }> = ({ label, required, error, info, children }) => {
    const generatedId = React.useId();
    const controlId = React.isValidElement<{ id?: string }>(children)
      ? children.props.id || generatedId
@@ -161,12 +161,17 @@ export const Modal: React.FC<{
      : children;
    return (
      <div>
-       {label && (
-         <label htmlFor={controlId} className="text-xs font-medium block mb-1" style={{ color: C.body }}>
-           {label}
-           {required && <span aria-hidden className="text-red-500"> *</span>}
-           {required && <span className="sr-only"> (required)</span>}
-         </label>
+       {(label || info) && (
+         <div className="flex items-center gap-1 mb-1">
+           {label && (
+             <label htmlFor={controlId} className="text-xs font-medium" style={{ color: C.body }}>
+               {label}
+               {required && <span aria-hidden className="text-red-500"> *</span>}
+               {required && <span className="sr-only"> (required)</span>}
+             </label>
+           )}
+           {info}
+         </div>
        )}
        {child}
        {error && <p className="mt-1 text-xs" style={{ color: C.danger }}>{error}</p>}
@@ -461,11 +466,15 @@ export const StatCard: React.FC<{
   icon?: React.ReactNode;
   accent?: string;
   hint?: string;
-}> = ({ label, value, icon, accent, hint }) => (
+  info?: React.ReactNode;
+}> = ({ label, value, icon, accent, hint, info }) => (
   <Card className="p-4">
     <div className="flex items-start justify-between">
       <div>
-        <p className="text-xs font-medium" style={{ color: C.body }}>{label}</p>
+        <div className="flex items-center gap-1">
+          <p className="text-xs font-medium" style={{ color: C.body }}>{label}</p>
+          {info}
+        </div>
         <p className="text-2xl font-extrabold mt-1" style={{ color: T.ink }}>{value}</p>
         {hint && <p className="text-[11px] mt-1" style={{ color: C.muted }}>{hint}</p>}
       </div>
@@ -521,3 +530,8 @@ export const ActionGroup: React.FC<{
 }> = ({ right, className = '', children }) => (
   <div className={`aur-action-group ${right ? 'md:justify-end' : ''} ${className}`}>{children}</div>
 );
+
+// Inline help primitive barrel re-export (user-directed 2026-09-30).
+// Placed last so the Modal binding above is defined before info-button resolves.
+export { InfoButton } from './info-button';
+export type { HelpEntry, HelpImpact } from './info-button';
