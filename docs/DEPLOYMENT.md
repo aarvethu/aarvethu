@@ -617,6 +617,61 @@ guess any missing object that has no migration mapping.
 > path. Out of scope and unaddressed: the latent `configschema` tagline
 > allowlist entry (its column was dropped in 032).
 
+> **Incident record (2026-09-30b) — the public catalog went dark with no
+> error at all.** Every gated list endpoint returned **HTTP 200 with an empty
+> body**: `GET /api/colleges`, `/colleges/categories`, `/colleges/facets`,
+> `/colleges/stats` (`verified_colleges: 0`), `/colleges/sitemap` and
+> `/colleges/cutoffs` all returned empty arrays/zeros, while
+> `GET /api/colleges/{slug}` still returned the full profile — so the API looked
+> healthy and the client rendered its normal "No verified colleges" empty state.
+> Root cause: the 063/064 visibility gate lists a verified college only when
+> `completion_percent = 100`, and production had been seeded **before** dd26925
+> (which both added the gate and fixed `server/seed/seed.sql` so the four seeded
+> verified colleges reach 100%). `seed.sql` is dev-only — its first statement
+> TRUNCATEs the catalog and `platform.users` — so the matching data fix could
+> never reach Neon (it would have deleted the real student/applications). Four
+> verified colleges sat at 38–92% (empty `logo_url`/`image_url`, plus empty
+> address/representative/placement/hostel/food for SASC/CUS), so zero cleared the
+> gate. The API, DB and RLS were healthy; only the *data* the gate reads was
+> missing, and nothing logged it.
+>
+> **Remediation (production-safe, non-destructive):
+> `server/migrations/067_public_college_profile_backfill.sql`** backfills the
+> four seeded verified colleges to 100% (idempotent `COALESCE`/`INSERT … WHERE
+> NOT EXISTS`; a real college's console edits are never overwritten; NHCA stays
+> the deliberately incomplete `submitted` example). Apply it explicitly — a
+> data-only backfill creates no guard-tracked schema object, so `--verify` /
+> `--apply-pending` cannot discover it (the residual gap in the checklist above):
+>
+> ```bash
+> cd server
+> DB_DSN='postgresql://neondb_owner:...@...direct.../neondb?sslmode=require' \
+> DB_MAINT_DSN='postgresql://neondb_owner:...@...direct.../neondb?sslmode=require' \
+>   go run ./cmd/migrate/ --only=067_public_college_profile_backfill.sql --confirm-host='<direct-host>'
+> go run ./cmd/migrate/ --verify            # unchanged — 067 adds no schema object
+> ```
+>
+> Then redeploy/restart the API (§ restart rule) and smoke
+> `curl -s https://<render-app>.onrender.com/api/colleges/stats` (`verified_colleges > 0`)
+> and `curl -s 'https://<render-app>.onrender.com/api/colleges?limit=4'` (4 colleges).
+> Triage query for a dark catalog (owner/any role): compare
+> `SELECT count(*) FILTER (WHERE partner_status='verified' AND deleted_at IS NULL) AS verified,`
+> `count(*) FILTER (WHERE partner_status='verified' AND deleted_at IS NULL AND completion_percent=100) AS public FROM catalog.colleges;`
+>
+> **Structural fixes (same session):** `printSummary` now prints
+> `verified_colleges` and `public_colleges` so any migration run shows a dark
+> catalog; `db.VisibilityCounts` + the pure `db.ShouldWarnPublicCatalog` make
+> `cmd/server` log a loud boot warning ("public catalog is empty …") without
+> blocking boot (log-only, same philosophy as the demoted schema guard); and
+> `landing-view.tsx` no longer installs an empty ISR payload as authoritative
+> `initialData` (an empty array is truthy in JS, so the 5-minute staleTime pinned
+> the empty rails for the tab's lifetime and made a repaired backend look
+> unshipped).
+>
+> **Rule recorded:** `server/seed/seed.sql` is **dev-only** (it begins with
+> `TRUNCATE`). Never run it against Neon. Production data repairs ship as a
+> numbered, idempotent migration under `server/migrations/`.
+
 > **Incident record (2026-09-27) — binary ahead of the production database ⇒ old
 > instance keeps serving.** A deploy whose binary referenced migrations
 > 058–061 (`catalog.fn_college_applicant_profile`, `catalog.college_invoices`,

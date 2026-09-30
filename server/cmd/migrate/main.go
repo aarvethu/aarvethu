@@ -491,7 +491,11 @@ func needsSuperuser(base string) bool {
 		base == "064_admin_config_tables.sql" ||
 		// 066 alters the owner-owned system.growth_levels table (adds the
 		// benefits column, toggles FORCE for the backfill, drops unlock_text).
-		base == "066_growth_level_benefits.sql"
+		base == "066_growth_level_benefits.sql" ||
+		// 067 toggles FORCE on owner-owned FORCE-RLS catalog tables and writes
+		// them (colleges + four profile extension tables) to backfill the public
+		// profile data the 063 visibility gate requires.
+		base == "067_public_college_profile_backfill.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters
@@ -575,8 +579,13 @@ func parseDSNHost(dsn string) string {
 
 func printSummary(ctx context.Context, pool *pgxpool.Pool) {
 	queries := map[string]string{
-		"users":            "SELECT count(*) FROM platform.users",
-		"colleges":         "SELECT count(*) FROM catalog.colleges",
+		"users":    "SELECT count(*) FROM platform.users",
+		"colleges": "SELECT count(*) FROM catalog.colleges",
+		// Distinct from "colleges": a verified college below 100% completion is
+		// hidden by the 063 visibility gate, so the operator sees the catalog is
+		// dark (verified_colleges > 0, public_colleges 0) right after a run.
+		"verified_colleges": "SELECT count(*) FROM catalog.colleges WHERE partner_status = 'verified' AND deleted_at IS NULL",
+		"public_colleges":   "SELECT count(*) FROM catalog.colleges WHERE partner_status = 'verified' AND deleted_at IS NULL AND completion_percent = 100",
 		"landing_partners": "SELECT count(*) FROM system.landing_partners",
 		"courses":          "SELECT count(*) FROM catalog.courses",
 		"applications":     "SELECT count(*) FROM admissions.applications",

@@ -327,13 +327,27 @@
     and the rule is now explicit: **never edit an applied migration; append a
     new one.** See `docs/DEPLOYMENT.md` §5 and `docs/server-architecture.md`
     §5.17.
-  - **Incident (2026-09-30):** the 062 column and the 14 `065` indexes were still
-    absent in production and the guard (then fatal) blocked a healthy deploy.
-    Both were applied manually (`applied=1 skipped=0`), the `preDeployCommand`
-    was deleted, and the guard was demoted to log-only. The earlier "production
-    was at 062" wording was false and is corrected in `docs/DEPLOYMENT.md` §5.
-    Out of scope: the latent `configschema` tagline allowlist entry (column
-    dropped in 032).
+   - **Incident (2026-09-30):** the 062 column and the 14 `065` indexes were still
+     absent in production and the guard (then fatal) blocked a healthy deploy.
+     Both were applied manually (`applied=1 skipped=0`), the `preDeployCommand`
+     was deleted, and the guard was demoted to log-only. The earlier "production
+     was at 062" wording was false and is corrected in `docs/DEPLOYMENT.md` §5.
+     Out of scope: the latent `configschema` tagline allowlist entry (column
+     dropped in 032).
+   - **Incident (2026-09-30b) — public catalog dark, no error:** the 063/064
+     `completion_percent = 100` gate hid every verified college because
+     production was seeded before dd26925 and `seed/seed.sql` (dev-only, starts
+     with `TRUNCATE`) could never repair Neon. All gated list endpoints returned
+     HTTP 200 with empty arrays; detail pages still worked; nothing logged it.
+     `067_public_college_profile_backfill.sql` is the production-safe, idempotent
+     data repair (apply with `--only=067_…`; a data-only migration has no
+     guard-tracked object, so `--verify`/`--apply-pending` cannot see it). To end
+     the silence: `printSummary` prints `verified_colleges` vs `public_colleges`,
+     `cmd/server` logs a boot warning via `db.VisibilityCounts` /
+     `ShouldWarnPublicCatalog` (log-only), and `landing-view.tsx` no longer
+     latches an empty ISR payload as `initialData`. **Rule: `seed/seed.sql` is
+     dev-only — never run it against Neon; production data repairs ship as a
+     numbered migration.** See `docs/DEPLOYMENT.md` §5.
 
  ### 4. Verification
  - **Server:** `go build ./...`, `go vet ./...`, `go test ./...`.

@@ -67,6 +67,23 @@ func main() {
 		slog.Info("schema verified")
 	}
 
+	// Warn (never fail) when the 063 completion gate has hidden every verified
+	// college: every gated list endpoint returns 200 with an empty array, so the
+	// catalog goes dark with no error anywhere (2026-09-30b incident). Log-only,
+	// like the demoted schema guard above — boot continues. Runtime app-role
+	// reads are permitted by colleges_public_read.
+	visibilityCtx, visibilityCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	verified, public, visibilityErr := db.VisibilityCounts(visibilityCtx, pool)
+	visibilityCancel()
+	if visibilityErr != nil {
+		slog.Warn("could not read public catalog visibility", "error", visibilityErr)
+	} else if db.ShouldWarnPublicCatalog(verified, public) {
+		slog.Warn("public catalog is empty — verified colleges are hidden by the 100% completion gate",
+			"verified_colleges", verified,
+			"public_colleges", public,
+			"remediation", "apply migration 067_public_college_profile_backfill.sql or complete the profiles in the college console")
+	}
+
 	vclient, err := db.NewValkey(ctx, cfg.Valkey)
 	if err != nil {
 		slog.Error("valkey init failed", "error", err)

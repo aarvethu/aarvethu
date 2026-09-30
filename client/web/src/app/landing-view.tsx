@@ -119,26 +119,34 @@ export default function LandingView({
   const [q, setQ] = useState('');
   const [loc, setLoc] = useState('');
 
+  // An empty ISR payload is NOT data (2026-09-30b incident): passing `[]` as
+  // initialData with a 5-minute staleTime installed the empty rails as
+  // authoritative for the tab's lifetime, so a repaired backend kept rendering
+  // "No verified colleges" until a hard reload. Seed a hook only with a
+  // non-empty payload; otherwise leave initialData undefined so it fetches.
+  // usePlatformStats keeps `?? undefined` — an all-zero stats object is still
+  // real data.
+  const serverColleges = initialColleges?.length ? initialColleges : undefined;
   const { data, isLoading, error } = useColleges(
     { limit: 4, sort: 'rating' },
-    { initialData: initialColleges ? { colleges: initialColleges, count: initialColleges.length } : undefined, staleTime: FIVE_MINUTES },
+    { initialData: serverColleges ? { colleges: serverColleges, count: serverColleges.length } : undefined, staleTime: FIVE_MINUTES },
   );
   const colleges = data?.colleges ?? [];
 
   // Location selector options come from the lightweight facets aggregate rather
   // than fetching 100 full college cards (which cost ~75% of the landing-page
   // request payload) just to build a dropdown (§6.1f / landing amplification fix).
-  const { data: facets } = useSearchFacets(initialFacets ?? undefined, FIVE_MINUTES);
+  const { data: facets } = useSearchFacets(initialFacets?.states?.length ? initialFacets : undefined, FIVE_MINUTES);
   const states = useMemo(
     () => (facets?.states ?? []).map((s) => s.value).sort(),
     [facets?.states],
   );
 
   const { data: stats } = usePlatformStats(initialStats ?? undefined, FIVE_MINUTES);
-  const { data: categories } = useCollegeCategories(initialCategories ?? undefined, FIVE_MINUTES);
+  const { data: categories } = useCollegeCategories(initialCategories?.length ? initialCategories : undefined, FIVE_MINUTES);
 
   // §6.1y — partner rails from the DB. Grouped by kind, ordered by position.
-  const { data: partnersData, isLoading: partnersLoading } = useLandingPartners(initialPartners ?? undefined, FIVE_MINUTES);
+  const { data: partnersData, isLoading: partnersLoading } = useLandingPartners(initialPartners?.length ? initialPartners : undefined, FIVE_MINUTES);
   const partners = partnersData?.partners;
   const learningPartners = useMemo(
     () => (partners ?? []).filter((p) => p.kind === 'learning').map((p) => ({ image: p.image_url, title: p.title, href: p.website_url })),
