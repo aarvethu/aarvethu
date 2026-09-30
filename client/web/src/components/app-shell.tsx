@@ -3,8 +3,9 @@
 //   /login            → bare (no TopBar/app chrome) per the login-page migration.
 //   student area      → RoleShell (blue sidebar, route mode) when the logged-in
 //                       user is a student (user-directed deviation).
-//   console routes    → the matching role's RoleShell (green guide, orange
-//                       college, purple admin + support, tab mode) when the logged-in user's
+//   console routes    → the matching role's RoleShell (guide/college/admin/
+//                       support all share the navy dark-sidebar chrome, tab
+//                       mode; user-directed 2026-09-30) when the logged-in user's
 //                       role matches the route prefix. Session restoration uses
 //                       a headerless loader; logged-out / wrong-role visitors
 //                       see RoleGate's denial flow without shell chrome.

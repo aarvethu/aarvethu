@@ -8,7 +8,7 @@
 // The nav item ids for the consoles are EXACTLY the existing tab ids in each
 // area (CollegeArea TABS / AdminArea TABS / SupportArea TABS) — the tab strip
 // was the behavioral source of truth, so the sidebar items map 1:1 to it.
-import { SHELL_THEMES, ShellTheme } from '@/lib/tokens';
+import { ShellTheme } from '@/lib/tokens';
 import { I } from '@/components/ui/icons';
 
 export type NavIcon = (p: { size?: number; color?: string }) => React.ReactElement;
@@ -64,7 +64,9 @@ export const STUDENT_BOTTOM_TABS: ShellNavItem[] = [
 // Student Guide console — Phase 1 establishes the role shell and deep links;
 // each module is filled by the subsequent consultant-platform phases.
 export const GUIDE_SHELL: RoleShellConfig = {
-  theme: 'green',
+  // Unified navy console sidebar — same chrome as the College portal
+  // (user-directed 2026-09-30).
+  theme: 'navy',
   roleLabel: 'Student Guide',
   homePath: '/guide/dashboard',
   storageKey: 'sidebar-collapsed:guide',
@@ -102,7 +104,9 @@ export const COLLEGE_SHELL: RoleShellConfig = {
 
 // Admin console — 10 tabs, flat. Ids match AdminArea TABS exactly.
 export const ADMIN_SHELL: RoleShellConfig = {
-  theme: 'purple',
+  // Unified navy console sidebar — same chrome as the College portal
+  // (user-directed 2026-09-30).
+  theme: 'navy',
   roleLabel: 'Super Admin',
   homePath: '/admin/dashboard',
   storageKey: 'sidebar-collapsed:admin',
@@ -125,7 +129,9 @@ export const ADMIN_SHELL: RoleShellConfig = {
 
 // Support console — 3 tabs, flat. Ids match SupportArea TABS exactly.
 export const SUPPORT_SHELL: RoleShellConfig = {
-  theme: 'purple',
+  // Unified navy console sidebar — same chrome as the College portal
+  // (user-directed 2026-09-30).
+  theme: 'navy',
   roleLabel: 'Support / Admin',
   homePath: '/support/dashboard',
   storageKey: 'sidebar-collapsed:support',
@@ -143,5 +149,3 @@ export const ROLE_SHELLS: Record<string, RoleShellConfig> = {
   admin: ADMIN_SHELL,
   support: SUPPORT_SHELL,
 };
-
-export { SHELL_THEMES };

@@ -224,10 +224,14 @@ colors + nav). Config lives in `components/nav-config.ts`; themes in
   inline; the sidebar is transparent so the gradient shows through with zero seam.
   **Updated by §6.1ac (Option B, 2026-09-25):** every theme's `backdrop` is the
   single neutral `#F7F9FC`; only the sidebar keeps the portal color.
-- **Themes**: `blue` (student) · `green` (student guide, existing growth/Lumina
-  channels) · `navy` (college; dark sidebar chrome) · `purple` (admin +
-  support). Active labels use contrast-safe
+- **Themes**: `blue` (student) · `navy` (guide, college, admin + support; dark
+  sidebar chrome). Active labels use contrast-safe
   `activeText`; active pills use 14% `soft` bg + 28%-style `border`.
+  - **(user-directed, 2026-09-30):** all four consoles (guide, college, admin,
+    support) share the navy dark-sidebar chrome; the student shell stays blue.
+    The former per-role `green` (guide) and `purple` (admin/support) theme
+    entries were retired. No server/client-logic change — `nav-config.ts` theme
+    assignment only.
 - **navMode**: `route` (student: active by pathname, pushes routes) vs `tab`
   (consoles: active by `?tab=` search param, pushes `?tab=<id>` with scroll:false —
   deep-linkable). `lib/use-tab-param.ts` reads/pushes the same param.

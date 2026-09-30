@@ -30,6 +30,7 @@ import { useEffect, useState } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { T, C, SHELL_THEMES, SAFE_TOP, SAFE_BOTTOM, BOTTOM_NAV } from '@/lib/tokens';
+import type { ShellTheme } from '@/lib/tokens';
 import { I } from '@/components/ui/icons';
 import { NotificationBell } from '@/components/notification-bell';
 import type { ShellNavItem } from '@/components/nav-config';
@@ -56,7 +57,7 @@ export function RoleShell({
   headerExtra,
   children,
 }: {
-  theme: 'blue' | 'green' | 'navy' | 'purple';
+  theme: ShellTheme;
   nav: ShellNavItem[];
   navMode: 'route' | 'tab';
   roleLabel: string;

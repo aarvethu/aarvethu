@@ -55,8 +55,9 @@ export const SHELL_CONTAINER = 'max-w-[1600px] mx-auto px-4 sm:px-5 lg:px-6';
 
 // Unified Lumina content surface (user-directed deviation 2026-09-25): the
 // floating content card is ONE color on every portal so inside-content never
-// splits white-vs-gray. The shell region *behind* the card adapts per portal
-// (SHELL_THEMES[theme].backdrop — a light tint of that portal's sidebar).
+// splits white-vs-gray. The shell region *behind* the card is the same neutral
+// #F7F9FC on every portal (SHELL_THEMES[theme].backdrop — Option B), so there
+// is no white-behind-content seam.
 export const CANVAS_BG = '#F7F9FC';
 
 // iOS safe-area padding (env safe-area-inset). Applied to fixed chrome
@@ -93,8 +94,9 @@ export const ACTION_GROUP = 'aur-action-group';
 } as const;
 
 // ─── Role-shell themes (role-shell.tsx / nav-config.ts) ─────────────────────
-// One theme per role shell: student (trust blue), college (action orange),
-// guide (growth green), admin/support (deep violet). Fields:
+// Two shells: student (trust blue) and the four consoles — guide, college,
+// admin and support — which share the navy dark-sidebar chrome (user-directed
+// 2026-09-30; supersedes the former per-role green/college-orange/violet). Fields:
 //   primary    — sidebar identity color (logo gradient, active nav icon)
 //   activeText — active nav label color (kept for contrast on soft bg)
 //   soft       — active pill background (14% of primary)
@@ -102,7 +104,7 @@ export const ACTION_GROUP = 'aur-action-group';
 //   backdrop   — continuous app background behind the shell (sidebar shows it
 //                through — zero seam)
 //   hairline   — sidebar hairline dividers
-export type ShellTheme = 'blue' | 'green' | 'navy' | 'purple';
+export type ShellTheme = 'blue' | 'navy';
 
 export interface ShellThemeColors {
   primary: string;
@@ -128,14 +130,6 @@ export const SHELL_THEMES: Record<ShellTheme, ShellThemeColors> = {
     border: 'rgba(0, 82, 204, 0.28)',
     hairline: 'rgba(0, 82, 204, 0.14)',
   },
-  green: {
-    primary: '#10B981',
-    activeText: '#0F172A',
-    soft: 'rgba(16, 185, 129, 0.14)',
-    backdrop: CANVAS_BG,
-    border: 'rgba(16, 185, 129, 0.28)',
-    hairline: 'rgba(16, 185, 129, 0.16)',
-  },
   navy: {
     // College enterprise rebrand (user-directed deviation 2026-09-24):
     // solid dark-blue sidebar, white text. Backdrop is the unified neutral
@@ -152,13 +146,5 @@ export const SHELL_THEMES: Record<ShellTheme, ShellThemeColors> = {
     sidebarText: '#FFFFFF',
     sidebarMuted: 'rgba(255, 255, 255, 0.66)',
     sidebarHairline: 'rgba(255, 255, 255, 0.14)',
-  },
-  purple: {
-    primary: '#7C3AED',
-    activeText: '#5B21B6',
-    soft: 'rgba(124, 58, 237, 0.12)',
-    backdrop: CANVAS_BG,
-    border: '#E9D5FF',
-    hairline: 'rgba(124, 58, 237, 0.14)',
   },
 } as const;
