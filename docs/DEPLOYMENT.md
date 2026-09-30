@@ -400,9 +400,12 @@ release checklist below is the primary path. The former Render `preDeployCommand
 "primary path (2026-09-29)" is **deprecated/removed** (user-directed, 2026-09-30):
 it added a deploy-time failure mode (an aborted pre-deploy blocked an otherwise
 healthy release) and was not reliably invoked, so it was deleted from
-`render.yaml`. `server/Dockerfile` still ships both `/bin/server` and
-`/bin/migrate` plus `migrations/` under `WORKDIR /app`, and the local tools
-(`--verify` / `--apply-pending` / `--only`) are unchanged.
+`render.yaml`. `server/Dockerfile` ships **only** `/bin/server` (user-directed
+amendment, 2026-09-30): it no longer builds `/bin/migrate` or copies
+`migrations/`, so no Render command can run a migration even if one is
+configured in the dashboard. The local tools (`--verify` / `--apply-pending` /
+`--only`) run from a developer machine against `server/.env` or an explicit
+owner DSN, and are unchanged.
 
 > **Why not a full `--migrations-only` replay (2026-09-29 finding).** A full
 > replay is *not* idempotent end-to-end: `037_drop_application_documents.sql`
@@ -606,7 +609,9 @@ server console warns once per ISR refresh on an empty rail
 > hand-typed, correctly-ordered, correctly-targeted sequence into one command;
 > the guard's hint now prints `cd server` + `--confirm-host`; the image ships
 > `/bin/migrate` plus `migrations/`; and `render.yaml` runs the migration in its
-> pre-deploy step so the schema and binary ship as one release.
+> pre-deploy step so the schema and binary ship as one release. *(Superseded
+> 2026-09-30: the pre-deploy step was removed and the image now ships only
+> `/bin/server`; migrations run locally from a developer machine.)*
 
 > **Incident record (2026-09-29b) — column-only migration invisible to the
 > guard.** `GET /api/college/portal` returned 500

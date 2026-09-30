@@ -723,11 +723,14 @@ incident, DEPLOYMENT.md §5):
   merged and routable).
 - **No deploy-time migration path (user-directed, 2026-09-30):** `render.yaml`
   has **no** `preDeployCommand` (the former Render pre-deploy added 2026-09-29
-  was removed) and migrations never run from server startup. The image still
-  ships both binaries and `migrations/`, and the local tools (`--verify` /
-  `--plan` / `--only` / `--apply-pending`) are unchanged; the operator runs them
-  manually per DEPLOYMENT.md §5. The boot guard is now log-only — it warns, it
-  does not exit — so a deploy is never blocked by schema drift.
+  was removed) and migrations never run from server startup. Since 2026-09-30
+  the image ships **only** `/bin/server` — it does not build `/bin/migrate` or
+  copy `migrations/`, so no Render/dashboard command can run a migration. The
+  local tools (`--verify` / `--plan` / `--only` / `--apply-pending`) run from a
+  developer machine against `server/.env` or an explicit owner DSN and are
+  unchanged; the operator runs them manually per DEPLOYMENT.md §5. The boot
+  guard is now log-only — it warns, it does not exit — so a deploy is never
+  blocked by schema drift.
 
 `resolveFiles` and `parseDSNHost` are pure helpers so file selection and host
 parsing are testable without a database. Files: `server/cmd/migrate/main.go`.

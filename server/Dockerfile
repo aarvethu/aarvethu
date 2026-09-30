@@ -2,27 +2,25 @@
 # Pins Go 1.22 (matches go.mod) for deterministic builds vs Render's native runtime.
 # See docs/DEPLOYMENT.md — cloud topology.
 #
-# Ships BOTH binaries as one release: the API and the migration runner. Render's
-# preDeployCommand (render.yaml) runs /bin/migrate against the owner DDL DSN
-# before the new instance goes live, so the schema and the binary can never
-# drift (docs/DEPLOYMENT.md §5). migrations/ is copied to /app and WORKDIR is
-# /app so the runner's relative `migrations/*.sql` glob resolves inside the
-# image; config.LoadEnvFile(".env") is a documented no-op when the file is
-# absent, so /app is safe for the server too. Alpine provides ca-certificates
-# for sslmode=require and /bin/sh for the pre-deploy command.
+# Ships ONLY the API. Migrations are NEVER run at deploy time — not from server
+# startup and not from a Render pre-deploy hook (there is no preDeployCommand in
+# render.yaml). They are applied manually from a developer machine with
+# `go run ./cmd/migrate/ --only=NNN_….sql --confirm-host=…` (or
+# `--apply-pending`), per docs/DEPLOYMENT.md §5. The image deliberately does NOT
+# build or copy /bin/migrate or migrations/, so no Render command can run a
+# migration even if one is configured in the dashboard. config.LoadEnvFile(".env")
+# is a documented no-op when the file is absent, so /app is safe for the server.
+# Alpine provides ca-certificates for sslmode=require and tzdata.
 FROM golang:1.22-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux go build -o /bin/server ./cmd/server \
- && CGO_ENABLED=0 GOOS=linux go build -o /bin/migrate ./cmd/migrate
+RUN CGO_ENABLED=0 GOOS=linux go build -o /bin/server ./cmd/server
 
 FROM alpine:3.20
 RUN apk add --no-cache ca-certificates tzdata
 COPY --from=build /bin/server /bin/server
-COPY --from=build /bin/migrate /bin/migrate
-COPY --from=build /src/migrations /app/migrations
 WORKDIR /app
 EXPOSE 8080
 CMD ["/bin/server"]

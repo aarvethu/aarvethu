@@ -32,7 +32,9 @@ services:
     # `--apply-pending`), per docs/DEPLOYMENT.md §5. The former
     # `preDeployCommand` was removed because it added a deploy-time failure mode
     # (a failed/aborted pre-deploy blocked an otherwise healthy release) and was
-    # not reliably invoked. The boot schema check still runs but is log-only (it
+    # not reliably invoked. The image now ships ONLY /bin/server (no
+    # /bin/migrate, no migrations/), so even a dashboard command cannot run a
+    # migration. The boot schema check still runs but is log-only (it
     # warns, it does not exit), so a deploy is never blocked by schema drift.
     envVars:
       # Trusted-proxy IP resolution. Counted from the RIGHT of X-Forwarded-For.

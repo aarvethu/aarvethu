@@ -311,8 +311,12 @@
    `os.Exit(1)`. A deploy is therefore never blocked by schema drift; the
    accepted trade-off is that an endpoint whose columns have not shipped can 500
    until the migration is run.
- - **Server image still ships the tools:** `server/Dockerfile` carries both
-   `/bin/server` and `/bin/migrate` plus `migrations/` under `WORKDIR /app`.
+  - **Server image ships ONLY the API (user-directed amendment, 2026-09-30c):**
+    `server/Dockerfile` builds and copies just `/bin/server`; it does **not**
+    build `/bin/migrate` or copy `migrations/`, so no Render command can run a
+    migration even if one is configured in the dashboard. Migrations run from a
+    developer machine with the local `cmd/migrate` tool against `server/.env`
+    (or an explicit owner DSN), per the manual checklist above.
  - **One-command remediation:** `cmd/migrate --apply-pending` reads
    `db.MissingSchemaObjects` **and** `db.MissingDataRepairs`, unions the two file
    sets (`db.MergePendingMigrations`, numeric order), applies exactly the
