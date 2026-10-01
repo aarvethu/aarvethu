@@ -184,7 +184,9 @@ var requiredFunctions = []string{
 	"platform.fn_public_platform_stats",
 	"platform.fn_public_search_facets",
 	"platform.fn_record_college_view",
+	"system.fn_audit_retention_guard",
 	"system.fn_get_app_config",
+	"system.fn_prune_audit_log",
 	"system.fn_prune_incidents",
 	"system.fn_split_incident_default",
 }
@@ -324,7 +326,9 @@ var requiredObjectMigrations = map[string]string{
 	"function platform.fn_public_platform_stats":     "028_security_definer_landing_stats.sql",
 	"function platform.fn_public_search_facets":      "030_search_facets.sql",
 	"function platform.fn_record_college_view":       "021_college_profile_views.sql",
+	"function system.fn_audit_retention_guard":       "071_audit_log_retention.sql",
 	"function system.fn_get_app_config":              "052_score_engine.sql",
+	"function system.fn_prune_audit_log":             "071_audit_log_retention.sql",
 	"function system.fn_prune_incidents":             "068_incident_log.sql",
 	"function system.fn_split_incident_default":      "068_incident_log.sql",
 

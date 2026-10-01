@@ -97,10 +97,40 @@ export function useAdminColleges(enabled = true) {
    });
  }
  
- export function useAdminAuditLog(enabled = true) {
-   return useQuery<{ audit_log: Array<{ user_email: string; role: string; action: string; resource: string; result: string; created_at: string }> }>({
-     queryKey: ['admin-audit'],
-     queryFn: () => api(`/admin/audit-log`),
+ export interface AuditRow {
+   id: string;
+   user_email: string | null;
+   role: string | null;
+   action: string;
+   resource: string;
+   result: 'success' | 'failure';
+   metadata: unknown;
+   created_at: string;
+ }
+
+ export interface AuditFilter {
+   q?: string;
+   role?: string;
+   result?: string;
+   limit?: number;
+   offset?: number;
+ }
+
+ function auditQuery(f: AuditFilter): string {
+   const p = new URLSearchParams();
+   if (f.q) p.set('q', f.q);
+   if (f.role) p.set('role', f.role);
+   if (f.result) p.set('result', f.result);
+   if (f.limit) p.set('limit', String(f.limit));
+   if (f.offset) p.set('offset', String(f.offset));
+   const s = p.toString();
+   return s ? `?${s}` : '';
+ }
+
+ export function useAdminAuditLog(filter: AuditFilter = {}, enabled = true) {
+   return useQuery<{ audit_log: AuditRow[]; total: number }>({
+     queryKey: ['admin-audit', filter],
+     queryFn: () => api(`/admin/audit-log${auditQuery(filter)}`),
      enabled,
    });
  }

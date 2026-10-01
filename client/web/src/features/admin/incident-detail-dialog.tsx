@@ -14,7 +14,7 @@ function severityVariant(sev: string): StudentBadgeVariant {
   return 'info';
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+export function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-3 py-1">
       <span className="text-xs font-medium" style={{ color: C.body }}>{label}</span>

@@ -2035,9 +2035,12 @@ reviews header + actions). `features/shared/colleges-table.tsx` is left
 untouched; its status vocabulary is explained from the admin header above the
 table so the support-shared component stays role-neutral.
 
-**Also fixed (same pass):** `ADMIN_SHELL.nav` in `components/nav-config.ts`
-gained `growth` and `schema` items, which existed in `AdminArea.TABS` but were
-reachable only from the in-page tab strip.
+**Also (2026-10-01):** the in-page horizontal tab strip in `admin-area.tsx` was
+removed — it duplicated the role shell. Every console tab (including `growth`
+and `schema`, added to `ADMIN_SHELL.nav` earlier) is reached from the
+`components/nav-config.ts` sidebar, which drives the same `?tab=` param. The
+pending-colleges banner now renders on **every** tab so the count the rail
+carried is not lost (see §6.1aj).
 
 ### 6.1ag Error handling & incident reporting (2026-09-30)
 
@@ -2070,7 +2073,51 @@ message for a 5xx.
   `incident-detail-dialog.tsx` (summary, request meta with IP masked, message,
   collapsible stack, copy/resolve/ignore actions). Lumina only:
   `StudentCard`/`rounded-2xl`/`StudentBadge`/`PastelStatTile`/`EmptyState`, no
-  new hex and no chart dependency. `hooks.ts` adds `useAdminIncidents`,
-  `useAdminIncidentMetrics`, `useAdminIncident`, `useUpdateIncidentStatus`; the
-  tab is wired into `AdminArea.TABS`, `ADMIN_SHELL.nav` and `help-content.ts`.
+   new hex and no chart dependency. `hooks.ts` adds `useAdminIncidents`,
+   `useAdminIncidentMetrics`, `useAdminIncident`, `useUpdateIncidentStatus`; the
+   tab is wired into `AdminArea.TABS`, `ADMIN_SHELL.nav` and `help-content.ts`.
+
+### 6.1aj Audit console + rail removal (user-directed, 2026-10-01)
+
+The Super-Admin audit tab was a plain, non-clickable card list hard-capped at 100
+rows with no filters — at any real traffic the 7-day retention window would be
+invisible (the first page would cover minutes). It now mirrors the incidents
+console.
+
+- **Panel** `features/admin/audit-log-panel.tsx`: header + `InfoButton`
+  (`admin.auditlogs`), a one-line retention note ("7-day rolling window · cleared
+  nightly at 00:00 IST"), a compact filter card (`TInput` search over
+  action/resource/email, Role and Result `TSelect`s), a feed of clickable cards
+  (`Card hover`, `StudentBadge` for result/role, long values truncated with
+  `min-w-0`), `EmptyState` and `StudentSkeleton` loading. No KPI tiles — the
+  metrics machinery stays on incidents.
+- **Dialog** `features/admin/audit-detail-dialog.tsx`: the selected row is the
+  entire stored record, so it receives the row as a prop (no second fetch, no new
+  endpoint). Shows every stored column — id (with Copy), action, resource, actor,
+  role, result, occurred and pretty-printed metadata (or `—`) — plus the line
+  "Append-only record · cannot be edited". No action buttons. It reuses the `Row`
+  helper exported from `incident-detail-dialog.tsx` (both live in
+  `features/admin`, so this is intra-feature).
+- **Hook** `hooks.ts`: `useAdminAuditLog(filter, enabled)` returns
+  `{ audit_log, total }`, query key `['admin-audit', filter]`, with `q`/`role`/
+  `result`/`limit`/`offset` (mirrors `useAdminIncidents`). The call site moved
+  out of `admin-area.tsx` into the panel, so the request is no longer fired on
+  every admin tab.
+- **Badge mapping is explicit** (`result === 'success' ? 'success' : 'danger'`) —
+  `studentStatusVariant` maps `failure` to info because its regex matches
+  `failed`, not `failure`.
+- **Rail removal:** the in-page horizontal `TABS.map` strip in `admin-area.tsx`
+  (and its now-unused `tabTitle`/`TAB_LABEL`) was deleted — it duplicated the
+  `ADMIN_SHELL.nav` sidebar, which already drives `?tab=`. The pending-colleges
+  banner now renders on every tab (`tab === 'overview'` guard dropped) so the
+  red count the rail carried is preserved and more prominent.
+
+**Honest limits:** `system.audit_log.result` is always `'success'` today (no call
+site writes `'failure'`) and `metadata` is always NULL, so the Result filter/badge
+and the metadata block are correct against the schema but will only ever show
+`success` / `—` until a caller starts recording failures or metadata. That is an
+identity/domain change, out of scope here.
+
+Files: `features/admin/audit-log-panel.tsx`, `audit-detail-dialog.tsx`,
+`hooks.ts`, `admin-area.tsx`, `help-content.ts`; server side §5.20.
 

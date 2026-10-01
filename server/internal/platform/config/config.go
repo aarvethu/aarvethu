@@ -52,6 +52,23 @@ type Config struct {
 	// Incidents configures the incident capture pipeline (§3.11). Capture is
 	// real (no mock): the async writer persists to system.incident_log.
 	Incidents IncidentConfig
+	// AuditLog configures the audit_log retention scheduler. The audit trail is
+	// append-only for UPDATE; this job is the single path allowed to DELETE rows
+	// older than the retention window (user-directed §12.8 narrowing,
+	// migration 071). It runs at a fixed wall-clock time in IST.
+	AuditLog AuditLogConfig
+}
+
+// AuditLogConfig tunes the nightly audit_log retention prune.
+type AuditLogConfig struct {
+	// Enabled turns the scheduler on/off (AUDIT_LOG_PRUNE_ENABLED).
+	Enabled bool
+	// RetentionDays is the age at which an audit row is pruned
+	// (AUDIT_LOG_RETENTION_DAYS). Default 7.
+	RetentionDays int
+	// PruneAt is the daily wall-clock run time "HH:MM" in IST
+	// (AUDIT_LOG_PRUNE_AT). Default "00:00" (midnight IST).
+	PruneAt string
 }
 
 // IncidentConfig tunes the incident pipeline. Every knob is env-tunable so the
@@ -291,6 +308,11 @@ func Load() (*Config, error) {
 			RetentionDays:    getEnvInt("INCIDENT_RETENTION_DAYS", 90),
 			ArchiveAfterDays: getEnvInt("INCIDENT_ARCHIVE_AFTER_DAYS", 30),
 		},
+		AuditLog: AuditLogConfig{
+			Enabled:       getEnvBool("AUDIT_LOG_PRUNE_ENABLED", true),
+			RetentionDays: getEnvInt("AUDIT_LOG_RETENTION_DAYS", 7),
+			PruneAt:       getEnv("AUDIT_LOG_PRUNE_AT", "00:00"),
+		},
 	}
 
 	if err := cfg.validate(); err != nil {
@@ -335,6 +357,12 @@ func (c *Config) validate() error {
 	}
 	if c.Incidents.RetentionDays < 1 {
 		return fmt.Errorf("INCIDENT_RETENTION_DAYS must be at least 1")
+	}
+	if c.AuditLog.RetentionDays < 1 {
+		return fmt.Errorf("AUDIT_LOG_RETENTION_DAYS must be at least 1")
+	}
+	if _, _, err := parseHHMM(c.AuditLog.PruneAt); err != nil {
+		return fmt.Errorf("AUDIT_LOG_PRUNE_AT: %w", err)
 	}
 	// In development, external integration keys (R2, Razorpay,
 	// bank encryption) are optional — their services fall back to mock mode.
@@ -387,4 +415,23 @@ func getEnvDuration(key string, fallback time.Duration) time.Duration {
 		}
 	}
 	return fallback
+}
+
+// parseHHMM parses a 24-hour wall-clock time "HH:MM" into hour and minute.
+// Kept dependency-free so config validation can reject a malformed
+// AUDIT_LOG_PRUNE_AT before boot (the scheduler never has to guess).
+func parseHHMM(s string) (int, int, error) {
+	parts := strings.Split(s, ":")
+	if len(parts) != 2 || len(parts[0]) != 2 || len(parts[1]) != 2 {
+		return 0, 0, fmt.Errorf("must be HH:MM, got %q", s)
+	}
+	h, err := strconv.Atoi(parts[0])
+	if err != nil || h < 0 || h > 23 {
+		return 0, 0, fmt.Errorf("hour must be 00-23, got %q", parts[0])
+	}
+	m, err := strconv.Atoi(parts[1])
+	if err != nil || m < 0 || m > 59 {
+		return 0, 0, fmt.Errorf("minute must be 00-59, got %q", parts[1])
+	}
+	return h, m, nil
 }

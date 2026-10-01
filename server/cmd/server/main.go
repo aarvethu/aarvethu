@@ -63,6 +63,32 @@ func main() {
 		slog.Info("db keepalive started", "interval", cfg.DB.KeepaliveInterval)
 	}
 
+	// Arm the audit_log retention job (user-directed §12.8 narrowing; migration
+	// 071). A pure wall-clock timer — no DB polling — that deletes rows older
+	// than AUDIT_LOG_RETENTION_DAYS at the configured IST time. Log-only on
+	// failure so a deploy that precedes the manual 071 migration still serves.
+	// The boot line is the only observable proof the trigger is armed.
+	stopAuditPrune := db.StartAuditRetention(context.Background(), pool, db.RetentionPolicy{
+		Enabled:       cfg.AuditLog.Enabled,
+		RetentionDays: cfg.AuditLog.RetentionDays,
+		At:            cfg.AuditLog.PruneAt,
+		Loc:           db.IST(),
+	})
+	defer stopAuditPrune()
+	if cfg.AuditLog.Enabled {
+		nextRun, nextErr := db.NextPruneRun(time.Now(), cfg.AuditLog.PruneAt, db.IST())
+		if nextErr != nil {
+			slog.Warn("audit retention schedule invalid", "at", cfg.AuditLog.PruneAt, "error", nextErr)
+		} else {
+			slog.Info("audit retention scheduled",
+				"next_run", nextRun.Format(time.RFC3339),
+				"retention_days", cfg.AuditLog.RetentionDays,
+				"at", cfg.AuditLog.PruneAt,
+				"tz", "IST",
+			)
+		}
+	}
+
 	// Report schema drift loudly but never block the deploy (user-directed
 	// deviation, 2026-09-30). Migrations are a manual release step
 	// (docs/DEPLOYMENT.md §5); if the binary is ahead of the database the check

@@ -25,6 +25,9 @@ package admin
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -318,30 +321,96 @@ func (r *Repository) ListReviews(ctx context.Context, tx pgx.Tx) ([]map[string]i
 	return out, rows.Err()
 }
 
-// ListAuditLog returns the append-only audit log, newest first.
-func (r *Repository) ListAuditLog(ctx context.Context, tx pgx.Tx, limit int) ([]map[string]interface{}, error) {
-	if limit <= 0 {
-		limit = 100
+// AuditFilter narrows the audit-log read. Limit is clamped by the repository
+// (never trust a query param); Q matches action/resource/actor; Role and Result
+// are exact enum matches.
+type AuditFilter struct {
+	Limit  int
+	Offset int
+	Q      string
+	Role   string
+	Result string
+}
+
+// clampAuditLimit bounds the page size to 1..500 with a 100 default. Pure so the
+// clamp is unit-testable.
+func clampAuditLimit(n int) int {
+	if n <= 0 {
+		return 100
 	}
-	rows, err := tx.Query(ctx, `
- 		SELECT user_email, role::text, action, resource, result::text, created_at::text
- 		FROM system.audit_log ORDER BY created_at DESC LIMIT $1`, limit)
+	if n > 500 {
+		return 500
+	}
+	return n
+}
+
+// ListAuditLog returns the append-only audit log, newest first, with the total
+// row count for the current filter so the 7-day retention window is navigable.
+// (Retention is enforced by the nightly 00:00 IST job; migration 071.)
+func (r *Repository) ListAuditLog(ctx context.Context, tx pgx.Tx, f AuditFilter) ([]map[string]interface{}, int, error) {
+	limit := clampAuditLimit(f.Limit)
+	if f.Offset < 0 {
+		f.Offset = 0
+	}
+
+	var where []string
+	var args []any
+	if f.Role != "" {
+		args = append(args, f.Role)
+		where = append(where, fmt.Sprintf("role::text = $%d", len(args)))
+	}
+	if f.Result != "" {
+		args = append(args, f.Result)
+		where = append(where, fmt.Sprintf("result::text = $%d", len(args)))
+	}
+	if f.Q != "" {
+		args = append(args, "%"+f.Q+"%")
+		n := len(args)
+		where = append(where, fmt.Sprintf(
+			"(action ILIKE $%d OR resource ILIKE $%d OR user_email::text ILIKE $%d)", n, n, n))
+	}
+	clause := ""
+	if len(where) > 0 {
+		clause = " WHERE " + strings.Join(where, " AND ")
+	}
+
+	var total int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM system.audit_log`+clause, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+
+	// Pagination args come only AFTER the filter args, so the WHERE placeholders
+	// above stay valid.
+	args = append(args, limit, f.Offset)
+	query := fmt.Sprintf(`
+		SELECT id::text, user_email::text, role::text, action, resource, result::text, metadata, created_at::text
+		FROM system.audit_log%s
+		ORDER BY created_at DESC
+		LIMIT $%d OFFSET $%d`, clause, len(args)-1, len(args))
+
+	rows, err := tx.Query(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer rows.Close()
 	out := []map[string]interface{}{}
 	for rows.Next() {
-		var email, role, action, resource, result, created string
-		if err := rows.Scan(&email, &role, &action, &resource, &result, &created); err != nil {
-			return nil, err
+		var id, action, resource, result, created string
+		var email, role *string
+		var metaRaw []byte
+		if err := rows.Scan(&id, &email, &role, &action, &resource, &result, &metaRaw, &created); err != nil {
+			return nil, 0, err
+		}
+		var metadata interface{}
+		if len(metaRaw) > 0 {
+			_ = json.Unmarshal(metaRaw, &metadata)
 		}
 		out = append(out, map[string]interface{}{
-			"user_email": email, "role": role, "action": action,
-			"resource": resource, "result": result, "created_at": created,
+			"id": id, "user_email": email, "role": role, "action": action,
+			"resource": resource, "result": result, "metadata": metadata, "created_at": created,
 		})
 	}
-	return out, rows.Err()
+	return out, total, rows.Err()
 }
 
 // InsertAuditLog appends an admin action to the audit trail (reference audit()

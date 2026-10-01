@@ -11,7 +11,7 @@ import { useTabParam } from '@/lib/use-tab-param';
  import {
    useAdminOverview, useAdminFunnel, useAdminRecentApps, useAdminColleges,
    useAdminStudents, useAdminApplications, useAdminPayments, useAdminRefunds,
-   useAdminCollegeDetail, useAdminAuditLog, useAdminSearch, useAdminReviews,
+   useAdminCollegeDetail, useAdminSearch, useAdminReviews,
    useVerifyCollege, useCorrectCollege, useSuspendCollege, useSuspendStudent,
    useRaiseQuestion, useDecideRefund, AdminAppRow, AdminPaymentRow, AdminRefundRow, AdminCollegeDetail,
  } from './hooks';
@@ -21,6 +21,7 @@ import { TrustPanel } from './trust-panel';
 import { GrowthPanel } from './growth-panel';
 import { ProfileSchemaPanel } from './profile-schema-panel';
 import { IncidentsPanel } from './incidents-panel';
+import { AuditLogPanel } from './audit-log-panel';
  import { CollegesTable } from '@/features/shared/colleges-table';
  import { useSupportTickets } from '../support/hooks';
 import { Card, Btn, Modal, TInput, InfoButton } from '@/components/ui';
@@ -33,7 +34,6 @@ import { ADMIN_HELP } from './help-content';
  import { PastelStatTile } from '@/components/ui/student-stats';
  
 const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'growth', 'schema', 'reviews', 'questions', 'partners', 'analytics', 'incidents', 'auditlogs'] as const;
-const TAB_LABEL: Record<string, string> = { auditlogs: 'Audit Logs', partners: 'Landing Partners', trust: 'Trust & Payouts', growth: 'Growth', schema: 'Profile Schema', incidents: 'Incidents' };
  const FUNNEL_STAGES = ['submitted', 'under_review', 'shortlisted', 'offer', 'confirmed'];
  
 export function AdminArea() {
@@ -63,7 +63,6 @@ export function AdminArea() {
    const { data: applications } = useAdminApplications(queryEnabled);
    const { data: payments } = useAdminPayments(queryEnabled);
    const { data: refunds } = useAdminRefunds(queryEnabled);
-   const { data: audit } = useAdminAuditLog(queryEnabled);
    const { data: supportTickets } = useSupportTickets(queryEnabled);
    const { data: reviews } = useAdminReviews(queryEnabled);
    const { data: globalResults } = useAdminSearch(globalQ, queryEnabled);
@@ -88,8 +87,6 @@ export function AdminArea() {
    // RefundRequestsPanel (reference L1383–1398)
    const refundRows: AdminRefundRow[] = refunds?.refund_requests || [];
    const setRefundStatus = (id: string, decision: string) => decideRefund.mutate({ id, decision });
- 
-   const tabTitle = (t: string) => TAB_LABEL[t] ?? t;
 
    if (!gate.ready) return gate.gateNode;
  
@@ -138,33 +135,10 @@ export function AdminArea() {
           )}
        </div>
  
-       {/* Tabs (reference L1454–1455) */}
-       <div className="flex gap-2 mb-6 border-b overflow-x-auto" style={{ borderColor: C.border }}>
-         {TABS.map((t) => (
-           <button
-             key={t}
-             onClick={() => setTab(t)}
-             className="px-3 py-2 text-sm font-semibold capitalize whitespace-nowrap flex items-center gap-1.5"
-             style={{
-               color: tab === t ? T.growth : C.faint,
-               borderBottom: tab === t ? `2px solid ${T.growth}` : '2px solid transparent',
-             }}
-           >
-             {tabTitle(t)}
-             {t === 'colleges' && pendingColleges.length > 0 && (
-               <span
-                 className="w-5 h-5 rounded-full text-[10px] flex items-center justify-center font-bold"
-                 style={{ background: '#E11D48', color: '#fff' }}
-               >
-                 {pendingColleges.length}
-               </span>
-             )}
-           </button>
-         ))}
-       </div>
- 
-       {/* Pending-verification banner (reference L1455) */}
-       {pendingColleges.length > 0 && tab === 'overview' && (
+       {/* Pending-verification banner — rendered on every tab (user-directed
+           2026-10-01) so the rail's pending-college count is not lost when the
+           redundant in-page tab strip was removed. */}
+       {pendingColleges.length > 0 && (
          <div className="mb-4 flex items-center gap-2">
            <button
              onClick={() => setTab('colleges')}
@@ -387,20 +361,7 @@ export function AdminArea() {
          </div>
        )}
  
-        {tab === 'auditlogs' && (
-          <div className="space-y-2">
-            <div className="mb-2 flex items-center gap-1">
-              <p className="text-sm font-bold">Audit Logs</p>
-              <InfoButton entry={ADMIN_HELP['admin.auditlogs']} />
-            </div>
-            {(audit?.audit_log || []).map((a) => (
-             <Card key={a.created_at + a.action + a.resource} className="p-3 flex items-center justify-between text-xs">
-               <span><b>{a.action}</b> · {a.resource} · {a.user_email}</span>
-               <span style={{ color: C.faint }}>{a.created_at}</span>
-             </Card>
-           ))}
-         </div>
-       )}
+       {tab === 'auditlogs' && <AuditLogPanel />}
  
        {/* Suspend modal (reference L1478–1479) */}
        <Modal open={!!suspendTarget} onClose={() => setSuspendTarget(null)} title="Confirm action">

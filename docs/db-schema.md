@@ -57,7 +57,7 @@
  
  ### 1.5 Audit Trail
  
- Every state-changing write records who, when, what, and result. The `system.audit_log` table is **append-only** (no UPDATE/DELETE — enforced by trigger revoking both). This mirrors trust rule §12.8.
+ Every state-changing write records who, when, what, and result. The `system.audit_log` table is **append-only for UPDATE** — no row is ever edited (trigger `tr_audit_no_update` → `fn_prevent_modify`). DELETE is narrowed (user-directed 2026-10-01) to a single path: rows older than **7 days** are removed by the nightly 00:00 IST scheduler through `system.fn_prune_audit_log`, guarded by `system.fn_audit_retention_guard` and the GUC-gated `audit_prune_delete` RLS policy (migration `071_audit_log_retention.sql`). This mirrors trust rule §12.8 as narrowed. The migrate tool's FORCE-RLS toggle around seeds still never touches a policy or an audit row — 071 is an ordinary numbered migration, not a FORCE toggle.
  
  ### 1.6 What Changed From the Demo
  

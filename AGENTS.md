@@ -13,11 +13,14 @@
  ### 3.4 Trust rules
  - The 10 trust rules in `ARCHITECTURE.md` §12 must be enforced server-side, not just in the UI.
  - RLS policies in `db-schema.md` §11 are the enforcement mechanism.
- - The audit log is append-only — no UPDATE or DELETE ever.
+ - The audit log is append-only for UPDATE — a row is never edited. DELETE is
+   permitted only for rows older than the 7-day retention window, only by the
+   nightly 00:00 IST scheduler, and only through `system.fn_prune_audit_log`
+   (user-directed §12.8 narrowing, 2026-10-01; migration `071_audit_log_retention.sql`).
  - On Neon (no superuser, owner role has no `BYPASSRLS`), the migrate tool toggles RLS
    `FORCE` off around each seed file so the table-owning Neon role can seed, then re-applies
    it (`cmd/migrate/rls_unforce.go`). This touches only the FORCE flag — never a policy or
-   the append-only audit log.
+   a row in the audit log.
  
  ### 3.5 Single mutation path
  - The reference uses one `update()` function for all mutations (§1.2).
@@ -400,7 +403,8 @@
 
  ### 3.11 Incident capture & user-facing error references (user-directed, 2026-09-30)
  - **`system.incident_log` is not `system.audit_log`.** The audit log stays the
-   append-only user-action trail (trust rule §12.8); incidents are a separate,
+   never-UPDATEd user-action trail (trust rule §12.8), with DELETE narrowed to
+   the 7-day retention prune (see §3.4); incidents are a separate,
    mutable investigation store (status `unresolved → resolved|ignored`) with
    severity, request metadata, sanitisation, retention and an admin console.
  - **One write path.** Middleware builds an `incident.Entry`; the single

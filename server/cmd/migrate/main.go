@@ -563,10 +563,14 @@ func needsSuperuser(base string) bool {
 		// 069 toggles FORCE on owner-owned catalog.colleges and recomputes its
 		// stored completion_percent (the correct FORCE window 067 §9 lacked).
 		base == "069_recompute_profile_completion.sql" ||
-		// 070 toggles FORCE on owner-owned catalog.colleges/college_placement
-		// and repairs SASC's placeholder placement row (067 §6's insert-only
-		// blind spot).
-		base == "070_repair_sasc_placement.sql"
+	// 070 toggles FORCE on owner-owned catalog.colleges/college_placement
+	// and repairs SASC's placeholder placement row (067 §6's insert-only
+	// blind spot).
+	base == "070_repair_sasc_placement.sql" ||
+		// 071 creates the SECURITY DEFINER retention prune reassigned to
+		// neondb_owner, swaps the audit_log DELETE trigger's function, and adds
+		// the GUC-gated DELETE policy (all owner-role operations).
+		base == "071_audit_log_retention.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

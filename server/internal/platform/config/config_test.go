@@ -90,3 +90,60 @@ func TestLoadCredentialCeilingDefault(t *testing.T) {
 		t.Fatalf("credential ceiling default = %d, want 100", got)
 	}
 }
+
+func setRequiredEnv(t *testing.T, env string) {
+	t.Helper()
+	t.Setenv("DB_DSN", "postgres://user:pass@localhost:5432/test")
+	t.Setenv("JWT_SECRET", "0123456789abcdef0123456789abcdef")
+	t.Setenv("ENV", env)
+	t.Setenv("R2_ACCESS_KEY", "test-access")
+	t.Setenv("R2_SECRET_KEY", "test-secret")
+	t.Setenv("BANK_ENCRYPTION_KEY", "test-bank-key")
+}
+
+// TestLoadAuditLogDefaults verifies the audit retention knobs default to on,
+// 7 days, and midnight IST.
+func TestLoadAuditLogDefaults(t *testing.T) {
+	setRequiredEnv(t, "development")
+	for _, k := range []string{"AUDIT_LOG_PRUNE_ENABLED", "AUDIT_LOG_RETENTION_DAYS", "AUDIT_LOG_PRUNE_AT"} {
+		unsetEnv(t, k)
+	}
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error: %v", err)
+	}
+	if !cfg.AuditLog.Enabled {
+		t.Error("AuditLog.Enabled default = false, want true")
+	}
+	if cfg.AuditLog.RetentionDays != 7 {
+		t.Errorf("AuditLog.RetentionDays default = %d, want 7", cfg.AuditLog.RetentionDays)
+	}
+	if cfg.AuditLog.PruneAt != "00:00" {
+		t.Errorf("AuditLog.PruneAt default = %q, want 00:00", cfg.AuditLog.PruneAt)
+	}
+}
+
+// TestLoadAuditLogValidation rejects a non-positive retention window and a
+// malformed schedule before boot.
+func TestLoadAuditLogValidation(t *testing.T) {
+	badDays := []string{"0", "-1"}
+	for _, v := range badDays {
+		t.Run("days="+v, func(t *testing.T) {
+			setRequiredEnv(t, "development")
+			t.Setenv("AUDIT_LOG_RETENTION_DAYS", v)
+			if _, err := Load(); err == nil {
+				t.Errorf("Load() with AUDIT_LOG_RETENTION_DAYS=%s = nil error, want error", v)
+			}
+		})
+	}
+	badAt := []string{"25:00", "12:60", "noon", "1:2"}
+	for _, v := range badAt {
+		t.Run("at="+v, func(t *testing.T) {
+			setRequiredEnv(t, "development")
+			t.Setenv("AUDIT_LOG_PRUNE_AT", v)
+			if _, err := Load(); err == nil {
+				t.Errorf("Load() with AUDIT_LOG_PRUNE_AT=%q = nil error, want error", v)
+			}
+		})
+	}
+}

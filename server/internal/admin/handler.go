@@ -29,6 +29,7 @@ package admin
 import (
 	"context"
 	"net/http"
+	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -444,17 +445,39 @@ func (h *Handler) ModReview(w http.ResponseWriter, r *http.Request) {
 	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Review " + body.Status + "."})
 }
 
+// parsePositiveInt reads an optional non-negative query int, returning fallback
+// when absent or malformed. Bounds are enforced in the repository, not here.
+func parsePositiveInt(r *http.Request, key string, fallback int) int {
+	v := r.URL.Query().Get(key)
+	if v == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		return fallback
+	}
+	return n
+}
+
 func (h *Handler) AuditLog(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.requireAdmin(w, r); !ok {
 		return
 	}
 	tx := pmw.GetTx(r.Context())
-	entries, err := h.repo.ListAuditLog(r.Context(), tx, 100)
+	q := r.URL.Query()
+	filter := AuditFilter{
+		Limit:  parsePositiveInt(r, "limit", 100),
+		Offset: parsePositiveInt(r, "offset", 0),
+		Q:      q.Get("q"),
+		Role:   q.Get("role"),
+		Result: q.Get("result"),
+	}
+	entries, total, err := h.repo.ListAuditLog(r.Context(), tx, filter)
 	if err != nil {
 		phttp.WriteError(w, err)
 		return
 	}
-	phttp.JSON(w, http.StatusOK, map[string]interface{}{"audit_log": entries})
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"audit_log": entries, "total": total})
 }
 
 // Applications handles GET /admin/applications — all applications (reference

@@ -129,7 +129,13 @@ WS_TICKET_TTL=30s
 # Razorpay vars removed — the gateway is disabled (AGENTS.md §3.2);
 # the payment step runs through the internal mock gateway only.
 BANK_ENCRYPTION_KEY=<openssl_rand_base64_32>
-CLEANUP_RUN_INTERVAL=24h
+CLEANUP_RUN_INTERVAL=24h # NOTE: dead config — nothing reads it and no in-repo schedule runs cmd/cleanup (server-architecture §5.19)
+# Audit-log retention (server-architecture §5.20, migration 071). A midnight-IST
+# in-process scheduler; leave AUDIT_LOG_PRUNE_AT unset in production (00:00). It
+# exists only so the wiring can be verified locally without waiting a day.
+AUDIT_LOG_PRUNE_ENABLED=true
+AUDIT_LOG_RETENTION_DAYS=7
+# AUDIT_LOG_PRUNE_AT=00:00 # "HH:MM" IST; default 00:00
 OTP_DEV_CODE=123456
 OTP_MOCK_ENABLED=true # dev mock OTP active in ALL envs incl. production (user-directed deviation 2026-09-15)
 ```
@@ -477,6 +483,15 @@ deploy-time migration path; this is how every schema change ships.
    migrations that use their labels). Every run prints a per-file
    `applied | skipped` line and a final `run complete applied=N skipped=M`; an
    all-skipped run is the signature of a wrong or already-current target.
+
+   > **New owner-pool migration (2026-10-01): `071_audit_log_retention.sql`.**
+   > Adds the audit-log retention guard trigger, the GUC-gated DELETE policy and
+   > the SECURITY DEFINER `system.fn_prune_audit_log`; it routes through
+   > `DB_MAINT_DSN` (`needsSuperuser`). `--apply-pending` schedules it because
+   > its two functions are in `db.requiredFunctions`/`requiredObjectMigrations`.
+   > The API's midnight scheduler is log-only if 071 has not been applied, so a
+   > deploy that precedes this manual step still serves — run it from a developer
+   > machine and `--verify`.
 
 3. **Verify** before and after the release:
 

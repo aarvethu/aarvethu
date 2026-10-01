@@ -366,7 +366,7 @@ the REST endpoints above remain the fetch/fallback/mutation path.
  | GET | `/admin/questions` | Admin | `?page&limit` | `{questions[], total, page}` | `admin_service.ListQuestions` | Admin questions tab. Paginated. |
  | GET | `/questions/:id` | Student/College/Admin | — | `Question` (with responses) | `question_service.Get` | Target user/college views the question + existing responses |
  | POST | `/questions/:id/responses` | Student/College | `{text}` | `QuestionResponse` | `question_service.Respond` | Target user/college responds to an admin question. Writes to `engagement.question_responses`. |
- | GET | `/admin/audit-log` | Admin | `?page` | `AuditEntry[]` | `admin_service.AuditLog` | §14.5 SA-2 auditlogs |
+  | GET | `/admin/audit-log` | Admin | `?limit&offset&q&role&result` | `{audit_log[], total}` | `admin_repo.ListAuditLog` | §14.5 SA-2 auditlogs. Newest first; `limit` clamped 1–500 (default 100); `q` matches action/resource/actor; `role`/`result` are exact enum matches. The 7-day retention window is enforced by the nightly prune (§5.20). |
  | GET | `/support/tickets` | Support/Admin | `?page&limit` | `{tickets[], total, page}` | `support_service.ListTickets` | §14.5 SA-1. Paginated. |
   | POST | `/support/tickets/:id/resolve` | Support/Admin | — | `Ticket` | `support_service.ResolveTicket` | §14.5 SA-1 |
 
@@ -862,3 +862,47 @@ Files: `server/internal/platform/incident/*.go`,
 `server/internal/platform/middleware/{request_id,logger,recover}.go`,
 `server/internal/platform/db/schema.go`, `server/cmd/cleanup/incident_archive.go`,
 `server/migrations/068_incident_log.sql`.
+
+### 5.20 Audit-log retention (user-directed §12.8 narrowing, 2026-10-01)
+
+`system.audit_log` keeps its integrity property — a row is **never UPDATEd**
+(`tr_audit_no_update` → `fn_prevent_modify`, untouched). DELETE is narrowed to
+one path: rows older than `AUDIT_LOG_RETENTION_DAYS` (default 7) are removed by
+a midnight-IST scheduler in the API process.
+
+- **Scheduler** (`platform/db/audit_retention.go`, wired in `cmd/server` beside
+  `StartKeepalive`): a pure wall-clock `time.Timer`, **no DB polling** and no
+  `_last_run` marker. Boot computes `NextPruneRun(now, at, IST)` and sleeps; on
+  fire it prunes, recomputes the next run and sleeps again. The cutoff is
+  derived from the **scheduled instant** (`next − RetentionDays`), not
+  `time.Now()`, so a process that was down at midnight self-heals on the next
+  run (it clears ~8 days and the window re-establishes immediately).
+- **Timezone:** `time.FixedZone("IST", +05:30)` — deterministic, no
+  `LoadLocation` error path, India has no DST.
+- **Env:** `AUDIT_LOG_PRUNE_ENABLED` (default true), `AUDIT_LOG_RETENTION_DAYS`
+  (default 7), `AUDIT_LOG_PRUNE_AT` (`"HH:MM"` IST, default `"00:00"`). The last
+  exists so the wiring can be verified locally without waiting a day; leave it
+  unset in production.
+- **Migration `071_audit_log_retention.sql`** (owner-pool via `needsSuperuser`):
+  - `system.fn_audit_retention_guard()` replaces `fn_prevent_modify` on **only**
+    the `tr_audit_no_delete` trigger; it raises unless
+    `app.audit_prune='on'` **and** `OLD.created_at < app.audit_prune_cutoff`.
+    `fn_prevent_modify` is left in place for the 12+ other append-only tables.
+  - `audit_prune_delete` RLS DELETE policy, GUC-gated: `013_rls_force.sql`
+    FORCEs RLS and the runtime role `aarvethu_app` is non-owner, so without a
+    policy a raw DELETE would silently affect 0 rows.
+  - `system.fn_prune_audit_log(before_ts)` SECURITY DEFINER (OWNER
+    `neondb_owner`, EXECUTE to `aarvethu_app`) sets the GUCs with
+    `set_config(..., true)` (transaction-local, so they cannot leak to a pooled
+    connection's next request) and deletes `< before_ts`.
+- **Failure is log-only.** A missing 071 function (a deploy that precedes the
+  manual migration, §3.10) or a transient DB error logs a WARN and the loop
+  continues — it can never take the API down. A disabled policy or malformed
+  schedule logs once and returns a no-op stop.
+- **Registry:** `db.requiredFunctions` + `requiredObjectMigrations` list
+  `system.fn_prune_audit_log` and `system.fn_audit_retention_guard`, so
+  `--verify` sees them and `--apply-pending` schedules 071.
+
+Files: `server/internal/platform/db/audit_retention.go`,
+`server/migrations/071_audit_log_retention.sql`,
+`server/internal/platform/config/config.go`, `server/cmd/server/main.go`.

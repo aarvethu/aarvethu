@@ -162,6 +162,7 @@ client/web/
     │   │                          #   profile-sections, questions, reviews, seats, startup (§6.1j/k/l)
     │   ├── admin/
     │   │   ├── admin-area.tsx     # Admin console (§6.1a)
+    │   │   ├── audit-log-panel.tsx, audit-detail-dialog.tsx # Audit console (§6.1aj)
     │   │   └── hooks.ts
     │   └── support/
     │       ├── support-area.tsx   # Support console (§6.1a)
@@ -429,4 +430,14 @@ client/web/src/app/error.tsx, global-error.tsx      # error boundaries
 client/web/src/components/ui/friendly-error.tsx     # shared failure panel
 client/web/src/features/admin/incidents-panel.tsx   # admin console tab
 client/web/src/features/admin/incident-trend-chart.tsx, incident-detail-dialog.tsx
+```
+
+## Audit-log retention (added 2026-10-01)
+
+```
+server/internal/platform/db/audit_retention.go       # midnight-IST scheduler + pure NextPruneRun
+server/internal/platform/db/audit_retention_test.go  # timezone/rollover unit tests
+server/migrations/071_audit_log_retention.sql        # guard trigger + GUC policy + SECURITY DEFINER prune
+client/web/src/features/admin/audit-log-panel.tsx    # admin console tab (filter + feed)
+client/web/src/features/admin/audit-detail-dialog.tsx # full stored record dialog
 ```
