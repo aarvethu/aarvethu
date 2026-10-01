@@ -330,6 +330,7 @@ the hero file; flip to a baked-in script if the hero is re-exported with it.
 | Founding 100+ Partners | campaign banner above Popular Colleges (navy trust gradient, "Founding 100+ Partners" eyebrow, "Be among the first 100+ institutions…" + orange `Partner With Us` → `/partner/founding100`) | static copy + real route |
 | Learning Partners rail | exactly 2 placeholder tiles (`founding-learning-01/02.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain` | static asset |
 | Career Partners rail | exactly 5 placeholder tiles (`founding-career-01..05.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain` | static asset |
+| How it works band | 4-step green-tinted band (`components/how-it-works.tsx`, §6.1am) inserted between the Career rail and the future-starts CTA: Explore→`/search` · Request a guide→`/guides` · Apply→`/applications` · partners→`#learning-partners` anchor | static copy + real routes/anchor |
 | Why Choose AARVETHU? | **REPLACED** by the two partner rails (§6.1f); the feature columns, `future-starts.webp` promo card and `Get Started → /login` were removed | — |
 | CTA band | navy rounded band + orange `Explore Colleges → /search` | real route |
 
@@ -2120,4 +2121,59 @@ identity/domain change, out of scope here.
 
 Files: `features/admin/audit-log-panel.tsx`, `audit-detail-dialog.tsx`,
 `hooks.ts`, `admin-area.tsx`, `help-content.ts`; server side §5.20.
+
+### §6.1am Landing "How it works" band (user-directed, 2026-09-30)
+
+A four-step "How it works" band on the public landing page, below the two partner
+rails and above the future-starts CTA.
+
+- **Component:** `components/how-it-works.tsx` — a single static, prop-less
+  `'use client'` component (no fetch, no state) mounted by
+  `app/landing-view.tsx` inside the existing partner `<section>` container,
+  immediately after the Career Partners rail and before the future-starts image.
+  It is ISR-safe: the landing's five server payloads (§6.1ah) are untouched.
+- **Region → implementation → data-source mapping:**
+
+  | Step | Chip | Target | Source |
+  |---|---|---|---|
+  | Explore college details | Browse colleges | `/search` | real route |
+  | Request a student guide | Get guidance | `/guides` | real route |
+  | Your guide connects & helps you apply | Track admission | `/applications` | real route (auth-gated by the route itself) |
+  | Secure admission & learn better | See our partners | `#learning-partners` (smooth `scrollIntoView`, `scroll-mt-24`) | in-page anchor on the Learning Partners rail |
+
+- **Honesty:** no fabricated figures; the guide step describes the as-built
+  broadcast lead (§6.1z) — one guide-agnostic request, 100 credits escrow-held,
+  "the right guide comes to you" — never "pick your guide". Step 4 credits the
+  partnered colleges + Learning Partners exactly as the two rails above it do.
+- **Color:** every content color is a `--lumina-*` HSL channel or Tailwind
+  white — green-led per §3.8/§3.8a, zero new hex. The band is a `rounded-3xl`
+  green-tint gradient bordered by `hsl(var(--lumina-primary) / 0.18)`; step cards
+  are `StudentCard` (`rounded-[32px]`, §3.8b), icon tiles `rounded-xl`, chips
+  `rounded-full`. Section H2 uses `.type-h2` (§3.8a).
+- **3D icons:** CSS-composited depth tiles — an offset extruded slab
+  (`translate-x/y-1.5`, `bg-lumina-primary/25`) behind a `linear-gradient`
+  emerald face with a `bg-white/25` gloss bar and the step-number badge. Built
+  from the existing stroke icons (`I.Search`/`I.Users`/`I.ShieldCheck`/
+  `I.Building`); no fabricated artwork. If real 3D PNGs are supplied later they
+  drop into the same 56px slot.
+- **Animation — framer-motion first use (user-directed deviation):**
+  `framer-motion@^11` is added as a dependency (React 18 / Next 14 compatible)
+  and imported only from this `'use client'` file. Header fades up; step cards
+  stagger (`delay: i * 0.12`); a flow dot runs the desktop dashed rail. All
+  motion is gated by `useReducedMotion()` — under reduced motion the section is
+  fully static (no offsets, no dot, no hover tilt), matching the repo's
+  `motion-reduce:` CSS precedent.
+- **Responsive:** ≥768px a `md:grid-cols-4` row with an absolutely-positioned
+  dashed emerald connector behind the icon row; <768px a single-column vertical
+  timeline with a 2px green rail at `left-[27px]` and the card to the right of
+  its node. No horizontal scroller, so the landing stays free of horizontal
+  overflow at 360/390/430.
+- **Wiring:** `app/landing-view.tsx` imports `HowItWorks`, adds
+  `id="learning-partners"` + `scroll-mt-24` to the Learning Partners rail
+  wrapper, and records the region in the file's header region-map comment. No
+  new hook, fetch, endpoint, table, or server change.
+- **Verification:** `npx tsc --noEmit && npm run lint && npm run build`; manual
+  walkthrough at 360/390/430/768/1280 — band sits below Career Partners, no
+  horizontal overflow, stagger fires once, reduced motion renders static, all
+  four chips route/scroll correctly, partner rails + future-starts unaffected.
 

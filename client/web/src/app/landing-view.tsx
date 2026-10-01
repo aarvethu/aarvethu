@@ -21,6 +21,8 @@
 //                    courses_count + reviews_count, monogram photo placeholder
 //   Explore        → real categories from useCollegeCategories() → /search?institutionType=
 //   Why Choose     → static feature columns + /about
+//   How it works   → static 4-step band → real routes + partner-rail anchor
+//                    (components/how-it-works.tsx, §6.1am)
 //   CTA band       → navy rounded band + orange Explore Colleges → /search
 //
 // Every clickable element routes to a REAL route. No fabricated figures — all
@@ -50,6 +52,7 @@ import type { LandingPartner } from '@/hooks/use-partners';
 import { categoryVisual, categoryDisplayName } from '@/lib/category-icons';
 import { CollegePhotoCard } from '@/components/college-photo-card';
 import ImageMarquee from '@/components/ImageMarquee';
+import { HowItWorks } from '@/components/how-it-works';
 import '@/components/marquee.css';
 import { LuminaPageShell } from '@/components/ui/student-page-shell';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
@@ -511,7 +514,7 @@ export default function LandingView({
         <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6 flex flex-col gap-8">
           {/* Learning Partners rail — auto-scrolling ImageMarquee (single row:
               left→right). Each tile links to the partner's website. */}
-          <div className="flex flex-col gap-6">
+          <div id="learning-partners" className="flex flex-col gap-6 scroll-mt-24">
             <SectionHeader title="Aarvethu's Learning Partners" />
             {partnersLoading ? (
               <div className="flex gap-6 overflow-hidden">
@@ -538,6 +541,9 @@ export default function LandingView({
               <ImageMarquee direction="right" items={careerPartners} showIcon={false} />
             )}
           </div>
+
+          {/* ═══ How it works (user request 2026-09-30, §6.1am) ═══ */}
+          <HowItWorks />
 
           {/* Future-starts image + Explore Colleges CTA (user request 2026-09-16):
               shows future-starts.webp below Career Partners with the reference

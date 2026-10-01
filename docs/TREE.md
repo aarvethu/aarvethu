@@ -119,6 +119,7 @@ client/web/
     │   ├── payment-modal.tsx      # Payment step modal (mock gateway)
     │   ├── filter-sheet.tsx       # Mobile search filter sheet (§6.1f/o)
     │   ├── ImageMarquee.tsx       # Landing hero image marquee (landing work)
+    │   ├── how-it-works.tsx       # Landing 4-step "How it works" band, framer-motion (§6.1am)
     │   └── ui/
     │       ├── index.tsx          # Barrel: Card, Btn, Pill, Modal, Field, TInput, TSelect, SearchSelect, SectionHeader…
     │       ├── dual-range.tsx     # DualRange — accessible min/max slider (search Fee, §6.1f)
