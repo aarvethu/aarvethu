@@ -457,4 +457,7 @@ client/mobile/ios/AarvethuMobile/{SecureStore,DeviceIntegrity,Notifications,Loca
 client/mobile/ios/AarvethuMobile/AarvethuNativeModules.m        # RCT_EXTERN_MODULE shim for the Swift modules
 client/mobile/ios/AarvethuMobile/AarvethuMobile-Bridging-Header.h
 client/mobile/ios/AarvethuMobile/AarvethuMobile.entitlements    # App Attest environment
+
+client/mobile/android/app/src/debug/res/xml/network_security_config.xml  # debug-only cleartext to Metro (release keeps src/main deny-all/pin)
+.github/workflows/mobile-ci.yml                       # android-debug (assembleDebug→debug APK) + android (assembleRelease→release APK) + iOS
 ```

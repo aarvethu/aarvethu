@@ -12,6 +12,15 @@ on:
       - 'client/mobile/**'
       - '.github/workflows/mobile-ci.yml'
   workflow_dispatch:
+    inputs:
+      android:
+        description: 'Android artifact to produce (debug connects to Metro; release is a production build)'
+        type: choice
+        options:
+          - both
+          - debug
+          - release
+        default: both
 
 permissions:
   contents: read
@@ -37,8 +46,37 @@ jobs:
       - name: Release JS bundle size budget
         run: node scripts/bundle-budget.js
 
+  android-debug:
+    name: Android debug APK (Metro)
+    if: github.event_name != 'workflow_dispatch' || inputs.android != 'release'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: client/mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci
+      - run: node scripts/configure.js
+      - run: cd android && ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aarvethu-student-debug-apk
+          path: client/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
   android:
     name: Android release bundle
+    if: github.event_name != 'workflow_dispatch' || inputs.android != 'debug'
     runs-on: macos-15
     defaults:
       run:
@@ -57,6 +95,12 @@ jobs:
       - run: npm ci
       - run: node scripts/configure.js
       - run: cd android && ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aarvethu-student-release-apk
+          path: client/mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
 
   ios:
     name: iOS Release simulator

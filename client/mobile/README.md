@@ -18,6 +18,25 @@ npm run android
 
 Set `MOBILE_BUNDLE_BUDGET_KB` to make the bundle step fail on a regression.
 
+## Build an APK
+
+State the intent first — development and production APKs are mutually exclusive
+(see `../../docs/mobile-architecture.md` §7.1).
+
+- **Development (Metro):** `cd android && ./gradlew assembleDebug`. The APK ships
+  no JS bundle and asks Metro for it at launch. Start `npm run start`, then
+  `adb reverse tcp:8081 tcp:8081` (USB) or set the debug server host to
+  `<LAN-IP>:8081`. Cleartext to Metro is enabled only for debug builds by
+  `android/app/src/debug/res/xml/network_security_config.xml`; `src/main` keeps
+  the deny-all/pin config. JS edits ride Fast Refresh; native changes require a
+  new CI build + reinstall. CI: the `android-debug` job uploads
+  `aarvethu-student-debug-apk`.
+- **Production (no Metro):** `cd android && ./gradlew assembleRelease`. The JS
+  bundle is embedded, the deny-all/pin network config applies, and R8/per-ABI
+  splits are on. CI: the `android` job uploads `aarvethu-student-release-apk`.
+  `mobile-ci.yml` `workflow_dispatch` takes an `android` input
+  (`both`/`debug`/`release`).
+
 The default transport is the process-memory UI sandbox in `src/data`. OTP is
 `123456`, and mock payments/top-ups take 900ms and return `MOCK_TXN` IDs. No
 money is collected. `scripts/configure.js` reads `AARVETHU_TRANSPORT` and

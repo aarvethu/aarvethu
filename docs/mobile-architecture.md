@@ -44,8 +44,10 @@ unknown routes return 404 so missing wiring is visible.
 Run `npm run typecheck`, `npm run lint`, and `npm test -- --runInBand` in
 `client/mobile`. Report the Release JS bundle with
 `node scripts/bundle-budget.js` (baseline 2159 KB; set
-`MOBILE_BUNDLE_BUDGET_KB` to enforce). Android release can be checked with
-`cd android && ./gradlew assembleRelease` where the SDK is installed. An iOS
+`MOBILE_BUNDLE_BUDGET_KB` to enforce). An Android **development** APK (Metro-fed)
+is built with `cd android && ./gradlew assembleDebug`, and an Android **release**
+APK with `cd android && ./gradlew assembleRelease`, where the SDK is installed
+(see §7.1). An iOS
 archive requires Xcode on macOS. Production cutover requires a reviewed mobile
 bearer-token grant, gateway origin, active plus backup SPKI pins for both
 platforms, gateway validation of Play Integrity/App Attest evidence, and
@@ -139,6 +141,47 @@ back to the scaffold debug key when unset (so local/CI assembles still run).
 Release builds use R8/resource shrinking and per-ABI APKs (`universalApk false`)
 to keep the download small. A biometric gate before token access is not
 included.
+
+### 7.1 Development APK (Metro) vs production APK (2026-10-02)
+
+An APK request is ambiguous until the intent is stated, so the build intent is
+always confirmed first.
+
+**Development (`assembleDebug`) — Metro required.** A debug APK ships the native
+shell (Kotlin, codegen modules, Hermes runtime) but **no JS bundle**; it asks
+Metro for the JS at launch. The APK does not care where Metro runs, only that it
+can reach the address it is given.
+
+1. Install the CI artifact (`adb install -r app-debug.apk`).
+2. Run `npm run start` in `client/mobile`; the `prestart` hook runs
+   `scripts/configure.js`, which writes `src/lib/config.ts` +
+   `activeTransport.ts` into the Metro bundle, so local settings win.
+3. Point the phone at Metro: `adb reverse tcp:8081 tcp:8081` (USB, most
+   reliable), or shake → Settings → *Debug server host & port* → `<LAN-IP>:8081`.
+4. Edit & save → Fast Refresh; reload via the dev menu.
+
+It stays a debug build (`getUseDeveloperSupport() = BuildConfig.DEBUG`) and
+allows cleartext to Metro through the debug-only source set override
+`android/app/src/debug/res/xml/network_security_config.xml`
+(`cleartextTrafficPermitted="true"`). The debug source set wins for debug builds,
+so `src/main`'s deny-all/pin configuration is untouched. A `networkSecurityConfig`
+resource takes precedence over `android:usesCleartextTraffic`, which is why the
+debug resource is required for Metro to load.
+
+**Native staleness rule.** JS/TS/TSX changes are live forever over Metro.
+Changes to Kotlin modules, `AndroidManifest.xml`, gradle dependencies, or the
+codegen specs in `src/native/specs/` change the installed APK's contract: a new
+CI build + `adb install -r` is required before they take effect.
+
+**Production (`assembleRelease`) — no Metro.** A release build ignores Metro,
+embeds the JS bundle produced by `configure.js`, keeps the `src/main`
+deny-all/pin network config (the debug cleartext override is never applied), and
+uses R8/resource shrinking and per-ABI splits.
+
+`mobile-ci.yml` runs `android-debug` (`assembleDebug` →
+`aarvethu-student-debug-apk`) and `android` (`assembleRelease` →
+`aarvethu-student-release-apk`); its `workflow_dispatch` takes an `android`
+input (`both`/`debug`/`release`).
 
 ## 8. Explicit tradeoff
 

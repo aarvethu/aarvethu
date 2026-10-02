@@ -487,6 +487,33 @@
    push (FCM/APNs) is deferred. Bundle size is guarded by
    `client/mobile/scripts/bundle-budget.js` (baseline 2159 KB).
 
+ ### 3.13 APK build-intent gate (user-directed, 2026-10-02)
+ - **Never assume which APK.** When the user asks for an APK / "release" build,
+   ask first whether it is for **development** or **production**. The two are
+   mutually exclusive and are built differently.
+ - **Development APK → `assembleDebug`, must reach Metro.** A debug APK ships the
+   native shell but **no JS bundle**; it asks Metro for the JS at launch, so a
+   CI-built `app-debug.apk` behaves exactly like a local one. It must be a debug
+   build (`MainApplication.kt` `getUseDeveloperSupport() = BuildConfig.DEBUG`; a
+   release APK ignores Metro) and cleartext to Metro must be allowed.
+   `android/app/src/debug/res/xml/network_security_config.xml` is the debug-only
+   override (`cleartextTrafficPermitted="true"`); the debug source set wins for
+   debug builds, so the `src/main` deny-all/pin config is untouched. The
+   `android-debug` CI job (`assembleDebug` + `actions/upload-artifact` →
+   `aarvethu-student-debug-apk`) produces it. Local loop: install the APK, run
+   `npm run start` (its `prestart` → `scripts/configure.js` writes the Metro-bundled
+   config), then `adb reverse tcp:8081 tcp:8081` (USB) or set the debug server host
+   (Wi-Fi). Edit-and-save rides Fast Refresh. **Native changes** (Kotlin modules,
+   manifest, gradle deps, `src/native/specs/`) invalidate the installed APK and
+   require a new CI build + reinstall; JS/TS/TSX changes never do.
+ - **Production APK → `assembleRelease`, no Metro, no cleartext.** A release build
+   ignores Metro entirely and embeds the JS bundle from `configure.js`; it keeps the
+   `src/main` deny-all/pin network config and R8/per-ABI splits. The `android` CI
+   job (`assembleRelease` + artifact `aarvethu-student-release-apk`) produces it.
+   Never add the debug cleartext override to a production build.
+ - `mobile-ci.yml` `workflow_dispatch` takes an `android` input
+   (`both`/`debug`/`release`) so the correct artifact can be produced on demand.
+
  ### 4. Verification
  - **Server:** `go build ./...`, `go vet ./...`, `go test ./...`.
  - **Client:** `npx tsc --noEmit`, `npm run lint`, `npm run build`.

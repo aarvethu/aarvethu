@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug-only override: the debug source set wins for debug builds, so a debug
+     APK (local or CI) can reach the Metro dev server over plain http://…:8081.
+     The release build keeps the deny-all/pinned config in src/main. Never ship
+     this file in a release APK. -->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="true">
+    <trust-anchors><certificates src="system" /></trust-anchors>
+  </base-config>
+</network-security-config>
