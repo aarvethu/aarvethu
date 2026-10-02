@@ -458,6 +458,35 @@
    `docs/server-architecture.md` §5.19 and
    `docs/client-web-architecture.md` §6.1ag.
 
+ ### 3.12 Mobile native boundary (user-directed, 2026-10-02)
+ - **UI is 100% React Native; native owns OS capabilities only.** Native reads/writes
+   OS state and returns primitives — it never decides eligibility, pricing, credits or
+   trust. JS never touches secrets or OS APIs directly. The server stays the single
+   source of truth; capabilities are inputs, never verdicts. See
+   `docs/mobile-architecture.md` §5–§8.
+ - **One in-repo module per capability, no new npm runtime dependency.** Android is
+   Kotlin on OS APIs (`LocationManager`+`Geocoder`, `NotificationCompat`,
+   `ConnectivityManager`, `PackageManager`); iOS is Swift on
+   `CLLocationManager`+`CLGeocoder`, `UNUserNotificationCenter`, `AVFoundation`,
+   `NWPathMonitor`, `DeviceCheck`. The two former ObjC security modules are now Swift,
+   registered through one `RCT_EXTERN_MODULE` shim + bridging header.
+ - **Logic-free facades** live in `client/mobile/src/native/*.ts`, contracts (primitive
+   only; complex values cross as JSON strings) in `src/native/specs/Native*.ts`.
+   `src/native/capability.ts` resolves a module only when the generated
+   `mobileConfig.capabilities` flag is on and the module is linked, otherwise the
+   facade returns a documented mock/no-op (Coimbatore location fixture, granted
+   permission, reachable network, `0.1.0/1/false` device). `scripts/configure.js`
+   writes the flag matrix (default all-on; `AARVETHU_DISABLE_CAPABILITIES=…`); the
+   `src/data` + `mockTransport.ts` prototype stays untouched and deletable.
+ - **Wiring:** WS `notif:*` also raises a best-effort local notification; WS reconnect
+   and the gateway transport fail fast offline; Profile has native location autofill;
+   college profiles open in Maps. Certificate pinning is still the only gateway-mode
+   gate (`configure.js` refuses without Android `<pin-set>` + iOS `NSPinnedDomains`).
+   Release signing reads `AARVETHU_RELEASE_*` env vars with a debug-key fallback; the
+   App Attest entitlement needs the DeviceCheck capability (external prerequisite);
+   push (FCM/APNs) is deferred. Bundle size is guarded by
+   `client/mobile/scripts/bundle-budget.js` (baseline 2159 KB).
+
  ### 4. Verification
  - **Server:** `go build ./...`, `go vet ./...`, `go test ./...`.
  - **Client:** `npx tsc --noEmit`, `npm run lint`, `npm run build`.

@@ -442,3 +442,19 @@ server/migrations/071_audit_log_retention.sql        # guard trigger + GUC polic
 client/web/src/features/admin/audit-log-panel.tsx    # admin console tab (filter + feed)
 client/web/src/features/admin/audit-detail-dialog.tsx # full stored record dialog
 ```
+
+## Mobile native capability bridge (added 2026-10-02)
+
+```
+client/mobile/src/native/specs/Native{SecureStore,Integrity,Notifications,Location,Permissions,Network,Device}.ts  # codegen contracts
+client/mobile/src/native/capability.ts               # capability flag + module resolution, mock fallback
+client/mobile/src/native/{notifications,location,permissions,network,device}.ts  # logic-free facades
+client/mobile/scripts/configure.js                    # writes transport + capability flag matrix
+client/mobile/scripts/bundle-budget.js                # Release JS bundle size report/enforcement
+client/mobile/android/app/src/main/java/com/aarvethumobile/AarvethuCapabilitiesPackage.kt
+client/mobile/android/app/src/main/java/com/aarvethumobile/{Notifications,Location,Permissions,Network,Device}Module.kt
+client/mobile/ios/AarvethuMobile/{SecureStore,DeviceIntegrity,Notifications,Location,Permissions,Network,Device}.swift
+client/mobile/ios/AarvethuMobile/AarvethuNativeModules.m        # RCT_EXTERN_MODULE shim for the Swift modules
+client/mobile/ios/AarvethuMobile/AarvethuMobile-Bridging-Header.h
+client/mobile/ios/AarvethuMobile/AarvethuMobile.entitlements    # App Attest environment
+```
