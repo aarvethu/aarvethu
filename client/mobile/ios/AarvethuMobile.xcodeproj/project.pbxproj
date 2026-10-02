@@ -10,8 +10,14 @@
 		00E356F31AD99517003FC87E /* AarvethuMobileTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 00E356F21AD99517003FC87E /* AarvethuMobileTests.m */; };
 		0C80B921A6F3F58F76C31292 /* libPods-AarvethuMobile.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DCACB8F33CDC322A6C60F78 /* libPods-AarvethuMobile.a */; };
 		13B07FBC1A68108700A75B9A /* AppDelegate.mm in Sources */ = {isa = PBXBuildFile; fileRef = 13B07FB01A68108700A75B9A /* AppDelegate.mm */; };
-		AFAA00100000000000000001 /* SecureStore.m in Sources */ = {isa = PBXBuildFile; fileRef = AFAA00100000000000000002 /* SecureStore.m */; };
-		AFAA00100000000000000003 /* DeviceIntegrity.m in Sources */ = {isa = PBXBuildFile; fileRef = AFAA00100000000000000004 /* DeviceIntegrity.m */; };
+		AFAA00200000000000000001 /* SecureStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFAA00200000000000000002 /* SecureStore.swift */; };
+		AFAA00200000000000000003 /* DeviceIntegrity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFAA00200000000000000004 /* DeviceIntegrity.swift */; };
+		AFAA00200000000000000005 /* Location.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFAA00200000000000000006 /* Location.swift */; };
+		AFAA00200000000000000007 /* Permissions.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFAA00200000000000000008 /* Permissions.swift */; };
+		AFAA00200000000000000009 /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFAA0020000000000000000A /* Notifications.swift */; };
+		AFAA0020000000000000000B /* Network.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFAA0020000000000000000C /* Network.swift */; };
+		AFAA0020000000000000000D /* Device.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFAA0020000000000000000E /* Device.swift */; };
+		AFAA0020000000000000000F /* AarvethuNativeModules.m in Sources */ = {isa = PBXBuildFile; fileRef = AFAA00200000000000000010 /* AarvethuNativeModules.m */; };
 		AFAA00100000000000000005 /* DeviceCheck.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AFAA00100000000000000006 /* DeviceCheck.framework */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		13B07FC11A68108700A75B9A /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 13B07FB71A68108700A75B9A /* main.m */; };
@@ -36,8 +42,16 @@
 		13B07F961A680F5B00A75B9A /* AarvethuMobile.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AarvethuMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FAF1A68108700A75B9A /* AppDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = AppDelegate.h; path = AarvethuMobile/AppDelegate.h; sourceTree = "<group>"; };
 		13B07FB01A68108700A75B9A /* AppDelegate.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = AppDelegate.mm; path = AarvethuMobile/AppDelegate.mm; sourceTree = "<group>"; };
-		AFAA00100000000000000002 /* SecureStore.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = SecureStore.m; path = AarvethuMobile/SecureStore.m; sourceTree = "<group>"; };
-		AFAA00100000000000000004 /* DeviceIntegrity.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = DeviceIntegrity.m; path = AarvethuMobile/DeviceIntegrity.m; sourceTree = "<group>"; };
+		AFAA00200000000000000002 /* SecureStore.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SecureStore.swift; path = AarvethuMobile/SecureStore.swift; sourceTree = "<group>"; };
+		AFAA00200000000000000004 /* DeviceIntegrity.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = DeviceIntegrity.swift; path = AarvethuMobile/DeviceIntegrity.swift; sourceTree = "<group>"; };
+		AFAA00200000000000000006 /* Location.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = Location.swift; path = AarvethuMobile/Location.swift; sourceTree = "<group>"; };
+		AFAA00200000000000000008 /* Permissions.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = Permissions.swift; path = AarvethuMobile/Permissions.swift; sourceTree = "<group>"; };
+		AFAA0020000000000000000A /* Notifications.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = Notifications.swift; path = AarvethuMobile/Notifications.swift; sourceTree = "<group>"; };
+		AFAA0020000000000000000C /* Network.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = Network.swift; path = AarvethuMobile/Network.swift; sourceTree = "<group>"; };
+		AFAA0020000000000000000E /* Device.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = Device.swift; path = AarvethuMobile/Device.swift; sourceTree = "<group>"; };
+		AFAA00200000000000000010 /* AarvethuNativeModules.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = AarvethuNativeModules.m; path = AarvethuMobile/AarvethuNativeModules.m; sourceTree = "<group>"; };
+		AFAA00200000000000000012 /* AarvethuMobile-Bridging-Header.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = "AarvethuMobile-Bridging-Header.h"; path = "AarvethuMobile/AarvethuMobile-Bridging-Header.h"; sourceTree = "<group>"; };
+		AFAA00200000000000000013 /* AarvethuMobile.entitlements */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.entitlements; name = AarvethuMobile.entitlements; path = AarvethuMobile/AarvethuMobile.entitlements; sourceTree = "<group>"; };
 		AFAA00100000000000000006 /* DeviceCheck.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = DeviceCheck.framework; path = System/Library/Frameworks/DeviceCheck.framework; sourceTree = SDKROOT; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = AarvethuMobile/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = AarvethuMobile/Info.plist; sourceTree = "<group>"; };
@@ -96,8 +110,16 @@
 			children = (
 				13B07FAF1A68108700A75B9A /* AppDelegate.h */,
 				13B07FB01A68108700A75B9A /* AppDelegate.mm */,
-				AFAA00100000000000000002 /* SecureStore.m */,
-				AFAA00100000000000000004 /* DeviceIntegrity.m */,
+				AFAA00200000000000000002 /* SecureStore.swift */,
+				AFAA00200000000000000004 /* DeviceIntegrity.swift */,
+				AFAA00200000000000000006 /* Location.swift */,
+				AFAA00200000000000000008 /* Permissions.swift */,
+				AFAA0020000000000000000A /* Notifications.swift */,
+				AFAA0020000000000000000C /* Network.swift */,
+				AFAA0020000000000000000E /* Device.swift */,
+				AFAA00200000000000000010 /* AarvethuNativeModules.m */,
+				AFAA00200000000000000012 /* AarvethuMobile-Bridging-Header.h */,
+				AFAA00200000000000000013 /* AarvethuMobile.entitlements */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
@@ -405,8 +427,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				13B07FBC1A68108700A75B9A /* AppDelegate.mm in Sources */,
-				AFAA00100000000000000001 /* SecureStore.m in Sources */,
-				AFAA00100000000000000003 /* DeviceIntegrity.m in Sources */,
+				AFAA00200000000000000001 /* SecureStore.swift in Sources */,
+				AFAA00200000000000000003 /* DeviceIntegrity.swift in Sources */,
+				AFAA00200000000000000005 /* Location.swift in Sources */,
+				AFAA00200000000000000007 /* Permissions.swift in Sources */,
+				AFAA00200000000000000009 /* Notifications.swift in Sources */,
+				AFAA0020000000000000000B /* Network.swift in Sources */,
+				AFAA0020000000000000000D /* Device.swift in Sources */,
+				AFAA0020000000000000000F /* AarvethuNativeModules.m in Sources */,
 				13B07FC11A68108700A75B9A /* main.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -479,6 +507,8 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = AarvethuMobile/AarvethuMobile.entitlements;
+				SWIFT_OBJC_BRIDGING_HEADER = "AarvethuMobile/AarvethuMobile-Bridging-Header.h";
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = AarvethuMobile/Info.plist;
@@ -507,6 +537,8 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = AarvethuMobile/AarvethuMobile.entitlements;
+				SWIFT_OBJC_BRIDGING_HEADER = "AarvethuMobile/AarvethuMobile-Bridging-Header.h";
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = AarvethuMobile/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
