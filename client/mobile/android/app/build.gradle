@@ -92,6 +92,22 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        release {
+            // Production injects a real keystore through the environment. Without
+            // it the scaffold debug key is used so local/CI assembles still work.
+            def releaseStore = System.getenv("AARVETHU_RELEASE_STORE_FILE")
+            if (releaseStore) {
+                storeFile file(releaseStore)
+                storePassword System.getenv("AARVETHU_RELEASE_STORE_PASSWORD")
+                keyAlias System.getenv("AARVETHU_RELEASE_KEY_ALIAS")
+                keyPassword System.getenv("AARVETHU_RELEASE_KEY_PASSWORD")
+            } else {
+                storeFile file('debug.keystore')
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
+        }
     }
     buildTypes {
         debug {
@@ -100,10 +116,22 @@ android {
         release {
             // Caution! In production, you need to generate your own keystore file.
             // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // A release keystore is injected by CI/release when provided; the
+            // scaffold debug key keeps local assembles working.
+            signingConfig signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             shrinkResources enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+        }
+    }
+    // Per-ABI APKs keep the installed download smaller; the Play upload uses an
+    // app bundle. `universalApk false` avoids shipping every ABI in one file.
+    splits {
+        abi {
+            enable true
+            reset()
+            include "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+            universalApk false
         }
     }
 }

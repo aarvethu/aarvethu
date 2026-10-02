@@ -2,6 +2,8 @@
 import {mobileConfig} from './config';
 import {request} from './request';
 import {queryClient} from './queryClient';
+import {network} from '@mobile/native/network';
+import {notifications} from '@mobile/native/notifications';
 
 type Handler = (payload: any) => void;
 const handlers = new Map<string, Set<Handler>>();
@@ -22,6 +24,7 @@ export function subscribe(topic: string, handler: Handler) {
 }
 async function open() {
   if (!active || mobileConfig.transport !== 'gateway' || socket) {return;}
+  if (!(await network.isReachable())) {retry(); return;}
   try {
     const {ticket} = await request<{ticket: string}>('/ws/ticket', {method: 'POST'});
     if (!active) {return;}
@@ -30,7 +33,7 @@ async function open() {
     socket = connection;
     connection.onopen = () => {healthy = true; attempts = 0; for (const topic of handlers.keys()) {if (topic.startsWith('chat:')) {send('subscribe', topic);}}};
     connection.onmessage = event => {
-      try {const message = JSON.parse(String(event.data)); if (message.type === 'event' && message.topic) {handlers.get(message.topic)?.forEach(handler => handler(message.payload)); if (message.topic.startsWith('notif:')) {queryClient.invalidateQueries({queryKey: ['notifications']}); queryClient.invalidateQueries({queryKey: ['notifications-unread']});} if (message.topic.startsWith('chats:')) {queryClient.invalidateQueries({queryKey: ['chats']});}}} catch { /* Ignore malformed frames. */ }
+      try {const message = JSON.parse(String(event.data)); if (message.type === 'event' && message.topic) {handlers.get(message.topic)?.forEach(handler => handler(message.payload)); if (message.topic.startsWith('notif:')) {queryClient.invalidateQueries({queryKey: ['notifications']}); queryClient.invalidateQueries({queryKey: ['notifications-unread']}); void notifications.post('AARVETHU', 'You have a new update.');} if (message.topic.startsWith('chats:')) {queryClient.invalidateQueries({queryKey: ['chats']});}}} catch { /* Ignore malformed frames. */ }
     };
     connection.onclose = () => {if (socket !== connection) {return;} socket = null; healthy = false; retry();};
     connection.onerror = () => undefined;

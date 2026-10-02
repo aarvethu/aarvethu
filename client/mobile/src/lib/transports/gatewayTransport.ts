@@ -1,5 +1,6 @@
 import {deviceAttestation} from '@mobile/native/integrity';
 import {secureStore} from '@mobile/native/secure-store';
+import {network} from '@mobile/native/network';
 import {mobileConfig} from '../config';
 import type {RequestOptions, Transport} from '../request';
 
@@ -53,6 +54,8 @@ async function run(path: string, options?: RequestOptions, retried = false): Pro
 
 export const gatewayTransport: Transport = async <T>(path: string, options?: RequestOptions): Promise<T> => {
   if (!mobileConfig.gatewayUrl) {throw new GatewayError(503, 'Gateway URL is not configured');}
+  // Fail fast offline instead of burning the retry budget on a dead radio.
+  if (!(await network.isReachable())) {throw new GatewayError(503, 'You appear to be offline');}
   const attempts = (options?.method || 'GET').toUpperCase() === 'GET' ? RETRIES.length + 1 : 1;
   let failure: unknown;
   for (let attempt = 0; attempt < attempts; attempt++) {

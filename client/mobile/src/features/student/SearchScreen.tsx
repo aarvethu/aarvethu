@@ -2,9 +2,11 @@
 import React, {useState} from 'react';
 import {FlatList, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import {useQueryClient} from '@tanstack/react-query';
 import {CollegePhotoCard} from '@mobile/components/ui/CollegePhotoCard';
 import {LuminaEmpty, LuminaLoading} from '@mobile/components/ui/Lumina';
 import {L, T} from '@mobile/components/ui/tokens';
+import {request} from '@mobile/lib/request';
 import {FilterSheet} from './FilterSheet';
 import {type SearchFilters, useColleges, useStudentProfile, useToggleCompare, useToggleSave} from './hooks';
 
@@ -13,11 +15,16 @@ export function SearchScreen({navigation}: any) {
   const [filterOpen, setFilterOpen] = useState(false);
   const {data, isLoading, error} = useColleges(filters);
   const {data: profile} = useStudentProfile();
+  const queryClient = useQueryClient();
   const save = useToggleSave();
   const compare = useToggleCompare();
+  function openCollege(id: string) {
+    void queryClient.prefetchQuery({queryKey: ['college', id], queryFn: () => request(`/colleges/${id}`), staleTime: 5 * 60_000});
+    navigation.navigate('CollegeProfile', {id});
+  }
   const active = Object.entries(filters).filter(([key, value]) => key !== 'query' && key !== 'limit' && value !== undefined && value !== '' && value !== false);
   return <SafeAreaView edges={[]} style={styles.screen}><View style={styles.header}><Text style={styles.heading}>Explore colleges</Text><TextInput style={styles.search} placeholder="Search colleges or cities" value={filters.query || ''} onChangeText={query => setFilters(previous => ({...previous, query}))}/><View style={styles.toolbar}><Pressable style={styles.filter} onPress={() => setFilterOpen(true)}><Text style={styles.filterText}>Filters {active.length ? `(${active.length})` : ''}</Text></Pressable><Text style={styles.count}>{data?.count || 0} results</Text></View>{active.length ? <View style={styles.chips}>{active.map(([key, value]) => <Pressable key={key} onPress={() => setFilters(previous => ({...previous, [key]: undefined}))} style={styles.chip}><Text style={styles.chipText}>{key}: {String(value)} ×</Text></Pressable>)}</View> : null}</View>
-    {isLoading ? <LuminaLoading/> : error ? <LuminaEmpty title="Search unavailable" body={error instanceof Error ? error.message : 'Try again.'}/> : <FlatList data={data?.colleges || []} keyExtractor={college => college.id} contentContainerStyle={styles.list} renderItem={({item}) => <CollegePhotoCard college={item} onOpen={() => navigation.navigate('CollegeProfile', {id: item.id})} onSave={() => save.mutate(item.id)} onCompare={() => compare.mutate(item.id)} saved={profile?.saved_colleges?.includes(item.id)} compared={profile?.compare_list?.includes(item.id)}/>} ListEmptyComponent={<LuminaEmpty title="No colleges match" body="Try fewer filters or a different search."/>}/>}
+    {isLoading ? <LuminaLoading/> : error ? <LuminaEmpty title="Search unavailable" body={error instanceof Error ? error.message : 'Try again.'}/> : <FlatList data={data?.colleges || []} keyExtractor={college => college.id} contentContainerStyle={styles.list} renderItem={({item}) => <CollegePhotoCard college={item} onOpen={() => openCollege(item.id)} onSave={() => save.mutate(item.id)} onCompare={() => compare.mutate(item.id)} saved={profile?.saved_colleges?.includes(item.id)} compared={profile?.compare_list?.includes(item.id)}/>} ListEmptyComponent={<LuminaEmpty title="No colleges match" body="Try fewer filters or a different search."/>}/>}
     <FilterSheet visible={filterOpen} filters={filters} onChange={setFilters} onClose={() => setFilterOpen(false)}/>
   </SafeAreaView>;
 }
