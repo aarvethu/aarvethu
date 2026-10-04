@@ -1,6 +1,7 @@
 package guide
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
@@ -35,6 +36,35 @@ func TestGuideInputValidationBounds(t *testing.T) {
 	}
 	if err := validateGuidanceInput(GuidanceRequestInput{CollegeID: validCollege, StudentNote: "help me"}); err != nil {
 		t.Fatalf("expected valid guidance input, got %v", err)
+	}
+}
+
+// TestLandingRequestValidationBounds pins the anonymous capture field rules and
+// the honeypot no-op. The repo call is never reached for an invalid/honeypot
+// input, so a bare Service with a nil repo exercises the validation path.
+func TestLandingRequestValidationBounds(t *testing.T) {
+	s := &Service{}
+	ctx := context.Background()
+
+	if got, err := s.CaptureLandingRequest(ctx, nil, LandingRequestInput{Mobile: "12345", Name: "Asha", Email: "a@b.co"}); err == nil || got != nil {
+		t.Fatal("expected invalid mobile to fail")
+	}
+	if got, err := s.CaptureLandingRequest(ctx, nil, LandingRequestInput{Mobile: "9876543210", Name: "  ", Email: "a@b.co"}); err == nil || got != nil {
+		t.Fatal("expected blank name to fail")
+	}
+	if got, err := s.CaptureLandingRequest(ctx, nil, LandingRequestInput{Mobile: "9876543210", Name: "Asha", Email: "not-an-email"}); err == nil || got != nil {
+		t.Fatal("expected invalid email to fail")
+	}
+	if got, err := s.CaptureLandingRequest(ctx, nil, LandingRequestInput{Mobile: "9876543210", Name: "Asha", Email: "a@b.co", Message: strings.Repeat("x", 1001)}); err == nil || got != nil {
+		t.Fatal("expected oversized message to fail")
+	}
+	if got, err := s.CaptureLandingRequest(ctx, nil, LandingRequestInput{Mobile: "9876543210", Name: "Asha", Email: "a@b.co", CollegeID: "not-a-uuid"}); err == nil || got != nil {
+		t.Fatal("expected invalid college id to fail")
+	}
+	// Honeypot: a non-empty website is a benign success with no write and no repo call.
+	got, err := s.CaptureLandingRequest(ctx, nil, LandingRequestInput{Website: "http://spam"})
+	if err != nil || got == nil || got.Created {
+		t.Fatalf("honeypot should return a benign non-created capture, got %+v err=%v", got, err)
 	}
 }
 

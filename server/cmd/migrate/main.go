@@ -570,7 +570,12 @@ func needsSuperuser(base string) bool {
 		// 071 creates the SECURITY DEFINER retention prune reassigned to
 		// neondb_owner, swaps the audit_log DELETE trigger's function, and adds
 		// the GUC-gated DELETE policy (all owner-role operations).
-		base == "071_audit_log_retention.sql"
+		base == "071_audit_log_retention.sql" ||
+		// 073 replaces the guidance_requests unique constraint with partial
+		// indexes, alters owner-owned crm tables (nullable bindings + columns),
+		// and (re)defines SECURITY DEFINER marketplace functions reassigned to
+		// neondb_owner.
+		base == "073_landing_guidance_request.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

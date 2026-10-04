@@ -16,6 +16,7 @@ type Handler struct{ svc *Service }
 func NewHandler(s *Service) *Handler { return &Handler{svc: s} }
 
 func (h *Handler) Routes(r chi.Router) {
+	r.Post("/landing/guide-request", h.CaptureLandingRequest)
 	r.Post("/student/guide-requests", h.CreateRequest)
 	r.Post("/student/guides/{id}/review", h.ReviewGuide)
 	r.Post("/student/guides/{id}/access", h.SetAccess)
@@ -78,6 +79,29 @@ func write(w http.ResponseWriter, status int, v any, err error) {
 		return
 	}
 	phttp.JSON(w, status, v)
+}
+
+// CaptureLandingRequest handles POST /landing/guide-request — the unauthenticated
+// "Ask a Guide" landing capture. The body is capped at 4KB; the service validates
+// every field. The response carries only {request_id, created} — never PII.
+func (h *Handler) CaptureLandingRequest(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	var in LandingRequestInput
+	if err := phttp.Decode(r, &in); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	v, err := h.svc.CaptureLandingRequest(r.Context(), tx, in)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusCreated, map[string]any{"request_id": v.RequestID, "created": v.Created})
 }
 
 func (h *Handler) FireLead(w http.ResponseWriter, r *http.Request) {

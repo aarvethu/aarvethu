@@ -52,20 +52,31 @@ type GuideReview struct {
 }
 
 type GuidanceRequest struct {
-	ID           string `json:"id"`
-	StudentID    string `json:"student_id"`
-	StudentName  string `json:"student_name"`
-	StudentEmail string `json:"student_email,omitempty"`
-	GuideID      string `json:"guide_id,omitempty"`
-	GuideName    string `json:"guide_name,omitempty"`
-	CollegeID    string `json:"college_id,omitempty"`
-	CollegeName  string `json:"college_name,omitempty"`
-	FeeCredits   int    `json:"fee_credits"`
-	Status       string `json:"status"`
-	StudentNote  string `json:"student_note"`
-	GuideNote    string `json:"guide_note"`
-	CreatedAt    string `json:"created_at"`
-	DecidedAt    string `json:"decided_at,omitempty"`
+	ID            string `json:"id"`
+	StudentID     string `json:"student_id"`
+	StudentName   string `json:"student_name"`
+	StudentEmail  string `json:"student_email,omitempty"`
+	StudentMobile string `json:"student_mobile,omitempty"`
+	GuideID       string `json:"guide_id,omitempty"`
+	GuideName     string `json:"guide_name,omitempty"`
+	CollegeID     string `json:"college_id,omitempty"`
+	CollegeName   string `json:"college_name,omitempty"`
+	FeeCredits    int    `json:"fee_credits"`
+	Status        string `json:"status"`
+	StudentNote   string `json:"student_note"`
+	GuideNote     string `json:"guide_note"`
+	CreatedAt     string `json:"created_at"`
+	DecidedAt     string `json:"decided_at,omitempty"`
+	ClaimedAt     string `json:"claimed_at,omitempty"`
+}
+
+// LandingCapture is the result of an anonymous landing capture. Created is
+// false when an unbound request for the same mobile+college already existed
+// (the popup submit is idempotent). LeadID is empty for a honeypot no-op.
+type LandingCapture struct {
+	RequestID string `json:"request_id"`
+	LeadID    string `json:"-"`
+	Created   bool   `json:"created"`
 }
 
 type CRMStudent struct {

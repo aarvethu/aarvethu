@@ -196,3 +196,36 @@ func TestRequiredObjectMigration(t *testing.T) {
 		t.Errorf("RequiredObjectMigration(unknown) = %q, true; want no mapping", file)
 	}
 }
+
+// TestLandingRequestSourceCheckAcceptsLandingRequest pins the 073 source-CHECK
+// drift lesson: a CHECK constraint's text is invisible to VerifySchema, so a
+// binary that inserts source='landing_request' would fail at request time
+// (SQLSTATE 23514) against a database whose CHECK was never widened. Assert the
+// migration widens BOTH crm.leads and crm.lead_events, defines the two new
+// capture/claim functions, and adds the two new nullable-binding columns.
+func TestLandingRequestSourceCheckAcceptsLandingRequest(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "migrations", "073_landing_guidance_request.sql"))
+	if err != nil {
+		t.Fatalf("read 073 migration: %v", err)
+	}
+	sql := string(data)
+	for _, want := range []string{
+		"leads_source_check",
+		"lead_events_source_check",
+		"idx_guidance_anonymous_unique",
+		"idx_guidance_bound_unique",
+		"fn_capture_landing_request",
+		"fn_claim_landing_requests",
+		"ADD COLUMN IF NOT EXISTS student_mobile",
+		"ADD COLUMN IF NOT EXISTS claimed_at",
+	} {
+		if !strings.Contains(sql, want) {
+			t.Errorf("073 migration is missing %q", want)
+		}
+	}
+	// Both source CHECKs must list the new label (a single occurrence would mean
+	// one constraint was left un-widened).
+	if got := strings.Count(sql, "'landing_request'"); got < 2 {
+		t.Errorf("073 migration lists 'landing_request' %d time(s); want it in both source CHECKs", got)
+	}
+}

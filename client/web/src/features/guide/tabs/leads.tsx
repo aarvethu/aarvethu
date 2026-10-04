@@ -48,7 +48,9 @@ export function LeadsTab() {
                   <div className="flex items-start justify-between gap-3">
                     <StudentCardTitle>{l.student_name}</StudentCardTitle>
                     <div className="flex gap-2">
-                      {l.guidance_request_id ? (
+                      {l.source === "landing_request" ? (
+                        <StudentBadge variant="warning">Website request</StudentBadge>
+                      ) : l.guidance_request_id ? (
                         <StudentBadge variant="success">Guidance request</StudentBadge>
                       ) : (
                         <StudentBadge
@@ -60,7 +62,7 @@ export function LeadsTab() {
                     </div>
                   </div>
                   <p className="mt-1 text-sm text-lumina-muted-foreground">
-                    {l.college_name}
+                    {l.college_name || "College not specified"}
                     {l.course_name ? ` · ${l.course_name}` : ""}
                   </p>
                 </StudentCardHeader>
@@ -111,7 +113,7 @@ export function LeadsTab() {
                 <StudentCardHeader>
                   <StudentCardTitle>{l.student_name}</StudentCardTitle>
                   <p className="mt-1 text-sm text-lumina-muted-foreground">
-                    {l.college_name} · {l.masked_mobile}
+                    {l.college_name || "College not specified"} · {l.masked_mobile}
                   </p>
                   {l.student_email && (
                     <p className="mt-1 text-sm text-lumina-muted-foreground">

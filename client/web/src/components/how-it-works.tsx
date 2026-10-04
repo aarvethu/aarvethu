@@ -236,9 +236,6 @@ export function HowItWorks() {
           <Btn size="lg" variant="outline" onClick={() => router.push('/guides')}>
             Talk to a guide
           </Btn>
-          <Btn size="lg" variant="outline" onClick={() => router.push('/applications')}>
-            Track admission
-          </Btn>
         </motion.div>
       </div>
     </section>

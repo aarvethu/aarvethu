@@ -1,10 +1,11 @@
 // LandingConfusionBand — landing "Choosing the right college can be confusing"
 // band (user-directed, 2026-10-04).
 //
-// Static section (no data fetch, no props, no 'use client') inserted directly
-// below the "How it works" band. It is ISR-safe: the landing's server payloads
-// (§6.1ah) are untouched — this file adds zero server surface (no route, hook,
-// fetch, endpoint, table, or migration).
+// Static section (no data fetch, no props) inserted directly below the "How it
+// works" band. It is ISR-safe: the landing's server payloads (§6.1ah) are
+// untouched — the only interactive piece is the client child LandingAskAGuide
+// (the "Ask a Guide" capture, §6.1ap), which owns its own mutation and adds no
+// landing fetch.
 //
 // Layout: a `rounded-[32px]` (the §3.8b page-level content-card radius) orange
 // tint band, TWO columns at lg+ — copy left, illustration right — and a single
@@ -18,13 +19,15 @@
 //
 // Color: the band tint is derived from the action token (`#FF6600`) by
 // appending alpha hex — `${T.action}14` etc. — so there is no new hex in page
-// code (§3.8). Copy uses the Lumina content tokens. There is deliberately no
-// CTA: this band is reassurance, not conversion, so it must not read as one of
-// the three value actions (§3.8a).
+// code (§3.8). Copy uses the Lumina content tokens. The band now carries a
+// single conversion CTA — "Ask a Guide" — rendered by the client child
+// LandingAskAGuide; it is an action surface and therefore allowed the action
+// orange (§3.8a).
 //
-// See docs/client-web-architecture.md §6.1ao and the §6.1c region table.
+// See docs/client-web-architecture.md §6.1ao / §6.1ap and the §6.1c region table.
 import Image from 'next/image';
 import { T } from '@/lib/tokens';
+import { LandingAskAGuide } from '@/components/landing-ask-a-guide';
 
 export function LandingConfusionBand() {
   return (
@@ -44,6 +47,7 @@ export function LandingConfusionBand() {
             Different exams, countless options, unclear cutoffs, and so many questions. Don&apos;t
             worry — we&apos;re here to guide you at every step.
           </p>
+          <LandingAskAGuide />
         </div>
 
         <div className="-mx-6 sm:-mx-10 lg:mx-0">

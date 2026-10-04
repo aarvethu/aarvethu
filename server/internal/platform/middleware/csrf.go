@@ -64,6 +64,10 @@ func CSRF(client valkey.Client) func(http.Handler) http.Handler {
 // logged-in user's crash report. It is not credentials-bearing; abuse is bounded
 // by the strict/IP rate limiter, an 8KB body cap and server-side fingerprint
 // dedupe (server-architecture.md §5.18) — never by a token.
+//
+// /api/landing/guide-request is the anonymous "Ask a Guide" landing capture
+// (user-directed 2026-10-04): a visitor with no session has no CSRF pair, so it
+// is exempt and bounded by the credential/strict limiter and a 4KB body cap.
 func IsIdentitySelfAuthPath(path string) bool {
 	switch path {
 	case "/api/auth/login",
@@ -73,6 +77,7 @@ func IsIdentitySelfAuthPath(path string) bool {
 		"/api/auth/otp/verify",
 		"/api/auth/refresh",
 		"/api/auth/logout",
+		"/api/landing/guide-request",
 		"/api/incidents":
 		return true
 	}

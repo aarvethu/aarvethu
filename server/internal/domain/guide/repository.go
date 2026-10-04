@@ -69,7 +69,7 @@ func (r *Repository) ListLeads(ctx context.Context, tx pgx.Tx, guideID string, a
 	if acquired {
 		where = `a.guide_id=$1`
 	}
-	q := `SELECT l.id::text,l.student_id::text,l.student_name,l.mobile_last4,l.student_city,l.college_id::text,c.name,COALESCE(l.course_id::text,''),COALESCE(co.name,''),l.source,l.tier,l.status::text,l.price_credits,COALESCE(l.guidance_request_id::text,''),CASE WHEN l.guidance_request_id IS NOT NULL THEN l.student_email::text ELSE '' END,COALESCE(a.contact_revealed,false),l.announced_at::text,l.expires_at::text FROM crm.leads l JOIN catalog.colleges c ON c.id=l.college_id LEFT JOIN catalog.courses co ON co.id=l.course_id LEFT JOIN crm.lead_acquisitions a ON a.lead_id=l.id WHERE ` + where + ` ORDER BY l.announced_at DESC`
+	q := `SELECT l.id::text,COALESCE(l.student_id::text,''),l.student_name,l.mobile_last4,l.student_city,COALESCE(l.college_id::text,''),COALESCE(c.name,''),COALESCE(l.course_id::text,''),COALESCE(co.name,''),l.source,l.tier,l.status::text,l.price_credits,COALESCE(l.guidance_request_id::text,''),CASE WHEN l.guidance_request_id IS NOT NULL THEN l.student_email::text ELSE '' END,COALESCE(a.contact_revealed,false),l.announced_at::text,l.expires_at::text FROM crm.leads l LEFT JOIN catalog.colleges c ON c.id=l.college_id LEFT JOIN catalog.courses co ON co.id=l.course_id LEFT JOIN crm.lead_acquisitions a ON a.lead_id=l.id WHERE ` + where + ` ORDER BY l.announced_at DESC`
 	var rows pgx.Rows
 	var err error
 	rows, err = tx.Query(ctx, q, guideID)
@@ -86,6 +86,27 @@ func (r *Repository) ListLeads(ctx context.Context, tx pgx.Tx, guideID string, a
 		out = append(out, *l)
 	}
 	return out, rows.Err()
+}
+
+// GuideIDs returns every consultant user id. A landing lead is guide-agnostic,
+// so the broadcast target is all guides; this reads crm.guide_profiles directly
+// (its public-read RLS policy admits the anonymous capture transaction, unlike
+// EligibleGuideIDs which joins the RLS-gated crm.leads).
+func (r *Repository) GuideIDs(ctx context.Context, tx pgx.Tx) ([]string, error) {
+	rows, err := tx.Query(ctx, `SELECT user_id::text FROM crm.guide_profiles`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 func (r *Repository) EligibleGuideIDs(ctx context.Context, tx pgx.Tx, leadID string) ([]string, error) {
@@ -170,8 +191,43 @@ func (r *Repository) StudentIdentity(ctx context.Context, tx pgx.Tx, id string) 
 }
 func (r *Repository) CreateGuidanceRequest(ctx context.Context, tx pgx.Tx, studentID, name, email, guideID, collegeID, note string, fee int) (*GuidanceRequest, error) {
 	var g GuidanceRequest
-	err := tx.QueryRow(ctx, `INSERT INTO crm.guidance_requests(student_id,student_name,student_email,guide_id,college_id,fee_credits,student_note) VALUES($1,$2,$3,NULLIF($4,'')::uuid,NULLIF($5,'')::uuid,$6,$7) ON CONFLICT(student_id,guide_id,college_id) DO UPDATE SET student_note=EXCLUDED.student_note,fee_credits=EXCLUDED.fee_credits,status='requested',created_at=now(),decided_at=NULL RETURNING id::text,student_id::text,student_name,student_email,COALESCE(guide_id::text,''),COALESCE(college_id::text,''),fee_credits,status::text,student_note,guide_note,created_at::text,COALESCE(decided_at::text,'')`, studentID, name, email, guideID, collegeID, fee, note).Scan(&g.ID, &g.StudentID, &g.StudentName, &g.StudentEmail, &g.GuideID, &g.CollegeID, &g.FeeCredits, &g.Status, &g.StudentNote, &g.GuideNote, &g.CreatedAt, &g.DecidedAt)
+	err := tx.QueryRow(ctx, `INSERT INTO crm.guidance_requests(student_id,student_name,student_email,guide_id,college_id,fee_credits,student_note) VALUES($1,$2,$3,NULLIF($4,'')::uuid,NULLIF($5,'')::uuid,$6,$7) ON CONFLICT(student_id,guide_id,college_id) WHERE student_id IS NOT NULL DO UPDATE SET student_note=EXCLUDED.student_note,fee_credits=EXCLUDED.fee_credits,status='requested',created_at=now(),decided_at=NULL RETURNING id::text,student_id::text,student_name,student_email,COALESCE(guide_id::text,''),COALESCE(college_id::text,''),fee_credits,status::text,student_note,guide_note,created_at::text,COALESCE(decided_at::text,'')`, studentID, name, email, guideID, collegeID, fee, note).Scan(&g.ID, &g.StudentID, &g.StudentName, &g.StudentEmail, &g.GuideID, &g.CollegeID, &g.FeeCredits, &g.Status, &g.StudentNote, &g.GuideNote, &g.CreatedAt, &g.DecidedAt)
 	return &g, err
+}
+
+// CaptureLandingRequest creates (or returns the existing unbound) guidance
+// request + open lead + lead event through crm.fn_capture_landing_request. The
+// route is unauthenticated, so the SECURITY DEFINER function is the single
+// privileged write path (mirrors platform.fn_create_student_profile, 019).
+func (r *Repository) CaptureLandingRequest(ctx context.Context, tx pgx.Tx, in LandingRequestInput, price int) (*LandingCapture, error) {
+	var out LandingCapture
+	err := tx.QueryRow(ctx, `SELECT request_id::text, COALESCE(lead_id::text,''), created FROM crm.fn_capture_landing_request($1,$2,$3,$4,NULLIF($5,'')::uuid,$6)`,
+		in.Mobile, in.Name, in.Email, in.Message, in.CollegeID, price).Scan(&out.RequestID, &out.LeadID, &out.Created)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ClaimRequestsForUser binds every unbound landing request for a mobile to the
+// user, backfills the leads and creates the consultant enrolment if the request
+// was already acquired. Idempotent; called from identity Register/VerifyOTP.
+func (r *Repository) ClaimRequestsForUser(ctx context.Context, tx pgx.Tx, userID, mobile string) (int, error) {
+	var count int
+	err := tx.QueryRow(ctx, `SELECT crm.fn_claim_landing_requests($1,$2)`, userID, mobile).Scan(&count)
+	return count, err
+}
+
+// RequestFeeCredits returns the escrow fee recorded on a guidance request. A
+// landing-originated request has fee_credits = 0 and therefore no credit hold;
+// CancelRequest/CompleteRequest use this to skip refund/capture for it.
+func (r *Repository) RequestFeeCredits(ctx context.Context, tx pgx.Tx, requestID string) (int, error) {
+	var fee int
+	err := tx.QueryRow(ctx, `SELECT fee_credits FROM crm.guidance_requests WHERE id=$1`, requestID).Scan(&fee)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	return fee, err
 }
 
 // CreateGuidanceLead announces a guide-agnostic request as an open marketplace

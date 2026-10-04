@@ -146,7 +146,11 @@ var requiredColumns = map[string][]string{
 		"custom_fields",      // 064
 	},
 	"crm.crm_students": {"active_application_id"}, // 046
-	"crm.leads":        {"guidance_request_id"},   // 051
+	"crm.guidance_requests": {
+		"student_mobile", // 073
+		"claimed_at",     // 073
+	},
+	"crm.leads": {"guidance_request_id"}, // 051
 	"system.growth_levels": {
 		"benefits", // 066
 	},
@@ -165,6 +169,8 @@ var requiredFunctions = []string{
 	"catalog.fn_record_score_event",
 	"crm.fn_acquire_lead",
 	"crm.fn_capture_hold",
+	"crm.fn_capture_landing_request",
+	"crm.fn_claim_landing_requests",
 	"crm.fn_grant_signup_credits",
 	"crm.fn_guide_application_draft",
 	"crm.fn_guide_reveal_contact",
@@ -295,6 +301,8 @@ var requiredObjectMigrations = map[string]string{
 	"column catalog.colleges.completion_percent":          "063_profile_completion_gate.sql",
 	"column catalog.colleges.custom_fields":               "064_admin_config_tables.sql",
 	"column crm.crm_students.active_application_id":       "046_crm_application_binding.sql",
+	"column crm.guidance_requests.student_mobile":         "073_landing_guidance_request.sql",
+	"column crm.guidance_requests.claimed_at":             "073_landing_guidance_request.sql",
 	"column crm.leads.guidance_request_id":                "051_guidance_lead_marketplace.sql",
 	"column system.growth_levels.benefits":                "066_growth_level_benefits.sql",
 
@@ -308,6 +316,8 @@ var requiredObjectMigrations = map[string]string{
 	"function catalog.fn_record_score_event":         "052_score_engine.sql",
 	"function crm.fn_acquire_lead":                   "051_guidance_lead_marketplace.sql",
 	"function crm.fn_capture_hold":                   "044_crm_escrow.sql",
+	"function crm.fn_capture_landing_request":        "073_landing_guidance_request.sql",
+	"function crm.fn_claim_landing_requests":         "073_landing_guidance_request.sql",
 	"function crm.fn_grant_signup_credits":           "051_guidance_lead_marketplace.sql",
 	"function crm.fn_guide_application_draft":        "042_security_definer_crm_rls.sql",
 	"function crm.fn_guide_reveal_contact":           "042_security_definer_crm_rls.sql",

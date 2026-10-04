@@ -444,6 +444,21 @@ top-up (`POST /student/guide/wallet/topup`) are removed.
 
 (Showing lines 360-519 of 707. Use offset=520 to continue.)
 
+### 5.12a "Ask a Guide" landing capture → lead marketplace (user-directed 2026-10-04)
+
+See §5.22. `crm.guidance_requests.student_id` and `crm.leads`/`crm.lead_events`
+`student_id`/`college_id` are nullable (migration 073): an anonymous landing
+enquiry is a real, unbound guide-agnostic request (`student_id IS NULL`,
+`fee_credits = 0`) announced as an open lead with `source='landing_request'`.
+`crm.fn_acquire_lead` branches — a bound lead enrolls the student as before; an
+unbound lead records the acquisition and assigns the request only, and the
+enrolment is created later by `crm.fn_claim_landing_requests` when the visitor
+registers / logs in with that mobile. `crm.fn_guide_reveal_contact` resolves the
+mobile from `platform.users` (bound) or the captured `student_mobile` (unbound);
+the price stays the flat 100 credits with no branch. Landing requests hold no
+escrow, so cancel/complete skip the credits refund/capture when
+`fee_credits = 0` (see §5.22).
+
 ### 5.13 AARVETHU Score engine, college earnings & trust console
 (user-directed deviation, 2026-09-24)
 
@@ -937,3 +952,54 @@ resolver and the audit-logging helper) rather than a new package.
 - **Rate limiter:** `GET /api/landing/hero` is in the public class
   (`isPublicRead`), so the public hero read never consumes the strict budget.
 - **Audit:** "Landing hero image uploaded" / "…removed", resource `landing:hero`.
+
+### 5.22 "Ask a Guide" landing capture (`/api/landing/guide-request`)
+(user-directed 2026-10-04)
+
+The landing "confusion band" gains a single anonymous capture control. It reuses
+the existing guidance marketplace end to end — one lead marketplace, one
+acquisition path, one consultant UI, one credits rule — instead of bolting on a
+parallel enquiry store. Migration `073_landing_guidance_request.sql`.
+
+- **Endpoint:** `POST /api/landing/guide-request` (unauthenticated) → `201
+  {request_id, created}`. Fields: `name` (1–120), `mobile` (`^[6-9]\d{9}$`),
+  `email`, optional `message` (≤1000), optional `college_id`, and a hidden
+  `website` honeypot. A non-empty honeypot returns a benign `{created:false}`
+  with no write. The body is capped at 4 KB; no PII is ever echoed back.
+- **Middleware:** added to `IsIdentitySelfAuthPath` (CSRF/Auth exempt — an
+  anonymous visitor has no double-submit pair) and `isCredentialPath` (mints the
+  signed `aarvethu_cid` per-browser bucket + the credential per-IP ceiling).
+  It is a POST, so it is deliberately **not** in the `public` read class; abuse
+  is bounded by the strict limiter.
+- **Write path:** the unauthenticated insert cannot pass FORCE RLS, so it runs
+  through the SECURITY DEFINER `crm.fn_capture_landing_request` (owner
+  `neondb_owner`, revoked from PUBLIC, granted to `aarvethu_app`) — the
+  `platform.fn_create_student_profile` (019) pattern. It validates, dedupes on
+  `idx_guidance_anonymous_unique` (`(student_mobile, college_id) NULLS NOT
+  DISTINCT WHERE student_id IS NULL`; a duplicate submit returns the existing
+  row with `created=false`), and inserts the request + an open lead
+  (`source='landing_request'`, `price_credits = 100`) + a lead event.
+- **No escrow:** a landing request has `fee_credits = 0` and **no**
+  `crm.credit_holds` row (nothing was charged). `CancelRequest`/`CompleteRequest`
+  read `fee_credits` and skip `fn_refund_hold`/`fn_capture_hold` when it is 0;
+  a bound, paid request is unaffected. Acquisition still costs the consultant the
+  standard 100 credits and contact reveal the standard 100 credits.
+- **Claim:** `crm.fn_claim_landing_requests(p_user, p_mobile)` binds every
+  unbound request for that mobile (`student_id` set, `claimed_at` stamped),
+  backfills `crm.leads.student_id`, and creates the `crm_students` enrolment if a
+  consultant already acquired it. Called best-effort by identity `Register` and
+  `VerifyOTP` through the narrow `Claimer` interface (identity never imports
+  crm). Login announces nothing before OTP — silent binding preserves the §3.4
+  enumeration surface (the `EmailCheckResponse` precedent).
+- **Acquisition branch:** `crm.fn_acquire_lead` records the acquisition + assigns
+  the request for an unbound lead (no `crm_students` insert — `student_id` is
+  NULL); a bound lead keeps the original debit/assign/enroll + escrow-ownership
+  path.
+- **Reveal:** `crm.fn_guide_reveal_contact` resolves the mobile via
+  `COALESCE(platform.users.mobile, guidance_requests.student_mobile)`, so an
+  unbound lead's phone reveal works at the same flat 100 credits.
+- **Guard:** `requiredColumns["crm.guidance_requests"] += {student_mobile,
+  claimed_at}` and both new functions are in `requiredFunctions` /
+  `requiredObjectMigrations` (073); a Go test asserts the widened
+  `leads_source_check` / `lead_events_source_check` accept `'landing_request'`
+  (constraint text is invisible to `VerifySchema` — the 062 lesson, §5.17).

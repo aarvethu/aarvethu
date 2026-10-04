@@ -1093,7 +1093,7 @@ metadata width/height.
 
 ---
 
-## 13. Consultant CRM schema (`crm`, migrations 041–051)
+## 13. Consultant CRM schema (`crm`, migrations 041–073)
 
 The Student Guide platform is isolated in `crm`. `guide_profiles` holds consultant
 metadata (no longer a public directory). User-keyed `wallets` plus append-only
@@ -1119,6 +1119,47 @@ matching and 25/50 pricing; guidance leads bypass that filter. Unique indexes ar
 partial: browsing leads keep one-per-day on
 `(student_id, college_id, source, announced_date) WHERE guidance_request_id IS NULL`,
 and each guidance request gets exactly one lead.
+
+**Anonymous landing capture (migration 073, user-directed 2026-10-04).**
+`guidance_requests.student_id` is nullable: an "Ask a Guide" landing enquiry is a
+real unbound request (`student_id IS NULL`, `fee_credits = 0`) carrying the
+captured `student_mobile` (CK `^[6-9]\d{9}$`) and `claimed_at` (set when bound).
+It is announced as an open lead with `source='landing_request'` (the `leads` and
+`lead_events` source CHECKs were widened; their `student_id`/`college_id` are now
+nullable too — the landing form has no college field). The 041
+`UNIQUE NULLS NOT DISTINCT (student_id, guide_id, college_id)` is replaced by two
+partial unique indexes: `idx_guidance_bound_unique (student_id, guide_id,
+college_id) NULLS NOT DISTINCT WHERE student_id IS NOT NULL` (today's upsert
+semantics, unchanged) and `idx_guidance_anonymous_unique (student_mobile,
+college_id) NULLS NOT DISTINCT WHERE student_id IS NULL` (one live unbound
+request per mobile+college; a duplicate submit is idempotent). A landing request
+holds **no** escrow — see §13.1. Zero new RLS policies: `requests_guide_read`
+already admits `guide_id IS NULL AND status='requested'` and `leads_guide_read`
+already admits `status='open'`.
+
+### 13.1 Landing marketplace functions (migration 073)
+
+- `crm.fn_capture_landing_request(mobile, name, email, message, college_id,
+  price)` → `(request_id, lead_id, created)`. SECURITY DEFINER (owner
+  `neondb_owner`; the capture route is unauthenticated, the
+  `platform.fn_create_student_profile` 019 pattern). Validates, dedupes on
+  `idx_guidance_anonymous_unique` (returns `created=false` + the existing row), and
+  inserts the unbound request + an open lead (`source='landing_request'`,
+  `price_credits = 100`) + a `lead_events` row. No `credit_holds` row is written.
+- `crm.fn_claim_landing_requests(user, mobile)` → bound count. SECURITY DEFINER.
+  Binds every unbound request for that mobile (`student_id` set, `claimed_at`
+  stamped), backfills `crm.leads.student_id`, and creates the `crm_students`
+  enrolment if a consultant already acquired the request. Idempotent.
+- `crm.fn_acquire_lead` now branches: an unbound lead records
+  `lead_acquisitions` + assigns the request without a `crm_students` insert; a
+  bound lead keeps the debit/assign/enroll + escrow-ownership path.
+- `crm.fn_guide_reveal_contact` resolves the mobile via
+  `COALESCE(platform.users.mobile, guidance_requests.student_mobile)`; pricing is
+  the unchanged flat 100 credits.
+- **No escrow for landing requests:** `fee_credits = 0`, so no `credit_holds`
+  row exists. `CancelRequest`/`CompleteRequest` read `fee_credits` and skip
+  `fn_refund_hold`/`fn_capture_hold` when it is 0 (a bound, paid request is
+  unaffected). Acquisition and reveal still cost the standard 100 credits.
 
 `guide_reviews` permits one 1–5 review per completed request and derives
 `guide_profiles.rating_avg` / `rating_count`. Acquisition creates one

@@ -3,6 +3,7 @@ package guide
 import (
 	"context"
 	"errors"
+	"regexp"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -18,6 +19,12 @@ import (
 // guidance request and, symmetrically, the price a consultant pays to acquire
 // the resulting lead and again to reveal the student's phone.
 const guidanceFeeCredits = 100
+
+// Landing capture validation mirrors identity's student-mobile and email rules.
+var (
+	landingMobileRegex = regexp.MustCompile(`^[6-9]\d{9}$`)
+	landingEmailRegex  = regexp.MustCompile(`^[^@]+@[^@]+\.[^@]+$`)
+)
 
 type Service struct {
 	repo       *Repository
@@ -184,6 +191,62 @@ func validateGuidanceInput(in GuidanceRequestInput) error {
 	return nil
 }
 
+// CaptureLandingRequest records an anonymous "Ask a Guide" landing enquiry as an
+// unbound guidance request + open marketplace lead. It never charges the
+// visitor (no escrow) and never echoes student PII. A non-empty honeypot returns
+// a benign success without persisting anything.
+func (s *Service) CaptureLandingRequest(ctx context.Context, tx pgx.Tx, in LandingRequestInput) (*LandingCapture, error) {
+	in.Mobile = strings.TrimSpace(in.Mobile)
+	in.Name = strings.TrimSpace(in.Name)
+	in.Email = strings.TrimSpace(in.Email)
+	in.Message = strings.TrimSpace(in.Message)
+	in.CollegeID = strings.TrimSpace(in.CollegeID)
+
+	if strings.TrimSpace(in.Website) != "" {
+		return &LandingCapture{}, nil
+	}
+	if !landingMobileRegex.MatchString(in.Mobile) {
+		return nil, phttp.NewBadRequest("a valid 10-digit mobile number is required")
+	}
+	if in.Name == "" || len(in.Name) > 120 {
+		return nil, phttp.NewBadRequest("name is required")
+	}
+	if !landingEmailRegex.MatchString(in.Email) {
+		return nil, phttp.NewBadRequest("a valid email is required")
+	}
+	if len(in.Message) > 1000 {
+		return nil, phttp.NewBadRequest("message is too long")
+	}
+	if in.CollegeID != "" && !phttp.ValidUUID(in.CollegeID) {
+		return nil, phttp.NewBadRequest("invalid college_id")
+	}
+
+	capture, err := s.repo.CaptureLandingRequest(ctx, tx, in, guidanceFeeCredits)
+	if err != nil {
+		return nil, err
+	}
+	// Broadcast the new open lead to every consultant (a landing lead is
+	// guide-agnostic, so that is all of them). GuideIDs reads crm.guide_profiles
+	// directly because the capture transaction carries no RLS user context.
+	if capture.Created && s.pub != nil && capture.LeadID != "" {
+		if guideIDs, lookupErr := s.repo.GuideIDs(ctx, tx); lookupErr == nil {
+			for _, guideID := range guideIDs {
+				s.pub.PublishAfterCommit(ctx, realtime.GuideRequestsTopic(guideID), `{"reason":"landing-request"}`)
+			}
+		}
+	}
+	return capture, nil
+}
+
+// ClaimLandingRequests binds anonymous landing requests to a newly identified
+// user by mobile and enrols them with any consultant who already acquired the
+// request. It implements the narrow identity.Claimer interface so identity never
+// imports crm (mirrors the optional ClickBiller pattern).
+func (s *Service) ClaimLandingRequests(ctx context.Context, tx pgx.Tx, userID, mobile string) error {
+	_, err := s.repo.ClaimRequestsForUser(ctx, tx, userID, mobile)
+	return err
+}
+
 func (s *Service) Requests(ctx context.Context, tx pgx.Tx, ownerID string, guide bool) ([]GuidanceRequest, error) {
 	return s.repo.ListRequests(ctx, tx, ownerID, guide)
 }
@@ -199,8 +262,16 @@ func (s *Service) CancelRequest(ctx context.Context, tx pgx.Tx, studentID, reque
 	if err != nil {
 		return nil, err
 	}
-	if err := s.credits.Refund(ctx, tx, req.ID); err != nil {
+	// A landing-originated request holds no escrow (fee_credits = 0), so there is
+	// nothing to refund. Only paid requests own a credit hold.
+	fee, err := s.repo.RequestFeeCredits(ctx, tx, req.ID)
+	if err != nil {
 		return nil, err
+	}
+	if fee > 0 {
+		if err := s.credits.Refund(ctx, tx, req.ID); err != nil {
+			return nil, err
+		}
 	}
 	if s.pub != nil {
 		s.pub.PublishAfterCommit(ctx, realtime.NotifTopic(req.StudentEmail), `{"reason":"guidance-cancelled"}`)
@@ -220,8 +291,16 @@ func (s *Service) CompleteRequest(ctx context.Context, tx pgx.Tx, guideID, crmID
 	if !allowed || current.RequestID == "" {
 		return nil, phttp.NewConflict("guidance can be completed only after application submission")
 	}
-	if err := s.credits.Capture(ctx, tx, current.RequestID); err != nil {
+	// A landing-originated request holds no escrow, so completion settles no
+	// payout. Only paid requests own a credit hold to capture.
+	fee, err := s.repo.RequestFeeCredits(ctx, tx, current.RequestID)
+	if err != nil {
 		return nil, err
+	}
+	if fee > 0 {
+		if err := s.credits.Capture(ctx, tx, current.RequestID); err != nil {
+			return nil, err
+		}
 	}
 	req, err := s.repo.CompleteRequest(ctx, tx, guideID, crmID)
 	if errors.Is(err, ErrConflict) {

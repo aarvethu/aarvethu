@@ -304,7 +304,7 @@ existed before):
 - `future-starts.webp` — portrait/square ~800×800, grad-cap-on-books, ≤200KB
 - `landingpage-confused.webp` — 2045×769 landscape illustration for the
   Confusion band (§6.1ao), rendered `h-auto w-full` at its intrinsic ratio
-  (never cropped)
+  (never cropped); the band also hosts the §6.1ap Ask a Guide capture
 
 R2 is NOT used for these — R2 is used for college profile media only
 (`server/internal/integration/r2`, admissions domain), not a static-site CDN. The
@@ -334,7 +334,7 @@ the hero file; flip to a baked-in script if the hero is re-exported with it.
 | Learning Partners rail | exactly 2 placeholder tiles (`founding-learning-01/02.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain` | static asset |
 | Career Partners rail | exactly 5 placeholder tiles (`founding-career-01..05.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain` | static asset |
 | How it works band | 7-stage royal-blue lifecycle band (`components/how-it-works.tsx`, §6.1am) directly below the hero: Submitted · Under Review · Correction Required · Shortlisted · Offer Issued · Fee Pending · Admission Confirmed, derived from `STATUS_FLOW`/`STATUS_LABEL` | canonical status constants (no fetch) |
-| Confusion band | "Choosing the right college can **be confusing**" reassurance band (`components/landing-confusion-band.tsx`, §6.1ao) directly below How it works: action-tint `rounded-[32px]` card, copy left, full-bleed never-cropped `landingpage-confused.webp` right | static copy + static asset (no fetch) |
+| Confusion band | "Choosing the right college can **be confusing**" reassurance band (`components/landing-confusion-band.tsx`, §6.1ao) directly below How it works: action-tint `rounded-[32px]` card, copy left, full-bleed never-cropped `landingpage-confused.webp` right, plus the anonymous **Ask a Guide** capture (`components/landing-ask-a-guide.tsx`, §6.1ap) | static copy + static asset (no fetch) + `POST /api/landing/guide-request` (§5.22) |
 | Why Choose AARVETHU? | **REPLACED** by the two partner rails (§6.1f); the feature columns, `future-starts.webp` promo card and `Get Started → /login` were removed | — |
 | CTA band | navy rounded band + orange `Explore Colleges → /search` | real route |
 
@@ -2155,8 +2155,9 @@ the Founding 100+ banner moved below the rails.
   short second-person `STAGE_DESCRIPTION` body (keyed by the real status, so copy
   stays pinned to the enum), psychology-written for concrete benefit + next
   action rather than hype. The band closes with real-route CTAs — `Find your
-  college` (solid, `/search`), `Talk to a guide` and `Track admission` (outline,
-  `/guides` and `/applications`) — rendered through the shared `Btn`. No new
+  college` (solid, `/search`) and `Talk to a guide` (outline, `/guides`) —
+  rendered through the shared `Btn`. (`Track admission` was removed 2026-10-04
+  at the user's request; `/applications` remains reachable from the nav.) No new
   route, hook, fetch, endpoint, table, or server change.
 - **Color — scoped royal blue (user-directed 2026-10-04):** the section root
   carries the `.hiw-trust` class (`globals.css`), a one-line scoped override
@@ -2264,11 +2265,11 @@ admissions flow can create ("Different exams, countless options, unclear
 cutoffs") without adding a conversion CTA.
 
 - **Component:** `components/landing-confusion-band.tsx` — a single static,
-  prop-less, **no `'use client'`** component mounted by `app/landing-view.tsx`
-  in its own `<section>` after `<HowItWorks />`. It performs no fetch and holds
-  no state, so it is ISR-safe: the landing's server payloads (§6.1ah) are
-  untouched. Zero server change — no new route, hook, endpoint, table, or
-  migration.
+  prop-less component mounted by `app/landing-view.tsx` in its own `<section>`
+  after `<HowItWorks />`. It performs no fetch and holds no state, so it is
+  ISR-safe: the landing's server payloads (§6.1ah) are untouched. Its only
+  interactive piece is the client child `LandingAskAGuide` (§6.1ap), which owns
+  the "Ask a Guide" capture mutation.
 - **Asset:** `client/web/public/images/landingpage-confused.webp` — a 2045×769
   landscape illustration. Rendered with `next/image` at its **intrinsic ratio**
   (`width={2045} height={769} className="h-auto w-full"`, `sizes="(min-width:
@@ -2287,9 +2288,10 @@ cutoffs") without adding a conversion CTA.
 - **Copy.** `<h2 id="confusion-title">` "Choosing the right college can
   **be confusing**" (trailing words in `T.action`) over one Lumina-muted line
   ("Different exams, countless options, unclear cutoffs, and so many questions.
-  Don't worry — we're here to guide you at every step."). The band deliberately
-  has **no CTA**: it is reassurance, not one of the three value actions
-  (§3.8a), so it must not compete with them.
+  Don't worry — we're here to guide you at every step."). The band carries a
+  single conversion CTA, `Ask a Guide` (rendered by the client child
+  `LandingAskAGuide`, §6.1ap) — superseding the original "no CTA" decision; it is
+  an action surface and therefore allowed the action orange (§3.8a).
 - **Color — token-derived tint, no new hex.** The band background is
   `linear-gradient(135deg, ${T.action}14, ${T.action}08 55%, ${T.action}12)` —
   the action token with appended alpha hex (≈ `#FBEDE1`), so there is no new hex
@@ -2307,3 +2309,49 @@ cutoffs") without adding a conversion CTA.
 **Files:** `client/web/src/components/landing-confusion-band.tsx`,
 `client/web/public/images/landingpage-confused.webp`,
 `client/web/src/app/landing-view.tsx`.
+
+### §6.1ap "Ask a Guide" landing capture (user-directed, 2026-10-04)
+
+An anonymous capture control inside the §6.1ao confusion band that turns a
+landing enquiry into a real consultant lead. It reuses the existing guidance
+marketplace end to end (server-architecture §5.22) — no parallel enquiry store.
+
+- **Component:** `components/landing-ask-a-guide.tsx` (`'use client'`) — the Btn
+  + `Modal` + form. It is the only client child of the otherwise static
+  `LandingConfusionBand`, which stays server-rendered/stateless and ISR-safe: the
+  capture adds no landing fetch (§3.9) and no server payload.
+- **Fields:** `Your name` (required, ≤120) · `Mobile number` (required,
+  `inputMode="numeric"`, digits-only `maxLength={10}`) · `Email` (required) ·
+  `What do you need help with?` (optional textarea, ≤1000) · a hidden `website`
+  honeypot (any value ⇒ the server returns a benign no-op). Primitives: `Btn`
+  (action orange, §3.8a), `Field`, `TInput`, `Modal` (16px, §3.8b),
+  `StudentInlineError`.
+- **Hook:** `hooks/use-landing-guide-request.ts` → `useMutation` →
+  `api('/landing/guide-request')`. `created:false` is a normal idempotent
+  outcome (an open request already exists), not an error; the success panel
+  simply invites account creation.
+- **Success:** the modal shows a confirmation linking to `/login` via
+  `router.push` — the mobile is deliberately never placed in a URL
+  (`lib/auth-redirect.ts` pattern). Binding happens silently server-side on the
+  next register/OTP-login; announcing a pending request before OTP would leak
+  enquiry existence (§3.4, the `EmailCheckResponse` precedent).
+- **Consultant portal (near-zero change):** `features/guide/tabs/leads.tsx`
+  already lists every open lead; it adds a "Website request" badge when
+  `source === 'landing_request'`, a "College not specified" fallback when
+  `college_name` is empty, and keeps the unchanged `Reveal phone · 100 credits`
+  copy (pricing is uniform). No new query.
+- **Verification:** `npx tsc --noEmit && npm run lint && npm run build`; manual
+  walkthrough — anonymous submit creates one open lead with a "Website request"
+  badge, a duplicate submit returns the existing request, a consultant acquires
+  (100 credits) and reveals the phone (100 credits), and registering with that
+  mobile binds the request to `/guides`.
+
+**Files:** `client/web/src/components/landing-ask-a-guide.tsx`,
+`client/web/src/hooks/use-landing-guide-request.ts`,
+`client/web/src/components/landing-confusion-band.tsx`,
+`client/web/src/features/guide/tabs/leads.tsx`,
+`server/migrations/073_landing_guidance_request.sql`,
+`server/internal/domain/guide/{dto,model,repository,service,handler}.go`,
+`server/internal/domain/identity/service.go`,
+`server/internal/platform/middleware/{csrf,ratelimit}.go`,
+`server/internal/platform/db/schema.go`.

@@ -203,6 +203,9 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		portalSvc.SetGrowthBilling(paymentGW, creditsSvc)
 		guideRepo := guide.NewRepository()
 		guideSvc := guide.NewService(guideRepo, creditsSvc, paymentGW, publisher, admissionsSvc, sponsorSvc)
+		// Bind anonymous landing guidance requests to a user when they register
+		// or log in by mobile (identity never imports crm — narrow Claimer).
+		identitySvc.SetClaimer(guideSvc)
 		guideHandler := guide.NewHandler(guideSvc)
 		guideHandler.Routes(r)
 

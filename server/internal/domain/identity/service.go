@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"net/http"
 	"regexp"
@@ -48,10 +49,36 @@ type Service struct {
 	otpDevCode     string
 	otpMockEnabled bool
 	isProduction   bool
+	// claimer binds anonymous landing guidance requests to a newly identified
+	// user by mobile. Optional (nil in tests/other callers); implemented by the
+	// guide domain so identity never imports crm.
+	claimer Claimer
+}
+
+// Claimer binds unbound landing guidance requests for a mobile to a user. It is
+// satisfied by *guide.Service and injected by the composition root (mirrors the
+// optional ClickBiller pattern at guide/service.go).
+type Claimer interface {
+	ClaimLandingRequests(ctx context.Context, tx pgx.Tx, userID, mobile string) error
 }
 
 func NewService(repo *Repository, cfg config.JWTConfig, otpDevCode string, otpMockEnabled bool, isProduction bool) *Service {
 	return &Service{repo: repo, cfg: cfg, otpDevCode: otpDevCode, otpMockEnabled: otpMockEnabled, isProduction: isProduction}
+}
+
+// SetClaimer wires the landing-request claimer. Called by the composition root.
+func (s *Service) SetClaimer(c Claimer) { s.claimer = c }
+
+// claimLandingRequests is best-effort: a failure to bind an anonymous landing
+// request must never block registration or login. The binding is retried on the
+// next login with the same mobile.
+func (s *Service) claimLandingRequests(ctx context.Context, tx pgx.Tx, userID, mobile string) {
+	if s.claimer == nil || userID == "" || mobile == "" {
+		return
+	}
+	if err := s.claimer.ClaimLandingRequests(ctx, tx, userID, mobile); err != nil {
+		slog.Warn("landing claim failed", "error", err.Error())
+	}
 }
 
 // Register creates a new user, hashes the password, generates JWT tokens, creates a session.
@@ -211,6 +238,8 @@ func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest, 
 		if err := s.repo.GrantSignupCredits(ctx, tx, user.ID, signupCreditGrant); err != nil {
 			return nil, "", "", fmt.Errorf("grant signup credits: %w", err)
 		}
+		// Bind any anonymous "Ask a Guide" landing request for this mobile.
+		s.claimLandingRequests(ctx, tx, user.ID, req.Mobile)
 	}
 
 	// Generate tokens
@@ -351,6 +380,10 @@ func (s *Service) VerifyOTP(ctx context.Context, tx pgx.Tx, req OTPVerifyRequest
 	if user.Suspended {
 		return nil, "", "", phttp.NewForbidden("account suspended")
 	}
+
+	// Bind any anonymous "Ask a Guide" landing request for this mobile
+	// (best-effort; retried on the next login).
+	s.claimLandingRequests(ctx, tx, user.ID, user.Mobile)
 
 	// Issue tokens + session (same path as Login).
 	accessToken, refreshToken, err := s.issueTokens(user)

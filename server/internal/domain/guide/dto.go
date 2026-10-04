@@ -63,3 +63,16 @@ type ReviewInput struct {
 	Rating    int    `json:"rating"`
 	Comment   string `json:"comment"`
 }
+
+// LandingRequestInput is the anonymous "Ask a Guide" landing capture payload.
+// Website is a hidden honeypot: any non-empty value means a bot and is treated
+// as a success without persisting anything. CollegeID is optional (the landing
+// band has no college context).
+type LandingRequestInput struct {
+	Mobile    string `json:"mobile"`
+	Name      string `json:"name"`
+	Email     string `json:"email"`
+	Message   string `json:"message"`
+	CollegeID string `json:"college_id"`
+	Website   string `json:"website"`
+}

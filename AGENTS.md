@@ -53,6 +53,19 @@
    gate (portrait 9:16 is valid; the hero cover-crops any ratio); `object_key
    IS NULL` → the client falls back to `/images/hero-campus.webp`. See
    `docs/server-architecture.md` §5.21.
+ - **"Ask a Guide" landing capture (user-directed deviation, 2026-10-04):** an
+   anonymous landing enquiry is a real unbound guidance request
+   (`crm.guidance_requests.student_id IS NULL`, `student_mobile` captured,
+   `fee_credits = 0`, `claimed_at` when bound) announced as an open lead with
+   `source='landing_request'` and acquired through the existing marketplace. It
+   holds **no escrow** — cancel/complete skip the credits refund/capture when
+   `fee_credits = 0`; acquisition still costs 100 credits and reveal the standard
+   100. When the visitor registers/logs in with that mobile,
+   `crm.fn_claim_landing_requests` binds it (silent, server-side; login announces
+   nothing pre-OTP). Route `POST /api/landing/guide-request` (unauthenticated,
+   CSRF-exempt, strict/IP rate limited, 4 KB cap, honeypot). The `Track admission`
+   landing CTA was removed the same day. See `docs/server-architecture.md` §5.22,
+   `docs/db-schema.md` §13, `docs/client-web-architecture.md` §6.1ap.
 
  ### 3.8 UI build system — Lumina, platform-wide (user-directed amendment 2026-09-19)
  - **Lumina Learning is the content design language for every page**: student
