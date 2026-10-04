@@ -697,6 +697,37 @@ export const ADMIN_HELP: Record<string, HelpEntry> = {
     ],
   },
 
+  // ── Landing hero image ─────────────────────────────────────────────────────
+  'landing.hero': {
+    title: 'Landing hero image',
+    what: 'The background image at the top of the public home page. One slot, Super-Admin managed (system.landing_assets).',
+    impacts: [
+      { portal: 'Public', page: '/ (landing)', effect: 'The hero reads GET /api/landing/hero and revalidates every 60 seconds.' },
+    ],
+    note: 'The image is cover-cropped to the hero band, so any aspect ratio works. Changes appear after the 60-second ISR window.',
+  },
+  'landing.hero.upload': {
+    title: 'Upload hero image',
+    what: 'Uploads a WEBP image (max 10 MB). Any dimensions are accepted, including portrait 9:16.',
+    impacts: [
+      { portal: 'Public', page: '/ (landing)', effect: 'The uploaded image replaces the hero background after revalidation.' },
+    ],
+  },
+  'landing.hero.remove': {
+    title: 'Remove hero image',
+    what: 'Deletes the uploaded hero image and its stored object.',
+    impacts: [
+      { portal: 'Public', page: '/ (landing)', effect: 'The page reverts to the static default hero after revalidation.' },
+    ],
+  },
+  'landing.hero.default': {
+    title: 'Using default',
+    what: 'No custom hero has been uploaded, so the static default image renders.',
+    impacts: [
+      { portal: 'Public', page: '/ (landing)', effect: 'The default campus image is shown until a WEBP is uploaded.' },
+    ],
+  },
+
   // ── Shared support surfaces ───────────────────────────────────────────────
   'shared.tickets': {
     title: 'Support tickets',

@@ -338,15 +338,17 @@ body {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-/* .landing-hero — landing hero box (§6.1n mobile-layout fix, 2026-09-16):
+/* .landing-hero — landing hero box (§6.1n mobile-layout fix, 2026-09-16;
+   50vh band 2026-10-04):
    below lg the fixed aspect-ratio box was clipping the stacked mobile content
    (a block box does NOT grow from aspect-ratio — only flex/grid items do), so
-   the hero overflowed over the pill header and the Founding 100+ band. A
+   the hero overflowed over the pill header and the sections below. A
    content-driven min-height lets the box grow with its stacked content on
    phones; on tablets the image's visual proportion (55.5vw ≈ 1983/1100) is the
-   floor and it grows if needed. At lg+ this reproduces EXACTLY the previous
-   inline `aspectRatio: '1983 / 1100'` (same property, same value), so desktop
-   pixels are unchanged. */
+   floor and it grows if needed. At lg+ the hero is a 50vh band (user request:
+   "vertical height limited to 50% of the screen") with a 440px floor so short
+   laptops never clip the stacked content. background-size: cover crops any
+   upload (portrait 9:16 included) with no empty space. */
 .landing-hero {
   min-height: 600px;
 }
@@ -357,7 +359,7 @@ body {
 }
 @media (min-width: 1024px) {
   .landing-hero {
-    min-height: 0;
-    aspect-ratio: 1983 / 1100;
+    height: 50vh;
+    min-height: 440px;
   }
 }

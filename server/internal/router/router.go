@@ -166,9 +166,10 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		systemHandler := system.NewHandler(systemRepo)
 		systemHandler.Routes(r)
 
-		// Landing partners — GET /api/partners (public) plus the Super Admin
-		// management routes at /api/admin/partners (create/edit/reorder/delete
-		// + WEBP logo upload). RLS-scoped (partners_public_read / partners_admin).
+		// Landing partners + hero — GET /api/partners and GET /api/landing/hero
+		// (public) plus the Super Admin management routes at /api/admin/partners
+		// and /api/admin/landing/hero (create/edit/reorder/delete + WEBP logo/hero
+		// upload). RLS-scoped (public read + admin write).
 		partnersRepo := partners.NewRepository()
 		partnersSvc := partners.NewService(partnersRepo, r2Svc)
 		partnersHandler := partners.NewHandler(partnersSvc)

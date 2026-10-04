@@ -148,6 +148,59 @@ func (r *Repository) InsertAuditLog(ctx context.Context, tx pgx.Tx, email, role,
 	return err
 }
 
+// ─── Landing hero (system.landing_assets, slot 'hero') ──────────────────────
+
+const heroColumns = `coalesce(object_key, ''), coalesce(width, 0), coalesce(height, 0), updated_at::text`
+
+// GetHero loads the hero slot. A missing row is not an error for callers that
+// fall back to the static default, so it returns ErrNotFound and the service
+// maps it to an empty HeroImage.
+func (r *Repository) GetHero(ctx context.Context, tx pgx.Tx) (*HeroImage, error) {
+	row := tx.QueryRow(ctx, `
+		SELECT `+heroColumns+`
+		FROM system.landing_assets
+		WHERE slot = 'hero'`)
+	var h HeroImage
+	if err := row.Scan(&h.ObjectKey, &h.Width, &h.Height, &h.UpdatedAt); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	return &h, nil
+}
+
+// SetHero upserts the hero slot's object key + parsed dimensions.
+func (r *Repository) SetHero(ctx context.Context, tx pgx.Tx, objectKey string, width, height int, updatedBy string) error {
+	_, err := tx.Exec(ctx, `
+		INSERT INTO system.landing_assets (slot, object_key, width, height, updated_by, updated_at)
+		VALUES ('hero', $1, $2, $3, $4, now())
+		ON CONFLICT (slot) DO UPDATE
+		SET object_key = EXCLUDED.object_key,
+		    width = EXCLUDED.width,
+		    height = EXCLUDED.height,
+		    updated_by = EXCLUDED.updated_by,
+		    updated_at = now()`, objectKey, width, height, nullIfEmpty(updatedBy))
+	return err
+}
+
+// ClearHero removes the hero row and returns the object key it held (empty when
+// none) so the service can delete the R2 object.
+func (r *Repository) ClearHero(ctx context.Context, tx pgx.Tx) (string, error) {
+	var key string
+	err := tx.QueryRow(ctx, `
+		DELETE FROM system.landing_assets
+		WHERE slot = 'hero'
+		RETURNING coalesce(object_key, '')`).Scan(&key)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", ErrNotFound
+		}
+		return "", err
+	}
+	return key, nil
+}
+
 // rowScanner is satisfied by pgx.Row and pgx.Rows.
 type rowScanner interface {
 	Scan(dest ...any) error

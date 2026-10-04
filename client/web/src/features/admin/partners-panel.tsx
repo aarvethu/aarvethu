@@ -19,6 +19,7 @@ import {
   type AdminPartner,
 } from './hooks';
 import { PartnersUploadDialog } from './partners-upload-dialog';
+import { LandingHeroPanel } from './landing-hero-panel';
 
 type Kind = 'learning' | 'career';
 
@@ -51,17 +52,26 @@ export function PartnersPanel() {
 
   if (isLoading) {
     return (
-      <div className="space-y-4">
-        {[0, 1].map((i) => <StudentSkeleton key={i} className="h-40 w-full" />)}
+      <div className="space-y-6">
+        <LandingHeroPanel />
+        <div className="space-y-4">
+          {[0, 1].map((i) => <StudentSkeleton key={i} className="h-40 w-full" />)}
+        </div>
       </div>
     );
   }
   if (error) {
-    return <StudentInlineError>Unable to load landing partners. Please retry.</StudentInlineError>;
+    return (
+      <div className="space-y-6">
+        <LandingHeroPanel />
+        <StudentInlineError>Unable to load landing partners. Please retry.</StudentInlineError>
+      </div>
+    );
   }
 
   return (
     <div className="space-y-6">
+      <LandingHeroPanel />
       {(['learning', 'career'] as const).map((kind) => {
         const list = byKind(kind);
         return (

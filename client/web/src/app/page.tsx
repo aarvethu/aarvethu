@@ -16,17 +16,19 @@ import {
   getLandingCategories,
   getLandingSearchFacets,
   getLandingPartners,
+  getLandingHero,
 } from '@/lib/public-catalog';
 
 export const revalidate = 60;
 
 export default async function LandingPage() {
-  const [colleges, stats, categories, facets, partners] = await Promise.all([
+  const [colleges, stats, categories, facets, partners, hero] = await Promise.all([
     getLandingColleges(),
     getLandingPlatformStats(),
     getLandingCategories(),
     getLandingSearchFacets(),
     getLandingPartners(),
+    getLandingHero(),
   ]);
 
   return (
@@ -36,6 +38,7 @@ export default async function LandingPage() {
       initialCategories={categories}
       initialFacets={facets}
       initialPartners={partners}
+      initialHero={hero}
     />
   );
 }

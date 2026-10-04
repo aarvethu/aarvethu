@@ -96,7 +96,7 @@ JWT_ACCESS_TTL=15m
 JWT_REFRESH_TTL=720h
 CORS_ORIGINS=http://localhost:3000,http://localhost:3001,https://<YOUR-APP>.vercel.app
 # Fixed-window rate limiter (server-architecture §4). Three classes:
-#   public  — GET/HEAD /api/colleges*, /api/partners, /api/legal/*, /api/ws
+#   public  — GET/HEAD /api/colleges*, /api/partners, /api/landing/hero, /api/legal/*, /api/ws
 #   strict  — everything else under /api (auth/mutations/consoles)
 #   internal— /healthz and non-/api paths: never limited
 # The effective ceiling of a class is limit + burst (burst extends, never
@@ -492,6 +492,14 @@ deploy-time migration path; this is how every schema change ships.
    > The API's midnight scheduler is log-only if 071 has not been applied, so a
    > deploy that precedes this manual step still serves — run it from a developer
    > machine and `--verify`.
+
+   > **New migration (2026-10-04): `072_landing_hero_image.sql`.** Creates
+   > `system.landing_assets` (public SELECT + admin ALL RLS, no seed row). It is
+   > not owner-pool. `--apply-pending` schedules it because the relation is in
+   > `db.requiredRelations`/`requiredObjectMigrations`; `--verify` sees it.
+   > Run `--only=072_landing_hero_image.sql --confirm-host=<host>` then
+   > `--verify`, and restart the API. Until it ships, `GET /api/landing/hero`
+   > returns a 500 and the client falls back to its static hero.
 
 3. **Verify** before and after the release:
 

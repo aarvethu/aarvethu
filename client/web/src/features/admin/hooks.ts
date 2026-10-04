@@ -435,6 +435,40 @@ export function useReorderPartners() {
   });
 }
 
+// ─── Landing hero image (system.landing_assets, §6.1b) ──────────────────────
+
+export interface AdminLandingHero {
+  object_key?: string;
+  image_url: string;
+  width?: number;
+  height?: number;
+  uploaded: boolean;
+  updated_at?: string;
+}
+
+// Invalidate both the admin hero and the public landing hero after a mutation.
+function invalidateLandingHero(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ['admin-landing-hero'] });
+  qc.invalidateQueries({ queryKey: ['landing-hero'] });
+}
+
+export function useAdminLandingHero(enabled = true) {
+  return useQuery<{ hero: AdminLandingHero }>({
+    queryKey: ['admin-landing-hero'],
+    queryFn: () => api(`/landing/hero`),
+    enabled,
+  });
+}
+
+export function useDeleteLandingHero() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api<{ message: string }>('/admin/landing/hero/image', { method: 'DELETE' }),
+    onSuccess: () => invalidateLandingHero(qc),
+  });
+}
+
 // ─── Trust rules & college payouts (Super-Admin Trust console) ────────────────
 
 export interface TrustRulesResponse {

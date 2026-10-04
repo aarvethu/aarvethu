@@ -222,6 +222,9 @@ client/web/
 | `hooks/use-partners.ts` | Landing partner rails | Public `GET /api/partners`, 10-min staleTime (§6.1y) |
 | `features/admin/partners-panel.tsx` | Admin partner manager | Add/edit/delete/↑↓ reorder + logo upload dialog (§6.1y) |
 | `features/admin/partners-upload-dialog.tsx` | Partner logo upload | WEBP-only, `createImageBitmap` preview, XHR progress (§6.1y) |
+| `hooks/use-landing-hero.ts` | Landing hero image | Public `GET /api/landing/hero`, 5-min staleTime (§6.1b) |
+| `features/admin/landing-hero-panel.tsx` | Admin hero manager | Preview + upload/remove the DB-backed hero (§6.1b) |
+| `features/admin/landing-hero-upload-dialog.tsx` | Hero upload | WEBP-only, ≤10 MB, no dimension gate, XHR progress (§6.1b) |
 
 ---
 
@@ -441,6 +444,10 @@ server/internal/platform/db/audit_retention_test.go  # timezone/rollover unit te
 server/migrations/071_audit_log_retention.sql        # guard trigger + GUC policy + SECURITY DEFINER prune
 client/web/src/features/admin/audit-log-panel.tsx    # admin console tab (filter + feed)
 client/web/src/features/admin/audit-detail-dialog.tsx # full stored record dialog
+```
+
+```
+server/migrations/072_landing_hero_image.sql           # system.landing_assets (hero slot, RLS)
 ```
 
 ## Mobile native capability bridge (added 2026-10-02)

@@ -44,6 +44,20 @@ type Partner struct {
 	UpdatedAt  string `json:"updated_at"`
 }
 
+// HeroImage is the single landing hero background (system.landing_assets slot
+// 'hero'). ObjectKey is the stored R2 key (empty when no admin upload exists);
+// ImageURL is the display URL — a presigned GET when an upload exists, otherwise
+// empty so the client falls back to its static default. Width/Height are the
+// parsed real dimensions from the upload header (0 when no upload).
+type HeroImage struct {
+	ObjectKey string `json:"object_key,omitempty"`
+	ImageURL  string `json:"image_url"`
+	Width     int    `json:"width,omitempty"`
+	Height    int    `json:"height,omitempty"`
+	Uploaded  bool   `json:"uploaded"`
+	UpdatedAt string `json:"updated_at,omitempty"`
+}
+
 // CreateRequest is the POST /api/admin/partners body.
 type CreateRequest struct {
 	Kind       string `json:"kind"`

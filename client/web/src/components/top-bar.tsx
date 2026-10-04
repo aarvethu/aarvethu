@@ -90,7 +90,7 @@ export function TopBar({
     >
       <div className="py-2 px-3 sm:px-5">
        <div
-         className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6 flex items-center justify-between py-2.5 rounded-full shadow-lg"
+         className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6 flex items-center justify-between py-2.5 rounded-full shadow-lg"
          style={{
            background: 'rgba(255,255,255,0.85)',
            backdropFilter: 'blur(12px)',

@@ -159,7 +159,7 @@ export function StudentSearch() {
           <button
             onClick={goSearch}
             className="h-11 shrink-0 rounded-full px-5 flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition hover:opacity-90 w-full md:w-auto"
-            style={{ background: T.trust }}
+            style={{ background: T.action }}
           >
             Search
             <I.ArrowR size={15} />
@@ -231,7 +231,7 @@ export function StudentSearch() {
               aria-label="Grid view"
               aria-pressed={view === 'grid'}
               className="h-10 w-10 flex items-center justify-center"
-              style={{ background: view === 'grid' ? T.trust : T.surface, color: view === 'grid' ? '#fff' : C.muted }}
+              style={{ background: view === 'grid' ? T.action : T.surface, color: view === 'grid' ? '#fff' : C.muted }}
             >
               <I.Grid size={16} />
             </button>
@@ -240,7 +240,7 @@ export function StudentSearch() {
               aria-label="List view"
               aria-pressed={view === 'list'}
               className="h-10 w-10 flex items-center justify-center border-l"
-              style={{ background: view === 'list' ? T.trust : T.surface, color: view === 'list' ? '#fff' : C.muted, borderColor: C.border }}
+              style={{ background: view === 'list' ? T.action : T.surface, color: view === 'list' ? '#fff' : C.muted, borderColor: C.border }}
             >
               <I.List size={16} />
             </button>

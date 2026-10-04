@@ -121,7 +121,7 @@ export const ADMIN_SHELL: RoleShellConfig = {
     { id: 'schema', label: 'Profile Schema', icon: I.Layers },
     { id: 'reviews', label: 'Reviews', icon: I.Star },
     { id: 'questions', label: 'Questions', icon: I.Chat },
-    { id: 'partners', label: 'Landing Partners', icon: I.Globe },
+    { id: 'partners', label: 'Landing Page', icon: I.Globe },
     { id: 'analytics', label: 'Analytics', icon: I.TrendingUp },
     { id: 'incidents', label: 'Incidents', icon: I.Alert },
     { id: 'auditlogs', label: 'Audit Logs', icon: I.Lock },

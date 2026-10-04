@@ -1062,6 +1062,37 @@ supports VP8 / VP8L / VP8X headers.
 
 ---
 
+### 8.3 `system.landing_assets` (landing hero image, migration 072)
+
+**Purpose:** the public home-page hero background (§6.1b). One slot per landing
+asset; only `'hero'` exists today. DB-backed platform marketing content managed
+by the Super Admin console (`/admin/dashboard?tab=partners`), superseding the
+hardcoded `/images/hero-campus.webp` fallback.
+
+**RLS:** `ENABLE ROW LEVEL SECURITY` + `FORCE ROW LEVEL SECURITY`. Two policies:
+`landing_assets_public_read` = `FOR SELECT USING (true)` (public marketing data)
+and `landing_assets_admin` = `FOR ALL USING/WITH CHECK
+(current_setting('app.current_user_role', true) = 'admin')`. There is **no seed
+row** (the client owns the static fallback), so the migration needs no
+`NO FORCE`→`INSERT`→`FORCE` window and `cmd/migrate/rls_unforce.go` is unchanged.
+
+| # | Column | Type | Null | Default | Key | Constraints | Description |
+|---|---|---|---|---|---|---|---|
+| 1 | `slot` | TEXT | NO | | **PK** | **CK** `IN ('hero')` | Asset slot; only the hero exists today |
+| 2 | `object_key` | TEXT | YES | | | | Uploaded R2 key `landing/hero/<ts>.webp`; NULL → client static fallback |
+| 3 | `width` | INTEGER | YES | | | | Real width parsed from the WEBP header at upload (informational; no gate) |
+| 4 | `height` | INTEGER | YES | | | | Real height parsed from the WEBP header at upload (informational; no gate) |
+| 5 | `updated_by` | TEXT | YES | | | | Admin email of the last writer |
+| 6 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+
+**Upload rules (server-enforced):** WEBP only (extension + `image/webp`
+content-type must agree), ≤ 10 MB (`MaxHeroImageSize`). Deliberately **no**
+minimum/maximum dimension or aspect check — portrait 9:16 is valid and the
+public hero cover-crops any ratio. The same pure-stdlib parser supplies the
+metadata width/height.
+
+---
+
 ## 13. Consultant CRM schema (`crm`, migrations 041–051)
 
 The Student Guide platform is isolated in `crm`. `guide_profiles` holds consultant

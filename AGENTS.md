@@ -45,6 +45,14 @@
    migration 049) and Super-Admin controlled via `/admin/dashboard?tab=partners`;
    the public `GET /api/partners` read is public and tiles link out to each
    partner's website. See `docs/client-web-architecture.md` §6.1y.
+ - **Landing hero image (user-directed 2026-10-04):** the home-page hero
+   background is also DB-managed (`system.landing_assets`, migration 072, one
+   slot `'hero'`) and Super-Admin controlled in the same **Landing Page** tab.
+   Public `GET /api/landing/hero`; admin `POST/DELETE
+   /api/admin/landing/hero/image`. WEBP only, ≤ 10 MB, **no** dimension/ratio
+   gate (portrait 9:16 is valid; the hero cover-crops any ratio); `object_key
+   IS NULL` → the client falls back to `/images/hero-campus.webp`. See
+   `docs/server-architecture.md` §5.21.
 
  ### 3.8 UI build system — Lumina, platform-wide (user-directed amendment 2026-09-19)
  - **Lumina Learning is the content design language for every page**: student
@@ -111,6 +119,15 @@
  - **Buttons:** `Btn` defaults to `trust` blue `#0052CC` for every non-conversion
    action. Orange `tone="action"` `#FF6600` is allowed **only** on three value
    CTAs: **Apply Now**, **Check Eligibility**, **Top Up Credits**.
+ - **Buttons (superseded 2026-10-04, user request):** every non-destructive
+   `Btn` is orange `#FF6600` across the web client — `toneMap` maps `trust`,
+   `jade`, `copper`, `midnight`, `growth` and `action` all to `T.action`;
+   `danger` stays red as the destructive signal. Raw solid buttons
+   (`search.tsx` search + view toggles, `ChatInput`) follow. Links, focus
+   rings, verified badges and nav chrome still use `T.trust`.
+ - **Widths (superseded 2026-10-04):** public pages `max-w-7xl` (1280px) →
+   `max-w-[1536px]`; console shells `max-w-[1600px]` → `max-w-[1760px]`
+   (`LuminaPageShell` + `PAGE_CONTAINER`/`SHELL_CONTAINER`).
  - **OC / Analytics score card:** `ScoreFactors` has a horizontal `preview` mode
    (first 4 factor chips + `+N more` + active-deduction count + "Read more"
    dialog showing all points); the Analytics tab lays factors full-width left and

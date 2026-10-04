@@ -5,9 +5,9 @@
 // of the image maps to code (see docs/client-web-architecture.md §6.1c for the full
 // region→implementation→data-source mapping table):
 //
-//   Hero bg        → navy gradient overlay + url('/images/hero-campus.webp')
-//                    right-anchored (graceful gradient-only fallback when the
-//                    file is absent — a missing background url is ignored by CSS)
+//   Hero bg        → navy shade overlay + admin-managed hero image
+//                    (GET /api/landing/hero; static /images/hero-campus.webp
+//                    fallback), cover-cropped to a 50vh band at lg+ (§6.1an)
 //   H1             → "Find the Right College for a Brighter You." (left-aligned,
 //                    trailing words amber span)
 //   Search pill    → input + location (native <select> overlaid invisibly —
@@ -15,14 +15,15 @@
 //   Trending chips → static labels → /search?query=<chip>
 //   Stat row ×4    → real counts from usePlatformStats() (migration 028)
 //   Trusted-by     → CSS-initials avatars (no fake photos) + real students count
-//   Quick actions  → real routes
 //   Popular        → real colleges via useColleges({limit:4, sort:'rating'}),
 //                    badges derived from real fields, real NAAC pills, real
 //                    courses_count + reviews_count, monogram photo placeholder
 //   Explore        → real categories from useCollegeCategories() → /search?institutionType=
 //   Why Choose     → static feature columns + /about
 //   How it works   → static 4-step band → real routes + partner-rail anchor
-//                    (components/how-it-works.tsx, §6.1am)
+//                    (components/how-it-works.tsx, §6.1am); now directly below
+//                    the hero, promoting the Founding 100+ banner below the rails
+//                    (§6.1an). Quick-action tiles were removed from the hero.
 //   CTA band       → navy rounded band + orange Explore Colleges → /search
 //
 // Every clickable element routes to a REAL route. No fabricated figures — all
@@ -49,6 +50,8 @@ import { useSearchFacets } from '@/hooks/use-search-facets';
 import type { SearchFacets } from '@/hooks/use-search-facets';
 import { useLandingPartners } from '@/hooks/use-partners';
 import type { LandingPartner } from '@/hooks/use-partners';
+import { useLandingHero } from '@/hooks/use-landing-hero';
+import type { LandingHero } from '@/hooks/use-landing-hero';
 import { categoryVisual, categoryDisplayName } from '@/lib/category-icons';
 import { CollegePhotoCard } from '@/components/college-photo-card';
 import ImageMarquee from '@/components/ImageMarquee';
@@ -66,19 +69,21 @@ export interface LandingViewProps {
   initialCategories?: CategoryCount[] | null;
   initialFacets?: SearchFacets | null;
   initialPartners?: LandingPartner[] | null;
+  initialHero?: LandingHero | null;
 }
 
 const FIVE_MINUTES = 5 * 60 * 1000;
 
-// Hero background — the campus image only (the navy gradient/building is baked
-// into the webp), right-anchored. If the image file is missing, the browser
-// drops the background layer entirely (graceful — the section still renders).
-const HERO_BG = `url('/images/hero-campus.webp')`;
+// Static fallback used until a Super Admin uploads a hero via
+// /admin/dashboard?tab=partners (system.landing_assets slot 'hero'). If neither
+// the upload nor this file resolves, the browser drops the background layer and
+// the navy shade alone renders (graceful).
+const DEFAULT_HERO = '/images/hero-campus.webp';
 
 // Dark-blue shade behind the hero text (left column) for readability — a
-// left-to-right navy gradient layered over the right-anchored campus image so
+// left-to-right navy gradient layered over the right-anchored hero image so
 // the text sits on a cool dark band while the image stays visible on the right.
-// Layered in front of HERO_BG (first layer wins) — falls back to just the shade
+// Layered in front of the image (first layer wins) — falls back to just the shade
 // if the image is absent (a missing background url is ignored by CSS).
 const HERO_SHADE =
   'linear-gradient(90deg, rgba(10,16,50,0.88) 0%, rgba(10,16,50,0.62) 45%, rgba(10,16,50,0.15) 78%, rgba(10,16,50,0) 100%)';
@@ -87,16 +92,6 @@ const HERO_SHADE =
 // results when the text matches a verified college's name/city/state; an honest
 // zero-result state is possible — same precedent as §6.1b).
 const TRENDING = ['Engineering', 'Medicine', 'Management', 'Arts & Science', 'Law', 'Coimbatore'];
-
-// §6.1c static brand copy: quick-action tiles → real routes.
-const QUICK_ACTIONS: { label: string; icon: React.ReactNode; href: string }[] = [
-  { label: 'Find Colleges', icon: <I.Search size={20} />, href: '/search' },
-  { label: 'Compare', icon: <I.Columns size={20} />, href: '/compare' },
-  { label: 'Courses', icon: <I.BookOpen size={20} />, href: '/search' },
-  { label: 'Fees', icon: <I.IndianRupee size={20} />, href: '/search?sort=fees_low' },
-  { label: 'Trends', icon: <I.TrendingUp size={20} />, href: '/cutoff-predictor' },
-  { label: 'Verify', icon: <I.ShieldCheck size={20} />, href: '/about' },
-];
 
 // §6.1y user-directed deviation (Landing Partners, 2026-09-24): the two partner
 // rails are now DB-backed, Super-Admin-managed content from GET /api/partners
@@ -117,6 +112,7 @@ export default function LandingView({
   initialCategories,
   initialFacets,
   initialPartners,
+  initialHero,
 }: LandingViewProps) {
   const router = useRouter();
   const [q, setQ] = useState('');
@@ -160,6 +156,13 @@ export default function LandingView({
     [partners],
   );
 
+  // §6.1b (admin-managed hero, 2026-10-04) — the hero background is DB-backed.
+  // Seed only with a non-empty uploaded URL so a client still fetches when the
+  // server read returned the empty fallback state (an uploaded hero can then
+  // appear within the ISR window without a hard reload).
+  const { data: heroData } = useLandingHero(initialHero?.image_url ? initialHero : undefined, FIVE_MINUTES);
+  const heroUrl = heroData?.hero?.image_url || DEFAULT_HERO;
+
   const railRef = useRef<HTMLDivElement>(null);
   const catRef = useRef<HTMLDivElement>(null);
 
@@ -186,22 +189,22 @@ export default function LandingView({
 
   return (
     <>
-      {/* ═══ Hero — right-anchored campus image (bg baked into the webp) ═══ */}
+      {/* ═══ Hero — admin-managed image (default: campus webp), cover-cropped ═══ */}
       {/* The hero's box is sized by the responsive .landing-hero class (§6.1n):
           below lg it grows with its stacked content (min-height floors keep the
-          image's visual proportion); at lg+ it uses the exact §6.1c aspect-ratio
-          box (1983/1100) so desktop pixels are unchanged. Content is vertically
-          centered; below lg a top pad clears the fixed pill header that floats
-          over the top (lg keeps the original zero padding). */}
+          image's visual proportion); at lg+ it is a 50vh band with a 440px floor
+          so arbitrary-ratio uploads (portrait 9:16 included) are cover-cropped
+          with no empty space. Content is vertically centered; below lg a top pad
+          clears the fixed pill header that floats over the top. */}
       <section
         style={{
-          backgroundImage: `${HERO_SHADE}, ${HERO_BG}`,
-          backgroundPosition: 'center, center right',
+          backgroundImage: `${HERO_SHADE}, url('${heroUrl}')`,
+          backgroundPosition: 'center, center',
           backgroundSize: 'cover',
         }}
         className="landing-hero text-white flex"
       >
-        <div className="w-full h-full max-w-7xl mx-auto px-4 sm:px-5 lg:px-6 flex flex-col justify-center pt-24 pb-12 md:pt-16 md:pb-12 lg:pt-0 lg:pb-0">
+        <div className="w-full h-full max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6 flex flex-col justify-center pt-24 pb-12 md:pt-16 md:pb-12 lg:pt-0 lg:pb-0">
           {/* Cursive tagline — rendered as a styled text layer (the hero image
               file is not present, so the script is not baked in) */}
           <p
@@ -212,17 +215,17 @@ export default function LandingView({
           </p>
 
           {/* H1 — left-aligned, trailing words amber */}
-          <h1 className="mt-4 text-4xl sm:text-5xl md:text-6xl font-black tracking-tight leading-tight max-w-4xl">
+          <h1 className="mt-3 text-4xl sm:text-5xl md:text-6xl font-black tracking-tight leading-tight max-w-4xl">
             Find the Right College for a{' '}
             <span style={{ color: '#FFB347' }}>Brighter You.</span>
           </h1>
-          <p className="mt-4 max-w-2xl text-base md:text-lg" style={{ color: 'rgba(255,255,255,0.82)' }}>
+          <p className="mt-3 max-w-2xl text-base md:text-lg" style={{ color: 'rgba(255,255,255,0.82)' }}>
             Discover, compare, verify and apply to accredited colleges across India —
             all in one trusted, transparent platform.
           </p>
 
           {/* White search pill — input + location + Search → */}
-          <div className="mt-6 max-w-3xl bg-white rounded-3xl md:rounded-full p-2">
+          <div className="mt-5 max-w-3xl bg-white rounded-3xl md:rounded-full p-2">
             <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-0">
               <div className="flex-1 flex items-center gap-2 px-3">
                 <I.Search size={18} className="shrink-0" color={C.muted} />
@@ -282,24 +285,9 @@ export default function LandingView({
             ))}
           </div>
 
-          {/* Quick actions — below the search bar: white tiles on the hero
-              (Find Colleges / Compare / Courses / Fees / Trends / Verify) →
-              real routes. */}
-          <div className="mt-8 grid grid-cols-3 md:grid-cols-6 gap-3 max-w-4xl">
-            {QUICK_ACTIONS.map((a) => (
-              <button
-                key={a.label}
-                onClick={() => router.push(a.href)}
-                className="flex flex-col items-center gap-2 rounded-2xl py-4 px-2 transition hover:shadow-lg hover:-translate-y-0.5"
-                style={{ background: '#FFFFFF', border: `1px solid ${C.border}` }}
-              >
-                <span className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: `${T.trust}14`, color: T.trust }}>
-                  {a.icon}
-                </span>
-                <span className="text-xs font-semibold" style={{ color: T.ink }}>{a.label}</span>
-              </button>
-            ))}
-          </div>
+          {/* Quick-action tiles (Find Colleges / Compare / Courses / Fees /
+              Trends / Verify) were removed from the hero on 2026-10-04 — the
+              real routes remain reachable from the nav/search pill. */}
 
           {/* Stat row — real counts. COMMENTED OUT 2026-09-11 (user request) —
               kept for future re-use (see commented statRow above). */}
@@ -345,41 +333,18 @@ export default function LandingView({
 
       <LuminaPageShell maxWidth="page" dock={false} className="!p-0">
 
-      {/* ═══ Founding 100+ Partners — campaign section above Popular Colleges (§6.1f) ═══ */}
-      {/* Temporary campaign copy only — no new data source. CTA routes to
-          /partner/founding100, which reuses the existing college-registration
-          flow. */}
+      {/* ═══ How it works — moved directly below the hero (user request
+          2026-10-04) so the four-step explainer leads the page; the Founding
+          100+ campaign banner moved below the partner rails (§6.1am). ═══ */}
       <section className="py-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6">
-          <div className="rounded-3xl px-6 py-8 md:px-10 md:py-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6"
-            style={{ background: `linear-gradient(120deg, #F5B041 0%, #D4880F 100%)` }}>
-            <div className="max-w-xl">
-              <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.85)' }}>
-                Founding 100+ Partners
-              </p>
-              <h2 className="mt-2 text-2xl md:text-3xl font-black tracking-tight text-white">
-                Be among the first 100+ institutions on AARVETHU.
-              </h2>
-              <p className="mt-3 text-sm md:text-base leading-relaxed" style={{ color: 'rgba(255,255,255,0.85)' }}>
-                Join as a college partner and establish your place on the
-                platform from day one.
-              </p>
-            </div>
-            <button
-              onClick={() => router.push('/partner/founding100')}
-              className="shrink-0 h-12 rounded-full px-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition hover:opacity-90"
-              style={{ background: T.action }}
-            >
-              Partner With Us
-              <I.ArrowR size={15} />
-            </button>
-          </div>
+        <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6">
+          <HowItWorks />
         </div>
       </section>
 
       {/* ═══ Popular Colleges — rich cards (ditto §6.1c redesign) ═══ */}
       <section className="py-6">
-        <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6">
+        <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6">
           <SectionHeader
             title="Popular Colleges"
             viewAllLabel="View all colleges →"
@@ -388,13 +353,13 @@ export default function LandingView({
         </div>
 
         {isLoading ? (
-          <div className="flex gap-4 px-4 sm:px-5 lg:px-6 max-w-7xl mx-auto">
+          <div className="flex gap-4 px-4 sm:px-5 lg:px-6 max-w-[1536px] mx-auto">
             {[0, 1, 2].map((i) => (
               <StudentSkeleton key={i} className="h-[340px] w-[270px] shrink-0" />
             ))}
           </div>
         ) : error ? (
-          <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6">
+          <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6">
             {error instanceof RateLimitError ? (
               <EmptyState
                 title="High traffic right now"
@@ -405,13 +370,13 @@ export default function LandingView({
             )}
           </div>
         ) : colleges.length === 0 ? (
-          <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6">
+          <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6">
             <EmptyState title="No verified colleges available yet" />
           </div>
         ) : (
-          <div className="relative max-w-7xl mx-auto">
+          <div className="relative max-w-[1536px] mx-auto">
             {/* Floating scroll arrows — white circular chips pinned to the rail's
-                vertical middle. Anchored to the max-w-7xl rail (not the full
+                vertical middle. Anchored to the max-w-[1536px] rail (not the full
                 section width) so they sit right beside the cards, not at the
                 screen edge. Half-overlapping the card edges (image ditto). */}
             <button
@@ -431,7 +396,7 @@ export default function LandingView({
               <I.ArrowR size={16} color={T.ink} />
             </button>
             <CardRail>
-              <div ref={railRef} className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-7xl mx-auto pb-3 snap-x">
+              <div ref={railRef} className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-[1536px] mx-auto pb-3 snap-x">
                 {colleges.map((c, i) => (
                   <CollegePhotoCard
                     key={c.id}
@@ -449,7 +414,7 @@ export default function LandingView({
 
       {/* ═══ Explore by Category — real categories (ditto §6.1c redesign) ═══ */}
       <section className="py-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6">
+        <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6">
           <SectionHeader
             title="Explore by Category"
             viewAllLabel="View all categories →"
@@ -457,7 +422,7 @@ export default function LandingView({
           />
         </div>
         {categories && categories.length > 0 ? (
-          <div className="relative max-w-7xl mx-auto">
+          <div className="relative max-w-[1536px] mx-auto">
             {/* Floating scroll arrows — white circular chips pinned to the rail's
                 vertical middle (image ditto, same as Popular Colleges). */}
             <button
@@ -477,7 +442,7 @@ export default function LandingView({
               <I.ArrowR size={16} color={T.ink} />
             </button>
             <CardRail>
-              <div ref={catRef} className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-7xl mx-auto pb-3 snap-x">
+              <div ref={catRef} className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-[1536px] mx-auto pb-3 snap-x">
                 {categories.map((cat) => {
                   const { Icon, color } = categoryVisual(cat.category);
                   return (
@@ -503,7 +468,7 @@ export default function LandingView({
             </CardRail>
           </div>
         ) : (
-          <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6">
+          <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6">
             <EmptyState title="No categories yet" description="Categories appear as verified colleges are added." />
           </div>
         )}
@@ -511,7 +476,7 @@ export default function LandingView({
 
       {/* ═══ Partner rails — Learning + Career (§6.1y, DB-backed) ═══ */}
       <section className="py-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-5 lg:px-6 flex flex-col gap-8">
+        <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6 flex flex-col gap-8">
           {/* Learning Partners rail — auto-scrolling ImageMarquee (single row:
               left→right). Each tile links to the partner's website. */}
           <div id="learning-partners" className="flex flex-col gap-6 scroll-mt-24">
@@ -542,8 +507,36 @@ export default function LandingView({
             )}
           </div>
 
-          {/* ═══ How it works (user request 2026-09-30, §6.1am) ═══ */}
-          <HowItWorks />
+          {/* ═══ Founding 100+ Partners — campaign banner, below the partner
+              rails (moved from above Popular Colleges, user request 2026-10-04).
+              Temporary campaign copy only — no new data source. CTA routes to
+              /partner/founding100, which reuses the existing college-
+              registration flow. ═══ */}
+          <div
+            className="rounded-3xl px-6 py-8 md:px-10 md:py-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6"
+            style={{ background: `linear-gradient(120deg, #F5B041 0%, #D4880F 100%)` }}
+          >
+            <div className="max-w-xl">
+              <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.85)' }}>
+                Founding 100+ Partners
+              </p>
+              <h2 className="mt-2 text-2xl md:text-3xl font-black tracking-tight text-white">
+                Be among the first 100+ institutions on AARVETHU.
+              </h2>
+              <p className="mt-3 text-sm md:text-base leading-relaxed" style={{ color: 'rgba(255,255,255,0.85)' }}>
+                Join as a college partner and establish your place on the
+                platform from day one.
+              </p>
+            </div>
+            <button
+              onClick={() => router.push('/partner/founding100')}
+              className="shrink-0 h-12 rounded-full px-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition hover:opacity-90"
+              style={{ background: T.action }}
+            >
+              Partner With Us
+              <I.ArrowR size={15} />
+            </button>
+          </div>
 
           {/* Future-starts image + Explore Colleges CTA (user request 2026-09-16):
               shows future-starts.webp below Career Partners with the reference

@@ -906,3 +906,34 @@ a midnight-IST scheduler in the API process.
 Files: `server/internal/platform/db/audit_retention.go`,
 `server/migrations/071_audit_log_retention.sql`,
 `server/internal/platform/config/config.go`, `server/cmd/server/main.go`.
+
+### 5.21 Landing hero image (`/api/landing/hero`) (user-directed 2026-10-04)
+
+The home-page hero background is DB-backed, Super-Admin-managed content. It
+lives in the existing `internal/domain/partners` package (which already owns the
+R2 `ImageStore` interface, the pure-stdlib WEBP header parser, the presign
+resolver and the audit-logging helper) rather than a new package.
+
+- **Endpoints:**
+  - `GET /api/landing/hero` (public, `phttp.PublicCache`) →
+    `{hero:{object_key?,image_url,width?,height?,uploaded,updated_at?}}`. A
+    missing slot returns an empty hero (`uploaded:false`, `image_url:""`) so the
+    client renders its static fallback — never a 404.
+  - `POST /api/admin/landing/hero/image` (admin, multipart `file`) → upsert +
+    return the resolved hero.
+  - `DELETE /api/admin/landing/hero/image` (admin) → clears the slot and deletes
+    the R2 object.
+- **Storage:** `system.landing_assets` (migration `072_landing_hero_image.sql`),
+  keyed by `slot` (`CHECK (slot IN ('hero'))`). Public SELECT + admin ALL RLS,
+  the `049_landing_partners` posture. No seed row: `object_key IS NULL` →
+  client fallback, so a fresh database never renders a broken hero.
+- **Upload rules:** WEBP only (extension + `image/webp` content-type must agree),
+  ≤ 10 MB (`MaxHeroImageSize`). Deliberately **no** dimension/ratio gate — the
+  header parser reads the real width/height for metadata only, so portrait 9:16
+  is accepted; the client cover-crops any ratio.
+- **Object key:** `landing/hero/<ts>.webp`; the replaced key is deleted on
+  upload; the presign TTL is 24 h (longer than the partner logos' 1 h) because
+  the hero is a public marketing asset and the page is ISR-cached for 60 s.
+- **Rate limiter:** `GET /api/landing/hero` is in the public class
+  (`isPublicRead`), so the public hero read never consumes the strict budget.
+- **Audit:** "Landing hero image uploaded" / "…removed", resource `landing:hero`.

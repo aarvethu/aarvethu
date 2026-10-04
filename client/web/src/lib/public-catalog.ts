@@ -5,6 +5,7 @@ import type { PlatformStats } from '@/hooks/use-platform-stats';
 import type { CategoryCount } from '@/hooks/use-college-categories';
 import type { SearchFacets } from '@/hooks/use-search-facets';
 import type { LandingPartner } from '@/hooks/use-partners';
+import type { LandingHero } from '@/hooks/use-landing-hero';
 
 const apiOrigin = (process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api').replace(/\/$/, '');
 
@@ -98,4 +99,9 @@ export async function getLandingSearchFacets(): Promise<SearchFacets | null> {
 export async function getLandingPartners(): Promise<LandingPartner[] | null> {
   const payload = await publicFetch<{ partners: LandingPartner[] }>('/partners', 60);
   return payload?.partners ?? null;
+}
+
+export async function getLandingHero(): Promise<LandingHero | null> {
+  const payload = await publicFetch<{ hero: LandingHero }>('/landing/hero', 60);
+  return payload?.hero ?? null;
 }

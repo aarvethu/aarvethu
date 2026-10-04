@@ -10,8 +10,12 @@
 //	POST   /admin/partners/{id}/image    upload WEBP logo (multipart)
 //	DELETE /admin/partners/{id}          delete
 //
-// The public read is unauthenticated; every mutation is admin-only (enforced
-// here and again by RLS partners_admin — trust rule §3.4).
+//	GET    /landing/hero                 public read of the hero image
+//	POST   /admin/landing/hero/image     upload WEBP hero (multipart, 10MB)
+//	DELETE /admin/landing/hero/image     remove the hero (revert to default)
+//
+// The public reads are unauthenticated; every mutation is admin-only (enforced
+// here and again by RLS — trust rule §3.4).
 package partners
 
 import (
@@ -33,6 +37,7 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 // Routes registers the partners routes (mounted under /api).
 func (h *Handler) Routes(r chi.Router) {
 	r.Get("/partners", h.List)
+	r.Get("/landing/hero", h.GetHero)
 	r.Route("/admin/partners", func(r chi.Router) {
 		r.Get("/", h.AdminList)
 		r.Post("/", h.Create)
@@ -40,6 +45,10 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Patch("/{id}", h.Update)
 		r.Delete("/{id}", h.Delete)
 		r.Post("/{id}/image", h.UploadImage)
+	})
+	r.Route("/admin/landing/hero", func(r chi.Router) {
+		r.Post("/image", h.UploadHero)
+		r.Delete("/image", h.DeleteHero)
 	})
 }
 
@@ -185,6 +194,61 @@ func (h *Handler) UploadImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	phttp.JSON(w, http.StatusOK, map[string]interface{}{"partner": partner, "message": "Logo uploaded."})
+}
+
+// GetHero handles GET /api/landing/hero (public). A missing slot returns an
+// empty hero object (uploaded=false) so the client renders its static fallback.
+func (h *Handler) GetHero(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	hero, err := h.svc.GetHero(r.Context(), tx)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.PublicCache(w)
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"hero": hero})
+}
+
+// UploadHero handles POST /api/admin/landing/hero/image (multipart).
+func (h *Handler) UploadHero(w http.ResponseWriter, r *http.Request) {
+	email, ok := h.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	if err := r.ParseMultipartForm(MaxHeroImageSize); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid multipart form (max 10MB)")
+		return
+	}
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		phttp.Error(w, http.StatusBadRequest, "missing file field")
+		return
+	}
+	defer file.Close()
+	hero, err := h.svc.UploadHero(r.Context(), pmw.GetTx(r.Context()), email,
+		header.Filename, header.Header.Get("Content-Type"), file)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"hero": hero, "message": "Hero image uploaded."})
+}
+
+// DeleteHero handles DELETE /api/admin/landing/hero/image.
+func (h *Handler) DeleteHero(w http.ResponseWriter, r *http.Request) {
+	email, ok := h.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteHero(r.Context(), pmw.GetTx(r.Context()), email); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Hero image removed."})
 }
 
 // requireAdmin verifies the caller holds the admin role (support is not

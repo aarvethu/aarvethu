@@ -897,10 +897,10 @@ computed layout stays byte-identical.
 
 | Region | Fix | File |
 |---|---|---|
-| Hero box | Inline `aspectRatio` removed; new `.landing-hero` class (below): `<lg` content-driven `min-height` (600px; `55.5vw` tablet floor ≈ image proportion); `≥1024px` **exact** `aspect-ratio: 1983/1100` | `src/styles/globals.css` |
+| Hero box | Inline `aspectRatio` removed; new `.landing-hero` class (below): `<lg` content-driven `min-height` (600px; `55.5vw` tablet floor ≈ image proportion); `≥1024px` **exact** `aspect-ratio: 1983/1100` — **superseded by §6.1an (2026-10-04): `≥1024px` is now `height:50vh; min-height:440px`** | `src/styles/globals.css` |
 | Hero inner | Below `lg` only: `pt-24 pb-12 md:pt-16 md:pb-12 lg:pt-0 lg:pb-0` clearance under the floating pill header (lg = original zero padding) | `app/page.tsx` |
 | Search pill | `rounded-full` → `rounded-3xl md:rounded-full` (stacked rows become a neat 24px card; desktop keeps the stadium) | `app/page.tsx` |
-| Quick actions | `sm:grid-cols-6` → `md:grid-cols-6` (640–767 becomes a roomy 3×2; ≥768 unchanged) | `app/page.tsx` |
+| Quick actions | `sm:grid-cols-6` → `md:grid-cols-6` (640–767 becomes a roomy 3×2; ≥768 unchanged) — **row removed by §6.1an (2026-10-04)** | `app/page.tsx` |
 | Partner tiles (Learning + Career) | `w-[420px]` → `w-[85vw] max-w-[420px] md:w-[420px]` (phone = ~85vw card with a peek; ≥768 = exactly 420px) | `app/page.tsx` |
 | Rail arrows (Popular + Category, 4 buttons) | `flex` → `hidden md:flex` (phones scroll by touch; tablets/desktop keep them) | `app/page.tsx` |
 | `SectionHeader` | `justify-between` → `flex-wrap items-center justify-between gap-x-4 gap-y-2` (lets "View all →" wrap on narrow widths; a no-op when the row fits) | `components/ui/index.tsx` |
@@ -1324,7 +1324,7 @@ dedicated page, per §3.7).
 | Each tile | `<a target="_blank" rel="noopener noreferrer nofollow" aria-label=title>` wrapping the image-only card | `website_url` |
 | Logo image | `next/image` of `image_url` (presigned R2 URL) or the seeded static `image_path` fallback; text placeholder if neither | `object_key` → `image_path` |
 | Loading | `StudentSkeleton` tiles shaped like real tiles | — |
-| Admin tab | `features/admin/partners-panel.tsx` (add/edit/delete/↑↓ reorder per kind) | `GET /admin/partners` + mutations |
+| Admin tab | `features/admin/partners-panel.tsx` (add/edit/delete/↑↓ reorder per kind) plus the landing hero card (§6.1an) | `GET /admin/partners` + mutations |
 | Logo upload | `features/admin/partners-upload-dialog.tsx` — `createImageBitmap` preview + WEBP-only + byte-level XHR progress via `apiUpload()` | `POST /admin/partners/{id}/image` |
 
 Captions/subtitles/icon rows are removed (image-only clickable tiles). The upload
@@ -2124,14 +2124,14 @@ Files: `features/admin/audit-log-panel.tsx`, `audit-detail-dialog.tsx`,
 
 ### §6.1am Landing "How it works" band (user-directed, 2026-09-30)
 
-A four-step "How it works" band on the public landing page, below the two partner
-rails and above the future-starts CTA.
+A four-step "How it works" band on the public landing page. **Moved by §6.1an
+(2026-10-04)** from below the two partner rails to directly below the hero
+(above Popular Colleges); the Founding 100+ banner moved below the rails.
 
 - **Component:** `components/how-it-works.tsx` — a single static, prop-less
   `'use client'` component (no fetch, no state) mounted by
-  `app/landing-view.tsx` inside the existing partner `<section>` container,
-  immediately after the Career Partners rail and before the future-starts image.
-  It is ISR-safe: the landing's five server payloads (§6.1ah) are untouched.
+  `app/landing-view.tsx` in its own `<section>` container directly after the
+  hero. It is ISR-safe: the landing's server payloads (§6.1ah) are untouched.
 - **Region → implementation → data-source mapping:**
 
   | Step | Chip | Target | Source |
@@ -2177,3 +2177,58 @@ rails and above the future-starts CTA.
   horizontal overflow, stagger fires once, reduced motion renders static, all
   four chips route/scroll correctly, partner rails + future-starts unaffected.
 
+
+### §6.1an Landing hero image + presentation changes (user-directed 2026-10-04)
+
+Supersedes the hardcoded-hero and desktop-aspect-ratio parts of §6.1b/§6.1c/§6.1n,
+the quick-action-tile row of §6.1c, the §6.1am section order, the §6.1y admin tab
+label, and the §3.8a button/width rules where they conflict.
+
+- **DB-backed hero.** The hero background is no longer the constant
+  `HERO_BG = url('/images/hero-campus.webp')`. It is read from
+  `GET /api/landing/hero` (`hooks/use-landing-hero.ts`, query key `['landing-hero']`,
+  seeded by the ISR server component only when a non-empty `image_url` exists).
+  When `image_url` is empty the client falls back to `/images/hero-campus.webp`.
+  Still a CSS `background-image` (`${HERO_SHADE}, url('${heroUrl}')`), so there is
+  no `next.config.js` `remotePatterns` change and no `next/image` optimizer path.
+- **Admin control.** `features/admin/landing-hero-panel.tsx` (preview + upload +
+  remove) and `landing-hero-upload-dialog.tsx` (WEBP-only, ≤10 MB, no dimension
+  gate) render at the top of the existing `partners` tab. Admin
+  `POST/DELETE /api/admin/landing/hero/image`. The tab keeps id `partners` (deep
+  links stay valid) but the nav label is **Landing Page**.
+- **Hero box.** `globals.css` `.landing-hero`: `<768` content-driven `min-height:
+  600px`; `768–1023` `55.5vw` floor; `≥1024` `height: 50vh; min-height: 440px`.
+  `background-size: cover` + `background-position: center` cover-crops any upload
+  (portrait 9:16 included) with no empty space.
+- **Quick actions removed.** The `QUICK_ACTIONS` grid (Find Colleges / Compare /
+  Courses / Fees / Trends / Verify) and its `const` are gone from the hero; the
+  real routes remain reachable from the nav and search pill.
+- **Section order.** Hero → **How it works** → Popular Colleges → Explore by
+  Category → Partner rails → **Founding 100+** → future-starts CTA. `HowItWorks`
+  moved out of the partner container to directly below the hero; the Founding
+  100+ banner moved below the rails. `HowItWorks`' `#learning-partners` anchor
+  still resolves (the rails remain above it).
+- **Widths.** Public `max-w-7xl` → `max-w-[1536px]` (landing view, unused
+  `PAGE_CONTAINER`, `top-bar.tsx` pill); console `max-w-[1600px]` →
+  `max-w-[1760px]` (`LuminaPageShell` shell default, `SHELL_CONTAINER`).
+- **Buttons.** Every non-destructive `Btn` is orange `#FF6600` (`ui/index.tsx`
+  `toneMap` maps all tones except `danger` to `T.action`); raw solid buttons in
+  `search.tsx` and `ChatInput` follow. `danger` stays red. Links/focus/verified
+  badges/nav chrome keep `T.trust`.
+
+Files: `server/migrations/072_landing_hero_image.sql`,
+`server/internal/domain/partners/{model,repository,service,handler}.go`,
+`server/internal/platform/db/schema.go`,
+`server/internal/platform/middleware/ratelimit.go`,
+`client/web/src/hooks/use-landing-hero.ts`,
+`client/web/src/lib/public-catalog.ts`, `client/web/src/app/{page,landing-view}.tsx`,
+`client/web/src/features/admin/{landing-hero-panel,landing-hero-upload-dialog}.tsx`,
+`client/web/src/features/admin/{hooks,help-content}.tsx`,
+`client/web/src/components/{nav-config.ts,top-bar.tsx}`,
+`client/web/src/components/ui/{index,student-page-shell}.tsx`,
+`client/web/src/lib/tokens.ts`, `client/web/src/styles/globals.css`.
+
+Verified with `go build/vet/test ./...`, `npx tsc --noEmit`, `npm run lint`,
+`npm run build`, plus a manual walkthrough (upload a 9:16 WEBP → hero updates
+after the ISR window; band ≈ half the viewport; no gaps at 1:1/9:16/21:9;
+quick tiles gone; new section order; consoles wider; every button orange).

@@ -46,12 +46,14 @@ export const HERO_BG =
 
 // Standard page content container — single source of truth for horizontal
 // padding so public + student pages stop drifting (home-page standard §6.1d).
-export const PAGE_CONTAINER = 'max-w-7xl mx-auto px-4 sm:px-5 lg:px-6';
+// Widened 2026-10-04 (user request): public pages 1280px → 1536px.
+export const PAGE_CONTAINER = 'max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6';
 
 // Role-shell content container — wider than the public PAGE_CONTAINER so the
 // logged-in console layouts (student/guide/college/admin/support) use more of the
 // floating card width (§ user-directed widening of the post-login areas).
-export const SHELL_CONTAINER = 'max-w-[1600px] mx-auto px-4 sm:px-5 lg:px-6';
+// Widened 2026-10-04: consoles 1600px → 1760px.
+export const SHELL_CONTAINER = 'max-w-[1760px] mx-auto px-4 sm:px-5 lg:px-6';
 
 // Unified Lumina content surface (user-directed deviation 2026-09-25): the
 // floating content card is ONE color on every portal so inside-content never

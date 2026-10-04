@@ -48,6 +48,12 @@ export const Card: React.FC<{
 // Default tone is trust blue (user-directed deviation 2026-09-25): every
 // portal's default button is primary blue; growth stays for success moments
 // and action for conversion CTAs.
+//
+// SUPERSEDED 2026-10-04 (user request): every non-destructive button is orange
+// #FF6600 across the web client. All solid/outline tones except `danger` map to
+// T.action; `danger` stays red as the destructive/irreversible signal (Delete /
+// Suspend / Reject). Ghost stays neutral. Links and focus rings still use
+// T.trust — only buttons changed. See AGENTS.md §3.8a.
 type Tone = 'jade' | 'copper' | 'midnight' | 'danger' | 'trust' | 'growth' | 'action';
 type Variant = 'solid' | 'outline' | 'ghost';
 // Enterprise button scale (user-directed 2026-09-25): sm = dense data rows,
@@ -55,12 +61,12 @@ type Variant = 'solid' | 'outline' | 'ghost';
 type Size = 'sm' | 'md' | 'lg';
 
 const toneMap: Record<Tone, string> = {
-  jade: T.jade,
-  copper: T.copper,
-  midnight: T.midnight,
+  jade: T.action,
+  copper: T.action,
+  midnight: T.action,
   danger: C.danger,
-  trust: T.trust,
-  growth: T.growth,
+  trust: T.action,
+  growth: T.action,
   action: T.action,
 };
 
@@ -385,8 +391,8 @@ export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = 
        />
        <button
          onClick={send}
-         className="rounded-xl px-3"
-         style={{ background: T.jade }}
+          className="rounded-xl px-3"
+          style={{ background: T.action }}
        >
          <I.Send size={14} color="#fff" />
        </button>

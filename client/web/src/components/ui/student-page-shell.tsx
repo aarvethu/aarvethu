@@ -14,7 +14,7 @@ export function LuminaPageShell({
   maxWidth = 'shell',
   children,
 }: LuminaPageShellProps) {
-  const widthClass = maxWidth === 'page' ? 'max-w-7xl' : 'max-w-[1600px]';
+  const widthClass = maxWidth === 'page' ? 'max-w-[1536px]' : 'max-w-[1760px]';
   const dockClass = dock ? 'pb-28 sm:pb-32 md:pb-36' : '';
   return (
     <div className="student-page-canvas lumina-page-canvas min-h-full px-2.5 py-3 sm:px-3.5 sm:py-4 md:px-5 md:py-6 lg:px-6 2xl:px-10 2xl:py-8">

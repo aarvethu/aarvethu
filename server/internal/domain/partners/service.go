@@ -32,6 +32,16 @@ const (
 	partnerLogoAspectToleran = 0.03
 )
 
+// Hero constraints (server-enforced, trust rule §3.4). The hero accepts any
+// dimensions (portrait 9:16 included) and only bounds the file size; the CSS
+// cover crop handles arbitrary ratios. The presign TTL is longer than the
+// partner logos' 1h because the hero is a public marketing asset and the
+// landing page is ISR-cached for 60s — a short TTL could expire mid-session.
+const (
+	MaxHeroImageSize = 10 << 20 // 10 MB
+	heroPresignTTL   = 24 * time.Hour
+)
+
 // ImageStore is the minimal R2 surface the partners domain needs. Injected as
 // an interface so the domain never imports the R2 package directly
 // (server-architecture.md §3.5). IsMock lets the service report a clean 400 in
@@ -195,6 +205,101 @@ func (s *Service) UploadImage(ctx context.Context, tx pgx.Tx, actorEmail, id, fi
 	return updated, nil
 }
 
+// ─── Landing hero (system.landing_assets, slot 'hero') ──────────────────────
+
+// GetHero returns the admin-managed hero with its display URL resolved. A
+// missing row yields an empty HeroImage (Uploaded=false, ImageURL=""), so the
+// client renders its static fallback rather than a broken image.
+func (s *Service) GetHero(ctx context.Context, tx pgx.Tx) (*HeroImage, error) {
+	h, err := s.repo.GetHero(ctx, tx)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return &HeroImage{}, nil
+		}
+		return nil, err
+	}
+	s.resolveHero(ctx, h)
+	return h, nil
+}
+
+// UploadHero validates and stores the landing hero WEBP, parses its dimensions
+// (header only — no ratio/size gate beyond the byte limit), deletes the replaced
+// object, and appends the audit trail.
+func (s *Service) UploadHero(ctx context.Context, tx pgx.Tx, actorEmail, filename, contentType string, body io.Reader) (*HeroImage, error) {
+	if s.r2 == nil || s.r2.IsMock() {
+		return nil, phttp.NewBadRequest("image storage is not configured")
+	}
+	if ext := strings.ToLower(filepath.Ext(filename)); ext != ".webp" {
+		return nil, phttp.NewBadRequest("only WEBP images are allowed")
+	}
+	if contentType != "" && contentType != "image/webp" {
+		return nil, phttp.NewBadRequest("image content type does not match its extension")
+	}
+	data, err := readImage(body, MaxHeroImageSize)
+	if err != nil {
+		return nil, err
+	}
+	width, height, err := WEBPDimensions(data)
+	if err != nil {
+		return nil, phttp.NewBadRequest("hero image must be a valid WEBP image")
+	}
+
+	current, err := s.repo.GetHero(ctx, tx)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return nil, err
+	}
+	key := "landing/hero/" + time.Now().UTC().Format("20060102T150405.000000000") + ".webp"
+	if err := s.r2.Put(ctx, key, bytes.NewReader(data), "image/webp"); err != nil {
+		return nil, err
+	}
+	if err := s.repo.SetHero(ctx, tx, key, width, height, actorEmail); err != nil {
+		return nil, err
+	}
+	if current != nil && current.ObjectKey != "" && current.ObjectKey != key {
+		_ = s.r2.Delete(ctx, current.ObjectKey)
+	}
+	if err := s.repo.InsertAuditLog(ctx, tx, actorEmail, "admin", "Landing hero image uploaded", "landing:hero"); err != nil {
+		return nil, err
+	}
+	h, err := s.repo.GetHero(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	s.resolveHero(ctx, h)
+	return h, nil
+}
+
+// DeleteHero clears the hero slot and deletes its R2 object, reverting the
+// public page to the static default.
+func (s *Service) DeleteHero(ctx context.Context, tx pgx.Tx, actorEmail string) error {
+	key, err := s.repo.ClearHero(ctx, tx)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return phttp.NewNotFound("no landing hero image to remove")
+		}
+		return err
+	}
+	if key != "" && s.r2 != nil && !s.r2.IsMock() {
+		_ = s.r2.Delete(ctx, key)
+	}
+	return s.repo.InsertAuditLog(ctx, tx, actorEmail, "admin", "Landing hero image removed", "landing:hero")
+}
+
+// resolveHero fills ImageURL with a long-TTL presigned GET. Presign failures
+// leave it empty so the client falls back to the static default.
+func (s *Service) resolveHero(ctx context.Context, h *HeroImage) {
+	h.Uploaded = h.ObjectKey != ""
+	h.ImageURL = ""
+	if h.ObjectKey == "" || s.r2 == nil || s.r2.IsMock() {
+		return
+	}
+	u, err := s.r2.PresignGet(ctx, h.ObjectKey, heroPresignTTL)
+	if err != nil {
+		return
+	}
+	h.ImageURL = u
+}
+
 // resolveImage fills ImageURL: a presigned GET when an uploaded logo exists,
 // otherwise the static fallback. Presign failures degrade to the fallback.
 func (s *Service) resolveImage(ctx context.Context, p *Partner) {
@@ -209,7 +314,6 @@ func (s *Service) resolveImage(ctx context.Context, p *Partner) {
 	}
 	p.ImageURL = u
 }
-
 func validateTitle(raw string) (string, error) {
 	title := strings.TrimSpace(raw)
 	if title == "" {
@@ -253,6 +357,12 @@ func validateLogoDimensions(width, height int) error {
 }
 
 func readLogo(body io.Reader, max int64) ([]byte, error) {
+	return readImage(body, max)
+}
+
+// readImage reads at most max bytes from an upload body and rejects an empty or
+// oversized file. The caller supplies the domain-specific size message via max.
+func readImage(body io.Reader, max int64) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(body, max+1))
 	if err != nil {
 		return nil, err
@@ -261,7 +371,7 @@ func readLogo(body io.Reader, max int64) ([]byte, error) {
 		return nil, phttp.NewBadRequest("empty image file")
 	}
 	if int64(len(data)) > max {
-		return nil, phttp.NewBadRequest("image must be 5MB or smaller")
+		return nil, phttp.NewBadRequest(fmt.Sprintf("image must be %dMB or smaller", max>>20))
 	}
 	return data, nil
 }
