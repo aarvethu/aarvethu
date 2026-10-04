@@ -897,7 +897,7 @@ computed layout stays byte-identical.
 
 | Region | Fix | File |
 |---|---|---|
-| Hero box | Inline `aspectRatio` removed; new `.landing-hero` class (below): `<lg` content-driven `min-height` (600px; `55.5vw` tablet floor ≈ image proportion); `≥1024px` **exact** `aspect-ratio: 1983/1100` — **superseded by §6.1an (2026-10-04): `≥1024px` is now `height:50vh; min-height:440px`** | `src/styles/globals.css` |
+| Hero box | Inline `aspectRatio` removed; new `.landing-hero` class (below): `<lg` content-driven `min-height` (600px; `55.5vw` tablet floor ≈ image proportion); `≥1024px` **exact** `aspect-ratio: 1983/1100` — **superseded by §6.1an (2026-10-04): `≥1024px` is now `height:60vh; min-height:440px`** | `src/styles/globals.css` |
 | Hero inner | Below `lg` only: `pt-24 pb-12 md:pt-16 md:pb-12 lg:pt-0 lg:pb-0` clearance under the floating pill header (lg = original zero padding) | `app/page.tsx` |
 | Search pill | `rounded-full` → `rounded-3xl md:rounded-full` (stacked rows become a neat 24px card; desktop keeps the stadium) | `app/page.tsx` |
 | Quick actions | `sm:grid-cols-6` → `md:grid-cols-6` (640–767 becomes a roomy 3×2; ≥768 unchanged) — **row removed by §6.1an (2026-10-04)** | `app/page.tsx` |
@@ -2197,9 +2197,13 @@ label, and the §3.8a button/width rules where they conflict.
   `POST/DELETE /api/admin/landing/hero/image`. The tab keeps id `partners` (deep
   links stay valid) but the nav label is **Landing Page**.
 - **Hero box.** `globals.css` `.landing-hero`: `<768` content-driven `min-height:
-  600px`; `768–1023` `55.5vw` floor; `≥1024` `height: 50vh; min-height: 440px`.
+  600px`; `768–1023` `55.5vw` floor; `≥1024` `height: 60vh; min-height: 440px`.
   `background-size: cover` + `background-position: center` cover-crops any upload
   (portrait 9:16 included) with no empty space.
+- **Hero copy (2026-10-04 refinement).** The cursive "Better Colleges · Brighter
+  Futures" tagline is removed; the H1 is `font-extrabold` (was `font-black`) and
+  now leads the hero; the subtext is a single summarised line ("Discover, compare
+  and apply to accredited colleges across India — trusted and transparent.").
 - **Quick actions removed.** The `QUICK_ACTIONS` grid (Find Colleges / Compare /
   Courses / Fees / Trends / Verify) and its `const` are gone from the hero; the
   real routes remain reachable from the nav and search pill.
@@ -2230,5 +2234,5 @@ Files: `server/migrations/072_landing_hero_image.sql`,
 
 Verified with `go build/vet/test ./...`, `npx tsc --noEmit`, `npm run lint`,
 `npm run build`, plus a manual walkthrough (upload a 9:16 WEBP → hero updates
-after the ISR window; band ≈ half the viewport; no gaps at 1:1/9:16/21:9;
+after the ISR window; band ≈ 60% of the viewport; no gaps at 1:1/9:16/21:9;
 quick tiles gone; new section order; consoles wider; every button orange).

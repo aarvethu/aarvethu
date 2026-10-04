@@ -7,7 +7,7 @@
 //
 //   Hero bg        → navy shade overlay + admin-managed hero image
 //                    (GET /api/landing/hero; static /images/hero-campus.webp
-//                    fallback), cover-cropped to a 50vh band at lg+ (§6.1an)
+//                    fallback), cover-cropped to a 60vh band at lg+ (§6.1an)
 //   H1             → "Find the Right College for a Brighter You." (left-aligned,
 //                    trailing words amber span)
 //   Search pill    → input + location (native <select> overlaid invisibly —
@@ -192,7 +192,7 @@ export default function LandingView({
       {/* ═══ Hero — admin-managed image (default: campus webp), cover-cropped ═══ */}
       {/* The hero's box is sized by the responsive .landing-hero class (§6.1n):
           below lg it grows with its stacked content (min-height floors keep the
-          image's visual proportion); at lg+ it is a 50vh band with a 440px floor
+          image's visual proportion); at lg+ it is a 60vh band with a 440px floor
           so arbitrary-ratio uploads (portrait 9:16 included) are cover-cropped
           with no empty space. Content is vertically centered; below lg a top pad
           clears the fixed pill header that floats over the top. */}
@@ -205,23 +205,13 @@ export default function LandingView({
         className="landing-hero text-white flex"
       >
         <div className="w-full h-full max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6 flex flex-col justify-center pt-24 pb-12 md:pt-16 md:pb-12 lg:pt-0 lg:pb-0">
-          {/* Cursive tagline — rendered as a styled text layer (the hero image
-              file is not present, so the script is not baked in) */}
-          <p
-            className="italic font-medium tracking-wide"
-            style={{ color: 'rgba(255,255,255,0.85)', fontFamily: 'Georgia, serif' }}
-          >
-            Better Colleges · Brighter Futures
-          </p>
-
           {/* H1 — left-aligned, trailing words amber */}
-          <h1 className="mt-3 text-4xl sm:text-5xl md:text-6xl font-black tracking-tight leading-tight max-w-4xl">
+          <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-tight max-w-4xl">
             Find the Right College for a{' '}
             <span style={{ color: '#FFB347' }}>Brighter You.</span>
           </h1>
           <p className="mt-3 max-w-2xl text-base md:text-lg" style={{ color: 'rgba(255,255,255,0.82)' }}>
-            Discover, compare, verify and apply to accredited colleges across India —
-            all in one trusted, transparent platform.
+            Discover, compare and apply to accredited colleges across India — trusted and transparent.
           </p>
 
           {/* White search pill — input + location + Search → */}
