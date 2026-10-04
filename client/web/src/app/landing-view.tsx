@@ -20,10 +20,10 @@
 //                    courses_count + reviews_count, monogram photo placeholder
 //   Explore        → real categories from useCollegeCategories() → /search?institutionType=
 //   Why Choose     → static feature columns + /about
-//   How it works   → static 4-step band → real routes + partner-rail anchor
-//                    (components/how-it-works.tsx, §6.1am); now directly below
-//                    the hero, promoting the Founding 100+ banner below the rails
-//                    (§6.1an). Quick-action tiles were removed from the hero.
+//   How it works   → static 7-stage admission lifecycle band → canonical
+//                    STATUS_FLOW/STATUS_LABEL (components/how-it-works.tsx,
+//                    §6.1am); now directly below the hero, promoting the
+//                    Founding 100+ banner below the rails (§6.1an).
 //   CTA band       → navy rounded band + orange Explore Colleges → /search
 //
 // Every clickable element routes to a REAL route. No fabricated figures — all
@@ -324,8 +324,8 @@ export default function LandingView({
       <LuminaPageShell maxWidth="page" dock={false} className="!p-0">
 
       {/* ═══ How it works — moved directly below the hero (user request
-          2026-10-04) so the four-step explainer leads the page; the Founding
-          100+ campaign banner moved below the partner rails (§6.1am). ═══ */}
+          2026-10-04) so the 7-stage admission lifecycle leads the page; the
+          Founding 100+ campaign banner moved below the partner rails (§6.1am). ═══ */}
       <section className="py-10">
         <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6">
           <HowItWorks />

@@ -63,6 +63,16 @@
   --lumina-info: 199 89% 48%;
 }
 
+/* Landing "How it works" band (user-directed 2026-10-04): scoped royal-blue
+   content palette, mirroring T.trust (#0052CC = 216 100% 40%) exactly as
+   `.college-canvas` scopes its own. Applied to the section root so every
+   `bg-lumina-primary/*`, `text-lumina-primary` and inline
+   `hsl(var(--lumina-primary) …)` inside it resolves to royal blue with zero
+   hex in page code (§3.8). */
+.hiw-trust {
+  --lumina-primary: 216 100% 40%;
+}
+
 :where(.student-page-shell *, .lumina-page-shell *) {
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
   transition-duration: 150ms;
