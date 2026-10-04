@@ -1,13 +1,16 @@
 // HowItWorks — landing "How it works" band (user-directed, 2026-09-30;
-// rewritten to the 7-stage admission flow, user-directed 2026-10-04).
+// rewritten to the 7-stage admission flow, user-directed 2026-10-04;
+// description cards + action buttons added, user-directed 2026-10-04).
 //
-// Static, ISR-safe section (no data fetch, no props) inserted directly below the
-// hero. The stages are not hand-authored copy: they map one-to-one onto the real
-// admission lifecycle constants (STATUS_FLOW / STATUS_LABEL in
-// lib/admissions-constants.ts), so the labels can never drift from the enum the
-// applications tracker uses. As a visual simplification the flow is rendered
-// inline; the real lifecycle branches (correction_required → under_review on
-// re-submission) remain the server's source of truth.
+// Static section (no data fetch, no props) inserted directly below the hero. The
+// stages are not hand-authored copy: they map one-to-one onto the real admission
+// lifecycle constants (STATUS_FLOW / STATUS_LABEL in lib/admissions-constants.ts),
+// so the labels can never drift from the enum the applications tracker uses.
+// Each stage carries a short, second-person description written for reassurance
+// (psychology: concrete benefit + next action, no hype), and the band closes with
+// real-route CTAs. As a visual simplification the flow is rendered inline; the
+// real lifecycle branches (correction_required → under_review on re-submission)
+// remain the server's source of truth.
 //
 // Color: every content color is a `--lumina-*` channel or Tailwind white — no
 // hex. The whole band is scoped to royal blue (mirrors T.trust) by the
@@ -20,8 +23,10 @@
 // See docs/client-web-architecture.md §6.1am and the §6.1c region table.
 'use client';
 import type { ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
 import { I } from '@/components/ui/icons';
+import { Btn } from '@/components/ui';
 import { STATUS_FLOW, STATUS_LABEL } from '@/lib/admissions-constants';
 
 // Icons are positional over the canonical STATUS_FLOW, all existing in ui/icons.tsx:
@@ -36,9 +41,29 @@ const STAGE_ICONS: ReactNode[] = [
   <I.GraduationCap key="cap" size={22} />,
 ];
 
+// Description copy keyed by the real status, not by position, so labels and
+// bodies stay pinned to the enum even if STATUS_FLOW is reordered.
+const STAGE_DESCRIPTION: Record<string, string> = {
+  submitted:
+    'You submit in minutes. We log your application the moment it lands and start tracking it for you.',
+  under_review:
+    'The college reviews your profile and documents. Watch the status update right here.',
+  correction_required:
+    'Need to fix something? We show you exactly what, so you can correct and resubmit in a tap.',
+  shortlisted:
+    'Your profile makes the shortlist — the college has noticed you and wants to know you better.',
+  offer:
+    'Your offer arrives with clear next steps, all in one place, so you always know what comes next.',
+  fee_pending:
+    'Pay the admission fee to lock in your seat — no running around, no guesswork.',
+  confirmed:
+    'You are in. Your admission is confirmed and your journey at the college begins.',
+};
+
 const STAGES = STATUS_FLOW.map((key, i) => ({
   key,
   label: STATUS_LABEL[key],
+  description: STAGE_DESCRIPTION[key],
   icon: STAGE_ICONS[i],
 }));
 
@@ -95,6 +120,7 @@ function IconTile({
 }
 
 export function HowItWorks() {
+  const router = useRouter();
   const reduce = useReducedMotion();
   const reduced = reduce === true;
   const total = STAGES.length;
@@ -105,7 +131,7 @@ export function HowItWorks() {
       : {
           initial: { opacity: 0, y: 28 },
           whileInView: { opacity: 1, y: 0 },
-          viewport: { once: true, amount: 0.3 },
+          viewport: { once: true, amount: 0.25 },
           transition: { delay: i * 0.08, duration: 0.5, ease: REVEAL_EASE },
         };
 
@@ -120,7 +146,7 @@ export function HowItWorks() {
         }}
       >
         <motion.header
-          className="text-center"
+          className="mx-auto max-w-2xl text-center"
           {...(reduced
             ? {}
             : {
@@ -130,21 +156,25 @@ export function HowItWorks() {
                 transition: { duration: 0.5, ease: REVEAL_EASE },
               })}
         >
-          <h2
-            id="hiw-title"
-            className="text-xs font-bold uppercase tracking-widest text-lumina-primary"
-          >
+          <p className="text-xs font-bold uppercase tracking-widest text-lumina-primary">
             How it works
+          </p>
+          <h2 id="hiw-title" className="type-h2 mt-2 text-lumina-foreground">
+            From application to admission — every step, clearly tracked.
           </h2>
+          <p className="mt-3 text-sm leading-relaxed text-lumina-muted-foreground">
+            Seven clear stages, from the moment you apply to the day your seat is confirmed.
+            Follow your progress in real time and get a student guide whenever you need one.
+          </p>
         </motion.header>
 
-        <ol className="relative mt-8 grid list-none grid-cols-1 gap-6 md:grid-cols-4 md:gap-6 xl:grid-cols-7 xl:gap-3">
+        <ol className="relative mt-10 grid list-none grid-cols-1 gap-6 md:grid-cols-4 md:gap-4 xl:grid-cols-7 xl:gap-3">
           {/* Mobile vertical timeline rail (<768px, nodes are the icon tiles). */}
           <span
             aria-hidden
             className="absolute bottom-7 left-[27px] top-7 w-0.5 rounded-full bg-lumina-primary/25 md:hidden"
           />
-          {/* Desktop dashed connector rail behind the 7-node row (≥1280px). */}
+          {/* Desktop dashed connector rail behind the ≥1280px icon row. */}
           <div
             aria-hidden
             className="pointer-events-none absolute left-[7.14%] right-[7.14%] top-[27px] hidden h-0.5 xl:block"
@@ -165,20 +195,51 @@ export function HowItWorks() {
           {STAGES.map((stage, i) => (
             <motion.li
               key={stage.key}
-              className="relative flex items-start gap-4 md:flex-col md:items-center md:gap-0"
+              className="relative flex items-start gap-4 md:flex-col md:items-stretch md:gap-0"
               {...reveal(i)}
             >
-              <div className="shrink-0 md:mb-4">
+              <div className="shrink-0 md:flex md:justify-center">
                 <IconTile index={i} total={total} reduced={reduced}>
                   {stage.icon}
                 </IconTile>
               </div>
-              <span className="min-w-0 pt-3 text-sm font-semibold text-lumina-foreground md:pt-0 md:text-center">
-                {stage.label}
-              </span>
+              {/* Inner description card (rounded-2xl tile inside the band, §3.8b). */}
+              <div className="min-w-0 flex-1 rounded-2xl bg-lumina-card p-4 shadow-[var(--lumina-card-shadow)] md:mt-4">
+                <p className="text-sm font-semibold text-lumina-foreground md:text-center">
+                  {stage.label}
+                </p>
+                <p className="mt-1.5 text-xs leading-relaxed text-lumina-muted-foreground md:text-center">
+                  {stage.description}
+                </p>
+              </div>
             </motion.li>
           ))}
         </ol>
+
+        <motion.div
+          className="mt-10 flex flex-wrap items-center justify-center gap-3"
+          {...(reduced
+            ? {}
+            : {
+                initial: { opacity: 0, y: 20 },
+                whileInView: { opacity: 1, y: 0 },
+                viewport: { once: true, amount: 0.4 },
+                transition: { duration: 0.5, ease: REVEAL_EASE },
+              })}
+        >
+          <Btn size="lg" onClick={() => router.push('/search')}>
+            <span className="inline-flex items-center gap-2">
+              Find your college
+              <I.ArrowR size={16} />
+            </span>
+          </Btn>
+          <Btn size="lg" variant="outline" onClick={() => router.push('/guides')}>
+            Talk to a guide
+          </Btn>
+          <Btn size="lg" variant="outline" onClick={() => router.push('/applications')}>
+            Track admission
+          </Btn>
+        </motion.div>
       </div>
     </section>
   );

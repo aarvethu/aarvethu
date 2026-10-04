@@ -2143,18 +2143,26 @@ the Founding 100+ banner moved below the rails.
 - **Honesty simplification:** the band renders the lifecycle inline. The real
   lifecycle branches (`correction_required → under_review` on re-submission) is
   the server's source of truth; the labels stay accurate, only the strictly
-  linear reading is a display simplification. No fabricated figures, no chips,
-  no routes — the former clickable step cards are gone.
+  linear reading is a display simplification. No fabricated figures.
+- **Title, description, cards, CTAs:** the eyebrow "How it works" sits above an
+  `<h2 id="hiw-title">` ("From application to admission — every step, clearly
+  tracked.") and one reassuring description line. Each stage renders inside an
+  inner `rounded-2xl` Lumina card (`bg-lumina-card`) holding its label plus a
+  short second-person `STAGE_DESCRIPTION` body (keyed by the real status, so copy
+  stays pinned to the enum), psychology-written for concrete benefit + next
+  action rather than hype. The band closes with real-route CTAs — `Find your
+  college` (solid, `/search`), `Talk to a guide` and `Track admission` (outline,
+  `/guides` and `/applications`) — rendered through the shared `Btn`. No new
+  route, hook, fetch, endpoint, table, or server change.
 - **Color — scoped royal blue (user-directed 2026-10-04):** the section root
   carries the `.hiw-trust` class (`globals.css`), a one-line scoped override
   `--lumina-primary: 216 100% 40%` (= `#0052CC`, mirrors `T.trust`), exactly the
   `.college-canvas` precedent. Every `bg-lumina-primary/*`, `text-lumina-primary`
   and inline `hsl(var(--lumina-primary) …)` then resolves to royal blue with
   **zero new hex in page code** (§3.8). The band is a `rounded-3xl` blue-tint
-  gradient bordered by `hsl(var(--lumina-primary) / 0.18)`; icon tiles
-  `rounded-xl`, number badges `rounded-full`. Section title is the eyebrow
-  promoted to `<h2 id="hiw-title">` (keeps `aria-labelledby` a real accessible
-  name) with no body paragraph.
+  gradient bordered by `hsl(var(--lumina-primary) / 0.18)`; stage cards are inner
+  `rounded-2xl` Lumina cards, icon tiles `rounded-xl`, number badges
+  `rounded-full`, CTAs through `Btn` (`rounded-xl`).
 - **3D icons:** CSS-composited depth tiles — an offset extruded slab
   (`translate-x/y-1.5`, `bg-lumina-primary/25`) behind a `linear-gradient` blue
   face with a `bg-white/25` gloss bar and a number badge. The final stage
