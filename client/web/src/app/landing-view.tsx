@@ -24,6 +24,10 @@
 //                    STATUS_FLOW/STATUS_LABEL (components/how-it-works.tsx,
 //                    §6.1am); now directly below the hero, promoting the
 //                    Founding 100+ banner below the rails (§6.1an).
+//   Confusion band → static orange-tint two-column reassurance band with a
+//                    full-bleed, never-cropped illustration
+//                    (components/landing-confusion-band.tsx, §6.1ao) directly
+//                    below How it works, above Popular Colleges.
 //   CTA band       → navy rounded band + orange Explore Colleges → /search
 //
 // Every clickable element routes to a REAL route. No fabricated figures — all
@@ -56,6 +60,7 @@ import { categoryVisual, categoryDisplayName } from '@/lib/category-icons';
 import { CollegePhotoCard } from '@/components/college-photo-card';
 import ImageMarquee from '@/components/ImageMarquee';
 import { HowItWorks } from '@/components/how-it-works';
+import { LandingConfusionBand } from '@/components/landing-confusion-band';
 import '@/components/marquee.css';
 import { LuminaPageShell } from '@/components/ui/student-page-shell';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
@@ -329,6 +334,16 @@ export default function LandingView({
       <section className="py-10">
         <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6">
           <HowItWorks />
+        </div>
+      </section>
+
+      {/* ═══ Confusion band — "Choosing the right college can be confusing"
+           (user request 2026-10-04), directly after How it works. Static
+           full-illustration band (components/landing-confusion-band.tsx,
+           §6.1ao). ═══ */}
+      <section className="py-4">
+        <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6">
+          <LandingConfusionBand />
         </div>
       </section>
 

@@ -67,6 +67,7 @@ client/web/
 │       ├── .gitkeep
 │       ├── hero-campus.webp            # Landing hero band (navy-gradient fallback if missing)
 │       ├── future-starts.webp          # Landing "Your Future Starts" promo card
+│       ├── landingpage-confused.webp   # Landing Confusion band illustration 2045×769 (§6.1ao)
 │       ├── dashboard-hero.webp         # Student dashboard hero band
 │       ├── college-profile-hero.webp   # College portal profile hero (wide 2170×353)
 │       ├── founding-career-01..05.webp # Founding 100+ campaign career imagery (§6.1m)
@@ -120,6 +121,7 @@ client/web/
     │   ├── filter-sheet.tsx       # Mobile search filter sheet (§6.1f/o)
     │   ├── ImageMarquee.tsx       # Landing hero image marquee (landing work)
     │   ├── how-it-works.tsx       # Landing 7-stage admission lifecycle band (royal blue), framer-motion (§6.1am)
+    │   ├── landing-confusion-band.tsx # Landing orange-tint reassurance band, full-bleed uncropped illustration (§6.1ao)
     │   └── ui/
     │       ├── index.tsx          # Barrel: Card, Btn, Pill, Modal, Field, TInput, TSelect, SearchSelect, SectionHeader…
     │       ├── dual-range.tsx     # DualRange — accessible min/max slider (search Fee, §6.1f)

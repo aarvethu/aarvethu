@@ -302,6 +302,9 @@ canonical Next.js public dir, `client/web/public/images/` (created — zero stat
 existed before):
 - `hero-campus.webp` — landscape ≥1920×900, campus on the right, ≤400KB
 - `future-starts.webp` — portrait/square ~800×800, grad-cap-on-books, ≤200KB
+- `landingpage-confused.webp` — 2045×769 landscape illustration for the
+  Confusion band (§6.1ao), rendered `h-auto w-full` at its intrinsic ratio
+  (never cropped)
 
 R2 is NOT used for these — R2 is used for college profile media only
 (`server/internal/integration/r2`, admissions domain), not a static-site CDN. The
@@ -331,6 +334,7 @@ the hero file; flip to a baked-in script if the hero is re-exported with it.
 | Learning Partners rail | exactly 2 placeholder tiles (`founding-learning-01/02.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain` | static asset |
 | Career Partners rail | exactly 5 placeholder tiles (`founding-career-01..05.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain` | static asset |
 | How it works band | 7-stage royal-blue lifecycle band (`components/how-it-works.tsx`, §6.1am) directly below the hero: Submitted · Under Review · Correction Required · Shortlisted · Offer Issued · Fee Pending · Admission Confirmed, derived from `STATUS_FLOW`/`STATUS_LABEL` | canonical status constants (no fetch) |
+| Confusion band | "Choosing the right college can **be confusing**" reassurance band (`components/landing-confusion-band.tsx`, §6.1ao) directly below How it works: action-tint `rounded-[32px]` card, copy left, full-bleed never-cropped `landingpage-confused.webp` right | static copy + static asset (no fetch) |
 | Why Choose AARVETHU? | **REPLACED** by the two partner rails (§6.1f); the feature columns, `future-starts.webp` promo card and `Get Started → /login` were removed | — |
 | CTA band | navy rounded band + orange `Explore Colleges → /search` | real route |
 
@@ -2220,9 +2224,10 @@ label, and the §3.8a button/width rules where they conflict.
 - **Quick actions removed.** The `QUICK_ACTIONS` grid (Find Colleges / Compare /
   Courses / Fees / Trends / Verify) and its `const` are gone from the hero; the
   real routes remain reachable from the nav and search pill.
-- **Section order.** Hero → **How it works** → Popular Colleges → Explore by
-  Category → Partner rails → **Founding 100+** → future-starts CTA. `HowItWorks`
-  moved out of the partner container to directly below the hero; the Founding
+- **Section order.** Hero → **How it works** → **Confusion band** → Popular
+  Colleges → Explore by Category → Partner rails → **Founding 100+** →
+  future-starts CTA. `HowItWorks` moved out of the partner container to directly
+  below the hero; the Confusion band sits directly below it (§6.1ao); the Founding
   100+ banner moved below the rails. `HowItWorks` no longer links to it, but the
   `#learning-partners` anchor is retained on the rails (existing deep links still
   resolve).
@@ -2250,3 +2255,55 @@ Verified with `go build/vet/test ./...`, `npx tsc --noEmit`, `npm run lint`,
 `npm run build`, plus a manual walkthrough (upload a 9:16 WEBP → hero updates
 after the ISR window; band ≈ 60% of the viewport; no gaps at 1:1/9:16/21:9;
 quick tiles gone; new section order; consoles wider; every button orange).
+
+### §6.1ao Landing "Confusion" band (user-directed, 2026-10-04)
+
+A two-column reassurance band on the public landing page, directly below the
+"How it works" band and above Popular Colleges. It answers the anxiety the
+admissions flow can create ("Different exams, countless options, unclear
+cutoffs") without adding a conversion CTA.
+
+- **Component:** `components/landing-confusion-band.tsx` — a single static,
+  prop-less, **no `'use client'`** component mounted by `app/landing-view.tsx`
+  in its own `<section>` after `<HowItWorks />`. It performs no fetch and holds
+  no state, so it is ISR-safe: the landing's server payloads (§6.1ah) are
+  untouched. Zero server change — no new route, hook, endpoint, table, or
+  migration.
+- **Asset:** `client/web/public/images/landingpage-confused.webp` — a 2045×769
+  landscape illustration. Rendered with `next/image` at its **intrinsic ratio**
+  (`width={2045} height={769} className="h-auto w-full"`, `sizes="(min-width:
+  1024px) 48vw, 100vw"`). This is object-contain by construction (no explicit
+  fit, the box follows the intrinsic ratio), so **no breakpoint can ever crop the
+  art** — a full illustration means no speech bubble is ever sliced. This is the
+  "locked in" decision that drives the layout below.
+- **Layout.** The band is a `rounded-[32px]` page-level content card (§3.8b)
+  with `overflow-hidden`; below `lg` it stacks (copy, then full-bleed art), at
+  `lg+` it is `grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-center` with copy
+  left and art right. Padding is `py-8 pl-6 pr-6 · sm:py-10 sm:pl-10 sm:pr-10 ·
+  lg:py-12 lg:pl-12 lg:pr-0`. The image wrapper carries a negative inline margin
+  (`-mx-6 sm:-mx-10 lg:mx-0`) so on phones the art is full-bleed while the band's
+  rounded left corner is preserved, and at `lg+` it sits flush to the band's
+  rounded right corner (matches the reference).
+- **Copy.** `<h2 id="confusion-title">` "Choosing the right college can
+  **be confusing**" (trailing words in `T.action`) over one Lumina-muted line
+  ("Different exams, countless options, unclear cutoffs, and so many questions.
+  Don't worry — we're here to guide you at every step."). The band deliberately
+  has **no CTA**: it is reassurance, not one of the three value actions
+  (§3.8a), so it must not compete with them.
+- **Color — token-derived tint, no new hex.** The band background is
+  `linear-gradient(135deg, ${T.action}14, ${T.action}08 55%, ${T.action}12)` —
+  the action token with appended alpha hex (≈ `#FBEDE1`), so there is no new hex
+  in page code (§3.8). Headline uses `text-lumina-foreground`, body
+  `text-lumina-muted-foreground`.
+- **Wiring:** `app/landing-view.tsx` imports `LandingConfusionBand` and renders
+  it in its own `<section className="py-4">` inside the existing `max-w-[1536px]`
+  container, immediately after the How it works section. The header region-map
+  comment gains a "Confusion band" row. Section order is now Hero → How it works
+  → Confusion band → Popular Colleges (§6.1an bullet updated).
+- **Verification:** `npx tsc --noEmit && npm run lint && npm run build`; manual
+  walkthrough at 360/390/430/768/1280 — band sits below How it works, illustration
+  is never cropped at any width, no horizontal overflow, rounded corners intact.
+
+**Files:** `client/web/src/components/landing-confusion-band.tsx`,
+`client/web/public/images/landingpage-confused.webp`,
+`client/web/src/app/landing-view.tsx`.
