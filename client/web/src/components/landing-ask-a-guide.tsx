@@ -113,16 +113,7 @@ export function LandingAskAGuide() {
                 autoComplete="email"
               />
             </Field>
-            <Field label="What do you need help with?">
-              <textarea
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                maxLength={1000}
-                rows={3}
-                placeholder="Optional — tell us what you're unsure about."
-                className="aur-input w-full rounded-xl px-3 py-2.5 text-sm outline-none"
-              />
-            </Field>
+
             {/* Honeypot: hidden from humans, tempting to bots. Any value => server no-op. */}
             <input
               type="text"
