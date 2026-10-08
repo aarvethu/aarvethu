@@ -97,6 +97,24 @@ export const FilterSheet: React.FC<{
           </div>
           <div>
             <label className="text-xs font-medium block mb-1" style={{ color: T.body }}>
+              Fee range (per year): {fmtMoney(minFee)} – {fmtMoney(maxFee)}
+            </label>
+            <DualRange
+              min={0}
+              max={FEE_MAX}
+              step={50000}
+              minVal={Math.min(minFee, maxFee)}
+              maxVal={Math.max(minFee, maxFee)}
+              onChange={(lo, hi) => {
+                onMinFee?.(lo);
+                onMaxFee(hi);
+              }}
+              format={fmtMoney}
+              ariaLabels={{ min: 'Minimum fee', max: 'Maximum fee' }}
+            />
+          </div>
+          <div>
+            <label className="text-xs font-medium block mb-1" style={{ color: T.body }}>
               Ownership
             </label>
             <TSelect value={ownership} onChange={(e) => onOwnership(e.target.value)}>
@@ -143,24 +161,6 @@ export const FilterSheet: React.FC<{
                 <option key={lvl} value={lvl.toLowerCase()}>{lvl}</option>
               ))}
             </TSelect>
-          </div>
-          <div>
-            <label className="text-xs font-medium block mb-1" style={{ color: T.body }}>
-              Fee range (per year): {fmtMoney(minFee)} – {fmtMoney(maxFee)}
-            </label>
-            <DualRange
-              min={0}
-              max={FEE_MAX}
-              step={50000}
-              minVal={Math.min(minFee, maxFee)}
-              maxVal={Math.max(minFee, maxFee)}
-              onChange={(lo, hi) => {
-                onMinFee?.(lo);
-                onMaxFee(hi);
-              }}
-              format={fmtMoney}
-              ariaLabels={{ min: 'Minimum fee', max: 'Maximum fee' }}
-            />
           </div>
           <div className="flex flex-col gap-2 text-sm">
             {[

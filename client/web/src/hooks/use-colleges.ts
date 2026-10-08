@@ -77,15 +77,25 @@ export interface CollegeCard {
    return s ? `?${s}` : '';
  }
  
+ // collegesQueryOptions — the single query key + fetch definition shared by
+ // useColleges and by callers that only PREFETCH (e.g. HeaderSearch warming the
+ // search-page cache before router.push). Both must use the same filters shape
+ // or the prefetch lands on a different cache entry and is wasted (§3.5 spirit).
+ export function collegesQueryOptions(filters?: SearchFilters) {
+   const limit = filters?.limit ?? 4;
+   const params = buildQueryParams({ ...filters, limit });
+   return {
+     queryKey: ['colleges', filters ?? { limit }],
+     queryFn: () => api<CollegesResponse>(`/colleges${params}`),
+   };
+ }
+
  // useColleges fetches the list of verified colleges.
  // Without filters: landing page "Popular colleges" (default limit=4).
  // With filters: search page with query/state/ownership/sort/maxFee.
  export function useColleges(filters?: SearchFilters, options?: UseCollegesOptions) {
-   const limit = filters?.limit ?? 4;
-   const params = buildQueryParams({ ...filters, limit });
   return useQuery<CollegesResponse>({
-    queryKey: ['colleges', filters ?? { limit }],
-    queryFn: () => api<CollegesResponse>(`/colleges${params}`),
+    ...collegesQueryOptions(filters),
     enabled: options?.enabled,
     placeholderData: options?.placeholderData,
     initialData: options?.initialData,

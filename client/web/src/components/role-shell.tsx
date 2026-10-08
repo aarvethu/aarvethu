@@ -55,6 +55,8 @@ export function RoleShell({
   onLogout,
   bottomNav,
   headerExtra,
+  headerMode = 'band',
+  headerSearch,
   children,
 }: {
   theme: ShellTheme;
@@ -72,6 +74,14 @@ export function RoleShell({
   // Optional node rendered in the sticky top row, left of the notification bell
   // (used by the college shell for the AARVETHU Score pill).
   headerExtra?: React.ReactNode;
+  // 'band' (default, student): the sticky top band renders on all sizes and, on
+  // desktop, is filled by headerSearch (left) + the bell cluster (right).
+  // 'floating' (consoles): the band renders on <md only; on ≥md it is replaced
+  // by an absolutely-positioned bell/headerExtra cluster that overlays the
+  // content card's top padding zone, so the empty band no longer reserves space.
+  headerMode?: 'band' | 'floating';
+  // Optional search control rendered inside the sticky band (student search box).
+  headerSearch?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -272,9 +282,11 @@ export function RoleShell({
         }
       >
         <div className="min-h-full flex flex-col">
-          {/* Sticky top row: mobile hamburger (left) + notification pill (right) */}
+          {/* Sticky top row: mobile hamburger (left) + headerSearch (student) +
+              notification pill (right). In 'floating' mode this row is <md-only
+              and desktop uses the overlay cluster below instead. */}
           <div
-            className="sticky top-0 z-20 flex items-center justify-between gap-3 px-4 pt-3 pb-2"
+            className={`sticky top-0 z-20 items-center gap-3 px-4 pt-3 pb-2 ${headerMode === 'band' ? 'flex' : 'flex md:hidden'}`}
             style={{
               // Opaque so page content never shows through behind the Menu and
               // notification controls; safe-area top keeps it clear of notches.
@@ -287,7 +299,7 @@ export function RoleShell({
           >
             <button
               onClick={() => setMobileNavOpen(true)}
-              className="md:hidden flex items-center gap-1.5 rounded-full px-3 py-2 shadow-md border"
+              className="md:hidden flex items-center gap-1.5 rounded-full px-3 py-2 shadow-md border shrink-0"
               style={{ background: '#fff', color: T.ink, borderColor: T.border }}
               aria-label="Open menu"
               aria-controls="role-navigation-drawer"
@@ -296,12 +308,23 @@ export function RoleShell({
               <I.Menu size={16} />
               <span className="text-sm font-semibold">Menu</span>
             </button>
-            <div className="ml-auto flex items-center gap-2">
+            {headerSearch && (
+              <div className="flex-1 min-w-0 max-w-md mr-auto">{headerSearch}</div>
+            )}
+            <div className="ml-auto flex items-center gap-2 shrink-0">
               {headerExtra}
               <NotificationBell variant="pill" accent={th.primary} />
             </div>
           </div>
-          <div className="flex-1">{children}</div>
+          {/* 'floating' desktop cluster (consoles): overlays the card's top-right
+              padding zone; reserves no vertical space so the h1 rises. */}
+          {headerMode === 'floating' && (
+            <div className="hidden md:flex absolute top-3 right-4 z-30 items-center gap-2">
+              {headerExtra}
+              <NotificationBell variant="pill" accent={th.primary} />
+            </div>
+          )}
+          <div className={`flex-1${headerMode === 'floating' ? ' role-content-floating' : ''}`}>{children}</div>
         </div>
       </main>
 

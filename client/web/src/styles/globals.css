@@ -63,6 +63,21 @@
   --lumina-info: 199 89% 48%;
 }
 
+/* Floating consoles (user-directed 2026-10-08): the console shell renders its
+   header cluster (bell + score pill) absolutely over the content card, so the
+   first content block must start at the card edge. The band is already
+   `md:hidden`; this removes the remaining ~48px of LuminaPageShell top padding
+   (canvas md:py-6 + shell md:p-6). Student (band mode) and public pages are
+   outside `.role-content-floating` and keep their padding. */
+.role-content-floating .lumina-page-canvas,
+.role-content-floating .student-page-canvas {
+  padding-top: 0;
+}
+.role-content-floating .lumina-page-shell,
+.role-content-floating .student-page-shell {
+  padding-top: 0;
+}
+
 /* Landing "How it works" band (user-directed 2026-10-04): scoped royal-blue
    content palette, mirroring T.trust (#0052CC = 216 100% 40%) exactly as
    `.college-canvas` scopes its own. Applied to the section root so every

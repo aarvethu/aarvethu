@@ -17,6 +17,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { TopBar } from '@/components/top-bar';
 import { RoleShell } from '@/components/role-shell';
+import { HeaderSearch } from '@/components/header-search';
 import { SiteFooter } from '@/components/site-footer';
 import { MobileNav } from '@/components/mobile-nav';
 import { MobileTabBar } from '@/components/mobile-tab-bar';
@@ -88,7 +89,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           openRegister: () => router.push('/login'),
         }}
       >
-        <RoleShell {...STUDENT_SHELL} navMode="route" user={user} onLogout={handleLogout} bottomNav={<MobileTabBar />}>
+        {/* The search page owns its own hero search pill — no header search there. */}
+        <RoleShell
+          {...STUDENT_SHELL}
+          navMode="route"
+          headerMode="band"
+          headerSearch={pathname === '/search' ? undefined : <HeaderSearch />}
+          user={user}
+          onLogout={handleLogout}
+          bottomNav={<MobileTabBar />}
+        >
           {children}
         </RoleShell>
       </UIContext.Provider>
@@ -110,6 +120,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <RoleShell
             {...cfg}
             navMode="tab"
+            headerMode="floating"
             user={user}
             onLogout={handleLogout}
             headerExtra={consoleMatch.role === 'college' ? <CollegeScoreBadge /> : undefined}

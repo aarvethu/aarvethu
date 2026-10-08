@@ -1,7 +1,7 @@
 // features/student/search.tsx — student college search page (redesign §6.1f).
 // A DITTO of the reference search image: hero band (campus photo + white search
 // pill + "100% Verified" card), a left filter sidebar with the five image groups
-// (Location / Institution type / Course level / Popular streams / Fee range),
+// (Location / Fee range / Institution type / Course level / Popular streams),
 // and a results header with a live count, sort, and a Grid/List toggle.
 //
 // Every number is REAL (AGENTS.md §3.4): the count is the live result length,

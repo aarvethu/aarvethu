@@ -2,12 +2,12 @@
 // search page (redesign §6.1f). Mirrors the image's five groups verbatim:
 //
 //   Location         → real states from the verified set (select)
+//   Fee range        → DualRange (₹0 ↔ ₹10,00,000+) → minFee/maxFee
 //   Institution type → OWNERSHIP_TYPES enum labels (single-select radio-like),
 //                      counts from GET /colleges/facets (migration 030)
 //   Course level     → UG/PG/Diploma/PhD, counts from /colleges/facets
 //   Popular streams  → institution-type buckets with icons, counts from
 //                      GET /colleges/categories (real, §6.1c)
-//   Fee range        → DualRange (₹0 ↔ ₹10,00,000+) → minFee/maxFee
 //
 // All counts are REAL (AGENTS.md §3.4) and the ownership/course-level counts
 // come from the same CASE/normalization as the /colleges filter, so the sidebar
@@ -140,6 +140,24 @@ export const SearchFilters: React.FC<{
           </TSelect>
         </div>
 
+        {/* Fee range */}
+        <div>
+          <SectionLabel>Fee range (per year)</SectionLabel>
+          <DualRange
+            min={0}
+            max={FEE_MAX}
+            step={FEE_STEP}
+            minVal={Math.min(minFee, maxFee)}
+            maxVal={Math.max(minFee, maxFee)}
+            onChange={(lo, hi) => {
+              onMinFee(lo);
+              onMaxFee(hi);
+            }}
+            format={fmtMoney}
+            ariaLabels={{ min: 'Minimum fee', max: 'Maximum fee' }}
+          />
+        </div>
+
         {/* Institution type (ownership) */}
         <div>
           <SectionLabel>Institution type</SectionLabel>
@@ -222,24 +240,6 @@ export const SearchFilters: React.FC<{
             )}
           </div>
         )}
-
-        {/* Fee range */}
-        <div>
-          <SectionLabel>Fee range (per year)</SectionLabel>
-          <DualRange
-            min={0}
-            max={FEE_MAX}
-            step={FEE_STEP}
-            minVal={Math.min(minFee, maxFee)}
-            maxVal={Math.max(minFee, maxFee)}
-            onChange={(lo, hi) => {
-              onMinFee(lo);
-              onMaxFee(hi);
-            }}
-            format={fmtMoney}
-            ariaLabels={{ min: 'Minimum fee', max: 'Maximum fee' }}
-          />
-        </div>
       </div>
     </Card>
   );

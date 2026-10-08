@@ -250,6 +250,20 @@ colors + nav). Config lives in `components/nav-config.ts`; themes in
   state. Its Lumina-token background and motion-reduced pulse contain no role chrome.
 - **Bell**: `notification-bell.tsx` accepts an `accent` prop (theme primary) so the
   floating pill matches each role; defaults to `T.trust` in the TopBar.
+- **Header band split (user-directed, 2026-10-08):** `role-shell.tsx` gains
+  `headerMode: 'band' | 'floating'` and `headerSearch`. On `<md` every role keeps
+  the sticky row (Menu | `headerSearch` | bell). On `≥md`, `'band'` (student)
+  fills the left dead space with `headerSearch` (`components/header-search.tsx`,
+  `h-10` so the row stays exactly 60px — preserving `profile.tsx`'s
+  `top: calc(3.75rem + SAFE_TOP)` strip), left-aligned (`max-w-md`), and the
+  right bell. `app-shell.tsx` omits `headerSearch` on `/search` because that page
+  owns its own hero search pill. `'floating'` (guide/college/admin/support)
+  drops the band entirely and renders `headerExtra` + the bell in an
+  absolutely-positioned top-right cluster over the card. Because the band alone
+  did **not** remove the top gap, `role-content-floating` (`globals.css`) also
+  zeroes the `LuminaPageShell` top padding for floating content, so the first
+  console block starts at the card edge. `app-shell.tsx` is the only dispatcher
+  that picks the mode.
 - **Honest deferral**: sidebar count badges are not implemented; the same live
   pending-verification banner on the Overview tab remains the signal.
 
@@ -456,10 +470,10 @@ neither is modified (the card is the one visual element held fixed).
 | White search pill | input + invisible overlay `<select>` (real states) + trust-blue `Search →` (search is not a conversion CTA → trust blue per tokens.ts) | real `/search?query=/?state=` |
 | "100% Verified" card | white card + green circle-check + bold "100%" + "Verified information" | **static claim** — honest: the server only ever returns `partner_status='verified'` rows (defense-in-depth WHERE + RLS, §12.2) |
 | Location | select "All India / states" → `state` filter | real states from the verified set |
+| Fee range (per year) | `DualRange` ₹0 ↔ ₹10,00,000+ → **new `minFee`** + existing `maxFee` | `min_tuition` denormalized column |
 | Institution type | `OWNERSHIP_TYPES` labels (Government / Private / Deemed University / Autonomous), single-select radio-like → `ownership` filter; labels normalized to DB values (`Deemed University`→`Deemed`, `Autonomous`→`Autonomous College`, mirroring server `normalizeOwnership`) | counts from `GET /colleges/facets` (migration 030) |
 | Course level | UG / PG / Diploma / PhD, single-select → **new `courseLevel` filter** | counts from `GET /colleges/facets` |
 | Popular streams | institution-type buckets with `categoryVisual`/`categoryDisplayName` icons + counts, active = soft blue pill, "Show more" expands past 4 (auto-expands if a deep-linked type is hidden) → `institutionType` filter | `useCollegeCategories()` — already real (§6.1c) |
-| Fee range (per year) | `DualRange` ₹0 ↔ ₹10,00,000+ → **new `minFee`** + existing `maxFee` | `min_tuition` denormalized column |
 | "4,283 colleges found" | bold `results.length.toLocaleString('en-IN')` + muted "colleges found" | real result count |
 | Sort by Relevance | `TSelect`, same 6 backend `sort` options | existing |
 | Grid / List toggle | segmented control; Grid = `CollegePhotoCard` grid, List = `CollegeCardRow` single column | same results |
@@ -488,7 +502,13 @@ facet counts render and honest zero-count filters empty results, Grid/List toggl
 hero pill search navigates. Two adjustments made during development:
 - the results-header sort select is `hidden sm:flex` — on mobile, sort stays in the FilterSheet;
 - sidebar rows wrap a full-size visually-hidden checkbox over the row (not `sr-only`) so the
-  custom checkbox is genuinely clickable/keyboard-focusable.
+  custom checkbox is genuinely clickable/keyboard-focusable;
+- **(2026-10-08)** filter-group order is Location → Fee range → Institution type → Course level
+  → Popular streams in both `search-filters.tsx` and `filter-sheet.tsx` (mobile parity);
+- **(2026-10-08)** the student shell header hosts `HeaderSearch` on every student route **except
+  `/search`** (§6.1a): pressing Enter prefetches the search-page query key (`collegesQueryOptions`,
+  `hooks/use-colleges.ts`) and pushes `/search?query=…` in parallel. The search page keeps its own
+  sidebar `sticky top-6` / compare tray `top-4` and its first-mount `?query=` deep-link.
 
 ### §6.1g Compare page image-fidelity redesign (user-directed deviation, 2026-09-12)
 **Superseded in part by §6.1s:** §6.1s replaces this section's empty state,
