@@ -324,7 +324,7 @@ export function RoleShell({
               <NotificationBell variant="pill" accent={th.primary} />
             </div>
           )}
-          <div className={`flex-1${headerMode === 'floating' ? ' role-content-floating' : ''}`}>{children}</div>
+          <div className="role-content-flush flex-1">{children}</div>
         </div>
       </main>
 

@@ -286,9 +286,12 @@ function CompareBuilder({ profileData }: { profileData: ProfileResponse }) {
   const toggleCompare = useToggleCompare();
   const { notify } = useToast();
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const [pickerExpanded, setPickerExpanded] = useState(
-    () => profileData.compare_list.length < 2,
-  );
+  // The "Choose colleges" picker is the initial default UI at every selection
+  // count (user-directed 2026-10-08): the old load-collapsed-for-2+ state made
+  // the page open short and then expand vertically on the first "+", which read
+  // as inconsistent. It stays expanded; the compact collapsed branch is no
+  // longer reachable from this page.
+  const [pickerExpanded, setPickerExpanded] = useState(true);
   const [mutationError, setMutationError] = useState<string | null>(null);
 
   const compareList = profileData.compare_list;

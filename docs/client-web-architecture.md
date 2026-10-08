@@ -259,10 +259,13 @@ colors + nav). Config lives in `components/nav-config.ts`; themes in
   right bell. `app-shell.tsx` omits `headerSearch` on `/search` because that page
   owns its own hero search pill. `'floating'` (guide/college/admin/support)
   drops the band entirely and renders `headerExtra` + the bell in an
-  absolutely-positioned top-right cluster over the card. Because the band alone
-  did **not** remove the top gap, `role-content-floating` (`globals.css`) also
-  zeroes the `LuminaPageShell` top padding for floating content, so the first
-  console block starts at the card edge. `app-shell.tsx` is the only dispatcher
+  absolutely-positioned top-right cluster over the card. Because the header zone
+  alone did **not** remove the top gap, `role-content-flush` (`globals.css`)
+  zeroes the `LuminaPageShell` top padding for **all** role content — floating
+  consoles **and** the student band (user-directed 2026-10-08) — so the first
+  content block starts at the card edge and the extra space below the student
+  header search / above the `/search` hero pill is gone. The header zone still
+  reserves its own sticky-row height. `app-shell.tsx` is the only dispatcher
   that picks the mode.
 - **Honest deferral**: sidebar count badges are not implemented; the same live
   pending-verification banner on the Overview tab remains the signal.
@@ -1153,9 +1156,12 @@ server, schema, or route changed.
    snapshots the pre-mutation list, updates the shared cache optimistically, rolls back
    on error, and invalidates on success. The pre-update add/remove intent is retained
    separately because TanStack Query runs `onMutate` before `mutationFn`.
-5. The picker is expanded below two selections and initially collapsed for a page load
-   with two or more. It stays expanded after user interaction; choosing the second
-   college never auto-scrolls. The explicit Compare CTA initiates the transition.
+5. The picker is the initial default UI at every selection count (user-directed
+   2026-10-08): it used to load expanded only below two selections and collapsed
+   for two or more, so the page opened short and then expanded vertically on the
+   first “+”, which read as inconsistent. It now starts expanded and stays
+   expanded; choosing the second college never auto-scrolls, and the explicit
+   Compare CTA still initiates the transition.
 6. Download Report renders only after at least two college details have loaded. Query
    and mutation failures use `StudentInlineError`; first loads use row-shaped
    `StudentSkeleton` placeholders.

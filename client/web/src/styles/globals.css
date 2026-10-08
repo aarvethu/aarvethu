@@ -63,18 +63,19 @@
   --lumina-info: 199 89% 48%;
 }
 
-/* Floating consoles (user-directed 2026-10-08): the console shell renders its
-   header cluster (bell + score pill) absolutely over the content card, so the
-   first content block must start at the card edge. The band is already
-   `md:hidden`; this removes the remaining ~48px of LuminaPageShell top padding
-   (canvas md:py-6 + shell md:p-6). Student (band mode) and public pages are
-   outside `.role-content-floating` and keep their padding. */
-.role-content-floating .lumina-page-canvas,
-.role-content-floating .student-page-canvas {
+/* Role content flush (user-directed 2026-10-08; generalized 2026-10-08): every
+   role shell renders its header control (band search + bell, or the floating
+   console cluster) in a fixed top zone, so the first content block starts at the
+   card edge rather than after the ~48px of LuminaPageShell top padding
+   (canvas md:py-6 + shell md:p-6). This covers BOTH floating consoles and the
+   student band; public pages (outside `.role-content-flush`) keep their padding.
+   The header zone itself still reserves its own height in the sticky row. */
+.role-content-flush .lumina-page-canvas,
+.role-content-flush .student-page-canvas {
   padding-top: 0;
 }
-.role-content-floating .lumina-page-shell,
-.role-content-floating .student-page-shell {
+.role-content-flush .lumina-page-shell,
+.role-content-flush .student-page-shell {
   padding-top: 0;
 }
 
