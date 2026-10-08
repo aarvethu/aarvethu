@@ -32,7 +32,7 @@ export type RoleShellConfig = {
 };
 
 export const STUDENT_SHELL: RoleShellConfig = {
-  theme: 'blue',
+  theme: 'navy',
   roleLabel: 'Student',
   homePath: '/dashboard',
   storageKey: 'sidebar-collapsed:student',
