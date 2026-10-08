@@ -1,16 +1,17 @@
 // HowItWorks — landing "How it works" band (user-directed, 2026-09-30;
 // rewritten to the 7-stage admission flow, user-directed 2026-10-04;
-// description cards + action buttons added, user-directed 2026-10-04).
+// rewritten again to a 6-step student journey, user-directed 2026-10-08).
 //
 // Static section (no data fetch, no props) inserted directly below the hero. The
-// stages are not hand-authored copy: they map one-to-one onto the real admission
-// lifecycle constants (STATUS_FLOW / STATUS_LABEL in lib/admissions-constants.ts),
-// so the labels can never drift from the enum the applications tracker uses.
-// Each stage carries a short, second-person description written for reassurance
-// (psychology: concrete benefit + next action, no hype), and the band closes with
-// real-route CTAs. As a visual simplification the flow is rendered inline; the
-// real lifecycle branches (correction_required → under_review on re-submission)
-// remain the server's source of truth.
+// steps are now hand-authored marketing copy for the STUDENT JOURNEY
+// (Explore → Compare → Submit → Offer → Pay → Secured), NOT the application-status
+// enum — a user-directed deviation from the former "stages are the enum" rule of
+// docs §6.1am. The enum (STATUS_FLOW/STATUS_LABEL in lib/admissions-constants.ts)
+// is untouched and still powers the applications tracker; the tracker, not this
+// band, is the source of truth for lifecycle statuses. The one number that is a
+// real figure is the 24-hour turnaround: it is the college review SLA
+// (SLA_HOURS, app-config sla_hours; server SLAHours = 24) and is worded as a fast
+// review, never a guaranteed offer. The band closes with real-route CTAs.
 //
 // Color: every content color is a `--lumina-*` channel or Tailwind white — no
 // hex. The whole band is scoped to royal blue (mirrors T.trust) by the
@@ -27,45 +28,51 @@ import { useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
 import { I } from '@/components/ui/icons';
 import { Btn } from '@/components/ui';
-import { STATUS_FLOW, STATUS_LABEL } from '@/lib/admissions-constants';
+import { SLA_HOURS } from '@/lib/admissions-constants';
 
-// Icons are positional over the canonical STATUS_FLOW, all existing in ui/icons.tsx:
-// submitted · under_review · correction_required · shortlisted · offer · fee_pending · confirmed.
-const STAGE_ICONS: ReactNode[] = [
-  <I.Send key="send" size={22} />,
-  <I.Search key="search" size={22} />,
-  <I.Rotate key="rotate" size={22} />,
-  <I.Star key="star" size={22} />,
-  <I.Mail key="mail" size={22} />,
-  <I.IndianRupee key="rupee" size={22} />,
-  <I.GraduationCap key="cap" size={22} />,
+// The six journey steps: authored marketing copy, each with an existing stroke
+// icon from ui/icons.tsx. The route column of the design is intentionally not
+// wired here (steps 4–6 point at auth-gated routes and would mostly bounce
+// visitors to /login); the single bottom CTA pair carries the navigation.
+const STAGES: { key: string; title: string; description: string; icon: ReactNode }[] = [
+  {
+    key: 'explore',
+    title: 'Explore',
+    description: 'Browse verified colleges, courses, fees and cutoffs — all in one place.',
+    icon: <I.Globe size={20} />,
+  },
+  {
+    key: 'compare',
+    title: 'Compare',
+    description: 'Put up to 5 colleges side by side and pick with confidence.',
+    icon: <I.Columns size={20} />,
+  },
+  {
+    key: 'submit',
+    title: 'Submit Application',
+    description: 'Apply in minutes and track every step in real time.',
+    icon: <I.File size={20} />,
+  },
+  {
+    key: 'offer',
+    // 24 is the real college review SLA (SLA_HOURS), not a guaranteed offer.
+    title: `Offer Letter in ${SLA_HOURS} Hours`,
+    description: 'Colleges review fast — your offer arrives with clear next steps.',
+    icon: <I.Mail size={20} />,
+  },
+  {
+    key: 'pay',
+    title: 'Pay Admission Fee',
+    description: 'Pay online, get an instant receipt — no running around.',
+    icon: <I.IndianRupee size={20} />,
+  },
+  {
+    key: 'secured',
+    title: 'Admission Secured',
+    description: 'Your seat is confirmed. Your journey begins.',
+    icon: <I.GraduationCap size={20} />,
+  },
 ];
-
-// Description copy keyed by the real status, not by position, so labels and
-// bodies stay pinned to the enum even if STATUS_FLOW is reordered.
-const STAGE_DESCRIPTION: Record<string, string> = {
-  submitted:
-    'You submit in minutes. We log your application the moment it lands and start tracking it for you.',
-  under_review:
-    'The college reviews your profile and documents. Watch the status update right here.',
-  correction_required:
-    'Need to fix something? We show you exactly what, so you can correct and resubmit in a tap.',
-  shortlisted:
-    'Your profile makes the shortlist — the college has noticed you and wants to know you better.',
-  offer:
-    'Your offer arrives with clear next steps, all in one place, so you always know what comes next.',
-  fee_pending:
-    'Pay the admission fee to lock in your seat — no running around, no guesswork.',
-  confirmed:
-    'You are in. Your admission is confirmed and your journey at the college begins.',
-};
-
-const STAGES = STATUS_FLOW.map((key, i) => ({
-  key,
-  label: STATUS_LABEL[key],
-  description: STAGE_DESCRIPTION[key],
-  icon: STAGE_ICONS[i],
-}));
 
 const REVEAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
@@ -88,19 +95,19 @@ function IconTile({
   return (
     <div className="relative [perspective:800px]">
       <motion.div
-        className="relative h-14 w-14"
+        className="relative h-10 w-10 lg:h-12 lg:w-12"
         whileHover={reduced ? undefined : { rotateX: -8, rotateY: 10, y: -4 }}
         whileTap={reduced ? undefined : { scale: 0.96 }}
         transition={{ type: 'spring', stiffness: 300, damping: 20 }}
       >
         <span
           aria-hidden
-          className={`absolute inset-0 translate-x-1.5 translate-y-1.5 rounded-xl ${
+          className={`absolute inset-0 translate-x-1 translate-y-1 rounded-xl ${
             last ? 'bg-lumina-primary/40' : 'bg-lumina-primary/25'
           }`}
         />
         <span
-          className={`relative grid h-14 w-14 place-items-center rounded-xl text-white shadow-lg ${
+          className={`relative grid h-10 w-10 place-items-center rounded-xl text-white shadow-lg lg:h-12 lg:w-12 ${
             last ? 'ring-2 ring-lumina-primary ring-offset-2 ring-offset-lumina-background' : ''
           }`}
           style={{
@@ -108,12 +115,12 @@ function IconTile({
               'linear-gradient(145deg, hsl(var(--lumina-primary)), hsl(var(--lumina-primary) / 0.72))',
           }}
         >
-          <span aria-hidden className="absolute inset-x-1 top-1 h-3 rounded-full bg-white/25" />
+          <span aria-hidden className="absolute inset-x-1 top-1 h-2.5 rounded-full bg-white/25" />
           {children}
         </span>
       </motion.div>
-      <span className="absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-white text-[11px] font-bold text-lumina-primary shadow ring-1 ring-lumina-primary/30">
-        {last ? <I.Check size={12} /> : index + 1}
+      <span className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-white text-[10px] font-bold text-lumina-primary shadow ring-1 ring-lumina-primary/30">
+        {last ? <I.Check size={11} /> : index + 1}
       </span>
     </div>
   );
@@ -138,7 +145,7 @@ export function HowItWorks() {
   return (
     <section aria-labelledby="hiw-title" className="hiw-trust py-4 md:py-6">
       <div
-        className="overflow-hidden rounded-3xl px-5 py-8 sm:px-8 sm:py-10 md:px-10 md:py-12"
+        className="overflow-hidden rounded-3xl px-4 py-6 sm:px-6 md:px-8 md:py-8"
         style={{
           background:
             'linear-gradient(135deg, hsl(var(--lumina-primary) / 0.14), hsl(var(--lumina-primary) / 0.05) 55%, hsl(var(--lumina-primary) / 0.10))',
@@ -160,24 +167,24 @@ export function HowItWorks() {
             How it works
           </p>
           <h2 id="hiw-title" className="type-h2 mt-2 text-lumina-foreground">
-            From application to admission — every step, clearly tracked.
+            From explore to admission — in six simple steps.
           </h2>
-          <p className="mt-3 text-sm leading-relaxed text-lumina-muted-foreground">
-            Seven clear stages, from the moment you apply to the day your seat is confirmed.
-            Follow your progress in real time and get a student guide whenever you need one.
+          <p className="mt-2 text-sm leading-relaxed text-lumina-muted-foreground">
+            Find, compare, apply, get your offer, pay the fee — we track every step for you.
           </p>
         </motion.header>
 
-        <ol className="relative mt-10 grid list-none grid-cols-1 gap-6 md:grid-cols-4 md:gap-4 xl:grid-cols-7 xl:gap-3">
-          {/* Mobile vertical timeline rail (<768px, nodes are the icon tiles). */}
+        <ol className="relative mt-8 grid list-none grid-cols-1 gap-y-3 lg:grid-cols-6 lg:gap-x-4">
+          {/* Vertical timeline rail (<lg, nodes are the icon tiles). */}
           <span
             aria-hidden
-            className="absolute bottom-7 left-[27px] top-7 w-0.5 rounded-full bg-lumina-primary/25 md:hidden"
+            className="absolute bottom-6 left-[19px] top-6 w-0.5 rounded-full bg-lumina-primary/25 lg:hidden"
           />
-          {/* Desktop dashed connector rail behind the ≥1280px icon row. */}
+          {/* Horizontal dashed connector rail behind the lg+ icon row (1/12
+              inset = centre of the first/last of 6 columns). */}
           <div
             aria-hidden
-            className="pointer-events-none absolute left-[7.14%] right-[7.14%] top-[27px] hidden h-0.5 xl:block"
+            className="pointer-events-none absolute left-[8.33%] right-[8.33%] top-[23px] hidden h-0.5 lg:block"
             style={{
               backgroundImage:
                 'repeating-linear-gradient(90deg, hsl(var(--lumina-primary) / 0.45) 0 8px, transparent 8px 16px)',
@@ -195,20 +202,18 @@ export function HowItWorks() {
           {STAGES.map((stage, i) => (
             <motion.li
               key={stage.key}
-              className="relative flex items-start gap-4 md:flex-col md:items-stretch md:gap-0"
+              className="relative flex items-start gap-3 lg:flex-col lg:items-center lg:gap-0 lg:text-center"
               {...reveal(i)}
             >
-              <div className="shrink-0 md:flex md:justify-center">
+              <div className="shrink-0">
                 <IconTile index={i} total={total} reduced={reduced}>
                   {stage.icon}
                 </IconTile>
               </div>
-              {/* Inner description card (rounded-2xl tile inside the band, §3.8b). */}
-              <div className="min-w-0 flex-1 rounded-2xl bg-lumina-card p-4 shadow-[var(--lumina-card-shadow)] md:mt-4">
-                <p className="text-sm font-semibold text-lumina-foreground md:text-center">
-                  {stage.label}
-                </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-lumina-muted-foreground md:text-center">
+              {/* No per-stage card: title + one short line sit directly on the band. */}
+              <div className="min-w-0 flex-1 lg:mt-3 lg:flex-none">
+                <p className="text-sm font-semibold text-lumina-foreground">{stage.title}</p>
+                <p className="mt-1 text-xs leading-snug text-lumina-muted-foreground">
                   {stage.description}
                 </p>
               </div>
@@ -217,7 +222,7 @@ export function HowItWorks() {
         </ol>
 
         <motion.div
-          className="mt-10 flex flex-wrap items-center justify-center gap-3"
+          className="mt-8 flex flex-wrap items-center justify-center gap-3"
           {...(reduced
             ? {}
             : {
@@ -229,7 +234,7 @@ export function HowItWorks() {
         >
           <Btn size="lg" onClick={() => router.push('/search')}>
             <span className="inline-flex items-center gap-2">
-              Find your college
+              Start exploring
               <I.ArrowR size={16} />
             </span>
           </Btn>

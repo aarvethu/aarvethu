@@ -347,7 +347,7 @@ the hero file; flip to a baked-in script if the hero is re-exported with it.
 | Founding 100+ Partners | campaign banner above Popular Colleges (navy trust gradient, "Founding 100+ Partners" eyebrow, "Be among the first 100+ institutions…" + orange `Partner With Us` → `/partner/founding100`) | static copy + real route |
 | Learning Partners rail | exactly 2 placeholder tiles (`founding-learning-01/02.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain` | static asset |
 | Career Partners rail | exactly 5 placeholder tiles (`founding-career-01..05.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain` | static asset |
-| How it works band | 7-stage royal-blue lifecycle band (`components/how-it-works.tsx`, §6.1am) directly below the hero: Submitted · Under Review · Correction Required · Shortlisted · Offer Issued · Fee Pending · Admission Confirmed, derived from `STATUS_FLOW`/`STATUS_LABEL` | canonical status constants (no fetch) |
+| How it works band | 6-step royal-blue student-journey band (`components/how-it-works.tsx`, §6.1am) directly below the hero: Explore · Compare · Submit Application · Offer Letter in 24 Hours · Pay Admission Fee · Admission Secured (authored copy; 24h = review SLA) | no fetch (static copy) |
 | Confusion band | "Choosing the right college can **be confusing**" reassurance band (`components/landing-confusion-band.tsx`, §6.1ao) directly below How it works: action-tint `rounded-[32px]` card, copy left, full-bleed never-cropped `landingpage-confused.webp` right, plus the anonymous **Ask a Guide** capture (`components/landing-ask-a-guide.tsx`, §6.1ap) | static copy + static asset (no fetch) + `POST /api/landing/guide-request` (§5.22) |
 | Why Choose AARVETHU? | **REPLACED** by the two partner rails (§6.1f); the feature columns, `future-starts.webp` promo card and `Get Started → /login` were removed | — |
 | CTA band | navy rounded band + orange `Explore Colleges → /search` | real route |
@@ -2146,74 +2146,87 @@ identity/domain change, out of scope here.
 Files: `features/admin/audit-log-panel.tsx`, `audit-detail-dialog.tsx`,
 `hooks.ts`, `admin-area.tsx`, `help-content.ts`; server side §5.20.
 
-### §6.1am Landing "How it works" 7-stage band (user-directed, 2026-09-30; rewritten 2026-10-04)
+### §6.1am Landing "How it works" 6-step journey band (user-directed, 2026-09-30; rewritten 2026-10-04; rewritten to the 6-step journey 2026-10-08)
 
-A seven-stage "How it works" band on the public landing page, rendered as the
-real admission lifecycle (royal blue). **Moved by §6.1an (2026-10-04)** from
-below the two partner rails to directly below the hero (above Popular Colleges);
-the Founding 100+ banner moved below the rails.
+A six-step "How it works" band on the public landing page, rendered as the
+student journey (royal blue). **Moved by §6.1an (2026-10-04)** from below the
+two partner rails to directly below the hero (above Popular Colleges); the
+Founding 100+ banner moved below the rails.
 
 - **Component:** `components/how-it-works.tsx` — a single static, prop-less
   `'use client'` component (no fetch, no state) mounted by
   `app/landing-view.tsx` in its own `<section>` container directly after the
   hero. It is ISR-safe: the landing's server payloads (§6.1ah) are untouched.
-- **Stages are the enum, not copy:** the seven stages are derived from the
-  canonical `STATUS_FLOW` and `STATUS_LABEL` (`lib/admissions-constants.ts`) —
-  `Submitted → Under Review → Correction Required → Shortlisted → Offer Issued →
-  Fee Pending → Admission Confirmed` — so the labels can never drift from the
-  applications tracker. Icons are positional over the array, all already in
-  `ui/icons.tsx` (`Send`/`Search`/`Rotate`/`Star`/`Mail`/`IndianRupee`/
-  `GraduationCap`).
-- **Honesty simplification:** the band renders the lifecycle inline. The real
-  lifecycle branches (`correction_required → under_review` on re-submission) is
-  the server's source of truth; the labels stay accurate, only the strictly
-  linear reading is a display simplification. No fabricated figures.
-- **Title, description, cards, CTAs:** the eyebrow "How it works" sits above an
-  `<h2 id="hiw-title">` ("From application to admission — every step, clearly
-  tracked.") and one reassuring description line. Each stage renders inside an
-  inner `rounded-2xl` Lumina card (`bg-lumina-card`) holding its label plus a
-  short second-person `STAGE_DESCRIPTION` body (keyed by the real status, so copy
-  stays pinned to the enum), psychology-written for concrete benefit + next
-  action rather than hype. The band closes with real-route CTAs — `Find your
-  college` (solid, `/search`) and `Talk to a guide` (outline, `/guides`) —
-  rendered through the shared `Btn`. (`Track admission` was removed 2026-10-04
-  at the user's request; `/applications` remains reachable from the nav.) No new
-  route, hook, fetch, endpoint, table, or server change.
+- **Steps are authored marketing copy, not the enum (user-directed deviation,
+  2026-10-08):** the band no longer imports `STATUS_FLOW`/`STATUS_LABEL`. It owns
+  a local `STAGES` array of six journey steps —
+  `Explore → Compare → Submit Application → Offer Letter in 24 Hours → Pay
+  Admission Fee → Admission Secured` — each with a title, one short description
+  line and an existing `ui/icons.tsx` icon (`Globe`/`Columns`/`File`/`Mail`/
+  `IndianRupee`/`GraduationCap`). The application-status enum is **untouched**
+  and still powers the applications tracker; the tracker, not this band, is the
+  source of truth for lifecycle statuses. This supersedes the former "stages are
+  the enum" rule.
+- **Honest 24-hour figure:** `SLA_HOURS` (`lib/admissions-constants.ts`, app-config
+  `sla_hours`; server `SLAHours = 24`) is the college's application-review SLA and
+  is interpolated into the step-4 title (`Offer Letter in ${SLA_HOURS} Hours`).
+  The description words it as a fast review ("Colleges review fast — your offer
+  arrives with clear next steps."), never a guaranteed offer. No other fabricated
+  figures.
+- **Title, description, CTAs:** the eyebrow "How it works" sits above an
+  `<h2 id="hiw-title">` ("From explore to admission — in six simple steps.") and
+  one short description line ("Find, compare, apply, get your offer, pay the fee —
+  we track every step for you."). The per-stage white `rounded-2xl` cards are
+  **removed**: each step is now an icon node + title + one short line directly on
+  the tinted band, which is the bulk of the vertical shrink. The band still closes
+  with a single real-route CTA pair — `Start exploring` (solid, `/search`) and
+  `Talk to a guide` (outline, `/guides`) — rendered through the shared `Btn`.
+  Steps are intentionally **not** individually clickable (steps 4–6 point at
+  auth-gated routes and would mostly bounce visitors to `/login`). (`Find your
+  college` and `Track admission` were removed 2026-10-04/2026-10-08;
+  `/applications` remains reachable from the nav.) No new route, hook, fetch,
+  endpoint, table, or server change.
 - **Color — scoped royal blue (user-directed 2026-10-04):** the section root
   carries the `.hiw-trust` class (`globals.css`), a one-line scoped override
   `--lumina-primary: 216 100% 40%` (= `#0052CC`, mirrors `T.trust`), exactly the
   `.college-canvas` precedent. Every `bg-lumina-primary/*`, `text-lumina-primary`
   and inline `hsl(var(--lumina-primary) …)` then resolves to royal blue with
   **zero new hex in page code** (§3.8). The band is a `rounded-3xl` blue-tint
-  gradient bordered by `hsl(var(--lumina-primary) / 0.18)`; stage cards are inner
-  `rounded-2xl` Lumina cards, icon tiles `rounded-xl`, number badges
-  `rounded-full`, CTAs through `Btn` (`rounded-xl`).
-- **3D icons:** CSS-composited depth tiles — an offset extruded slab
-  (`translate-x/y-1.5`, `bg-lumina-primary/25`) behind a `linear-gradient` blue
-  face with a `bg-white/25` gloss bar and a number badge. The final stage
-  ("Admission Confirmed") gets the emphasised/solid treatment (stronger slab,
+  gradient bordered by `hsl(var(--lumina-primary) / 0.18)`; icon tiles are
+  `rounded-xl`, number badges `rounded-full`, CTAs through `Btn` (`rounded-xl`).
+  Inner content cards are gone (the band is the only content surface).
+- **3D icons (shrunk):** CSS-composited depth tiles — an offset extruded slab
+  (`translate-x/y-1`, `bg-lumina-primary/25`) behind a `linear-gradient` blue face
+  with a `bg-white/25` gloss bar and a `h-5 w-5 text-[10px]` number badge. Tiles
+  are `h-10 w-10` (`lg:h-12 lg:w-12`), down from the former `h-14 w-14`. The final
+  step ("Admission Secured") gets the emphasised/solid treatment (stronger slab,
   ring) and a check badge as the outcome. Built from the existing stroke icons;
   no fabricated artwork.
 - **Animation — framer-motion first use (user-directed deviation):**
   `framer-motion@^11` is added as a dependency (React 18 / Next 14 compatible)
-  and imported only from this `'use client'` file. Header fades up; stage nodes
-  stagger (`delay: i * 0.08`); a flow dot runs the ≥1280px dashed rail. All
-  motion is gated by `useReducedMotion()` — under reduced motion the section is
-  fully static (no offsets, no dot, no hover tilt), matching the repo's
-  `motion-reduce:` CSS precedent.
-- **Responsive (three layouts):** ≥1280px one row of 7 nodes on a dashed blue
-  rail with the animated flow dot; 768–1279px a `md:grid-cols-4` wrap (4 + 3,
-  rail hidden); <768px the vertical timeline with a 2px blue rail at
-  `left-[27px]`, node + label beside it. No horizontal scroller, so the landing
-  stays free of horizontal overflow at 360/390/430.
+  and imported only from this `'use client'` file. Header fades up; step nodes
+  stagger (`delay: i * 0.08`); a flow dot runs the lg+ dashed rail. All motion is
+  gated by `useReducedMotion()` — under reduced motion the section is fully static
+  (no offsets, no dot, no hover tilt), matching the repo's `motion-reduce:` CSS
+  precedent.
+- **Responsive (two layouts, user-directed 2026-10-08):** `<lg` (phones + portrait
+  tablets) is a vertical progress timeline with a 2px blue rail at `left-[19px]`
+  and node + title + line beside it; `lg+` is one horizontal connected row of 6
+  nodes on a dashed blue rail (`left/right-[8.33%]`) with the animated flow dot.
+  The former ragged `md:grid-cols-4` middle mode is **deleted**. No horizontal
+  scroller, so the landing stays free of horizontal overflow at 360/390/430.
+  `app/landing-view.tsx` section padding was tightened from `py-10` to
+  `py-6 md:py-8`, and the inner band from `px-5 py-8 … md:py-12` to
+  `px-4 py-6 … md:py-8`.
 - **Wiring:** `app/landing-view.tsx` imports `HowItWorks`; the
   `id="learning-partners"` + `scroll-mt-24` on the Learning Partners rail wrapper
   is **kept** so existing deep links keep resolving even though the chip that
   used it is gone. No new hook, fetch, endpoint, table, or server change.
 - **Verification:** `npx tsc --noEmit && npm run lint && npm run build`; manual
-  walkthrough at 360/390/430/768/1280 — band sits below the hero, no horizontal
-  overflow, stagger fires once, reduced motion renders static, partner rails +
-  future-starts unaffected.
+  walkthrough at 360/390/430/768/1024/1280/1440 — band sits below the hero, no
+  horizontal overflow, vertical rail with no cards below 1024, single horizontal
+  row of 6 at ≥1024, stagger fires once, reduced motion renders static, partner
+  rails + future-starts unaffected.
 
 
 ### §6.1an Landing hero image + presentation changes (user-directed 2026-10-04)
