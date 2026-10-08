@@ -10,11 +10,10 @@ name: Web CI & Deploy
 # triggers a Vercel Deploy Hook, which authenticates with the hook URL instead
 # of the committer's identity.
 #
-# Native commit-triggered deployments are turned off for `main` in
-# `client/web/vercel.json` (`git.deploymentEnabled: { main: false }`) so the hook
-# is the single production deploy path while feature branches keep native
-# preview deployments. The Git connection stays intact, which is required for
-# Deploy Hooks to work.
+# Native commit-triggered deployments are turned off in `client/web/vercel.json`
+# (`git.deploymentEnabled: false`) so the hook is the single deploy path and
+# Vercel's commit-author access check never fires. The Git connection stays
+# intact, which is required for Deploy Hooks to work.
 #
 # Setup (one-time):
 #   1. Vercel → project → Settings → Git → Deploy Hooks → create one named

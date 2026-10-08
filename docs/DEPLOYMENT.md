@@ -343,10 +343,17 @@ no deployment, sometimes with no visible error.
 **Fix.** Deployment is owned by GitHub Actions (`.github/workflows/web-ci.yml`)
 and triggered by a **Vercel Deploy Hook**, which authenticates with the hook URL,
 not the committer's identity — so any committer works. Native commit-triggered
-deployments are disabled for `main` only in `client/web/vercel.json`
-(`"git": { "deploymentEnabled": { "main": false } }`). The Git connection stays
-connected, which Deploy Hooks require; only `main`'s automatic commit deploys are
-suppressed, so feature-branch PRs still get native Vercel previews.
+deployments are disabled in `client/web/vercel.json`
+(`"git": { "deploymentEnabled": false }`). The Git connection stays connected,
+which Deploy Hooks require; only automatic commit deploys are suppressed.
+
+> **Why global `false` (not just `main`):** Vercel's Git integration runs a
+> commit-author access check on every push and posts a "not a member of this
+> team" request-access notice when the author isn't on the Vercel team. Scoping
+> the disable to `main` left feature-branch pushes evaluated, so the notice kept
+> appearing. Disabling auto-deploys for all branches removes the commit-triggered
+> deployment attempt (and thus the notice). Trade-off: no native Vercel preview
+> deployments anywhere — production is deployed solely by the hook on `main`.
 
 Flow:
 
