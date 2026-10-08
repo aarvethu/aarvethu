@@ -326,7 +326,62 @@ is `ip:` → `c:` → `u:`, the credential ceiling trips on the 101st attempt, a
    `VALKEY_PASSWORD`); `ENV=production`. `render.yaml` declares no env vars —
    the dashboard is the single source of truth for secrets.
 5. **Vercel** — import repo, set root directory `client/web`, set the three
-   `NEXT_PUBLIC_*` env vars, deploy.
+   `NEXT_PUBLIC_*` env vars, deploy. Then set up the Deploy Hook (§4.1) so CI,
+   not the commit author, triggers production deployments.
+
+---
+
+### 4.1 CI-driven Vercel deployment (user-directed deviation)
+
+**Problem.** Vercel's native Git integration only deploys a commit when the
+commit author clears Vercel's access boundary: a private repo on a team requires
+the author to be a team member, a Hobby project only deploys the owner's
+commits, and a local `git user.email` that differs from the Git provider account
+(including plus-addresses) is rejected. Contributors' commits therefore produce
+no deployment, sometimes with no visible error.
+
+**Fix.** Deployment is owned by GitHub Actions (`.github/workflows/web-ci.yml`)
+and triggered by a **Vercel Deploy Hook**, which authenticates with the hook URL,
+not the committer's identity — so any committer works. Native commit-triggered
+deployments are disabled for `main` only in `client/web/vercel.json`
+(`"git": { "deploymentEnabled": { "main": false } }`). The Git connection stays
+connected, which Deploy Hooks require; only `main`'s automatic commit deploys are
+suppressed, so feature-branch PRs still get native Vercel previews.
+
+Flow:
+
+```
+push to main (any author)
+  → GitHub Actions `verify` (npm ci, tsc --noEmit, next lint)
+  → `deploy` job POSTs the Deploy Hook URL
+  → Vercel builds the latest `main` and promotes it to production
+```
+
+One-time setup:
+
+1. **Vercel** → project → **Settings → Git → Deploy Hooks** → create a hook named
+   `github-actions` for branch **`main`**, copy the generated URL.
+2. **GitHub** → repo → **Settings → Secrets and variables → Actions** → new
+   repository secret **`VERCEL_DEPLOY_HOOK`** = that URL. Treat it like a token
+   (anyone holding it can deploy); revoke/recreate it in Vercel if leaked.
+3. Push to `main` (or run the workflow via **Actions → Web CI & Deploy → Run
+   workflow**). The deploy job fails loudly if the secret is missing.
+
+Notes and boundaries:
+
+- The hook URL is a secret; it is never written to the repo.
+- Checks are `tsc --noEmit` + `next lint`; the real `next build` still runs on
+  Vercel. Do not add `client/web/vercel.json` back to an always-skip Ignored
+  Build Step — the Ignored Build Step also applies to Deploy Hook builds and
+  would skip them (Vercel exit codes are inverted: `0` skips, `1+` builds).
+- If a hook ever stops producing a deployment, the fallback is the Vercel CLI
+  path (`vercel pull` → `vercel build --prod` → `vercel deploy --prebuilt
+  --prod`) with `VERCEL_TOKEN`/`VERCEL_ORG_ID`/`VERCEL_PROJECT_ID` secrets;
+  scoping `git.deploymentEnabled` to `main` is the same switch used with that
+  pattern.
+- This is a deliberate deviation from "Vercel deploys on Git push"; it exists
+  solely so non-owner/non-member contributors can ship without Vercel team
+  membership.
 
 ---
 
