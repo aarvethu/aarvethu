@@ -121,6 +121,7 @@ client/web/
     │   ├── filter-sheet.tsx       # Mobile search filter sheet (§6.1f/o)
     │   ├── ImageMarquee.tsx       # Landing hero image marquee (landing work)
     │   ├── how-it-works.tsx       # Landing 6-step journey band (vertical mobile / horizontal desktop), royal blue, framer-motion (§6.1am)
+    │   ├── why-aarvethu.tsx       # Landing "Why AARVETHU?" four-card value grid, green Lumina cards, two in-page anchors (§6.1aq)
     │   ├── landing-confusion-band.tsx # Landing orange-tint reassurance band, full-bleed uncropped illustration (§6.1ao)
     │   └── ui/
     │       ├── index.tsx          # Barrel: Card, Btn, Pill, Modal, Field, TInput, TSelect, SearchSelect, SectionHeader…

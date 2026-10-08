@@ -145,7 +145,7 @@ export function HowItWorks() {
   return (
     <section aria-labelledby="hiw-title" className="hiw-trust py-4 md:py-6">
       <div
-        className="overflow-hidden rounded-3xl px-4 py-6 sm:px-6 md:px-8 md:py-8"
+        className="overflow-hidden rounded-3xl px-5 py-7 sm:px-6 sm:py-8 md:px-8 md:py-8"
         style={{
           background:
             'linear-gradient(135deg, hsl(var(--lumina-primary) / 0.14), hsl(var(--lumina-primary) / 0.05) 55%, hsl(var(--lumina-primary) / 0.10))',
@@ -174,11 +174,11 @@ export function HowItWorks() {
           </p>
         </motion.header>
 
-        <ol className="relative mt-8 grid list-none grid-cols-1 gap-y-3 lg:grid-cols-6 lg:gap-x-4">
+        <ol className="relative mt-8 grid list-none grid-cols-1 gap-y-5 sm:gap-y-6 lg:grid-cols-6 lg:gap-y-0 lg:gap-x-4">
           {/* Vertical timeline rail (<lg, nodes are the icon tiles). */}
           <span
             aria-hidden
-            className="absolute bottom-6 left-[19px] top-6 w-0.5 rounded-full bg-lumina-primary/25 lg:hidden"
+            className="absolute bottom-5 left-[19px] top-5 w-0.5 rounded-full bg-lumina-primary/25 lg:hidden"
           />
           {/* Horizontal dashed connector rail behind the lg+ icon row (1/12
               inset = centre of the first/last of 6 columns). */}
@@ -202,7 +202,7 @@ export function HowItWorks() {
           {STAGES.map((stage, i) => (
             <motion.li
               key={stage.key}
-              className="relative flex items-start gap-3 lg:flex-col lg:items-center lg:gap-0 lg:text-center"
+              className="relative flex items-start gap-4 lg:flex-col lg:items-center lg:gap-0 lg:text-center"
               {...reveal(i)}
             >
               <div className="shrink-0">
@@ -213,7 +213,7 @@ export function HowItWorks() {
               {/* No per-stage card: title + one short line sit directly on the band. */}
               <div className="min-w-0 flex-1 lg:mt-3 lg:flex-none">
                 <p className="text-sm font-semibold text-lumina-foreground">{stage.title}</p>
-                <p className="mt-1 text-xs leading-snug text-lumina-muted-foreground">
+                <p className="mt-1.5 text-[13px] leading-relaxed text-lumina-muted-foreground">
                   {stage.description}
                 </p>
               </div>

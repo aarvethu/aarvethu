@@ -347,11 +347,12 @@ the hero file; flip to a baked-in script if the hero is re-exported with it.
 | Popular Colleges | 4 rich cards `useColleges({limit:4, sort:'rating'})` (ditto redesign): title **"Popular Colleges"** `text-2xl font-bold` + muted subtitle + blue **"View all colleges →"** → `/search`; floating white circular arrows anchored to the `max-w-6xl` rail (near the carousel, not the screen edge); card = `h-40` photo + white **badge pill overlaid top-left ON the photo** (colored icon + label), bold name, blue-pin location, ownership pill (lavender/blue) + **real NAAC pill**, two-column **stat grid** (Courses + Reviews, icon in soft tint square, bold value over muted label), **orange** outline `View Details →` → `/colleges/:id` | real `GET /api/colleges` |
 | Card photo slot | the college's **own uploaded building image** (`image_url`, migration 032, presigned R2/MinIO URL) via `collegeImage()` — falls back to representative stock Unsplash campus photos when not uploaded (deterministic by college id hash — same college → same photo; §6.1c precedent). Uploaded photos propagate to every card + public profile at once. Requires `images.unsplash.com` + MinIO/R2 hostnames in `next.config.js` `images.remotePatterns` (dev `localhost:9000`, prod `**.r2.cloudflarestorage.com` — the real R2 presigned URL host, not `cloudflaredomain.com`) | real upload + honest stock fallback |
 | Explore by Category | title **"Explore by Category"** + blue **"View all categories →"** → `/search`; **floating white circular arrows** anchored to the `max-w-6xl` rail (image ditto, same as Popular Colleges); tiles `useCollegeCategories()` (**only categories present in verified data, exact real counts — no `+`, no fabricated figures**) → `/search?institutionType=…`; per-category **react-icons** FA5 glyph in a soft-tint square + accent color + short display name (trailing `College` stripped) via `lib/category-icons.tsx` (`categoryVisual`/`categoryDisplayName`). **Documented deviation:** the image's static emoji glyphs and fabricated 600+/800+/200+ counts are replaced with real react-icons and exact real counts (`lib/category-icons.tsx`) | real `GET /api/colleges/categories` |
-| Founding 100+ Partners | campaign banner above Popular Colleges (navy trust gradient, "Founding 100+ Partners" eyebrow, "Be among the first 100+ institutions…" + orange `Partner With Us` → `/partner/founding100`) | static copy + real route |
-| Learning Partners rail | exactly 2 placeholder tiles (`founding-learning-01/02.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain` | static asset |
-| Career Partners rail | exactly 5 placeholder tiles (`founding-career-01..05.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain` | static asset |
-| How it works band | 6-step royal-blue student-journey band (`components/how-it-works.tsx`, §6.1am) directly below the hero: Explore · Compare · Submit Application · Offer Letter in 24 Hours · Pay Admission Fee · Admission Secured (authored copy; 24h = review SLA) | no fetch (static copy) |
-| Confusion band | "Choosing the right college can **be confusing**" reassurance band (`components/landing-confusion-band.tsx`, §6.1ao) directly below How it works: action-tint `rounded-[32px]` card, copy left, full-bleed never-cropped `landingpage-confused.webp` right, plus the anonymous **Ask a Guide** capture (`components/landing-ask-a-guide.tsx`, §6.1ap) | static copy + static asset (no fetch) + `POST /api/landing/guide-request` (§5.22) |
+| Founding 100+ Partners | campaign banner now leading the content column **above How it works** (moved 2026-10-09, §6.1aq; gradient `#F5B041→#D4880F`, "Founding 100+ Partners" eyebrow, "Be among the first 100+ institutions…" + orange `Partner With Us` → `/partner/founding100`) | static copy + real route |
+| Learning Partners rail | exactly 2 placeholder tiles (`founding-learning-01/02.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain`; wrapper carries `id="learning-partners"` + `scroll-mt-24` | static asset |
+| Career Partners rail | exactly 5 placeholder tiles (`founding-career-01..05.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain`; wrapper carries `id="career-partners"` + `scroll-mt-24` (added 2026-10-09, §6.1aq) | static asset |
+| How it works band | 6-step royal-blue student-journey band (`components/how-it-works.tsx`, §6.1am) directly below the Founding 100+ banner: Explore · Compare · Submit Application · Offer Letter in 24 Hours · Pay Admission Fee · Admission Secured (authored copy; 24h = review SLA) | no fetch (static copy) |
+| Why AARVETHU? | four-card white `StudentCard` value grid (`components/why-aarvethu.tsx`, §6.1aq) directly below How it works: Paperless admission · Hassle-free admission · Learning Partners (→ `#learning-partners`) · Career Partners (→ `#career-partners`) | no fetch (static copy; two in-page anchors) |
+| Confusion band | "Choosing the right college can **be confusing**" reassurance band (`components/landing-confusion-band.tsx`, §6.1ao) directly below Why AARVETHU: action-tint `rounded-[32px]` card, copy left, full-bleed never-cropped `landingpage-confused.webp` right, plus the anonymous **Ask a Guide** capture (`components/landing-ask-a-guide.tsx`, §6.1ap) | static copy + static asset (no fetch) + `POST /api/landing/guide-request` (§5.22) |
 | Why Choose AARVETHU? | **REPLACED** by the two partner rails (§6.1f); the feature columns, `future-starts.webp` promo card and `Get Started → /login` were removed | — |
 | CTA band | navy rounded band + orange `Explore Colleges → /search` | real route |
 
@@ -2157,7 +2158,10 @@ Files: `features/admin/audit-log-panel.tsx`, `audit-detail-dialog.tsx`,
 A six-step "How it works" band on the public landing page, rendered as the
 student journey (royal blue). **Moved by §6.1an (2026-10-04)** from below the
 two partner rails to directly below the hero (above Popular Colleges); the
-Founding 100+ banner moved below the rails.
+Founding 100+ banner moved below the rails. **Order superseded 2026-10-09
+(§6.1aq):** the Founding 100+ banner now sits above How it works (no longer
+below the rails), and the band is followed by the new Why AARVETHU section then
+the Confusion band.
 
 - **Component:** `components/how-it-works.tsx` — a single static, prop-less
   `'use client'` component (no fetch, no state) mounted by
@@ -2270,7 +2274,9 @@ label, and the §3.8a button/width rules where they conflict.
   below the hero; the Confusion band sits directly below it (§6.1ao); the Founding
   100+ banner moved below the rails. `HowItWorks` no longer links to it, but the
   `#learning-partners` anchor is retained on the rails (existing deep links still
-  resolve).
+  resolve). **Order superseded 2026-10-09 (§6.1aq):** Hero → **Founding 100+** →
+  How it works → **Why AARVETHU** → Confusion band → Popular Colleges → Explore by
+  Category → Partner rails → future-starts CTA.
 - **Widths.** Public `max-w-7xl` → `max-w-[1536px]` (landing view, unused
   `PAGE_CONTAINER`, `top-bar.tsx` pill); console `max-w-[1600px]` →
   `max-w-[1760px]` (`LuminaPageShell` shell default, `SHELL_CONTAINER`).
@@ -2394,3 +2400,66 @@ marketplace end to end (server-architecture §5.22) — no parallel enquiry stor
 `server/internal/domain/identity/service.go`,
 `server/internal/platform/middleware/{csrf,ratelimit}.go`,
 `server/internal/platform/db/schema.go`.
+
+### §6.1aq Landing order + "Why AARVETHU" section + How-it-works mobile rhythm (user-directed, 2026-10-09)
+
+A landing-order reshuffle plus one net-new static section and a mobile-spacing
+fix on the How-it-works band. No server, endpoint, table, hook, or ISR-payload
+change (§6.1ah): every new element is static copy or an in-page anchor.
+
+- **New order.** Hero → **Founding 100+** → How it works → **Why AARVETHU** →
+  Confusion band → Popular Colleges → Explore by Category → Partner rails →
+  future-starts CTA. Supersedes the §6.1am/§6.1an/§6.1ao orders where they
+  conflict.
+- **Founding 100+ moved above How it works.** The campaign banner (gradient
+  `#F5B041 → #D4880F`, eyebrow, H2, orange `Partner With Us` → `/partner/founding100`)
+  moved **verbatim** out of the partner-rails section into the How-it-works
+  `<section>`, above `<HowItWorks />`, inside the same `max-w-[1536px]` container
+  wrapped in a `flex flex-col gap-6 md:gap-8`. No visual redesign; the existing
+  campaign gradient keeps its pre-existing hex (the §3.8 hex ban applies to new
+  page code, not a verbatim move).
+- **Why AARVETHU section.** `components/why-aarvethu.tsx` — a single static,
+  prop-less component (no fetch, no state → ISR-safe), mounted by
+  `app/landing-view.tsx` in its own `<section className="pb-6 md:pb-8">` between
+  How it works and the Confusion band. Header: eyebrow "Why AARVETHU?" +
+  `<h2 id="why-title" className="type-h2">` + one muted lead line. Four white
+  `StudentCard`s (`rounded-[32px]`, `hover`) in a `grid-cols-1 sm:grid-cols-2
+  lg:grid-cols-4` grid, each with a `h-11 w-11 rounded-xl bg-lumina-primary/10`
+  green icon chip, a `text-base font-semibold` title and a `text-sm
+  leading-relaxed` Lumina-muted description.
+- **Contrast with How it works.** Deliberately different structure — white cards
+  in a plain grid with default Lumina green, no `.hiw-trust` blue override, no
+  timeline rail, no numbered tile, **no framer-motion** (matches the static
+  Confusion band).
+- **Copy.** (1) Paperless admission — "Apply, upload documents and track
+  everything online — no prints, no queues, no paperwork." (2) Hassle-free
+  admission — "One guided flow from search to seat confirmation, with live status
+  at every step." (3) Expand your career with Learning Partners — "Build
+  in-demand skills with AARVETHU's learning partners while you apply."
+  (4) Plan your career with Career Partners — "Get guidance and opportunities
+  from AARVETHU's career partners."
+- **Anchors.** Cards 3 and 4 are real in-page anchors (`<a href>` wrapping the
+  `StudentCard`): `#learning-partners` (existing, §6.1y) and `#career-partners`
+  (added to the Career Partners rail wrapper with `scroll-mt-24`, mirroring the
+  Learning rail). Cards 1 and 2 are non-interactive — no fabricated routes
+  (§3.6 traceability).
+- **How-it-works mobile rhythm.** Pure class-string edits in
+  `components/how-it-works.tsx` (§3.5 fidelity — no JSX/structure reorder): inner
+  band `px-4 py-6 sm:px-6 md:px-8 md:py-8` → `px-5 py-7 sm:px-6 sm:py-8
+  md:px-8 md:py-8`; `<ol>` `gap-y-3` → `gap-y-5 sm:gap-y-6 lg:gap-y-0
+  lg:gap-x-4`; vertical rail `top-6 bottom-6` → `top-5 bottom-5` (aligns rail ends
+  to the 40px tile centres); `<li>` `gap-3` → `gap-4`; description `text-xs
+  leading-snug mt-1` → `text-[13px] leading-relaxed mt-1.5`. The `lg+` horizontal
+  layout is untouched by every change.
+- **Color.** No new hex in page code (§3.8); the new component uses only
+  `--lumina-*` classes. The only hex is the Founding 100+ banner's pre-existing
+  campaign gradient, moved verbatim.
+- **Files:** `client/web/src/components/why-aarvethu.tsx` (new),
+  `client/web/src/components/how-it-works.tsx`,
+  `client/web/src/app/landing-view.tsx`.
+- **Verification:** `npx tsc --noEmit && npm run lint && npm run build`; manual
+  walkthrough at 360/390/430/768/1280 — Founding 100+ renders directly above How
+  it works with no duplicate near the rails; Why AARVETHU sits between How it
+  works and the Confusion band with four green-accented cards visually distinct
+  from the blue timeline; both anchors scroll correctly under the fixed pill
+  header; the mobile step spacing reads comfortably with no horizontal overflow.

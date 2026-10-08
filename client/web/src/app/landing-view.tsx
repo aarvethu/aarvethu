@@ -20,15 +20,20 @@
 //                    courses_count + reviews_count, monogram photo placeholder
 //   Explore        → real categories from useCollegeCategories() → /search?institutionType=
 //   Why Choose     → static feature columns + /about
+//   Founding 100+  → static campaign banner (gradient + "Partner With Us" →
+//                    /partner/founding100) now leading the content column,
+//                    above How it works (§6.1aq).
 //   How it works   → static 6-step student-journey band (explore → … →
 //                    admission secured), not the lifecycle enum
-//                    (components/how-it-works.tsx, §6.1am); now directly below
-//                    the hero, promoting the Founding 100+ banner below the
-//                    rails (§6.1an).
+//                    (components/how-it-works.tsx, §6.1am); directly below the
+//                    Founding 100+ banner.
+//   Why AARVETHU   → static four-card value grid (components/why-aarvethu.tsx,
+//                    §6.1aq) directly below How it works; cards 3–4 anchor to
+//                    #learning-partners / #career-partners.
 //   Confusion band → static orange-tint two-column reassurance band with a
 //                    full-bleed, never-cropped illustration
 //                    (components/landing-confusion-band.tsx, §6.1ao) directly
-//                    below How it works, above Popular Colleges.
+//                    below Why AARVETHU, above Popular Colleges.
 //   CTA band       → navy rounded band + orange Explore Colleges → /search
 //
 // Every clickable element routes to a REAL route. No fabricated figures — all
@@ -61,6 +66,7 @@ import { categoryVisual, categoryDisplayName } from '@/lib/category-icons';
 import { CollegePhotoCard } from '@/components/college-photo-card';
 import ImageMarquee from '@/components/ImageMarquee';
 import { HowItWorks } from '@/components/how-it-works';
+import { WhyAarvethu } from '@/components/why-aarvethu';
 import { LandingConfusionBand } from '@/components/landing-confusion-band';
 import '@/components/marquee.css';
 import { LuminaPageShell } from '@/components/ui/student-page-shell';
@@ -329,19 +335,59 @@ export default function LandingView({
 
       <LuminaPageShell maxWidth="page" dock={false} className="!p-0">
 
-      {/* ═══ How it works — moved directly below the hero (user request
-          2026-10-04) so the 6-step student journey leads the page; the
-          Founding 100+ campaign banner moved below the partner rails (§6.1am). ═══ */}
+      {/* ═══ Founding 100+ banner + How it works — the campaign banner now leads
+          the content column (moved above How it works, user request 2026-10-09;
+          previously below the partner rails, §6.1am). Both blocks share the same
+          max-w-[1536px] container so no wrapper is hand-rolled (§3.8). ═══ */}
       <section className="py-6 md:py-8">
-        <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6">
+        <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6 flex flex-col gap-6 md:gap-8">
+          {/* Founding 100+ Partners — campaign banner. Temporary campaign copy
+              only — no new data source. CTA routes to /partner/founding100,
+              which reuses the existing college-registration flow. */}
+          <div
+            className="rounded-3xl px-6 py-8 md:px-10 md:py-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6"
+            style={{ background: `linear-gradient(120deg, #F5B041 0%, #D4880F 100%)` }}
+          >
+            <div className="max-w-xl">
+              <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.85)' }}>
+                Founding 100+ Partners
+              </p>
+              <h2 className="mt-2 text-2xl md:text-3xl font-black tracking-tight text-white">
+                Be among the first 100+ institutions on AARVETHU.
+              </h2>
+              <p className="mt-3 text-sm md:text-base leading-relaxed" style={{ color: 'rgba(255,255,255,0.85)' }}>
+                Join as a college partner and establish your place on the
+                platform from day one.
+              </p>
+            </div>
+            <button
+              onClick={() => router.push('/partner/founding100')}
+              className="shrink-0 h-12 rounded-full px-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition hover:opacity-90"
+              style={{ background: T.action }}
+            >
+              Partner With Us
+              <I.ArrowR size={15} />
+            </button>
+          </div>
+
           <HowItWorks />
         </div>
       </section>
 
+      {/* ═══ Why AARVETHU — four static value cards (user request 2026-10-09),
+           inserted between How it works and the Confusion band. Static, no
+           fetch (components/why-aarvethu.tsx, §6.1aq); cards 3–4 anchor to the
+           partner rails below. ═══ */}
+      <section className="pb-6 md:pb-8">
+        <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6">
+          <WhyAarvethu />
+        </div>
+      </section>
+
       {/* ═══ Confusion band — "Choosing the right college can be confusing"
-           (user request 2026-10-04), directly after How it works. Static
-           full-illustration band (components/landing-confusion-band.tsx,
-           §6.1ao). ═══ */}
+           (user request 2026-10-04), directly after Why AARVETHU (moved below it
+           2026-10-09). Static full-illustration band
+           (components/landing-confusion-band.tsx, §6.1ao). ═══ */}
       <section className="py-4">
         <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6">
           <LandingConfusionBand />
@@ -500,7 +546,7 @@ export default function LandingView({
 
           {/* Career Partners rail — auto-scrolling ImageMarquee (single row:
               left→right). Each tile links to the partner's website. */}
-          <div className="flex flex-col gap-6">
+          <div id="career-partners" className="flex flex-col gap-6 scroll-mt-24">
             <SectionHeader title="Aarvethu's Career Partners" />
             {partnersLoading ? (
               <div className="flex gap-6 overflow-hidden">
@@ -511,37 +557,6 @@ export default function LandingView({
             ) : (
               <ImageMarquee direction="right" items={careerPartners} showIcon={false} />
             )}
-          </div>
-
-          {/* ═══ Founding 100+ Partners — campaign banner, below the partner
-              rails (moved from above Popular Colleges, user request 2026-10-04).
-              Temporary campaign copy only — no new data source. CTA routes to
-              /partner/founding100, which reuses the existing college-
-              registration flow. ═══ */}
-          <div
-            className="rounded-3xl px-6 py-8 md:px-10 md:py-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6"
-            style={{ background: `linear-gradient(120deg, #F5B041 0%, #D4880F 100%)` }}
-          >
-            <div className="max-w-xl">
-              <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.85)' }}>
-                Founding 100+ Partners
-              </p>
-              <h2 className="mt-2 text-2xl md:text-3xl font-black tracking-tight text-white">
-                Be among the first 100+ institutions on AARVETHU.
-              </h2>
-              <p className="mt-3 text-sm md:text-base leading-relaxed" style={{ color: 'rgba(255,255,255,0.85)' }}>
-                Join as a college partner and establish your place on the
-                platform from day one.
-              </p>
-            </div>
-            <button
-              onClick={() => router.push('/partner/founding100')}
-              className="shrink-0 h-12 rounded-full px-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition hover:opacity-90"
-              style={{ background: T.action }}
-            >
-              Partner With Us
-              <I.ArrowR size={15} />
-            </button>
           </div>
 
           {/* Future-starts image + Explore Colleges CTA (user request 2026-09-16):
