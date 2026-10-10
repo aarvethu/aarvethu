@@ -7,6 +7,7 @@
 // segment with a small tail that curls onto the card below; inactive tabs are
 // light-grey pills. See docs/client-web-architecture.md §6.1c / §6.1as.
 'use client';
+import { useEffect, useRef } from 'react';
 import { T, C } from '@/lib/tokens';
 
 export interface LandingCollegeTab {
@@ -23,11 +24,22 @@ export function LandingCollegeTabs({
   active: string; // '' = All
   onChange: (value: string) => void;
 }) {
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // Keep the active tab in view when it changes (e.g. a deep-linked category far
+  // down the strip). block:'nearest' stops the page from jumping vertically.
+  useEffect(() => {
+    listRef.current
+      ?.querySelector<HTMLElement>('[aria-selected="true"]')
+      ?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }, [active]);
+
   return (
     <div
+      ref={listRef}
       role="tablist"
       aria-label="Filter colleges by category"
-      className="aur-hide-scrollbar relative z-10 flex items-end gap-2 overflow-x-auto pb-3"
+      className="aur-hide-scrollbar relative z-10 flex items-end gap-2 overflow-x-auto px-5 pb-3 scroll-px-5"
     >
       {tabs.map((t) => {
         const on = t.value === active;
@@ -52,6 +64,9 @@ export function LandingCollegeTabs({
           </button>
         );
       })}
+      {/* Trailing gutter: guarantees the last tab stops px-5 from the edge even
+          where a flex scroller does not honour scroll-container end padding. */}
+      <span aria-hidden className="w-5 shrink-0" />
     </div>
   );
 }

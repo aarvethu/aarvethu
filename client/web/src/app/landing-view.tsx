@@ -18,12 +18,14 @@
 //   Popular        → tabbed card (2026-10-10, §6.1c/§6.1as): a segmented strip
 //                    (All + categoryDisplayName() of GET /api/colleges/categories)
 //                    on top of one StudentCard; picking a tab filters the rail in
-//                    place via useColleges({limit:8, sort:'rating', institutionType}),
+//                    place via useColleges({limit:8, sort:'rating', category}),
 //                    badges derived from real fields, real NAAC pills, real
 //                    courses_count + reviews_count, monogram photo placeholder.
-//                    limit:8 keeps a partial card visible on desktop (scroll
-//                    affordance, no dead right edge); arrows render only on
-//                    overflow; the loading skeleton mirrors the card structure.
+//                    One px-5 gutter aligns the title/tabs/first card; the card
+//                    tucks -mt-4 so the active tab's tail merges onto white. Cards
+//                    are min-w-[270px] flex-1 (fill when few, scroll when ≥6); both
+//                    arrows always render (≥2 cards) and dim per scroll direction;
+//                    the loading skeleton mirrors the card structure.
 //   Explore        → real categories from useCollegeCategories() → /search?institutionType=
 //   Why Choose     → static feature columns + /about
 //   Founding 100+  → static campaign banner (gradient + "Partner With Us" →
@@ -50,7 +52,7 @@
 // initialData. The client hooks then render immediately and do not re-fetch on
 // mount (staleTime 5min), so a page view costs zero upstream calls within a TTL.
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { T, C } from '@/lib/tokens';
@@ -224,24 +226,35 @@ export default function LandingView({
   const railRef = useRef<HTMLDivElement>(null);
   const catRef = useRef<HTMLDivElement>(null);
 
-  // Scroll affordance (§6.1as): the Popular Colleges rail only shows its arrows
-  // when the cards actually overflow the container (desktop with limit:8 shows a
-  // partial 6th card, so arrows are meaningful; a wide viewport that fits every
-  // card hides them). Measured on mount, on tab/data change, and on resize.
-  const [railOverflow, setRailOverflow] = useState(false);
-  useEffect(() => {
+  // Scroll affordance (§6.1as): both arrows always render whenever there is
+  // more than one card and each one is enabled/dimmed by whether the rail can
+  // actually scroll that direction (§6.1as addendum). Measured on mount, on
+  // tab/data change, on resize, and after webfonts settle so a late layout shift
+  // cannot leave the flags stale (the old flag only re-measured on
+  // length/category change and a ResizeObserver on the rail itself, which never
+  // fires when only the children's scroll width grows).
+  const [railNav, setRailNav] = useState({ canPrev: false, canNext: false });
+  const measureRail = useCallback(() => {
     const el = railRef.current;
     if (!el) return;
-    const measure = () => setRailOverflow(el.scrollWidth > el.clientWidth + 4);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    window.addEventListener('resize', measure);
+    const overflow = el.scrollWidth > el.clientWidth + 4;
+    setRailNav({
+      canPrev: overflow && el.scrollLeft > 4,
+      canNext: overflow && el.scrollLeft < el.scrollWidth - el.clientWidth - 4,
+    });
+  }, []);
+  useEffect(() => {
+    measureRail();
+    const el = railRef.current;
+    const ro = new ResizeObserver(measureRail);
+    if (el) ro.observe(el);
+    window.addEventListener('resize', measureRail);
+    document.fonts?.ready.then(measureRail).catch(() => {});
     return () => {
       ro.disconnect();
-      window.removeEventListener('resize', measure);
+      window.removeEventListener('resize', measureRail);
     };
-  }, [colleges.length, cat]);
+  }, [measureRail, colleges.length, cat]);
 
   const goSearch = () => {
     router.push(q.trim() ? `/search?query=${encodeURIComponent(q.trim())}` : '/search');
@@ -462,8 +475,9 @@ export default function LandingView({
       {/* ═══ Popular Colleges — tabbed card (user-directed deviation 2026-10-10,
            §6.1c / §6.1as). The tab strip (All + verified categories) sits on top
            of one big StudentCard; picking a tab filters the rail in place via
-           useColleges({institutionType}) on the public limiter class. Arrows and
-           every state live inside the card. ═══ */}
+           useColleges({category}) on the public limiter class. One px-5 gutter
+           aligns title → tab → first card; the card tucks -mt-4 so the active
+           tab lands on white. Arrows and every state live inside the card. ═══ */}
       <section className="py-6">
         <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6">
           <SectionHeader
@@ -479,14 +493,15 @@ export default function LandingView({
               railRef.current?.scrollTo({ left: 0, behavior: 'auto' });
             }}
           />
-          <StudentCard className="relative -mt-3 pt-5 pb-4">
+          <StudentCard className="relative -mt-4 pt-5 pb-4 px-5">
             {isPending && !data ? (
-              <div className="flex gap-4 px-1 pb-1">
+              <div className="flex gap-4 pb-1">
                 {/* Structure-shaped skeleton (§6.1as): mirrors CollegePhotoCard's
                     media aspect + 2-line title + pill row + stat grid + CTA bar at
-                    the same 270px width, so the 3→N data swap causes no layout jump. */}
+                    the same min-w-[270px] flex-1 sizing as the data cards, so the
+                    3→N swap causes no layout jump. The card's px-5 is the gutter. */}
                 {[0, 1, 2, 3, 4].map((i) => (
-                  <div key={i} className="flex w-[270px] shrink-0 flex-col overflow-hidden rounded-2xl bg-lumina-card">
+                  <div key={i} className="flex min-w-[270px] flex-1 flex-col overflow-hidden rounded-2xl bg-lumina-card">
                     <StudentSkeleton className="college-card-media w-full rounded-none" />
                     <div className="flex flex-1 flex-col gap-2 p-4">
                       <StudentSkeleton className="h-4 w-4/5" />
@@ -525,23 +540,34 @@ export default function LandingView({
             ) : (
               <div className="relative">
                 {/* Floating scroll arrows — white circular chips pinned to the
-                    rail's vertical middle, rendered only when the cards overflow
-                    the container (§6.1as). */}
-                {railOverflow && (
+                    rail's vertical middle. Both render whenever there is more than
+                    one card; each is disabled + dimmed only when the rail cannot
+                    scroll that way (§6.1as addendum). -left-2/-right-2 parks each
+                    40px chip half in the card's 20px gutter so it clears the first
+                    card; the rgba border keeps it visible against white. */}
+                {colleges.length > 1 && (
                   <>
                     <button
-                      onClick={() => scroll(railRef, -1)}
-                      className="absolute left-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full hidden md:flex items-center justify-center shadow-md transition hover:shadow-lg"
-                      style={{ background: '#fff', border: `1px solid ${C.border}` }}
+                      onClick={() => railNav.canPrev && scroll(railRef, -1)}
+                      disabled={!railNav.canPrev}
+                      className={`absolute -left-2 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full hidden md:flex items-center justify-center shadow-md transition ${
+                        railNav.canPrev ? 'hover:shadow-lg' : 'opacity-40 cursor-default'
+                      }`}
+                      style={{ background: '#fff', border: '1px solid rgba(0,0,0,0.12)' }}
                       aria-label="Scroll left"
+                      aria-disabled={!railNav.canPrev}
                     >
                       <I.ArrowL size={16} color={T.ink} />
                     </button>
                     <button
-                      onClick={() => scroll(railRef, 1)}
-                      className="absolute right-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full hidden md:flex items-center justify-center shadow-md transition hover:shadow-lg"
-                      style={{ background: '#fff', border: `1px solid ${C.border}` }}
+                      onClick={() => railNav.canNext && scroll(railRef, 1)}
+                      disabled={!railNav.canNext}
+                      className={`absolute -right-2 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full hidden md:flex items-center justify-center shadow-md transition ${
+                        railNav.canNext ? 'hover:shadow-lg' : 'opacity-40 cursor-default'
+                      }`}
+                      style={{ background: '#fff', border: '1px solid rgba(0,0,0,0.12)' }}
                       aria-label="Scroll right"
+                      aria-disabled={!railNav.canNext}
                     >
                       <I.ArrowR size={16} color={T.ink} />
                     </button>
@@ -549,14 +575,15 @@ export default function LandingView({
                 )}
                 <div
                   ref={railRef}
-                  className={`flex gap-4 overflow-x-auto snap-x scroll-pl-5 px-1 pb-1 aur-hide-scrollbar ${isPlaceholderData ? 'opacity-60' : ''}`}
+                  onScroll={measureRail}
+                  className={`flex gap-4 overflow-x-auto snap-x pb-1 aur-hide-scrollbar ${isPlaceholderData ? 'opacity-60' : ''}`}
                 >
                   {colleges.map((c, i) => (
                     <CollegePhotoCard
                       key={c.id}
                       college={c}
                       showHeart
-                      className="w-[270px] shrink-0 snap-start"
+                      className="min-w-[270px] flex-1 snap-start"
                       priority={i < 2}
                     />
                   ))}

@@ -2622,13 +2622,32 @@ made categories a real Super-Admin taxonomy:
   `public-catalog.ts` `getLandingColleges()` fetches `/colleges?sort=rating&limit=8`
   so the ISR-seeded **All** key stays byte-identical to
   `useColleges({limit:8, sort:'rating'})`.
-- **Arrow affordance.** The floating arrows render only when the rail actually
-  overflows (`railOverflow` measured via `scrollWidth > clientWidth + 4` on mount,
-  tab/data change and a `ResizeObserver`); the rail gains `scroll-pl-5` so a snapped
-  card never tucks under the arrow chip.
+- **Gutter + tab tuck (2026-10-10, second addendum).** One 20px gutter runs down
+  the whole block: the strip is `px-5` and the `StudentCard` is `px-5 pt-5 pb-4`,
+  so the section title, the first tab and the first/last card share one left/right
+  edge (matching the 20px vertical rhythm). The card is `-mt-4` (was `-mt-3`) so
+  the active segment bottom and its `h-3 w-3` tail land fully on white, clear of
+  the `rounded-[32px]` corner arc (at the 20px gutter the arc boundary is y≈2.3,
+  the segment bottom sits at y≈4). The skeleton and empty/error states inherit the
+  same gutter because it lives on the card, not the rail.
+- **Arrows (2026-10-10, second addendum).** Both floating chips render whenever
+  `colleges.length > 1` — as guidance — and each is independently **disabled +
+  `opacity-40`** when the rail cannot scroll that direction (`canPrev`/
+  `canNext` measured from `scrollLeft` vs `scrollWidth - clientWidth`). The rail
+  is measured on mount, on tab/data change, on `resize`, on `onScroll`, and after
+  `document.fonts.ready` so a late webfont/media layout shift cannot leave the flags
+  stale. `-left-2`/`-right-2` parks each 40px chip half in the gutter; the chip
+  border is `rgba(0,0,0,0.12)` (not `C.border`) so white chips stay visible on the
+  white card. `scroll-pl-5` and the rail `px-1` were removed (the card gutter is
+  the only offset now).
+- **Self-tuning cards.** The rail cards are `min-w-[270px] flex-1 snap-start`
+  (was `w-[270px] shrink-0`): with 4–5 colleges they grow to fill the white card
+  edge-to-edge (no dead right edge, nothing to scroll → both arrows dimmed); with
+  ≥6 (limit 8) they stay 270px and the rail overflows → arrows light up and scroll.
 - **Skeleton parity.** The loading state is a structure-shaped skeleton (media at
   the card aspect ratio + 2-line title reserve + pill row + stat grid + CTA bar) at
-  `w-[270px]`, five items, so the placeholder→data swap no longer jumps.
+  the same `min-w-[270px] flex-1` sizing as the data cards, five items, so the
+  placeholder→data swap no longer jumps.
 - **Shared card alignment.** `CollegePhotoCard` (`components/college-photo-card.tsx`)
   is now `flex flex-col` with an `flex-1` body, a `min-h-[2.5rem]` (2-line) title
   reserve and an `mt-auto` CTA row, so name/location/pills/stats/CTA baseline-align
