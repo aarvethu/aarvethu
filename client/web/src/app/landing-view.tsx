@@ -15,7 +15,10 @@
 //   Trending chips → static labels → /search?query=<chip>
 //   Stat row ×4    → real counts from usePlatformStats() (migration 028)
 //   Trusted-by     → CSS-initials avatars (no fake photos) + real students count
-//   Popular        → real colleges via useColleges({limit:4, sort:'rating'}),
+//   Popular        → tabbed card (2026-10-10, §6.1c/§6.1as): a segmented strip
+//                    (All + categoryDisplayName() of GET /api/colleges/categories)
+//                    on top of one StudentCard; picking a tab filters the rail in
+//                    place via useColleges({limit:4, sort:'rating', institutionType}),
 //                    badges derived from real fields, real NAAC pills, real
 //                    courses_count + reviews_count, monogram photo placeholder
 //   Explore        → real categories from useCollegeCategories() → /search?institutionType=
@@ -64,6 +67,9 @@ import { useLandingHero } from '@/hooks/use-landing-hero';
 import type { LandingHero } from '@/hooks/use-landing-hero';
 import { categoryVisual, categoryDisplayName } from '@/lib/category-icons';
 import { CollegePhotoCard } from '@/components/college-photo-card';
+import { StudentCard } from '@/components/ui/student-card';
+import { LandingCollegeTabs } from '@/components/landing-college-tabs';
+import type { LandingCollegeTab } from '@/components/landing-college-tabs';
 import ImageMarquee from '@/components/ImageMarquee';
 import { HowItWorks } from '@/components/how-it-works';
 import { WhyAarvethu } from '@/components/why-aarvethu';
@@ -138,10 +144,31 @@ export default function LandingView({
   // usePlatformStats keeps `?? undefined` — an all-zero stats object is still
   // real data.
   const serverColleges = initialColleges?.length ? initialColleges : undefined;
-  const { data, isLoading, error } = useColleges(
-    { limit: 4, sort: 'rating' },
-    { initialData: serverColleges ? { colleges: serverColleges, count: serverColleges.length } : undefined, staleTime: FIVE_MINUTES },
+
+  // Popular Colleges is now a tabbed card (user-directed deviation 2026-10-10,
+  // §6.1c / §6.1as). `cat` holds the active institution type ('' = All, the
+  // default). The All query key stays byte-identical to the ISR-seeded key
+  // (institutionType omitted, not undefined), so a page view still costs zero
+  // upstream calls within the TTL. Filtered tabs ride the public limiter class
+  // and keep the previous rail visible (placeholderData) while they load.
+  const [cat, setCat] = useState('');
+  const collegeFilters = useMemo(
+    () =>
+      cat
+        ? { limit: 4, sort: 'rating' as const, institutionType: cat }
+        : { limit: 4, sort: 'rating' as const },
+    [cat],
   );
+  const { data, isPending, isPlaceholderData, error } = useColleges(collegeFilters, {
+    // initialData only seeds the All entry — attaching it to a filtered key
+    // would show unfiltered colleges under a filtered tab.
+    initialData:
+      !cat && serverColleges
+        ? { colleges: serverColleges, count: serverColleges.length }
+        : undefined,
+    staleTime: FIVE_MINUTES,
+    placeholderData: (prev) => prev,
+  });
   const colleges = data?.colleges ?? [];
 
   // Location selector options come from the lightweight facets aggregate rather
@@ -155,6 +182,16 @@ export default function LandingView({
 
   const { data: stats } = usePlatformStats(initialStats ?? undefined, FIVE_MINUTES);
   const { data: categories } = useCollegeCategories(initialCategories?.length ? initialCategories : undefined, FIVE_MINUTES);
+
+  // Tab labels reuse the category payload already warmed by ISR and consumed by
+  // the Explore-by-Category section below — one payload, no new fetch (§3.9).
+  const collegeTabs = useMemo<LandingCollegeTab[]>(
+    () => [
+      { value: '', label: 'All' },
+      ...(categories ?? []).map((c) => ({ value: c.category, label: categoryDisplayName(c.category) })),
+    ],
+    [categories],
+  );
 
   // §6.1y — partner rails from the DB. Grouped by kind, ordered by position.
   const { data: partnersData, isLoading: partnersLoading } = useLandingPartners(initialPartners?.length ? initialPartners : undefined, FIVE_MINUTES);
@@ -394,7 +431,11 @@ export default function LandingView({
         </div>
       </section>
 
-      {/* ═══ Popular Colleges — rich cards (ditto §6.1c redesign) ═══ */}
+      {/* ═══ Popular Colleges — tabbed card (user-directed deviation 2026-10-10,
+           §6.1c / §6.1as). The tab strip (All + verified categories) sits on top
+           of one big StudentCard; picking a tab filters the rail in place via
+           useColleges({institutionType}) on the public limiter class. Arrows and
+           every state live inside the card. ═══ */}
       <section className="py-6">
         <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6">
           <SectionHeader
@@ -402,66 +443,73 @@ export default function LandingView({
             viewAllLabel="View all colleges →"
             onViewAll={() => router.push('/search')}
           />
-        </div>
-
-        {isLoading ? (
-          <div className="flex gap-4 px-4 sm:px-5 lg:px-6 max-w-[1536px] mx-auto">
-            {[0, 1, 2].map((i) => (
-              <StudentSkeleton key={i} className="h-[340px] w-[270px] shrink-0" />
-            ))}
-          </div>
-        ) : error ? (
-          <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6">
-            {error instanceof RateLimitError ? (
-              <EmptyState
-                title="High traffic right now"
-                description={`We're retrying automatically in about ${Math.max(1, Math.ceil(error.retryAfterMs / 1000))}s.`}
-              />
-            ) : (
-              <EmptyState title="Unable to load colleges" description="Please try again later." />
-            )}
-          </div>
-        ) : colleges.length === 0 ? (
-          <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6">
-            <EmptyState title="No verified colleges available yet" />
-          </div>
-        ) : (
-          <div className="relative max-w-[1536px] mx-auto">
-            {/* Floating scroll arrows — white circular chips pinned to the rail's
-                vertical middle. Anchored to the max-w-[1536px] rail (not the full
-                section width) so they sit right beside the cards, not at the
-                screen edge. Half-overlapping the card edges (image ditto). */}
-            <button
-              onClick={() => scroll(railRef, -1)}
-              className="absolute left-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full hidden md:flex items-center justify-center shadow-md transition hover:shadow-lg"
-              style={{ background: '#fff', border: `1px solid ${C.border}` }}
-              aria-label="Scroll left"
-            >
-              <I.ArrowL size={16} color={T.ink} />
-            </button>
-            <button
-              onClick={() => scroll(railRef, 1)}
-              className="absolute right-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full hidden md:flex items-center justify-center shadow-md transition hover:shadow-lg"
-              style={{ background: '#fff', border: `1px solid ${C.border}` }}
-              aria-label="Scroll right"
-            >
-              <I.ArrowR size={16} color={T.ink} />
-            </button>
-            <CardRail>
-              <div ref={railRef} className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-[1536px] mx-auto pb-3 snap-x">
-                {colleges.map((c, i) => (
-                  <CollegePhotoCard
-                    key={c.id}
-                    college={c}
-                    showHeart
-                    className="w-[270px] shrink-0 snap-start"
-                    priority={i < 2}
-                  />
+          <LandingCollegeTabs
+            tabs={collegeTabs}
+            active={cat}
+            onChange={(v) => {
+              setCat(v);
+              railRef.current?.scrollTo({ left: 0, behavior: 'auto' });
+            }}
+          />
+          <StudentCard className="relative -mt-3 pt-5 pb-4">
+            {isPending && !data ? (
+              <div className="flex gap-4 px-1 pb-1">
+                {[0, 1, 2].map((i) => (
+                  <StudentSkeleton key={i} className="h-[340px] w-[270px] shrink-0" />
                 ))}
               </div>
-            </CardRail>
-          </div>
-        )}
+            ) : error ? (
+              error instanceof RateLimitError ? (
+                <EmptyState
+                  title="High traffic right now"
+                  description={`We're retrying automatically in about ${Math.max(1, Math.ceil(error.retryAfterMs / 1000))}s.`}
+                />
+              ) : (
+                <EmptyState title="Unable to load colleges" description="Please try again later." />
+              )
+            ) : colleges.length === 0 ? (
+              <EmptyState
+                title={cat ? `No verified ${categoryDisplayName(cat)} colleges yet` : 'No verified colleges available yet'}
+                description={cat ? 'Try another category — new colleges are added as they are verified.' : undefined}
+              />
+            ) : (
+              <div className="relative">
+                {/* Floating scroll arrows — white circular chips pinned to the
+                    rail's vertical middle, now inside the big card. */}
+                <button
+                  onClick={() => scroll(railRef, -1)}
+                  className="absolute left-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full hidden md:flex items-center justify-center shadow-md transition hover:shadow-lg"
+                  style={{ background: '#fff', border: `1px solid ${C.border}` }}
+                  aria-label="Scroll left"
+                >
+                  <I.ArrowL size={16} color={T.ink} />
+                </button>
+                <button
+                  onClick={() => scroll(railRef, 1)}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full hidden md:flex items-center justify-center shadow-md transition hover:shadow-lg"
+                  style={{ background: '#fff', border: `1px solid ${C.border}` }}
+                  aria-label="Scroll right"
+                >
+                  <I.ArrowR size={16} color={T.ink} />
+                </button>
+                <div
+                  ref={railRef}
+                  className={`flex gap-4 overflow-x-auto snap-x px-1 pb-1 aur-hide-scrollbar ${isPlaceholderData ? 'opacity-60' : ''}`}
+                >
+                  {colleges.map((c, i) => (
+                    <CollegePhotoCard
+                      key={c.id}
+                      college={c}
+                      showHeart
+                      className="w-[270px] shrink-0 snap-start"
+                      priority={i < 2}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </StudentCard>
+        </div>
       </section>
 
       {/* ═══ Explore by Category — real categories (ditto §6.1c redesign) ═══ */}

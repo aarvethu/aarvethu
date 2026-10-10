@@ -344,9 +344,9 @@ the hero file; flip to a baked-in script if the hero is re-exported with it.
 | Stat row ×4 | icons + **real** counts | `usePlatformStats()` (`/colleges/stats`, migration 028) |
 | "Trusted by N students" | CSS-initials avatars (no fake photos) + **real** students count | `usePlatformStats()` |
 | Quick actions ×6 | Find→`/search` · Compare→`/compare` · Courses→`/search` · Fees→`/search?sort=fees_low` · Trends→`/cutoff-predictor` · Verify→`/about` | real routes |
-| Popular Colleges | 4 rich cards `useColleges({limit:4, sort:'rating'})` (ditto redesign): title **"Popular Colleges"** `text-2xl font-bold` + muted subtitle + blue **"View all colleges →"** → `/search`; floating white circular arrows anchored to the `max-w-6xl` rail (near the carousel, not the screen edge); card = `h-40` photo + white **badge pill overlaid top-left ON the photo** (colored icon + label), bold name, blue-pin location, ownership pill (lavender/blue) + **real NAAC pill**, two-column **stat grid** (Courses + Reviews, icon in soft tint square, bold value over muted label), **orange** outline `View Details →` → `/colleges/:id` | real `GET /api/colleges` |
+| Popular Colleges | **tabbed card** (user-directed deviation 2026-10-10, §6.1as): title **"Popular Colleges"** `text-2xl font-bold` + blue **"View all colleges →"** → `/search`; segmented `LandingCollegeTabs` strip (`components/landing-college-tabs.tsx`) — leading **All** + one tab per verified category (`categoryDisplayName()` of `GET /api/colleges/categories`) — sits on top of one `StudentCard` (`-mt-3`, active tab = solid action-orange `rounded-t-xl` segment + tail curl onto the card, inactive = `C.bubble` pills, `.aur-hide-scrollbar` horizontal scroll); picking a tab filters in place via `useColleges({limit:4, sort:'rating', institutionType})` with `placeholderData` on the public limiter class, the **All** query key byte-identical to the ISR-seeded key; **floating white circular arrows** now inside the card; skeleton/empty/error live inside the card; card = `h-40` photo + white **badge pill overlaid top-left ON the photo** (colored icon + label), bold name, blue-pin location, ownership pill + **real NAAC pill**, two-column **stat grid** (Courses + Reviews), **orange** outline `View Details →` → `/colleges/:id` | real `GET /api/colleges` (+ `GET /api/colleges/categories` for the tabs) |
 | Card photo slot | the college's **own uploaded building image** (`image_url`, migration 032, presigned R2/MinIO URL) via `collegeImage()` — falls back to representative stock Unsplash campus photos when not uploaded (deterministic by college id hash — same college → same photo; §6.1c precedent). Uploaded photos propagate to every card + public profile at once. Requires `images.unsplash.com` + MinIO/R2 hostnames in `next.config.js` `images.remotePatterns` (dev `localhost:9000`, prod `**.r2.cloudflarestorage.com` — the real R2 presigned URL host, not `cloudflaredomain.com`) | real upload + honest stock fallback |
-| Explore by Category | title **"Explore by Category"** + blue **"View all categories →"** → `/search`; **floating white circular arrows** anchored to the `max-w-6xl` rail (image ditto, same as Popular Colleges); tiles `useCollegeCategories()` (**only categories present in verified data, exact real counts — no `+`, no fabricated figures**) → `/search?institutionType=…`; per-category **react-icons** FA5 glyph in a soft-tint square + accent color + short display name (trailing `College` stripped) via `lib/category-icons.tsx` (`categoryVisual`/`categoryDisplayName`). **Documented deviation:** the image's static emoji glyphs and fabricated 600+/800+/200+ counts are replaced with real react-icons and exact real counts (`lib/category-icons.tsx`) | real `GET /api/colleges/categories` |
+| Explore by Category | title **"Explore by Category"** + blue **"View all categories →"** → `/search`; **floating white circular arrows** anchored to the `max-w-6xl` rail (image ditto, same as Popular Colleges); tiles `useCollegeCategories()` (**only categories present in verified data, exact real counts — no `+`, no fabricated figures**) → `/search?institutionType=…`; per-category **react-icons** FA5 glyph in a soft-tint square + accent color + short display name (trailing `College` stripped) via `lib/category-icons.tsx` (`categoryVisual`/`categoryDisplayName`). **Documented deviation:** the image's static emoji glyphs and fabricated 600+/800+/200+ counts are replaced with real react-icons and exact real counts (`lib/category-icons.tsx`). The same `GET /api/colleges/categories` payload now also feeds the Popular Colleges tab strip (§6.1as) — one payload, two sections, no new endpoint | real `GET /api/colleges/categories` |
 | Founding 100+ Partners | campaign banner now leading the content column **above How it works** (moved 2026-10-09, §6.1aq; gradient `#F5B041→#D4880F`, "Founding 100+ Partners" eyebrow, "Be among the first 100+ institutions…" + orange `Partner With Us` → `/partner/founding100`) | static copy + real route |
 | Learning Partners rail | exactly 2 placeholder tiles (`founding-learning-01/02.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain`; wrapper carries `id="learning-partners"` + `scroll-mt-24` | static asset |
 | Career Partners rail | exactly 5 placeholder tiles (`founding-career-01..05.webp`) — `SectionHeader` + `CardRail`, 220px-wide 16:9 tiles, `object-contain`; wrapper carries `id="career-partners"` + `scroll-mt-24` (added 2026-10-09, §6.1aq) | static asset |
@@ -2562,3 +2562,52 @@ walkthrough at 360/768/1280 across `/`, `/about`, `/partner`,
 a bogus URL, `/login`. Checklist: identical header spec everywhere; footer on all
 public routes; no off-scale radii; zero new hex; no gated links in the logged-out
 nav. No Playwright (retired, AGENTS §4).
+
+### §6.1as Popular Colleges tabbed card (user-directed deviation, 2026-10-10)
+
+The uploaded segmented-tab mock supersedes the plain left-to-right rail treatment
+of the Popular Colleges section (the former §6.1c "ditto" rail). No server,
+migration, RLS, rate-limit, hook, or ISR-payload change (§6.1ah): every piece
+already existed — the `institutionType` filter on `GET /api/colleges`, the
+`GET /api/colleges/categories` payload already fetched by the landing page and
+seeded by ISR, and the public limiter class that `/api/colleges*` already sits in.
+
+- **New component.** `client/web/src/components/landing-college-tabs.tsx` —
+  presentational `LandingCollegeTabs({ tabs, active, onChange })` (`role="tablist"`/
+  `role="tab"`/`aria-selected`, previewed by `college-profile/profile-tabs.tsx`).
+  Active tab: solid `T.action` `#FF6600`, white `text-sm font-semibold`,
+  `rounded-t-xl` (12px segmented-control radius, §3.8b), plus a `h-3 w-3` tail
+  (`rounded` hook) absolutely positioned at its bottom-left that paints over the
+  card. Inactive: `C.bubble` pills, `T.ink` text. Strip is `relative z-10
+  overflow-x-auto pb-3 aur-hide-scrollbar`; the `pb-3` padding box keeps the tail
+  inside the clip region so `overflow-x-auto` never cuts it.
+- **Section.** The strip and one `StudentCard` (`-mt-3 pt-5 pb-4`) share the
+  section's `max-w-[1536px]` `PAGE_CONTAINER`; the card's top edge meets the tab
+  baseline. The card holds **all** states (skeleton / `RateLimitError`/generic
+  error / empty / rail) — it is the new section chrome. Arrows moved inside the
+  card, anchored to the rail's vertical middle.
+- **Data.** `cat` state (`'' = All`) drives `useColleges({limit:4, sort:'rating',
+  institutionType?})` with `placeholderData: (prev) => prev` so a tab switch keeps
+  the previous rail dimmed (`opacity-60` while `isPlaceholderData`) instead of
+  flashing a skeleton. `initialData` is attached only when `!cat` and the ISR
+  payload is non-empty (the 2026-09-30b empty-payload rule), so the **All** query
+  key stays byte-identical to today's and a page view still costs zero upstream
+  calls within the 5-min TTL; filtered tabs use the public limiter class. The tab
+  labels are `categoryDisplayName()` of the shared category payload — no new fetch.
+- **Behavior.** In-place filtering (a documented assumption — the tabs do not
+  navigate). Rail scroll resets to the left on tab change. If the categories read
+  fails/empty, only the **All** tab renders and the section degrades to today's
+  rail. Lead/sponsorship billing rides the existing card-click path unchanged
+  (§3.8c).
+- **Color / radii.** Only `T.action`/`C.bubble`/`T.ink` and `--lumina-*` classes —
+  no new hex (§3.8); `rounded-t-xl` on the segment and `rounded-full` pills
+  (§3.8b). The `#fff`/`C.border` arrow chips are unchanged.
+- **Files:** `client/web/src/components/landing-college-tabs.tsx` (new),
+  `client/web/src/app/landing-view.tsx`.
+- **Verification.** `npx tsc --noEmit && npm run lint && npm run build`; manual
+  walkthrough against the seeded dev stack at 375/768/1280 — strip renders from
+  the API, **All** shows today's popular set, each tab filters the rail, the tail
+  and geometry match the uploaded image, arrows scroll inside the card, every
+  state renders inside the card, and the strip scrolls with a hidden scrollbar on
+  phones. No server restart needed (no Go changes). No Playwright (retired, AGENTS
+  §4).
