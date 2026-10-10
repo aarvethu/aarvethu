@@ -77,6 +77,10 @@ cd "$WORKSPACE"
 
 if port_is_in_use 3000; then
   echo "  ✗ Port :3000 is already in use. Stop the existing Next.js process before running this launcher." >&2
+  echo "    If a stray \`npm run dev\` holds :3000, do NOT start a second one: Next.js" >&2
+  echo "    silently moves it to :3001 and the two share client/web/.next, clobbering" >&2
+  echo "    each other's chunks (404s on main-app.js / app-pages-internals.js / page.css)." >&2
+  echo "    Stop it first, then rerun this launcher — or run \`npm run dev\` once in client/web." >&2
   exit 1
 fi
 if port_is_in_use 8080; then
