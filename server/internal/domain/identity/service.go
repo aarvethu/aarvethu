@@ -95,8 +95,11 @@ func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest, 
 	if req.Role == "college" {
 		// Partner registration validation — mirrors the reference PartnerWithUs
 		// submit() checks in exact order (aarvethu-app-v8.html:1168-1191).
-		if req.InstitutionType == "" {
-			return nil, "", "", phttp.NewBadRequest("Select an institution type.")
+		if len(req.CategoryIds) == 0 {
+			return nil, "", "", phttp.NewBadRequest("Pick at least one category.")
+		}
+		if len(req.CategoryIds) > 8 {
+			return nil, "", "", phttp.NewBadRequest("Pick at most 8 categories.")
 		}
 		if req.Ownership == "" {
 			return nil, "", "", phttp.NewBadRequest("Select an ownership type.")
@@ -194,7 +197,7 @@ func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest, 
 		collegeID, _, err := s.repo.CreateCollege(ctx, tx, &CollegeSeed{
 			Name:            req.Name,
 			ShortName:       req.ShortName,
-			InstitutionType: req.InstitutionType,
+			CategoryIds:     req.CategoryIds,
 			Ownership:       req.Ownership,
 			State:           req.State,
 			City:            req.City,

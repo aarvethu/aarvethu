@@ -23,8 +23,13 @@
  	// Partner registration fields (role=college). Mirrors the reference
  	// PartnerWithUs form (aarvethu-app-v8.html:1162-1224) and the
  	// catalog.colleges + college_representative columns (db-schema.md §5.1/§5.3).
- 	InstitutionType string `json:"institutionType,omitempty"`
- 	Ownership       string `json:"ownership,omitempty"`
+	// CategoryIds are the admin-authored category UUIDs the college belongs to
+	// (migration 074, ≥1 required). Supersedes the legacy single-value
+	// InstitutionType, which is now a server-derived mirror of the primary
+	// category; the field is retained only for source compatibility.
+	CategoryIds     []string `json:"categoryIds,omitempty"`
+	InstitutionType string   `json:"institutionType,omitempty"`
+	Ownership       string   `json:"ownership,omitempty"`
  	ShortName       string `json:"shortName,omitempty"`
  	EstablishedYear *int   `json:"establishedYear,omitempty"`
  	Website         string `json:"website,omitempty"`

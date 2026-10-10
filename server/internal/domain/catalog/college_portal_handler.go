@@ -47,6 +47,7 @@ func (h *PortalHandler) Routes(r chi.Router) {
 		r.Get("/portal/motivation", h.GetMotivation)
 		r.Patch("/profile", h.UpdateProfile)
 		r.Patch("/scholarships", h.UpdateScholarships)
+		r.Put("/categories", h.UpdateCategories)
 		r.Post("/submit-verification", h.SubmitVerification)
 		r.Post("/growth/unlock", h.UnlockGrowthLevel)
 		r.Post("/media/image", h.UploadImage)
@@ -77,6 +78,7 @@ func (h *PortalHandler) AdminRoutes(r chi.Router) {
 		r.Get("/profile", h.GetPortal)
 		r.Patch("/profile", h.UpdateProfile)
 		r.Patch("/scholarships", h.UpdateScholarships)
+		r.Put("/categories", h.UpdateCategories)
 		r.Post("/media/image", h.UploadImage)
 		r.Post("/media/logo", h.UploadLogo)
 		r.Post("/media/photos", h.UploadPhoto)
@@ -317,6 +319,29 @@ func (h *PortalHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Profile saved."})
+}
+
+// UpdateCategories handles PUT /college/categories {category_ids:[...]} — the
+// college's category membership card (migration 074). The institution_type
+// mirror is updated server-side in the same transaction.
+func (h *PortalHandler) UpdateCategories(w http.ResponseWriter, r *http.Request) {
+	collegeID, ok := h.requireCollege(w, r)
+	if !ok {
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+	var body struct {
+		CategoryIds []string `json:"category_ids"`
+	}
+	if err := phttp.Decode(r, &body); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if err := h.svc.UpdateCategories(r.Context(), tx, collegeID, body.CategoryIds); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Categories saved."})
 }
 
 // UploadImage handles POST /college/media/image (multipart) — the college

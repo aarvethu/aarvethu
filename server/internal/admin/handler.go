@@ -110,6 +110,11 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/profile-schema/fields", h.CreateSchemaField)
 		r.Patch("/profile-schema/fields/{id}", h.UpdateSchemaField)
 		r.Delete("/profile-schema/fields/{id}", h.DeleteSchemaField)
+		// College category taxonomy (migration 074).
+		r.Get("/college-categories", h.GetCollegeCategories)
+		r.Post("/college-categories", h.CreateCollegeCategory)
+		r.Patch("/college-categories/{id}", h.UpdateCollegeCategory)
+		r.Delete("/college-categories/{id}", h.DeleteCollegeCategory)
 		// Incident console (server-architecture.md §5.18). Static children are
 		// registered before {id} so chi prefers them.
 		r.Get("/incidents", h.ListIncidents)

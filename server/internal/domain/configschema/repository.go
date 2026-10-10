@@ -129,3 +129,33 @@ func (r *Repository) LoadGrowthMetrics(ctx context.Context, tx pgx.Tx) ([]Growth
 	}
 	return out, rows.Err()
 }
+
+// LoadCollegeCategories reads every category (active and inactive) with its
+// verified-college count, ordered for the admin console. The count is computed
+// live so a deactivation never changes a historical number silently.
+func (r *Repository) LoadCollegeCategories(ctx context.Context, tx pgx.Tx) ([]CollegeCategory, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT cc.id::text, cc.slug, cc.name, cc.icon, COALESCE(cc.color, ''),
+		       cc.active, cc.sort_order,
+		       COUNT(c.id) FILTER (WHERE c.id IS NOT NULL)
+		FROM system.college_categories cc
+		LEFT JOIN catalog.college_category_links l ON l.category_id = cc.id
+		LEFT JOIN catalog.colleges c ON c.id = l.college_id
+		  AND c.deleted_at IS NULL AND c.partner_status = 'verified'
+		GROUP BY cc.id, cc.slug, cc.name, cc.icon, cc.color, cc.active, cc.sort_order
+		ORDER BY cc.sort_order ASC, cc.name ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []CollegeCategory{}
+	for rows.Next() {
+		var c CollegeCategory
+		if err := rows.Scan(&c.ID, &c.Slug, &c.Name, &c.Icon, &c.Color,
+			&c.Active, &c.SortOrder, &c.CollegeCount); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}

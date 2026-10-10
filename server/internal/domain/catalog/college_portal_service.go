@@ -219,8 +219,14 @@ func (s *PortalService) GetPortal(ctx context.Context, tx pgx.Tx, collegeID, use
 		return nil, err
 	}
 
+	categories, err := s.repo.ListCollegeCategoryRefs(ctx, tx, collegeID)
+	if err != nil {
+		return nil, err
+	}
+
 	payload := map[string]interface{}{
 		"college":        detail,
+		"categories":     categories,
 		"completion":     completion,
 		"arv":            arv,
 		"analytics":      analytics,
@@ -270,6 +276,36 @@ func (s *PortalService) GetPortal(ctx context.Context, tx pgx.Tx, collegeID, use
 		payload["growth"] = growth
 	}
 	return payload, nil
+}
+
+// UpdateCategories replaces the college's category membership (PUT
+// /college/categories). ≥1 and ≤8, all existing and active, deduplicated; the
+// SECURITY DEFINER fn's wall is the outer authority for creation, but the
+// editor path validates here first for a friendly 4xx.
+func (s *PortalService) UpdateCategories(ctx context.Context, tx pgx.Tx, collegeID string, ids []string) error {
+	seen := map[string]bool{}
+	clean := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		clean = append(clean, id)
+	}
+	if len(clean) == 0 {
+		return phttp.NewBadRequest("Pick at least one category.")
+	}
+	if len(clean) > 8 {
+		return phttp.NewBadRequest("Pick at most 8 categories.")
+	}
+	n, err := s.repo.CountActiveCategories(ctx, tx, clean)
+	if err != nil {
+		return err
+	}
+	if n != len(clean) {
+		return phttp.NewBadRequest("One or more categories are no longer available.")
+	}
+	return s.repo.ReplaceCollegeCategories(ctx, tx, collegeID, clean)
 }
 
 // arvLevelFor selects the reference level + next level for a score.

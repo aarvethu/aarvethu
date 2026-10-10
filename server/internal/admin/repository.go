@@ -53,7 +53,8 @@ type CollegeRow struct {
 // CreateCollegeAccountParams is the persistence shape for a support-provisioned
 // college login and its draft catalog profile.
 type CreateCollegeAccountParams struct {
-	Name, ShortName, InstitutionType, Ownership     string
+	Name, ShortName, Ownership                      string
+	CategoryIds                                     []string
 	State, City, District, Locality, Pin, Address   string
 	Website, OfficialEmail, OfficialPhone, AltPhone string
 	RepName, RepDesignation, RepEmail, RepMobile    string
@@ -67,11 +68,12 @@ func (r *Repository) CreateCollegeAccount(ctx context.Context, tx pgx.Tx, p Crea
 	var collegeID, collegeCode string
 	err := tx.QueryRow(ctx, `
 		SELECT college_id, college_code FROM platform.fn_create_college(
-		  $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
-		p.Name, nullString(p.ShortName), p.InstitutionType, p.Ownership, p.State, p.City,
+		  $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19::uuid[])`,
+		p.Name, nullString(p.ShortName), p.Ownership, p.State, p.City,
 		nullString(p.District), nullString(p.Locality), nullString(p.Pin), nullString(p.Address),
 		nullString(p.Website), p.OfficialEmail, nullString(p.OfficialPhone), nullString(p.AltPhone),
 		p.EstablishedYear, p.RepName, nullString(p.RepDesignation), nullString(p.RepEmail), nullString(p.RepMobile),
+		p.CategoryIds,
 	).Scan(&collegeID, &collegeCode)
 	if err != nil {
 		return "", err

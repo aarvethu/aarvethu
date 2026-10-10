@@ -207,6 +207,7 @@ func (h *Handler) SearchColleges(w http.ResponseWriter, r *http.Request) {
 		State:       q.Get("state"),
 		Ownership:   normalizeOwnership(q.Get("ownership")),
 		Type:        q.Get("institutionType"),
+		Category:    q.Get("category"),
 		Sort:        q.Get("sort"),
 		CourseLevel: q.Get("courseLevel"),
 	}

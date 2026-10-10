@@ -18,9 +18,11 @@
 package admin
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/aarvethu/server/internal/domain/configschema"
 	phttp "github.com/aarvethu/server/internal/platform/http"
@@ -313,6 +315,137 @@ func (h *Handler) DeleteSchemaField(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = h.repo.InsertAuditLog(r.Context(), tx, email, "admin", "Profile field disabled", "system.profile_fields")
 	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Field disabled."})
+}
+
+// ── College categories (migration 074) ──────────────────────────────────────
+
+// GetCollegeCategories handles GET /admin/college-categories.
+func (h *Handler) GetCollegeCategories(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.requireAdmin(w, r); !ok {
+		return
+	}
+	cats, err := h.cfg.LoadCollegeCategories(r.Context(), pmw.GetTx(r.Context()))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{
+		"categories": cats,
+		"icons":      configschema.CollegeCategoryIcons,
+	})
+}
+
+// CreateCollegeCategory handles POST /admin/college-categories.
+func (h *Handler) CreateCollegeCategory(w http.ResponseWriter, r *http.Request) {
+	email, ok := h.requireSuperAdmin(w, r)
+	if !ok {
+		return
+	}
+	var c configschema.CollegeCategory
+	if err := phttp.Decode(r, &c); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if err := configschema.ValidateCollegeCategory(c); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+	created, err := h.cfg.CreateCollegeCategory(r.Context(), tx, c)
+	if err != nil {
+		if writeCategoryConflict(w, err) {
+			return
+		}
+		phttp.WriteError(w, err)
+		return
+	}
+	_ = h.repo.InsertAuditLog(r.Context(), tx, email, "admin", "College category created: "+c.Name, "system.college_categories")
+	phttp.JSON(w, http.StatusCreated, created)
+}
+
+// UpdateCollegeCategory handles PATCH /admin/college-categories/{id}.
+func (h *Handler) UpdateCollegeCategory(w http.ResponseWriter, r *http.Request) {
+	email, ok := h.requireSuperAdmin(w, r)
+	if !ok {
+		return
+	}
+	id := chi.URLParam(r, "id")
+	if !phttp.ValidUUID(id) {
+		phttp.Error(w, http.StatusBadRequest, "invalid category id")
+		return
+	}
+	var c configschema.CollegeCategory
+	if err := phttp.Decode(r, &c); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	c.ID = id
+	if err := configschema.ValidateCollegeCategory(c); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+	if err := h.cfg.UpdateCollegeCategory(r.Context(), tx, c); err != nil {
+		if writeCategoryConflict(w, err) {
+			return
+		}
+		phttp.WriteError(w, err)
+		return
+	}
+	_ = h.repo.InsertAuditLog(r.Context(), tx, email, "admin", "College category updated: "+c.Name, "system.college_categories")
+	cats, err := h.cfg.LoadCollegeCategories(r.Context(), tx)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{
+		"categories": cats,
+		"icons":      configschema.CollegeCategoryIcons,
+	})
+}
+
+// DeleteCollegeCategory handles DELETE /admin/college-categories/{id}. A
+// category still linked to colleges cannot be deleted; the admin is told to
+// deactivate instead (409).
+func (h *Handler) DeleteCollegeCategory(w http.ResponseWriter, r *http.Request) {
+	email, ok := h.requireSuperAdmin(w, r)
+	if !ok {
+		return
+	}
+	id := chi.URLParam(r, "id")
+	if !phttp.ValidUUID(id) {
+		phttp.Error(w, http.StatusBadRequest, "invalid category id")
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+	if err := h.cfg.DeleteCollegeCategory(r.Context(), tx, id); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			phttp.Error(w, http.StatusConflict, "This category is in use by colleges. Deactivate it instead of deleting.")
+			return
+		}
+		phttp.WriteError(w, err)
+		return
+	}
+	_ = h.repo.InsertAuditLog(r.Context(), tx, email, "admin", "College category deleted", "system.college_categories")
+	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Category deleted."})
+}
+
+// writeCategoryConflict maps the unique-slug/name and FK violations to friendly
+// 409s, returning true when it wrote a response.
+func writeCategoryConflict(w http.ResponseWriter, err error) bool {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case "23505":
+			phttp.Error(w, http.StatusConflict, "A category with that name or slug already exists.")
+			return true
+		case "23503":
+			phttp.Error(w, http.StatusConflict, "This category is in use by colleges. Deactivate it instead of deleting.")
+			return true
+		}
+	}
+	return false
 }
 
 // growthSources returns the code-provided data-source registry for the dropdown.

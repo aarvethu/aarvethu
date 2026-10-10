@@ -672,3 +672,60 @@ func (r *Repository) PortalMotivation(ctx context.Context, tx pgx.Tx, collegeID 
 		PlatformWeeklyApps: weekly,
 	}, nil
 }
+
+// ListCollegeCategoryRefs returns the college's categories for the portal
+// payload (primary first). Read path for the profile editor's category card.
+func (r *Repository) ListCollegeCategoryRefs(ctx context.Context, tx pgx.Tx, collegeID string) ([]CategoryRef, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT cc.id::text, cc.slug, cc.name, cc.icon
+		FROM catalog.college_category_links l
+		JOIN system.college_categories cc ON cc.id = l.category_id
+		WHERE l.college_id = $1::uuid
+		ORDER BY l.is_primary DESC, cc.sort_order, cc.name`, collegeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []CategoryRef{}
+	for rows.Next() {
+		var c CategoryRef
+		if err := rows.Scan(&c.ID, &c.Slug, &c.Name, &c.Icon); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// CountActiveCategories returns how many of the supplied ids exist and are
+// active (used to validate a category pick before it reaches the FK).
+func (r *Repository) CountActiveCategories(ctx context.Context, tx pgx.Tx, ids []string) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx,
+		`SELECT count(*) FROM system.college_categories WHERE id = ANY($1::uuid[]) AND active`, ids).Scan(&n)
+	return n, err
+}
+
+// ReplaceCollegeCategories replaces the college's category links in one
+// transaction (delete-all then insert, primary first) and keeps the derived
+// institution_type mirror equal to the primary category's name. The deferred
+// constraint trigger (074) validates the ≥1 invariant at commit.
+func (r *Repository) ReplaceCollegeCategories(ctx context.Context, tx pgx.Tx, collegeID string, categoryIDs []string) error {
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM catalog.college_category_links WHERE college_id = $1::uuid`, collegeID); err != nil {
+		return err
+	}
+	for i, cid := range categoryIDs {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO catalog.college_category_links (college_id, category_id, is_primary)
+			VALUES ($1::uuid, $2::uuid, $3)`, collegeID, cid, i == 0); err != nil {
+			return err
+		}
+	}
+	_, err := tx.Exec(ctx, `
+		UPDATE catalog.colleges
+		SET institution_type = (SELECT name FROM system.college_categories WHERE id = $2::uuid),
+		    updated_at = now()
+		WHERE id = $1::uuid`, collegeID, categoryIDs[0])
+	return err
+}

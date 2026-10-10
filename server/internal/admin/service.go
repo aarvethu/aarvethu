@@ -30,10 +30,10 @@ var adminEmailRegex = regexp.MustCompile(`^[^@]+@[^@]+\.[^@]+$`)
 var freeMailDomains = map[string]bool{"gmail.com": true, "yahoo.com": true, "outlook.com": true, "hotmail.com": true, "icloud.com": true, "rediffmail.com": true}
 
 type CreateCollegeAccountRequest struct {
-	Name            string `json:"name"`
-	ShortName       string `json:"short_name"`
-	InstitutionType string `json:"institution_type"`
-	Ownership       string `json:"ownership"`
+	Name            string   `json:"name"`
+	ShortName       string   `json:"short_name"`
+	CategoryIds     []string `json:"category_ids"`
+	Ownership       string   `json:"ownership"`
 	State           string `json:"state"`
 	City            string `json:"city"`
 	District        string `json:"district"`
@@ -68,8 +68,11 @@ func NewService(repo *Repository) *Service {
 
 func (s *Service) CreateCollegeAccount(ctx context.Context, tx pgx.Tx, actorEmail, actorRole string, req CreateCollegeAccountRequest) (*CollegeCredentials, error) {
 	req.Name, req.OfficialEmail, req.RepName = strings.TrimSpace(req.Name), strings.ToLower(strings.TrimSpace(req.OfficialEmail)), strings.TrimSpace(req.RepName)
-	if req.InstitutionType == "" {
-		return nil, phttp.NewBadRequest("Select an institution type.")
+	if len(req.CategoryIds) == 0 {
+		return nil, phttp.NewBadRequest("Pick at least one category.")
+	}
+	if len(req.CategoryIds) > 8 {
+		return nil, phttp.NewBadRequest("Pick at most 8 categories.")
 	}
 	if req.Ownership == "" {
 		return nil, phttp.NewBadRequest("Select an ownership type.")
@@ -106,7 +109,7 @@ func (s *Service) CreateCollegeAccount(ctx context.Context, tx pgx.Tx, actorEmai
 		return nil, fmt.Errorf("hash password: %w", err)
 	}
 	id, err := s.repo.CreateCollegeAccount(ctx, tx, CreateCollegeAccountParams{
-		Name: req.Name, ShortName: req.ShortName, InstitutionType: req.InstitutionType, Ownership: req.Ownership,
+		Name: req.Name, ShortName: req.ShortName, CategoryIds: req.CategoryIds, Ownership: req.Ownership,
 		State: req.State, City: req.City, District: req.District, Locality: req.Locality, Pin: req.Pin, Address: req.Address,
 		Website: req.Website, OfficialEmail: req.OfficialEmail, OfficialPhone: req.OfficialPhone, AltPhone: req.AltPhone,
 		EstablishedYear: req.EstablishedYear, RepName: req.RepName, RepDesignation: req.RepDesignation,

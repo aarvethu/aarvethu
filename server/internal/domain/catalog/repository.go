@@ -67,9 +67,24 @@ type PlatformStats struct {
 
 // CategoryCount is one institution-type bucket for the landing page
 // "Explore by Category" tiles (real categories present in verified data).
+// CategoryCount is one admin-authored category and its verified-college count
+// (migration 074). `category` keeps the display NAME for backward compatibility
+// with the pre-074 ISR payload; slug/icon/color are additive.
 type CategoryCount struct {
 	Category string `json:"category"`
+	Slug     string `json:"slug"`
+	Icon     string `json:"icon"`
+	Color    string `json:"color,omitempty"`
 	Count    int    `json:"count"`
+}
+
+// CategoryRef is a category reference on the college portal payload (the
+// profile editor's Categories card reads it; migration 074).
+type CategoryRef struct {
+	ID   string `json:"id"`
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+	Icon string `json:"icon"`
 }
 
 // SearchFacetCount is one option-count bucket for the search sidebar (redesign
@@ -100,6 +115,7 @@ type SearchFilters struct {
 	State       string
 	Ownership   string
 	Type        string
+	Category    string
 	Sort        string
 	Hostel      bool
 	OpenOnly    bool
@@ -155,8 +171,21 @@ func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilt
 		argIdx++
 	}
 	if f.Type != "" {
+		// Legacy URL filter (?institutionType=) — matches the derived primary
+		// category mirror on catalog.colleges.
 		query += fmt.Sprintf(" AND institution_type = $%d", argIdx)
 		args = append(args, f.Type)
+		argIdx++
+	}
+	if f.Category != "" {
+		// Taxonomy filter (?category=<slug>), migration 074 — a semi-join on the
+		// membership table so a college matches any of its categories, not only
+		// its primary. Text equality cannot express multi-label membership.
+		query += fmt.Sprintf(` AND EXISTS (
+			SELECT 1 FROM catalog.college_category_links l
+			JOIN system.college_categories cc ON cc.id = l.category_id
+			WHERE l.college_id = c.id AND cc.slug = $%d)`, argIdx)
+		args = append(args, f.Category)
 		argIdx++
 	}
 	if f.MaxFee > 0 {
@@ -336,17 +365,23 @@ func (r *Repository) ListPlatformStats(ctx context.Context, tx pgx.Tx) (Platform
 	return s, err
 }
 
-// ListCategoryCounts returns the verified-college count grouped by institution
-// type — the "Explore by Category" tiles. Explicit verified + not-deleted filter
-// is defense-in-depth (same as SearchColleges, trust rule §12.2).
+// ListCategoryCounts returns every active admin-authored category with its
+// verified-college count (migration 074). Categories with zero colleges are
+// returned too, so pickers can list the full taxonomy; the landing/style rails
+// simply render a 0-count tile. The verified + not-deleted + completed filter
+// lives in the LEFT JOIN so the trust rules stay enforced (trust rule §12.2).
 func (r *Repository) ListCategoryCounts(ctx context.Context, tx pgx.Tx) ([]CategoryCount, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT institution_type::text, COUNT(*)
-		FROM catalog.colleges
-		WHERE deleted_at IS NULL AND partner_status = 'verified'
-		  AND completion_percent = 100
-		GROUP BY institution_type
-		ORDER BY COUNT(*) DESC, institution_type ASC`)
+		SELECT cc.name, cc.slug, cc.icon, COALESCE(cc.color, ''),
+		       COUNT(c.id) FILTER (WHERE c.id IS NOT NULL)
+		FROM system.college_categories cc
+		LEFT JOIN catalog.college_category_links l ON l.category_id = cc.id
+		LEFT JOIN catalog.colleges c ON c.id = l.college_id
+		  AND c.deleted_at IS NULL AND c.partner_status = 'verified'
+		  AND c.completion_percent = 100
+		WHERE cc.active
+		GROUP BY cc.id, cc.name, cc.slug, cc.icon, cc.color, cc.sort_order
+		ORDER BY cc.sort_order ASC, cc.name ASC`)
 	if err != nil {
 		return nil, err
 	}
@@ -355,7 +390,7 @@ func (r *Repository) ListCategoryCounts(ctx context.Context, tx pgx.Tx) ([]Categ
 	cats := make([]CategoryCount, 0)
 	for rows.Next() {
 		var c CategoryCount
-		if err := rows.Scan(&c.Category, &c.Count); err != nil {
+		if err := rows.Scan(&c.Category, &c.Slug, &c.Icon, &c.Color, &c.Count); err != nil {
 			return nil, err
 		}
 		cats = append(cats, c)

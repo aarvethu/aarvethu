@@ -56,6 +56,20 @@ type Schema struct {
 	Fields   []Field   `json:"fields"`
 }
 
+// CollegeCategory is one row of system.college_categories (migration 074). The
+// taxonomy is Super-Admin authored; CollegeCount is the verified-college count
+// for the admin console (computed from catalog.college_category_links).
+type CollegeCategory struct {
+	ID           string `json:"id"`
+	Slug         string `json:"slug"`
+	Name         string `json:"name"`
+	Icon         string `json:"icon"`
+	Color        string `json:"color,omitempty"`
+	Active       bool   `json:"active"`
+	SortOrder    int    `json:"sort_order"`
+	CollegeCount int    `json:"college_count"`
+}
+
 // GrowthLevel is one row of system.growth_levels.
 type GrowthLevel struct {
 	ID           string `json:"id"`

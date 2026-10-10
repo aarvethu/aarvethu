@@ -2,11 +2,53 @@ package configschema
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
 	phttp "github.com/aarvethu/server/internal/platform/http"
 )
+
+// CollegeCategoryIcons is the allowlist of icon keys an admin-authored category
+// may reference (migration 074). The web client maps these to glyphs and
+// falls back to a neutral glyph for anything unknown, so an invalid key is a
+// ranked error here rather than a broken tile there.
+var CollegeCategoryIcons = []string{
+	"university", "building", "stethoscope", "scale", "flask", "briefcase",
+	"palette", "wrench", "leaf", "heart-pulse", "graduation-cap", "cpu",
+	"pen-tool", "hotel", "plane", "book-open", "landmark", "shield", "globe",
+	"sparkles",
+}
+
+var collegeCategoryIconSet = func() map[string]bool {
+	m := map[string]bool{}
+	for _, k := range CollegeCategoryIcons {
+		m[k] = true
+	}
+	return m
+}()
+
+var collegeCategorySlugRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+var collegeCategoryColorRe = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
+
+// ValidateCollegeCategory enforces the System.college_categories CHECKs
+// server-side first so the admin gets a friendly 4xx instead of a raw 23514.
+func ValidateCollegeCategory(c CollegeCategory) error {
+	c.Name = strings.TrimSpace(c.Name)
+	if len(c.Name) < 2 || len(c.Name) > 60 {
+		return phttp.NewBadRequest("Category name must be 2–60 characters.")
+	}
+	if !collegeCategorySlugRe.MatchString(c.Slug) {
+		return phttp.NewBadRequest("Slug must be lowercase letters, numbers and single hyphens (e.g. engineering-college).")
+	}
+	if !collegeCategoryIconSet[c.Icon] {
+		return phttp.NewBadRequest("Pick a valid icon.")
+	}
+	if c.Color != "" && !collegeCategoryColorRe.MatchString(c.Color) {
+		return phttp.NewBadRequest("Color must be a #RRGGBB hex value.")
+	}
+	return nil
+}
 
 // Fee hard caps: the outer wall the DB CHECK constraints enforce (062). An
 // admin max is validated ≤ these; raising them is a future migration.

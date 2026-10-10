@@ -140,6 +140,44 @@ func (r *Repository) SoftDeleteField(ctx context.Context, tx pgx.Tx, id string) 
 	return err
 }
 
+// CreateCollegeCategory inserts a category and returns it.
+func (r *Repository) CreateCollegeCategory(ctx context.Context, tx pgx.Tx, c CollegeCategory) (*CollegeCategory, error) {
+	err := tx.QueryRow(ctx, `
+		INSERT INTO system.college_categories (slug, name, icon, color, active, sort_order)
+		VALUES ($1,$2,$3,$4,$5,$6)
+		RETURNING id::text`,
+		c.Slug, c.Name, c.Icon, nullIfEmpty(c.Color), c.Active, c.SortOrder).Scan(&c.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+// UpdateCollegeCategory updates a category's editable attributes.
+func (r *Repository) UpdateCollegeCategory(ctx context.Context, tx pgx.Tx, c CollegeCategory) error {
+	_, err := tx.Exec(ctx, `
+		UPDATE system.college_categories
+		SET slug=$2, name=$3, icon=$4, color=$5, active=$6, sort_order=$7, updated_at=now()
+		WHERE id=$1::uuid`,
+		c.ID, c.Slug, c.Name, c.Icon, nullIfEmpty(c.Color), c.Active, c.SortOrder)
+	return err
+}
+
+// DeleteCollegeCategory hard-deletes a category. A category still linked to any
+// college cannot be deleted (FK ON DELETE RESTRICT → 23503); the handler maps
+// that to a 409 telling the admin to deactivate instead so no college is
+// orphaned.
+func (r *Repository) DeleteCollegeCategory(ctx context.Context, tx pgx.Tx, id string) error {
+	tag, err := tx.Exec(ctx, `DELETE FROM system.college_categories WHERE id=$1::uuid`, id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	return nil
+}
+
 func nullIfEmpty(s string) *string {
 	if s == "" {
 		return nil
