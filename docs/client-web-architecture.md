@@ -2521,6 +2521,19 @@ npm dependency.
 - **`components/site-footer.tsx`.** Rebuilt on `PAGE_CONTAINER`; its link IA now
   mirrors the logged-out TopBar (Home / About / Colleges / Founding 100+ / Terms /
   Refund Policy / Contact) in two columns; socials + legal row unchanged.
+- **Dark footer (user-directed deviation 2026-10-10).** The page footer is
+  near-black `FOOTER_BG` `#0A0A0A` on every surface that renders it (all
+  non-console, non-login routes — the same `showFooter` matcher above), replacing
+  the former white `T.surface` footer. It is a **color-only** change — layout, link
+  IA and structure are untouched. Details: top border `FOOTER_HAIRLINE`
+  `rgba(255,255,255,0.12)`, tagline/links `C.footerdark` `#CBD5E1` (hover → white),
+  column headings white (`FOOTER_HEADING`), social chips `FOOTER_CHIP`
+  `rgba(255,255,255,0.08)` with white icons, legal row `C.faint` `#94A3B8` on a
+  white/12 divider. The dark-navy wordmark logo is rendered as a white silhouette
+  (`filter: brightness(0) invert(1)`) — no new asset. The four footer tokens live
+  in `lib/tokens.ts` (repo rule: no new hex in page code, §3.8). Console areas and
+  the student shell deliberately render **no** page footer, so they are unaffected;
+  adding one there would be a separate feature.
 - **`components/top-bar.tsx`.** Logged-out nav keeps only publicly viewable
   destinations. The former links to `/search`, `/compare`, `/cutoff-predictor`
   and `/guidelines` dead-ended on RoleGate's "Please log in"; the four are dropped

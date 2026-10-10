@@ -4,10 +4,14 @@
 // Rebuilt on the shared PAGE_CONTAINER and its link IA now mirrors the logged-out
 // TopBar (Home / About / Colleges / Terms / Refund Policy / Founding 100+ /
 // Contact) so nav and footer stop disagreeing. Socials + legal row unchanged.
+// Dark restyle (user-directed 2026-10-10): the footer is now near-black
+// (FOOTER_BG #0A0A0A) with light text, a white/12 hairline, white headings and
+// social chips on white/8 — a color-only change; the wordmark renders as a
+// white silhouette (brightness(0) invert(1)) so it stays legible on black.
 'use client';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { T, C, PAGE_CONTAINER } from '@/lib/tokens';
+import { C, PAGE_CONTAINER, FOOTER_BG, FOOTER_HAIRLINE, FOOTER_CHIP, FOOTER_HEADING } from '@/lib/tokens';
 import { I } from '@/components/ui/icons';
 import logoUrl from '@/assets/logo.webp';
 
@@ -47,7 +51,7 @@ export function SiteFooter() {
   ];
 
   return (
-    <footer className="mt-12 border-t" style={{ background: T.surface, borderColor: T.border }}>
+    <footer className="mt-12 border-t" style={{ background: FOOTER_BG, borderColor: FOOTER_HAIRLINE }}>
       <div className={`${PAGE_CONTAINER} py-12`}>
         <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-10">
           <div className="max-w-xs">
@@ -58,9 +62,10 @@ export function SiteFooter() {
                 width={204}
                 height={56}
                 className="h-14 w-auto object-contain"
+                style={{ filter: 'brightness(0) invert(1)' }}
               />
             </div>
-            <p className="text-sm mt-3 leading-relaxed" style={{ color: C.body }}>
+            <p className="text-sm mt-3 leading-relaxed" style={{ color: C.footerdark }}>
               Discover, compare, verify and apply to accredited colleges across
               India on one transparent platform.
             </p>
@@ -73,7 +78,7 @@ export function SiteFooter() {
                   rel="noopener noreferrer"
                   aria-label={s.label}
                   className="w-9 h-9 rounded-full flex items-center justify-center transition hover:opacity-80"
-                  style={{ background: `${T.trust}14`, color: T.trust }}
+                  style={{ background: FOOTER_CHIP, color: FOOTER_HEADING }}
                 >
                   {s.icon}
                 </a>
@@ -84,15 +89,15 @@ export function SiteFooter() {
           <div className="flex flex-wrap gap-12">
             {columns.map((col) => (
               <div key={col.heading} className="flex flex-col gap-2.5">
-                <p className="text-xs font-bold uppercase tracking-wide mb-1" style={{ color: C.faint }}>
+                <p className="text-xs font-bold uppercase tracking-wide mb-1" style={{ color: FOOTER_HEADING }}>
                   {col.heading}
                 </p>
                 {col.links.map((l) => (
                   <button
                     key={l.label}
                     onClick={l.onClick}
-                    className="text-sm text-left hover:opacity-80"
-                    style={{ color: C.body }}
+                    className="text-sm text-left transition-colors hover:!text-white"
+                    style={{ color: C.footerdark }}
                   >
                     {l.label}
                   </button>
@@ -101,7 +106,7 @@ export function SiteFooter() {
             ))}
           </div>
         </div>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mt-10 pt-6" style={{ borderTop: `1px solid ${C.border}` }}>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mt-10 pt-6" style={{ borderTop: `1px solid ${FOOTER_HAIRLINE}` }}>
           <p className="text-xs" style={{ color: C.faint }}>
             © {new Date().getFullYear()} AARVETHU. All rights reserved.
           </p>

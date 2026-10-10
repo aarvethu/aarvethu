@@ -62,6 +62,16 @@ export const SHELL_CONTAINER = 'max-w-[1760px] mx-auto px-4 sm:px-5 lg:px-6';
 // is no white-behind-content seam.
 export const CANVAS_BG = '#F7F9FC';
 
+// Dark page footer (user-directed deviation 2026-10-10): every page that has a
+// footer (all non-console, non-login routes — see §6.1ar) renders it near-black
+// with light text, superseding the former white T.surface footer. The wordmark
+// logo is a dark-navy raster, so it is rendered as a white silhouette via
+// `filter: brightness(0) invert(1)`; it needs no separate asset.
+export const FOOTER_BG = '#0A0A0A';
+export const FOOTER_HAIRLINE = 'rgba(255, 255, 255, 0.12)';
+export const FOOTER_CHIP = 'rgba(255, 255, 255, 0.08)';
+export const FOOTER_HEADING = '#FFFFFF';
+
 // iOS safe-area padding (env safe-area-inset). Applied to fixed chrome
 // (mobile shell header, drawer) so notched devices stay clear of the UI.
 export const SAFE_TOP = 'env(safe-area-inset-top)';
