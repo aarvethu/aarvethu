@@ -62,7 +62,7 @@ export async function getPublicCollegeSitemap(): Promise<CollegeSitemapEntry[]> 
 // falls back to the client hook fetching normally.
 
 export async function getLandingColleges(): Promise<LandingColleges | null> {
-  const payload = await publicFetch<LandingColleges>('/colleges?sort=rating&limit=4', 60);
+  const payload = await publicFetch<LandingColleges>('/colleges?sort=rating&limit=8', 60);
   if (payload && payload.colleges.length === 0) warnEmptyRail('/colleges', 'colleges: 0');
   return payload;
 }

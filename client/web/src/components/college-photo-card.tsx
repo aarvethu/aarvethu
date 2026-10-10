@@ -91,7 +91,7 @@ export const CollegePhotoCard: React.FC<{
 
   return (
     <article
-      className={`student-card-hover cursor-pointer overflow-hidden rounded-2xl border-0 bg-lumina-card text-lumina-foreground shadow-[var(--lumina-card-shadow)] outline-none hover:shadow-lg focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 ${className}`}
+      className={`student-card-hover flex flex-col cursor-pointer overflow-hidden rounded-2xl border-0 bg-lumina-card text-lumina-foreground shadow-[var(--lumina-card-shadow)] outline-none hover:shadow-lg focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 ${className}`}
       onClick={goView}
       onPointerEnter={prefetch}
       onTouchStart={prefetch}
@@ -132,8 +132,8 @@ export const CollegePhotoCard: React.FC<{
           </button>
         )}
       </div>
-      <div className="p-4 flex flex-col gap-2">
-        <p className="font-bold text-[15px] leading-tight line-clamp-2">{college.name}</p>
+      <div className="p-4 flex flex-1 flex-col gap-2">
+        <p className="font-bold text-[15px] leading-tight line-clamp-2 min-h-[2.5rem]">{college.name}</p>
         <p className="text-xs flex items-center gap-1" style={{ color: T.body }}>
           <I.MapPin size={13} color={T.trust} /> {college.city}, {college.state}
         </p>
@@ -167,7 +167,7 @@ export const CollegePhotoCard: React.FC<{
             </div>
           </div>
         </div>
-        <div className="flex gap-2 mt-2">
+        <div className="flex gap-2 mt-auto pt-2">
           <Btn variant="outline" tone="trust" className="flex-1" onClick={goView}>
             View Details →
           </Btn>
