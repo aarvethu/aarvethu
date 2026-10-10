@@ -692,18 +692,23 @@ export default function LandingView({
             )}
           </div>
 
-          {/* Future-starts image + Explore Colleges CTA (user request 2026-09-16):
-              shows future-starts.webp below Career Partners with the reference
-              copper "Explore Colleges" button → /search. On mobile the image is
-              zoomed in (taller cover crop) and the button sits below it; no shade. */}
+          {/* Future-starts image + Explore Colleges CTA (user request 2026-09-16;
+              never-crop treatment 2026-10-10): shows future-starts.webp below
+              Career Partners with the reference copper "Explore Colleges" button
+              → /search. The webp is a text-bearing banner (headline + icons on
+              the left, student + campus on the right) at an intrinsic 1889×832
+              (~2.27:1) ratio, so it renders at that exact ratio at every
+              breakpoint — the full message is always visible, never cropped
+              (same never-crop treatment as the Confusion band, §6.1ao). The
+              button sits below it; no shade. */}
           <div className="rounded-3xl overflow-hidden relative">
-            <div className="relative aspect-[4/3] sm:aspect-[16/7]">
+            <div className="relative aspect-[1889/832]">
               <Image
                 src="/images/future-starts.webp"
-                alt="Your future starts at AARVETHU"
+                alt="Your dream college starts here — explore, compare, get expert guidance, and apply"
                 fill
                 priority
-                className="object-cover object-right sm:object-center"
+                className="object-cover object-center"
               />
             </div>
             <div className="flex justify-center p-6 sm:px-10 sm:py-8">

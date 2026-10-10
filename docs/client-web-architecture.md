@@ -318,7 +318,10 @@ routes share the fixed transparent pill, while auth-gated routes render no TopBa
 canonical Next.js public dir, `client/web/public/images/` (created — zero static assets
 existed before):
 - `hero-campus.webp` — landscape ≥1920×900, campus on the right, ≤400KB
-- `future-starts.webp` — portrait/square ~800×800, grad-cap-on-books, ≤200KB
+- `future-starts.webp` — landscape 1889×832 (~2.27:1) text-bearing banner
+  (headline + feature icons left, student + campus right), rendered `fill` in an
+  `aspect-[1889/832]` box with `object-center` — uncropped at its intrinsic
+  ratio at every breakpoint, ≤200KB
 - `landingpage-confused.webp` — 2045×769 landscape illustration for the
   Confusion band (§6.1ao), rendered `h-auto w-full` at its intrinsic ratio
   (never cropped); the band also hosts the §6.1ap Ask a Guide capture
