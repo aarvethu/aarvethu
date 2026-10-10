@@ -79,13 +79,15 @@ client/web/
     │   └── login_image.webp       # /login right-panel brand image
     ├── app/                       # App Router — thin orchestrators, dispatch to features/
     │   ├── layout.tsx             # Root layout: QueryProvider + AuthProvider + RealtimeBridge + AppShell
+    │   ├── not-found.tsx          # 404 — Lumina page (PageHero + orange home CTA) (§6.1ar)
     │   ├── page.tsx               # / landing — ISR server component (§6.1ah)
     │   ├── landing-view.tsx       # / landing client view (unchanged pixel markup, initialData)
-    │   ├── about/page.tsx         # /about — static About page
+    │   ├── about/page.tsx         # /about — assembled from components/marketing (§6.1ar)
     │   ├── terms/page.tsx         # /terms — GET /api/legal/terms
     │   ├── refund-policy/page.tsx # /refund-policy — GET /api/legal/refund_policy
     │   ├── guidelines/page.tsx    # /guidelines — admissions guidelines
     │   ├── login/page.tsx         # /login — single-surface: student OTP + partner email-check (§6.1p)
+    │   ├── login/layout.tsx       # /login metadata (bare shell, §6.1ar)
     │   ├── search/page.tsx        # /search — thin orchestrator → features/student/search.tsx (§6.1f)
     │   ├── compare/page.tsx       # /compare — thin orchestrator → comparison builder (§6.1s)
     │   ├── cutoff-predictor/page.tsx # /cutoff-predictor — cutoff predictor (§6.1e)
@@ -95,8 +97,9 @@ client/web/
     │   ├── profile/page.tsx       # /profile — student profile → features/student/profile.tsx (§6.1h)
     │   ├── apply/page.tsx         # /apply — admission application flow (admissions feature)
     │   ├── colleges/[id]/page.tsx # /colleges/:id — public college profile (useCollegeDetail)
-    │   ├── partner/page.tsx       # /partner — college-partner registration (PartnerRegistrationForm)
+    │   ├── partner/page.tsx       # /partner — college-partner registration + benefits strip (§6.1ar)
     │   ├── partner/founding100/page.tsx # /partner/founding100 — Founding 100+ campaign (§6.1m)
+    │   ├── partner/founding100/layout.tsx # Founding 100+ metadata (own canonical, §6.1ar)
     │   ├── college/dashboard/page.tsx   # /college/dashboard — college console → features/college (§6.1l)
     │   ├── college/onboarding/page.tsx  # /college/onboarding — college onboarding (same overview view)
     │   ├── admin/dashboard/page.tsx     # /admin/dashboard — admin console → features/admin
@@ -115,8 +118,14 @@ client/web/
     │   ├── need-login.tsx         # RoleGate — captures pending-redirect intent (§6.1)
     │   ├── college-card.tsx       # CollegeCardRow — search result card
     │   ├── college-photo-card.tsx # College photo card (hero/upload contexts, §6.1k)
-    │   ├── page-hero.tsx          # PageHero — shared HERO_BG hero band + PageHeroStat (§6.1d)
-    │   ├── legal-doc-page.tsx     # LegalDocPage — shared Terms/Refund layout (§6.1d)
+    │   ├── marketing/             # Public page block library (§6.1ar)
+    │   │   ├── page-hero.tsx      # PageHero — the ONE flat-canvas public header (§6.1ar)
+    │   │   ├── section.tsx        # MarketingSection — PAGE_CONTAINER + shared section rhythm
+    │   │   ├── feature-grid.tsx   # FeatureGrid — icon-chip content grid
+    │   │   ├── stat-row.tsx       # StatRow — real platform counts via usePlatformStats()
+    │   │   ├── cta-band.tsx       # CtaBand — 32px neutral closing band + one orange Btn
+    │   │   └── trust-panel.tsx    # TrustPanel — structural-trust proof panel
+    │   ├── legal-doc-page.tsx     # LegalDocPage — shared Terms/Refund layout (§6.1ar)
     │   ├── payment-modal.tsx      # Payment step modal (mock gateway)
     │   ├── filter-sheet.tsx       # Mobile search filter sheet (§6.1f/o)
     │   ├── ImageMarquee.tsx       # Landing hero image marquee (landing work)

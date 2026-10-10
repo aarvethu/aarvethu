@@ -43,8 +43,6 @@ const STUDENT_ROUTES = [
   '/guides',
 ];
 
-const PUBLIC_ROUTES = ['/', '/about', '/terms', '/refund-policy', '/partner', '/partner/founding100'];
-
 // Console route prefixes → the role whose shell owns the area.
 const CONSOLE_ROUTES: { prefix: string; role: 'guide' | 'college' | 'admin' | 'support' }[] = [
   { prefix: '/guide', role: 'guide' },
@@ -148,8 +146,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   // Everything else (public + logged-out/wrong-role student routes) keeps the
-  // single public pill TopBar.
-  const isPublic = PUBLIC_ROUTES.includes(pathname);
+  // single public pill TopBar. The footer shows on every non-console, non-login
+  // surface — including public SEO college profiles (/colleges/*), which used to
+  // render a header with no footer (user-directed, §6.1ar).
+  const showFooter = !consoleMatch && pathname !== '/login';
 
   // Public routes (non-logged-in) use the SAME single pill header as the home
   // page (§6.1c). The pill is a transparent FIXED bar floating over the hero, so
@@ -186,7 +186,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         onOpenMobileNav={() => setMobileNavOpen(true)}
       />
       <main className={pathname === '/' ? undefined : 'pt-28'}>{children}</main>
-      {isPublic && <SiteFooter />}
+      {showFooter && <SiteFooter />}
       <MobileNav
         open={mobileNavOpen}
         onClose={() => setMobileNavOpen(false)}

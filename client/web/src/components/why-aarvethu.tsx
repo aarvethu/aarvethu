@@ -30,7 +30,7 @@ const REASONS: {
   {
     key: 'paperless',
     title: 'Paperless admission',
-    description: 'Apply, upload documents and track everything online — no prints, no queues, no paperwork.',
+    description: 'Apply, upload documents and track everything online, without printing or queues.',
     icon: <I.File size={20} />,
   },
   {
@@ -63,10 +63,10 @@ export function WhyAarvethu() {
           Why AARVETHU?
         </p>
         <h2 id="why-title" className="type-h2 mt-2 text-lumina-foreground">
-          A simpler, more transparent way to get admitted.
+          Built for admissions decisions you can trust.
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-lumina-muted-foreground">
-          Everything you need to discover, apply and move ahead — in one place.
+          Discover verified colleges, compare them on real data, and apply through a guided process.
         </p>
       </header>
 

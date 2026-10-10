@@ -6,7 +6,8 @@
  // Reference structure: sticky navy <header> → max-w-6xl flex row →
  //   Left: logo button (gradient "A" box + "AARVETHU") → home
  //   Right (logged in):  student nav links + bell w/ notif dropdown + Terms + name/role + logout
- //   Right (logged out): About + Terms + Founding 100+ + copper "Log in" button
+  //   Right (logged out): Colleges + About + Founding 100+ (only publicly
+  //   viewable destinations; §6.1ar). The Log-in button stays commented out.
 //   (§6.1f: the public CTA was relabelled from "Partner With Us" to "Founding 100+"
 //   and re-routed from /partner to /partner/founding100 — user-directed deviation).
  //
@@ -215,17 +216,12 @@ export function TopBar({
               >
                 <I.Menu size={22} />
               </button>
-              <button onClick={() => router.push('/search')} className={`hidden lg:block ${linkCls}`}>
+              {/* Only publicly viewable destinations. The former logged-out
+                  links to /search, /compare, /cutoff-predictor and /guidelines
+                  dead-ended on RoleGate's "Please log in"; Colleges now points to
+                  the public home catalogue (user-directed, §6.1ar). */}
+              <button onClick={() => router.push('/')} className={`hidden lg:block ${linkCls}`}>
                 Colleges
-              </button>
-              <button onClick={() => router.push('/compare')} className={`hidden lg:block ${linkCls}`}>
-                Compare
-              </button>
-              <button onClick={() => router.push('/cutoff-predictor')} className={`hidden lg:block ${linkCls}`}>
-                Exams
-              </button>
-              <button onClick={() => router.push('/guidelines')} className={`hidden lg:block ${linkCls}`}>
-                Resources
               </button>
               <button onClick={() => router.push('/about')} className={`hidden lg:block ${linkCls}`}>
                 About

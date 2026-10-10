@@ -183,12 +183,12 @@ export default function LoginPage() {
              Back
            </button>
 
-           <h1 className="text-2xl font-bold text-center" style={{ color: T.ink }}>
-            Welcome back
-          </h1>
-           <p className="text-sm text-center mt-1 mb-6" style={{ color: C.body }}>
-             Log in to continue to your dashboard.
-           </p>
+            <h1 className="type-h1 text-center text-lumina-foreground">
+             Welcome back
+           </h1>
+            <p className="type-body text-center mt-1 mb-6 text-lumina-muted-foreground">
+              Log in to continue to your dashboard.
+            </p>
 
            {error && (
              <StudentInlineError className="mb-3 text-center text-xs">

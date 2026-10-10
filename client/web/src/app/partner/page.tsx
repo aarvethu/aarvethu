@@ -1,35 +1,54 @@
- // Partner With Us — ported from reference PartnerWithUs() (aarvethu-app-v8.html:1162–1224).
- // Public route (no RoleGate). Registers a college partner via POST /auth/register
- // with role=college — the server creates the draft catalog.colleges row +
- // college_representative and links college_id to the user (migration 020).
- // On success the partner is redirected to /college/onboarding (overview tab).
- //
- // The 19-field form + validation + the real register() mutation now live in the
- // shared <PartnerRegistrationForm> (components/partner-registration-form.tsx),
-  // reused by /partner/founding100 — this page supplies only the page header.
- 'use client';
-  import { T } from '@/lib/tokens';
-  import { PartnerRegistrationForm } from '@/components/partner-registration-form';
- import { LuminaPageShell } from '@/components/ui/student-page-shell';
+// Partner With Us — public route (no RoleGate). Registers a college partner via
+// POST /auth/register with role=college — the server creates the draft
+// catalog.colleges row + college_representative and links college_id to the user
+// (migration 020). On success the partner is redirected to /college/onboarding.
+//
+// The 19-field form + validation + the real register() mutation live in the
+// shared <PartnerRegistrationForm> (components/partner-registration-form.tsx),
+// reused by /partner/founding100. This page supplies only the header and the
+// §6.1d benefits strip, both assembled from the public block library (§6.1ar).
+'use client';
+import { I } from '@/components/ui/icons';
+import { PageHero } from '@/components/marketing/page-hero';
+import { MarketingSection } from '@/components/marketing/section';
+import { FeatureGrid, type FeatureItem } from '@/components/marketing/feature-grid';
+import { PartnerRegistrationForm } from '@/components/partner-registration-form';
+import { LuminaPageShell } from '@/components/ui/student-page-shell';
 
-  export default function PartnerPage() {
-   return (
-     <LuminaPageShell maxWidth="page" dock={false}>
-         {/* Page header — enterprise style */}
-         <header className="max-w-3xl mb-10">
-           <p className="text-xs font-bold uppercase tracking-widest" style={{ color: T.trust }}>
-             Partner with us
-           </p>
-           <h1 className="mt-2 text-3xl md:text-4xl font-black tracking-tight" style={{ color: T.ink }}>
-             Bring your institution to AARVETHU.
-           </h1>
-           <p className="mt-3 text-sm md:text-base leading-relaxed" style={{ color: T.body }}>
-             Register your college in minutes and manage courses, seats, and applications
-             applications from one trusted dashboard.
-           </p>
-         </header>
+const BENEFITS: FeatureItem[] = [
+  {
+    icon: <I.GraduationCap size={20} />,
+    title: 'Reach active applicants',
+    description: 'Appear in front of students who are already comparing and applying to colleges.',
+  },
+  {
+    icon: <I.ShieldCheck size={20} />,
+    title: 'A verified profile',
+    description: 'Your public listing goes live only once its verified profile fields are complete.',
+  },
+  {
+    icon: <I.Clipboard size={20} />,
+    title: 'One review console',
+    description: 'Read applications, request corrections and shortlist candidates in a single dashboard.',
+  },
+];
 
-          <PartnerRegistrationForm />
-     </LuminaPageShell>
-   );
- }
+export default function PartnerPage() {
+  return (
+    <LuminaPageShell maxWidth="page" dock={false} className="!p-0">
+      <PageHero
+        eyebrow="Partner with us"
+        title="Bring your institution to AARVETHU."
+        lead="Register your college in minutes and manage courses, seats and applications from one trusted dashboard."
+      />
+
+      <MarketingSection size="sm">
+        <FeatureGrid items={BENEFITS} />
+      </MarketingSection>
+
+      <MarketingSection>
+        <PartnerRegistrationForm />
+      </MarketingSection>
+    </LuminaPageShell>
+  );
+}

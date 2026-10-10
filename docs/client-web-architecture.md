@@ -380,6 +380,15 @@ primitives only and retiring the deprecated token aliases in every touched file
 (value-identical per §3.3 — the redesign is the only visual change). Zero server
 changes; every hook already existed.
 
+> **Superseded / corrected 2026-10-10 (§6.1ar).** The `HERO_BG` gradient-band
+> `components/page-hero.tsx`, the `PageHeroStat` export and the About stat row /
+> Partner benefits strip described below never actually shipped — the file did not
+> exist and the stat row went unbuilt. The public page system was rebuilt as a
+> flat-canvas block library in `components/marketing/` (§6.1ar), which now owns
+> `PageHero`, the real stat row (`StatRow`) and the Partner benefits strip. The
+> header spec is flat canvas (no gradient band), not the `HERO_BG` band claimed
+> here.
+
 **New shared foundations (Phase 0):**
 - `components/page-hero.tsx` — `PageHero` (eyebrow + title + subtitle + optional
   slot) on the shared `HERO_BG` royal-blue gradient band (same as the home pill
@@ -388,6 +397,7 @@ changes; every hook already existed.
   exports `PageHeroStat` for a real platform-stat row. Public pages originally used
   the glass sticky TopBar; the 2026-09-22 §6.1a deviation standardizes them on the
   fixed transparent pill, with route content retaining its header clearance.
+  **(Never implemented — see superseded note above.)**
 - `components/legal-doc-page.tsx` — shared `LegalDocPage` for Terms + Refund:
   `PageHero`, version/effective meta as `Pill`s, `Skeleton` shimmer while loading,
   `EmptyState` + Retry on error, body typography, and a "Related document"
@@ -2463,3 +2473,92 @@ change (§6.1ah): every new element is static copy or an in-page anchor.
   works and the Confusion band with four green-accented cards visually distinct
   from the blue timeline; both anchors scroll correctly under the fixed pill
   header; the mobile step spacing reads comfortably with no horizontal overflow.
+
+### §6.1ar Public page system — block library, templates & chrome (user-directed, 2026-10-10)
+
+The public pages (About, Partner, Founding 100+, Terms, Refund) predated Lumina and
+each hand-rolled its own header, rhythm and card treatment, so they read as
+generated rather than designed. This section adds the missing block layer for
+public pages and assembles the pages from it. Mirrors the enterprise model:
+foundations → components → **blocks** → **templates** → pages.
+
+**Decision (page headers).** Page headers are the **flat canvas variant**,
+standardized into ONE shared component: white surface on the page canvas, a
+`text-xs font-bold uppercase tracking-widest` eyebrow in trust blue (`T.trust` —
+an allowed role-brand moment, §3.8), a `text-3xl md:text-4xl font-black
+tracking-tight` H1, and a muted lead line. **No gradient band.** Supersedes the
+`HERO_BG` gradient band that §6.1d promised but that never shipped (the
+`components/page-hero.tsx` file did not exist; TREE.md:118 and §6.1d were stale).
+
+**Block library — `client/web/src/components/marketing/` (new folder):**
+
+| File | Export | Notes |
+|---|---|---|
+| `page-hero.tsx` | `PageHero({eyebrow,title,lead,meta?,actions?,children?})` | Canvas variant above; owns `PAGE_CONTAINER` + top padding. Ends the 5× copied header. |
+| `section.tsx` | `MarketingSection({eyebrow?,title?,lead?,children,size?})` | Wraps content in `PAGE_CONTAINER` + one rhythm (`py-8 md:py-10`; `size` `sm`/`md`/`lg`). Ends the 11× hand-typed container and the `space-y-12`/`mb-10`/`mb-5` drift; also the first real import of the previously-dead `PAGE_CONTAINER` constant. |
+| `feature-grid.tsx` | `FeatureGrid({items,columns?})` | Icon-chip tiles: `grid gap-4 sm:grid-cols-2 lg:grid-cols-3` (or `2`/`4`), `h-11 w-11 rounded-xl bg-lumina-primary/10` chip, `text-base font-semibold` title, `text-sm` body. Replaces About's generated-looking `text-xs` bordered list. |
+| `stat-row.tsx` | `StatRow()` | Real counts from `usePlatformStats()` (migration 028), `StudentSkeleton` while loading, `PrimaryStatTile` tiles. Delivers §6.1d's unbuilt About stat row. |
+| `cta-band.tsx` | `CtaBand({title,lead?,actionLabel,onAction})` | `rounded-[32px]` neutral band (`bg-lumina-muted`, no new hex, §3.8b) + one orange `Btn` (platform default, §3.8a). |
+| `trust-panel.tsx` | `TrustPanel({headline,lead?,proofs,badge?})` | 32px `StudentCard` with labelled proof rows — AARVETHU's structural-trust argument. |
+
+All blocks use `--lumina-*` classes only (no new hex, §3.8), the §3.8b corner
+scale, and are static/ISR-safe (no fetch beyond the existing stats hook). No new
+npm dependency.
+
+**Templates & chrome:**
+
+- **`app/not-found.tsx` (new).** The raw Next 404 is replaced by a Lumina page:
+  `LuminaPageShell maxWidth="page" dock={false}` + `PageHero` (eyebrow `404`) with
+  an orange `Btn` → `/` and a secondary link → `/about`.
+- **Footer matcher (`components/app-shell.tsx`).** The `PUBLIC_ROUTES`
+  allowlist (which omitted `/colleges/*`, so public SEO profiles rendered a header
+  with **no footer**) is replaced by a not-a-console/not-login matcher:
+  `const showFooter = !consoleMatch && pathname !== '/login'`. TopBar dispatch is
+  untouched.
+- **`components/site-footer.tsx`.** Rebuilt on `PAGE_CONTAINER`; its link IA now
+  mirrors the logged-out TopBar (Home / About / Colleges / Founding 100+ / Terms /
+  Refund Policy / Contact) in two columns; socials + legal row unchanged.
+- **`components/top-bar.tsx`.** Logged-out nav keeps only publicly viewable
+  destinations. The former links to `/search`, `/compare`, `/cutoff-predictor`
+  and `/guidelines` dead-ended on RoleGate's "Please log in"; the four are dropped
+  and Colleges now points at `/` (Home). The Log-in button stays commented out
+  (existing user directive).
+- **`app/partner/founding100/layout.tsx` (new).** Own `title`, `description` and
+  `canonical: '/partner/founding100'` — fixes the live SEO bug where the campaign
+  route inherited `/partner`'s canonical and title from the parent layout.
+- **`app/login/layout.tsx` (new) + `app/login/page.tsx`.** Metadata added; the H1
+  and lead adopt `.type-h1`/`.type-body` and Lumina foreground/muted. Bare-shell
+  behavior, demo chips and all auth logic are untouched.
+
+**Page assembly (assembly only; zero new endpoints/tables):**
+
+- About → `PageHero` → real `StatRow` → three `FeatureGrid` sections (For
+  students / For colleges / How it works) → `TrustPanel` (with the retained
+  `DemoTag`) → `CtaBand`. Copy rewritten to name a mechanism or a real number.
+- Partner → `PageHero` + a three-item `FeatureGrid` benefits strip (the §6.1d
+  promise) + the untouched `<PartnerRegistrationForm />`.
+- Founding 100+ → the shared `PageHero` campaign variant (the orange
+  temporary-program notice rides its `children` slot) + the untouched form.
+- Terms/Refund → `LegalDocPage` now uses `PageHero` (Legal eyebrow + version /
+  effective badges as `meta`) and `StudentCard` bodies; skeleton/error/retry and
+  the related-document cross-link are unchanged.
+- `components/why-aarvethu.tsx` → copy pass only (the "…in one place" /
+  "A simpler, more transparent way…" filler is removed).
+
+**Copy pass (§4).** Every claim names a mechanism or a real number; the
+"…in one place" / em-dash-triad / "A simpler, more transparent way…" filler is
+gone. `partner/page.tsx`'s live "applications applications" typo is fixed.
+
+**Files.** New: `components/marketing/{page-hero,section,feature-grid,stat-row,
+cta-band,trust-panel}.tsx`, `app/not-found.tsx`, `app/partner/founding100/layout.tsx`,
+`app/login/layout.tsx`. Modified: `app/about/page.tsx`, `app/partner/page.tsx`,
+`app/partner/founding100/page.tsx`, `components/legal-doc-page.tsx`,
+`components/site-footer.tsx`, `components/top-bar.tsx`, `components/app-shell.tsx`,
+`components/why-aarvethu.tsx`, `app/login/page.tsx`, `docs/TREE.md`.
+
+**Verification.** `npx tsc --noEmit && npm run lint && npm run build`; manual
+walkthrough at 360/768/1280 across `/`, `/about`, `/partner`,
+`/partner/founding100`, `/terms`, `/refund-policy`, `/colleges/{slug}` logged-out,
+a bogus URL, `/login`. Checklist: identical header spec everywhere; footer on all
+public routes; no off-scale radii; zero new hex; no gated links in the logged-out
+nav. No Playwright (retired, AGENTS §4).

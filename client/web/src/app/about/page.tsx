@@ -1,48 +1,142 @@
-// About page — home-page standard §6.1d. Feature groups as icon-chip cards, a
-// "Why AARVETHU is different" trust section, and a closing CTA band. Ported
-// from reference AboutPage() (aarvethu-app-v8.html:578–585).
+// About page — assembled from the public block library (§6.1ar):
+// PageHero → real StatRow → three FeatureGrid sections → TrustPanel → CtaBand.
+// All content colors are Lumina tokens; no inline T/C color styles in page code
+// (AGENTS.md §3.8). Copy names a mechanism or a real number — no filler.
 'use client';
 import { useRouter } from 'next/navigation';
-import { T, C } from '@/lib/tokens';
-import { Card, Btn, DemoTag } from '@/components/ui';
+import { DemoTag } from '@/components/ui';
 import { I } from '@/components/ui/icons';
-import { StudentBadge } from '@/components/ui/student-feedback';
+import { PageHero } from '@/components/marketing/page-hero';
+import { MarketingSection } from '@/components/marketing/section';
+import { FeatureGrid, type FeatureItem } from '@/components/marketing/feature-grid';
+import { StatRow } from '@/components/marketing/stat-row';
+import { TrustPanel, type TrustProof } from '@/components/marketing/trust-panel';
+import { CtaBand } from '@/components/marketing/cta-band';
 import { LuminaPageShell } from '@/components/ui/student-page-shell';
 
-const FEATURE_GROUPS: { heading: string; icon: React.ReactNode; items: string[] }[] = [
+const STUDENT_FEATURES: FeatureItem[] = [
   {
-    heading: 'For students',
-    icon: <I.GraduationCap size={18} />,
-    items: [
-      'College discovery & search',
-      'Side-by-side comparison',
-      'Guided application with autosave',
-      'Application status tracking',
-      'Demo payment & receipts',
-      'AARVETHU Assistant chat support',
-    ],
+    icon: <I.Search size={20} />,
+    title: 'College discovery',
+    description: 'Search verified institutions by course, city or state — every result is a real catalog record.',
   },
   {
-    heading: 'For colleges',
-    icon: <I.Building size={18} />,
-    items: [
-      'Self-service institution onboarding',
-      'Course, fee, seat & placement management',
-      'Application review & correction workflow',
-      'Student query & correction workflow',
-      'Profile completeness tracking toward verification',
-    ],
+    icon: <I.Columns size={20} />,
+    title: 'Side-by-side comparison',
+    description: 'Shortlist up to five colleges and compare fees, seats and placements on one screen.',
   },
   {
-    heading: 'Trust & verification',
-    icon: <I.ShieldCheck size={18} />,
-    items: [
-      'Seat status always labeled — live, recently verified, or information only',
-      'AARVETHU Score — transparent, never sold',
-      'Sponsored listings are always labeled and disclosed; they may appear first as paid placements. The AARVETHU Score is never for sale',
-      'Student mobile numbers masked from colleges',
-      'Private, access-controlled student data',
-    ],
+    icon: <I.Clipboard size={20} />,
+    title: 'Guided application',
+    description: 'One autosaving flow from shortlist to submission — no re-entering the same details twice.',
+  },
+  {
+    icon: <I.File size={20} />,
+    title: 'Status tracking',
+    description: 'Follow each application through review, correction and decision with a visible timeline.',
+  },
+  {
+    icon: <I.Card size={20} />,
+    title: 'Sandbox payments',
+    description: 'Pay application and admission fees through the built-in gateway and keep an itemised receipt.',
+  },
+  {
+    icon: <I.Chat size={20} />,
+    title: 'Assistant support',
+    description: 'Ask the AARVETHU Assistant whenever a step is unclear.',
+  },
+];
+
+const COLLEGE_FEATURES: FeatureItem[] = [
+  {
+    icon: <I.Settings size={20} />,
+    title: 'Self-service onboarding',
+    description: 'Register your institution and build your verified profile without an account manager.',
+  },
+  {
+    icon: <I.Layers size={20} />,
+    title: 'Catalog management',
+    description: 'Maintain courses, fees, seats and placement records in one dashboard.',
+  },
+  {
+    icon: <I.Clipboard size={20} />,
+    title: 'Application review',
+    description: 'Review applications, request corrections and shortlist candidates inside the console.',
+  },
+  {
+    icon: <I.Chat size={20} />,
+    title: 'Student queries',
+    description: 'Answer questions through the platform without exposing personal contact details.',
+  },
+  {
+    icon: <I.BadgeCheck size={20} />,
+    title: 'Completion tracking',
+    description: 'See exactly which profile fields still gate your public visibility.',
+  },
+  {
+    icon: <I.TrendingUp size={20} />,
+    title: 'Growth engine',
+    description: 'Track confirmed admissions and profile completion against transparent, admin-defined levels.',
+  },
+];
+
+const HOW_FEATURES: FeatureItem[] = [
+  {
+    icon: <I.Search size={20} />,
+    title: 'Discover',
+    description: 'Browse a catalog of verified colleges with transparent seat and fee data.',
+  },
+  {
+    icon: <I.Columns size={20} />,
+    title: 'Compare',
+    description: 'Weigh institutions against each other before you commit.',
+  },
+  {
+    icon: <I.ShieldCheck size={20} />,
+    title: 'Verify',
+    description: 'Every seat figure carries its verification status, never presented as certainty it does not have.',
+  },
+  {
+    icon: <I.Clipboard size={20} />,
+    title: 'Apply',
+    description: 'Submit one guided application with document uploads and autosave.',
+  },
+  {
+    icon: <I.File size={20} />,
+    title: 'Track',
+    description: 'Watch every step from under review to a final decision.',
+  },
+  {
+    icon: <I.BadgeCheck size={20} />,
+    title: 'Enrol',
+    description: 'Confirm your seat with the fee handled inside the same flow.',
+  },
+];
+
+const TRUST_PROOFS: TrustProof[] = [
+  {
+    icon: <I.Tag size={18} />,
+    title: 'Sponsored placements are labelled',
+    description:
+      'Paid placements are always marked "Sponsored" wherever their card renders, and may appear first as paid placements. Sponsorship never affects the AARVETHU Score.',
+  },
+  {
+    icon: <I.Scale size={18} />,
+    title: 'The AARVETHU Score is never sold',
+    description:
+      'The score is a transparent, published measure built from fixed factors; colleges cannot buy rank or remove deductions.',
+  },
+  {
+    icon: <I.CheckCircle size={18} />,
+    title: 'Verification is explicit',
+    description:
+      'Every seat status is labelled live, recently verified, or information only — the label is enforced server-side.',
+  },
+  {
+    icon: <I.Lock size={18} />,
+    title: 'Student contact stays private',
+    description:
+      'Colleges see a masked mobile number and a college-scoped student code, never the student account identity.',
   },
 ];
 
@@ -50,83 +144,55 @@ export default function AboutPage() {
   const router = useRouter();
 
   return (
-    <LuminaPageShell maxWidth="page" dock={false} className="space-y-12">
-        {/* Page header — enterprise style */}
-        <header className="max-w-3xl">
-          <p className="text-xs font-bold uppercase tracking-widest" style={{ color: T.trust }}>
-            About AARVETHU
-          </p>
-          <h1 className="mt-2 text-3xl md:text-4xl font-black tracking-tight" style={{ color: T.ink }}>
-            A trusted admissions marketplace for students and colleges.
-          </h1>
-          <p className="mt-3 text-sm md:text-base leading-relaxed" style={{ color: T.body }}>
-            Discover, compare, verify and apply to accredited colleges across India — with
-            transparent data and a rule that sponsored listings never outrank honest results.
-          </p>
-        </header>
+    <LuminaPageShell maxWidth="page" dock={false} className="!p-0">
+      <PageHero
+        eyebrow="About AARVETHU"
+        title="A trusted admissions marketplace for students and colleges."
+        lead="Discover, compare, verify and apply to accredited colleges across India — with transparent data and a rule that sponsored listings are always labelled and disclosed."
+      />
 
-        {FEATURE_GROUPS.map((g) => (
-          <section key={g.heading}>
-            <h2 className="text-lg font-bold mb-4 flex items-center gap-2" style={{ color: T.ink }}>
-              <span className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: `${T.trust}14`, color: T.trust }}>
-                {g.icon}
-              </span>
-              {g.heading}
-            </h2>
-            <div className="grid sm:grid-cols-2 gap-2">
-              {g.items.map((it) => (
-                <Card key={it} className="p-3 flex items-center gap-2">
-                  <I.Check size={14} color={T.growth} />
-                  <span className="text-xs" style={{ color: T.body }}>{it}</span>
-                </Card>
-              ))}
-            </div>
-          </section>
-        ))}
+      <MarketingSection size="md">
+        <StatRow />
+      </MarketingSection>
 
-        <Card className="p-6 md:p-8">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <h2 className="text-lg font-bold" style={{ color: T.ink }}>
-              Why AARVETHU is different
-            </h2>
-            <DemoTag />
-          </div>
-          <p className="text-sm mt-3 leading-relaxed" style={{ color: T.body }}>
-            Most listing sites are funded by whichever college pays the most. AARVETHU&apos;s rule is
-            structural: sponsored placements are always labeled and disclosed, and may appear first
-            as paid placements; they never affect the AARVETHU Score. The AARVETHU Score is a
-            transparent, never-sold measure. Student data is private and access-controlled. It&apos;s
-            how a trusted admissions marketplace should work.
-          </p>
-          <div className="flex flex-wrap gap-2 mt-4">
-            {['Discover', 'Compare', 'Verify', 'Apply', 'Track'].map((s) => (
-              <StudentBadge key={s} variant="success">
-                {s}
-              </StudentBadge>
-            ))}
-          </div>
-          <div className="mt-6">
-            <Btn tone="trust" onClick={() => router.push('/')}>
-              Explore AARVETHU
-            </Btn>
-          </div>
-        </Card>
+      <MarketingSection
+        eyebrow="For students"
+        title="Everything you need to go from shortlist to seat."
+      >
+        <FeatureGrid items={STUDENT_FEATURES} />
+      </MarketingSection>
 
-        {/* CTA band — home-page style */}
-        <section>
-          <div
-            className="rounded-3xl p-8 md:p-12 text-center text-white"
-            style={{ background: `linear-gradient(120deg, ${T.trust}, #1D36BE)` }}
-          >
-            <h2 className="text-2xl md:text-3xl font-extrabold">Start your college journey today</h2>
-            <p className="mt-2 text-white/85 text-sm md:text-base">
-              Search verified colleges, compare outcomes and apply in one trusted place.
-            </p>
-            <Btn tone="trust" className="mt-6" onClick={() => router.push('/search')}>
-              Explore Colleges →
-            </Btn>
-          </div>
-        </section>
+      <MarketingSection
+        eyebrow="For colleges"
+        title="A self-service console for your whole admissions desk."
+      >
+        <FeatureGrid items={COLLEGE_FEATURES} />
+      </MarketingSection>
+
+      <MarketingSection
+        eyebrow="How it works"
+        title="One connected journey, from search to enrolment."
+      >
+        <FeatureGrid items={HOW_FEATURES} />
+      </MarketingSection>
+
+      <MarketingSection>
+        <TrustPanel
+          headline="Why AARVETHU is different"
+          lead="Most listing sites are funded by whichever college pays the most. AARVETHU's rules are structural — built into how listings, scores and student data are served."
+          proofs={TRUST_PROOFS}
+          badge={<DemoTag />}
+        />
+      </MarketingSection>
+
+      <MarketingSection>
+        <CtaBand
+          title="Start your college journey today"
+          lead="Search verified colleges, compare outcomes and apply in one guided flow."
+          actionLabel="Explore Colleges"
+          onAction={() => router.push('/search')}
+        />
+      </MarketingSection>
     </LuminaPageShell>
   );
 }
