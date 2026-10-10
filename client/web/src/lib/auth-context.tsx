@@ -59,6 +59,7 @@ import {
    // College partner fields (role='college'). Mirrors server identity
    // RegisterRequest (dto.go) — reference PartnerWithUs form.
    role?: 'student' | 'college';
+   categoryIds?: string[];
    institutionType?: string;
    ownership?: string;
    shortName?: string;

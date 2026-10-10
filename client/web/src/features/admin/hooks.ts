@@ -220,7 +220,7 @@ export interface CollegeCredentials {
 
 export interface CreateCollegeInput {
   name: string;
-  institution_type: string;
+  category_ids: string[];
   ownership: string;
   state: string;
   city: string;
@@ -432,6 +432,76 @@ export function useReorderPartners() {
         body: JSON.stringify({ ids }),
       }),
     onSuccess: () => invalidatePartners(qc),
+  });
+}
+
+// ─── College categories (system.college_categories, migration 074) ──────────
+
+export interface AdminCategory {
+  id: string;
+  slug: string;
+  name: string;
+  icon: string;
+  color?: string;
+  active: boolean;
+  sort_order: number;
+  college_count: number;
+}
+
+export interface CategoryInput {
+  slug: string;
+  name: string;
+  icon: string;
+  color?: string;
+  active: boolean;
+  sort_order: number;
+}
+
+// Invalidate the admin list, the public taxonomy (landing/search) and the
+// admin college list after any write.
+function invalidateCategories(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ['admin-college-categories'] });
+  qc.invalidateQueries({ queryKey: ['college-categories'] });
+}
+
+export function useAdminCategories(enabled = true) {
+  return useQuery<{ categories: AdminCategory[]; icons: string[] }>({
+    queryKey: ['admin-college-categories'],
+    queryFn: () => api('/admin/college-categories'),
+    enabled,
+  });
+}
+
+export function useCreateCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: CategoryInput) =>
+      api<AdminCategory>('/admin/college-categories', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => invalidateCategories(qc),
+  });
+}
+
+export function useUpdateCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...data }: CategoryInput & { id: string }) =>
+      api<{ categories: AdminCategory[]; icons: string[] }>(`/admin/college-categories/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => invalidateCategories(qc),
+  });
+}
+
+export function useDeleteCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ message: string }>(`/admin/college-categories/${id}`, { method: 'DELETE' }),
+    onSuccess: () => invalidateCategories(qc),
   });
 }
 

@@ -117,7 +117,7 @@ export const SearchFilters: React.FC<{
   const visibleStreams = showAllStreams ? streams : streams.slice(0, 4);
   const hasMoreStreams = streams.length > 4;
   // If a deep-linked institution type is hidden behind "Show more", auto-expand.
-  const deepLinkHidden = type !== '' && !visibleStreams.some((s) => s.category === type);
+  const deepLinkHidden = type !== '' && !visibleStreams.some((s) => (s.slug ?? s.category) === type);
 
   return (
     <Card className="p-4 lg:p-5">
@@ -203,12 +203,13 @@ export const SearchFilters: React.FC<{
             <SectionLabel>Popular streams</SectionLabel>
             <div className="space-y-0.5">
               {(deepLinkHidden ? streams : visibleStreams).map((s) => {
-                const vis = categoryVisual(s.category);
-                const active = type === s.category;
+                const value = s.slug ?? s.category;
+                const vis = categoryVisual(s.category, s.icon, s.color);
+                const active = type === value;
                 const Icon = vis.Icon;
                 return (
                   <label
-                    key={s.category}
+                    key={value}
                     className="relative flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg cursor-pointer select-none"
                     style={active ? { background: `${T.trust}12` } : undefined}
                   >
@@ -221,7 +222,7 @@ export const SearchFilters: React.FC<{
                       type="checkbox"
                       className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                       checked={active}
-                      onChange={() => onType(type === s.category ? '' : s.category)}
+                      onChange={() => onType(active ? '' : value)}
                       aria-label={categoryDisplayName(s.category)}
                     />
                   </label>

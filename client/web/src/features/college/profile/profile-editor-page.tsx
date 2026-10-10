@@ -21,8 +21,9 @@ import {
 } from '@/components/college-profile/profile-tab-content';
 import { useSectionParam } from '@/lib/use-section-param';
 import { useToast } from '@/lib/toast-context';
-import { useUpdateScholarships } from '@/features/college/hooks';
-import type { ARVResult, CollegeCompletion } from '@/features/college/hooks';
+import { useUpdateScholarships, useUpdateCollegeCategories } from '@/features/college/hooks';
+import type { ARVResult, CollegeCompletion, CollegeCategoryRef } from '@/features/college/hooks';
+import { useCollegeCategories } from '@/hooks/use-college-categories';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
 import { BasicInfoPanel } from '../tabs/profile-basic';
 import { ContactPanel } from '../tabs/profile-sections';
@@ -36,8 +37,8 @@ import { SchemaFieldsPanel, SchemaTiles } from './schema-fields';
 import { EditableCoverPhoto, EditableGallery, EditableLogo } from './editable-images';
 
 export const PROFILE_SECTION_IDS = [
-  'hero', 'basic', 'legal', 'representative', 'location', 'bank', 'courses',
-  'admission', 'placement', 'startup', 'infrastructure', 'hostel',
+  'hero', 'basic', 'categories', 'legal', 'representative', 'location', 'bank',
+  'courses', 'admission', 'placement', 'startup', 'infrastructure', 'hostel',
   'scholarships',
 ] as const;
 
@@ -168,10 +169,74 @@ function ScholarshipsEditor({ college }: { college: CollegeDetail }) {
   );
 }
 
-export function CollegeProfileEditorPage({ college, completion, arv, verificationAction, bankReadOnly = false }: {
+// CategoriesEditor — the college's category membership (migration 074). Chips
+// are fed by the public taxonomy; at least one is required. Registers one write
+// so the card footer runs it with the card's other actions (§3.8d).
+function CategoriesEditor({ current }: { current: string[] }) {
+  const update = useUpdateCollegeCategories();
+  const { data } = useCollegeCategories();
+  const options = data ?? [];
+  const draft = useSectionDraft<string[]>(current);
+  const error = update.error ? (update.error instanceof Error ? update.error.message : 'Could not save.') : null;
+  const invalid = draft.value.length === 0;
+
+  async function save() {
+    await update.mutateAsync(draft.value);
+    draft.markSaved();
+  }
+
+  const { inCard } = useSectionSaveAction('categories', {
+    dirty: draft.dirty,
+    pending: update.isPending,
+    error,
+    invalid,
+    save,
+  });
+
+  return (
+    <div>
+      <p className="mb-3 text-sm text-lumina-muted-foreground">Pick one or more categories. At least one is required.</p>
+      <div className="flex flex-wrap gap-2">
+        {options.map((c) => {
+          const id = c.id ?? c.slug ?? c.category;
+          const on = draft.value.includes(id);
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => draft.setValue(on ? draft.value.filter((x) => x !== id) : [...draft.value, id])}
+              className="rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors"
+              style={{
+                background: on ? 'var(--lumina-primary, #0052CC)' : '#fff',
+                color: on ? '#fff' : 'var(--lumina-foreground, #0F172A)',
+                borderColor: on ? 'var(--lumina-primary, #0052CC)' : 'var(--lumina-border, #E5E7EB)',
+              }}
+            >
+              {c.category}
+            </button>
+          );
+        })}
+      </div>
+      {!inCard && (
+        <SectionSaveFooter
+          dirty={draft.dirty}
+          pending={update.isPending}
+          error={error}
+          invalid={invalid}
+          invalidMessage="Pick at least one category."
+          onSave={save}
+        />
+      )}
+    </div>
+  );
+}
+
+export function CollegeProfileEditorPage({ college, completion, arv, categories = [], verificationAction, bankReadOnly = false }: {
   college: CollegeDetail;
   completion: CollegeCompletion;
   arv: ARVResult;
+  categories?: CollegeCategoryRef[];
   verificationAction?: React.ReactNode;
   bankReadOnly?: boolean;
 }) {
@@ -243,6 +308,18 @@ export function CollegeProfileEditorPage({ college, completion, arv, verificatio
 
       <SectionCard id="basic" title="Basic information" complete={complete('Basic details')} editing={isEditing('basic')} onEdit={() => toggle('basic')} onSaved={closeEditor}>
         {isEditing('basic') ? <BasicInfoPanel c={college} embedded /> : <div className="space-y-5"><TileGrid rows={[["Name", college.name], ["Short name", college.short_name], ["Established", college.established_year], ["Website", college.website], ["Official email", college.official_email], ["Official phone", college.official_phone], ["Students", college.students_count]]} /><div><h3 className="text-sm font-bold uppercase tracking-wide">About</h3><p className="mt-2 whitespace-pre-line text-sm leading-7 text-lumina-muted-foreground">{college.description || 'Not provided yet.'}</p></div></div>}
+      </SectionCard>
+
+      <SectionCard id="categories" title="Categories" complete={categories.length > 0} editing={isEditing('categories')} onEdit={() => toggle('categories')} onSaved={closeEditor}>
+        {isEditing('categories') ? (
+          <CategoriesEditor current={categories.map((c) => c.id)} />
+        ) : categories.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {categories.map((c) => <StudentBadge key={c.id} variant="info">{c.name}</StudentBadge>)}
+          </div>
+        ) : (
+          <p className="text-sm text-lumina-muted-foreground">No categories selected yet. Pick at least one.</p>
+        )}
       </SectionCard>
 
       <SectionCard id="legal" title="Legal & recognition" complete={complete('Legal & recognition')} editing={isEditing('legal')} onEdit={() => toggle('legal')} onSaved={closeEditor}>

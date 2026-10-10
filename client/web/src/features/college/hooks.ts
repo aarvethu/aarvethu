@@ -158,8 +158,17 @@ export interface GrowthUnlockResult {
   message: string;
 }
 
+// CollegeCategoryRef is the portal's category membership (migration 074).
+export interface CollegeCategoryRef {
+  id: string;
+  slug: string;
+  name: string;
+  icon: string;
+}
+
 export interface PortalResponse {
   college: CollegeDetail;
+  categories?: CollegeCategoryRef[];
   completion: CollegeCompletion;
   arv: ARVResult;
   analytics: PortalAnalytics;
@@ -186,6 +195,7 @@ function useCollegeEditTarget() {
 function normalizePortal(raw: PortalResponse): PortalResponse {
   return {
     ...raw,
+    categories: raw.categories ?? [],
     completion: {
       ...raw.completion,
       missing_sections: raw.completion?.missing_sections ?? [],
@@ -245,6 +255,24 @@ export function useUpdateScholarships() {
         body: JSON.stringify({ scholarships }),
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: target.queryKey }),
+  });
+}
+
+// useUpdateCollegeCategories replaces the college's category membership via
+// PUT /college/categories (migration 074). One mutation path (§3.5).
+export function useUpdateCollegeCategories() {
+  const qc = useQueryClient();
+  const target = useCollegeEditTarget();
+  return useMutation({
+    mutationFn: (categoryIds: string[]) =>
+      api<{ message: string }>(`${target.base}/categories`, {
+        method: 'PUT',
+        body: JSON.stringify({ category_ids: categoryIds }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: target.queryKey });
+      qc.invalidateQueries({ queryKey: ['college-categories'] });
+    },
   });
 }
 

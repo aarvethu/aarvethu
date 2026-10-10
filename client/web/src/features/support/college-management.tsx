@@ -21,16 +21,17 @@ import {
   useSuspendCollege,
   useVerifyCollege,
 } from '@/features/admin/hooks';
-import { INSTITUTION_TYPES, PARTNER_OWNERSHIP_TYPES } from '@/lib/india';
+import { PARTNER_OWNERSHIP_TYPES } from '@/lib/india';
+import { useCollegeCategories } from '@/hooks/use-college-categories';
 
-const EMPTY_FORM: CreateCollegeInput = { name: '', institution_type: '', ownership: '', state: '', city: '', official_email: '', rep_name: '', rep_designation: '', rep_email: '', rep_mobile: '' };
+const EMPTY_FORM: CreateCollegeInput = { name: '', category_ids: [], ownership: '', state: '', city: '', official_email: '', rep_name: '', rep_designation: '', rep_email: '', rep_mobile: '' };
 
 function ScopedCollegeEditor() {
   const portal = useCollegePortal();
   if (portal.isLoading) return <div className="space-y-4"><StudentSkeleton className="h-40 rounded-[32px]" /><StudentSkeleton className="h-72 rounded-[32px]" /></div>;
   if (portal.error) return <StudentCard className="p-5"><StudentInlineError>{portal.error instanceof Error ? portal.error.message : 'Unable to load the college profile.'}</StudentInlineError></StudentCard>;
   if (!portal.data) return null;
-  return <CollegeProfileEditorPage college={portal.data.college} completion={portal.data.completion} arv={portal.data.arv} bankReadOnly />;
+  return <CollegeProfileEditorPage college={portal.data.college} completion={portal.data.completion} arv={portal.data.arv} categories={portal.data.categories} bankReadOnly />;
 }
 
 export function CollegeManagement() {
@@ -45,6 +46,8 @@ export function CollegeManagement() {
   const verify = useVerifyCollege();
   const correct = useCorrectCollege();
   const suspend = useSuspendCollege();
+  const { data: categoryData } = useCollegeCategories();
+  const categories = categoryData ?? [];
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState<CreateCollegeInput>(EMPTY_FORM);
   const [credentials, setCredentials] = useState<CollegeCredentials | null>(null);
@@ -100,7 +103,7 @@ export function CollegeManagement() {
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Institution name"><TInput required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
             <Field label="Official email"><TInput required type="email" value={form.official_email} onChange={(event) => setForm({ ...form, official_email: event.target.value })} /></Field>
-            <Field label="Institution type"><TSelect required value={form.institution_type} onChange={(event) => setForm({ ...form, institution_type: event.target.value })}><option value="">Select type</option>{INSTITUTION_TYPES.map((value) => <option key={value} value={value}>{value}</option>)}</TSelect></Field>
+            <Field label="Categories (pick at least one)"><div className="flex flex-wrap gap-2">{(categories).map((c) => { const id = c.id ?? c.slug ?? c.category; const on = form.category_ids.includes(id); return <button key={id} type="button" onClick={() => setForm({ ...form, category_ids: on ? form.category_ids.filter((x) => x !== id) : [...form.category_ids, id] })} aria-pressed={on} className="rounded-full px-3 py-1.5 text-xs font-semibold border" style={{ background: on ? 'var(--lumina-primary, #0052CC)' : '#fff', color: on ? '#fff' : 'var(--lumina-foreground, #0F172A)' }}>{c.category}</button>; })}</div></Field>
             <Field label="Ownership"><TSelect required value={form.ownership} onChange={(event) => setForm({ ...form, ownership: event.target.value })}><option value="">Select ownership</option>{PARTNER_OWNERSHIP_TYPES.map((value) => <option key={value} value={value}>{value}</option>)}</TSelect></Field>
             <Field label="State"><TInput required value={form.state} onChange={(event) => setForm({ ...form, state: event.target.value })} /></Field>
             <Field label="City"><TInput required value={form.city} onChange={(event) => setForm({ ...form, city: event.target.value })} /></Field>
@@ -109,7 +112,7 @@ export function CollegeManagement() {
             <Field label="Representative email"><TInput type="email" value={form.rep_email} onChange={(event) => setForm({ ...form, rep_email: event.target.value })} /></Field>
             <Field label="Representative mobile"><TInput inputMode="tel" value={form.rep_mobile} onChange={(event) => setForm({ ...form, rep_mobile: event.target.value })} /></Field>
           </div>
-          <button type="submit" disabled={create.isPending} className="min-h-[44px] rounded-xl bg-lumina-primary px-4 py-2 text-sm font-semibold text-lumina-primary-foreground disabled:opacity-50">{create.isPending ? 'Creating…' : 'Create account'}</button>
+          <button type="submit" disabled={create.isPending || form.category_ids.length === 0} className="min-h-[44px] rounded-xl bg-lumina-primary px-4 py-2 text-sm font-semibold text-lumina-primary-foreground disabled:opacity-50">{create.isPending ? 'Creating…' : 'Create account'}</button>
         </form>
       </Modal>
 

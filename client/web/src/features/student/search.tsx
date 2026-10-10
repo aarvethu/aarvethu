@@ -41,7 +41,11 @@ export function StudentSearch() {
   const [query, setQuery] = useState(sp.get('query') ?? '');
   const [state, setState] = useState(sp.get('state') ?? '');
   const [ownership, setOwnership] = useState('');
-  const [type, setType] = useState(sp.get('institutionType') ?? '');
+  // `type` now carries the taxonomy slug (?category=); `legacyType` preserves an
+  // old ?institutionType= deep link (the server still matches the derived
+  // primary mirror). Both ship to the API only when set.
+  const [type, setType] = useState(sp.get('category') ?? '');
+  const [legacyType, setLegacyType] = useState(sp.get('institutionType') ?? '');
   const [courseLevel, setCourseLevel] = useState('');
   const [sort, setSort] = useState('relevance');
   const [minFee, setMinFee] = useState(0);
@@ -68,7 +72,8 @@ export function StudentSearch() {
     query: query || undefined,
     state: state || undefined,
     ownership: ownership || undefined,
-    institutionType: type || undefined,
+    category: type || undefined,
+    institutionType: legacyType || undefined,
     courseLevel: courseLevel || undefined,
     sort: sort || undefined,
     minFee: minFee > 0 ? minFee : undefined,
@@ -86,6 +91,7 @@ export function StudentSearch() {
     (state ? 1 : 0) +
     (ownership ? 1 : 0) +
     (type ? 1 : 0) +
+    (legacyType ? 1 : 0) +
     (courseLevel ? 1 : 0) +
     (feeActive ? 1 : 0) +
     (hostel ? 1 : 0) +
@@ -97,6 +103,7 @@ export function StudentSearch() {
   if (state) chips.push({ label: state, clear: () => setState('') });
   if (ownership) chips.push({ label: ownership, clear: () => setOwnership('') });
   if (type) chips.push({ label: type, clear: () => setType('') });
+  if (legacyType) chips.push({ label: legacyType, clear: () => setLegacyType('') });
   if (courseLevel) chips.push({ label: `Course: ${COURSE_LEVELS.find((l) => l.toLowerCase() === courseLevel) ?? courseLevel}`, clear: () => setCourseLevel('') });
   if (feeActive) chips.push({ label: `Fee ${fmtMoney(minFee)}–${fmtMoney(maxFee)}`, clear: () => { setMinFee(0); setMaxFee(FEE_MAX); } });
   if (hostel) chips.push({ label: 'Hostel available', clear: () => setHostel(false) });
@@ -104,7 +111,7 @@ export function StudentSearch() {
   if (availOnly) chips.push({ label: 'Seats available', clear: () => setAvailOnly(false) });
 
   const clearAll = () => {
-    setQuery(''); setState(''); setOwnership(''); setType('');
+    setQuery(''); setState(''); setOwnership(''); setType(''); setLegacyType('');
     setCourseLevel(''); setMinFee(0); setMaxFee(FEE_MAX);
     setHostel(false); setOpenOnly(false); setAvailOnly(false);
   };

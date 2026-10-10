@@ -158,7 +158,7 @@ export default function LandingView({
   const collegeFilters = useMemo(
     () =>
       cat
-        ? { limit: 8, sort: 'rating' as const, institutionType: cat }
+        ? { limit: 8, sort: 'rating' as const, category: cat }
         : { limit: 8, sort: 'rating' as const },
     [cat],
   );
@@ -188,12 +188,18 @@ export default function LandingView({
 
   // Tab labels reuse the category payload already warmed by ISR and consumed by
   // the Explore-by-Category section below — one payload, no new fetch (§3.9).
+  // Tab value is the taxonomy slug (migration 074); label stays the display
+  // name. A pre-074 ISR payload has no slug, so fall back to the name.
   const collegeTabs = useMemo<LandingCollegeTab[]>(
     () => [
       { value: '', label: 'All' },
-      ...(categories ?? []).map((c) => ({ value: c.category, label: categoryDisplayName(c.category) })),
+      ...(categories ?? []).map((c) => ({ value: c.slug ?? c.category, label: categoryDisplayName(c.category) })),
     ],
     [categories],
+  );
+  const activeCatName = useMemo(
+    () => categories?.find((c) => (c.slug ?? c.category) === cat)?.category ?? cat,
+    [categories, cat],
   );
 
   // §6.1y — partner rails from the DB. Grouped by kind, ordered by position.
@@ -512,10 +518,10 @@ export default function LandingView({
                 <EmptyState title="Unable to load colleges" description="Please try again later." />
               )
             ) : colleges.length === 0 ? (
-              <EmptyState
-                title={cat ? `No verified ${categoryDisplayName(cat)} colleges yet` : 'No verified colleges available yet'}
-                description={cat ? 'Try another category — new colleges are added as they are verified.' : undefined}
-              />
+                <EmptyState
+                  title={cat ? `No verified ${categoryDisplayName(activeCatName)} colleges yet` : 'No verified colleges available yet'}
+                  description={cat ? 'Try another category — new colleges are added as they are verified.' : undefined}
+                />
             ) : (
               <div className="relative">
                 {/* Floating scroll arrows — white circular chips pinned to the
@@ -592,12 +598,13 @@ export default function LandingView({
             </button>
             <CardRail>
               <div ref={catRef} className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-[1536px] mx-auto pb-3 snap-x">
-                {categories.map((cat) => {
-                  const { Icon, color } = categoryVisual(cat.category);
+                {categories.map((c) => {
+                  const { Icon, color } = categoryVisual(c.category, c.icon, c.color);
+                  const slug = c.slug ?? c.category;
                   return (
                     <button
-                      key={cat.category}
-                      onClick={() => router.push(`/search?institutionType=${encodeURIComponent(cat.category)}`)}
+                      key={slug}
+                      onClick={() => router.push(`/search?category=${encodeURIComponent(slug)}`)}
                       className="shrink-0 snap-start w-52 p-4 rounded-2xl text-left flex items-center gap-3"
                       style={{ background: C.bubble, border: `1px solid ${C.border}` }}
                     >
@@ -605,9 +612,9 @@ export default function LandingView({
                         <Icon size={20} />
                       </div>
                       <div className="min-w-0">
-                        <p className="font-bold text-sm truncate" style={{ color: T.ink }}>{categoryDisplayName(cat.category)}</p>
+                        <p className="font-bold text-sm truncate" style={{ color: T.ink }}>{categoryDisplayName(c.category)}</p>
                         <p className="text-xs mt-0.5" style={{ color: T.body }}>
-                          {cat.count} college{cat.count !== 1 ? 's' : ''}
+                          {c.count} college{c.count !== 1 ? 's' : ''}
                         </p>
                       </div>
                     </button>

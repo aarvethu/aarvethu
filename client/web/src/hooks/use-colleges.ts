@@ -48,6 +48,7 @@ export interface CollegeCard {
     state?: string;
     ownership?: string;
     institutionType?: string;
+    category?: string;
     sort?: string;
     maxFee?: number;
     minFee?: number;
@@ -65,6 +66,7 @@ export interface CollegeCard {
    if (filters.state) params.set('state', filters.state);
    if (filters.ownership) params.set('ownership', filters.ownership);
    if (filters.institutionType) params.set('institutionType', filters.institutionType);
+   if (filters.category) params.set('category', filters.category);
    if (filters.sort) params.set('sort', filters.sort);
     if (filters.maxFee) params.set('maxFee', String(filters.maxFee));
     if (filters.minFee) params.set('minFee', String(filters.minFee));

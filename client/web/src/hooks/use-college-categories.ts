@@ -5,7 +5,11 @@
  import { api } from '@/lib/api-client';
 
  export interface CategoryCount {
-   category: string;
+   id?: string;      // category UUID (registration/editor pickers)
+   category: string; // display NAME (backward-compatible with the pre-074 payload)
+   slug?: string;    // stable taxonomy key (migration 074)
+   icon?: string;    // server icon key into category-icons ICON_BY_KEY
+   color?: string;   // optional #RRGGBB accent
    count: number;
  }
 

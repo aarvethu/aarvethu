@@ -83,6 +83,38 @@ const MAP: Record<string, Visual> = {
 // Safe fallback for any DB value not in the map above (future-proof).
 const FALLBACK: Visual = { Icon: FaUniversity, color: T.trust };
 
-export function categoryVisual(category: string): Visual {
-  return MAP[category] ?? FALLBACK;
+// ICON_BY_KEY maps the admin-authored category icon allowlist (migration 074,
+// mirrored in configschema.CollegeCategoryIcons) to a glyph. An admin-created
+// category carries `icon` + optional `color`; when present they win over the
+// legacy name→glyph MAP so new categories render without a client release.
+const ICON_BY_KEY: Record<string, IconType> = {
+  university: FaUniversity,
+  building: FaBuilding,
+  stethoscope: FaStethoscope,
+  scale: FaBalanceScale,
+  flask: FaFlask,
+  briefcase: FaBriefcase,
+  palette: FaPalette,
+  wrench: FaTools,
+  leaf: FaSeedling,
+  'heart-pulse': FaHeartbeat,
+  'graduation-cap': FaSchool,
+  cpu: FaLaptop,
+  'pen-tool': FaDraftingCompass,
+  hotel: FaUtensils,
+  plane: FaLandmark,
+  'book-open': FaBook,
+  landmark: FaLandmark,
+  shield: FaBalanceScale,
+  globe: FaUniversity,
+  sparkles: FaUniversity,
+};
+
+// categoryVisual resolves a tile's glyph/color. Server-provided icon/color
+// (admin taxonomy) take precedence; otherwise the legacy name MAP is used, and
+// anything unknown falls back to a neutral university glyph + trust blue.
+export function categoryVisual(category: string, icon?: string, color?: string): Visual {
+  const base = MAP[category] ?? FALLBACK;
+  const glyph = icon ? ICON_BY_KEY[icon] : undefined;
+  return { Icon: glyph ?? base.Icon, color: color || base.color };
 }

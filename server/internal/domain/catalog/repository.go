@@ -71,6 +71,7 @@ type PlatformStats struct {
 // (migration 074). `category` keeps the display NAME for backward compatibility
 // with the pre-074 ISR payload; slug/icon/color are additive.
 type CategoryCount struct {
+	ID       string `json:"id"`
 	Category string `json:"category"`
 	Slug     string `json:"slug"`
 	Icon     string `json:"icon"`
@@ -372,7 +373,7 @@ func (r *Repository) ListPlatformStats(ctx context.Context, tx pgx.Tx) (Platform
 // lives in the LEFT JOIN so the trust rules stay enforced (trust rule §12.2).
 func (r *Repository) ListCategoryCounts(ctx context.Context, tx pgx.Tx) ([]CategoryCount, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT cc.name, cc.slug, cc.icon, COALESCE(cc.color, ''),
+		SELECT cc.id::text, cc.name, cc.slug, cc.icon, COALESCE(cc.color, ''),
 		       COUNT(c.id) FILTER (WHERE c.id IS NOT NULL)
 		FROM system.college_categories cc
 		LEFT JOIN catalog.college_category_links l ON l.category_id = cc.id
@@ -390,7 +391,7 @@ func (r *Repository) ListCategoryCounts(ctx context.Context, tx pgx.Tx) ([]Categ
 	cats := make([]CategoryCount, 0)
 	for rows.Next() {
 		var c CategoryCount
-		if err := rows.Scan(&c.Category, &c.Slug, &c.Icon, &c.Color, &c.Count); err != nil {
+		if err := rows.Scan(&c.ID, &c.Category, &c.Slug, &c.Icon, &c.Color, &c.Count); err != nil {
 			return nil, err
 		}
 		cats = append(cats, c)

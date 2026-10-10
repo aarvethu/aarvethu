@@ -13,9 +13,10 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Btn, Card, Field, TInput, TSelect, SearchSelect, SectionHeader } from '@/components/ui';
 import { C } from '@/lib/tokens';
-import { INDIA_STATES, DISTRICTS_BY_STATE, INSTITUTION_TYPES, PARTNER_OWNERSHIP_TYPES } from '@/lib/india';
+import { INDIA_STATES, DISTRICTS_BY_STATE, PARTNER_OWNERSHIP_TYPES } from '@/lib/india';
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
+import { useCollegeCategories } from '@/hooks/use-college-categories';
 
 const EMAIL_RE = /^[^@]+@[^@]+\.[^@]+$/;
 const PASSWORD_OK = (p: string) => p.length >= 8 && /[a-zA-Z]/.test(p) && /[0-9]/.test(p);
@@ -35,9 +36,15 @@ export function PartnerRegistrationForm({
   const { notify } = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [consent, setConsent] = useState(false);
+  // Admin-authored taxonomy (migration 074). A college must pick ≥1 category;
+  // these are the primary/linked categories, not the old single free-text type.
+  const { data: categoryData } = useCollegeCategories();
+  const categories = categoryData ?? [];
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
+  const toggleCategory = (id: string) =>
+    setCategoryIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
 
   const blank = {
-    institutionType: '',
     ownership: '',
     name: '',
     shortName: '',
@@ -66,7 +73,8 @@ export function PartnerRegistrationForm({
       return;
     }
     const errors: string[] = [];
-    if (!form.institutionType) errors.push('Select an institution type.');
+    if (categoryIds.length === 0) errors.push('Pick at least one category.');
+    if (categoryIds.length > 8) errors.push('Pick at most 8 categories.');
     if (!form.ownership) errors.push('Select an ownership type.');
     if (!form.name) errors.push('Institution name is required.');
     if (!EMAIL_RE.test(form.officialEmail)) errors.push('Enter a valid official email.');
@@ -87,7 +95,7 @@ export function PartnerRegistrationForm({
         name: form.name,
         role: 'college',
         consent,
-        institutionType: form.institutionType,
+        categoryIds,
         ownership: form.ownership,
         shortName: form.shortName,
         establishedYear: form.establishedYear ? Number(form.establishedYear) : undefined,
@@ -118,16 +126,38 @@ export function PartnerRegistrationForm({
       <Card className="p-5 md:p-6 space-y-4">
         <SectionHeader title="Institution details" />
         <div className="grid md:grid-cols-2 gap-3">
-          <Field label="Institution type">
-            <TSelect value={form.institutionType} onChange={(e) => set('institutionType')(e.target.value)}>
-              <option value="">Select type</option>
-              {INSTITUTION_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </TSelect>
-          </Field>
+          <div className="md:col-span-2">
+            <Field label="Categories (pick at least one)">
+              {categories.length === 0 ? (
+                <p className="text-xs" style={{ color: C.muted }}>
+                  Categories are loading…
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {categories.map((c) => {
+                    const id = c.id ?? c.slug ?? c.category;
+                    const on = categoryIds.includes(id);
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => toggleCategory(id)}
+                        aria-pressed={on}
+                        className="rounded-full px-3 py-1.5 text-xs font-semibold border transition"
+                        style={{
+                          background: on ? 'var(--lumina-primary, #0052CC)' : '#fff',
+                          color: on ? '#fff' : 'var(--lumina-foreground, #0F172A)',
+                          borderColor: on ? 'var(--lumina-primary, #0052CC)' : C.border,
+                        }}
+                      >
+                        {c.category}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </Field>
+          </div>
           <Field label="Ownership">
             <TSelect value={form.ownership} onChange={(e) => set('ownership')(e.target.value)}>
               <option value="">Select ownership</option>
