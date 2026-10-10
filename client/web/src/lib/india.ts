@@ -68,36 +68,12 @@
  // OWNERSHIP_TYPES — search filter options.
  export const OWNERSHIP_TYPES = ['Government', 'Private', 'Deemed University', 'Autonomous'];
  
- // INSTITUTION_TYPES — reference partner form options (aarvethu-app-v8.html:59).
- export const INSTITUTION_TYPES = [
-   'Engineering College',
-   'Arts & Science College',
-   'Medical College',
-   'Dental College',
-   'Pharmacy College',
-   'Nursing College',
-   'Law College',
-   'Agriculture College',
-   'Veterinary College',
-   'Polytechnic',
-   'Architecture College',
-   'Management College',
-   'Hotel Management College',
-   'Teacher Education College',
-   'Design College',
-   'Fashion College',
-   'Allied Health Sciences College',
-   'Physiotherapy College',
-   'Paramedical College',
-   'Computer/IT College',
-   'University',
-   'Deemed University',
-   'Autonomous College',
-   'Government College',
-   'Private College',
-   'Other Higher Education Institution',
- ];
- 
+// INSTITUTION_TYPES was removed (2026-10-10): the partner/registration pickers
+// now read the admin-managed taxonomy via useCollegeCategories(), server-seeded
+// from these same values (migration 074). `institution_type` survives only as the
+// derived primary-category mirror (docs/db-schema.md §16.3).
+
+
  // PARTNER_OWNERSHIP_TYPES — reference partner form ownership options
  // (aarvethu-app-v8.html:60).
  export const PARTNER_OWNERSHIP_TYPES = ['Government', 'Government Aided', 'Private', 'Deemed', 'Autonomous', 'Public', 'Other'];

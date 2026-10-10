@@ -2611,3 +2611,77 @@ seeded by ISR, and the public limiter class that `/api/colleges*` already sits i
   state renders inside the card, and the strip scrolls with a hidden scrollbar on
   phones. No server restart needed (no Go changes). No Playwright (retired, AGENTS
   §4).
+
+#### §6.1as addendum (user-directed, 2026-10-10)
+
+A same-day amendment, after a schema change (`074_college_categories.sql`, §6.1at)
+made categories a real Super-Admin taxonomy:
+
+- **Card count + rail fill.** `limit` is **8** (was 4) so desktop shows five full
+  `w-[270px]` cards plus a partial sixth — no dead right edge at `max-w-[1536px]`.
+  `public-catalog.ts` `getLandingColleges()` fetches `/colleges?sort=rating&limit=8`
+  so the ISR-seeded **All** key stays byte-identical to
+  `useColleges({limit:8, sort:'rating'})`.
+- **Arrow affordance.** The floating arrows render only when the rail actually
+  overflows (`railOverflow` measured via `scrollWidth > clientWidth + 4` on mount,
+  tab/data change and a `ResizeObserver`); the rail gains `scroll-pl-5` so a snapped
+  card never tucks under the arrow chip.
+- **Skeleton parity.** The loading state is a structure-shaped skeleton (media at
+  the card aspect ratio + 2-line title reserve + pill row + stat grid + CTA bar) at
+  `w-[270px]`, five items, so the placeholder→data swap no longer jumps.
+- **Shared card alignment.** `CollegePhotoCard` (`components/college-photo-card.tsx`)
+  is now `flex flex-col` with an `flex-1` body, a `min-h-[2.5rem]` (2-line) title
+  reserve and an `mt-auto` CTA row, so name/location/pills/stats/CTA baseline-align
+  across the landing rail, the dashboard grid, search and saved. One shared fix for
+  every grid that reuses the card.
+- **Slug filtering.** The tab `value` and the Explore tile/`Popular streams` keys are
+  now the category **slug**; the filter sends `?category=<slug>` (the server
+  semi-joins `catalog.college_category_links`). Legacy `?institutionType=` URLs keep
+  working (they still match the derived primary mirror).
+
+### §6.1at Admin-managed college categories (user-directed, 2026-10-10)
+
+Categories moved from a client-hardcoded list (`lib/india.ts INSTITUTION_TYPES`)
+and a data-derived `GROUP BY` into a Super-Admin-authored taxonomy
+(`system.college_categories` + `catalog.college_category_links`, migration 074;
+server side §5.23). The client surfaces: the admin console, the two creation
+pickers, the college profile card, and the slug-based landing/search filters.
+
+- **Admin console.** `features/admin/categories-panel.tsx` + `hooks.ts`
+  (`useAdminCategories`/`useCreateCategory`/`useUpdateCategory`/`useDeleteCategory`),
+  mounted as the **Categories** tab (`features/admin/admin-area.tsx` `TABS`,
+  `components/nav-config.ts` `ADMIN_SHELL.nav`). Table of name/slug/college-count/
+  order/active + create-edit dialog (name→auto slug, icon allowlist, optional hex
+  color, order, active toggle). A delete of an in-use category returns the server
+  409 and is surfaced as a toast; the admin deactivates instead. Lumina only
+  (§3.8): `Card`/`Btn`/`Field`/`TInput`/`Modal`/`StudentBadge`, `rounded-2xl`/`rounded-xl`/
+  `rounded-full` (§3.8b); the icon accent comes from the server `color` or the
+  `category-icons` fallback.
+- **Pickers.** The partner registration form (`components/partner-registration-form.tsx`)
+  and the support create-college dialog (`features/support/college-management.tsx`)
+  replace the single `institutionType` `<TSelect>` with a chip multi-select fed by
+  `useCollegeCategories()`; both require ≥1 (≤8) and submit `categoryIds`
+  (`lib/auth-context.tsx` `RegisterInput.categoryIds`, admin `CreateCollegeInput.category_ids`).
+- **Profile card.** `features/college/profile/profile-editor-page.tsx` gains a
+  **Categories** `SectionCard` between Basic and Legal — read view = pills, edit view
+  = the same chip picker. It registers one write via `useSectionSaveAction('categories')`
+  so it rides the card's single `Save changes` (§3.8d) and calls
+  `PUT /college/categories` through `useUpdateCollegeCategories`
+  (`features/college/hooks.ts`). The portal payload (`PortalResponse.categories`,
+  normalized to `[]`) supplies the current membership; the `CollegeProfileEditorPage`
+  takes a `categories` prop from both the college and support callers.
+- **Filters + icons.** `hooks/use-college-categories.ts` `CategoryCount` gains
+  `id/slug/icon/color`; `lib/category-icons.tsx` `categoryVisual(name, icon?, color?)`
+  prefers the server icon key (via `ICON_BY_KEY`) and color, falling back to the
+  legacy name map/neutral glyph. Landing tabs and Explore tiles and the search
+  **Popular streams** rows use `slug ?? category` as the value.
+- **Not changed (recorded):** `compare-picker.tsx` stays on `institutionType`
+  (primary mirror) — harmless; `client/mobile` only displays `institution_type`.
+- **Files:** `features/admin/categories-panel.tsx` (new), `features/admin/hooks.ts`,
+  `features/admin/admin-area.tsx`, `components/nav-config.ts`,
+  `components/partner-registration-form.tsx`, `lib/auth-context.tsx`,
+  `features/support/college-management.tsx`, `features/college/hooks.ts`,
+  `features/college/profile/profile-editor-page.tsx`, `features/college/college-area.tsx`,
+  `hooks/use-college-categories.ts`, `hooks/use-colleges.ts`,
+  `features/student/search.tsx`, `features/student/search-filters.tsx`,
+  `lib/category-icons.tsx`, `app/landing-view.tsx`.

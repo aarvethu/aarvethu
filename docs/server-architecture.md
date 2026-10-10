@@ -1003,3 +1003,58 @@ parallel enquiry store. Migration `073_landing_guidance_request.sql`.
   `requiredObjectMigrations` (073); a Go test asserts the widened
   `leads_source_check` / `lead_events_source_check` accept `'landing_request'`
   (constraint text is invisible to `VerifySchema` — the 062 lesson, §5.17).
+
+### 5.23 Admin-managed college categories (`074_college_categories.sql`)
+(user-directed 2026-10-10)
+
+Classification was a single free-text `catalog.colleges.institution_type` column
+and the categories the UI showed were derived by `GROUP BY` over verified
+colleges (`lib/india.ts INSTITUTION_TYPES` was the only list). Migration 074 makes
+categories a Super-Admin-authored taxonomy with many-to-many membership while
+keeping `institution_type` as a **derived mirror** (the `min_tuition` pattern):
+the column is written only as the NAME of the college's primary category, so the
+063/064 completion gate, `idx_colleges_search`, the config allowlist,
+`adapters.go` and the compare picker keep working unchanged.
+
+- **Tables.** `system.college_categories` (`slug` unique + regex CHECK, `name`
+  2–60 + case-insensitive unique, `icon`, optional `#RRGGBB` `color`, `active`,
+  `sort_order`); `catalog.college_category_links` (`PK(college_id, category_id)`,
+  one `is_primary` per college via partial unique index, `category_id` FK
+  `ON DELETE RESTRICT`). Index `idx_college_category_links_category (category_id,
+  college_id)` serves the category→college hot path.
+- **RLS.** `system.college_categories`: SELECT open, admin-only writes. Links:
+  SELECT open (rows are bare UUIDs; every public read joins the verified+not-deleted
+  filter), college-own and admin/support writes. Both FORCE, seeded with the owner
+  NO FORCE window (052/064 pattern).
+- **≥1 invariant.** `catalog.fn_guard_category_min_one` is a **deferred** constraint
+  trigger (`AFTER INSERT OR DELETE`, `INITIALLY DEFERRED`) so a replace can
+  delete-all then insert in one tx; a college that no longer exists is exempt
+  (hard-delete cascade). A CHECK cannot express "≥1 child row".
+- **`platform.fn_create_college`** now takes `p_category_ids UUID[]` (was
+  `p_institution_type TEXT`); it validates 1–8 active ids, inserts `institution_type`
+  = the primary category's name, and inserts one link per id (`is_primary` on the
+  first) in the same SECURITY DEFINER call. Callers: identity `Register` and admin
+  `CreateCollegeAccount` now pass `categoryIds`/`category_ids`.
+- **Public read.** `GET /api/colleges/categories` (`catalog.ListCategoryCounts`)
+  returns every active category with `id/slug/icon/color` and its verified-college
+  count (LEFT JOIN, zero-count rows included). The response is additive to the old
+  `{category,count}` shape, so the ISR payload and cache key are unchanged.
+- **Search.** `SearchFilters.Category` (`?category=<slug>`) adds
+  `EXISTS (SELECT 1 FROM catalog.college_category_links l JOIN system.college_categories cc
+  ON cc.id=l.category_id WHERE l.college_id=c.id AND cc.slug=$n)` — the only way a
+  college matches a secondary category. The legacy `?institutionType=` path is kept
+  (it now means "primary category").
+- **College write path.** `PUT /college/categories {category_ids}` (portal
+  handler/service/repo) replaces membership in one tx and updates the mirror; the
+  portal payload carries `categories:[{id,slug,name,icon}]`. `PUT` is used (not a
+  PATCH section) so it never collides with the `PATCH /college/{section}` loop.
+- **Admin CRUD.** `GET/POST /api/admin/college-categories`,
+  `PATCH/DELETE /api/admin/college-categories/{id}` via `configschema`
+  (`CollegeCategory`, icon allowlist, slug/name/color validation). Delete of an
+  in-use category → FK 23503 → HTTP 409 ("deactivate instead"). Writes are
+  Super-Admin only and audited.
+- **Guard.** `requiredRelations` + `requiredObjectMigrations` gain both tables
+  (074); `needsSuperuser` routes 074 through the owner pool; the data-repair
+  registry tracks 074 (its predicate only proves the relation exists — it must not
+  name the table in a subquery before it exists, which would abort `--verify`).
+  `seed/seed.sql` rebuilds the link rows after its TRUNCATE CASCADE.

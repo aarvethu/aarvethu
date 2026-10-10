@@ -1378,3 +1378,40 @@ Mutable incident store — **not** `system.audit_log`. Partitioned
 - **Retention:** archive to R2 at 30d, prune at 90d (see
   `docs/DEPLOYMENT.md` §8). See `docs/server-architecture.md` §5.19.
 
+
+---
+
+## 16. Admin-managed college categories (migration 074, 2026-10-10)
+
+### 16.1 `system.college_categories` (Super-Admin taxonomy)
+
+`id` UUID PK, `slug` TEXT (unique; `^[a-z0-9]+(-[a-z0-9]+)*$`), `name` TEXT
+(2–60, case-insensitively unique), `icon` TEXT (allowlisted client key, default
+`'university'`), `color` TEXT (`NULL` or `#RRGGBB`), `active` BOOL, `sort_order`
+INT, timestamps. Seeded with the 26 legacy `INSTITUTION_TYPES` as slugs.
+
+- **RLS:** SELECT `USING (true)` (definitions are public — the public profile and
+  every picker read them); `FOR ALL` admin-only. FORCE enabled.
+
+### 16.2 `catalog.college_category_links` (membership, ≥1 per college)
+
+`PK (college_id, category_id)`; `category_id` FK `system.college_categories(id)
+ON DELETE RESTRICT`; `college_id` FK `catalog.colleges(id) ON DELETE CASCADE`;
+`is_primary` BOOL with a partial unique index `(college_id) WHERE is_primary`;
+`created_at`. Index `(category_id, college_id)` for the category→college hot path.
+
+- **RLS:** SELECT `USING (true)` (rows are bare UUIDs; reads join the
+  verified+not-deleted colleges filter, so §12.2 stays in the JOIN); college-own and
+  admin/support writes. FORCE enabled.
+- **≥1 invariant:** `catalog.fn_guard_category_min_one` — a deferred constraint
+  trigger (`AFTER INSERT OR DELETE`, `INITIALLY DEFERRED`) that raises `23514` when a
+  still-existing college is left with zero links; exempt for a cascade-deleted college.
+
+### 16.3 `catalog.colleges.institution_type` is now a derived mirror
+
+`institution_type` is retained and written only as the **name of the college's
+primary category** (`fn_create_college`, `ReplaceCollegeCategories`), the same
+denormalization pattern as `min_tuition` (§12.4). The 063/064 completion gate,
+`idx_colleges_search`, the config allowlist, `adapters.go` and the compare picker
+consume it unchanged. Multi-label membership lives in `college_category_links`;
+search by a secondary category uses `EXISTS` on that table.
