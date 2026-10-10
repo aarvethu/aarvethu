@@ -4,8 +4,10 @@
 // Presentational only: the parent owns the active value and the filter. Tabs are
 // the leading "All" plus one per verified category from GET /api/colleges/categories
 // (labels via categoryDisplayName()). The active tab is a solid action-orange
-// segment with a small tail that curls onto the card below; inactive tabs are
-// light-grey pills. See docs/client-web-architecture.md §6.1c / §6.1as.
+// segment that tucks behind the card below — the card's top edge is the segment's
+// bottom boundary, so no orange paints on the card face (2026-10-10; the former
+// tail curl + z-10 lift are superseded). Inactive tabs are light-grey pills. See
+// docs/client-web-architecture.md §6.1c / §6.1as.
 'use client';
 import { useEffect, useRef } from 'react';
 import { T, C } from '@/lib/tokens';
@@ -39,7 +41,7 @@ export function LandingCollegeTabs({
       ref={listRef}
       role="tablist"
       aria-label="Filter colleges by category"
-      className="aur-hide-scrollbar relative z-10 flex items-end gap-2 overflow-x-auto px-5 pb-3 scroll-px-5"
+      className="aur-hide-scrollbar flex items-end gap-2 overflow-x-auto px-5 pb-3 scroll-px-5"
     >
       {tabs.map((t) => {
         const on = t.value === active;
@@ -50,17 +52,10 @@ export function LandingCollegeTabs({
             role="tab"
             aria-selected={on}
             onClick={() => onChange(t.value)}
-            className="relative h-10 shrink-0 rounded-t-xl px-5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aarvethu-trust"
+            className="h-10 shrink-0 rounded-t-xl px-5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aarvethu-trust"
             style={on ? { background: T.action, color: '#fff' } : { background: C.bubble, color: T.ink }}
           >
             {t.label}
-            {on && (
-              <span
-                aria-hidden
-                className="absolute left-0 top-full h-3 w-3"
-                style={{ background: T.action, borderTopRightRadius: 6, borderBottomLeftRadius: 2 }}
-              />
-            )}
           </button>
         );
       })}

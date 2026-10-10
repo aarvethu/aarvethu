@@ -344,7 +344,7 @@ the hero file; flip to a baked-in script if the hero is re-exported with it.
 | Stat row ×4 | icons + **real** counts | `usePlatformStats()` (`/colleges/stats`, migration 028) |
 | "Trusted by N students" | CSS-initials avatars (no fake photos) + **real** students count | `usePlatformStats()` |
 | Quick actions ×6 | Find→`/search` · Compare→`/compare` · Courses→`/search` · Fees→`/search?sort=fees_low` · Trends→`/cutoff-predictor` · Verify→`/about` | real routes |
-| Popular Colleges | **tabbed card** (user-directed deviation 2026-10-10, §6.1as): title **"Popular Colleges"** `text-2xl font-bold` + blue **"View all colleges →"** → `/search`; segmented `LandingCollegeTabs` strip (`components/landing-college-tabs.tsx`) — leading **All** + one tab per verified category (`categoryDisplayName()` of `GET /api/colleges/categories`) — sits on top of one `StudentCard` (`-mt-3`, active tab = solid action-orange `rounded-t-xl` segment + tail curl onto the card, inactive = `C.bubble` pills, `.aur-hide-scrollbar` horizontal scroll); picking a tab filters in place via `useColleges({limit:4, sort:'rating', institutionType})` with `placeholderData` on the public limiter class, the **All** query key byte-identical to the ISR-seeded key; **floating white circular arrows** now inside the card; skeleton/empty/error live inside the card; card = `h-40` photo + white **badge pill overlaid top-left ON the photo** (colored icon + label), bold name, blue-pin location, ownership pill + **real NAAC pill**, two-column **stat grid** (Courses + Reviews), **orange** outline `View Details →` → `/colleges/:id` | real `GET /api/colleges` (+ `GET /api/colleges/categories` for the tabs) |
+| Popular Colleges | **tabbed card** (user-directed deviation 2026-10-10, §6.1as): title **"Popular Colleges"** `text-2xl font-bold` + blue **"View all colleges →"** → `/search`; segmented `LandingCollegeTabs` strip (`components/landing-college-tabs.tsx`) — leading **All** + one tab per verified category (`categoryDisplayName()` of `GET /api/colleges/categories`) — sits on top of one `StudentCard` (`-mt-4`, active tab = solid action-orange `rounded-t-xl` segment that tucks behind the card face — no tail, no orange on white; inactive = `C.bubble` pills, `.aur-hide-scrollbar` horizontal scroll); picking a tab filters in place via `useColleges({limit:8, sort:'rating', category})` with `placeholderData` on the public limiter class, the **All** query key byte-identical to the ISR-seeded key; rail cards are strict `w-[270px] shrink-0` (count/viewport-independent, §3.8); **floating white circular arrows** now inside the card; skeleton/empty/error live inside the card; card = `h-40` photo + white **badge pill overlaid top-left ON the photo** (colored icon + label), bold name, blue-pin location, ownership pill + **real NAAC pill**, two-column **stat grid** (Courses + Reviews), **orange** outline `View Details →` → `/colleges/:id` | real `GET /api/colleges` (+ `GET /api/colleges/categories` for the tabs) |
 | Card photo slot | the college's **own uploaded building image** (`image_url`, migration 032, presigned R2/MinIO URL) via `collegeImage()` — falls back to representative stock Unsplash campus photos when not uploaded (deterministic by college id hash — same college → same photo; §6.1c precedent). Uploaded photos propagate to every card + public profile at once. Requires `images.unsplash.com` + MinIO/R2 hostnames in `next.config.js` `images.remotePatterns` (dev `localhost:9000`, prod `**.r2.cloudflarestorage.com` — the real R2 presigned URL host, not `cloudflaredomain.com`) | real upload + honest stock fallback |
 | Explore by Category | title **"Explore by Category"** + blue **"View all categories →"** → `/search`; **floating white circular arrows** anchored to the `max-w-6xl` rail (image ditto, same as Popular Colleges); tiles `useCollegeCategories()` (**only categories present in verified data, exact real counts — no `+`, no fabricated figures**) → `/search?institutionType=…`; per-category **react-icons** FA5 glyph in a soft-tint square + accent color + short display name (trailing `College` stripped) via `lib/category-icons.tsx` (`categoryVisual`/`categoryDisplayName`). **Documented deviation:** the image's static emoji glyphs and fabricated 600+/800+/200+ counts are replaced with real react-icons and exact real counts (`lib/category-icons.tsx`). The same `GET /api/colleges/categories` payload now also feeds the Popular Colleges tab strip (§6.1as) — one payload, two sections, no new endpoint | real `GET /api/colleges/categories` |
 | Founding 100+ Partners | campaign banner now leading the content column **above How it works** (moved 2026-10-09, §6.1aq; gradient `#F5B041→#D4880F`, "Founding 100+ Partners" eyebrow, "Be among the first 100+ institutions…" + orange `Partner With Us` → `/partner/founding100`) | static copy + real route |
@@ -2576,12 +2576,15 @@ seeded by ISR, and the public limiter class that `/api/colleges*` already sits i
   presentational `LandingCollegeTabs({ tabs, active, onChange })` (`role="tablist"`/
   `role="tab"`/`aria-selected`, previewed by `college-profile/profile-tabs.tsx`).
   Active tab: solid `T.action` `#FF6600`, white `text-sm font-semibold`,
-  `rounded-t-xl` (12px segmented-control radius, §3.8b), plus a `h-3 w-3` tail
-  (`rounded` hook) absolutely positioned at its bottom-left that paints over the
-  card. Inactive: `C.bubble` pills, `T.ink` text. Strip is `relative z-10
-  overflow-x-auto pb-3 aur-hide-scrollbar`; the `pb-3` padding box keeps the tail
-  inside the clip region so `overflow-x-auto` never cuts it.
-- **Section.** The strip and one `StudentCard` (`-mt-3 pt-5 pb-4`) share the
+  `rounded-t-xl` (12px segmented-control radius, §3.8b). **Superseded 2026-10-10:**
+  the former `h-3 w-3` tail curling onto the card and the strip's `relative z-10`
+  lift are removed — the strip is plain `overflow-x-auto pb-3 aur-hide-scrollbar`,
+  so paint order falls to tree order and the later positioned `StudentCard` paints
+  over the strip. The segment's bottom 4px hides behind the white card face; a
+  ≤2.3px crescent follows the card's `rounded-[32px]` top-left arc, reading as the
+  tab tucking behind the corner. No orange ever paints on the card face. Inactive:
+  `C.bubble` pills, `T.ink` text.
+- **Section.** The strip and one `StudentCard` (`-mt-4 pt-5 pb-4`) share the
   section's `max-w-[1536px]` `PAGE_CONTAINER`; the card's top edge meets the tab
   baseline. The card holds **all** states (skeleton / `RateLimitError`/generic
   error / empty / rail) — it is the new section chrome. Arrows moved inside the
@@ -2626,9 +2629,11 @@ made categories a real Super-Admin taxonomy:
   the whole block: the strip is `px-5` and the `StudentCard` is `px-5 pt-5 pb-4`,
   so the section title, the first tab and the first/last card share one left/right
   edge (matching the 20px vertical rhythm). The card is `-mt-4` (was `-mt-3`) so
-  the active segment bottom and its `h-3 w-3` tail land fully on white, clear of
-  the `rounded-[32px]` corner arc (at the 20px gutter the arc boundary is y≈2.3,
-  the segment bottom sits at y≈4). The skeleton and empty/error states inherit the
+  the card face overlaps the strip's `pb-3` and the active segment's bottom 4px
+  tucks behind white; a ≤2.3px crescent follows the `rounded-[32px]` top-left arc
+  (at the 20px gutter the arc boundary is y≈2.3, the segment bottom sits at y≈4),
+  reading as the tab tucking behind the corner (2026-10-10 third addendum — the
+  former tail curl is gone). The skeleton and empty/error states inherit the
   same gutter because it lives on the card, not the rail.
 - **Arrows (2026-10-10, second addendum).** Both floating chips render whenever
   `colleges.length > 1` — as guidance — and each is independently **disabled +
@@ -2640,13 +2645,21 @@ made categories a real Super-Admin taxonomy:
   border is `rgba(0,0,0,0.12)` (not `C.border`) so white chips stay visible on the
   white card. `scroll-pl-5` and the rail `px-1` were removed (the card gutter is
   the only offset now).
-- **Self-tuning cards.** The rail cards are `min-w-[270px] flex-1 snap-start`
-  (was `w-[270px] shrink-0`): with 4–5 colleges they grow to fill the white card
-  edge-to-edge (no dead right edge, nothing to scroll → both arrows dimmed); with
-  ≥6 (limit 8) they stay 270px and the rail overflows → arrows light up and scroll.
+- **Strict card sizing (2026-10-10, third addendum, user-directed).** The rail
+  cards are **`w-[270px] shrink-0 snap-start`** — reverting the *Self-tuning cards*
+  `min-w-[270px] flex-1` of the same day. Self-tuning made a card's width depend on
+  the result count and viewport (1 result → a ~1448px giant, 2 → ~716px, 4 → ~356px,
+  5 → ~277px, ≥6 → floored at 270px), which was reported as a visual inconsistency.
+  Strict 270px is the AGENTS §3.8 reference width, identical at every count and
+  breakpoint; at `max-w-[1536px]` five cards plus a partial sixth show and the rail
+  scrolls the rest. `getLandingColleges()` still fetches `limit=8`, so the All key
+  stays byte-identical. The landing `<CollegePhotoCard>` also passes `sizes="270px"`
+  (width now known) so Next/Image stops fetching a `33vw` source for a 270px box.
+  Trade-off: 1–4 results leave whitespace to the right (the literal meaning of
+  strict sizing).
 - **Skeleton parity.** The loading state is a structure-shaped skeleton (media at
   the card aspect ratio + 2-line title reserve + pill row + stat grid + CTA bar) at
-  the same `min-w-[270px] flex-1` sizing as the data cards, five items, so the
+  the same strict `w-[270px] shrink-0` sizing as the data cards, five items, so the
   placeholder→data swap no longer jumps.
 - **Shared card alignment.** `CollegePhotoCard` (`components/college-photo-card.tsx`)
   is now `flex flex-col` with an `flex-1` body, a `min-h-[2.5rem]` (2-line) title

@@ -22,10 +22,11 @@
 //                    badges derived from real fields, real NAAC pills, real
 //                    courses_count + reviews_count, monogram photo placeholder.
 //                    One px-5 gutter aligns the title/tabs/first card; the card
-//                    tucks -mt-4 so the active tab's tail merges onto white. Cards
-//                    are min-w-[270px] flex-1 (fill when few, scroll when ≥6); both
-//                    arrows always render (≥2 cards) and dim per scroll direction;
-//                    the loading skeleton mirrors the card structure.
+//                    tucks -mt-4 so the active tab tucks behind the card face. Cards
+//                    are strict w-[270px] shrink-0 (count/viewport-independent, §3.8
+//                    reference width; 2026-10-10, superseding the self-tuning
+//                    flex-1); both arrows always render (≥2 cards) and dim per scroll
+//                    direction; the loading skeleton mirrors the card structure.
 //   Explore        → real categories from useCollegeCategories() → /search?institutionType=
 //   Why Choose     → static feature columns + /about
 //   Founding 100+  → static campaign banner (gradient + "Partner With Us" →
@@ -498,10 +499,10 @@ export default function LandingView({
               <div className="flex gap-4 pb-1">
                 {/* Structure-shaped skeleton (§6.1as): mirrors CollegePhotoCard's
                     media aspect + 2-line title + pill row + stat grid + CTA bar at
-                    the same min-w-[270px] flex-1 sizing as the data cards, so the
-                    3→N swap causes no layout jump. The card's px-5 is the gutter. */}
+                    the same strict w-[270px] shrink-0 sizing as the data cards, so the
+                    N→data swap causes no layout jump. The card's px-5 is the gutter. */}
                 {[0, 1, 2, 3, 4].map((i) => (
-                  <div key={i} className="flex min-w-[270px] flex-1 flex-col overflow-hidden rounded-2xl bg-lumina-card">
+                  <div key={i} className="flex w-[270px] shrink-0 flex-col overflow-hidden rounded-2xl bg-lumina-card">
                     <StudentSkeleton className="college-card-media w-full rounded-none" />
                     <div className="flex flex-1 flex-col gap-2 p-4">
                       <StudentSkeleton className="h-4 w-4/5" />
@@ -583,7 +584,8 @@ export default function LandingView({
                       key={c.id}
                       college={c}
                       showHeart
-                      className="min-w-[270px] flex-1 snap-start"
+                      sizes="270px"
+                      className="w-[270px] shrink-0 snap-start"
                       priority={i < 2}
                     />
                   ))}
