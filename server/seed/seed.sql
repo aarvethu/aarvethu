@@ -454,3 +454,25 @@ Important note: this policy is a platform-level template provided for this build
      ('KCET 2026 — Result Announcement', 'result', '2026-06-05', 'https://cetonline.karnataka.gov.in', 6),
      ('CUET UG 2026 — Results Released', 'result', '2026-07-05', 'https://cuet.nta.nic.in', 7),
      ('Common Seat Allocation System — Round 1 Allotment', 'counselling', '2026-07-20', 'https://csab.nic.in', 8);
+
+-- ═══ College category links (migration 074) ═══
+-- system.college_categories is seeded by migration 074 and survives the TRUNCATE;
+-- the membership rows are rebuilt here because TRUNCATE ... CASCADE on
+-- catalog.colleges clears catalog.college_category_links. Primary = the category
+-- whose name matches the seeded institution_type, falling back to "other".
+INSERT INTO catalog.college_category_links (college_id, category_id, is_primary)
+SELECT c.id, cc.id, true
+FROM catalog.colleges c
+JOIN system.college_categories cc ON lower(cc.name) = lower(c.institution_type)
+WHERE NOT EXISTS (
+    SELECT 1 FROM catalog.college_category_links l WHERE l.college_id = c.id
+);
+
+INSERT INTO catalog.college_category_links (college_id, category_id, is_primary)
+SELECT c.id, cc.id, true
+FROM catalog.colleges c
+CROSS JOIN system.college_categories cc
+WHERE cc.slug = 'other-higher-education-institution'
+  AND NOT EXISTS (
+    SELECT 1 FROM catalog.college_category_links l WHERE l.college_id = c.id
+);

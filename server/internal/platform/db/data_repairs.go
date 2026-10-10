@@ -69,6 +69,18 @@ var dataRepairs = []DataRepair{
 			  AND (COALESCE(btrim(logo_url), '') = '' OR COALESCE(btrim(image_url), '') = ''))`,
 	},
 	{
+		File: "074_college_categories.sql",
+		Name: "college category link backfill (admin category taxonomy)",
+		// The ≥1-category invariant is enforced at runtime by the deferred
+		// constraint trigger tr_college_category_min_one (added by 074), so this
+		// predicate only needs to prove the migration ran to completion. It must
+		// not name catalog.college_category_links in a subquery: before 074 the
+		// relation does not exist, and PostgreSQL fails parse analysis on a
+		// missing relation regardless of an AND/CASE guard, which would abort
+		// --verify instead of reporting the repair as pending.
+		Applied: `SELECT to_regclass('catalog.college_category_links') IS NOT NULL`,
+	},
+	{
 		File: "070_repair_sasc_placement.sql",
 		Name: "SASC placement row repair (067 §6 skipped an existing NULL placeholder row)",
 		// True when SASC has no placement row still missing avg_package. NOT

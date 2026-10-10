@@ -575,7 +575,11 @@ func needsSuperuser(base string) bool {
 		// indexes, alters owner-owned crm tables (nullable bindings + columns),
 		// and (re)defines SECURITY DEFINER marketplace functions reassigned to
 		// neondb_owner.
-		base == "073_landing_guidance_request.sql"
+		base == "073_landing_guidance_request.sql" ||
+		// 074 creates the admin-authored category taxonomy, seeds FORCE-RLS
+		// tables, adds the membership guard trigger, and reassigns the
+		// SECURITY DEFINER fn_create_college to the owner.
+		base == "074_college_categories.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters
