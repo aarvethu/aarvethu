@@ -2826,3 +2826,60 @@ header → pending banner → stat tiles with no search box.
 build`; `cd server && go build ./... && go vet ./... && go test ./...`; manual:
 `GET /api/admin/search?q=x` returns 404 while the other `/admin/*` routes still
 work.
+
+### §6.1aw `/guides` public face + shared AskAGuideDialog (user-directed, 2026-10-11)
+
+The landing **"Talk to a guide"** CTA (`components/how-it-works.tsx`) routes to
+`/guides`, but every card in `features/student/guides.tsx` is `isStudent`-gated —
+a logged-out visitor landed on a heading and a subtitle, nothing else. The route
+now has two faces, dispatched in `app/guides/page.tsx`:
+
+- **`user?.role === 'student'`** → the existing **Get Guidance** console
+  (`StudentGuides`) — unchanged: credits card, college-picker request form,
+  my-requests, enrollment/access, reviews (§6.1z).
+- **everyone else** (anonymous, guide/college/admin/support) → **`GuidesPublic`**
+  (`features/student/guides-public.tsx`), a psychology-first marketing page.
+
+`app/guides/layout.tsx` carries the `Metadata` (title "Talk to a Guide",
+canonical `/guides`) because the page is a client component (same pattern as
+`app/about/layout.tsx`). `/guides` was added to the `sitemap.ts` static list.
+
+**Page composition** (all existing public blocks, §6.1ar kit inside
+`LuminaPageShell maxWidth="page" dock={false} className="!p-0"`):
+
+| Section | Block | Why |
+|---|---|---|
+| Hero | hand-composed `rounded-[32px]` band tinted `linear-gradient(135deg, ${T.action}1A, …)` (§6.1ao vocabulary, no new hex) — eyebrow, H1 with an action-orange span, lead, **Ask a Guide** (solid) + **How this works** (outline, smooth-scrolls to `#guides-how` unless `prefers-reduced-motion`), privacy microline | the orange identity moment (§3.8a action surface) |
+| The honest part | one `StudentCard` with four `${T.action}0F` inner tiles (quote icon + the student's own inner sentence + one reframe) and a closing `${T.action}0A` normalization paragraph | the psychological core: name the fear first, pitch second |
+| Trust | `TrustPanel` + `DemoTag` badge — verified consultant, phone sealed until grant, 100-credit escrow, and an explicit **"What a guide will NOT do"** proof | stating the limit is the persuasion |
+| How it works | `FeatureGrid` (2-col) of four steps, each tracing to a real flow (§6.1ap capture, marketplace acquisition, grant access, 500 free credits / no top-up / cancel-refund) | mechanism, not adjectives |
+| Real numbers | `StatRow` (real `GET /colleges/stats` aggregates) | no fabricated figures |
+| Objections | three Q&A `StudentCard`s (calls? cost? AI?) | kill the exit reasons |
+| Close | `CtaBand` "Ask a Guide" + a trust-blue **Log in** link | third entry to the same popup |
+
+**Copy contract (anti-slop):** feeling before feature; one reframe per card;
+every claim names a real mechanism or a real aggregate; the limits are stated
+out loud; no "unlock/elevate/seamless" vocabulary. Prose follows §3.6
+traceability like the code does.
+
+**Shared popup.** The Modal + form + honeypot + `useLandingGuideRequest`
+mutation + success panel moved from `components/landing-ask-a-guide.tsx` into
+**`components/ask-a-guide-dialog.tsx`** (`AskAGuideDialog({open, onClose})` —
+controlled, trigger-less). `LandingAskAGuide` is now a thin wrapper (own Btn +
+state) so the §6.1ao confusion band renders identically — §6.1ap's contract,
+file list, and `created:false` idempotency are unchanged. `GuidesPublic` mounts
+**one** dialog at its root; hero, band and closing CTAs all open it (§3.5 single
+mutation path). No server change: still `POST /api/landing/guide-request`.
+
+**Shell note:** `/guides` was already outside `CONSOLE_ROUTES` and inside
+`STUDENT_ROUTES`, so logged-out visitors keep the public pill TopBar + footer
+with **zero** `app-shell.tsx` changes; `page.tsx` shows `ConsoleRouteLoading`
+while `/auth/me` resolves (§3.8 loading rule).
+
+**Verification:** `npx tsc --noEmit && npm run lint && npm run build`; manual —
+logged out, landing → "Talk to a guide" → full page; each of the three CTAs
+opens the same modal; a valid submit creates one "Website request" lead in a
+consultant's Leads tab, a duplicate returns `created:false`, a honeypot fill
+persists nothing; logging in as a student keeps the Get Guidance console;
+the landing confusion band is unchanged.
+
