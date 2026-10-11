@@ -12,7 +12,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Btn, Card, Field, TInput, TSelect, SearchSelect, SectionHeader } from '@/components/ui';
-import { C } from '@/lib/tokens';
+import { C, T } from '@/lib/tokens';
 import { INDIA_STATES, DISTRICTS_BY_STATE, PARTNER_OWNERSHIP_TYPES } from '@/lib/india';
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
@@ -287,8 +287,35 @@ export function PartnerRegistrationForm({
           onChange={(e) => setConsent(e.target.checked)}
         />
         <span>
-          I agree to AARVETHU&apos;s Terms of Service and Privacy Policy, and confirm I am
-          authorised to represent this institution.
+          I agree to AARVETHU&apos;s{' '}
+          <span
+            role="link"
+            tabIndex={0}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              router.push('/terms');
+            }}
+            className="underline cursor-pointer"
+            style={{ color: T.trust }}
+          >
+            Terms &amp; Conditions
+          </span>{' '}
+          and{' '}
+          <span
+            role="link"
+            tabIndex={0}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              router.push('/refund-policy');
+            }}
+            className="underline cursor-pointer"
+            style={{ color: T.trust }}
+          >
+            Refund Policy
+          </span>
+          , and confirm I am authorised to represent this institution.
         </span>
       </label>
 

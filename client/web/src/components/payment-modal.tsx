@@ -4,6 +4,7 @@
 // per AGENTS.md §3.2 until Razorpay sandbox credentials land).
 'use client';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { T, C } from '@/lib/tokens';
 import { Btn, Modal, TInput, TSelect, DemoTag } from '@/components/ui';
 import { usePay } from '@/features/admissions/hooks';
@@ -37,6 +38,7 @@ export const PaymentModal: React.FC<{
   const [showPolicy, setShowPolicy] = useState(false);
   const pay = usePay();
   const { notify } = useToast();
+  const router = useRouter();
 
   if (!payOpen) return null;
   const isAdmission = payOpen.type === 'admission_fee';
@@ -182,7 +184,21 @@ export const PaymentModal: React.FC<{
         <div className="space-y-2 mt-2">
           <label className="flex items-start gap-2 text-xs">
             <input type="checkbox" checked={c1} onChange={(e) => setC1(e.target.checked)} className="mt-0.5" />
-            I have read and agree to the Admission Payment Terms & Conditions.
+            I have read and agree to the{' '}
+            <span
+              role="link"
+              tabIndex={0}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                router.push('/terms');
+              }}
+              className="underline cursor-pointer"
+              style={{ color: T.trust }}
+            >
+              Admission Payment Terms &amp; Conditions
+            </span>
+            .
           </label>
           <label className="flex items-start gap-2 text-xs">
             <input type="checkbox" checked={c2} onChange={(e) => setC2(e.target.checked)} className="mt-0.5" />
@@ -196,7 +212,35 @@ export const PaymentModal: React.FC<{
       ) : (
         <label className="flex items-start gap-2 text-xs mt-2">
           <input type="checkbox" checked={c1} onChange={(e) => setC1(e.target.checked)} className="mt-0.5" />
-          I have read and agree to the Terms & Conditions and Refund Policy.
+          I have read and agree to the{' '}
+          <span
+            role="link"
+            tabIndex={0}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              router.push('/terms');
+            }}
+            className="underline cursor-pointer"
+            style={{ color: T.trust }}
+          >
+            Terms &amp; Conditions
+          </span>{' '}
+          and{' '}
+          <span
+            role="link"
+            tabIndex={0}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              router.push('/refund-policy');
+            }}
+            className="underline cursor-pointer"
+            style={{ color: T.trust }}
+          >
+            Refund Policy
+          </span>
+          .
         </label>
       )}
       <div className="flex gap-2">

@@ -537,7 +537,35 @@
                      onChange={(e) => setPayConsent(e.target.checked)}
                      className="mt-0.5"
                    />
-                   I have read and agree to the Terms & Conditions and Refund Policy.
+                   I have read and agree to the{' '}
+                   <span
+                     role="link"
+                     tabIndex={0}
+                     onClick={(e) => {
+                       e.preventDefault();
+                       e.stopPropagation();
+                       router.push('/terms');
+                     }}
+                     className="underline cursor-pointer"
+                     style={{ color: T.trust }}
+                   >
+                     Terms &amp; Conditions
+                   </span>{' '}
+                   and{' '}
+                   <span
+                     role="link"
+                     tabIndex={0}
+                     onClick={(e) => {
+                       e.preventDefault();
+                       e.stopPropagation();
+                       router.push('/refund-policy');
+                     }}
+                     className="underline cursor-pointer"
+                     style={{ color: T.trust }}
+                   >
+                     Refund Policy
+                   </span>
+                   .
                  </label>
                  <label className="flex items-start gap-2 rounded-xl bg-lumina-secondary p-2 text-xs">
                    <input

@@ -2537,8 +2537,9 @@ npm dependency.
 - **`components/top-bar.tsx`.** Logged-out nav keeps only publicly viewable
   destinations. The former links to `/search`, `/compare`, `/cutoff-predictor`
   and `/guidelines` dead-ended on RoleGate's "Please log in"; the four are dropped
-  and Colleges now points at `/` (Home). The Log-in button stays commented out
-  (existing user directive).
+  and Colleges now points at `/` (Home). **Superseded 2026-10-10 (§6.1au):** the
+  header is now one stable set for logged-out and logged-in alike, the Log-in
+  button is restored, and the CTA swaps Log in ↔ Dashboard.
 - **`app/partner/founding100/layout.tsx` (new).** Own `title`, `description` and
   `canonical: '/partner/founding100'` — fixes the live SEO bug where the campaign
   route inherited `/partner`'s canonical and title from the parent layout.
@@ -2733,3 +2734,52 @@ pickers, the college profile card, and the slug-based landing/search filters.
   `hooks/use-college-categories.ts`, `hooks/use-colleges.ts`,
   `features/student/search.tsx`, `features/student/search-filters.tsx`,
   `lib/category-icons.tsx`, `app/landing-view.tsx`.
+
+### §6.1au Unified public header + blue legal consent links (user-directed, 2026-10-10)
+
+Two same-day amendments: the public pill header stops being two different
+element sets, and every consent line on the web links its legal documents in
+trust blue.
+
+**Header (`components/top-bar.tsx`).** §6.1ar updated the logged-out nav but the
+component still rendered a completely different right side when a session
+existed (student quick links, notification bell + dropdown, Terms link,
+name·role span, logout icon), so a logged-in user landing on a public route saw
+"before-login vs after-login" chrome. The right side is now **one stable set** —
+`hamburger (md:hidden) · Colleges · About · Founding 100+ · CTA` — rendered
+identically before and after login. The **only** state-dependent element is the
+trailing orange pill, and only its label changes: logged out → **Log in** →
+`/login` (the former commented-out button is restored, verbatim styling), logged
+in → **Dashboard** → `homeMap[session.role]`. The logo's `goHome` (logged-in →
+role home) is unchanged. Removed from the public header and from the component:
+`notifOpen`/`unread`/`roleLabel`, `TopBarNotif`, and the `notifs`/`markRead`/
+`onLogout` props (the bell only ever showed "No notifications yet";
+`notification-bell.tsx` is untouched — its pill variant still powers the student
+shell). `RoleShell` keeps `onLogout`; `app-shell.tsx` only drops the `onLogout`
+prop from its `<TopBar>` call. MobileNav and `mobileLinks` stay role-aware —
+they are a drawer, not header chrome, and are how a logged-in student reaches
+Search/Applications from mobile.
+
+**Consent links.** The former strings named a "Privacy Policy"/"Terms of Service"
+that have no route — the server `legal_doc_type` enum allows only `terms` and
+`refund_policy`, and there is no `/privacy` page. Every consent line now reads
+**"Terms & Conditions"** and **"Refund Policy"**, each a trust-blue (`T.trust`
+`#0052CC`, the platform link color, §3.8a) underlined inline link to `/terms` and
+`/refund-policy`. Because each sits inside a `<label>` wrapping the consent
+checkbox, every link handler is
+`onClick={(e) => { e.preventDefault(); e.stopPropagation(); router.push(...) }}`
+so the click navigates without toggling the checkbox. Changed:
+`components/partner-registration-form.tsx` (reworded off "Terms of Service and
+Privacy Policy"; live on `/partner`, `/partner/founding100` and the `/login`
+partner modal), `components/auth-modals.tsx` (dead-code `RegisterModal`, kept
+consistent), `components/apply-wizard.tsx` (`payConsent` line), and
+`components/payment-modal.tsx` ("Admission Payment Terms & Conditions" → `/terms`;
+the application-fee line links both). Footer, MobileNav and the (now removed)
+TopBar Terms entries were already links; no server, migration, RLS or rate-limit
+change. Out of scope: the mobile app consent text (`client/mobile`).
+
+**Verification.** `cd client/web && npx tsc --noEmit && npm run lint && npm run
+build`; manual walkthrough: `/` logged out (orange **Log in** visible), login as a
+student → `/` shows the same links + **Dashboard**, `/partner/founding100` and
+`/login` partner mode consent links, the application wizard and payment-modal
+links (each navigates without toggling its checkbox).

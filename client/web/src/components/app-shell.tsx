@@ -182,7 +182,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <TopBar
         session={user}
         onLogin={() => router.push('/login')}
-        onLogout={handleLogout}
         onOpenMobileNav={() => setMobileNavOpen(true)}
       />
       <main className={pathname === '/' ? undefined : 'pt-28'}>{children}</main>

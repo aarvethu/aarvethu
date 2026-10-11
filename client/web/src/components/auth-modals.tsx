@@ -11,7 +11,7 @@
 'use client';
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { C } from '@/lib/tokens';
+import { C, T } from '@/lib/tokens';
 import { Modal, Btn, Field, TInput } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 import { PartnerRegistrationForm } from '@/components/partner-registration-form';
@@ -185,8 +185,36 @@ export function RegisterModal({
           onChange={(e) => set('consent', e.target.checked)}
         />
         <span>
-          I agree to AARVETHU&apos;s terms, privacy policy, and consent to process my
-          academic information for college matching and applications.
+          I agree to AARVETHU&apos;s{' '}
+          <span
+            role="link"
+            tabIndex={0}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              router.push('/terms');
+            }}
+            className="underline cursor-pointer"
+            style={{ color: T.trust }}
+          >
+            Terms &amp; Conditions
+          </span>{' '}
+          and{' '}
+          <span
+            role="link"
+            tabIndex={0}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              router.push('/refund-policy');
+            }}
+            className="underline cursor-pointer"
+            style={{ color: T.trust }}
+          >
+            Refund Policy
+          </span>
+          , and consent to process my academic information for college matching and
+          applications.
         </span>
       </label>
       <div className="flex justify-end gap-2 mt-5">
