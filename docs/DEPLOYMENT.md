@@ -375,62 +375,63 @@ credential cannot write — the same four checks above.
 
 ### 4.1 CI-driven Vercel deployment (user-directed deviation)
 
-**Problem.** Vercel's native Git integration only deploys a commit when the
-commit author clears Vercel's access boundary: a private repo on a team requires
-the author to be a team member, a Hobby project only deploys the owner's
-commits, and a local `git user.email` that differs from the Git provider account
-(including plus-addresses) is rejected. Contributors' commits therefore produce
-no deployment, sometimes with no visible error.
+**Problem.** Vercel's native Git integration checks the **commit author** against
+the Vercel account. On the Hobby (free) plan only the account owner may deploy, so
+a teammate's commit is marked **`Blocked`** in the Deployments list and Vercel
+nags to upgrade to Pro to add team members. A **Deploy Hook does not escape
+this** — Vercel still attaches the commit/author to the hook-triggered
+deployment, so teammate commits kept showing `Blocked` even after the hook was
+wired up. A local `git user.email` that differs from the provider account
+(including plus-addresses) is rejected for the same reason.
 
 **Fix.** Deployment is owned by GitHub Actions (`.github/workflows/web-ci.yml`)
-and triggered by a **Vercel Deploy Hook**, which authenticates with the hook URL,
-not the committer's identity — so any committer works. Native commit-triggered
-deployments are disabled in `client/web/vercel.json`
-(`"git": { "deploymentEnabled": false }`). The Git connection stays connected,
-which Deploy Hooks require; only automatic commit deploys are suppressed.
-
-> **Why global `false` (not just `main`):** Vercel's Git integration runs a
-> commit-author access check on every push and posts a "not a member of this
-> team" request-access notice when the author isn't on the Vercel team. Scoping
-> the disable to `main` left feature-branch pushes evaluated, so the notice kept
-> appearing. Disabling auto-deploys for all branches removes the commit-triggered
-> deployment attempt (and thus the notice). Trade-off: no native Vercel preview
-> deployments anywhere — production is deployed solely by the hook on `main`.
+and performed by the **Vercel CLI authenticated with a token** (`vercel pull` →
+`vercel build --prod` → `vercel deploy --prebuilt --prod`, secrets
+`VERCEL_TOKEN` / `VERCEL_ORG_ID` / `VERCEL_PROJECT_ID`). A token-authenticated
+deployment has **no commit author to check**, so teammates ship normally and
+nothing is `Blocked`. To stop Vercel from creating author-checked commit
+deployments (and the upgrade nag) at all, **disconnect the project's Git
+integration** (Vercel → Project → Settings → Git → Disconnect). Native commit
+deployments stay disabled in `client/web/vercel.json`
+(`"git": { "deploymentEnabled": false }`) as defence in depth should Git ever be
+reconnected.
 
 Flow:
 
 ```
 push to main (any author)
-  → GitHub Actions `verify` (npm ci, tsc --noEmit, next lint)
-  → `deploy` job POSTs the Deploy Hook URL
-  → Vercel builds the latest `main` and promotes it to production
+  → GitHub Actions `verify` (npm ci, next lint, tsc --noEmit)
+  → `deploy`: vercel pull → vercel build --prod → vercel deploy --prebuilt --prod
+  → Vercel promotes the token deployment to production (no author check)
 ```
 
 One-time setup:
 
-1. **Vercel** → project → **Settings → Git → Deploy Hooks** → create a hook named
-   `github-actions` for branch **`main`**, copy the generated URL.
-2. **GitHub** → repo → **Settings → Secrets and variables → Actions** → new
-   repository secret **`VERCEL_DEPLOY_HOOK`** = that URL. Treat it like a token
-   (anyone holding it can deploy); revoke/recreate it in Vercel if leaked.
-3. Push to `main` (or run the workflow via **Actions → Web CI & Deploy → Run
-   workflow**). The deploy job fails loudly if the secret is missing.
+1. **Vercel** → project → **Settings → Git → Disconnect**. (Removes native
+   commit deployments and the `Blocked`/upgrade nag; Deploy Hooks die with it,
+   which is fine — the token path replaces them.)
+2. **Vercel** → **Account Settings → Tokens** → create a token.
+3. **Vercel** → project → **Settings → General** → note the **Project ID** and
+   **Team/Org ID** (also in `.vercel/project.json` after a local `vercel link`).
+4. **GitHub** → repo → **Settings → Secrets and variables → Actions** → add
+   repository secrets **`VERCEL_TOKEN`**, **`VERCEL_ORG_ID`**,
+   **`VERCEL_PROJECT_ID`**. Treat the token like a password; revoke/recreate it
+   in Vercel if leaked.
+5. Push to `main` (or run **Actions → Web CI & Deploy → Run workflow**). The
+   deploy job fails loudly if any of the three secrets is missing.
 
 Notes and boundaries:
 
-- The hook URL is a secret; it is never written to the repo.
-- Checks are `tsc --noEmit` + `next lint`; the real `next build` still runs on
-  Vercel. Do not add `client/web/vercel.json` back to an always-skip Ignored
-  Build Step — the Ignored Build Step also applies to Deploy Hook builds and
-  would skip them (Vercel exit codes are inverted: `0` skips, `1+` builds).
-- If a hook ever stops producing a deployment, the fallback is the Vercel CLI
-  path (`vercel pull` → `vercel build --prod` → `vercel deploy --prebuilt
-  --prod`) with `VERCEL_TOKEN`/`VERCEL_ORG_ID`/`VERCEL_PROJECT_ID` secrets;
-  scoping `git.deploymentEnabled` to `main` is the same switch used with that
-  pattern.
+- Any push to `main` deploys; there is no author/allowlist gate. Teammates ship
+  the same way the owner does.
+- Checks are `tsc --noEmit` + `next lint`; `vercel build` runs the real
+  `next build` in CI, then `--prebuilt` uploads the output.
+- **No native preview deployments** now that Git is disconnected. If previews
+  are wanted, add a second CLI job for non-`main` branches (`vercel deploy` with
+  `--token`, non-`--prod`).
 - This is a deliberate deviation from "Vercel deploys on Git push"; it exists
   solely so non-owner/non-member contributors can ship without Vercel team
-  membership.
+  membership or a Pro plan.
 
 ---
 
