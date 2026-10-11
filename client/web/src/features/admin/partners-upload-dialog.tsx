@@ -17,12 +17,23 @@ import type { AdminPartner } from './hooks';
 
 const MB = 1024 * 1024;
 const MAX_BYTES = 5 * MB;
+// Mirror server/internal/domain/partners/service.go (the server is authoritative
+// per §3.4). The landing tile is a fixed aspect-[16/10] frame with object-cover,
+// so any ratio in the band renders correctly cover-cropped.
 const MIN_WIDTH = 640;
-const MIN_HEIGHT = 400;
-const ASPECT = 16 / 10;
-const TOLERANCE = 0.03;
+const MIN_HEIGHT = 360;
+const ASPECT_MIN = 1.5;
+const ASPECT_MAX = 1.85;
 
 type UploadStatus = 'idle' | 'ready' | 'uploading' | 'done' | 'error' | 'invalid';
+
+interface Inspection {
+  error?: string;
+  width?: number;
+  height?: number;
+  ratio?: number;
+  ratioLabel?: string;
+}
 
 function bytes(value: number): string {
   if (value < 1024) return `${value} B`;
@@ -30,9 +41,23 @@ function bytes(value: number): string {
   return `${(value / MB).toFixed(1)} MB`;
 }
 
+// ratioLabel names the closest common ratio for the admin's own context.
+function ratioLabel(ratio: number): string {
+  const named: [number, string][] = [
+    [16 / 9, '16:9'], [16 / 10, '16:10'], [3 / 2, '3:2'],
+    [4 / 3, '4:3'], [1, '1:1'],
+  ];
+  for (const [value, label] of named) {
+    if (Math.abs(ratio - value) < 0.02) return label;
+  }
+  return ratio < 1 ? 'portrait' : `${ratio.toFixed(2)}:1`;
+}
+
 // inspect validates a candidate logo client-side and returns its real
-// dimensions (createImageBitmap decodes the header without a full paint).
-async function inspect(file: File): Promise<{ error?: string; width?: number; height?: number }> {
+// dimensions (createImageBitmap decodes the header without a full paint). The
+// numbers it returns drive the on-screen rule panel so a rejection is never a
+// mystery.
+async function inspect(file: File): Promise<Inspection> {
   if (!/^image\/webp$/.test(file.type) || !/\.webp$/i.test(file.name)) {
     return { error: 'Use a WEBP image.' };
   }
@@ -43,14 +68,18 @@ async function inspect(file: File): Promise<{ error?: string; width?: number; he
     const bitmap = await createImageBitmap(file);
     const { width, height } = bitmap;
     bitmap.close?.();
-    if (width < MIN_WIDTH || height < MIN_HEIGHT) {
-      return { error: `Logo must be at least ${MIN_WIDTH}×${MIN_HEIGHT}px (got ${width}×${height}).` };
-    }
     const ratio = width / height;
-    if (Math.abs(ratio - ASPECT) / ASPECT > TOLERANCE) {
-      return { error: `Logo must have a 16:10 aspect ratio (got ${width}×${height}).` };
+    const result: Inspection = { width, height, ratio, ratioLabel: ratioLabel(ratio) };
+    if (width < MIN_WIDTH || height < MIN_HEIGHT) {
+      return { ...result, error: `Logo must be at least ${MIN_WIDTH}×${MIN_HEIGHT}px (got ${width}×${height}).` };
     }
-    return { width, height };
+    if (ratio < ASPECT_MIN || ratio > ASPECT_MAX) {
+      return {
+        ...result,
+        error: `Logo ratio ${ratio.toFixed(2)} (got ${width}×${height}) is outside the accepted ${ASPECT_MIN.toFixed(2)}–${ASPECT_MAX.toFixed(2)} band. Try 800×500 (16:10) or 800×450 (16:9).`,
+      };
+    }
+    return result;
   } catch {
     return { error: 'Could not read that image.' };
   }
@@ -64,6 +93,7 @@ export function PartnersUploadDialog({ partner, open, onClose }: {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState('');
+  const [inspection, setInspection] = useState<Inspection>({});
   const [status, setStatus] = useState<UploadStatus>('idle');
   const [error, setError] = useState('');
   const [progress, setProgress] = useState({ loaded: 0, total: 0, percent: 0 });
@@ -78,6 +108,7 @@ export function PartnersUploadDialog({ partner, open, onClose }: {
       if (url) URL.revokeObjectURL(url);
       return '';
     });
+    setInspection({});
     setStatus('idle');
     setError('');
     setProgress({ loaded: 0, total: 0, percent: 0 });
@@ -98,7 +129,9 @@ export function PartnersUploadDialog({ partner, open, onClose }: {
     setProgress({ loaded: 0, total: next.size, percent: 0 });
     setStatus('ready');
     setError('');
+    setInspection({});
     const result = await inspect(next);
+    setInspection(result);
     if (result.error) {
       setStatus('invalid');
       setError(result.error);
@@ -126,12 +159,23 @@ export function PartnersUploadDialog({ partner, open, onClose }: {
     : status === 'invalid' || status === 'error' ? 'danger'
       : status === 'uploading' ? 'info' : 'warning';
 
+  const { width, height, ratio, ratioLabel: label } = inspection;
+  const hasDimensions = width !== undefined && height !== undefined && ratio !== undefined;
+  const rules: { name: string; pass: boolean; detail: string }[] = [
+    { name: 'Type', pass: !!file && /^image\/webp$/.test(file.type), detail: 'WEBP' },
+    { name: 'Size', pass: !!file && file.size <= MAX_BYTES, detail: `≤ ${bytes(MAX_BYTES)} (${file ? bytes(file.size) : '—'})` },
+    { name: 'Minimum', pass: hasDimensions && width! >= MIN_WIDTH && height! >= MIN_HEIGHT, detail: `≥ ${MIN_WIDTH}×${MIN_HEIGHT}${hasDimensions ? ` (${width}×${height})` : ''}` },
+    { name: 'Ratio', pass: hasDimensions && ratio! >= ASPECT_MIN && ratio! <= ASPECT_MAX, detail: hasDimensions ? `${ratio!.toFixed(2)} · ${label}` : `${ASPECT_MIN.toFixed(2)}–${ASPECT_MAX.toFixed(2)}` },
+  ];
+
   return (
     <Modal open={open} onClose={close} title={`Upload logo — ${partner?.title ?? ''}`}>
       <div className="space-y-5">
         <div className="rounded-2xl bg-lumina-muted/60 p-4 text-sm text-lumina-muted-foreground">
-          <p className="font-semibold text-lumina-foreground">16:10 artwork, at least {MIN_WIDTH}×{MIN_HEIGHT}px (800×500 recommended).</p>
-          <p className="mt-1">WEBP only · max 5MB.</p>
+          <p className="font-semibold text-lumina-foreground">
+            Accepted ratios {ASPECT_MIN.toFixed(2)}–{ASPECT_MAX.toFixed(2)} (16:10 → 16:9) · min {MIN_WIDTH}×{MIN_HEIGHT}px · 800×500 recommended.
+          </p>
+          <p className="mt-1">WEBP only · max 5MB. The landing tile is a 16:10 frame and cover-crops, so a 16:9 upload is cropped, not rejected.</p>
         </div>
 
         <input
@@ -157,9 +201,25 @@ export function PartnersUploadDialog({ partner, open, onClose }: {
               </StudentBadge>
             </div>
             {preview && (
-              // eslint-disable-next-line @next/next/no-img-element -- local object URL preview
-              <img src={preview} alt="Logo preview" className="mt-3 max-h-40 w-full rounded-xl object-contain" />
+              <div className="mt-3">
+                <div className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-lumina-border bg-lumina-muted/40">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- local object URL preview */}
+                  <img src={preview} alt="Logo preview" className="h-full w-full object-cover" />
+                </div>
+                <p className="mt-1 text-[11px] text-lumina-muted-foreground">Preview shows the exact 16:10 landing-tile crop.</p>
+              </div>
             )}
+            <div className="mt-3 grid grid-cols-2 gap-1.5">
+              {rules.map((rule) => (
+                <div key={rule.name} className="flex items-start gap-2 rounded-lg bg-lumina-muted/40 px-2.5 py-1.5">
+                  <span className={`mt-0.5 text-xs font-bold ${rule.pass ? 'text-emerald-600' : 'text-red-600'}`}>{rule.pass ? '✓' : '✕'}</span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-lumina-foreground">{rule.name}</p>
+                    <p className="truncate text-[10px] text-lumina-muted-foreground">{rule.detail}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
             {(status === 'uploading' || status === 'done') && (
               <div className="mt-3">
                 <StudentProgress value={progress.percent} className="h-2.5" />

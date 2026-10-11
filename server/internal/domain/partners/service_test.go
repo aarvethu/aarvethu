@@ -42,17 +42,31 @@ func TestNormalizeWebsiteURL(t *testing.T) {
 }
 
 func TestValidateLogoDimensions(t *testing.T) {
-	if err := validateLogoDimensions(800, 500); err != nil {
-		t.Fatalf("800×500 should be valid: %v", err)
+	valid := [][2]int{
+		{800, 500},  // 16:10, the recommended upload
+		{1672, 941}, // 16:9, the shipped founding-learning-01 seed
+		{640, 360},  // 16:9, the smallest shipped seed
+		{800, 450},  // 16:9, previously rejected under the 16:10-only gate
+		{1000, 600}, // 5:3 (1.67), inside the band
+		{900, 500},  // 1.80, upper edge of the band
 	}
-	if err := validateLogoDimensions(640, 400); err != nil {
-		t.Fatalf("640×400 should be valid: %v", err)
+	for _, c := range valid {
+		if err := validateLogoDimensions(c[0], c[1]); err != nil {
+			t.Fatalf("%d×%d should be valid: %v", c[0], c[1], err)
+		}
 	}
-	if err := validateLogoDimensions(320, 200); err == nil {
-		t.Fatal("320×200 is below the minimum and should be rejected")
+	invalid := [][2]int{
+		{320, 200},   // below the 640×360 floor
+		{1000, 900},  // 1.11, portrait-ish / nearly square
+		{1000, 1000}, // square
+		{1200, 1600}, // portrait
+		{2000, 800},  // 2.5, extreme panorama
+		{800, 700},   // 1.14, below the band
 	}
-	if err := validateLogoDimensions(800, 450); err == nil {
-		t.Fatal("800×450 (16:9) is outside the 16:10 tolerance and should be rejected")
+	for _, c := range invalid {
+		if err := validateLogoDimensions(c[0], c[1]); err == nil {
+			t.Fatalf("%d×%d is outside the accepted band and should be rejected", c[0], c[1])
+		}
 	}
 }
 

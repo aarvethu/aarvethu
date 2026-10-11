@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -22,14 +21,18 @@ import (
 	phttp "github.com/aarvethu/server/internal/platform/http"
 )
 
-// Logo constraints (server-enforced, trust rule §3.4). The tile frame is
-// 280px at 16:10; 800×500 is the recommended upload.
+// Logo constraints (server-enforced, trust rule §3.4). The landing tile is a
+// fixed aspect-[16/10] frame with object-cover, so any ratio in the accepted
+// band renders correctly (cover-cropped, exactly as the shipped 16:9 seed
+// assets already do). The band 1.50–1.85 spans 16:10 (1.60) → 16:9 (1.78) with
+// headroom for both; 800×500 is the recommended upload. The 640×360 floor
+// admits the smallest shipped seed (founding-learning-02.webp).
 const (
-	MaxPartnerLogoSize       = 5 << 20 // 5 MB
-	MinPartnerLogoWidth      = 640
-	MinPartnerLogoHeight     = 400
-	partnerLogoAspect        = 16.0 / 10.0
-	partnerLogoAspectToleran = 0.03
+	MaxPartnerLogoSize   = 5 << 20 // 5 MB
+	MinPartnerLogoWidth  = 640
+	MinPartnerLogoHeight = 360
+	partnerLogoAspectMin = 1.50
+	partnerLogoAspectMax = 1.85
 )
 
 // Hero constraints (server-enforced, trust rule §3.4). The hero accepts any
@@ -345,15 +348,22 @@ func normalizeWebsiteURL(raw string) (string, error) {
 	return u.String(), nil
 }
 
-// validateLogoDimensions enforces the minimum size and the 16:10 ratio.
+// validateLogoDimensions enforces the minimum size floor and the accepted
+// aspect-ratio band. The tile cover-crops any accepted ratio, so a 16:9 upload
+// (like the shipped seed assets) is valid; only squares, portraits and extreme
+// panoramas are rejected. Error messages carry the actual numbers.
 func validateLogoDimensions(width, height int) error {
 	if width < MinPartnerLogoWidth || height < MinPartnerLogoHeight {
 		return phttp.NewBadRequest(fmt.Sprintf(
-			"logo must be at least %d×%d pixels", MinPartnerLogoWidth, MinPartnerLogoHeight))
+			"logo must be at least %d×%d pixels (got %d×%d)",
+			MinPartnerLogoWidth, MinPartnerLogoHeight, width, height))
 	}
 	ratio := float64(width) / float64(height)
-	if math.Abs(ratio-partnerLogoAspect)/partnerLogoAspect > partnerLogoAspectToleran {
-		return phttp.NewBadRequest("logo must have a 16:10 aspect ratio (e.g. 800×500)")
+	if ratio < partnerLogoAspectMin || ratio > partnerLogoAspectMax {
+		return phttp.NewBadRequest(fmt.Sprintf(
+			"logo ratio %.2f (got %d×%d) is outside the accepted %.2f–%.2f band "+
+				"(16:10 to 16:9); try 800×500 (16:10) or 800×450 (16:9)",
+			ratio, width, height, partnerLogoAspectMin, partnerLogoAspectMax))
 	}
 	return nil
 }

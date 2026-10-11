@@ -903,6 +903,14 @@ fabricated institution logos):
 
 Keep filenames and 640×360 dimensions unchanged when replacing the placeholders.
 
+> **Correction (2026-10-11):** the "220px-wide 16:9 `object-contain`, no cropping"
+> tile contract above is **superseded** by §6.1y: the DB-backed rails render
+> through `ImageMarquee`, whose tile is a fixed `aspect-[16/10]` frame with
+> `object-cover` (`client/web/src/components/ImageMarquee.tsx:56`). Any accepted
+> ratio is cover-cropped. This mismatch is the historical reason the old
+> 16:10 ±3% upload gate contradicted the shipped 16:9 seeds — see §6.1y. The
+> `640×360` seed dimensions and filenames above are unchanged.
+
 **Route `/partner/founding100` (`app/partner/founding100/page.tsx`):** reuses the
 existing authenticated college-registration flow via the shared
 `<PartnerRegistrationForm>` (`components/partner-registration-form.tsx`) — the exact
@@ -1372,9 +1380,17 @@ dedicated page, per §3.7).
 | Logo upload | `features/admin/partners-upload-dialog.tsx` — `createImageBitmap` preview + WEBP-only + byte-level XHR progress via `apiUpload()` | `POST /admin/partners/{id}/image` |
 
 Captions/subtitles/icon rows are removed (image-only clickable tiles). The upload
-path enforces WEBP-only, ≤ 5 MB, min 640×400 and 16:10 ±3% on the client for
-instant UX **and** independently on the server, which parses the real WEBP
-RIFF/VP8/VP8L/VP8X header in pure stdlib (`server/internal/domain/partners/webp.go`).
+path enforces WEBP-only, ≤ 5 MB, min 640×360 and an aspect-ratio band of
+1.50–1.85 (16:10 → 16:9) on the client for instant UX **and** independently on
+the server, which parses the real WEBP RIFF/VP8/VP8L/VP8X header in pure stdlib
+(`server/internal/domain/partners/webp.go`). The band replaced the former
+16:10 ±3% gate (2026-10-11, user-directed): the tile is a fixed `aspect-[16/10]`
+`object-cover` frame (`ImageMarquee.tsx`), so a 16:9 upload is cover-cropped —
+exactly as the shipped 16:9 seed assets already render — and the old gate
+rejected the platform's own default content. The dialog now shows the decoded
+dimensions, the computed ratio with its nearest-standard label, and a per-rule
+pass/fail panel before upload, and previews inside a `16:10` `object-cover` frame
+so the admin sees the exact crop.
 Writes are admin-only (`requireAdmin` + RLS `partners_admin`); reads are public
 (`partners_public_read`). In the R2 dev-mock the upload returns a clean 400 and
 the rails keep rendering the seeded placeholders.

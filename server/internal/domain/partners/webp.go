@@ -1,7 +1,7 @@
 // webp.go — pure stdlib WEBP dimension parser.
 //
-// The partner logo upload accepts only WEBP (tile aspect 16:10). Rather than
-// trust the client-reported dimensions, the server parses the real canvas size
+// The partner logo upload accepts only WEBP (any ratio inside the accepted
+// band). Rather than trust the client-reported dimensions, the server parses the real canvas size
 // from the RIFF/WEBP container header. Supports all three WEBP encodings:
 //
 //	VP8  — lossy (simple) bitstream, dimensions in the 3-byte start-code header
