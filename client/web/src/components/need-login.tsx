@@ -3,8 +3,9 @@
  // anonymous "Log in" CTA captures the current route (pathname + search) as an
  // internal pending-redirect intent (auth-redirect.ts) and navigates to /login,
  // so the user returns exactly where they were headed after signing in.
- 'use client';
- import { useRouter, usePathname } from 'next/navigation';
+  'use client';
+  import { useEffect } from 'react';
+  import { useRouter, usePathname } from 'next/navigation';
  import { useAuth } from '@/lib/auth-context';
  import { Btn, Card } from '@/components/ui';
  import { T, C } from '@/lib/tokens';
@@ -32,6 +33,17 @@ export function useRoleGate(role: RequiredRole = null) {
   const router = useRouter();
   const pathname = usePathname();
 
+  // Student mobile-verification gate: a student who has not verified a mobile
+  // is routed to /verify-mobile from every console route (server enforces the
+  // same gate with 428, so this is not bypassable by disabling JS).
+  const needsMobile =
+    !!user && user.role === 'student' && !!user.needs_mobile_verification;
+  useEffect(() => {
+    if (!loading && needsMobile && pathname !== '/verify-mobile') {
+      router.replace('/verify-mobile');
+    }
+  }, [loading, needsMobile, pathname, router]);
+
   if (loading) {
     return {
       ready: false,
@@ -39,6 +51,10 @@ export function useRoleGate(role: RequiredRole = null) {
       user,
       gateNode: <InlineLoader />,
     };
+  }
+
+  if (needsMobile && pathname !== '/verify-mobile') {
+    return { ready: false, checking: true, user, gateNode: <InlineLoader /> };
   }
 
   if (!user) {

@@ -21,8 +21,10 @@ import { TrustPanel } from './trust-panel';
 import { GrowthPanel } from './growth-panel';
 import { ProfileSchemaPanel } from './profile-schema-panel';
 import { CategoriesPanel } from './categories-panel';
-import { IncidentsPanel } from './incidents-panel';
-import { AuditLogPanel } from './audit-log-panel';
+ import { IncidentsPanel } from './incidents-panel';
+ import { AuditLogPanel } from './audit-log-panel';
+ import { UsersPanel } from './users-panel';
+ import { LoginAttemptsPanel } from './login-attempts-panel';
  import { CollegesTable } from '@/features/shared/colleges-table';
  import { useSupportTickets } from '../support/hooks';
 import { Card, Btn, Modal, TInput, InfoButton } from '@/components/ui';
@@ -34,7 +36,7 @@ import { ADMIN_HELP } from './help-content';
  import { LuminaPageShell } from '@/components/ui/student-page-shell';
  import { PastelStatTile } from '@/components/ui/student-stats';
  
-const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'growth', 'schema', 'categories', 'reviews', 'questions', 'partners', 'analytics', 'incidents', 'auditlogs'] as const;
+ const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'growth', 'schema', 'categories', 'reviews', 'questions', 'partners', 'analytics', 'incidents', 'auditlogs', 'users', 'loginattempts'] as const;
  const FUNNEL_STAGES = ['submitted', 'under_review', 'shortlisted', 'offer', 'confirmed'];
  
 export function AdminArea() {
@@ -328,7 +330,9 @@ export function AdminArea() {
          </div>
        )}
  
-       {tab === 'auditlogs' && <AuditLogPanel />}
+        {tab === 'auditlogs' && <AuditLogPanel />}
+        {tab === 'users' && <UsersPanel />}
+        {tab === 'loginattempts' && <LoginAttemptsPanel />}
  
        {/* Suspend modal (reference L1478–1479) */}
        <Modal open={!!suspendTarget} onClose={() => setSuspendTarget(null)} title="Confirm action">

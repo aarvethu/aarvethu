@@ -325,7 +325,7 @@
  
    const continueDisabled =
      (step === 1 && !eligibilityChecked) ||
-     (step === 2 && !(validPct(tenthPct) && validPct(twelfthPct))) ||
+     (step === 2 && ((tenthPct !== '' && !validPct(tenthPct)) || (twelfthPct !== '' && !validPct(twelfthPct)))) ||
      (step === 3 && !payDone);
  
    const wizard = (
@@ -460,7 +460,7 @@
                <TInput defaultValue={profile?.personal?.dob} type="date" />
              </Field>
              <div className="grid grid-cols-2 gap-3">
-               <Field label="10th percentage (%) *">
+                <Field label="10th percentage (%)">
                  <TInput
                    type="number"
                    min={0}
@@ -475,7 +475,7 @@
                    onChange={(e) => setTenthYear(e.target.value.replace(/\D/g, '').slice(0, 4))}
                  />
                </Field>
-               <Field label="12th percentage (%) *">
+                <Field label="12th percentage (%)">
                  <TInput
                    type="number"
                    min={0}
@@ -499,10 +499,11 @@
              <Field label="Entrance exam score (if applicable)">
                <TInput defaultValue={profile?.academic?.marks} />
              </Field>
-             <p className="text-xs text-lumina-muted-foreground">
-               10th and 12th percentages are mandatory and saved to your profile. Other fields pulled
-               from your profile where available — update anytime in My Profile.
-             </p>
+              <p className="text-xs text-lumina-muted-foreground">
+                Percentages are optional but help colleges review your application faster — saved to
+                your profile. Other fields pulled from your profile where available — update anytime
+                in My Profile.
+              </p>
            </div>
          )}
  

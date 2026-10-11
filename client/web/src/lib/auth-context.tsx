@@ -12,7 +12,7 @@ import React, {
    useEffect,
    useState,
 } from 'react';
-import { api, RateLimitError } from '@/lib/api-client';
+import { api, RateLimitError, MOBILE_REQUIRED_EVENT } from '@/lib/api-client';
 import { hasSessionCookie } from '@/lib/session-cookie';
 import {
   apiConnectivity,
@@ -34,6 +34,11 @@ import {
    college_id?: string;
    suspended: boolean;
    created_at: string;
+   // Verification flags (migration 075). needs_mobile_verification gates a
+   // student out of the console until /verify-mobile succeeds.
+   email_verified_at?: string | null;
+   mobile_verified_at?: string | null;
+   needs_mobile_verification?: boolean;
  }
  
  interface AuthResponse {
@@ -58,7 +63,7 @@ import {
      otp?: string;
    // College partner fields (role='college'). Mirrors server identity
    // RegisterRequest (dto.go) — reference PartnerWithUs form.
-   role?: 'student' | 'college';
+   role?: 'student' | 'college' | 'guide';
    categoryIds?: string[];
    institutionType?: string;
    ownership?: string;
@@ -84,8 +89,16 @@ import {
     connection: ApiConnectivity;
     login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthUser>;
     loginWithOtp: (mobile: string, otp: string, rememberMe?: boolean) => Promise<AuthUser>;
+    // Production email+OTP flow (public student/guide/college logins).
+    requestEmailOtp: (email: string, role: AuthRole) => Promise<void>;
+    loginWithEmailOtp: (email: string, role: AuthRole, otp: string, rememberMe?: boolean) => Promise<AuthUser>;
+    // Isolated staff portals (/superadmin, /supportadmin).
+    staffLogin: (email: string, password: string, expectedRole: 'admin' | 'support', rememberMe?: boolean) => Promise<AuthUser>;
+    // Student mobile-verification gate.
+    requestStudentMobile: (mobile: string) => Promise<void>;
+    verifyStudentMobile: (mobile: string, otp: string) => Promise<AuthUser>;
     register: (input: RegisterInput) => Promise<AuthUser>;
-    checkEmailRegistered: (email: string) => Promise<boolean>;
+    checkEmailRegistered: (email: string, role?: AuthRole) => Promise<boolean>;
     logout: () => Promise<void>;
     refresh: () => Promise<AuthUser | null>;
   }
@@ -100,6 +113,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => subscribeApiConnectivity(setConnection), []);
 
   useEffect(() => subscribeAuthFailure(() => setUser(null)), []);
+
+  // A 428 from any student API means the mobile-verification gate tripped;
+  // flip the derived flag so useRoleGate routes to /verify-mobile immediately.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onMobileRequired = () =>
+      setUser((u) => (u ? { ...u, needs_mobile_verification: true } : u));
+    window.addEventListener(MOBILE_REQUIRED_EVENT, onMobileRequired);
+    return () => window.removeEventListener(MOBILE_REQUIRED_EVENT, onMobileRequired);
+  }, []);
  
    // On mount, attempt to restore an existing session via GET /auth/me — but
    // only when the readable CSRF cookie suggests a session may exist. For a
@@ -153,20 +176,69 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       []
     );
 
-   // Student OTP login (dev mock — AGENTS.md §3.2, active in all envs incl.
-   // production per user-directed deviation 2026-09-15):
-   // mobile + fixed demo OTP → POST /auth/otp/verify → session.
-   const loginWithOtp = useCallback(
-     async (mobile: string, otp: string, rememberMe?: boolean) => {
-       const res = await api<AuthResponse>('/auth/otp/verify', {
-         method: 'POST',
-         body: JSON.stringify({ mobile, otp, rememberMe: !!rememberMe }),
-       });
-       setUser(res.user);
-       return res.user;
-     },
-     []
-   );
+     // Student OTP login (dev mock — AGENTS.md §3.2, active in all envs incl.
+     // production per user-directed deviation 2026-09-15):
+     // mobile + fixed demo OTP → POST /auth/otp/verify → session.
+     const loginWithOtp = useCallback(
+       async (mobile: string, otp: string, rememberMe?: boolean) => {
+         const res = await api<AuthResponse>('/auth/otp/verify', {
+           method: 'POST',
+           body: JSON.stringify({ mobile, otp, rememberMe: !!rememberMe }),
+         });
+         setUser(res.user);
+         return res.user;
+       },
+       []
+     );
+
+    // Production email+OTP flow (user-directed 2026-10-11).
+    const requestEmailOtp = useCallback(async (email: string, role: AuthRole) => {
+      await api<{ status: string }>('/auth/email/otp/request', {
+        method: 'POST',
+        body: JSON.stringify({ email, role }),
+      });
+    }, []);
+
+    const loginWithEmailOtp = useCallback(
+      async (email: string, role: AuthRole, otp: string, rememberMe?: boolean) => {
+        const res = await api<AuthResponse>('/auth/email/otp/verify', {
+          method: 'POST',
+          body: JSON.stringify({ email, role, otp, rememberMe: !!rememberMe }),
+        });
+        setUser(res.user);
+        return res.user;
+      },
+      []
+    );
+
+    const staffLogin = useCallback(
+      async (email: string, password: string, expectedRole: 'admin' | 'support', rememberMe?: boolean) => {
+        const res = await api<AuthResponse>('/auth/staff/login', {
+          method: 'POST',
+          body: JSON.stringify({ email, password, expectedRole, rememberMe: !!rememberMe }),
+        });
+        setUser(res.user);
+        return res.user;
+      },
+      []
+    );
+
+    const requestStudentMobile = useCallback(async (mobile: string) => {
+      await api<{ status: string }>('/auth/student/mobile/request', {
+        method: 'POST',
+        body: JSON.stringify({ mobile }),
+      });
+    }, []);
+
+    const verifyStudentMobile = useCallback(async (mobile: string, otp: string) => {
+      const res = await api<AuthResponse>('/auth/student/mobile/verify', {
+        method: 'POST',
+        body: JSON.stringify({ mobile, otp }),
+      });
+      setUser(res.user);
+      return res.user;
+    }, []);
+
  
     const register = useCallback(async (input: RegisterInput) => {
       const { role, ...rest } = input;
@@ -183,10 +255,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // A probe is NOT a session change — it never touches user state. The
     // /auth/email/check route is CSRF-exempt (pre-session), so the first call
     // passes; the api() wrapper still builds the header defensively.
-    const checkEmailRegistered = useCallback(async (email: string) => {
+    const checkEmailRegistered = useCallback(async (email: string, role?: AuthRole) => {
       const res = await api<{ registered: boolean }>('/auth/email/check', {
         method: 'POST',
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, role }),
       });
       return res.registered;
     }, []);
@@ -213,7 +285,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    }, []);
  
    return (
-      <AuthContext.Provider value={{ user, loading, connection, login, loginWithOtp, register, checkEmailRegistered, logout, refresh }}>
+      <AuthContext.Provider value={{ user, loading, connection, login, loginWithOtp, requestEmailOtp, loginWithEmailOtp, staffLogin, requestStudentMobile, verifyStudentMobile, register, checkEmailRegistered, logout, refresh }}>
        {children}
      </AuthContext.Provider>
    );

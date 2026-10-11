@@ -62,8 +62,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router.push('/');
   };
 
-  // The login page renders bare — no TopBar, nav, modals, or footer.
-  if (pathname === '/login') {
+  // Bare routes render no TopBar, nav, modals, or footer: the public login
+  // page, guide registration, mobile verification, and the isolated staff
+  // portals (/superadmin, /supportadmin).
+  const BARE_ROUTES = ['/login', '/guide-register', '/verify-mobile', '/superadmin', '/supportadmin'];
+  if (BARE_ROUTES.includes(pathname)) {
     return <>{children}</>;
   }
 
@@ -149,7 +152,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // single public pill TopBar. The footer shows on every non-console, non-login
   // surface — including public SEO college profiles (/colleges/*), which used to
   // render a header with no footer (user-directed, §6.1ar).
-  const showFooter = !consoleMatch && pathname !== '/login';
+  const showFooter = !consoleMatch && !BARE_ROUTES.includes(pathname);
 
   // Public routes (non-logged-in) use the SAME single pill header as the home
   // page (§6.1c). The pill is a transparent FIXED bar floating over the hero, so

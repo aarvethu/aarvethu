@@ -126,6 +126,8 @@ export const ADMIN_SHELL: RoleShellConfig = {
     { id: 'analytics', label: 'Analytics', icon: I.TrendingUp },
     { id: 'incidents', label: 'Incidents', icon: I.Alert },
     { id: 'auditlogs', label: 'Audit Logs', icon: I.Lock },
+    { id: 'users', label: 'Staff', icon: I.Users },
+    { id: 'loginattempts', label: 'Login Attempts', icon: I.Alert },
   ],
 };
 
@@ -139,6 +141,7 @@ export const SUPPORT_SHELL: RoleShellConfig = {
   storageKey: 'sidebar-collapsed:support',
   nav: [
     { id: 'colleges', label: 'College Management', icon: I.Building },
+    { id: 'guides', label: 'Guides', icon: I.Users },
     { id: 'questions', label: 'Questions', icon: I.Chat },
     { id: 'reviews', label: 'Reviews', icon: I.Star },
   ],

@@ -33,9 +33,17 @@ const AUTH_SELF_401 = new Set([
   '/auth/login',
   '/auth/register',
   '/auth/email/check',
+  '/auth/email/otp/request',
+  '/auth/email/otp/verify',
+  '/auth/staff/login',
   '/auth/otp/request',
   '/auth/otp/verify',
 ]);
+
+// A 428 means the session is valid but the student must verify its mobile
+// before the resource may be used. api() still surfaces the error, but also
+// broadcasts this event so the app can route to /verify-mobile exactly once.
+export const MOBILE_REQUIRED_EVENT = 'aarvethu:mobile-required';
 
 export class ApiError extends Error {
   constructor(
@@ -306,6 +314,9 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   }
 
   if (!res.ok) {
+    if (res.status === 428 && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(MOBILE_REQUIRED_EVENT));
+    }
     throw await toApiError(res);
   }
 

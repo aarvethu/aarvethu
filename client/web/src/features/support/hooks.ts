@@ -30,3 +30,68 @@ export function useCloseTicket() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['support-tickets'] }),
   });
 }
+
+// ── Guide (consultant) management (user-directed 2026-10-11) ───────────────
+
+export interface GuideRow {
+  id: string;
+  email: string;
+  name: string;
+  display_name: string;
+  headline: string;
+  specialties: string[];
+  regions: string[];
+  experience_years: number;
+  guidance_fee_default: number;
+  verified: boolean;
+  suspended: boolean;
+  created_at: string;
+}
+
+export interface GuideInput {
+  email?: string;
+  password?: string;
+  name?: string;
+  display_name?: string;
+  headline?: string;
+  specialties?: string[];
+  regions?: string[];
+  experience_years?: number;
+  guidance_fee_default?: number;
+  verified?: boolean;
+  suspend?: boolean;
+  reason?: string;
+}
+
+export function useGuides(enabled = true) {
+  return useQuery<{ guides: GuideRow[] }>({
+    queryKey: ['support-guides'],
+    queryFn: () => api(`/support/guides`),
+    enabled,
+  });
+}
+
+export function useCreateGuide() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: GuideInput) => api<{ id: string }>(`/support/guides`, { method: 'POST', body: JSON.stringify(body) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['support-guides'] }),
+  });
+}
+
+export function useUpdateGuide() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: GuideInput & { id: string }) =>
+      api(`/support/guides/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['support-guides'] }),
+  });
+}
+
+export function useDeleteGuide() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api(`/support/guides/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['support-guides'] }),
+  });
+}

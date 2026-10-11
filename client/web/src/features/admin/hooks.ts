@@ -864,3 +864,67 @@ export function useUpdateIncidentStatus() {
     },
   });
 }
+
+// ── Staff user management + login attempts (user-directed 2026-10-11) ──────
+
+export interface StaffUserRow {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  suspended: boolean;
+  suspend_reason?: string;
+  created_at: string;
+}
+
+export interface LoginAttemptRow {
+  id: string;
+  email: string;
+  attempted_role: string;
+  attempt_count: number;
+  first_seen_at: string;
+  last_seen_at: string;
+  converted: boolean;
+}
+
+export function useStaffUsers(q = '', enabled = true) {
+  return useQuery<{ users: StaffUserRow[] }>({
+    queryKey: ['admin-staff-users', q],
+    queryFn: () => api(`/admin/users${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+    enabled,
+  });
+}
+
+export function useCreateStaffUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { email: string; name: string; role: string; password: string }) =>
+      api<StaffUserRow>(`/admin/users`, { method: 'POST', body: JSON.stringify(body) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-staff-users'] }),
+  });
+}
+
+export function useUpdateStaffUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; name?: string; suspend?: boolean; reason?: string; reset_password?: boolean }) =>
+      api<{ status?: string; password?: string }>(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-staff-users'] }),
+  });
+}
+
+export function useDeleteStaffUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api(`/admin/users/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-staff-users'] }),
+  });
+}
+
+export function useLoginAttempts(role: 'college' | 'guide', enabled = true) {
+  return useQuery<{ attempts: LoginAttemptRow[] }>({
+    queryKey: ['admin-login-attempts', role],
+    queryFn: () => api(`/admin/login-attempts?role=${role}`),
+    enabled,
+  });
+}

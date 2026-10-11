@@ -9,8 +9,9 @@
   import { T, C } from '@/lib/tokens';
  import { LuminaPageShell } from '@/components/ui/student-page-shell';
  import { CollegeManagement } from './college-management';
+ import { GuidesPanel } from './guides-panel';
 
- const TABS = ['colleges', 'questions', 'reviews'] as const;
+ const TABS = ['colleges', 'guides', 'questions', 'reviews'] as const;
 
  export function SupportArea() {
    const gate = useRoleGate('support');
@@ -44,6 +45,7 @@
          ))}
        </div>
        {tab === 'colleges' && <CollegeManagement />}
+       {tab === 'guides' && <GuidesPanel />}
        {tab === 'questions' && <TicketsPanel />}
        {tab === 'reviews' && <ReviewModerationPanel />}
      </LuminaPageShell>
