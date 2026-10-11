@@ -182,15 +182,6 @@ func (h *Handler) DeleteGuide(w http.ResponseWriter, r *http.Request) {
 	phttp.JSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
 
-// asPg is a tiny errors.As wrapper kept local to avoid importing errors twice.
-func asPg(err error, target **pgconn.PgError) bool {
-	if pe, ok := err.(*pgconn.PgError); ok {
-		*target = pe
-		return true
-	}
-	return false
-}
-
 // ── repository ─────────────────────────────────────────────────────────────
 
 // ListGuides returns guide accounts + profiles.
