@@ -13,7 +13,7 @@ describe('mobile mock transport', () => {
   });
 
   it('accepts only the documented development OTP', async () => {
-    await expect(mockTransport('/auth/otp/verify', {method: 'POST', body: JSON.stringify({mobile: '9000000000', otp: '123456'})})).resolves.toMatchObject({user: {role: 'student'}});
+    await expect(mockTransport('/auth/email/otp/verify', {method: 'POST', body: JSON.stringify({email: 'student@aarvethu.local', otp: '123456'})})).resolves.toMatchObject({user: {role: 'student'}});
   });
 
   it('filters catalog results by the same query parameters used by search', async () => {
@@ -61,7 +61,7 @@ describe('mobile mock transport', () => {
   });
 
   it('refreshes a mock session once after a simulated 401', async () => {
-    await mockTransport('/auth/otp/verify', {method: 'POST', body: JSON.stringify({mobile: '9000000000', otp: '123456'})});
+    await mockTransport('/auth/email/otp/verify', {method: 'POST', body: JSON.stringify({email: 'student@aarvethu.local', otp: '123456'})});
     state.expireOnce = true;
     const result = await request<{profile: {user_id: string}}>('/student/profile');
     expect(result.profile.user_id).toBe('student-1');

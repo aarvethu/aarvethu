@@ -4,8 +4,7 @@
 #
 # NO secrets are declared here — all secret/config (DB_DSN, DB_MAINT_DSN,
 # VALKEY_ADDR, VALKEY_PASSWORD, VALKEY_TLS, R2_*, JWT_SECRET,
-# BANK_ENCRYPTION_KEY, CORS_ORIGINS, OTP_DEV_CODE, SMTP_HOST, SMTP_PORT,
-# SMTP_USER, SMTP_PASS, SMTP_FROM,
+# BANK_ENCRYPTION_KEY, CORS_ORIGINS, OTP_DEV_CODE, OTP_EMAIL_SECRET,
 # ENV=production, etc.) are set as encrypted env vars in the Render dashboard.
 # (DIGILOCKER_* and RAZORPAY_* are disabled — see AGENTS.md §3.2.)
 # Render injects PORT automatically.
@@ -60,8 +59,15 @@ services:
         value: "100"
       # Structured logging + incident pipeline (server-architecture §5.18).
       # LOG_LEVEL: empty = debug in development, info elsewhere.
+      # Incident pipeline (server-architecture §5.18).
+      # LOG_LEVEL: empty = debug in development, info elsewhere.
       - key: LOG_LEVEL
         value: info
+      # Email OTP now lives in the web client (Vercel + Nodemailer, user-directed
+      # 2026-10-11). The server keeps only the /auth/email/otp/mint bridge,
+      # authenticated by OTP_EMAIL_SECRET (a SECRET — set it in the Render
+      # dashboard and match the Vercel environment). No SMTP/EMAIL_OTP_* knobs
+      # remain on the server.
       - key: INCIDENT_CAPTURE_ENABLED
         value: "true"
       - key: INCIDENT_SAMPLE_RATE_PCT
@@ -70,16 +76,3 @@ services:
         value: "90"
       - key: INCIDENT_ARCHIVE_AFTER_DAYS
         value: "30"
-      # Email-OTP policy knobs (server-architecture §5.24). SMTP_HOST/PORT/USER/
-      # PASS/FROM are SECRETS — set them in the Render dashboard, never here.
-      # When SMTP_HOST is unset the dev mailer logs the code instead of sending.
-      - key: EMAIL_OTP_ENABLED
-        value: "true"
-      - key: EMAIL_OTP_LENGTH
-        value: "6"
-      - key: EMAIL_OTP_TTL
-        value: 10m
-      - key: EMAIL_OTP_MAX_ATTEMPTS
-        value: "5"
-      - key: EMAIL_OTP_RESEND_COOLDOWN
-        value: 60s

@@ -42,18 +42,15 @@ const signupCreditGrant = 500
 type Service struct {
 	repo *Repository
 	cfg  config.JWTConfig
-	// otpDevCode + otpMockEnabled gate the dev-mock mobile+OTP register AND
-	// student OTP-login checks (AGENTS.md §3.2, user-directed deviation
-	// 2026-09-15: enabled in production too). isProduction still governs cookie
-	// Secure/CSRF independently.
+	// otpDevCode + otpMockEnabled gate the dev-mock mobile+OTP register check
+	// (AGENTS.md §3.2, user-directed deviation 2026-09-15: enabled in production
+	// too). isProduction still governs cookie Secure/CSRF independently.
 	otpDevCode     string
 	otpMockEnabled bool
 	isProduction   bool
-	// emailCfg + mailer drive the production email+OTP flow (migration 075).
-	// The mailer is an SMTP relay in production and a code-logging dev mailer
-	// when SMTP is unconfigured.
-	emailCfg config.EmailConfig
-	mailer   OTPMailer
+	// mobileOTPMock makes the student mobile-verification gate accept any
+	// 6-digit code (MOBILE_OTP_MOCK) until SMS delivery ships.
+	mobileOTPMock bool
 	// claimer binds anonymous landing guidance requests to a newly identified
 	// user by mobile. Optional (nil in tests/other callers); implemented by the
 	// guide domain so identity never imports crm.
@@ -67,24 +64,16 @@ type Claimer interface {
 	ClaimLandingRequests(ctx context.Context, tx pgx.Tx, userID, mobile string) error
 }
 
-func NewService(repo *Repository, cfg config.JWTConfig, otpDevCode string, otpMockEnabled bool, emailCfg config.EmailConfig, isProduction bool) *Service {
+func NewService(repo *Repository, cfg config.JWTConfig, otpDevCode string, otpMockEnabled bool, mobileOTPMock bool, isProduction bool) *Service {
 	return &Service{
 		repo:           repo,
 		cfg:            cfg,
 		otpDevCode:     otpDevCode,
 		otpMockEnabled: otpMockEnabled,
-		emailCfg:       emailCfg,
-		mailer:         NewMailer(emailCfg),
+		mobileOTPMock:  mobileOTPMock,
 		isProduction:   isProduction,
 	}
 }
-
-// SetMailer overrides the OTP mailer (tests inject a capturing mailer).
-func (s *Service) SetMailer(m OTPMailer) { s.mailer = m }
-
-// EmailConfig exposes the loaded email/OTP config to handlers that need the
-// mobile-mock flag (student mobile verification).
-func (s *Service) EmailConfig() config.EmailConfig { return s.emailCfg }
 
 // SetClaimer wires the landing-request claimer. Called by the composition root.
 func (s *Service) SetClaimer(c Claimer) { s.claimer = c }
@@ -382,75 +371,10 @@ func (s *Service) loginRefreshTTL(req LoginRequest) time.Duration {
 	return shortSessionTTL
 }
 
-// RequestOTP validates a student OTP-login request by mobile. This is a dev
-// mock (AGENTS.md §3.2): no SMS is sent — the client shows the fixed demo OTP.
-// Enabled via otpMockEnabled (defaults on, incl. production per user-directed
-// deviation 2026-09-15).
-func (s *Service) RequestOTP(ctx context.Context, mobile string) error {
-	if !s.otpMockEnabled {
-		return phttp.NewBadRequest("OTP login is disabled")
-	}
-	if mobile == "" || !mobileRegex.MatchString(mobile) {
-		return phttp.NewBadRequest("a valid 10-digit mobile number is required")
-	}
-	// Dev mock: no SMS dispatched. The fixed OTP_DEV_CODE is returned in the
-	// UI hint. Brute-force is bounded by the global rate limiter.
-	return nil
-}
-
-// VerifyOTP exchanges a submitted mobile+OTP for a student session (dev mock).
-// Mirrors Login: OTP must equal otpDevCode; looks the student up by mobile;
-// rejects suspended accounts; creates a session + JWTs honoring rememberMe TTL.
-func (s *Service) VerifyOTP(ctx context.Context, tx pgx.Tx, req OTPVerifyRequest, ip, ua string) (*User, string, string, error) {
-	if !s.otpMockEnabled {
-		return nil, "", "", phttp.NewBadRequest("OTP login is disabled")
-	}
-	if req.Mobile == "" || !mobileRegex.MatchString(req.Mobile) {
-		return nil, "", "", phttp.NewBadRequest("a valid 10-digit mobile number is required")
-	}
-	if req.OTP == "" || req.OTP != s.otpDevCode {
-		return nil, "", "", phttp.NewUnauthorized("invalid OTP")
-	}
-
-	// Scope the mobile lookup for the users_auth_lookup RLS policy and run the
-	// lookup in one pipelined batch (parity with email login).
-	user, err := s.repo.SetAuthMobileAndGetUserByMobile(ctx, tx, req.Mobile)
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return nil, "", "", phttp.NewUnauthorized("no student account found for this mobile")
-		}
-		return nil, "", "", fmt.Errorf("get user by mobile: %w", err)
-	}
-
-	if user.Suspended {
-		return nil, "", "", phttp.NewForbidden("account suspended")
-	}
-
-	// Bind any anonymous "Ask a Guide" landing request for this mobile
-	// (best-effort; retried on the next login).
-	s.claimLandingRequests(ctx, tx, user.ID, user.Mobile)
-
-	// Issue tokens + session (same path as Login).
-	accessToken, refreshToken, err := s.issueTokens(user)
-	if err != nil {
-		return nil, "", "", err
-	}
-	tokenHash := HashToken(refreshToken)
-	expiresAt := time.Now().Add(s.otpLoginRefreshTTL(req))
-	if err := s.repo.CreateSessionAndAuditLog(ctx, tx, user.ID, tokenHash, ip, ua, expiresAt, user.Email, user.Role, "Login", "session"); err != nil {
-		return nil, "", "", fmt.Errorf("create session: %w", err)
-	}
-
-	return user, accessToken, refreshToken, nil
-}
-
-// otpLoginRefreshTTL mirrors loginRefreshTTL for the OTP flow.
-func (s *Service) otpLoginRefreshTTL(req OTPVerifyRequest) time.Duration {
-	if req.RememberMe {
-		return s.cfg.RefreshTTL
-	}
-	return shortSessionTTL
-}
+// RequestOTP and VerifyOTP (the legacy mobile+OTP_DEV_CODE student login) were
+// removed with the email-OTP rework (user-directed, 2026-10-11): the public
+// login is email+OTP (Vercel-owned) and student mobile verification is a
+// post-login gate (RequestStudentMobile / VerifyStudentMobile).
 
 // Refresh validates a refresh token and issues new tokens (rotation).
 func (s *Service) Refresh(ctx context.Context, tx pgx.Tx, refreshToken string, ip, ua string) (*User, string, string, error) {

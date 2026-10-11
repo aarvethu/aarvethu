@@ -104,23 +104,24 @@
  |---|---|---|---|---|---|---|
  | POST | `/auth/register` | Public | `{email, password, mobile, role, name, dob?, otp?, ...}` | `{user}` + `Set-Cookie: aarvethu_at, aarvethu_rt` (httpOnly) | `auth_service.Register` | §14.3 S-1, §2.1 |
   | POST | `/auth/login` | Public | `{email, password, rememberMe}` | `{user}` + `Set-Cookie: aarvethu_at, aarvethu_rt` (httpOnly) | `auth_service.Login` | §14.6 X-1 (staff + legacy clients) |
-  | POST | `/auth/email/check` | Public | `{email}` | `{registered: boolean}` | `identity.Service.CheckEmailRegistered` | `/login` partner email-existence probe — boolean only, no account metadata (single-surface login, client-web-architecture.md §6.1g) |
-  | POST | `/auth/otp/request` | Public | `{mobile}` | `{status:"sent"}` | `identity.Service.RequestOTP` | Student OTP login — dev mock (AGENTS.md §3.2) |
-  | POST | `/auth/otp/verify` | Public | `{mobile, otp, rememberMe}` | `{user}` + `Set-Cookie: aarvethu_at, aarvethu_rt` (httpOnly) | `identity.Service.VerifyOTP` | Student OTP login — dev mock (AGENTS.md §3.2) |
+  | POST | `/auth/email/check` | Public | `{email}` | `{registered: boolean}` | `identity.Service.CheckEmailRegistered` | `/login` partner email-existence probe — boolean only, no account metadata (single-surface login, client-web-architecture.md §6.1g); also records the silent unregistered guide/college `platform.login_attempts` feed |
+  | POST | `/auth/email/otp/mint` | Internal (HMAC) | `{email, role, rememberMe}` | `{user, access_token, refresh_token}` + `Set-Cookie: aarvethu_at, aarvethu_rt, aarvethu_csrf` | `identity.Service.MintEmailSession` | Session-mint bridge called by the Vercel OTP verify handler after it consumed a valid code. Authenticated by `X-Internal-Signature` (HMAC-SHA256 over the raw body, `OTP_EMAIL_SECRET`) + a fresh `X-Internal-Timestamp`; never browser-callable. Auto-provisions students, stamps `email_verified_at`, claims landing requests, writes the `Login` audit row + `platform.sessions` (server-architecture.md §5.24) |
   | POST | `/auth/refresh` | Public | (reads `aarvethu_rt` cookie) | `{accessToken, refreshToken}` + rotates `Set-Cookie` | `auth_service.Refresh` | Token rotation |
  | POST | `/auth/logout` | Authenticated | — | `204` + `Set-Cookie: ...; Max-Age=0` (clears cookies) | `auth_service.Logout` | §14.6 X-2 |
  | GET | `/auth/me` | Authenticated | — | `{user}` | `auth_service.Me` | Session restore |
 
  > **Token delivery — httpOnly cookies, not response-body strings.** Login/register/refresh set two httpOnly, Secure, SameSite=Lax cookies: `aarvethu_at` (access token, 15m) and `aarvethu_rt` (refresh token, 30d). The response body returns only the `user` object — the tokens never appear in JS-readable space. The reference (line 692) kept `session` in `localStorage`; this is the deliberate security upgrade (removes the XSS token-leak vector). See `client-web-architecture.md` §5.5 for the client side and §4.1/§4.4 for the server middleware.
  
-  > **Student identity = mobile + OTP (user-directed deviation, 2026-09-15, AGENTS.md §3.2).** Student registration requires a valid 10-digit Indian `mobile` (the login identity — the Aadhaar field is removed) and an `otp` matching `OTP_DEV_CODE` (default `123456`). Student login uses `/auth/otp/*` (dev mock — no SMS is sent); `/auth/login` (email+password) remains for staff roles and legacy API clients. Both OTP paths and the student register check are gated by `OTP_MOCK_ENABLED` (default `true`) and are **active in ALL environments, including production** — a user-directed deviation (2026-09-15) from the original "inert in production" rule.
+  > **Public email OTP now lives in the web client (user-directed 2026-10-11b).** `POST /api/auth/email/otp/{request,verify}` are App Router handlers in `client/web` on Vercel (Nodemailer + `platform.fn_email_otp_*`), not Go routes — they take precedence over the `/api/:path*` rewrite. The Go server keeps only `/auth/email/otp/mint` (§5.24). The retired `/auth/otp/*` mobile+`OTP_DEV_CODE` login is gone; student *registration* still carries the `OTP_DEV_CODE` dev-mock check gated by `OTP_MOCK_ENABLED` (AGENTS.md §3.2). `/auth/login` (email+password) remains for staff roles and legacy API clients.
 
   > **CSRF double-submit — exemptions (`platform/middleware/csrf.go`, `isCSRFExempt`).**
   > All POST/PATCH/DELETE require `aarvethu_csrf` cookie == `X-CSRF-Token` header,
-  > except seven pre-session / session-recovery routes that must not require the
-  > pair: **login, register, email/check, otp/request, otp/verify** (session
+  > except the pre-session / session-recovery / internal routes that must not
+  > require the pair: **login, register, email/check, staff/login** (session
   > bootstrap — the response *is* the csrf issuer; email/check is a pre-credential
-  > probe with no session yet), **refresh** (session recovery — already
+  > probe with no session yet), **email/otp/mint** (the internal server-to-server
+  > bridge — authenticated by an HMAC body signature, no cookie pair can exist),
+  > **refresh** (session recovery — already
   > protected by `SameSite=Lax` + one-time rotation; it re-issues the csrf cookie
   > on rotation), and **logout** (logout-CSRF is nuisance-class; it must never be
   > blockable). The csrf cookie is re-issued on every session bootstrap *and* on
@@ -1099,40 +1100,50 @@ the column is written only as the NAME of the college's primary category, so the
   name the table in a subquery before it exists, which would abort `--verify`).
   `seed/seed.sql` rebuilds the link rows after its TRUNCATE CASCADE.
 
-### 5.24 Auth: production email OTP, isolated staff login, mobile-verify gate (user-directed 2026-10-11)
+### 5.24 Auth: web-owned email OTP, Go session-mint bridge, staff login, mobile-verify gate (user-directed 2026-10-11, restructured 2026-10-11b)
 
-Migration `075_auth_otp_and_attempts.sql` adds identity state and the attempt feed.
-No money, no new mock: email OTP is real when SMTP is configured and logs the code
-in dev when it is not.
+The email OTP **lifecycle** (generate → store → mail → verify) lives in the web
+client on Vercel, not the Go server (user-directed 2026-10-11b: "Server SMTP
+Out, Vercel + Nodemailer In"). The server owns only the trusted **session mint**
+at the end of the flow. Migration `075_auth_otp_and_attempts.sql` is **unchanged
+and retained** — no 076/077 retirement migration: `platform.email_otps` +
+`platform.fn_email_otp_store`/`fn_email_otp_consume` are now called by the
+Vercel handlers instead of Go, so the DB security posture (hashed, single-use,
+expiring, attempt-capped, resend-cooldown) is preserved exactly.
 
 - **Users columns.** `platform.users.email_verified_at`, `mobile_verified_at`
-  (both nullable). `email_verified_at` is set when an email OTP is consumed;
-  `mobile_verified_at` when the student mobile gate passes.
-- **`platform.email_otps`** — short-lived, hashed codes: `email`, `role`,
-  `code_hash`, `expires_at`, `attempts`, `consumed_at`, `created_at`.
-  `platform.fn_email_otp_store` (SECURITY DEFINER, owner-only GRANT) upserts a
-  hashed code and enforces the resend cooldown; `platform.fn_email_otp_consume`
-  verifies + increments attempts + stamps `consumed_at` (or returns `invalid`).
-- **`platform.login_attempts`** — deduplicated `(email, attempted_role)` feed with
-  `attempt_count`, `first_seen_at`, `last_seen_at`. `platform.fn_record_login_attempt`
-  writes only `college`/`guide` rows (best-effort: the caller swallows errors so a
-  probe never fails because capture did). Captured silently by
-  `identity.CheckEmailRegistered`.
+  (both nullable). `email_verified_at` is set by the mint bridge on the first
+  successful OTP; `mobile_verified_at` when the student mobile gate passes.
+- **`platform.email_otps`** — short-lived, hashed codes. Called from Vercel
+  (`client/web/src/lib/otp/store.ts`, `OTP_STORE_DSN`, `aarvethu_app` role):
+  `fn_email_otp_store` enforces the resend cooldown; `fn_email_otp_consume`
+  verifies + increments attempts + stamps `consumed_at`.
+- **`platform.login_attempts`** — deduplicated `(email, attempted_role)` feed.
+  Still written by Go `identity.CheckEmailRegistered` via
+  `fn_record_login_attempt` (best-effort), so `/admin/login-attempts` and the
+  support college slice are preserved unchanged.
 - **Endpoints.**
-  - `POST /auth/email/otp/request {email, role}` — probe + send. Unknown
-    `guide`/`college` records an attempt and returns `not_registered`; unknown
-    `student` is allowed (auto-provisioned at verify).
-  - `POST /auth/email/otp/verify {email, role, otp, rememberMe}` — consumes the code,
-    auto-creates students (+ 500 credits, profile stub, landing-request claim),
-    sets `email_verified_at`, issues tokens. `mv` claim reflects mobile state.
+  - `POST /api/auth/email/otp/request {email, role}` — **Vercel** App Router
+    handler (`client/web/src/app/api/auth/email/otp/request/route.ts`):
+    generate + `fn_email_otp_store` + Nodemailer `sendMail` (`SMTP_*`,
+    `SMTP_SENDER` = AARVETHU). Takes precedence over the `/api/:path*` rewrite.
+  - `POST /api/auth/email/otp/verify {email, role, otp, rememberMe}` — **Vercel**
+    handler: `fn_email_otp_consume`, then calls the Go bridge.
+  - `POST /auth/email/otp/mint {email, role, rememberMe}` — **Go** bridge
+    (`identity.Handler.EmailOTPMint`). Authenticated by `X-Internal-Signature`
+    (HMAC-SHA256 over the raw body with `OTP_EMAIL_SECRET`) + a ±5 min
+    `X-Internal-Timestamp`; never browser-callable. Auto-creates students (+500
+    credits, profile stub, landing claim), sets `email_verified_at`, issues
+    cookies and returns `{user, access_token, refresh_token}` (the web consumes
+    the cookies; mobile stores the bearer tokens).
   - `POST /auth/staff/login {email, password, expectedRole, rememberMe}` — isolated
     admin/support login; `expectedRole` must match the account or `wrong_portal`.
   - `POST /auth/student/mobile/request {mobile}` / `POST /auth/student/mobile/verify
     {mobile, otp}` — authenticated; verify re-issues tokens with `mv=true`.
 - **Mobile gate.** `identity` mints the JWT `mv` claim; middleware exposes
   `pmw.GetMobileVerified(ctx)`; `phttp.RequireMobileVerified` returns **428** from
-  gated student handlers (`student`, `admissions`). The client maps 428 to
-  `/verify-mobile`.
+  gated student handlers (`student`, `admissions`). The web maps 428 to
+  `/verify-mobile`; the mobile app routes to `VerifyMobileScreen`.
 - **Guide registration.** `Register` accepts `role='guide'` (email + 8-char
   letter+number password + name) and creates `platform.users` plus a profile stub
   via `platform.fn_create_guide_profile` (SECURITY DEFINER; `crm.guide_profiles`
@@ -1142,10 +1153,13 @@ in dev when it is not.
   (admin: both slices; support: college only). Guide CRUD at
   `GET/POST /support/guides`, `PATCH/DELETE /support/guides/{id}` (admin+support via
   the new `guide_profiles_support` RLS policy). Every write is audited.
-- **Mailer.** `identity.OTPMailer` is an interface: `SMTPMailer` (net/smtp, stdlib)
-  when `SMTP_HOST` is set, else a dev `devLogMailer` that logs the code. Env
-  `EMAIL_OTP_ENABLED/LENGTH/TTL/MAX_ATTEMPTS/RESEND_COOLDOWN`, `SMTP_*`. The legacy
-  `OTP_MOCK_ENABLED` mobile login stays until email OTP is live in production.
+- **Removed from Go.** `identity.OTPMailer`/`SMTPMailer`/`devLogMailer`,
+  `config.EmailConfig`, `RequestEmailOTP`/`VerifyEmailOTP`, the legacy
+  `/auth/otp/{request,verify}` mobile login, and the `EMAIL_OTP_*`/`SMTP_*`
+  server knobs. The mobile gate's `MOBILE_OTP_MOCK` remains.
+- **Vercel env.** `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
+  `SMTP_SENDER`, `OTP_EMAIL_SECRET`, `OTP_STORE_DSN`, `API_INTERNAL_URL` (see
+  `client/web/.env.example`). `OTP_EMAIL_SECRET` must match the value on Render.
 - **Guard.** 075 routes through the owner pool (`needsSuperuser`); schema relations/
   columns/functions registered in `db.schema`; `fn_create_guide_profile` added to
   `requiredFunctions`.

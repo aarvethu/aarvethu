@@ -4,9 +4,21 @@ import {mobileConfig} from './config';
 import {secureStore} from '@mobile/native/secure-store';
 import {queryClient} from './queryClient';
 
-export type AuthUser = {id: string; name: string; mobile: string; email: string; role: 'student'; suspended: boolean; created_at: string};
+export type AuthUser = {id: string; name: string; mobile: string; email: string; role: 'student'; suspended: boolean; created_at: string; needs_mobile_verification?: boolean};
 type Grant = {user: AuthUser; access_token?: string; refresh_token?: string};
-type AuthValue = {user: AuthUser | null; loading: boolean; loginWithOtp: (mobile: string, otp: string) => Promise<void>; register: (input: Record<string, unknown>) => Promise<void>; logout: () => Promise<void>};
+type AuthValue = {
+  user: AuthUser | null;
+  loading: boolean;
+  // Public email+OTP login (the OTP lifecycle is owned by the web/Vercel
+  // handlers, reached through the transport for /auth/email/otp/*).
+  requestEmailOtp: (email: string, role: 'student') => Promise<void>;
+  loginWithEmailOtp: (email: string, role: 'student', otp: string) => Promise<void>;
+  // Post-login mobile-verification gate (student only).
+  requestStudentMobile: (mobile: string) => Promise<void>;
+  verifyStudentMobile: (mobile: string, otp: string) => Promise<void>;
+  register: (input: Record<string, unknown>) => Promise<void>;
+  logout: () => Promise<void>;
+};
 const Context = createContext<AuthValue | null>(null);
 
 async function keepGrant(grant: Grant) {
@@ -24,8 +36,19 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
   useEffect(() => {
     request<{user: AuthUser}>('/auth/me').then(result => setUser(result.user)).catch(() => undefined).finally(() => setLoading(false));
   }, []);
-  const loginWithOtp = useCallback(async (mobile: string, otp: string) => {
-    const result = await request<Grant>('/auth/otp/verify', {method: 'POST', body: JSON.stringify({mobile, otp})});
+  const requestEmailOtp = useCallback(async (email: string, role: 'student') => {
+    await request<{status: string}>('/auth/email/otp/request', {method: 'POST', body: JSON.stringify({email, role})});
+  }, []);
+  const loginWithEmailOtp = useCallback(async (email: string, role: 'student', otp: string) => {
+    const result = await request<Grant>('/auth/email/otp/verify', {method: 'POST', body: JSON.stringify({email, role, otp})});
+    await keepGrant(result);
+    setUser(result.user);
+  }, []);
+  const requestStudentMobile = useCallback(async (mobile: string) => {
+    await request<{status: string}>('/auth/student/mobile/request', {method: 'POST', body: JSON.stringify({mobile})});
+  }, []);
+  const verifyStudentMobile = useCallback(async (mobile: string, otp: string) => {
+    const result = await request<Grant>('/auth/student/mobile/verify', {method: 'POST', body: JSON.stringify({mobile, otp})});
     await keepGrant(result);
     setUser(result.user);
   }, []);
@@ -41,6 +64,6 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
       setUser(null);
     }
   }, []);
-  return <Context.Provider value={{user, loading, loginWithOtp, register, logout}}>{children}</Context.Provider>;
+  return <Context.Provider value={{user, loading, requestEmailOtp, loginWithEmailOtp, requestStudentMobile, verifyStudentMobile, register, logout}}>{children}</Context.Provider>;
 }
 export function useAuth() {const value = useContext(Context); if (!value) {throw new Error('useAuth must be inside AuthProvider');} return value;}

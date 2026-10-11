@@ -157,8 +157,8 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 
 		// Identity domain — /api/auth/{register,login,refresh,logout,me}.
 		identityRepo := identity.NewRepository()
-		identitySvc := identity.NewService(identityRepo, cfg.JWT, cfg.OTPDevCode, cfg.OTPMockEnabled, cfg.Email, cfg.IsProduction())
-		identityHandler := identity.NewHandler(identitySvc, cfg.IsProduction(), cfg.RateLimit)
+		identitySvc := identity.NewService(identityRepo, cfg.JWT, cfg.OTPDevCode, cfg.OTPMockEnabled, cfg.MobileOTPMock, cfg.IsProduction())
+		identityHandler := identity.NewHandler(identitySvc, cfg.IsProduction(), cfg.RateLimit, cfg.OTPEmailSecret)
 		identityHandler.Routes(r)
 
 		// System domain — /api/legal/terms (public read of current legal docs).

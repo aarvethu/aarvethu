@@ -34,8 +34,8 @@ func TestCSRFExemptPaths(t *testing.T) {
 		"/api/auth/login",
 		"/api/auth/register",
 		"/api/auth/email/check",
-		"/api/auth/otp/request",
-		"/api/auth/otp/verify",
+		"/api/auth/email/otp/mint",
+		"/api/auth/staff/login",
 		"/api/auth/refresh",
 		"/api/auth/logout",
 	}

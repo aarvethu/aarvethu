@@ -208,7 +208,7 @@ failed login).
 ### Cold-wake login timeout + region alignment (2026-09-27)
 
 **Symptom:** the first `POST /api/auth/login` (or `/auth/email/check` /
-`/auth/otp/verify`) after an idle period fails with the client message "The
+`/auth/email/otp/request`) after an idle period fails with the client message "The
 service took too long to respond. Please try again."; the *second* attempt
 succeeds. This is Neon scale-to-zero: the aborted first request wakes the
 compute server-side, so attempt #2 lands warm. Three compounding factors:
@@ -521,15 +521,30 @@ configured in the dashboard. The local tools (`--verify` / `--apply-pending` /
 `--only`) run from a developer machine against `server/.env` or an explicit
 owner DSN, and are unchanged.
 
-> **Auth rework 2026-10-11 (migration 075).** Before/alongside the release that
-> ships email-OTP auth, apply `075_auth_otp_and_attempts.sql`
+> **Auth rework 2026-10-11 / OTP restructure 2026-10-11b (migration 075).** Before/
+> alongside the release that ships email-OTP auth, apply
+> `075_auth_otp_and_attempts.sql`
 > (`go run ./cmd/migrate/ --only=075_auth_otp_and_attempts.sql --confirm-host=<host>`).
-> Set the email-OTP env vars in the Render dashboard: `SMTP_HOST`/`SMTP_PORT`/
-> `SMTP_USER`/`SMTP_PASS`/`SMTP_FROM` (secrets; when `SMTP_HOST` is unset the dev
-> mailer logs the code instead of sending) and the non-secret policy knobs
-> (`EMAIL_OTP_*`, declared in `render.yaml`). The legacy `OTP_MOCK_ENABLED` mobile
-> login stays until email OTP is confirmed live in production. See
-> `docs/server-architecture.md` §5.24.
+> **No 076/077 is needed**: the OTP restructure reuses 075's `platform.email_otps`
+> + `fn_email_otp_*` — the Vercel handlers call them directly.
+>
+> **Vercel env (Production + Preview), set in the dashboard**
+> (see `client/web/.env.example`): `SMTP_HOST` (= `smtp.gmail.com`),
+> `SMTP_PORT` (= 587), `SMTP_USERNAME`, `SMTP_PASSWORD` (Gmail App Password),
+> `SMTP_SENDER` (= `AARVETHU <…>`), `OTP_EMAIL_SECRET` (shared HMAC secret),
+> `OTP_STORE_DSN` (the Neon DSN, `aarvethu_app` role), `API_INTERNAL_URL`
+> (the Render API base, for the session-mint bridge). The Gmail App Password and
+> `OTP_EMAIL_SECRET` are secrets — never commit `client/web/.env(.local)`.
+>
+> **Render env:** set `OTP_EMAIL_SECRET` to the *same* value; the server exposes
+> only the `/auth/email/otp/mint` bridge. Remove the now-unused `SMTP_*` /
+> `EMAIL_OTP_*` vars from the Render dashboard (`render.yaml` no longer declares
+> the policy knobs). `MOBILE_OTP_MOCK` still governs the student mobile gate.
+>
+> **Cutover is flag-day:** pending OTPs in `platform.email_otps` survive (the
+> table is shared), but requests in flight during the switch may 404 on the old
+> Go routes — deploy Vercel before removing the server routes from the Render
+> image. See `docs/server-architecture.md` §5.24.
 
 > **Why not a full `--migrations-only` replay (2026-09-29 finding).** A full
 > replay is *not* idempotent end-to-end: `037_drop_application_documents.sql`

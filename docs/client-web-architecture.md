@@ -78,7 +78,7 @@ route/role dispatch work (§6.1a), and the trust/fidelity rules that govern it
 │   ├── tokens.ts                 # Design tokens (§3.1) + SHELL_THEMES (§6.1a)
 │   ├── use-tab-param.ts          # useTabParam — console ?tab= state (§6.1a)
 │   ├── use-section-param.ts      # College profile ?s= + ?edit= state (§6.1j-a)
-│   ├── auth-context.tsx          # /auth/me session provider + login / loginWithOtp (OTP) / register / checkEmailRegistered / logout
+│   ├── auth-context.tsx          # /auth/me session provider + login / requestEmailOtp / loginWithEmailOtp / staffLogin / register / checkEmailRegistered / logout
 │   ├── api-client.ts             # Fetch wrapper: base URL, auth header
 │   ├── realtime.ts               # Singleton WS manager + realtimeHealthy() (§5.6a)
 │   ├── realtime-bridge.tsx       # Renders nothing; maps WS events → QueryClient (§5.6a)
@@ -172,8 +172,8 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   self-sustain on either end.
 - **Self-auth 401s surface the server's real error (2026-09-21, user-directed
   deviation §6.1):** a 401 from a self-authenticating bootstrap route
-  (`/auth/login`, `/auth/register`, `/auth/email/check`, `/auth/otp/request`,
-  `/auth/otp/verify`) is a credential outcome — wrong password, invalid OTP,
+  (`/auth/login`, `/auth/register`, `/auth/email/check`, `/auth/email/otp/request`,
+  `/auth/email/otp/verify`, `/auth/staff/login`) is a credential outcome — wrong password, invalid OTP,
   suspended account — not a dead session. `api()` routes those 401s directly to
   the caller as the server's parsed body (`ApiError.status, body.error`), with
   **no** refresh attempt and **no** `markAuthFailure()` side effect, so the login
@@ -2983,3 +2983,35 @@ Five user-directed landing changes plus one shared primitive, no server change.
   nav-config + area TABS updated 1:1.
 - **Apply wizard.** 10th/12th percentages are no longer mandatory — the fields stay
   (friction) but never block; copy softened. See §5.24 of the server doc.
+
+### §6.1az OTP restructure — Vercel + Nodemailer, Go session-mint bridge (user-directed 2026-10-11b)
+
+- **Ownership.** The email-OTP lifecycle (generate, store, mail, verify) now runs
+  in the web client on Vercel, not the Go server. New module
+  `src/lib/otp/{config,validator,crypto,store,mailer,template,rate-limit,bridge}.ts`
+  and App Router handlers `POST /api/auth/email/otp/{request,verify}`
+  (`src/app/api/auth/email/otp/*/route.ts`). Handlers take precedence over the
+  `next.config.js` `/api/:path*` rewrite to Render, so the paths are unchanged for
+  callers.
+- **Store.** The handlers reuse migration 075's `platform.fn_email_otp_store` /
+  `fn_email_otp_consume` over `OTP_STORE_DSN` (Neon in production, the local dev
+  database locally) — hashed, single-use, expiring, attempt-capped, cooldown.
+  No new migration.
+- **Mail.** Nodemailer over Gmail SMTP (`SMTP_HOST/PORT/USERNAME/PASSWORD`),
+  `SMTP_SENDER` passed verbatim (`AARVETHU <…>`); `lib/otp/template.ts` renders the
+  multipart HTML/text. Secrets are server-only and never reach the browser.
+- **Session.** Vercel verifies the code, then calls the Go bridge
+  `POST /auth/email/otp/mint` with an HMAC-SHA256 body signature
+  (`OTP_EMAIL_SECRET`). Go owns `platform.sessions`/JWT/cookies/audit; the handler
+  forwards the Go `Set-Cookie` headers to the browser. The same JSON body carries
+  `access_token`/`refresh_token` for the mobile app.
+- **`/login` UX.** Adds the 60s resend countdown (`Resend code in Ns`) and the
+  per-status errors (`invalid`/`expired`/`too-many`/`no code`). `auth-context`'s
+  `loginWithOtp` (legacy `/auth/otp/*`) is removed; `requestEmailOtp`/
+  `loginWithEmailOtp` keep the same same-origin paths.
+- **Mobile.** `LoginScreen` is email → OTP; `VerifyMobileScreen` holds the gate.
+  The mobile transport routes `/auth/email/otp/*` to `AARVETHU_WEB_URL` (the web
+  origin); everything else stays on the Go gateway. `access_token`/`refresh_token`
+  from the mint response are stored as the bearer grant.
+- **Env.** `client/web/.env.example` documents `SMTP_*`, `OTP_EMAIL_SECRET`,
+  `OTP_STORE_DSN`, `API_INTERNAL_URL`.

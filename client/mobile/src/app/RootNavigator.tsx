@@ -21,7 +21,7 @@ import {CollegeProfileScreen} from '@mobile/features/student/CollegeProfileScree
 import {DashboardScreen} from '@mobile/features/student/DashboardScreen';
 import {CutoffPredictorScreen} from '@mobile/features/student/CutoffPredictorScreen';
 import {GuidesScreen} from '@mobile/features/student/GuidesScreen';
-import {LoginScreen, RegisterScreen} from '@mobile/features/student/auth-screens';
+import {LoginScreen, VerifyMobileScreen} from '@mobile/features/student/auth-screens';
 
 const Stack = createNativeStackNavigator();
 const Tabs = createBottomTabNavigator();
@@ -55,6 +55,9 @@ function StudentDrawer() {
   </Drawer.Navigator>;
 }
 function StudentStack() {return <Stack.Navigator><Stack.Screen name="Portal" component={StudentDrawer} options={{headerShown: false}}/><Stack.Screen name="CollegeProfile" component={CollegeProfileScreen} options={{title: 'College profile'}}/><Stack.Screen name="Apply" component={ApplyScreen} options={{title: 'Apply'}}/><Stack.Screen name="Chat" component={ChatScreen} options={({route}: any) => ({title: route.params.title})}/></Stack.Navigator>;}
-function AuthStack() {return <Stack.Navigator screenOptions={{headerShown: false}}><Stack.Screen name="Login" component={LoginScreen}/><Stack.Screen name="Register" component={RegisterScreen}/></Stack.Navigator>;}
-export function RootNavigator() {const {user, loading} = useAuth(); useEffect(() => {if (user) {connectRealtime();} else {disconnectRealtime();} return disconnectRealtime;}, [user]); if (loading) {return <View style={styles.loading}><ActivityIndicator color={T.trust}/></View>;} return <NavigationContainer linking={linking}>{user ? <StudentStack/> : <AuthStack/>}</NavigationContainer>;}
+function AuthStack() {return <Stack.Navigator screenOptions={{headerShown: false}}><Stack.Screen name="Login" component={LoginScreen}/></Stack.Navigator>;}
+// A logged-in student whose mobile is not yet verified is held at the gate —
+// mirrors the web /verify-mobile route (428 gate).
+function VerifyMobileStack() {return <Stack.Navigator screenOptions={{headerShown: false}}><Stack.Screen name="VerifyMobile" component={VerifyMobileScreen}/></Stack.Navigator>;}
+export function RootNavigator() {const {user, loading} = useAuth(); useEffect(() => {if (user && !user.needs_mobile_verification) {connectRealtime();} else {disconnectRealtime();} return disconnectRealtime;}, [user]); if (loading) {return <View style={styles.loading}><ActivityIndicator color={T.trust}/></View>;} const view = !user ? <AuthStack/> : user.needs_mobile_verification ? <VerifyMobileStack/> : <StudentStack/>; return <NavigationContainer linking={linking}>{view}</NavigationContainer>;}
 const styles = StyleSheet.create({loading: {flex: 1, justifyContent: 'center'}, tabIcon: {minWidth: 34, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center'}, activeTab: {backgroundColor: SHELL_BLUE.soft}, tabGlyph: {fontSize: 21, color: T.muted}, activeGlyph: {color: T.trust}, drawer: {flexGrow: 1, backgroundColor: SHELL_BLUE.backdrop, paddingTop: 18}, drawerBrand: {fontSize: 18, color: T.trust, fontWeight: '800', letterSpacing: 1.2, marginHorizontal: 22}, drawerRole: {fontSize: 12, color: T.body, marginHorizontal: 22, marginTop: 4, marginBottom: 16}, drawerLabel: {fontSize: 14, fontWeight: '600', color: T.ink}});

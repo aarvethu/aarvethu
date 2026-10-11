@@ -60,20 +60,6 @@ type LoginRequest struct {
  	User User `json:"user"`
  }
 
-// OTPRequest is the body for POST /auth/otp/request — initiates student OTP
-// login by mobile (dev-mock, no SMS). Non-production only.
-type OTPRequest struct {
-	Mobile string `json:"mobile"`
-}
-
-// OTPVerifyRequest is the body for POST /auth/otp/verify — exchanges the
-// submitted OTP for a session (dev-mock). Non-production only.
-type OTPVerifyRequest struct {
-	Mobile     string `json:"mobile"`
-	OTP        string `json:"otp"`
-	RememberMe bool   `json:"rememberMe"`
-}
-
 // EmailCheckRequest is the body for POST /auth/email/check — the pre-login
 // email existence probe used by the /login partner flow to branch between
 // "reveal password box" (registered) and "open partner registration" (new).
@@ -93,21 +79,23 @@ type EmailCheckResponse struct {
 	Registered bool `json:"registered"`
 }
 
-// EmailOTPRequest is the body for POST /auth/email/otp/request — sends a real
-// email OTP for the given address + role. Dev fallback logs the code.
-type EmailOTPRequest struct {
-	Email string `json:"email"`
-	Role  string `json:"role"`
-}
-
-// EmailOTPVerifyRequest is the body for POST /auth/email/otp/verify — exchanges
-// the submitted OTP for a session. For an unknown student email the account is
-// auto-created; unknown guide/college emails return 404 not_registered.
-type EmailOTPVerifyRequest struct {
+// EmailOTPMintRequest is the body for POST /auth/email/otp/mint — the internal
+// session-mint bridge called by the Vercel OTP verify handler after it has
+// consumed a valid code. It is never reached by a browser directly; it is
+// authenticated by an HMAC-SHA256 signature over the raw body (OTP_EMAIL_SECRET).
+type EmailOTPMintRequest struct {
 	Email      string `json:"email"`
 	Role       string `json:"role"`
-	OTP        string `json:"otp"`
 	RememberMe bool   `json:"rememberMe"`
+}
+
+// MintResponse is the bridge's reply: the user plus the freshly issued tokens.
+// The browser session consumes them as httpOnly cookies (also set on this
+// response); the mobile app consumes the JSON body tokens as a bearer grant.
+type MintResponse struct {
+	User         User   `json:"user"`
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
 }
 
 // StaffLoginRequest is the body for POST /auth/staff/login — the isolated

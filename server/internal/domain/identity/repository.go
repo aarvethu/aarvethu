@@ -302,28 +302,6 @@ func (r *Repository) GrantSignupCredits(ctx context.Context, tx pgx.Tx, userID s
 	return err
 }
 
-// EmailOTPStore invalidates any prior unconsumed OTP for email+role and stores
-// the new hashed code through the SECURITY DEFINER writer (the route is
-// pre-session and platform.email_otps is FORCE-RLS). Returns 'stored' or
-// 'cooldown'.
-func (r *Repository) EmailOTPStore(ctx context.Context, tx pgx.Tx, email, role, otpHash string, ttl, cooldown time.Duration) (string, error) {
-	var result string
-	err := tx.QueryRow(ctx,
-		`SELECT platform.fn_email_otp_store($1, $2, $3, $4, $5)`,
-		email, role, otpHash, int(ttl.Seconds()), int(cooldown.Seconds())).Scan(&result)
-	return result, err
-}
-
-// EmailOTPConsume validates the newest unconsumed OTP via the SECURITY DEFINER
-// function. Returns 'ok' | 'invalid' | 'expired' | 'too_many' | 'none'.
-func (r *Repository) EmailOTPConsume(ctx context.Context, tx pgx.Tx, email, role, otpHash string, maxAttempts int) (string, error) {
-	var result string
-	err := tx.QueryRow(ctx,
-		`SELECT platform.fn_email_otp_consume($1, $2, $3, $4)`,
-		email, role, otpHash, maxAttempts).Scan(&result)
-	return result, err
-}
-
 // RecordLoginAttempt upserts the deduplicated college/guide login-attempt feed
 // through the SECURITY DEFINER writer. Best-effort by contract.
 func (r *Repository) RecordLoginAttempt(ctx context.Context, tx pgx.Tx, email, role string) error {

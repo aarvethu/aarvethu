@@ -88,7 +88,6 @@ import {
     loading: boolean; // true while initial /me resolves
     connection: ApiConnectivity;
     login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthUser>;
-    loginWithOtp: (mobile: string, otp: string, rememberMe?: boolean) => Promise<AuthUser>;
     // Production email+OTP flow (public student/guide/college logins).
     requestEmailOtp: (email: string, role: AuthRole) => Promise<void>;
     loginWithEmailOtp: (email: string, role: AuthRole, otp: string, rememberMe?: boolean) => Promise<AuthUser>;
@@ -176,23 +175,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       []
     );
 
-     // Student OTP login (dev mock — AGENTS.md §3.2, active in all envs incl.
-     // production per user-directed deviation 2026-09-15):
-     // mobile + fixed demo OTP → POST /auth/otp/verify → session.
-     const loginWithOtp = useCallback(
-       async (mobile: string, otp: string, rememberMe?: boolean) => {
-         const res = await api<AuthResponse>('/auth/otp/verify', {
-           method: 'POST',
-           body: JSON.stringify({ mobile, otp, rememberMe: !!rememberMe }),
-         });
-         setUser(res.user);
-         return res.user;
-       },
-       []
-     );
-
-    // Production email+OTP flow (user-directed 2026-10-11).
-    const requestEmailOtp = useCallback(async (email: string, role: AuthRole) => {
+     // Production email+OTP flow (user-directed 2026-10-11). The OTP lifecycle
+     // now lives in the Vercel route handlers; the same-origin paths are
+     // unchanged, so these callers are unaffected apart from richer error codes.
+     const requestEmailOtp = useCallback(async (email: string, role: AuthRole) => {
       await api<{ status: string }>('/auth/email/otp/request', {
         method: 'POST',
         body: JSON.stringify({ email, role }),
@@ -285,7 +271,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    }, []);
  
    return (
-      <AuthContext.Provider value={{ user, loading, connection, login, loginWithOtp, requestEmailOtp, loginWithEmailOtp, staffLogin, requestStudentMobile, verifyStudentMobile, register, checkEmailRegistered, logout, refresh }}>
+      <AuthContext.Provider value={{ user, loading, connection, login, requestEmailOtp, loginWithEmailOtp, staffLogin, requestStudentMobile, verifyStudentMobile, register, checkEmailRegistered, logout, refresh }}>
        {children}
      </AuthContext.Provider>
    );

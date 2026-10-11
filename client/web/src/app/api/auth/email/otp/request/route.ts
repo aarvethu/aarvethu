@@ -1,0 +1,82 @@
+// POST /api/auth/email/otp/request
+//
+// Generates, stores and emails a one-time code for the given email + role. This
+// route handler lives in the web client (Vercel) and takes precedence over the
+// next.config.js /api/:path* rewrite to the Go API. Never reveals whether a
+// guide/college email exists — it always attempts delivery.
+//
+// Traceability: docs/server-architecture.md §5.24, docs/client-web-architecture.md §6.1.
+
+import { NextResponse } from 'next/server';
+import { getConfig } from '@/lib/otp/config';
+import { randomDigits, hashOTP } from '@/lib/otp/crypto';
+import { isEmail, isRole, normalizeEmail } from '@/lib/otp/validator';
+import { storeOTP } from '@/lib/otp/store';
+import { sendOTP } from '@/lib/otp/mailer';
+import { otpEmailHtml, otpEmailText, OTP_SUBJECT } from '@/lib/otp/template';
+import { check, clientIP } from '@/lib/otp/rate-limit';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+export async function POST(request: Request): Promise<NextResponse> {
+  let payload: { email?: unknown; role?: unknown };
+  try {
+    payload = (await request.json()) as typeof payload;
+  } catch {
+    return NextResponse.json({ error: 'invalid request body' }, { status: 400 });
+  }
+
+  if (!isEmail(payload.email)) {
+    return NextResponse.json({ error: 'valid email is required' }, { status: 400 });
+  }
+  if (!isRole(payload.role)) {
+    return NextResponse.json({ error: 'invalid role' }, { status: 400 });
+  }
+  const email = normalizeEmail(payload.email);
+  const role = payload.role;
+
+  const ip = clientIP(request.headers);
+  if (!check(`req:ip:${ip}`, 20, 60_000) || !check(`req:em:${email}`, 5, 60_000)) {
+    return NextResponse.json(
+      { error: 'Too many requests — please wait a moment and try again.' },
+      { status: 429, headers: { 'Retry-After': '60' } },
+    );
+  }
+
+  const cfg = getConfig();
+  const code = randomDigits(cfg.length);
+
+  let result;
+  try {
+    result = await storeOTP(
+      email,
+      role,
+      hashOTP(code),
+      cfg.ttlMinutes * 60,
+      cfg.resendCooldownSeconds,
+    );
+  } catch (err) {
+    console.error('otp store error:', err);
+    return NextResponse.json({ error: 'Something went wrong on our side. Please try again.' }, { status: 500 });
+  }
+
+  if (result === 'cooldown') {
+    return NextResponse.json(
+      { error: 'please wait before requesting another code' },
+      { status: 429, headers: { 'Retry-After': String(cfg.resendCooldownSeconds) } },
+    );
+  }
+
+  try {
+    await sendOTP(email, OTP_SUBJECT, otpEmailHtml(code, cfg.ttlMinutes), otpEmailText(code, cfg.ttlMinutes));
+  } catch (err) {
+    console.error('otp send error:', err);
+    return NextResponse.json(
+      { error: 'Could not send the code. Please try again.' },
+      { status: 502 },
+    );
+  }
+
+  return NextResponse.json({ status: 'sent' });
+}

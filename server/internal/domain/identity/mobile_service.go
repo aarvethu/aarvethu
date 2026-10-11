@@ -32,7 +32,7 @@ func (s *Service) VerifyStudentMobile(ctx context.Context, tx pgx.Tx, userID, mo
 	if mobile == "" || !mobileRegex.MatchString(mobile) {
 		return nil, "", "", 0, phttp.NewBadRequest("a valid 10-digit mobile number is required")
 	}
-	if s.emailCfg.MobileOTPMock {
+	if s.mobileOTPMock {
 		if len(otp) != 6 {
 			return nil, "", "", 0, phttp.NewUnauthorized("invalid OTP")
 		}

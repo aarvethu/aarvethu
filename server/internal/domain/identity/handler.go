@@ -4,8 +4,15 @@
 package identity
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -19,10 +26,14 @@ type Handler struct {
 	svc          *Service
 	isProduction bool
 	rateCfg      config.RateLimitConfig
+	// otpEmailSecret authenticates the internal /auth/email/otp/mint bridge
+	// (OTP_EMAIL_SECRET, shared with the Vercel OTP handler). Empty disables
+	// the bridge with 503.
+	otpEmailSecret string
 }
 
-func NewHandler(svc *Service, isProduction bool, rateCfg config.RateLimitConfig) *Handler {
-	return &Handler{svc: svc, isProduction: isProduction, rateCfg: rateCfg}
+func NewHandler(svc *Service, isProduction bool, rateCfg config.RateLimitConfig, otpEmailSecret string) *Handler {
+	return &Handler{svc: svc, isProduction: isProduction, rateCfg: rateCfg, otpEmailSecret: otpEmailSecret}
 }
 
 // Register handles POST /auth/register.
@@ -89,54 +100,8 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
 }
 
-// RequestOTP handles POST /auth/otp/request — student OTP-login initiation
-// (dev-mock, non-production only; no SMS sent).
-func (h *Handler) RequestOTP(w http.ResponseWriter, r *http.Request) {
-	var req OTPRequest
-	if err := phttp.Decode(r, &req); err != nil {
-		phttp.Error(w, http.StatusBadRequest, "invalid request body")
-		return
-	}
-
-	if err := h.svc.RequestOTP(r.Context(), req.Mobile); err != nil {
-		phttp.WriteError(w, err)
-		return
-	}
-
-	phttp.JSON(w, http.StatusOK, map[string]string{"status": "sent"})
-}
-
-// VerifyOTP handles POST /auth/otp/verify — exchanges a submitted mobile+OTP
-// for a student session (dev-mock, non-production only).
-func (h *Handler) VerifyOTP(w http.ResponseWriter, r *http.Request) {
-	tx := pmw.GetTx(r.Context())
-	if tx == nil {
-		phttp.Error(w, http.StatusInternalServerError, "no transaction")
-		return
-	}
-
-	var req OTPVerifyRequest
-	if err := phttp.Decode(r, &req); err != nil {
-		phttp.Error(w, http.StatusBadRequest, "invalid request body")
-		return
-	}
-
-	ip := pmw.ClientIP(r, h.rateCfg)
-	ua := r.UserAgent()
-
-	user, access, refresh, err := h.svc.VerifyOTP(r.Context(), tx, req, ip, ua)
-	if err != nil {
-		phttp.WriteError(w, err)
-		return
-	}
-
-	// Issue CSRF token + auth cookies (refresh MaxAge matches the remember-me
-	// TTL) — mirrors Login.
-	pmw.IssueCSRFToken(w, h.isProduction)
-	h.svc.SetAuthCookies(w, access, refresh, h.svc.otpLoginRefreshTTL(req), h.isProduction)
-
-	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
-}
+// RequestOTP and VerifyOTP (legacy mobile+OTP_DEV_CODE student login) were
+// removed with the email-OTP rework (user-directed, 2026-10-11).
 
 // Refresh handles POST /auth/refresh.
 func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
@@ -247,47 +212,60 @@ func (h *Handler) CheckEmail(w http.ResponseWriter, r *http.Request) {
 	phttp.JSON(w, http.StatusOK, EmailCheckResponse{Registered: registered})
 }
 
-// RequestEmailOTP handles POST /auth/email/otp/request.
-func (h *Handler) RequestEmailOTP(w http.ResponseWriter, r *http.Request) {
+// EmailOTPMint handles POST /auth/email/otp/mint — the internal bridge the
+// Vercel OTP verify handler calls after consuming a valid code. It is
+// authenticated by an HMAC-SHA256 signature over the raw request body using the
+// shared OTP_EMAIL_SECRET (header X-Internal-Signature) plus a fresh
+// X-Internal-Timestamp. It is never a browser-callable route: the CSRF/Auth
+// middleware bypasses it only because it carries its own cryptographic proof.
+func (h *Handler) EmailOTPMint(w http.ResponseWriter, r *http.Request) {
 	tx := pmw.GetTx(r.Context())
 	if tx == nil {
 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
 		return
 	}
-	var req EmailOTPRequest
-	if err := phttp.Decode(r, &req); err != nil {
-		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+	if h.otpEmailSecret == "" {
+		phttp.Error(w, http.StatusServiceUnavailable, "otp bridge is not configured")
 		return
 	}
-	if err := h.svc.RequestEmailOTP(r.Context(), tx, req); err != nil {
-		phttp.WriteError(w, err)
-		return
-	}
-	phttp.JSON(w, http.StatusOK, map[string]string{"status": "sent"})
-}
 
-// VerifyEmailOTP handles POST /auth/email/otp/verify.
-func (h *Handler) VerifyEmailOTP(w http.ResponseWriter, r *http.Request) {
-	tx := pmw.GetTx(r.Context())
-	if tx == nil {
-		phttp.Error(w, http.StatusInternalServerError, "no transaction")
-		return
-	}
-	var req EmailOTPVerifyRequest
-	if err := phttp.Decode(r, &req); err != nil {
+	body, err := io.ReadAll(io.LimitReader(r.Body, 4096))
+	if err != nil {
 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
+
+	ts := r.Header.Get("X-Internal-Timestamp")
+	tsSecs, err := strconv.ParseInt(ts, 10, 64)
+	if err != nil || time.Since(time.Unix(tsSecs, 0)) > 5*time.Minute || time.Until(time.Unix(tsSecs, 0)) > 5*time.Minute {
+		phttp.Error(w, http.StatusUnauthorized, "stale or missing bridge signature")
+		return
+	}
+	mac := hmac.New(sha256.New, []byte(h.otpEmailSecret))
+	mac.Write(body)
+	want := hex.EncodeToString(mac.Sum(nil))
+	got := r.Header.Get("X-Internal-Signature")
+	if !hmac.Equal([]byte(got), []byte(want)) {
+		phttp.Error(w, http.StatusUnauthorized, "invalid bridge signature")
+		return
+	}
+
+	var req EmailOTPMintRequest
+	if err := json.Unmarshal(body, &req); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
 	ip := pmw.ClientIP(r, h.rateCfg)
 	ua := r.UserAgent()
-	user, access, refresh, err := h.svc.VerifyEmailOTP(r.Context(), tx, req, ip, ua)
+	user, access, refresh, err := h.svc.MintEmailSession(r.Context(), tx, req.Email, req.Role, req.RememberMe, ip, ua)
 	if err != nil {
 		phttp.WriteError(w, err)
 		return
 	}
 	pmw.IssueCSRFToken(w, h.isProduction)
 	h.svc.SetAuthCookies(w, access, refresh, h.svc.rememberTTL(req.RememberMe), h.isProduction)
-	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
+	phttp.JSON(w, http.StatusOK, MintResponse{User: *user, AccessToken: access, RefreshToken: refresh})
 }
 
 // StaffLogin handles POST /auth/staff/login — the isolated staff portals.
@@ -362,11 +340,8 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/register", h.Register)
 		r.Post("/login", h.Login)
 		r.Post("/email/check", h.CheckEmail)
-		r.Post("/email/otp/request", h.RequestEmailOTP)
-		r.Post("/email/otp/verify", h.VerifyEmailOTP)
+		r.Post("/email/otp/mint", h.EmailOTPMint)
 		r.Post("/staff/login", h.StaffLogin)
-		r.Post("/otp/request", h.RequestOTP)
-		r.Post("/otp/verify", h.VerifyOTP)
 		r.Post("/refresh", h.Refresh)
 		r.Post("/logout", h.Logout)
 		r.Get("/me", h.Me)

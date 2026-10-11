@@ -1,20 +1,21 @@
-// otp_service.go — production email+OTP auth (user-directed, 2026-10-11).
+// otp_service.go — passwordless email+OTP session mint (user-directed, 2026-10-11).
 //
-//	RequestEmailOTP  → generate + hash a code, store it, email it
-//	VerifyEmailOTP   → validate the code, auto-create unknown students, session
-//	StaffLogin       → isolated /superadmin | /supportadmin password login
+// The email OTP *lifecycle* (generate, store, mail, verify) now lives entirely
+// in the web client on Vercel (Nodemailer + the shared platform.fn_email_otp_*
+// primitives). The server keeps only the trusted session mint at the end of that
+// flow:
 //
-// Student mobile verification lives in the student domain (the /student routes).
+//	MintEmailSession → the Vercel verify handler has already proven email
+//	                   ownership; this issues the AARVETHU session.
+//	StaffLogin       → isolated /superadmin | /supportadmin password login.
+//
+// Student mobile verification lives in the student domain (mobile_service.go).
 package identity
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"math/big"
 	"strings"
 	"time"
 
@@ -24,26 +25,6 @@ import (
 
 // emailOTPRoles are the roles that may drive the public email+OTP flow.
 var emailOTPRoles = map[string]bool{"student": true, "guide": true, "college": true}
-
-// RandomDigits returns n cryptographically-random decimal digits.
-func RandomDigits(n int) string {
-	var b strings.Builder
-	for i := 0; i < n; i++ {
-		num, err := rand.Int(rand.Reader, big.NewInt(10))
-		if err != nil {
-			return ""
-		}
-		b.WriteByte(byte('0' + num.Int64()))
-	}
-	return b.String()
-}
-
-// hashOTP returns the hex SHA-256 of a code (codes are short-lived + single-use;
-// a plain digest is sufficient and keeps the SQL comparison cheap).
-func hashOTP(code string) string {
-	h := sha256.Sum256([]byte(code))
-	return hex.EncodeToString(h[:])
-}
 
 // nameFromEmail derives a placeholder display name from an email local part.
 func nameFromEmail(email string) string {
@@ -59,87 +40,35 @@ func nameFromEmail(email string) string {
 	return strings.ToUpper(local[:1]) + local[1:]
 }
 
-// RequestEmailOTP generates and emails a fresh OTP for email+role.
-func (s *Service) RequestEmailOTP(ctx context.Context, tx pgx.Tx, req EmailOTPRequest) error {
-	if !s.emailCfg.OTPEnabled {
-		return phttp.NewBadRequest("email login is disabled")
-	}
-	if req.Email == "" || !emailRegex.MatchString(req.Email) {
-		return phttp.NewBadRequest("valid email is required")
-	}
-	if !emailOTPRoles[req.Role] {
-		return phttp.NewBadRequest("invalid role")
-	}
-
-	code := RandomDigits(s.emailCfg.OTPLength)
-	if code == "" {
-		return fmt.Errorf("generate otp")
-	}
-	result, err := s.repo.EmailOTPStore(ctx, tx, req.Email, req.Role,
-		hashOTP(code), s.emailCfg.OTPTTL, s.emailCfg.OTPResendCooldown)
-	if err != nil {
-		return fmt.Errorf("store otp: %w", err)
-	}
-	if result == "cooldown" {
-		return phttp.NewBadRequest("please wait before requesting another code")
-	}
-
-	if err := s.mailer.SendOTP(ctx, req.Email, code); err != nil {
-		return fmt.Errorf("send otp: %w", err)
-	}
-	return nil
-}
-
-// VerifyEmailOTP validates the code and issues a session. Unknown student
-// emails are auto-provisioned (unusable password marker + 500 credits); unknown
-// guide/college emails return 404 not_registered so the login page can offer
-// the matching registration CTA. SetAudit/SetEmailVerified run on success.
-func (s *Service) VerifyEmailOTP(ctx context.Context, tx pgx.Tx, req EmailOTPVerifyRequest, ip, ua string) (*User, string, string, error) {
-	if !s.emailCfg.OTPEnabled {
-		return nil, "", "", phttp.NewBadRequest("email login is disabled")
-	}
-	if req.Email == "" || !emailRegex.MatchString(req.Email) {
+// MintEmailSession completes an email+OTP login. The caller (the Vercel verify
+// handler, authenticated by a shared HMAC secret) has already consumed the OTP,
+// so this only resolves/creates the account and issues the session. Unknown
+// student emails are auto-provisioned (unusable password marker + 500 credits);
+// unknown guide/college emails return 404 not_registered so the login page can
+// offer the matching registration CTA. SetEmailVerified/audit run on success.
+func (s *Service) MintEmailSession(ctx context.Context, tx pgx.Tx, email, role string, rememberMe bool, ip, ua string) (*User, string, string, error) {
+	if email == "" || !emailRegex.MatchString(email) {
 		return nil, "", "", phttp.NewBadRequest("valid email is required")
 	}
-	if !emailOTPRoles[req.Role] {
+	if !emailOTPRoles[role] {
 		return nil, "", "", phttp.NewBadRequest("invalid role")
 	}
-	if req.OTP == "" {
-		return nil, "", "", phttp.NewBadRequest("OTP is required")
-	}
 
-	codes := map[string]string{
-		"invalid":  "invalid OTP",
-		"expired":  "this code has expired — request a new one",
-		"too_many": "too many incorrect attempts — request a new code",
-		"none":     "no code was requested for this email",
-	}
-	result, err := s.repo.EmailOTPConsume(ctx, tx, req.Email, req.Role, hashOTP(req.OTP), s.emailCfg.OTPMaxAttempts)
-	if err != nil {
-		return nil, "", "", fmt.Errorf("consume otp: %w", err)
-	}
-	if result != "ok" {
-		if msg, ok := codes[result]; ok {
-			return nil, "", "", phttp.NewUnauthorized(msg)
-		}
-		return nil, "", "", phttp.NewUnauthorized("invalid OTP")
-	}
-
-	user, err := s.repo.SetAuthEmailAndGetUserByEmail(ctx, tx, req.Email)
+	user, err := s.repo.SetAuthEmailAndGetUserByEmail(ctx, tx, email)
 	if err != nil {
 		if !errors.Is(err, ErrNotFound) {
 			return nil, "", "", fmt.Errorf("get user: %w", err)
 		}
 		// Unknown email. Only a student is auto-provisioned; guide/college
 		// accounts are provisioned deliberately (registration / support).
-		if req.Role != "student" {
+		if role != "student" {
 			return nil, "", "", phttp.NewNotFound("not_registered")
 		}
-		user, err = s.autoCreateStudent(ctx, tx, req.Email)
+		user, err = s.autoCreateStudent(ctx, tx, email)
 		if err != nil {
 			return nil, "", "", err
 		}
-	} else if user.Role != req.Role {
+	} else if user.Role != role {
 		// A registered email used from the wrong tab: guide it to the correct
 		// one without leaking which role it belongs to beyond "not registered
 		// here".
@@ -164,7 +93,7 @@ func (s *Service) VerifyEmailOTP(ctx context.Context, tx pgx.Tx, req EmailOTPVer
 		return nil, "", "", err
 	}
 	tokenHash := HashToken(refreshToken)
-	expiresAt := time.Now().Add(s.rememberTTL(req.RememberMe))
+	expiresAt := time.Now().Add(s.rememberTTL(rememberMe))
 	if err := s.repo.CreateSessionAndAuditLog(ctx, tx, user.ID, tokenHash, ip, ua, expiresAt, user.Email, user.Role, "Login", "session"); err != nil {
 		return nil, "", "", fmt.Errorf("create session: %w", err)
 	}
@@ -234,7 +163,7 @@ func (s *Service) autoCreateStudent(ctx context.Context, tx pgx.Tx, email string
 	return user, nil
 }
 
-// rememberTTL mirrors loginRefreshTTL for the OTP/staff flows.
+// rememberTTL mirrors loginRefreshTTL for the email-OTP/staff flows.
 func (s *Service) rememberTTL(remember bool) time.Duration {
 	if remember {
 		return s.cfg.RefreshTTL

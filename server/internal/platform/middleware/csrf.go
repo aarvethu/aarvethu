@@ -53,10 +53,15 @@ func CSRF(client valkey.Client) func(http.Handler) http.Handler {
 // and therefore must not be gated by an outer credential-bearing middleware.
 // This is the single source of truth shared by CSRF (which must not require
 // the double-submit pair here) and Auth (which must not reject these on a
-// stale/invalid aarvethu_at cookie). login/register/otp/request/otp/verify/
-// email/check are the bootstrap routes that issue the aarvethu_csrf cookie in
-// their response; refresh re-issues it on rotation; logout must never be
-// CSRF-blockable. See the CSRF doc comment above and auth.go.
+// stale/invalid aarvethu_at cookie). login/register/email/check/staff-login
+// are the bootstrap routes that issue the aarvethu_csrf cookie in their
+// response; refresh re-issues it on rotation; logout must never be
+// CSRF-blockable.
+//
+// /api/auth/email/otp/mint is the internal server-to-server session-mint bridge
+// (user-directed OTP rework, 2026-10-11). It is never browser-called: it
+// authenticates with an HMAC-SHA256 signature over the raw body (OTP_EMAIL_SECRET),
+// so it carries no cookie-based CSRF pair and must not be vetoed by a stale one.
 //
 // /api/incidents is included as a deliberate extension (user-directed
 // 2026-09-30): it is the unauthenticated client crash report, so no CSRF pair
@@ -73,11 +78,8 @@ func IsIdentitySelfAuthPath(path string) bool {
 	case "/api/auth/login",
 		"/api/auth/register",
 		"/api/auth/email/check",
-		"/api/auth/email/otp/request",
-		"/api/auth/email/otp/verify",
+		"/api/auth/email/otp/mint",
 		"/api/auth/staff/login",
-		"/api/auth/otp/request",
-		"/api/auth/otp/verify",
 		"/api/auth/refresh",
 		"/api/auth/logout",
 		"/api/landing/guide-request",

@@ -45,11 +45,18 @@ type Config struct {
 	// governs cookie Secure/CSRF). Defaults on; set OTP_MOCK_ENABLED=false to
 	// disable.
 	OTPMockEnabled bool
-	// Email holds the production email+OTP auth configuration: the SMTP relay
-	// used to deliver OTPs and the OTP policy (length/TTL/attempts/cooldown).
-	// When SMTP is unconfigured the identity service falls back to a
-	// code-logging dev mailer so the flow stays usable in dev.
-	Email EmailConfig
+	// MobileOTPMock makes POST /auth/student/mobile/verify accept any 6-digit
+	// code (MOBILE_OTP_MOCK). Temporary: flip to false once SMS delivery ships.
+	// This is the only remaining OTP knob on the server — email OTP now lives
+	// entirely in the web client (Vercel + Nodemailer, migration-free reuse of
+	// platform.fn_email_otp_*), and the server exposes only the internal
+	// session-mint bridge (user-directed, 2026-10-11).
+	MobileOTPMock bool
+	// OTPEmailSecret is the shared HMAC secret authenticating the Vercel OTP
+	// verify → Go session-mint bridge (OTP_EMAIL_SECRET). The same value is set
+	// in the Vercel environment; requests to /auth/email/otp/mint carry an
+	// HMAC-SHA256 signature over the raw body. Empty disables the bridge.
+	OTPEmailSecret string
 	// LogLevel is the minimum slog level (LOG_LEVEL). Empty means
 	// environment-derived: debug in development, info otherwise. See
 	// internal/platform/observability.
@@ -63,39 +70,6 @@ type Config struct {
 	// migration 071). It runs at a fixed wall-clock time in IST.
 	AuditLog AuditLogConfig
 }
-
-// EmailConfig tunes the email+OTP auth flow (user-directed, 2026-10-11).
-// OTP delivery is a plain SMTP relay so any provider (SES/SendGrid/Mailgun)
-// works day-1 without a vendor SDK. When SMTPHost is empty the identity service
-// uses a code-logging dev mailer (OTP is logged at WARN) rather than failing.
-type EmailConfig struct {
-	// OTPEnabled turns the email+OTP flow on (EMAIL_OTP_ENABLED). When false
-	// the /auth/email/otp/* routes reject with a clear "disabled" error.
-	OTPEnabled bool
-	// OTPLength is the number of digits in a generated code (EMAIL_OTP_LENGTH).
-	OTPLength int
-	// OTPTTL is how long a code stays valid (EMAIL_OTP_TTL).
-	OTPTTL time.Duration
-	// OTPMaxAttempts caps wrong-code tries before a code is dead
-	// (EMAIL_OTP_MAX_ATTEMPTS).
-	OTPMaxAttempts int
-	// OTPResendCooldown throttles re-sends per email+role
-	// (EMAIL_OTP_RESEND_COOLDOWN).
-	OTPResendCooldown time.Duration
-	// SMTP relay settings (SMTP_HOST/PORT/USER/PASS/FROM). STARTTLS is used
-	// when the server advertises it.
-	SMTPHost string
-	SMTPPort int
-	SMTPUser string
-	SMTPPass string
-	From     string
-	// MobileOTPMock makes POST /student/mobile/verify accept any 6-digit code
-	// (MOBILE_OTP_MOCK). Temporary: flip to false once SMS delivery ships.
-	MobileOTPMock bool
-}
-
-// SMTPConfigured reports whether a real SMTP relay is configured.
-func (c EmailConfig) SMTPConfigured() bool { return c.SMTPHost != "" }
 
 // AuditLogConfig tunes the nightly audit_log retention prune.
 type AuditLogConfig struct {
@@ -335,19 +309,8 @@ func Load() (*Config, error) {
 		},
 		OTPDevCode:     getEnv("OTP_DEV_CODE", "123456"),
 		OTPMockEnabled: getEnvBool("OTP_MOCK_ENABLED", true),
-		Email: EmailConfig{
-			OTPEnabled:        getEnvBool("EMAIL_OTP_ENABLED", true),
-			OTPLength:         getEnvInt("EMAIL_OTP_LENGTH", 6),
-			OTPTTL:            getEnvDuration("EMAIL_OTP_TTL", 10*time.Minute),
-			OTPMaxAttempts:    getEnvInt("EMAIL_OTP_MAX_ATTEMPTS", 5),
-			OTPResendCooldown: getEnvDuration("EMAIL_OTP_RESEND_COOLDOWN", 60*time.Second),
-			SMTPHost:          getEnv("SMTP_HOST", ""),
-			SMTPPort:          getEnvInt("SMTP_PORT", 587),
-			SMTPUser:          getEnv("SMTP_USER", ""),
-			SMTPPass:          getEnv("SMTP_PASS", ""),
-			From:              getEnv("SMTP_FROM", "no-reply@aarvethu.com"),
-			MobileOTPMock:     getEnvBool("MOBILE_OTP_MOCK", true),
-		},
+		MobileOTPMock:  getEnvBool("MOBILE_OTP_MOCK", true),
+		OTPEmailSecret: getEnv("OTP_EMAIL_SECRET", ""),
 		LogLevel:       getEnv("LOG_LEVEL", ""),
 		Incidents: IncidentConfig{
 			Enabled:          getEnvBool("INCIDENT_CAPTURE_ENABLED", true),
@@ -391,18 +354,6 @@ func (c *Config) validate() error {
 	}
 	if c.RateLimit.TrustedHops < 1 {
 		return fmt.Errorf("TRUSTED_PROXY_HOPS must be at least 1")
-	}
-	if c.Email.OTPLength < 4 || c.Email.OTPLength > 8 {
-		return fmt.Errorf("EMAIL_OTP_LENGTH must be between 4 and 8")
-	}
-	if c.Email.OTPTTL <= 0 {
-		return fmt.Errorf("EMAIL_OTP_TTL must be positive")
-	}
-	if c.Email.OTPMaxAttempts < 1 {
-		return fmt.Errorf("EMAIL_OTP_MAX_ATTEMPTS must be at least 1")
-	}
-	if c.Email.OTPResendCooldown < 0 {
-		return fmt.Errorf("EMAIL_OTP_RESEND_COOLDOWN must not be negative")
 	}
 	if c.Incidents.SampleRatePct < 0 || c.Incidents.SampleRatePct > 100 {
 		return fmt.Errorf("INCIDENT_SAMPLE_RATE_PCT must be between 0 and 100")

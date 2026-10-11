@@ -36,8 +36,6 @@ const AUTH_SELF_401 = new Set([
   '/auth/email/otp/request',
   '/auth/email/otp/verify',
   '/auth/staff/login',
-  '/auth/otp/request',
-  '/auth/otp/verify',
 ]);
 
 // A 428 means the session is valid but the student must verify its mobile

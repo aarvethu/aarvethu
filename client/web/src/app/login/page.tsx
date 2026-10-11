@@ -69,12 +69,21 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Resend cooldown (seconds). The server also enforces a 60s per-email
+  // cooldown; this mirrors it in the UI (HICORE contract).
+  const [resendIn, setResendIn] = useState(0);
 
   useEffect(() => {
     if (!loading && user) {
       router.replace(roleHome[user.role] || '/');
     }
   }, [loading, user, router]);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = setTimeout(() => setResendIn((s) => s - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
 
   if (!loading && user) return null;
 
@@ -89,6 +98,7 @@ export default function LoginPage() {
     setOtp('');
     setNotRegistered(false);
     setError('');
+    setResendIn(0);
   };
 
   const continueEmail = async () => {
@@ -106,8 +116,23 @@ export default function LoginPage() {
       }
       await requestEmailOtp(email, tab as AuthRole);
       setOtpSent(true);
+      setResendIn(60);
     } catch (e) {
       setError(requestError(e, 'Could not continue'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resend = async () => {
+    if (resendIn > 0) return;
+    setError('');
+    setBusy(true);
+    try {
+      await requestEmailOtp(email, tab as AuthRole);
+      setResendIn(60);
+    } catch (e) {
+      setError(requestError(e, 'Could not resend the code'));
     } finally {
       setBusy(false);
     }
@@ -205,14 +230,13 @@ export default function LoginPage() {
               <Field label="Email">
                 <TInput
                   value={email}
-                  onChange={(e) => { setEmail(e.target.value); setOtpSent(false); setError(''); }}
+                  onChange={(e) => { setEmail(e.target.value); setOtpSent(false); setResendIn(0); setError(''); }}
                   placeholder="you@example.com"
                   type="email"
                   autoComplete="email"
                   disabled={otpSent}
                 />
               </Field>
-
               {otpSent && (
                 <>
                   <Field label="Verification code">
@@ -233,6 +257,15 @@ export default function LoginPage() {
                     <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
                     Keep me signed in for 30 days
                   </label>
+                  <button
+                    type="button"
+                    onClick={resend}
+                    disabled={busy || resendIn > 0}
+                    className="text-sm font-medium block mx-auto disabled:opacity-60"
+                    style={{ color: T.trust }}
+                  >
+                    {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}
+                  </button>
                 </>
               )}
 

@@ -17,8 +17,13 @@ export class GatewayError extends Error {
 async function fetchTimed(path: string, options: RequestInit): Promise<Response> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT);
+  // The email-OTP lifecycle lives in the web client (Vercel), so those routes
+  // are sent to the web origin instead of the Go gateway (user-directed
+  // 2026-10-11, AGENTS.md §3.2). Everything else uses the gateway.
+  const base = path.startsWith('/auth/email/otp/') ? mobileConfig.otpUrl : mobileConfig.gatewayUrl;
+  if (!base) {throw new GatewayError(503, 'API URL is not configured');}
   try {
-    return await fetch(`${mobileConfig.gatewayUrl}/api${path}`, {...options, signal: controller.signal});
+    return await fetch(`${base}/api${path}`, {...options, signal: controller.signal});
   } finally {clearTimeout(timeout);}
 }
 
