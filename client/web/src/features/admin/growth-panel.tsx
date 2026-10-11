@@ -5,7 +5,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Btn, Card, Field, TInput, InfoButton } from '@/components/ui';
+import { Btn, Card, Field, TInput, InfoButton, SelectMenu } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/ui/student-feedback';
 import { useToast } from '@/lib/toast-context';
@@ -235,10 +235,12 @@ export function GrowthPanel() {
               <div className="grid gap-3 md:grid-cols-3">
                 <Field label="Label" info={<InfoButton entry={ADMIN_HELP['growth.metric.label']} />}><TInput value={m.label} onChange={(e) => patchMetric(i, { label: e.target.value })} /></Field>
                 <Field label="Data source" info={<InfoButton entry={ADMIN_HELP['growth.metric.source_key']} />}>
-                  <select className="w-full rounded-xl border border-lumina-border bg-white px-3 py-2 text-sm"
-                    value={m.source_key} onChange={(e) => patchMetric(i, { source_key: e.target.value })}>
-                    {sources.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
-                  </select>
+                  <SelectMenu
+                    value={m.source_key}
+                    onChange={(v) => patchMetric(i, { source_key: v })}
+                    options={sources.map((s) => ({ value: s.key, label: s.name }))}
+                    ariaLabel="Data source"
+                  />
                 </Field>
                 <Field label="Hint" info={<InfoButton entry={ADMIN_HELP['growth.metric.hint']} />}><TInput value={m.hint} onChange={(e) => patchMetric(i, { hint: e.target.value })} /></Field>
               </div>

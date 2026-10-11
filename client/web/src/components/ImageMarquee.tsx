@@ -7,6 +7,10 @@
 // §6.1y: items may carry an optional `href` — the partner rails render each
 // tile as an external link (new tab). Items without an image render a muted
 // placeholder so a partner created before its first upload never breaks the rail.
+//
+// Hover shade (user-directed 2026-10-11): a uniform full-cover 6% black overlay
+// replaced the former bottom-only 10% gradient, so the whole logo dims evenly on
+// hover at lower intensity.
 'use client';
 import Image from 'next/image';
 
@@ -67,7 +71,7 @@ export default function ImageMarquee({
                     {item.title}
                   </div>
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/10 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                <div className="absolute inset-0 bg-black/[0.06] opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
               </div>
               {showIcon && (
                 <div className="flex items-center gap-3 px-1">

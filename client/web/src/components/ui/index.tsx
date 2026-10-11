@@ -1,6 +1,6 @@
  // Shared UI components — ported from reference lines 488–506.
  // Phase 0 §0.10: theme override applied — sand→white, borders→cool gray.
- import React, { useState } from 'react';
+ import React, { useEffect, useRef, useState } from 'react';
  import { T, C } from '@/lib/tokens';
  import { I } from './icons';
  import { INDIA_STATES } from '@/lib/india';
@@ -303,6 +303,150 @@ export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = 
    );
  };
  
+ // SelectMenu — shared Lumina dropdown (user-directed 2026-10-11, §6.1c / §6.1aq).
+ // Replaces every native <select> on the landing hero (location pill) and the
+ // Super Admin panels with one modern, keyboard-accessible listbox. No new npm
+ // dependency — plain React. The default trigger is an aur-input-style button;
+ // callers may pass `renderTrigger` for a bespoke trigger (the landing pill) and
+ // `options` may include a leading empty-value option ("All India") when the
+ // choice is optional. Radii follow §3.8b (panel rounded-2xl, trigger rounded-xl).
+ export const SelectMenu: React.FC<{
+   options: SelectOption[];
+   value: string;
+   onChange: (v: string) => void;
+   placeholder?: string;
+   disabled?: boolean;
+   id?: string;
+   className?: string;
+   triggerClassName?: string;
+   panelClassName?: string;
+   emptyText?: string;
+   ariaLabel?: string;
+   renderTrigger?: (p: { open: boolean; label: string }) => React.ReactNode;
+ }> = ({
+   options, value, onChange, placeholder = 'Select…', disabled = false, id,
+   className = '', triggerClassName = '', panelClassName = '',
+   emptyText = 'No options available yet.', ariaLabel, renderTrigger,
+ }) => {
+   const [open, setOpen] = useState(false);
+   const [activeIndex, setActiveIndex] = useState(0);
+   const rootRef = useRef<HTMLDivElement>(null);
+   const panelRef = useRef<HTMLDivElement>(null);
+   const selected = options.find((o) => o.value === value);
+   const label = selected ? selected.label : placeholder;
+
+   useEffect(() => {
+     if (!open) return;
+     const onPointerDown = (e: PointerEvent) => {
+       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+     };
+     document.addEventListener('pointerdown', onPointerDown);
+     return () => document.removeEventListener('pointerdown', onPointerDown);
+   }, [open]);
+
+   // Seed the active row from the current value each time the panel opens, without
+   // resetting it on the re-renders that follow (options are re-created inline by
+   // most callers, so depending on them would break arrow-key navigation).
+   useEffect(() => {
+     if (!open) return;
+     setActiveIndex(Math.max(0, options.findIndex((o) => o.value === value)));
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [open]);
+
+   useEffect(() => {
+     if (!open) return;
+     const el = panelRef.current?.children[activeIndex] as HTMLElement | undefined;
+     el?.scrollIntoView({ block: 'nearest' });
+   }, [activeIndex, open]);
+
+   const choose = (v: string) => { onChange(v); setOpen(false); };
+
+   const onKeyDown = (e: React.KeyboardEvent) => {
+     if (e.key === 'ArrowDown') {
+       e.preventDefault();
+       if (!open) setOpen(true);
+       else setActiveIndex((i) => Math.min(options.length - 1, i + 1));
+     } else if (e.key === 'ArrowUp') {
+       e.preventDefault();
+       setActiveIndex((i) => Math.max(0, i - 1));
+     } else if (e.key === 'Home') {
+       e.preventDefault();
+       setActiveIndex(0);
+     } else if (e.key === 'End') {
+       e.preventDefault();
+       setActiveIndex(options.length - 1);
+     } else if (e.key === 'Enter' || e.key === ' ') {
+       e.preventDefault();
+       if (open && options[activeIndex]) choose(options[activeIndex].value);
+       else setOpen(true);
+     } else if (e.key === 'Escape') {
+       setOpen(false);
+     }
+   };
+
+   return (
+     <div ref={rootRef} className={`relative ${className}`}>
+       <button
+         type="button"
+         id={id}
+         disabled={disabled}
+         onClick={() => setOpen((o) => !o)}
+         onKeyDown={onKeyDown}
+         aria-haspopup="listbox"
+         aria-expanded={open}
+         aria-label={ariaLabel}
+         className={
+           triggerClassName ||
+           'aur-input flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-sm disabled:opacity-50'
+         }
+         style={renderTrigger ? undefined : { color: selected ? T.charcoal : C.faint }}
+       >
+         {renderTrigger ? (
+           renderTrigger({ open, label })
+         ) : (
+           <>
+             <span className="truncate">{label}</span>
+             <I.ChevronDown size={14} className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+           </>
+         )}
+       </button>
+       {open && (
+         <div
+           ref={panelRef}
+           role="listbox"
+           aria-label={ariaLabel}
+           className={`absolute left-0 right-0 top-full z-50 mt-1 max-h-72 overflow-y-auto rounded-2xl bg-white py-1.5 shadow-xl ring-1 ring-black/5 ${panelClassName}`}
+         >
+           {options.length === 0 ? (
+             <p className="px-3 py-2 text-xs" style={{ color: C.faint }}>{emptyText}</p>
+           ) : (
+             options.map((o, i) => {
+               const isSelected = o.value === value;
+               return (
+                 <button
+                   key={o.value === '' ? '__all__' : o.value}
+                   type="button"
+                   role="option"
+                   aria-selected={isSelected}
+                   onMouseEnter={() => setActiveIndex(i)}
+                   onClick={() => choose(o.value)}
+                   className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm ${
+                     i === activeIndex ? 'bg-lumina-primary/10' : ''
+                   }`}
+                   style={{ color: T.charcoal }}
+                 >
+                   <span className="truncate">{o.label}</span>
+                   {isSelected && <I.Check size={14} className="shrink-0 text-lumina-primary" />}
+                 </button>
+               );
+             })
+           )}
+         </div>
+       )}
+     </div>
+   );
+ };
+
  // GeoLocateButton — reverse-geocode via Nominatim (reference line 534).
  export const GeoLocateButton: React.FC<{
    onResolve: (loc: { state: string; district: string; city: string }) => void;

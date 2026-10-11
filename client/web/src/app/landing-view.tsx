@@ -10,8 +10,8 @@
 //                    fallback), cover-cropped to a 60vh band at lg+ (§6.1an)
 //   H1             → "Find the Right College for a Brighter You." (left-aligned,
 //                    trailing words amber span)
-//   Search pill    → input + location (native <select> overlaid invisibly —
-//                    accessible, states from real verified colleges) + orange Search →
+//   Search pill    → input + location (shared Lumina `SelectMenu`, full India
+//                    states + UTs from lib/india.ts) + orange Search →
 //   Trending chips → static labels → /search?query=<chip>
 //   Stat row ×4    → real counts from usePlatformStats() (migration 028)
 //   Trusted-by     → CSS-initials avatars (no fake photos) + real students count
@@ -36,9 +36,9 @@
 //                    admission secured), not the lifecycle enum
 //                    (components/how-it-works.tsx, §6.1am); directly below the
 //                    Founding 100+ banner.
-//   Why AARVETHU   → static four-card value grid (components/why-aarvethu.tsx,
-//                    §6.1aq) directly below How it works; cards 3–4 anchor to
-//                    #learning-partners / #career-partners.
+//   Why AARVETHU   → static four-card solid-royal-blue value grid
+//                    (components/why-aarvethu.tsx, §6.1aq) directly below How it
+//                    works; no card is interactive.
 //   Confusion band → static orange-tint two-column reassurance band with a
 //                    full-bleed, never-cropped illustration
 //                    (components/landing-confusion-band.tsx, §6.1ao) directly
@@ -49,7 +49,7 @@
 // numbers are real aggregates or real card data.
 //
 // ISR data flow (§5.2): app/page.tsx is a server component that fetches these
-// five public payloads with a 60s revalidate and passes them here as
+// four public payloads with a 60s revalidate and passes them here as
 // initialData. The client hooks then render immediately and do not re-fetch on
 // mount (staleTime 5min), so a page view costs zero upstream calls within a TTL.
 'use client';
@@ -57,7 +57,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { T, C } from '@/lib/tokens';
-import { CardRail, EmptyState, SectionHeader } from '@/components/ui';
+import { CardRail, EmptyState, SectionHeader, SelectMenu } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { useColleges } from '@/hooks/use-colleges';
 import type { CollegeCard } from '@/hooks/use-colleges';
@@ -65,8 +65,7 @@ import { usePlatformStats } from '@/hooks/use-platform-stats';
 import type { PlatformStats } from '@/hooks/use-platform-stats';
 import { useCollegeCategories } from '@/hooks/use-college-categories';
 import type { CategoryCount } from '@/hooks/use-college-categories';
-import { useSearchFacets } from '@/hooks/use-search-facets';
-import type { SearchFacets } from '@/hooks/use-search-facets';
+import { INDIA_STATES_AND_UTS } from '@/lib/india';
 import { useLandingPartners } from '@/hooks/use-partners';
 import type { LandingPartner } from '@/hooks/use-partners';
 import { useLandingHero } from '@/hooks/use-landing-hero';
@@ -91,7 +90,6 @@ export interface LandingViewProps {
   initialColleges?: CollegeCard[] | null;
   initialStats?: PlatformStats | null;
   initialCategories?: CategoryCount[] | null;
-  initialFacets?: SearchFacets | null;
   initialPartners?: LandingPartner[] | null;
   initialHero?: LandingHero | null;
 }
@@ -134,7 +132,6 @@ export default function LandingView({
   initialColleges,
   initialStats,
   initialCategories,
-  initialFacets,
   initialPartners,
   initialHero,
 }: LandingViewProps) {
@@ -177,14 +174,10 @@ export default function LandingView({
   });
   const colleges = data?.colleges ?? [];
 
-  // Location selector options come from the lightweight facets aggregate rather
-  // than fetching 100 full college cards (which cost ~75% of the landing-page
-  // request payload) just to build a dropdown (§6.1f / landing amplification fix).
-  const { data: facets } = useSearchFacets(initialFacets?.states?.length ? initialFacets : undefined, FIVE_MINUTES);
-  const states = useMemo(
-    () => (facets?.states ?? []).map((s) => s.value).sort(),
-    [facets?.states],
-  );
+  // Location selector options are the full static India list (28 states + UTs,
+  // lib/india.ts) rendered by the shared `SelectMenu` (user-directed 2026-10-11).
+  // This replaced the invisible native <select> fed by useSearchFacets, so the
+  // landing page no longer issues the facets ISR read (§3.9 payload discipline).
 
   const { data: stats } = usePlatformStats(initialStats ?? undefined, FIVE_MINUTES);
   const { data: categories } = useCollegeCategories(initialCategories?.length ? initialCategories : undefined, FIVE_MINUTES);
@@ -320,26 +313,28 @@ export default function LandingView({
                 />
               </div>
               <div className="hidden md:block w-px h-6 bg-black/10" />
-              <div className="relative flex-1">
-                <div className="flex items-center gap-2 px-3 py-2 text-sm pointer-events-none select-none whitespace-nowrap">
-                  <I.MapPin size={15} className="shrink-0" color={C.muted} />
-                  <span className="truncate" style={{ color: T.ink }}>
-                    {states.includes(loc) ? loc : 'All India'}
-                  </span>
-                  <I.ChevronDown size={14} className="shrink-0" color={C.muted} />
-                </div>
-                <select
-                  value={loc}
-                  onChange={(e) => goLoc(e.target.value)}
-                  aria-label="Filter by state"
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-transparent"
-                >
-                  <option value="">All India</option>
-                  {states.map((s) => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-              </div>
+              <SelectMenu
+                className="flex-1"
+                value={loc}
+                onChange={goLoc}
+                ariaLabel="Filter by state"
+                options={[
+                  { value: '', label: 'All India' },
+                  ...INDIA_STATES_AND_UTS.map((s) => ({ value: s, label: s })),
+                ]}
+                triggerClassName="flex w-full items-center gap-2 px-3 py-2 text-sm whitespace-nowrap"
+                renderTrigger={({ open, label }) => (
+                  <>
+                    <I.MapPin size={15} className="shrink-0" color={C.muted} />
+                    <span className="truncate" style={{ color: T.ink }}>{label}</span>
+                    <I.ChevronDown
+                      size={14}
+                      className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+                      color={C.muted}
+                    />
+                  </>
+                )}
+              />
               <button
                 onClick={goSearch}
                 className="h-11 shrink-0 rounded-full px-5 flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition hover:opacity-90 w-full md:w-auto"

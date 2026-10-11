@@ -4,7 +4,7 @@
 // every college picker. Definitions are SELECT-open; writes are admin-only.
 'use client';
 import { useState } from 'react';
-import { Btn, Card, Field, TInput, Modal } from '@/components/ui';
+import { Btn, Card, Field, TInput, Modal, SelectMenu } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
 import { useToast } from '@/lib/toast-context';
@@ -184,16 +184,12 @@ export function CategoriesPanel() {
             />
           </Field>
           <Field label="Icon">
-            <select
+            <SelectMenu
               value={form.icon}
-              onChange={(e) => setForm((f) => ({ ...f, icon: e.target.value }))}
-              className="w-full rounded-xl border px-3 min-h-[44px] text-sm bg-white"
-              style={{ borderColor: 'var(--lumina-border, #E5E7EB)' }}
-            >
-              {icons.map((k) => (
-                <option key={k} value={k}>{k}</option>
-              ))}
-            </select>
+              onChange={(v) => setForm((f) => ({ ...f, icon: v }))}
+              options={icons.map((k) => ({ value: k, label: k }))}
+              ariaLabel="Category icon"
+            />
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Color (optional)">

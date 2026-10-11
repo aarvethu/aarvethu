@@ -342,7 +342,7 @@ the hero file; flip to a baked-in script if the hero is re-exported with it.
 | Hero bg | right-anchored campus image only (navy gradient baked into the webp), no overlay | static asset |
 | Cursive script | styled text layer (not baked-in) | static copy |
 | H1 "Find the Right College for a **Brighter You.**" | left-aligned; trailing words amber (`#FFB347`) | static copy |
-| White search pill | input + location (invisible native `<select>`, states from `useSearchFacets().states`) + orange `Search →` | real `/search?query=/?state=`; states from `/colleges/facets`, not a 100-card fetch |
+| White search pill | input + location (**shared Lumina `SelectMenu`**, full 28 states + UTs from `lib/india.ts`; superseded the invisible native `<select>` + `useSearchFacets` on 2026-10-11, §6.1ax) + orange `Search →` | real `/search?query=/?state=`; static list, no per-view facets fetch |
 | Trending chips ×6 | static labels → `/search?query=<chip>` (honest zero-results possible) | real links |
 | Stat row ×4 | icons + **real** counts | `usePlatformStats()` (`/colleges/stats`, migration 028) |
 | "Trusted by N students" | CSS-initials avatars (no fake photos) + **real** students count | `usePlatformStats()` |
@@ -353,8 +353,8 @@ the hero file; flip to a baked-in script if the hero is re-exported with it.
 | Founding 100+ Partners | campaign banner now leading the content column **above How it works** (moved 2026-10-09, §6.1aq; gradient `#F5B041→#D4880F`, "Founding 100+ Partners" eyebrow, "Be among the first 100+ institutions…" + orange `Partner With Us` → `/partner/founding100`) | static copy + real route |
 | Learning Partners rail | `SectionHeader` + `ImageMarquee` (`showIcon={false}`, image-only `next/image` tiles); wrapper carries `id="learning-partners"` + `scroll-mt-24`. Empty kind hides the header + marquee but keeps the anchor wrapper (§6.1y). Superseded the former hardcoded 2-tile `CardRail` (2026-09-24) | DB `system.landing_partners` via `GET /api/partners` (§6.1y) |
 | Career Partners rail | `SectionHeader` + `ImageMarquee` (`showIcon={false}`, image-only `next/image` tiles); wrapper carries `id="career-partners"` + `scroll-mt-24` (added 2026-10-09, §6.1aq). Empty kind hides the header + marquee but keeps the anchor wrapper (§6.1y). Superseded the former hardcoded 5-tile `CardRail` (2026-09-24) | DB `system.landing_partners` via `GET /api/partners` (§6.1y) |
-| How it works band | 6-step royal-blue student-journey band (`components/how-it-works.tsx`, §6.1am) directly below the Founding 100+ banner: Explore · Compare · Submit Application · Offer Letter in 24 Hours · Pay Admission Fee · Admission Secured (authored copy; 24h = review SLA) | no fetch (static copy) |
-| Why AARVETHU? | four-card white `StudentCard` value grid (`components/why-aarvethu.tsx`, §6.1aq) directly below How it works: Paperless admission · Hassle-free admission · Learning Partners (→ `#learning-partners`) · Career Partners (→ `#career-partners`) | no fetch (static copy; two in-page anchors) |
+| How it works band | 6-step royal-blue student-journey band (`components/how-it-works.tsx`, §6.1am) directly below the Founding 100+ banner: Explore · Compare · Submit Application · Offer Letter in 24 Hours · Pay Admission Fee · Admission Secured (authored copy; 24h = review SLA). Header is a 2-line `type-h1` "How it works" + lead (2026-10-11, §6.1ax) | no fetch (static copy) |
+| Why AARVETHU? | four-card **solid royal-blue** (`.hiw-trust`) `StudentCard` value grid (`components/why-aarvethu.tsx`, §6.1aq; blue + no-hover 2026-10-11, §6.1ax) directly below How it works: Paperless admission · Hassle-free admission · Learning Partners · Career Partners. One `type-h1` header + lead, left icon tiles `h-14 w-14`, no card is interactive | no fetch (static copy) |
 | Confusion band | "Choosing the right college can **be confusing**" reassurance band (`components/landing-confusion-band.tsx`, §6.1ao) directly below Why AARVETHU: action-tint `rounded-[32px]` card, copy left, full-bleed never-cropped `landingpage-confused.webp` right, plus the anonymous **Ask a Guide** capture (`components/landing-ask-a-guide.tsx`, §6.1ap) | static copy + static asset (no fetch) + `POST /api/landing/guide-request` (§5.22) |
 | Why Choose AARVETHU? | **REPLACED** by the two partner rails (§6.1f); the feature columns, `future-starts.webp` promo card and `Get Started → /login` were removed | — |
 | CTA band | navy rounded band + orange `Explore Colleges → /search` | real route |
@@ -2212,10 +2212,11 @@ the Confusion band.
   The description words it as a fast review ("Colleges review fast — your offer
   arrives with clear next steps."), never a guaranteed offer. No other fabricated
   figures.
-- **Title, description, CTAs:** the eyebrow "How it works" sits above an
-  `<h2 id="hiw-title">` ("From explore to admission — in six simple steps.") and
-  one short description line ("Find, compare, apply, get your offer, pay the fee —
-  we track every step for you."). The per-stage white `rounded-2xl` cards are
+- **Title, description, CTAs (user-directed 2026-10-11, §6.1ax):** the former
+  eyebrow + headline + third line collapsed to a 2-line header — a `type-h1`
+  `<h2 id="hiw-title">` reading **"How it works"** (the eyebrow text promoted to
+  the heading) over one lead `<p>` ("From explore to admission — in six simple
+  steps."); the old headline line was deleted. The per-stage white `rounded-2xl` cards are
   **removed**: each step is now an icon node + title + one short line directly on
   the tinted band, which is the bulk of the vertical shrink. The band still closes
   with a single real-route CTA pair — `Start exploring` (solid, `/search`) and
@@ -2456,10 +2457,17 @@ change (§6.1ah): every new element is static copy or an in-page anchor.
   lg:grid-cols-4` grid, each with a `h-11 w-11 rounded-xl bg-lumina-primary/10`
   green icon chip, a `text-base font-semibold` title and a `text-sm
   leading-relaxed` Lumina-muted description.
+  **Superseded 2026-10-11 (§6.1ax):** the four cards are now solid royal blue
+  (the section carries `.hiw-trust`), the icon chip is a left-aligned `h-14 w-14`
+  `bg-white/15` tile (icon 26) and the header collapsed to a `type-h1`
+  "Why AARVETHU?" + lead.
 - **Contrast with How it works.** Deliberately different structure — white cards
   in a plain grid with default Lumina green, no `.hiw-trust` blue override, no
   timeline rail, no numbered tile, **no framer-motion** (matches the static
   Confusion band).
+  **Superseded 2026-10-11 (§6.1ax):** the section now carries `.hiw-trust` and
+  the cards are blue like the How-it-works band, so the two bands share the blue
+  identity; the grid/static/framer-motion contrast still holds.
 - **Copy.** (1) Paperless admission — "Apply, upload documents and track
   everything online — no prints, no queues, no paperwork." (2) Hassle-free
   admission — "One guided flow from search to seat confirmation, with live status
@@ -2472,6 +2480,10 @@ change (§6.1ah): every new element is static copy or an in-page anchor.
   (added to the Career Partners rail wrapper with `scroll-mt-24`, mirroring the
   Learning rail). Cards 1 and 2 are non-interactive — no fabricated routes
   (§3.6 traceability).
+  **Superseded 2026-10-11 (§6.1ax):** the `<a>` wrappers and the `href` field
+  were removed — no card is clickable. The `#learning-partners` /
+  `#career-partners` anchors remain on the rail wrappers (already there,
+  §6.1y / §6.1aq), so both deep links still resolve.
 - **How-it-works mobile rhythm.** Pure class-string edits in
   `components/how-it-works.tsx` (§3.5 fidelity — no JSX/structure reorder): inner
   band `px-4 py-6 sm:px-6 md:px-8 md:py-8` → `px-5 py-7 sm:px-6 sm:py-8
@@ -2882,4 +2894,67 @@ opens the same modal; a valid submit creates one "Website request" lead in a
 consultant's Leads tab, a duplicate returns `created:false`, a honeypot fill
 persists nothing; logging in as a student keeps the Get Guidance console;
 the landing confusion band is unchanged.
+
+### §6.1ax Landing headers, blue value cards, marquee shade + shared SelectMenu (user-directed, 2026-10-11)
+
+Five user-directed landing changes plus one shared primitive, no server change.
+
+- **Two-line headers.** `components/how-it-works.tsx` and
+  `components/why-aarvethu.tsx` each collapse their 3-line header
+  (uppercase eyebrow + `type-h2` headline + muted third line) to a 2-line
+  header: a `type-h1` `<h2>` holding the former eyebrow text ("How it works" /
+  "Why AARVETHU?") over one lead `<p>` (text promoted from the old headline).
+  The third line is deleted. `id="hiw-title"` / `id="why-title"` are retained
+  for `aria-labelledby`.
+- **Why AARVETHU cards are solid royal blue, no hover/click.** The section adds
+  `.hiw-trust` (`globals.css` `--lumina-primary: 216 100% 40%` = `#0052CC`,
+  §3.8 — the same scope mechanism as the How-it-works band, zero new hex), so
+  both bands share the blue identity. Each `StudentCard` takes an inline
+  `background: hsl(var(--lumina-primary))` + white text (inline beats the
+  built-in `bg-lumina-card`); the icon chip moves from a top-stacked `h-11 w-11`
+  to a left-aligned `h-14 w-14 rounded-xl bg-white/15` tile with `size={26}`
+  icons. The `<a>` wrappers, `href` field and `hover` prop are removed — no card
+  is interactive; the `#learning-partners` / `#career-partners` anchors stay on
+  the rail wrappers in `app/landing-view.tsx` (§6.1y / §6.1aq).
+- **Partner marquee hover shade.** `components/ImageMarquee.tsx` — the
+  bottom-only `from-black/10 via-transparent to-transparent` gradient is
+  replaced by a uniform full-cover `bg-black/[0.06]` overlay (less intense,
+  covers the whole tile). `ImageMarquee` is used only by the two landing
+  partner rails, so the change is scoped.
+- **Full-India hero location dropdown.** `lib/india.ts` gains
+  `INDIA_STATES_AND_UTS` (the untouched 28-row `INDIA_STATES` + 7 UTs → 36
+  entries; `Delhi` is already in `INDIA_STATES`). It is **additive** —
+  `INDIA_STATES` is unchanged because profile forms, partner registration and
+  GeoLocate depend on its exact shape.
+- **Shared `SelectMenu` primitive.** `components/ui/index.tsx` exports
+  `SelectMenu` — one modern, keyboard-accessible `listbox` (outside-click,
+  Escape, Arrow/Home/End/Enter, active-row check, scroll-into-view) with an
+  optional `renderTrigger` for a bespoke trigger. Native `<select>` is replaced
+  by it in **two places**: the landing hero location pill (`app/landing-view.tsx`
+  — `renderTrigger` keeps the MapPin + label + Chevron pill; selecting still
+  routes immediately to `/search?state=…`, and "All India" (value `''`) just
+  closes) and **every native `<select>` in the Super Admin console** —
+  `features/admin/categories-panel.tsx` (icon), `features/admin/profile-schema-panel.tsx`
+  (input type, completion rule) and `features/admin/growth-panel.tsx` (data
+  source). Radii follow §3.8b (panel `rounded-2xl`, trigger `rounded-xl`); no
+  new npm dependency (§3.12 culture).
+- **ISR payload stays four.** The facets-derived options memo, the
+  `useSearchFacets` / `SearchFacets` imports, the `initialFacets` prop and the
+  `getLandingSearchFacets()` read were removed from `app/landing-view.tsx` /
+  `app/page.tsx` (the helper remains an unused export in `lib/public-catalog.ts`).
+  The landing page now seeds its 60s ISR with four public payloads instead of
+  five (§3.9).
+- **Files:** `client/web/src/components/ui/index.tsx`,
+  `client/web/src/lib/india.ts`, `client/web/src/components/how-it-works.tsx`,
+  `client/web/src/components/why-aarvethu.tsx`,
+  `client/web/src/components/ImageMarquee.tsx`,
+  `client/web/src/app/landing-view.tsx`, `client/web/src/app/page.tsx`,
+  `client/web/src/features/admin/{categories-panel,profile-schema-panel,growth-panel}.tsx`.
+- **Verification:** `npx tsc --noEmit && npm run lint && npm run build`; manual —
+  hero dropdown opens/closes on outside-click + Escape, keyboard-navigates,
+  selecting a state routes to `/search?state=…` and "All India" closes; both
+  partner rails show the softer full-cover hover shade; the two headers read as
+  a 2-line title + lead; blue cards render at 1/2/4 columns; `#learning-partners`
+  and `#career-partners` still land on the rails; the four Admin panels' dropdowns
+  persist their values.
 

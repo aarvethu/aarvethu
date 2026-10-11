@@ -5,7 +5,7 @@
 // types, required/completion flags and limits; validation regexes stay in code.
 'use client';
 import { useEffect, useState } from 'react';
-import { Btn, Card, Field, TInput, InfoButton } from '@/components/ui';
+import { Btn, Card, Field, TInput, InfoButton, SelectMenu } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/ui/student-feedback';
 import { useToast } from '@/lib/toast-context';
@@ -40,10 +40,12 @@ function FieldEditor({ f, onSaved }: { f: SchemaField; onSaved: (msg: string) =>
       <div className="grid gap-2 md:grid-cols-3">
         <Field label="Label" info={<InfoButton entry={ADMIN_HELP['schema.field.label']} />}><TInput value={draft.label} onChange={(e) => patch({ label: e.target.value })} /></Field>
         <Field label="Input type" info={<InfoButton entry={ADMIN_HELP['schema.field.input_type']} />}>
-          <select className="w-full rounded-xl border border-lumina-border bg-white px-3 py-2 text-sm"
-            value={draft.input_type} onChange={(e) => patch({ input_type: e.target.value })}>
-            {INPUT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
+          <SelectMenu
+            value={draft.input_type}
+            onChange={(v) => patch({ input_type: v })}
+            options={INPUT_TYPES.map((t) => ({ value: t, label: t }))}
+            ariaLabel="Input type"
+          />
         </Field>
         <Field label="Max length" info={<InfoButton entry={ADMIN_HELP['schema.field.max_length']} />}>
           <TInput type="number" value={draft.max_length == null ? '' : String(draft.max_length)}
@@ -127,10 +129,12 @@ function SectionCard({ s, fields, onSaved }: { s: SchemaSection; fields: SchemaF
             <Field label="Title" info={<InfoButton entry={ADMIN_HELP['schema.section.title']} />}><TInput value={meta.title} onChange={(e) => setMeta({ ...meta, title: e.target.value })} /></Field>
             <Field label="Subtitle" info={<InfoButton entry={ADMIN_HELP['schema.section.subtitle']} />}><TInput value={meta.subtitle} onChange={(e) => setMeta({ ...meta, subtitle: e.target.value })} /></Field>
             <Field label="Completion rule" info={<InfoButton entry={ADMIN_HELP['schema.section.completion_kind']} />}>
-              <select className="w-full rounded-xl border border-lumina-border bg-white px-3 py-2 text-sm"
-                value={meta.completion_kind} onChange={(e) => setMeta({ ...meta, completion_kind: e.target.value as SchemaSection['completion_kind'] })}>
-                {COMPLETION_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
-              </select>
+              <SelectMenu
+                value={meta.completion_kind}
+                onChange={(v) => setMeta({ ...meta, completion_kind: v as SchemaSection['completion_kind'] })}
+                options={COMPLETION_KINDS.map((k) => ({ value: k, label: k }))}
+                ariaLabel="Completion rule"
+              />
             </Field>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs text-lumina-muted-foreground">

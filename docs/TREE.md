@@ -129,11 +129,11 @@ client/web/
     │   ├── payment-modal.tsx      # Payment step modal (mock gateway)
     │   ├── filter-sheet.tsx       # Mobile search filter sheet (§6.1f/o)
     │   ├── ImageMarquee.tsx       # Landing hero image marquee (landing work)
-    │   ├── how-it-works.tsx       # Landing 6-step journey band (vertical mobile / horizontal desktop), royal blue, framer-motion (§6.1am)
-    │   ├── why-aarvethu.tsx       # Landing "Why AARVETHU?" four-card value grid, green Lumina cards, two in-page anchors (§6.1aq)
+    │   ├── how-it-works.tsx       # Landing 6-step journey band (vertical mobile / horizontal desktop), royal blue, framer-motion, 2-line type-h1 header (§6.1am, §6.1ax)
+    │   ├── why-aarvethu.tsx       # Landing "Why AARVETHU?" four-card solid-royal-blue value grid (no hover/click), left icon tiles (§6.1aq, §6.1ax)
     │   ├── landing-confusion-band.tsx # Landing orange-tint reassurance band, full-bleed uncropped illustration (§6.1ao)
     │   └── ui/
-    │       ├── index.tsx          # Barrel: Card, Btn, Pill, Modal, Field, TInput, TSelect, SearchSelect, SectionHeader…
+    │       ├── index.tsx          # Barrel: Card, Btn, Pill, Modal, Field, TInput, TSelect, SelectMenu, SearchSelect, SectionHeader…
     │       ├── dual-range.tsx     # DualRange — accessible min/max slider (search Fee, §6.1f)
     │       ├── student-page-shell.tsx # LuminaPageShell + StudentPageShell alias (§6.1r)
     │       ├── student-card.tsx   # 32px borderless Lumina content-card primitives
@@ -197,7 +197,7 @@ client/web/
     │   ├── realtime-bridge.tsx    # Maps WS events → QueryClient invalidations
     │   ├── campus-photo.ts        # Deterministic stock campus photo pool + campusPhoto(id) (§6.1c/e)
     │   ├── category-icons.tsx     # Institution-type category icons
-    │   ├── india.ts               # INDIA_STATES, DISTRICTS_BY_STATE, INSTITUTION_TYPES, ownership types
+    │   ├── india.ts               # INDIA_STATES, INDIA_STATES_AND_UTS, DISTRICTS_BY_STATE, ownership types
     │   ├── admissions-constants.ts# Admissions status/config constants
     │   ├── profile-completion.ts  # Profile completion scoring
     │   ├── pdf.ts                 # PDF generation (jspdf) — application / offer letters

@@ -4,7 +4,7 @@
 // page is a DITTO of an uploaded image, superseding the §6.1b hero. The pixel
 // markup lives in landing-view.tsx (unchanged).
 //
-// §5.2 landing amplification fix: this server component reads the five public
+// §5.2 landing amplification fix: this server component reads the four public
 // payloads with a 60s revalidate and hands them to the client view as
 // initialData, so N visitors cost at most one upstream read per TTL instead of
 // five uncached client calls each. The client hooks render immediately and do
@@ -14,7 +14,6 @@ import {
   getLandingColleges,
   getLandingPlatformStats,
   getLandingCategories,
-  getLandingSearchFacets,
   getLandingPartners,
   getLandingHero,
 } from '@/lib/public-catalog';
@@ -22,11 +21,10 @@ import {
 export const revalidate = 60;
 
 export default async function LandingPage() {
-  const [colleges, stats, categories, facets, partners, hero] = await Promise.all([
+  const [colleges, stats, categories, partners, hero] = await Promise.all([
     getLandingColleges(),
     getLandingPlatformStats(),
     getLandingCategories(),
-    getLandingSearchFacets(),
     getLandingPartners(),
     getLandingHero(),
   ]);
@@ -36,7 +34,6 @@ export default async function LandingPage() {
       initialColleges={colleges?.colleges}
       initialStats={stats}
       initialCategories={categories}
-      initialFacets={facets}
       initialPartners={partners}
       initialHero={hero}
     />

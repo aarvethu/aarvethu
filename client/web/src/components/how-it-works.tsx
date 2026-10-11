@@ -1,6 +1,7 @@
 // HowItWorks — landing "How it works" band (user-directed, 2026-09-30;
 // rewritten to the 7-stage admission flow, user-directed 2026-10-04;
-// rewritten again to a 6-step student journey, user-directed 2026-10-08).
+// rewritten again to a 6-step student journey, user-directed 2026-10-08;
+// header simplified to a 2-line type-h1 title + lead, user-directed 2026-10-11).
 //
 // Static section (no data fetch, no props) inserted directly below the hero. The
 // steps are now hand-authored marketing copy for the STUDENT JOURNEY
@@ -163,14 +164,11 @@ export function HowItWorks() {
                 transition: { duration: 0.5, ease: REVEAL_EASE },
               })}
         >
-          <p className="text-xs font-bold uppercase tracking-widest text-lumina-primary">
+          <h2 id="hiw-title" className="type-h1 text-lumina-foreground">
             How it works
-          </p>
-          <h2 id="hiw-title" className="type-h2 mt-2 text-lumina-foreground">
-            From explore to admission — in six simple steps.
           </h2>
-          <p className="mt-2 text-sm leading-relaxed text-lumina-muted-foreground">
-            Find, compare, apply, get your offer, pay the fee — we track every step for you.
+          <p className="mt-2 text-base leading-relaxed text-lumina-muted-foreground">
+            From explore to admission — in six simple steps.
           </p>
         </motion.header>
 

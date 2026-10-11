@@ -35,7 +35,22 @@
    'West Bengal',
  ];
  
- // Districts keyed by state (representative subset — reference is illustrative).
+  // INDIA_STATES_AND_UTS — the full 28 states + 8 union territories (Delhi is
+  // already in INDIA_STATES). Added 2026-10-11 for the landing hero location
+  // dropdown; INDIA_STATES itself is left untouched because profile forms,
+  // partner registration and GeoLocate depend on its exact 28-row shape.
+  export const INDIA_STATES_AND_UTS = [
+    ...INDIA_STATES,
+    'Andaman and Nicobar Islands',
+    'Chandigarh',
+    'Dadra and Nagar Haveli and Daman and Diu',
+    'Jammu and Kashmir',
+    'Ladakh',
+    'Lakshadweep',
+    'Puducherry',
+  ].sort();
+ 
+  // Districts keyed by state (representative subset — reference is illustrative).
  export const DISTRICTS_BY_STATE: Record<string, string[]> = {
    'Tamil Nadu': ['Chennai', 'Coimbatore', 'Madurai', 'Salem', 'Tiruchirappalli', 'Tirunelveli', 'Vellore', 'Erode'],
    Maharashtra: ['Mumbai', 'Pune', 'Nagpur', 'Nashik', 'Aurangabad', 'Thane'],
