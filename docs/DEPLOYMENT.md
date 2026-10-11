@@ -521,6 +521,16 @@ configured in the dashboard. The local tools (`--verify` / `--apply-pending` /
 `--only`) run from a developer machine against `server/.env` or an explicit
 owner DSN, and are unchanged.
 
+> **Auth rework 2026-10-11 (migration 075).** Before/alongside the release that
+> ships email-OTP auth, apply `075_auth_otp_and_attempts.sql`
+> (`go run ./cmd/migrate/ --only=075_auth_otp_and_attempts.sql --confirm-host=<host>`).
+> Set the email-OTP env vars in the Render dashboard: `SMTP_HOST`/`SMTP_PORT`/
+> `SMTP_USER`/`SMTP_PASS`/`SMTP_FROM` (secrets; when `SMTP_HOST` is unset the dev
+> mailer logs the code instead of sending) and the non-secret policy knobs
+> (`EMAIL_OTP_*`, declared in `render.yaml`). The legacy `OTP_MOCK_ENABLED` mobile
+> login stays until email OTP is confirmed live in production. See
+> `docs/server-architecture.md` §5.24.
+
 > **Why not a full `--migrations-only` replay (2026-09-29 finding).** A full
 > replay is *not* idempotent end-to-end: `037_drop_application_documents.sql`
 > drops `admissions.application_documents`, but `010_indexes.sql` (masked by an

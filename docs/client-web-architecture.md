@@ -2958,3 +2958,28 @@ Five user-directed landing changes plus one shared primitive, no server change.
   and `#career-partners` still land on the rails; the four Admin panels' dropdowns
   persist their values.
 
+
+### §6.1ay Auth rework — email OTP, isolated staff portals, mobile gate (user-directed 2026-10-11)
+
+- **`/login`** is three tabs (Student | Guide | College Partner), one flow:
+  email → **Continue** (server email-existence probe via `checkEmailRegistered`)
+  → OTP field → **Verify & Continue**. Demo/staff credential chips are removed.
+  Post-login routing uses the internal pending-redirect store, never a URL param.
+  Unknown `college` → `/partner?loginEmail=`; unknown `guide` → `/guide-register?loginEmail=`.
+- **`/guide-register`** — minimal public guide onboarding (name/email/password),
+  prefilled from the login email; calls `register({role:'guide'})`.
+- **`/verify-mobile`** — student mobile gate. `useRoleGate` (need-login.tsx)
+  redirects any student with `needs_mobile_verification` from every console route;
+  `api()` broadcasts `aarvethu:mobile-required` (MOBILE_REQUIRED_EVENT) on a 428 and
+  the auth provider flips the derived flag. Server enforces the same gate (428).
+- **`/superadmin` + `/supportadmin`** — isolated, unlinked, noindex staff portals
+  (bare in `app-shell.tsx` BARE_ROUTES; disallowed in `robots.ts`). Shared
+  `StaffLogin` component posts to `/auth/staff/login` with `expectedRole`.
+- **`auth-context`** adds `requestEmailOtp`, `loginWithEmailOtp`, `staffLogin`,
+  `requestStudentMobile`, `verifyStudentMobile`; `AuthUser` carries
+  `email_verified_at`/`mobile_verified_at`/`needs_mobile_verification`.
+- **Consoles.** Admin gains **Staff** (`users-panel.tsx`) and **Login Attempts**
+  (`login-attempts-panel.tsx`); Support gains **Guides** (`guides-panel.tsx`);
+  nav-config + area TABS updated 1:1.
+- **Apply wizard.** 10th/12th percentages are no longer mandatory — the fields stay
+  (friction) but never block; copy softened. See §5.24 of the server doc.

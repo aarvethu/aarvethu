@@ -1415,3 +1415,21 @@ denormalization pattern as `min_tuition` (§12.4). The 063/064 completion gate,
 `idx_colleges_search`, the config allowlist, `adapters.go` and the compare picker
 consume it unchanged. Multi-label membership lives in `college_category_links`;
 search by a secondary category uses `EXISTS` on that table.
+
+### 16.4 Auth OTP, attempts & mobile verification (migration 075, user-directed 2026-10-11)
+
+- **`platform.users`** gains `email_verified_at TIMESTAMPTZ` and
+  `mobile_verified_at TIMESTAMPTZ` (both nullable; NULL = unverified).
+- **`platform.email_otps`** — hashed, short-lived email codes: `id`, `email CITEXT`,
+  `role`, `code_hash`, `expires_at`, `attempts`, `consumed_at`, `created_at`.
+  Written/read only through SECURITY DEFINER functions (`fn_email_otp_store`,
+  `fn_email_otp_consume`); the table itself is not directly writable by the app role.
+- **`platform.login_attempts`** — deduplicated unregistered-login feed:
+  `id`, `email CITEXT`, `attempted_role`, `attempt_count`, `first_seen_at`,
+  `last_seen_at`, UNIQUE `(email, attempted_role)`. Populated silently via
+  `fn_record_login_attempt` (college/guide only, best-effort).
+- **`platform.fn_create_guide_profile(user_id, display_name)`** — SECURITY DEFINER
+  stub insert into `crm.guide_profiles` for the public guide registration path
+  (FORCE-RLS table, unauthenticated caller).
+- **`crm.guide_profiles`** policy `guide_profiles_support` extends write to the
+  support role (previously admin-only via `guide_profiles_admin`).

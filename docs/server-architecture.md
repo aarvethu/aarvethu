@@ -1098,3 +1098,54 @@ the column is written only as the NAME of the college's primary category, so the
   registry tracks 074 (its predicate only proves the relation exists — it must not
   name the table in a subquery before it exists, which would abort `--verify`).
   `seed/seed.sql` rebuilds the link rows after its TRUNCATE CASCADE.
+
+### 5.24 Auth: production email OTP, isolated staff login, mobile-verify gate (user-directed 2026-10-11)
+
+Migration `075_auth_otp_and_attempts.sql` adds identity state and the attempt feed.
+No money, no new mock: email OTP is real when SMTP is configured and logs the code
+in dev when it is not.
+
+- **Users columns.** `platform.users.email_verified_at`, `mobile_verified_at`
+  (both nullable). `email_verified_at` is set when an email OTP is consumed;
+  `mobile_verified_at` when the student mobile gate passes.
+- **`platform.email_otps`** — short-lived, hashed codes: `email`, `role`,
+  `code_hash`, `expires_at`, `attempts`, `consumed_at`, `created_at`.
+  `platform.fn_email_otp_store` (SECURITY DEFINER, owner-only GRANT) upserts a
+  hashed code and enforces the resend cooldown; `platform.fn_email_otp_consume`
+  verifies + increments attempts + stamps `consumed_at` (or returns `invalid`).
+- **`platform.login_attempts`** — deduplicated `(email, attempted_role)` feed with
+  `attempt_count`, `first_seen_at`, `last_seen_at`. `platform.fn_record_login_attempt`
+  writes only `college`/`guide` rows (best-effort: the caller swallows errors so a
+  probe never fails because capture did). Captured silently by
+  `identity.CheckEmailRegistered`.
+- **Endpoints.**
+  - `POST /auth/email/otp/request {email, role}` — probe + send. Unknown
+    `guide`/`college` records an attempt and returns `not_registered`; unknown
+    `student` is allowed (auto-provisioned at verify).
+  - `POST /auth/email/otp/verify {email, role, otp, rememberMe}` — consumes the code,
+    auto-creates students (+ 500 credits, profile stub, landing-request claim),
+    sets `email_verified_at`, issues tokens. `mv` claim reflects mobile state.
+  - `POST /auth/staff/login {email, password, expectedRole, rememberMe}` — isolated
+    admin/support login; `expectedRole` must match the account or `wrong_portal`.
+  - `POST /auth/student/mobile/request {mobile}` / `POST /auth/student/mobile/verify
+    {mobile, otp}` — authenticated; verify re-issues tokens with `mv=true`.
+- **Mobile gate.** `identity` mints the JWT `mv` claim; middleware exposes
+  `pmw.GetMobileVerified(ctx)`; `phttp.RequireMobileVerified` returns **428** from
+  gated student handlers (`student`, `admissions`). The client maps 428 to
+  `/verify-mobile`.
+- **Guide registration.** `Register` accepts `role='guide'` (email + 8-char
+  letter+number password + name) and creates `platform.users` plus a profile stub
+  via `platform.fn_create_guide_profile` (SECURITY DEFINER; `crm.guide_profiles`
+  is FORCE-RLS and the form is unauthenticated).
+- **Staff management.** `GET/POST /admin/users`, `PATCH/DELETE /admin/users/{id}`
+  (super-admin only; role ∈ admin/support), `GET /admin/login-attempts?role=`
+  (admin: both slices; support: college only). Guide CRUD at
+  `GET/POST /support/guides`, `PATCH/DELETE /support/guides/{id}` (admin+support via
+  the new `guide_profiles_support` RLS policy). Every write is audited.
+- **Mailer.** `identity.OTPMailer` is an interface: `SMTPMailer` (net/smtp, stdlib)
+  when `SMTP_HOST` is set, else a dev `devLogMailer` that logs the code. Env
+  `EMAIL_OTP_ENABLED/LENGTH/TTL/MAX_ATTEMPTS/RESEND_COOLDOWN`, `SMTP_*`. The legacy
+  `OTP_MOCK_ENABLED` mobile login stays until email OTP is live in production.
+- **Guard.** 075 routes through the owner pool (`needsSuperuser`); schema relations/
+  columns/functions registered in `db.schema`; `fn_create_guide_profile` added to
+  `requiredFunctions`.
