@@ -1,7 +1,7 @@
 // features/admin/admin-area.tsx — the AARVETHU Super Admin console (reference
 // AdminArea L1409–1497): 10 tabs (overview, students, colleges, applications,
-// payments, reviews, questions, partners, analytics, auditlogs), global
-// search, suspend / raise-question / college-detail modals.
+// payments, reviews, questions, partners, analytics, auditlogs),
+// suspend / raise-question / college-detail modals.
  // Admin-role only (reference dispatch: role === "admin" → AdminArea).
  // Reviews/questions reuse shared panels — single source, no duplication (§6.3a).
  'use client';
@@ -11,7 +11,7 @@ import { useTabParam } from '@/lib/use-tab-param';
  import {
    useAdminOverview, useAdminFunnel, useAdminRecentApps, useAdminColleges,
    useAdminStudents, useAdminApplications, useAdminPayments, useAdminRefunds,
-   useAdminCollegeDetail, useAdminSearch, useAdminReviews,
+   useAdminCollegeDetail, useAdminReviews,
    useVerifyCollege, useCorrectCollege, useSuspendCollege, useSuspendStudent,
    useRaiseQuestion, useDecideRefund, AdminAppRow, AdminPaymentRow, AdminRefundRow, AdminCollegeDetail,
  } from './hooks';
@@ -43,7 +43,6 @@ export function AdminArea() {
   // ?tab= is the single source of truth — the role-shell sidebar (navMode
   // 'tab') pushes ?tab=<id>, and the in-page tab bar writes the same param.
   const { active: tab, setTab } = useTabParam(TABS, 'overview');
-  const [globalQ, setGlobalQ] = useState('');
  
    // Modals
    const [suspendTarget, setSuspendTarget] = useState<{ type: string; email?: string; id?: string } | null>(null);
@@ -66,7 +65,6 @@ export function AdminArea() {
    const { data: refunds } = useAdminRefunds(queryEnabled);
    const { data: supportTickets } = useSupportTickets(queryEnabled);
    const { data: reviews } = useAdminReviews(queryEnabled);
-   const { data: globalResults } = useAdminSearch(globalQ, queryEnabled);
  
    const verifyCollege = useVerifyCollege();
    const correctCollege = useCorrectCollege();
@@ -102,40 +100,7 @@ export function AdminArea() {
        <p className="text-sm mb-4" style={{ color: C.body }}>
          Full platform oversight — {gate.user?.name}
        </p>
- 
-       {/* Global search (reference L1449–1455) */}
-        <div className="mb-5">
-          <div className="mb-1 flex items-center gap-1">
-            <span className="text-xs font-medium" style={{ color: C.body }}>Global search</span>
-            <InfoButton entry={ADMIN_HELP['admin.global-search']} />
-          </div>
-          <TInput
-           value={globalQ}
-           onChange={(e) => setGlobalQ(e.target.value)}
-           placeholder="Global search — student, college, application ID, course…"
-         />
-          {globalQ.trim() && globalResults && (
-            <Card className="p-3 mt-2 text-xs space-y-2">
-              {(globalResults.students ?? []).length > 0 && (
-                <p><b>Students: </b>{(globalResults.students ?? []).map((s) => s.name).join(', ')}</p>
-              )}
-              {(globalResults.colleges ?? []).length > 0 && (
-                <p><b>Colleges: </b>{(globalResults.colleges ?? []).map((c) => c.name).join(', ')}</p>
-              )}
-              {(globalResults.applications ?? []).length > 0 && (
-                <p><b>Applications: </b>{(globalResults.applications ?? []).map((a) => a.id).join(', ')}</p>
-              )}
-              {(globalResults.courses ?? []).length > 0 && (
-                <p><b>Courses: </b>{(globalResults.courses ?? []).map((c) => `${c.name} (${c.college})`).join(', ')}</p>
-              )}
-              {(globalResults.students ?? []).length === 0 && (globalResults.colleges ?? []).length === 0 &&
-                (globalResults.applications ?? []).length === 0 && (globalResults.courses ?? []).length === 0 && (
-                  <p style={{ color: C.faint }}>No matches.</p>
-                )}
-            </Card>
-          )}
-       </div>
- 
+
        {/* Pending-verification banner — rendered on every tab (user-directed
            2026-10-01) so the rail's pending-college count is not lost when the
            redundant in-page tab strip was removed. */}

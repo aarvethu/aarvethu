@@ -22,13 +22,6 @@ export const ADMIN_HELP: Record<string, HelpEntry> = {
     ],
     note: 'Every action here is written to the append-only audit log. The console never bypasses server-side validation.',
   },
-  'admin.global-search': {
-    title: 'Global search',
-    what: 'One box across students, colleges, applications and courses. It is read-only — results name records, they do not edit them.',
-    impacts: [
-      { portal: 'All portals', page: '—', effect: 'Search spans every portal’s data; use the tabs to act on a specific record.' },
-    ],
-  },
   'admin.pending-banner': {
     title: 'Colleges awaiting verification',
     what: 'Colleges that submitted for verification and are not yet approved. Tapping it jumps to the Colleges tab.',

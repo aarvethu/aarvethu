@@ -347,10 +347,13 @@ problems. Execute in order; step 4 is the usual fix:
    college logo/cover/gallery, landing hero, and `cmd/cleanup` R2 archiving all
    share the same credential.
 
-**Boot preflight:** `cmd/server` HEADs the bucket root once in the background at
-startup and logs `r2 preflight ok` or `r2 preflight failed` (log-only; never
-blocks or fails boot). A failed preflight with the API serving means the
-credential cannot write — the same four checks above.
+**Boot preflight:** `cmd/server` probes the bucket once in the background at
+startup by **writing then deleting a 1-byte `_preflight/probe.txt` object**
+(`r2.ProbeWrite`), and logs `r2 preflight ok` or `r2 preflight failed` (log-only;
+never blocks or fails boot). It probes **write**, not just `HEAD`, because a
+read-only token or a bucket-scope mismatch passes a HEAD yet 403s every real
+upload. A failed preflight with the API serving means the credential cannot
+write — the same four checks above.
 
 ---
 

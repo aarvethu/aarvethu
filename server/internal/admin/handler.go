@@ -11,7 +11,6 @@
 //	POST /admin/colleges/{id}/suspend      suspend/restore toggle + reason
 //	GET  /admin/students         all students
 //	POST /admin/students/{id}/suspend      suspend/restore student
-//	GET  /admin/search?q=        global search
 //	GET  /admin/reviews          review moderation list
 //	PATCH /admin/reviews/{id}    approve/hide/report
 //	GET  /admin/audit-log        append-only audit log
@@ -78,7 +77,6 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/colleges", h.CreateCollege)
 		r.Get("/students", h.Students)
 		r.Post("/students/{id}/suspend", h.SuspendStudent)
-		r.Get("/search", h.Search)
 		r.Get("/reviews", h.Reviews)
 		r.Patch("/reviews/{id}", h.ModReview)
 		r.Get("/audit-log", h.AuditLog)
@@ -386,27 +384,6 @@ func (h *Handler) SuspendStudent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Student status updated."})
-}
-
-func (h *Handler) Search(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requireAdmin(w, r); !ok {
-		return
-	}
-	tx := pmw.GetTx(r.Context())
-	q := r.URL.Query().Get("q")
-	if q == "" {
-		phttp.JSON(w, http.StatusOK, map[string]interface{}{
-			"students": []interface{}{}, "colleges": []interface{}{},
-			"applications": []interface{}{}, "courses": []interface{}{},
-		})
-		return
-	}
-	res, err := h.repo.GlobalSearch(r.Context(), tx, q)
-	if err != nil {
-		phttp.WriteError(w, err)
-		return
-	}
-	phttp.JSON(w, http.StatusOK, res)
 }
 
 func (h *Handler) Reviews(w http.ResponseWriter, r *http.Request) {

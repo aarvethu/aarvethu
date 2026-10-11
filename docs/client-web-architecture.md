@@ -48,7 +48,7 @@ route/role dispatch work (§6.1a), and the trust/fidelity rules that govern it
 │   │   ├── profile/              # Stacked profile orchestrator + editable media
 │   │   └── tabs/                 # Preserved editor/operation modules
 │   ├── admin/                    # ← Super Admin console
-│   │   ├── admin-area.tsx        # 10 tabs + global search + modals
+│   │   ├── admin-area.tsx        # 10 tabs + modals
 │   │   └── hooks.ts              # /admin/* endpoints
 │   ├── support/                  # ← Support / Admin console
 │   │   ├── support-area.tsx      # 3 tabs: colleges/questions/reviews
@@ -2082,7 +2082,7 @@ fields in Trust/Growth/Schema get an identically placed `i` with one prop;
 the `<label>`, never a child). `InfoButton`/`HelpEntry` are re-exported from the
 `components/ui` barrel.
 
-**Placement inventory.** `admin-area.tsx` (page header modal, global search,
+**Placement inventory.** `admin-area.tsx` (page header modal,
 pending banner, 4 overview tiles, funnel/data-quality/recent-apps cards,
 students tab + per-row actions, colleges tab + status, applications, payments,
 refund section + decision, analytics, audit logs, suspend modal);
@@ -2799,3 +2799,30 @@ build`; manual walkthrough: `/` logged out (orange **Log in** visible), login as
 student → `/` shows the same links + **Dashboard**, `/partner/founding100` and
 `/login` partner mode consent links, the application wizard and payment-modal
 links (each navigates without toggling its checkbox).
+
+### §6.1av Global search removed from the Super Admin console (user-directed, 2026-10-11)
+
+The reference v8 `L1449–1465` block placed a box on the Super Admin overview
+that searched students, colleges, applications and courses in one call. It is
+removed end-to-end — UI, hook, help entry, and the backing
+`GET /api/admin/search` endpoint (a pure code/route removal; no migration).
+
+**Client.** `features/admin/admin-area.tsx` drops the global-search JSX (label +
+`InfoButton`, `TInput`, results `Card`), the `globalQ` state and the
+`useAdminSearch(...)` call, and the header comment no longer lists global search;
+`TInput` stays (the Suspend modal uses it). `features/admin/hooks.ts` deletes
+`useAdminSearch` (zero remaining consumers) and `features/admin/help-content.ts`
+deletes the `admin.global-search` entry.
+
+**Server.** `internal/admin/handler.go` deletes the `r.Get("/search", h.Search)`
+route, the `Search` handler and the doc-comment line;
+`internal/admin/repository.go` deletes `GlobalSearch` + `GlobalSearchResult`
+(no test referenced either); `internal/router/router.go` drops "global search"
+from the admin-domain comment. The endpoint simply 404s after deploy — a stale
+browser tab fails harmlessly. Consequence: the Super Admin overview now shows
+header → pending banner → stat tiles with no search box.
+
+**Verification.** `cd client/web && npx tsc --noEmit && npm run lint && npm run
+build`; `cd server && go build ./... && go vet ./... && go test ./...`; manual:
+`GET /api/admin/search?q=x` returns 404 while the other `/admin/*` routes still
+work.

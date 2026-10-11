@@ -152,13 +152,16 @@ func main() {
 	// R2 preflight (log-only, never blocks boot — in the spirit of §3.10). A
 	// misconfigured R2 credential silently breaks partner and college image
 	// uploads, the hero upload, and cleanup incident archiving with an opaque
-	// 403. HeadBucket once in the background so the exact cause (AccessDenied vs
-	// bucket-not-found) lands in one log line. Non-mutating, never fails boot.
+	// 403. ProbeWrite once in the background so the exact cause (AccessDenied vs
+	// bucket-not-found) lands in one log line. It PUTs and DELETEs a 1-byte
+	// throwaway object — a read-only token or a bucket-scope mismatch would pass
+	// a HEAD (the previous probe) yet 403 every real upload. Non-mutating in
+	// effect, never fails boot.
 	if r2Svc := r2.New(cfg.R2.AccountID, cfg.R2.Bucket, cfg.R2.AccessKey, cfg.R2.SecretKey, cfg.R2.Endpoint); !r2Svc.IsMock() {
 		go func() {
 			preflightCtx, preflightCancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer preflightCancel()
-			if err := r2Svc.HeadBucket(preflightCtx); err != nil {
+			if err := r2Svc.ProbeWrite(preflightCtx); err != nil {
 				slog.Warn("r2 preflight failed — image uploads and cleanup archiving will 403",
 					"error", err,
 					"remediation", "verify R2_ACCOUNT_ID/R2_ACCESS_KEY/R2_SECRET_KEY and that the token is Object Read & Write on R2_BUCKET; see docs/DEPLOYMENT.md (R2 403 triage)")

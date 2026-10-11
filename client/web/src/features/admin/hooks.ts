@@ -134,21 +134,8 @@ export function useAdminColleges(enabled = true) {
      enabled,
    });
  }
- 
- export function useAdminSearch(q: string, enabled = true) {
-   return useQuery<{
-     students: Array<{ id: string; email: string; name: string }>;
-     colleges: Array<{ id: string; name: string }>;
-     applications: Array<{ id: string; app_number: string }>;
-     courses: Array<{ id: string; name: string; college: string }>;
-   }>({
-     queryKey: ['admin-search', q],
-     queryFn: () => api(`/admin/search?q=${encodeURIComponent(q)}`),
-     enabled: enabled && q.length > 0,
-   });
- }
- 
- // ─── Admin mutations ─────────────────────────────────────────────────────────
+  
+  // ─── Admin mutations ─────────────────────────────────────────────────────────
  
  export function useVerifyCollege() {
    const qc = useQueryClient();

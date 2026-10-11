@@ -981,13 +981,17 @@ opaque line; it is now self-diagnosing.
   verified, authorization refused) and `ErrBucketNotFound` wraps a 404. Callers
   match with `errors.Is` without importing the S3 error shape.
 - **`HeadBucket(ctx)`** is a non-mutating signed `HEAD` on the bucket root.
-  `cmd/server` runs it once in a background goroutine with a 5 s timeout at
-  boot (log-only — never blocks or fails boot, §3.10 spirit) and logs
-  `r2 preflight ok` or `r2 preflight failed` with a remediation pointer to
-  `docs/DEPLOYMENT.md` (R2 403 triage). This also heals the previously silent
-  403s in college media uploads, hero upload and `cmd/cleanup`.
+  **`ProbeWrite(ctx)`** is the boot probe: it PUTs a 1-byte
+  `_preflight/probe.txt` then DELETEs it, proving the credential is authorized
+  to **write** the configured bucket. `cmd/server` runs `ProbeWrite` once in a
+  background goroutine with a 5 s timeout at boot (log-only — never blocks or
+  fails boot, §3.10 spirit) and logs `r2 preflight ok` or `r2 preflight failed`
+  with a remediation pointer to `docs/DEPLOYMENT.md` (R2 403 triage). A HEAD
+  alone passed a read-only token or a bucket-scope mismatch, so the write probe
+  closes that blind spot; this also heals the previously silent 403s in college
+  media uploads, hero upload and `cmd/cleanup`.
 - **Test:** `internal/integration/r2/service_test.go` drives a `httptest`
-  server for the 403/404/OK/mock paths.
+  server for the 403/404/OK/mock paths, including `ProbeWrite`.
 
 ### 5.22 "Ask a Guide" landing capture (`/api/landing/guide-request`)
 (user-directed 2026-10-04)

@@ -228,7 +228,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		engagementHandler := engagement.NewHandler(engagementSvc)
 		engagementHandler.Routes(r)
 
-		// Admin domain — /api/admin (college verify/suspend, global search,
+		// Admin domain — /api/admin (college verify/suspend,
 		// funnel, review moderation, audit log, applications, payments,
 		// refunds, college detail, raise question). M5.
 		adminRepo := admin.NewRepository()

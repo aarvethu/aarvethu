@@ -138,6 +138,23 @@ func (s *Service) HeadBucket(ctx context.Context) error {
 	return nil
 }
 
+// ProbeWrite performs a real signed PUT of a 1-byte throwaway object followed
+// by a DELETE, proving the credential is authorized to WRITE the configured
+// bucket. HeadBucket only reads, so a read-only token or a bucket-scope
+// mismatch logs "preflight ok" while every upload 403s; this closes that blind
+// spot. On any failure it returns the existing self-diagnosing opError (403 →
+// ErrAccessDenied). Used by the boot preflight only.
+func (s *Service) ProbeWrite(ctx context.Context) error {
+	if s.IsMock() {
+		return ErrNoCredentials
+	}
+	const key = "_preflight/probe.txt"
+	if err := s.Put(ctx, key, bytes.NewReader([]byte{0}), "text/plain"); err != nil {
+		return err
+	}
+	return s.Delete(ctx, key)
+}
+
 // baseURL returns the path-style S3 endpoint root (R2 default).
 func (s *Service) baseURL() string {
 	if s.endpoint != "" {
