@@ -128,7 +128,7 @@ export function LandingAskAGuide() {
               {request.isPending ? 'Sending…' : 'Send request'}
             </Btn>
             <p className="text-[11px] leading-relaxed text-lumina-muted-foreground">
-              We use your details only to connect you with a consultant. No spam.
+              We use your details only to connect you with a Student Expert. No spam.
             </p>
           </div>
         )}
