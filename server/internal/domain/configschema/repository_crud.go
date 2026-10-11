@@ -2,9 +2,10 @@ package configschema
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/aarvethu/server/internal/platform/pgjson"
 )
 
 // ReplaceGrowthLevels replaces the whole growth-level set in one transaction.
@@ -17,12 +18,12 @@ func (r *Repository) ReplaceGrowthLevels(ctx context.Context, tx pgx.Tx, levels 
 		return err
 	}
 	for i, l := range levels {
-		benefits, err := json.Marshal(l.Benefits)
+		benefits, err := pgjson.Marshal(l.Benefits)
 		if err != nil {
 			return err
 		}
 		if l.Benefits == nil {
-			benefits = []byte("[]")
+			benefits = "[]"
 		}
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO system.growth_levels
@@ -41,7 +42,7 @@ func (r *Repository) ReplaceGrowthMetrics(ctx context.Context, tx pgx.Tx, metric
 		return err
 	}
 	for i, m := range metrics {
-		bands, err := json.Marshal(m.Bands)
+		bands, err := pgjson.Marshal(m.Bands)
 		if err != nil {
 			return err
 		}
@@ -93,9 +94,13 @@ func (r *Repository) SoftDeleteSection(ctx context.Context, tx pgx.Tx, id string
 
 // CreateField inserts a profile field.
 func (r *Repository) CreateField(ctx context.Context, tx pgx.Tx, f Field) (*Field, error) {
-	var options []byte
+	var options any
 	if f.Options != nil {
-		options, _ = json.Marshal(f.Options)
+		s, err := pgjson.Marshal(f.Options)
+		if err != nil {
+			return nil, err
+		}
+		options = s
 	}
 	err := tx.QueryRow(ctx, `
 		INSERT INTO system.profile_fields
@@ -116,9 +121,13 @@ func (r *Repository) CreateField(ctx context.Context, tx pgx.Tx, f Field) (*Fiel
 
 // UpdateField updates a profile field's editable attributes.
 func (r *Repository) UpdateField(ctx context.Context, tx pgx.Tx, f Field) error {
-	var options []byte
+	var options any
 	if f.Options != nil {
-		options, _ = json.Marshal(f.Options)
+		s, err := pgjson.Marshal(f.Options)
+		if err != nil {
+			return err
+		}
+		options = s
 	}
 	_, err := tx.Exec(ctx, `
 		UPDATE system.profile_fields

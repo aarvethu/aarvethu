@@ -20,6 +20,8 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -58,6 +60,83 @@ func (s *Service) IsMock() bool {
 
 // ErrNoCredentials is returned when R2 credentials are not configured (dev).
 var ErrNoCredentials = fmt.Errorf("r2: credentials not configured (R2 dev fallback)")
+
+// ErrAccessDenied wraps an R2/S3 403 AccessDenied: the signature verified but
+// the credential is not authorized (read-only token, wrong bucket scope,
+// expired token, or wrong account ID). It is a sentinel so callers can match
+// with errors.Is without importing the S3 error shape.
+var ErrAccessDenied = errors.New("r2: access denied")
+
+// ErrBucketNotFound wraps a 404 from HeadBucket (the configured bucket does not
+// exist in the account the credential resolves to).
+var ErrBucketNotFound = errors.New("r2: bucket not found")
+
+// s3Error is the S3-compatible XML error body returned by R2.
+type s3Error struct {
+	Code    string `xml:"Code"`
+	Message string `xml:"Message"`
+}
+
+// parseS3Error extracts the S3 error code/message from a response body. R2
+// returns AccessDenied/SignatureDoesNotMatch/etc. in <Code>; a HEAD response
+// has no body, in which case the caller relies on the status code alone.
+func parseS3Error(body []byte) (code, message string) {
+	var e s3Error
+	if err := xml.Unmarshal(body, &e); err != nil {
+		return "", strings.TrimSpace(string(body))
+	}
+	return e.Code, e.Message
+}
+
+// opError builds one self-diagnosing R2 operation error carrying the HTTP
+// status, S3 error code and the non-secret object coordinates (host/bucket/key)
+// so a single Render log line pinpoints the misconfiguration. It never includes
+// credentials. AccessDenied/401/403 map to ErrAccessDenied.
+func (s *Service) opError(op, key string, status int, body []byte) error {
+	code, message := parseS3Error(body)
+	if code == "" {
+		code = http.StatusText(status)
+	}
+	detail := fmt.Sprintf("status=%d code=%s host=%s bucket=%s key=%s: %s",
+		status, code, s.hostOf(), s.bucket, key, message)
+	if code == "AccessDenied" || status == http.StatusForbidden || status == http.StatusUnauthorized {
+		return fmt.Errorf("r2 %s: %w (%s)", op, ErrAccessDenied, detail)
+	}
+	return fmt.Errorf("r2 %s failed (%s)", op, detail)
+}
+
+// HeadBucket performs a non-mutating signed HEAD on the bucket root. It exists
+// so a boot preflight can surface a misconfigured credential in one log line
+// instead of an opaque upload failure. 403 → ErrAccessDenied, 404 →
+// ErrBucketNotFound.
+func (s *Service) HeadBucket(ctx context.Context) error {
+	if s.IsMock() {
+		return ErrNoCredentials
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, s.baseURL(), nil)
+	if err != nil {
+		return err
+	}
+	req.Host = s.hostOf()
+	payloadHash := sha256hex(nil)
+	req.Header.Set("x-amz-content-sha256", payloadHash)
+	if err := s.sign(req, payloadHash); err != nil {
+		return err
+	}
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("r2 head bucket: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		if resp.StatusCode == http.StatusNotFound {
+			return fmt.Errorf("r2 head bucket: %w (bucket=%s host=%s)", ErrBucketNotFound, s.bucket, s.hostOf())
+		}
+		return s.opError("head bucket", "", resp.StatusCode, b)
+	}
+	return nil
+}
 
 // baseURL returns the path-style S3 endpoint root (R2 default).
 func (s *Service) baseURL() string {
@@ -115,7 +194,7 @@ func (s *Service) Put(ctx context.Context, key string, body io.Reader, contentTy
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return fmt.Errorf("r2 put failed: status=%d body=%s", resp.StatusCode, string(b))
+		return s.opError("put", key, resp.StatusCode, b)
 	}
 	return nil
 }
@@ -142,7 +221,8 @@ func (s *Service) Delete(ctx context.Context, key string) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 && resp.StatusCode != http.StatusNotFound {
-		return fmt.Errorf("r2 delete failed: status=%d", resp.StatusCode)
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		return s.opError("delete", key, resp.StatusCode, b)
 	}
 	return nil
 }
@@ -171,7 +251,8 @@ func (s *Service) Get(ctx context.Context, key string) ([]byte, string, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return nil, "", fmt.Errorf("r2 get failed: status=%d", resp.StatusCode)
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		return nil, "", s.opError("get", key, resp.StatusCode, b)
 	}
 	data, err := io.ReadAll(resp.Body)
 	return data, resp.Header.Get("Content-Type"), err

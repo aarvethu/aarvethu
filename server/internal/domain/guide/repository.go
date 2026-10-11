@@ -375,7 +375,9 @@ func (r *Repository) GuideProfileJSON(ctx context.Context, tx pgx.Tx, studentID 
 	return b, err
 }
 func (r *Repository) UpdateStudentProfile(ctx context.Context, tx pgx.Tx, studentID, section string, data json.RawMessage) error {
-	_, err := tx.Exec(ctx, `SELECT crm.fn_guide_update_student_profile($1,$2,$3::jsonb)`, studentID, section, []byte(data))
+	// string, never []byte: QueryExecModeExec encodes []byte as bytea and
+	// $3::jsonb rejects it (SQLSTATE 22P02). See docs/server-architecture.md §5.19.
+	_, err := tx.Exec(ctx, `SELECT crm.fn_guide_update_student_profile($1,$2,$3::jsonb)`, studentID, section, string(data))
 	return err
 }
 func (r *Repository) UpsertDraft(ctx context.Context, tx pgx.Tx, studentID string, in ActAsDraftInput) (string, error) {
@@ -384,7 +386,8 @@ func (r *Repository) UpsertDraft(ctx context.Context, tx pgx.Tx, studentID strin
 	if len(data) == 0 {
 		data = json.RawMessage(`{}`)
 	}
-	err := tx.QueryRow(ctx, `SELECT crm.fn_guide_upsert_application_draft($1,$2,$3,$4,$5::jsonb)::text`, studentID, in.CollegeID, in.CourseID, in.Step, []byte(data)).Scan(&id)
+	// string, never []byte — see UpdateStudentProfile above.
+	err := tx.QueryRow(ctx, `SELECT crm.fn_guide_upsert_application_draft($1,$2,$3,$4,$5::jsonb)::text`, studentID, in.CollegeID, in.CourseID, in.Step, string(data)).Scan(&id)
 	return id, err
 }
 func (r *Repository) Draft(ctx context.Context, tx pgx.Tx, studentID, draftID string) (*ActAsDraft, error) {
@@ -432,7 +435,8 @@ func (r *Repository) SubmitApplication(ctx context.Context, tx pgx.Tx, studentID
 	if len(data) == 0 {
 		data = json.RawMessage(`{}`)
 	}
-	err := tx.QueryRow(ctx, `SELECT application_id::text,app_number FROM crm.fn_guide_submit_application($1,$2,$3::jsonb)`, studentID, in.DraftID, []byte(data)).Scan(&out.ApplicationID, &out.AppNumber)
+	// string, never []byte — see UpdateStudentProfile above.
+	err := tx.QueryRow(ctx, `SELECT application_id::text,app_number FROM crm.fn_guide_submit_application($1,$2,$3::jsonb)`, studentID, in.DraftID, string(data)).Scan(&out.ApplicationID, &out.AppNumber)
 	return &out, err
 }
 

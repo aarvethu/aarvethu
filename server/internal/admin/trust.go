@@ -69,11 +69,17 @@ func (r *Repository) GetTrustRules(ctx context.Context, tx pgx.Tx) (*TrustRulesR
 
 // UpsertAppConfig writes one config key (audited by the caller).
 func (r *Repository) UpsertAppConfig(ctx context.Context, tx pgx.Tx, key string, value []byte, updatedBy string) error {
+	// string, never []byte: QueryExecModeExec encodes []byte as bytea and jsonb
+	// rejects it (SQLSTATE 22P02). nil stays SQL NULL. See server-architecture §5.19.
+	var v any
+	if value != nil {
+		v = string(value)
+	}
 	_, err := tx.Exec(ctx, `
 		INSERT INTO system.app_config (key, value, updated_by)
 		VALUES ($1, $2, $3)
 		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by`,
-		key, value, updatedBy)
+		key, v, updatedBy)
 	return err
 }
 

@@ -870,6 +870,18 @@ admin ?tab=incidents ◄── GET /api/admin/incidents* ◄──────�
 - **Correlation:** every log line carries `service`/`env`/`release` (set by
   `platform/observability.Setup`); `RequestID` validates inbound
   `X-Request-ID`; every 5xx log line carries `request_id` + `incident_code`.
+- **JSON crosses as a string, never `[]byte` (2026-10-11 fix).** The pool runs
+  pgx `QueryExecModeExec` (`platform/db/postgres.go`), which sends parameters
+  with no type OIDs and encodes them by Go type — `[]byte` becomes `bytea`
+  (\x-hex) and Postgres rejects it with SQLSTATE 22P02 on a json/jsonb target.
+  `incident.Store.entryArg("context")` therefore returns `string(json.Marshal(…))`,
+  and every other json/jsonb parameter in the codebase goes through
+  `platform/pgjson.Marshal` (or an explicit nil-guarded `string(v)`). The rule
+  lives in the `pgjson` package doc; `incident/store_test.go`
+  (`TestEntryArgNeverBindsRawBytes`, `TestEntryArgContextEncodesAsJSONUnderExecMode`)
+  and `pgjson_test.go` are the regression guards. Before the fix, every 5xx and
+  client-crash incident with a non-empty `Context` was silently dropped
+  (`invalid input syntax for type json`) even though `X-Incident-Id` was minted.
 
 Files: `server/internal/platform/incident/*.go`,
 `server/internal/platform/observability/logging.go`,
@@ -952,6 +964,30 @@ resolver and the audit-logging helper) rather than a new package.
 - **Rate limiter:** `GET /api/landing/hero` is in the public class
   (`isPublicRead`), so the public hero read never consumes the strict budget.
 - **Audit:** "Landing hero image uploaded" / "…removed", resource `landing:hero`.
+
+### 5.21a R2 object storage error shape & boot preflight (2026-10-11)
+
+`internal/integration/r2/service.go` owns all R2 S3-compatible operations
+(partner logos, college logo/cover/gallery, landing hero, `cmd/cleanup`
+incident archiving). A misconfigured credential previously failed with a single
+opaque line; it is now self-diagnosing.
+
+- **Error shape.** `opError(op, key, status, body)` parses the S3 XML body
+  (`<Code>`/`<Message>`) and returns
+  `r2 <op>: <sentinel> (status=… code=… host=… bucket=… key=…): <message>`.
+  It carries only non-secret object coordinates — never credentials. `Put`,
+  `Delete` and `Get` all route through it.
+- **Sentinels.** `ErrAccessDenied` wraps any 401/403/`AccessDenied` (signature
+  verified, authorization refused) and `ErrBucketNotFound` wraps a 404. Callers
+  match with `errors.Is` without importing the S3 error shape.
+- **`HeadBucket(ctx)`** is a non-mutating signed `HEAD` on the bucket root.
+  `cmd/server` runs it once in a background goroutine with a 5 s timeout at
+  boot (log-only — never blocks or fails boot, §3.10 spirit) and logs
+  `r2 preflight ok` or `r2 preflight failed` with a remediation pointer to
+  `docs/DEPLOYMENT.md` (R2 403 triage). This also heals the previously silent
+  403s in college media uploads, hero upload and `cmd/cleanup`.
+- **Test:** `internal/integration/r2/service_test.go` drives a `httptest`
+  server for the 403/404/OK/mock paths.
 
 ### 5.22 "Ask a Guide" landing capture (`/api/landing/guide-request`)
 (user-directed 2026-10-04)

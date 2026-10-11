@@ -312,6 +312,48 @@ is `ip:` → `c:` → `u:`, the credential ceiling trips on the 101st attempt, a
 
 ---
 
+### R2 403 `AccessDenied` triage (2026-10-11)
+
+**Symptom:** partner/college image upload, landing hero upload, or `cmd/cleanup`
+incident archiving returns HTTP 500. In the Render log the error is now
+self-diagnosing (server-architecture §5.21a):
+
+```
+r2 put: access denied (status=403 code=AccessDenied host=<acct>.r2.cloudflarestorage.com bucket=aarvethu-documents key=partners/…)
+```
+
+`AccessDenied` means the SigV4 signature **verified** but the credential was
+refused authorization — it is **not** a wrong secret (`SignatureDoesNotMatch`)
+and not a clock skew (`RequestTimeTooSkewed`). It is one of exactly four config
+problems. Execute in order; step 4 is the usual fix:
+
+1. **Render → aarvethu-api → Environment:** confirm `R2_ACCOUNT_ID`,
+   `R2_ACCESS_KEY`, `R2_SECRET_KEY` (watch for a trailing newline/space —
+   copy-paste is the common cause), `R2_BUCKET=aarvethu-documents`, and
+   `R2_ENDPOINT` unset/empty (§3 matrix).
+2. **Cloudflare → R2 → Manage R2 API Tokens →** the token those keys belong to:
+   permission must be **Object Read & Write** (not "Object Read"); scoping must
+   `Include` the **specific bucket** whose exact name equals `R2_BUCKET`; TTL
+   must not be expired.
+3. Confirm the **Account ID** in the Cloudflare dashboard header equals
+   `R2_ACCOUNT_ID`, and the bucket exists in that account.
+4. **Redeploy/restart the API** (source/config changed — Go does not hot-reload,
+   AGENTS.md §4), then retry the upload.
+5. Still failing? Read the enriched log line (or the incident row in
+   **Admin → Incidents**, joined by `request_id` ↔ `correlation_id`). The
+   `code=`/`bucket=`/`host=` fields tell you which of the four causes remains; a
+   404 instead of 403 means the bucket is missing (`ErrBucketNotFound`).
+6. **This one credential fixes all four surfaces at once** — partner logos,
+   college logo/cover/gallery, landing hero, and `cmd/cleanup` R2 archiving all
+   share the same credential.
+
+**Boot preflight:** `cmd/server` HEADs the bucket root once in the background at
+startup and logs `r2 preflight ok` or `r2 preflight failed` (log-only; never
+blocks or fails boot). A failed preflight with the API serving means the
+credential cannot write — the same four checks above.
+
+---
+
 ## 4. Provisioning (cloud)
 
 1. **Neon** — create project (region `ap-south-1`), note pooled vs direct URIs.

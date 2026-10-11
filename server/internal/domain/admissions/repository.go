@@ -403,6 +403,13 @@ func (r *Repository) DeleteDraft(ctx context.Context, tx pgx.Tx, studentEmail, c
 // UpsertDraft inserts or updates the current user's draft for a college+course.
 func (r *Repository) UpsertDraft(ctx context.Context, tx pgx.Tx, studentEmail, collegeID, courseID string, step int, formData []byte) (*ApplicationDraft, error) {
 	var id, createdAt, updatedAt string
+	// string, never []byte: QueryExecModeExec encodes []byte as bytea and jsonb
+	// rejects it (SQLSTATE 22P02). Keep nil → SQL NULL, not "" (which would
+	// violate NOT NULL / write an empty document). See server-architecture §5.19.
+	var fd any
+	if formData != nil {
+		fd = string(formData)
+	}
 	err := tx.QueryRow(ctx, `
  		INSERT INTO admissions.application_drafts (student_email, college_id, course_id, step, form_data)
  		VALUES ($1, $2, $3, $4, $5)
@@ -411,7 +418,7 @@ func (r *Repository) UpsertDraft(ctx context.Context, tx pgx.Tx, studentEmail, c
  			form_data = EXCLUDED.form_data,
  			updated_at = now()
  		RETURNING id::text, created_at::text, updated_at::text`,
-		studentEmail, collegeID, courseID, step, formData,
+		studentEmail, collegeID, courseID, step, fd,
 	).Scan(&id, &createdAt, &updatedAt)
 	if err != nil {
 		return nil, err

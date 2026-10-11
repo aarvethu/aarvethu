@@ -5,7 +5,6 @@ package catalog
 import (
 	"context"
 	"crypto/rand"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	phttp "github.com/aarvethu/server/internal/platform/http"
+	"github.com/aarvethu/server/internal/platform/pgjson"
 )
 
 // GetPartnerStatus returns the college's current partner_status.
@@ -217,7 +217,7 @@ func (r *Repository) MergeCustomFields(ctx context.Context, tx pgx.Tx, collegeID
 	if !ok {
 		return nil
 	}
-	payload, err := json.Marshal(fields)
+	payload, err := pgjson.Marshal(fields)
 	if err != nil {
 		return err
 	}
@@ -524,13 +524,13 @@ func (r *Repository) UpdateFlags(ctx context.Context, tx pgx.Tx, collegeID, colu
 	if len(filtered) == 0 {
 		return nil
 	}
-	payload, err := json.Marshal(filtered)
+	payload, err := pgjson.Marshal(filtered)
 	if err != nil {
 		return err
 	}
 	_, err = tx.Exec(ctx, fmt.Sprintf(
 		`UPDATE catalog.colleges SET %s = %s || $2::jsonb WHERE id = $1::uuid`, column, column),
-		collegeID, string(payload))
+		collegeID, payload)
 	return err
 }
 

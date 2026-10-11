@@ -145,7 +145,13 @@ func entryArg(e Entry, col string) any {
 		if err != nil {
 			return nil
 		}
-		return b
+		// NEVER bind []byte: the pool runs pgx QueryExecModeExec
+		// (platform/db/postgres.go), which sends parameters with no type OIDs
+		// and encodes args by their Go type. []byte encodes as bytea (\x-hex),
+		// which jsonb rejects with SQLSTATE 22P02 ("invalid input syntax for
+		// type json"). A string crosses verbatim and jsonb_in parses it. See
+		// docs/server-architecture.md §5.19.
+		return string(b)
 	}
 	return nil
 }
