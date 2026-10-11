@@ -34,13 +34,15 @@ const (
 
 // Hero constraints (server-enforced, trust rule §3.4). The hero accepts any
 // dimensions (portrait 9:16 included) and only bounds the file size; the CSS
-// cover crop handles arbitrary ratios. The presign TTL is longer than the
-// partner logos' 1h because the hero is a public marketing asset and the
-// landing page is ISR-cached for 60s — a short TTL could expire mid-session.
-const (
-	MaxHeroImageSize = 10 << 20 // 10 MB
-	heroPresignTTL   = 24 * time.Hour
-)
+// cover crop handles arbitrary ratios.
+const MaxHeroImageSize = 10 << 20 // 10 MB
+
+// publicImagePresignTTL is shared by the partner logos and the landing hero.
+// Both are public marketing images and the landing page is ISR-cached for 60s
+// plus a 5-minute client staleTime, so a browser/CDN can request a URL long
+// after it was minted; the former 1h partner TTL could 403 a cached or
+// ISR-captured tile mid-session. 24h keeps the URL valid across the cache window.
+const publicImagePresignTTL = 24 * time.Hour
 
 // ImageStore is the minimal R2 surface the partners domain needs. Injected as
 // an interface so the domain never imports the R2 package directly
@@ -293,7 +295,7 @@ func (s *Service) resolveHero(ctx context.Context, h *HeroImage) {
 	if h.ObjectKey == "" || s.r2 == nil || s.r2.IsMock() {
 		return
 	}
-	u, err := s.r2.PresignGet(ctx, h.ObjectKey, heroPresignTTL)
+	u, err := s.r2.PresignGet(ctx, h.ObjectKey, publicImagePresignTTL)
 	if err != nil {
 		return
 	}
@@ -308,7 +310,7 @@ func (s *Service) resolveImage(ctx context.Context, p *Partner) {
 	if p.ObjectKey == "" || s.r2 == nil || s.r2.IsMock() {
 		return
 	}
-	u, err := s.r2.PresignGet(ctx, p.ObjectKey, time.Hour)
+	u, err := s.r2.PresignGet(ctx, p.ObjectKey, publicImagePresignTTL)
 	if err != nil {
 		return
 	}

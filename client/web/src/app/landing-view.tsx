@@ -663,33 +663,49 @@ export default function LandingView({
       <section className="py-10">
         <div className="max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6 flex flex-col gap-8">
           {/* Learning Partners rail — auto-scrolling ImageMarquee (single row:
-              left→right). Each tile links to the partner's website. */}
+              left→right). Each tile links to the partner's website. The anchor
+              wrapper always renders so #learning-partners (why-aarvethu.tsx)
+              still resolves, but a rail with zero rows (a legitimate
+              admin-owned state, §6.1y) hides its header + marquee instead of
+              painting an orphaned header over an empty animated container. */}
           <div id="learning-partners" className="flex flex-col gap-6 scroll-mt-24">
-            <SectionHeader title="Aarvethu's Learning Partners" />
             {partnersLoading ? (
-              <div className="flex gap-6 overflow-hidden">
-                {[0, 1, 2].map((i) => (
-                  <StudentSkeleton key={i} className="aspect-[16/10] w-[280px] shrink-0 rounded-2xl" />
-                ))}
-              </div>
-            ) : (
-              <ImageMarquee direction="left" items={learningPartners} showIcon={false} />
-            )}
+              <>
+                <SectionHeader title="Aarvethu's Learning Partners" />
+                <div className="flex gap-6 overflow-hidden">
+                  {[0, 1, 2].map((i) => (
+                    <StudentSkeleton key={i} className="aspect-[16/10] w-[280px] shrink-0 rounded-2xl" />
+                  ))}
+                </div>
+              </>
+            ) : learningPartners.length > 0 ? (
+              <>
+                <SectionHeader title="Aarvethu's Learning Partners" />
+                <ImageMarquee direction="left" items={learningPartners} showIcon={false} />
+              </>
+            ) : null}
           </div>
 
           {/* Career Partners rail — auto-scrolling ImageMarquee (single row:
-              left→right). Each tile links to the partner's website. */}
+              left→right). Each tile links to the partner's website. Same
+              empty-kind handling as the learning rail; the #career-partners
+              anchor stays resolvable. */}
           <div id="career-partners" className="flex flex-col gap-6 scroll-mt-24">
-            <SectionHeader title="Aarvethu's Career Partners" />
             {partnersLoading ? (
-              <div className="flex gap-6 overflow-hidden">
-                {[0, 1, 2].map((i) => (
-                  <StudentSkeleton key={i} className="aspect-[16/10] w-[280px] shrink-0 rounded-2xl" />
-                ))}
-              </div>
-            ) : (
-              <ImageMarquee direction="right" items={careerPartners} showIcon={false} />
-            )}
+              <>
+                <SectionHeader title="Aarvethu's Career Partners" />
+                <div className="flex gap-6 overflow-hidden">
+                  {[0, 1, 2].map((i) => (
+                    <StudentSkeleton key={i} className="aspect-[16/10] w-[280px] shrink-0 rounded-2xl" />
+                  ))}
+                </div>
+              </>
+            ) : careerPartners.length > 0 ? (
+              <>
+                <SectionHeader title="Aarvethu's Career Partners" />
+                <ImageMarquee direction="right" items={careerPartners} showIcon={false} />
+              </>
+            ) : null}
           </div>
 
           {/* Future-starts image + Explore Colleges CTA (user request 2026-09-16;

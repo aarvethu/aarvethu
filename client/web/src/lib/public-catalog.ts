@@ -98,6 +98,9 @@ export async function getLandingSearchFacets(): Promise<SearchFacets | null> {
 
 export async function getLandingPartners(): Promise<LandingPartner[] | null> {
   const payload = await publicFetch<{ partners: LandingPartner[] }>('/partners', 60);
+  // A 200-with-empty-array is silent (2026-09-30b lesson). This one line
+  // distinguishes "admin intentionally emptied a rail" from a DB/seed problem.
+  if (payload && payload.partners.length === 0) warnEmptyRail('/partners', 'partners: 0');
   return payload?.partners ?? null;
 }
 
