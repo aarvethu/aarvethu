@@ -5,9 +5,12 @@
 //
 // The page owns the surrounding header/hero + benefits strip; this component
 // owns the 19-field form, its validation, the real register() mutation, the
-// submit button and the success redirect to /college/onboarding. No new API,
-// no database table, no mock submission path — it calls the same POST
-// /auth/register with role=college as /partner always has.
+// submit button and the success redirect to /college/onboarding. The
+// "Institution type" field is a single-select dropdown sourced from the
+// admin-authored category taxonomy (GET /colleges/categories, migration 074);
+// the selected category id is submitted as a one-element categoryIds array.
+// No new API, no database table, no mock submission path — it calls the same
+// POST /auth/register with role=college as /partner always has.
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -36,15 +39,14 @@ export function PartnerRegistrationForm({
   const { notify } = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [consent, setConsent] = useState(false);
-  // Admin-authored taxonomy (migration 074). A college must pick ≥1 category;
-  // these are the primary/linked categories, not the old single free-text type.
+  // Admin-authored taxonomy (migration 074). The "Institution type" dropdown
+  // reads the same 26 seeded names the old hardcoded list used; the stored
+  // value is the category id (server derives institution_type as its mirror).
   const { data: categoryData } = useCollegeCategories();
   const categories = categoryData ?? [];
-  const [categoryIds, setCategoryIds] = useState<string[]>([]);
-  const toggleCategory = (id: string) =>
-    setCategoryIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
 
   const blank = {
+    institutionType: '',
     ownership: '',
     name: '',
     shortName: '',
@@ -73,8 +75,7 @@ export function PartnerRegistrationForm({
       return;
     }
     const errors: string[] = [];
-    if (categoryIds.length === 0) errors.push('Pick at least one category.');
-    if (categoryIds.length > 8) errors.push('Pick at most 8 categories.');
+    if (!form.institutionType) errors.push('Select an institution type.');
     if (!form.ownership) errors.push('Select an ownership type.');
     if (!form.name) errors.push('Institution name is required.');
     if (!EMAIL_RE.test(form.officialEmail)) errors.push('Enter a valid official email.');
@@ -95,7 +96,7 @@ export function PartnerRegistrationForm({
         name: form.name,
         role: 'college',
         consent,
-        categoryIds,
+        categoryIds: [form.institutionType],
         ownership: form.ownership,
         shortName: form.shortName,
         establishedYear: form.establishedYear ? Number(form.establishedYear) : undefined,
@@ -126,38 +127,23 @@ export function PartnerRegistrationForm({
       <Card className="p-5 md:p-6 space-y-4">
         <SectionHeader title="Institution details" />
         <div className="grid md:grid-cols-2 gap-3">
-          <div className="md:col-span-2">
-            <Field label="Categories (pick at least one)">
-              {categories.length === 0 ? (
-                <p className="text-xs" style={{ color: C.muted }}>
-                  Categories are loading…
-                </p>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {categories.map((c) => {
-                    const id = c.id ?? c.slug ?? c.category;
-                    const on = categoryIds.includes(id);
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => toggleCategory(id)}
-                        aria-pressed={on}
-                        className="rounded-full px-3 py-1.5 text-xs font-semibold border transition"
-                        style={{
-                          background: on ? 'var(--lumina-primary, #0052CC)' : '#fff',
-                          color: on ? '#fff' : 'var(--lumina-foreground, #0F172A)',
-                          borderColor: on ? 'var(--lumina-primary, #0052CC)' : C.border,
-                        }}
-                      >
-                        {c.category}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </Field>
-          </div>
+          <Field label="Institution type">
+            <TSelect
+              value={form.institutionType}
+              disabled={categories.length === 0}
+              onChange={(e) => set('institutionType')(e.target.value)}
+            >
+              <option value="">{categories.length === 0 ? 'Loading…' : 'Select type'}</option>
+              {categories.map((c) => {
+                const id = c.id ?? c.slug ?? c.category;
+                return (
+                  <option key={id} value={id}>
+                    {c.category}
+                  </option>
+                );
+              })}
+            </TSelect>
+          </Field>
           <Field label="Ownership">
             <TSelect value={form.ownership} onChange={(e) => set('ownership')(e.target.value)}>
               <option value="">Select ownership</option>
