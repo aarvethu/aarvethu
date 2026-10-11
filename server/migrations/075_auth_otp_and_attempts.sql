@@ -198,7 +198,16 @@ BEGIN
             attempt_count = platform.login_attempts.attempt_count + 1;
 END $$;
 
--- ═══ 5. Ownership + grants ═══
+-- ═══ 5. Support role may manage guide profiles ═══
+-- 042 granted guide_profiles_admin to the admin role only. Support manages
+-- guides from the support console, so extend the write surface to support too
+-- (the Go service still enforces the guide-only target scope).
+DROP POLICY IF EXISTS guide_profiles_support ON crm.guide_profiles;
+CREATE POLICY guide_profiles_support ON crm.guide_profiles FOR ALL
+    USING (current_setting('app.current_user_role', true) IN ('admin', 'support'))
+    WITH CHECK (current_setting('app.current_user_role', true) IN ('admin', 'support'));
+
+-- ═══ 6. Ownership + grants ═══
 ALTER FUNCTION platform.fn_email_otp_store(TEXT, TEXT, TEXT, INTEGER, INTEGER) OWNER TO neondb_owner;
 ALTER FUNCTION platform.fn_email_otp_consume(TEXT, TEXT, TEXT, INTEGER) OWNER TO neondb_owner;
 ALTER FUNCTION platform.fn_record_login_attempt(TEXT, TEXT) OWNER TO neondb_owner;

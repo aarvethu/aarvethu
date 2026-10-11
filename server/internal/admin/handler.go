@@ -91,6 +91,12 @@ func (h *Handler) Routes(r chi.Router) {
 		// See the registrations below and router/routes_test.go.
 		r.Get("/questions", h.ListQuestions)
 		r.Post("/questions", h.RaiseQuestion)
+		// Staff user management + login-attempt feed (user-directed 2026-10-11).
+		r.Get("/users", h.ListStaffUsers)
+		r.Post("/users", h.CreateStaffUser)
+		r.Patch("/users/{id}", h.UpdateStaffUser)
+		r.Delete("/users/{id}", h.DeleteStaffUser)
+		r.Get("/login-attempts", h.ListLoginAttempts)
 		// Trust Rules console + payout settlement (WS2.5 / WS3).
 		r.Get("/trust-rules", h.GetTrustRules)
 		r.Put("/trust-rules", h.PutTrustRules)

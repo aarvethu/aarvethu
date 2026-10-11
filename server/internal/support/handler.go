@@ -30,6 +30,11 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Route("/support", func(r chi.Router) {
 		r.Get("/tickets", h.ListTickets)
 		r.Post("/tickets/{id}/resolve", h.ResolveTicket)
+		// Guide (consultant) management (user-directed 2026-10-11).
+		r.Get("/guides", h.ListGuides)
+		r.Post("/guides", h.CreateGuide)
+		r.Patch("/guides/{id}", h.UpdateGuide)
+		r.Delete("/guides/{id}", h.DeleteGuide)
 	})
 }
 
