@@ -107,6 +107,9 @@ var forceRLSTables = []string{
 	"system.growth_metrics",
 	"system.profile_sections",
 	"system.profile_fields",
+	// Auth OTP store + login-attempt feed (user-directed 2026-10-11), FORCEd in 075.
+	"platform.email_otps",
+	"platform.login_attempts",
 }
 
 // unforceRLS removes the FORCE flag from all data tables so the table owner

@@ -30,6 +30,14 @@ func NewNotFound(msg string) *APIError { return &APIError{Status: 404, Message: 
 // NewConflict returns a 409 error.
 func NewConflict(msg string) *APIError { return &APIError{Status: 409, Message: msg} }
 
+// NewPreconditionRequired returns a 428 error. Used by the student mobile
+// verification gate: the session is valid but the account must verify its
+// mobile before the resource may be used (the client redirects to
+// /verify-mobile on this status).
+func NewPreconditionRequired(msg string) *APIError {
+	return &APIError{Status: http.StatusPreconditionRequired, Message: msg}
+}
+
 // WriteError maps a domain error to an HTTP error response.
 // If err is an *APIError, uses its Status and Message (unless the status is a
 // 5xx, where the message is server-side detail and must never reach the

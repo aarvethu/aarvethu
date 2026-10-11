@@ -238,7 +238,7 @@ func (h *Handler) CheckEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	registered, err := h.svc.CheckEmailRegistered(r.Context(), tx, req.Email)
+	registered, err := h.svc.CheckEmailRegistered(r.Context(), tx, req.Email, req.Role)
 	if err != nil {
 		phttp.WriteError(w, err)
 		return
@@ -247,16 +247,134 @@ func (h *Handler) CheckEmail(w http.ResponseWriter, r *http.Request) {
 	phttp.JSON(w, http.StatusOK, EmailCheckResponse{Registered: registered})
 }
 
+// RequestEmailOTP handles POST /auth/email/otp/request.
+func (h *Handler) RequestEmailOTP(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	var req EmailOTPRequest
+	if err := phttp.Decode(r, &req); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if err := h.svc.RequestEmailOTP(r.Context(), tx, req); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"status": "sent"})
+}
+
+// VerifyEmailOTP handles POST /auth/email/otp/verify.
+func (h *Handler) VerifyEmailOTP(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	var req EmailOTPVerifyRequest
+	if err := phttp.Decode(r, &req); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	ip := pmw.ClientIP(r, h.rateCfg)
+	ua := r.UserAgent()
+	user, access, refresh, err := h.svc.VerifyEmailOTP(r.Context(), tx, req, ip, ua)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	pmw.IssueCSRFToken(w, h.isProduction)
+	h.svc.SetAuthCookies(w, access, refresh, h.svc.rememberTTL(req.RememberMe), h.isProduction)
+	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
+}
+
+// StaffLogin handles POST /auth/staff/login — the isolated staff portals.
+func (h *Handler) StaffLogin(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	var req StaffLoginRequest
+	if err := phttp.Decode(r, &req); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	ip := pmw.ClientIP(r, h.rateCfg)
+	ua := r.UserAgent()
+	user, access, refresh, err := h.svc.StaffLogin(r.Context(), tx, req, ip, ua)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	pmw.IssueCSRFToken(w, h.isProduction)
+	h.svc.SetAuthCookies(w, access, refresh, h.svc.rememberTTL(req.RememberMe), h.isProduction)
+	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
+}
+
+// StudentMobileRequest handles POST /auth/student/mobile/request.
+func (h *Handler) StudentMobileRequest(w http.ResponseWriter, r *http.Request) {
+	var req StudentMobileVerifyRequest
+	if err := phttp.Decode(r, &req); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if err := h.svc.RequestStudentMobile(r.Context(), req.Mobile); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"status": "sent"})
+}
+
+// StudentMobileVerify handles POST /auth/student/mobile/verify — authenticated
+// student only; records the mobile and rolls the tokens so the gate clears.
+func (h *Handler) StudentMobileVerify(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	if !phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), "student") {
+		return
+	}
+	var req StudentMobileVerifyRequest
+	if err := phttp.Decode(r, &req); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	user, access, refresh, ttl, err := h.svc.VerifyStudentMobile(
+		r.Context(), tx, pmw.GetUserID(r.Context()), req.Mobile, req.OTP,
+		pmw.ClientIP(r, h.rateCfg), r.UserAgent())
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	pmw.IssueCSRFToken(w, h.isProduction)
+	h.svc.SetAuthCookies(w, access, refresh, ttl, h.isProduction)
+	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
+}
+
 // Routes registers the identity routes on the chi router.
 func (h *Handler) Routes(r chi.Router) {
 	r.Route("/auth", func(r chi.Router) {
 		r.Post("/register", h.Register)
 		r.Post("/login", h.Login)
 		r.Post("/email/check", h.CheckEmail)
+		r.Post("/email/otp/request", h.RequestEmailOTP)
+		r.Post("/email/otp/verify", h.VerifyEmailOTP)
+		r.Post("/staff/login", h.StaffLogin)
 		r.Post("/otp/request", h.RequestOTP)
 		r.Post("/otp/verify", h.VerifyOTP)
 		r.Post("/refresh", h.Refresh)
 		r.Post("/logout", h.Logout)
 		r.Get("/me", h.Me)
 	})
+	// Student mobile verification — authenticated (not a self-auth path: the
+	// caller already holds an email-OTP session) but registered here because it
+	// re-issues identity tokens. Mounted under /auth to avoid colliding with the
+	// student domain's /student subtree.
+	r.Post("/auth/student/mobile/request", h.StudentMobileRequest)
+	r.Post("/auth/student/mobile/verify", h.StudentMobileVerify)
 }

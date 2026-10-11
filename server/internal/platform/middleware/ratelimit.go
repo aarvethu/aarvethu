@@ -206,6 +206,9 @@ func isCredentialPath(path string) bool {
 		"/api/auth/otp/request",
 		"/api/auth/otp/verify",
 		"/api/auth/email/check",
+		"/api/auth/email/otp/request",
+		"/api/auth/email/otp/verify",
+		"/api/auth/staff/login",
 		"/api/landing/guide-request":
 		return true
 	}

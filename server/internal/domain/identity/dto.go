@@ -80,10 +80,48 @@ type OTPVerifyRequest struct {
 // Unauthenticated by design, so it is CSRF-exempt like /auth/login.
 type EmailCheckRequest struct {
 	Email string `json:"email"`
+	// Role is the login tab the probe was made from (student|guide|college).
+	// When an unregistered college/guide email is probed the server silently
+	// records a login attempt (the superadmin "login attempts" feed). Absent
+	// or unknown roles record nothing.
+	Role string `json:"role,omitempty"`
 }
 
 // EmailCheckResponse returns ONLY the boolean — no account details — to keep
 // the enumeration surface minimal.
 type EmailCheckResponse struct {
 	Registered bool `json:"registered"`
+}
+
+// EmailOTPRequest is the body for POST /auth/email/otp/request — sends a real
+// email OTP for the given address + role. Dev fallback logs the code.
+type EmailOTPRequest struct {
+	Email string `json:"email"`
+	Role  string `json:"role"`
+}
+
+// EmailOTPVerifyRequest is the body for POST /auth/email/otp/verify — exchanges
+// the submitted OTP for a session. For an unknown student email the account is
+// auto-created; unknown guide/college emails return 404 not_registered.
+type EmailOTPVerifyRequest struct {
+	Email      string `json:"email"`
+	Role       string `json:"role"`
+	OTP        string `json:"otp"`
+	RememberMe bool   `json:"rememberMe"`
+}
+
+// StaffLoginRequest is the body for POST /auth/staff/login — the isolated
+// /superadmin and /supportadmin password logins. expected_role must be 'admin'
+// or 'support'; a valid credential for the wrong role is rejected with 403.
+type StaffLoginRequest struct {
+	Email        string `json:"email"`
+	Password     string `json:"password"`
+	ExpectedRole string `json:"expectedRole"`
+	RememberMe   bool   `json:"rememberMe"`
+}
+
+// StudentMobileVerifyRequest is the body for POST /auth/student/mobile/{request,verify}.
+type StudentMobileVerifyRequest struct {
+	Mobile string `json:"mobile"`
+	OTP    string `json:"otp"`
 }

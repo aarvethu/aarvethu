@@ -5,17 +5,23 @@
  
  // User mirrors platform.users.
  type User struct {
- 	ID           string `json:"id"`
- 	Email        string `json:"email"`
- 	Mobile       string `json:"mobile"`
- 	Role         string `json:"role"`
- 	Name         string `json:"name"`
- 	StudentID    string `json:"student_id,omitempty"`
- 	CollegeID    string `json:"college_id,omitempty"`
- 	Suspended    bool   `json:"suspended"`
- 	CreatedAt    string `json:"created_at"`
- 	PasswordHash string `json:"-"` // never serialized
- }
+	ID           string `json:"id"`
+	Email        string `json:"email"`
+	Mobile       string `json:"mobile"`
+	Role         string `json:"role"`
+	Name         string `json:"name"`
+	StudentID    string `json:"student_id,omitempty"`
+	CollegeID    string `json:"college_id,omitempty"`
+	Suspended    bool   `json:"suspended"`
+	CreatedAt    string `json:"created_at"`
+	// Verification flags (migration 075). mobile_verified_at drives the
+	// student mobile-verification gate; needs_mobile_verification is derived
+	// for the client so it never has to interpret a nullable timestamp.
+	EmailVerifiedAt         *string `json:"email_verified_at,omitempty"`
+	MobileVerifiedAt        *string `json:"mobile_verified_at,omitempty"`
+	NeedsMobileVerification bool    `json:"needs_mobile_verification,omitempty"`
+	PasswordHash            string  `json:"-"` // never serialized
+}
  
  // Session mirrors platform.sessions.
  type Session struct {

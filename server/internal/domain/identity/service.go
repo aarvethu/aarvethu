@@ -49,6 +49,11 @@ type Service struct {
 	otpDevCode     string
 	otpMockEnabled bool
 	isProduction   bool
+	// emailCfg + mailer drive the production email+OTP flow (migration 075).
+	// The mailer is an SMTP relay in production and a code-logging dev mailer
+	// when SMTP is unconfigured.
+	emailCfg config.EmailConfig
+	mailer   OTPMailer
 	// claimer binds anonymous landing guidance requests to a newly identified
 	// user by mobile. Optional (nil in tests/other callers); implemented by the
 	// guide domain so identity never imports crm.
@@ -62,9 +67,24 @@ type Claimer interface {
 	ClaimLandingRequests(ctx context.Context, tx pgx.Tx, userID, mobile string) error
 }
 
-func NewService(repo *Repository, cfg config.JWTConfig, otpDevCode string, otpMockEnabled bool, isProduction bool) *Service {
-	return &Service{repo: repo, cfg: cfg, otpDevCode: otpDevCode, otpMockEnabled: otpMockEnabled, isProduction: isProduction}
+func NewService(repo *Repository, cfg config.JWTConfig, otpDevCode string, otpMockEnabled bool, emailCfg config.EmailConfig, isProduction bool) *Service {
+	return &Service{
+		repo:           repo,
+		cfg:            cfg,
+		otpDevCode:     otpDevCode,
+		otpMockEnabled: otpMockEnabled,
+		emailCfg:       emailCfg,
+		mailer:         NewMailer(emailCfg),
+		isProduction:   isProduction,
+	}
 }
+
+// SetMailer overrides the OTP mailer (tests inject a capturing mailer).
+func (s *Service) SetMailer(m OTPMailer) { s.mailer = m }
+
+// EmailConfig exposes the loaded email/OTP config to handlers that need the
+// mobile-mock flag (student mobile verification).
+func (s *Service) EmailConfig() config.EmailConfig { return s.emailCfg }
 
 // SetClaimer wires the landing-request claimer. Called by the composition root.
 func (s *Service) SetClaimer(c Claimer) { s.claimer = c }
@@ -314,7 +334,7 @@ func (s *Service) Login(ctx context.Context, tx pgx.Tx, req LoginRequest, ip, ua
 // it follows the exact Login RLS pattern: scope app.auth_email to the tx first
 // so the users_auth_lookup policy matches (db-schema.md §11). Returns only a
 // boolean — never account metadata — keeping the enumeration surface minimal.
-func (s *Service) CheckEmailRegistered(ctx context.Context, tx pgx.Tx, email string) (bool, error) {
+func (s *Service) CheckEmailRegistered(ctx context.Context, tx pgx.Tx, email, role string) (bool, error) {
 	if email == "" || !emailRegex.MatchString(email) {
 		return false, phttp.NewBadRequest("valid email is required")
 	}
@@ -324,6 +344,11 @@ func (s *Service) CheckEmailRegistered(ctx context.Context, tx pgx.Tx, email str
 		return true, nil
 	}
 	if errors.Is(err, ErrNotFound) {
+		if role == "college" || role == "guide" {
+			if rerr := s.repo.RecordLoginAttempt(ctx, tx, email, role); rerr != nil {
+				slog.Warn("record login attempt failed", "error", rerr.Error())
+			}
+		}
 		return false, nil
 	}
 	return false, fmt.Errorf("check email: %w", err)
@@ -487,6 +512,9 @@ func (s *Service) issueTokens(user *User) (string, string, error) {
 		Email:     user.Email,
 		Role:      user.Role,
 		CollegeID: user.CollegeID,
+		// Non-students are never gated; a student is verified only once
+		// mobile_verified_at is set.
+		MobileVerified: user.Role != "student" || user.MobileVerifiedAt != nil,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(s.cfg.AccessTTL)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -641,5 +669,9 @@ type jwtClaims struct {
 	Email     string `json:"email"`
 	Role      string `json:"role"`
 	CollegeID string `json:"college_id"`
+	// MobileVerified gates student routes. Set for non-students and for
+	// students with mobile_verified_at; the student mobile-verify endpoint
+	// re-issues tokens so the flag flips without a re-login.
+	MobileVerified bool `json:"mv,omitempty"`
 	jwt.RegisteredClaims
 }

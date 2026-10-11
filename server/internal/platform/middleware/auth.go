@@ -42,12 +42,13 @@
  				return
  			}
  
- 			ctx := r.Context()
- 			ctx = context.WithValue(ctx, CtxKey.UserID, claims.UserID)
- 			ctx = context.WithValue(ctx, CtxKey.UserEmail, claims.Email)
- 			ctx = context.WithValue(ctx, CtxKey.Role, claims.Role)
- 			ctx = context.WithValue(ctx, CtxKey.CollegeID, claims.CollegeID)
- 			next.ServeHTTP(w, r.WithContext(ctx))
+			ctx := r.Context()
+			ctx = context.WithValue(ctx, CtxKey.UserID, claims.UserID)
+			ctx = context.WithValue(ctx, CtxKey.UserEmail, claims.Email)
+			ctx = context.WithValue(ctx, CtxKey.Role, claims.Role)
+			ctx = context.WithValue(ctx, CtxKey.CollegeID, claims.CollegeID)
+			ctx = context.WithValue(ctx, CtxKey.MobileVerified, claims.MobileVerified)
+			next.ServeHTTP(w, r.WithContext(ctx))
  		})
  	}
  }
@@ -64,13 +65,15 @@
  	return ""
  }
  
- type jwtClaims struct {
- 	UserID    string `json:"user_id"`
- 	Email     string `json:"email"`
- 	Role      string `json:"role"`
- 	CollegeID string `json:"college_id"`
- 	jwt.RegisteredClaims
- }
+type jwtClaims struct {
+	UserID    string `json:"user_id"`
+	Email     string `json:"email"`
+	Role      string `json:"role"`
+	CollegeID string `json:"college_id"`
+	// MobileVerified gates student routes (see GetMobileVerified).
+	MobileVerified bool `json:"mv,omitempty"`
+	jwt.RegisteredClaims
+}
  
  func parseJWT(tokenStr, secret string) (*jwtClaims, error) {
  	claims := &jwtClaims{}

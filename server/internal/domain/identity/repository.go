@@ -66,13 +66,15 @@ func (r *Repository) SetAuthMobileAndGetUserByMobile(ctx context.Context, tx pgx
 
 // getUserByEmailQuery is shared by the single and batched email lookups.
 const getUserByEmailQuery = `SELECT id, email, password_hash, role, name, mobile,
-	        student_id, college_id, suspended, suspend_reason, created_at
+	        student_id, college_id, suspended, suspend_reason, created_at,
+	        email_verified_at, mobile_verified_at
 	 FROM platform.users
 	 WHERE email = $1 AND deleted_at IS NULL`
 
 // getUserByMobileQuery is shared by the single and batched mobile lookups.
 const getUserByMobileQuery = `SELECT id, email, password_hash, role, name, mobile,
-	        student_id, college_id, suspended, suspend_reason, created_at
+	        student_id, college_id, suspended, suspend_reason, created_at,
+	        email_verified_at, mobile_verified_at
 	 FROM platform.users
 	 WHERE mobile = $1 AND role = 'student' AND deleted_at IS NULL`
 
@@ -83,9 +85,11 @@ func scanUser(row pgx.Row) (*User, error) {
 	var suspendReason *string
 	var studentID, collegeID, mobilePtr *string
 	var createdAt time.Time
+	var emailVerifiedAt, mobileVerifiedAt *time.Time
 
 	if err := row.Scan(&u.ID, &u.Email, &passwordHash, &u.Role, &u.Name,
-		&mobilePtr, &studentID, &collegeID, &u.Suspended, &suspendReason, &createdAt); err != nil {
+		&mobilePtr, &studentID, &collegeID, &u.Suspended, &suspendReason, &createdAt,
+		&emailVerifiedAt, &mobileVerifiedAt); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -102,6 +106,17 @@ func scanUser(row pgx.Row) (*User, error) {
 	if collegeID != nil {
 		u.CollegeID = *collegeID
 	}
+	if emailVerifiedAt != nil {
+		s := emailVerifiedAt.Format(time.RFC3339)
+		u.EmailVerifiedAt = &s
+	}
+	if mobileVerifiedAt != nil {
+		s := mobileVerifiedAt.Format(time.RFC3339)
+		u.MobileVerifiedAt = &s
+	}
+	// A student without a verified mobile must clear the gate; every other
+	// role is always considered complete.
+	u.NeedsMobileVerification = u.Role == "student" && mobileVerifiedAt == nil
 	return &u, nil
 }
 
@@ -142,35 +157,11 @@ func (r *Repository) GetUserByEmail(ctx context.Context, tx pgx.Tx, email string
 func (r *Repository) GetUserByID(ctx context.Context, tx pgx.Tx, id string) (*User, error) {
 	row := tx.QueryRow(ctx,
 		`SELECT id, email, password_hash, role, name, mobile,
- 		        student_id, college_id, suspended, suspend_reason, created_at
+ 		        student_id, college_id, suspended, suspend_reason, created_at,
+ 		        email_verified_at, mobile_verified_at
  		 FROM platform.users
  		 WHERE id = $1 AND deleted_at IS NULL`, id)
-
-	var u User
-	var passwordHash string
-	var suspendReason *string
-	var studentID, collegeID, mobile *string
-	var createdAt time.Time
-
-	if err := row.Scan(&u.ID, &u.Email, &passwordHash, &u.Role, &u.Name,
-		&mobile, &studentID, &collegeID, &u.Suspended, &suspendReason, &createdAt); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrNotFound
-		}
-		return nil, err
-	}
-	u.CreatedAt = createdAt.Format(time.RFC3339)
-	u.PasswordHash = passwordHash
-	if mobile != nil {
-		u.Mobile = *mobile
-	}
-	if studentID != nil {
-		u.StudentID = *studentID
-	}
-	if collegeID != nil {
-		u.CollegeID = *collegeID
-	}
-	return &u, nil
+	return scanUser(row)
 }
 
 // CreateUser inserts a new user and returns the generated UUID.
@@ -308,6 +299,51 @@ func (r *Repository) InsertAuditLog(ctx context.Context, tx pgx.Tx, email, role,
 // Idempotent, so a retried registration can never double-grant.
 func (r *Repository) GrantSignupCredits(ctx context.Context, tx pgx.Tx, userID string, amount int) error {
 	_, err := tx.Exec(ctx, `SELECT crm.fn_grant_signup_credits($1,$2)`, userID, amount)
+	return err
+}
+
+// EmailOTPStore invalidates any prior unconsumed OTP for email+role and stores
+// the new hashed code through the SECURITY DEFINER writer (the route is
+// pre-session and platform.email_otps is FORCE-RLS). Returns 'stored' or
+// 'cooldown'.
+func (r *Repository) EmailOTPStore(ctx context.Context, tx pgx.Tx, email, role, otpHash string, ttl, cooldown time.Duration) (string, error) {
+	var result string
+	err := tx.QueryRow(ctx,
+		`SELECT platform.fn_email_otp_store($1, $2, $3, $4, $5)`,
+		email, role, otpHash, int(ttl.Seconds()), int(cooldown.Seconds())).Scan(&result)
+	return result, err
+}
+
+// EmailOTPConsume validates the newest unconsumed OTP via the SECURITY DEFINER
+// function. Returns 'ok' | 'invalid' | 'expired' | 'too_many' | 'none'.
+func (r *Repository) EmailOTPConsume(ctx context.Context, tx pgx.Tx, email, role, otpHash string, maxAttempts int) (string, error) {
+	var result string
+	err := tx.QueryRow(ctx,
+		`SELECT platform.fn_email_otp_consume($1, $2, $3, $4)`,
+		email, role, otpHash, maxAttempts).Scan(&result)
+	return result, err
+}
+
+// RecordLoginAttempt upserts the deduplicated college/guide login-attempt feed
+// through the SECURITY DEFINER writer. Best-effort by contract.
+func (r *Repository) RecordLoginAttempt(ctx context.Context, tx pgx.Tx, email, role string) error {
+	_, err := tx.Exec(ctx, `SELECT platform.fn_record_login_attempt($1, $2)`, email, role)
+	return err
+}
+
+// SetEmailVerified stamps email_verified_at on the first successful OTP.
+func (r *Repository) SetEmailVerified(ctx context.Context, tx pgx.Tx, userID string) error {
+	_, err := tx.Exec(ctx,
+		`UPDATE platform.users SET email_verified_at = now(), updated_at = now()
+		 WHERE id = $1 AND email_verified_at IS NULL`, userID)
+	return err
+}
+
+// SetMobileVerified stores the verified mobile and stamps mobile_verified_at.
+func (r *Repository) SetMobileVerified(ctx context.Context, tx pgx.Tx, userID, mobile string) error {
+	_, err := tx.Exec(ctx,
+		`UPDATE platform.users SET mobile = $1, mobile_verified_at = now(), updated_at = now()
+		 WHERE id = $2`, mobile, userID)
 	return err
 }
 

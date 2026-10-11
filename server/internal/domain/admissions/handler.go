@@ -100,6 +100,11 @@
  		return "", "", false
  	}
  	userID := pmw.GetUserID(r.Context())
+ 	// Student mobile-verification gate (428). No-op for any other role, so the
+ 	// college application routes are unaffected.
+ 	if !phttp.RequireMobileVerified(w, userID, pmw.GetRole(r.Context()), pmw.GetMobileVerified(r.Context())) {
+ 		return "", "", false
+ 	}
  	return userID, email, true
  }
  

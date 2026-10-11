@@ -73,6 +73,9 @@ func IsIdentitySelfAuthPath(path string) bool {
 	case "/api/auth/login",
 		"/api/auth/register",
 		"/api/auth/email/check",
+		"/api/auth/email/otp/request",
+		"/api/auth/email/otp/verify",
+		"/api/auth/staff/login",
 		"/api/auth/otp/request",
 		"/api/auth/otp/verify",
 		"/api/auth/refresh",
@@ -124,18 +127,20 @@ func isCSRFExempt(path string) bool {
  
  func (c contextKey) String() string { return string(c) }
  
- // CtxKey is the key for context values set by middleware.
- var CtxKey = struct {
- 	UserID    contextKey
- 	UserEmail contextKey
- 	Role      contextKey
- 	CollegeID contextKey
- }{
- 	UserID:    contextKey("user_id"),
- 	UserEmail: contextKey("user_email"),
- 	Role:      contextKey("role"),
- 	CollegeID: contextKey("college_id"),
- }
+// CtxKey is the key for context values set by middleware.
+var CtxKey = struct {
+	UserID         contextKey
+	UserEmail      contextKey
+	Role           contextKey
+	CollegeID      contextKey
+	MobileVerified contextKey
+}{
+	UserID:         contextKey("user_id"),
+	UserEmail:      contextKey("user_email"),
+	Role:           contextKey("role"),
+	CollegeID:      contextKey("college_id"),
+	MobileVerified: contextKey("mobile_verified"),
+}
  
  // GetUserID retrieves the authenticated user ID from context.
  func GetUserID(ctx context.Context) string {
@@ -161,10 +166,20 @@ func isCSRFExempt(path string) bool {
  	return ""
  }
  
- // GetEmail retrieves the authenticated email from context.
- func GetEmail(ctx context.Context) string {
- 	if v, ok := ctx.Value(CtxKey.UserEmail).(string); ok {
- 		return v
- 	}
- 	return ""
- }
+// GetEmail retrieves the authenticated email from context.
+func GetEmail(ctx context.Context) string {
+	if v, ok := ctx.Value(CtxKey.UserEmail).(string); ok {
+		return v
+	}
+	return ""
+}
+
+// GetMobileVerified reports whether the caller's mobile is verified. The flag is
+// carried in the access JWT; a student must complete /auth/student/mobile/verify
+// (which re-issues tokens) before student routes unlock.
+func GetMobileVerified(ctx context.Context) bool {
+	if v, ok := ctx.Value(CtxKey.MobileVerified).(bool); ok {
+		return v
+	}
+	return false
+}

@@ -579,7 +579,10 @@ func needsSuperuser(base string) bool {
 		// 074 creates the admin-authored category taxonomy, seeds FORCE-RLS
 		// tables, adds the membership guard trigger, and reassigns the
 		// SECURITY DEFINER fn_create_college to the owner.
-		base == "074_college_categories.sql"
+		base == "074_college_categories.sql" ||
+		// 075 creates the FORCE-RLS email OTP store + login-attempt feed and
+		// reassigns their SECURITY DEFINER writers to neondb_owner.
+		base == "075_auth_otp_and_attempts.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

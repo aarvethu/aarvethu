@@ -69,6 +69,8 @@ var requiredRelations = []string{
 	"engagement.notifications",
 	"engagement.questions",
 	"engagement.support_tickets",
+	"platform.email_otps",
+	"platform.login_attempts",
 	"platform.sessions",
 	"platform.users",
 	"student.compare_list",
@@ -153,6 +155,10 @@ var requiredColumns = map[string][]string{
 		"claimed_at",     // 073
 	},
 	"crm.leads": {"guidance_request_id"}, // 051
+	"platform.users": {
+		"email_verified_at",  // 075
+		"mobile_verified_at", // 075
+	},
 	"system.growth_levels": {
 		"benefits", // 066
 	},
@@ -187,6 +193,9 @@ var requiredFunctions = []string{
 	"platform.fn_create_college",
 	"platform.fn_create_student_profile",
 	"platform.fn_decrement_seat",
+	"platform.fn_email_otp_consume",
+	"platform.fn_email_otp_store",
+	"platform.fn_record_login_attempt",
 	"platform.fn_public_college_cutoffs",
 	"platform.fn_public_college_metric",
 	"platform.fn_public_college_metrics",
@@ -256,6 +265,8 @@ var requiredObjectMigrations = map[string]string{
 	"relation engagement.notifications":        "008_engagement.sql",
 	"relation engagement.questions":            "008_engagement.sql",
 	"relation engagement.support_tickets":      "008_engagement.sql",
+	"relation platform.email_otps":             "075_auth_otp_and_attempts.sql",
+	"relation platform.login_attempts":         "075_auth_otp_and_attempts.sql",
 	"relation platform.sessions":               "004_platform.sql",
 	"relation platform.users":                  "004_platform.sql",
 	"relation student.compare_list":            "006_student.sql",
@@ -308,6 +319,8 @@ var requiredObjectMigrations = map[string]string{
 	"column crm.guidance_requests.student_mobile":         "073_landing_guidance_request.sql",
 	"column crm.guidance_requests.claimed_at":             "073_landing_guidance_request.sql",
 	"column crm.leads.guidance_request_id":                "051_guidance_lead_marketplace.sql",
+	"column platform.users.email_verified_at":             "075_auth_otp_and_attempts.sql",
+	"column platform.users.mobile_verified_at":            "075_auth_otp_and_attempts.sql",
 	"column system.growth_levels.benefits":                "066_growth_level_benefits.sql",
 
 	// Functions.
@@ -336,6 +349,9 @@ var requiredObjectMigrations = map[string]string{
 	"function platform.fn_create_college":            "020_security_definer_create_college.sql",
 	"function platform.fn_create_student_profile":    "019_security_definer_create_student_profile.sql",
 	"function platform.fn_decrement_seat":            "017_security_definer_seat_fn.sql",
+	"function platform.fn_email_otp_consume":         "075_auth_otp_and_attempts.sql",
+	"function platform.fn_email_otp_store":            "075_auth_otp_and_attempts.sql",
+	"function platform.fn_record_login_attempt":      "075_auth_otp_and_attempts.sql",
 	"function platform.fn_public_college_cutoffs":    "027_security_definer_public_college_cutoffs.sql",
 	"function platform.fn_public_college_metric":     "023_security_definer_public_college_metrics.sql",
 	"function platform.fn_public_college_metrics":    "023_security_definer_public_college_metrics.sql",

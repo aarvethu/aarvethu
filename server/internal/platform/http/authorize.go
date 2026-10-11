@@ -31,3 +31,24 @@ func RequireRole(w http.ResponseWriter, userID, role string, allowed ...string) 
 	Error(w, http.StatusForbidden, msg)
 	return false
 }
+
+// RequireMobileVerified enforces the student mobile-verification gate. It is a
+// no-op for any non-student role. A student whose access token lacks the
+// verified flag gets 428 Precondition Required; the client redirects to
+// /verify-mobile. The flag lives in the JWT because it is re-issued on
+// successful verification — so a stale session cannot bypass the gate by
+// reloading.
+func RequireMobileVerified(w http.ResponseWriter, userID, role string, mobileVerified bool) bool {
+	if role != "student" {
+		return true
+	}
+	if userID == "" {
+		Error(w, http.StatusUnauthorized, "unauthorized")
+		return false
+	}
+	if !mobileVerified {
+		Error(w, http.StatusPreconditionRequired, "mobile verification required")
+		return false
+	}
+	return true
+}

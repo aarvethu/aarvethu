@@ -54,11 +54,16 @@
  		phttp.Error(w, http.StatusInternalServerError, "no transaction")
  		return "", false
  	}
- 	userID := pmw.GetUserID(r.Context())
- 	if !phttp.RequireRole(w, userID, pmw.GetRole(r.Context()), "student") {
- 		return "", false
- 	}
- 	return userID, true
+	userID := pmw.GetUserID(r.Context())
+	if !phttp.RequireRole(w, userID, pmw.GetRole(r.Context()), "student") {
+		return "", false
+	}
+	// Student mobile-verification gate (428): email-OTP login proves email, the
+	// mobile must be verified before the student APIs unlock.
+	if !phttp.RequireMobileVerified(w, userID, pmw.GetRole(r.Context()), pmw.GetMobileVerified(r.Context())) {
+		return "", false
+	}
+	return userID, true
  }
  
  // GetProfile handles GET /student/profile.
