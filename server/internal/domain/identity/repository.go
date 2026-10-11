@@ -347,6 +347,14 @@ func (r *Repository) SetMobileVerified(ctx context.Context, tx pgx.Tx, userID, m
 	return err
 }
 
+// CreateGuideProfile inserts the guide profile stub via the SECURITY DEFINER
+// function (public guide registration is unauthenticated and crm.guide_profiles
+// is FORCE-RLS).
+func (r *Repository) CreateGuideProfile(ctx context.Context, tx pgx.Tx, userID, displayName string) error {
+	_, err := tx.Exec(ctx, `SELECT platform.fn_create_guide_profile($1, $2)`, userID, displayName)
+	return err
+}
+
 // HashToken computes a SHA-256 hex digest of a token for storage.
 func HashToken(token string) string {
 	h := sha256.Sum256([]byte(token))

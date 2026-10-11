@@ -104,9 +104,9 @@ func (s *Service) claimLandingRequests(ctx context.Context, tx pgx.Tx, userID, m
 // Register creates a new user, hashes the password, generates JWT tokens, creates a session.
 // Mirrors RegisterModal submit (ARCHITECTURE.md §14.3 S-1).
 func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest, ip, ua string) (*User, string, string, error) {
-	// Validate role + login email first (shared by both roles).
-	if req.Role != "student" && req.Role != "college" {
-		return nil, "", "", phttp.NewBadRequest("role must be 'student' or 'college'")
+	// Validate role + login email first (shared by all roles).
+	if req.Role != "student" && req.Role != "college" && req.Role != "guide" {
+		return nil, "", "", phttp.NewBadRequest("role must be 'student', 'college' or 'guide'")
 	}
 	if req.Email == "" || !emailRegex.MatchString(req.Email) {
 		return nil, "", "", phttp.NewBadRequest("valid email is required")
@@ -138,6 +138,18 @@ func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest, 
 		}
 		if !hasLetterAndNumber(req.Password) || len(req.Password) < 8 {
 			return nil, "", "", phttp.NewBadRequest("Portal password must be 8+ characters with a letter and a number.")
+		}
+	} else if req.Role == "guide" {
+		// Minimal public guide registration (user-directed 2026-10-11): email +
+		// password + name. A guide profile stub is created alongside the user.
+		if req.Password == "" || len(req.Password) < 8 {
+			return nil, "", "", phttp.NewBadRequest("password must be at least 8 characters")
+		}
+		if !hasLetterAndNumber(req.Password) {
+			return nil, "", "", phttp.NewBadRequest("password must contain a letter and a number")
+		}
+		if req.Name == "" {
+			return nil, "", "", phttp.NewBadRequest("name is required")
 		}
 	} else {
 		// Student registration checks.
@@ -263,6 +275,11 @@ func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest, 
 		}
 		// Bind any anonymous "Ask a Guide" landing request for this mobile.
 		s.claimLandingRequests(ctx, tx, user.ID, req.Mobile)
+	}
+	if req.Role == "guide" {
+		if err := s.repo.CreateGuideProfile(ctx, tx, user.ID, user.Name); err != nil {
+			return nil, "", "", fmt.Errorf("create guide profile: %w", err)
+		}
 	}
 
 	// Generate tokens

@@ -198,6 +198,24 @@ BEGIN
             attempt_count = platform.login_attempts.attempt_count + 1;
 END $$;
 
+-- fn_create_guide_profile: the public guide registration form is unauthenticated
+-- and crm.guide_profiles is FORCE-RLS, so it reaches the table only through this
+-- narrowly scoped SECURITY DEFINER function (the 019 fn_create_student_profile
+-- pattern). Mirrors the same three-column stub.
+CREATE OR REPLACE FUNCTION platform.fn_create_guide_profile(
+    p_user_id      UUID,
+    p_display_name TEXT
+) RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = crm, pg_temp
+AS $$
+BEGIN
+    INSERT INTO guide_profiles (user_id, display_name)
+    VALUES (p_user_id, COALESCE(NULLIF(btrim(p_display_name), ''), 'Guide'))
+    ON CONFLICT (user_id) DO NOTHING;
+END $$;
+
 -- ═══ 5. Support role may manage guide profiles ═══
 -- 042 granted guide_profiles_admin to the admin role only. Support manages
 -- guides from the support console, so extend the write surface to support too
@@ -211,11 +229,14 @@ CREATE POLICY guide_profiles_support ON crm.guide_profiles FOR ALL
 ALTER FUNCTION platform.fn_email_otp_store(TEXT, TEXT, TEXT, INTEGER, INTEGER) OWNER TO neondb_owner;
 ALTER FUNCTION platform.fn_email_otp_consume(TEXT, TEXT, TEXT, INTEGER) OWNER TO neondb_owner;
 ALTER FUNCTION platform.fn_record_login_attempt(TEXT, TEXT) OWNER TO neondb_owner;
+ALTER FUNCTION platform.fn_create_guide_profile(UUID, TEXT) OWNER TO neondb_owner;
 
 REVOKE ALL ON FUNCTION platform.fn_email_otp_store(TEXT, TEXT, TEXT, INTEGER, INTEGER) FROM PUBLIC;
 REVOKE ALL ON FUNCTION platform.fn_email_otp_consume(TEXT, TEXT, TEXT, INTEGER) FROM PUBLIC;
 REVOKE ALL ON FUNCTION platform.fn_record_login_attempt(TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION platform.fn_create_guide_profile(UUID, TEXT) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION platform.fn_email_otp_store(TEXT, TEXT, TEXT, INTEGER, INTEGER) TO aarvethu_app;
 GRANT EXECUTE ON FUNCTION platform.fn_email_otp_consume(TEXT, TEXT, TEXT, INTEGER) TO aarvethu_app;
 GRANT EXECUTE ON FUNCTION platform.fn_record_login_attempt(TEXT, TEXT) TO aarvethu_app;
+GRANT EXECUTE ON FUNCTION platform.fn_create_guide_profile(UUID, TEXT) TO aarvethu_app;
