@@ -6,14 +6,12 @@ package identity
 import (
 	"context"
 	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
 	"math/big"
 	"net/http"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/aarvethu/server/internal/platform/config"
@@ -90,71 +88,62 @@ func (s *Service) claimLandingRequests(ctx context.Context, tx pgx.Tx, userID, m
 	}
 }
 
-// Register creates a new user, hashes the password, generates JWT tokens, creates a session.
-// Mirrors RegisterModal submit (ARCHITECTURE.md §14.3 S-1).
-func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest, ip, ua string) (*User, string, string, error) {
+// Register creates a new user account and its role profile stubs. It never
+// mints a session or a password credential: the account is created with the
+// unusable `!` password marker (the same marker the email-OTP/Google paths use)
+// and the user authenticates through the shared email-OTP (guide/college) or
+// Google (student) flow (user-directed 2026-10-12: registration must not mint a
+// credential that login never accepts). Mirrors RegisterModal submit
+// (ARCHITECTURE.md §14.3 S-1).
+func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest) (*User, error) {
 	// Validate role + login email first (shared by all roles).
 	if req.Role != "student" && req.Role != "college" && req.Role != "guide" {
-		return nil, "", "", phttp.NewBadRequest("role must be 'student', 'college' or 'guide'")
+		return nil, phttp.NewBadRequest("role must be 'student', 'college' or 'guide'")
 	}
 	if req.Email == "" || !emailRegex.MatchString(req.Email) {
-		return nil, "", "", phttp.NewBadRequest("valid email is required")
+		return nil, phttp.NewBadRequest("valid email is required")
 	}
 
 	if req.Role == "college" {
 		// Partner registration validation — mirrors the reference PartnerWithUs
 		// submit() checks in exact order (aarvethu-app-v8.html:1168-1191).
 		if len(req.CategoryIds) == 0 {
-			return nil, "", "", phttp.NewBadRequest("Pick at least one category.")
+			return nil, phttp.NewBadRequest("Pick at least one category.")
 		}
 		if len(req.CategoryIds) > 8 {
-			return nil, "", "", phttp.NewBadRequest("Pick at most 8 categories.")
+			return nil, phttp.NewBadRequest("Pick at most 8 categories.")
 		}
 		if req.Ownership == "" {
-			return nil, "", "", phttp.NewBadRequest("Select an ownership type.")
+			return nil, phttp.NewBadRequest("Select an ownership type.")
 		}
 		if req.Name == "" {
-			return nil, "", "", phttp.NewBadRequest("Institution name is required.")
+			return nil, phttp.NewBadRequest("Institution name is required.")
 		}
 		if req.OfficialEmail == "" || !emailRegex.MatchString(req.OfficialEmail) {
-			return nil, "", "", phttp.NewBadRequest("Enter a valid official email.")
+			return nil, phttp.NewBadRequest("Enter a valid official email.")
 		}
 		if req.RepName == "" {
-			return nil, "", "", phttp.NewBadRequest("Official representative name is required.")
+			return nil, phttp.NewBadRequest("Official representative name is required.")
 		}
 		if req.State == "" || req.City == "" {
-			return nil, "", "", phttp.NewBadRequest("State and city are required.")
-		}
-		if !hasLetterAndNumber(req.Password) || len(req.Password) < 8 {
-			return nil, "", "", phttp.NewBadRequest("Portal password must be 8+ characters with a letter and a number.")
+			return nil, phttp.NewBadRequest("State and city are required.")
 		}
 	} else if req.Role == "guide" {
 		// Minimal public guide registration (user-directed 2026-10-11): email +
-		// password + name. A guide profile stub is created alongside the user.
-		if req.Password == "" || len(req.Password) < 8 {
-			return nil, "", "", phttp.NewBadRequest("password must be at least 8 characters")
-		}
-		if !hasLetterAndNumber(req.Password) {
-			return nil, "", "", phttp.NewBadRequest("password must contain a letter and a number")
-		}
+		// name. A guide profile stub is created alongside the user. There is no
+		// password — the guide signs in by emailed one-time code.
 		if req.Name == "" {
-			return nil, "", "", phttp.NewBadRequest("name is required")
+			return nil, phttp.NewBadRequest("name is required")
 		}
 	} else {
 		// Student registration checks.
-		if req.Password == "" || len(req.Password) < 8 {
-			return nil, "", "", phttp.NewBadRequest("password must be at least 8 characters")
-		}
-		if !hasLetterAndNumber(req.Password) {
-			return nil, "", "", phttp.NewBadRequest("password must contain a letter and a number")
-		}
 		// Mobile is the student's login identity (user-directed deviation,
 		// 2026-09-15) — required + valid Indian mobile.
 		if req.Mobile == "" || !mobileRegex.MatchString(req.Mobile) {
-			return nil, "", "", phttp.NewBadRequest("a valid 10-digit mobile number is required")
+			return nil, phttp.NewBadRequest("a valid 10-digit mobile number is required")
 		}
 		if req.Name == "" {
-			return nil, "", "", phttp.NewBadRequest("name is required")
+			return nil, phttp.NewBadRequest("name is required")
 		}
 	}
 
@@ -164,38 +153,36 @@ func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest, 
 	// 2026-09-15: active in production too). Aadhaar is removed.
 	if req.Role == "student" && s.otpMockEnabled {
 		if req.OTP == "" || req.OTP != s.otpDevCode {
-			return nil, "", "", phttp.NewBadRequest("invalid OTP")
+			return nil, phttp.NewBadRequest("invalid OTP")
 		}
 	}
 	if !req.Consent {
-		return nil, "", "", phttp.NewBadRequest("consent is required")
+		return nil, phttp.NewBadRequest("consent is required")
 	}
 
 	// Check if email already exists (reference: "That login email is already
 	// registered." for college partners, L1187).
 	existing, err := s.repo.GetUserByEmail(ctx, tx, req.Email)
 	if err != nil && !errors.Is(err, ErrNotFound) {
-		return nil, "", "", fmt.Errorf("check email: %w", err)
+		return nil, fmt.Errorf("check email: %w", err)
 	}
 	if existing != nil {
 		if req.Role == "college" {
-			return nil, "", "", phttp.NewConflict("That login email is already registered.")
+			return nil, phttp.NewConflict("That login email is already registered.")
 		}
-		return nil, "", "", phttp.NewConflict("email already registered")
-	}
-
-	// Hash password with argon2id
-	hash, err := hashPassword(req.Password)
-	if err != nil {
-		return nil, "", "", fmt.Errorf("hash password: %w", err)
+		return nil, phttp.NewConflict("email already registered")
 	}
 
 	// Build user. For a college partner the login user's display name is the
 	// official representative name (reference L1205: newUser.name = repName),
 	// which the portal header shows as "Logged in as {name}".
+	//
+	// PasswordHash is the unusable `!` marker: every role authenticates by email
+	// OTP (student additionally by Google), so registration must not create a
+	// password credential that login would reject.
 	user := &User{
 		Email:        req.Email,
-		PasswordHash: hash,
+		PasswordHash: "!", // unusable — email OTP / Google only
 		Role:         req.Role,
 		Name:         req.Name,
 		Mobile:       req.Mobile,
@@ -237,14 +224,14 @@ func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest, 
 			RepMobile:       req.RepMobile,
 		})
 		if err != nil {
-			return nil, "", "", fmt.Errorf("create college: %w", err)
+			return nil, fmt.Errorf("create college: %w", err)
 		}
 		user.CollegeID = collegeID
 	}
 
 	// Insert user
 	if err := s.repo.CreateUser(ctx, tx, user); err != nil {
-		return nil, "", "", fmt.Errorf("create user: %w", err)
+		return nil, fmt.Errorf("create user: %w", err)
 	}
 
 	// Create student profile if student
@@ -255,34 +242,25 @@ func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest, 
 			Course: req.Course,
 		}
 		if err := s.repo.CreateStudentProfile(ctx, tx, user.ID, prefs); err != nil {
-			return nil, "", "", fmt.Errorf("create student profile: %w", err)
+			return nil, fmt.Errorf("create student profile: %w", err)
 		}
 		// 500 free AARVETHU Credits at account opening (guidance-as-lead
 		// marketplace). Idempotent; students can never top up.
 		if err := s.repo.GrantSignupCredits(ctx, tx, user.ID, signupCreditGrant); err != nil {
-			return nil, "", "", fmt.Errorf("grant signup credits: %w", err)
+			return nil, fmt.Errorf("grant signup credits: %w", err)
 		}
 		// Bind any anonymous "Ask a Guide" landing request for this mobile.
 		s.claimLandingRequests(ctx, tx, user.ID, req.Mobile)
 	}
 	if req.Role == "guide" {
 		if err := s.repo.CreateGuideProfile(ctx, tx, user.ID, user.Name); err != nil {
-			return nil, "", "", fmt.Errorf("create guide profile: %w", err)
+			return nil, fmt.Errorf("create guide profile: %w", err)
 		}
 	}
 
-	// Generate tokens
-	accessToken, refreshToken, err := s.issueTokens(user)
-	if err != nil {
-		return nil, "", "", err
-	}
-
-	// Create session
-	tokenHash := HashToken(refreshToken)
-	expiresAt := time.Now().Add(s.cfg.RefreshTTL)
-	if err := s.repo.CreateSession(ctx, tx, user.ID, tokenHash, ip, ua, expiresAt); err != nil {
-		return nil, "", "", fmt.Errorf("create session: %w", err)
-	}
+	// No session is minted here: the new account must complete the email-OTP
+	// (or Google) sign-in to obtain tokens. This mirrors the auto-provisioned
+	// student flow, which also creates the row without a session.
 
 	// Audit
 	_ = s.repo.InsertAuditLog(ctx, tx, user.Email, user.Role, "Registration", "user:"+user.Email)
@@ -291,55 +269,15 @@ func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest, 
 		_ = s.repo.InsertAuditLog(ctx, tx, user.Email, user.Role, "College partner registration", "college:"+user.CollegeID)
 	}
 
-	return user, accessToken, refreshToken, nil
-}
-
-// Login verifies credentials and issues tokens.
-// Mirrors LoginModal (ARCHITECTURE.md §14.6 X-1).
-func (s *Service) Login(ctx context.Context, tx pgx.Tx, req LoginRequest, ip, ua string) (*User, string, string, error) {
-	// The login lookup is unauthenticated, so the RLS middleware sets no user
-	// context. SetAuthEmailAndGetUserByEmail scopes app.auth_email to this
-	// transaction and runs the users_auth_lookup-gated SELECT in the same
-	// pipelined batch — one round trip, identical RLS semantics.
-	user, err := s.repo.SetAuthEmailAndGetUserByEmail(ctx, tx, req.Email)
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return nil, "", "", phttp.NewUnauthorized("invalid email or password")
-		}
-		return nil, "", "", fmt.Errorf("get user: %w", err)
-	}
-
-	// Verify password
-	if !verifyPassword(req.Password, user.PasswordHash) {
-		return nil, "", "", phttp.NewUnauthorized("invalid email or password")
-	}
-
-	// Check suspension
-	if user.Suspended {
-		return nil, "", "", phttp.NewForbidden("account suspended")
-	}
-
-	// Generate tokens
-	accessToken, refreshToken, err := s.issueTokens(user)
-	if err != nil {
-		return nil, "", "", err
-	}
-
-	// Create session + audit in one pipelined batch (single round trip).
-	tokenHash := HashToken(refreshToken)
-	expiresAt := time.Now().Add(s.loginRefreshTTL(req))
-	if err := s.repo.CreateSessionAndAuditLog(ctx, tx, user.ID, tokenHash, ip, ua, expiresAt, user.Email, user.Role, "Login", "session"); err != nil {
-		return nil, "", "", fmt.Errorf("create session: %w", err)
-	}
-
-	return user, accessToken, refreshToken, nil
+	return user, nil
 }
 
 // CheckEmailRegistered reports whether any user account exists for email.
 // Unauthenticated by design (the /login page needs it before credentials), so
-// it follows the exact Login RLS pattern: scope app.auth_email to the tx first
-// so the users_auth_lookup policy matches (db-schema.md §11). Returns only a
-// boolean — never account metadata — keeping the enumeration surface minimal.
+// it follows the same unauthenticated-lookup RLS pattern as the OTP mint:
+// scope app.auth_email to the tx first so the users_auth_lookup policy matches
+// (db-schema.md §11). Returns only a boolean — never account metadata — keeping
+// the enumeration surface minimal.
 func (s *Service) CheckEmailRegistered(ctx context.Context, tx pgx.Tx, email, role string) (bool, error) {
 	if email == "" || !emailRegex.MatchString(email) {
 		return false, phttp.NewBadRequest("valid email is required")
@@ -358,17 +296,6 @@ func (s *Service) CheckEmailRegistered(ctx context.Context, tx pgx.Tx, email, ro
 		return false, nil
 	}
 	return false, fmt.Errorf("check email: %w", err)
-}
-
-// loginRefreshTTL returns the session/refresh lifetime for a login request:
-// the full configured refresh TTL (30d) when "Remember me" is checked, else a
-// short 24h browser session. Both the session row and the refresh cookie use
-// this same TTL so they stay in sync.
-func (s *Service) loginRefreshTTL(req LoginRequest) time.Duration {
-	if req.RememberMe {
-		return s.cfg.RefreshTTL
-	}
-	return shortSessionTTL
 }
 
 // RequestOTP and VerifyOTP (the legacy mobile+OTP_DEV_CODE student login) were
@@ -541,56 +468,6 @@ func HashPassword(password string) (string, error) {
 	}
 	hash := argon2.IDKey([]byte(password), salt, 3, 64*1024, 4, 32)
 	return fmt.Sprintf("$argon2id$v=19$m=65536,t=3,p=4$%x$%x", salt, hash), nil
-}
-
-func hashPassword(password string) (string, error) { return HashPassword(password) }
-
-// verifyPassword compares a plaintext password against an argon2id hash.
-func verifyPassword(password, hash string) bool {
-	// Parse the hash: $argon2id$v=19$m=65536,t=3,p=4$<salt>$<hash>
-	parts := strings.Split(hash, "$")
-	if len(parts) != 6 {
-		return false
-	}
-	if parts[1] != "argon2id" {
-		return false
-	}
-
-	salt, err := hex.DecodeString(parts[4])
-	if err != nil || len(salt) != 16 {
-		return false
-	}
-
-	otherHash, err := hex.DecodeString(parts[5])
-	if err != nil || len(otherHash) != 32 {
-		return false
-	}
-
-	// Use constant-time comparison
-	computed := argon2.IDKey([]byte(password), salt, 3, 64*1024, 4, 32)
-	if len(computed) != len(otherHash) {
-		return false
-	}
-	for i := range computed {
-		if computed[i] != otherHash[i] {
-			return false
-		}
-	}
-	return true
-}
-
-func hasLetterAndNumber(s string) bool {
-	hasLetter := false
-	hasNumber := false
-	for _, r := range s {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') {
-			hasLetter = true
-		}
-		if r >= '0' && r <= '9' {
-			hasNumber = true
-		}
-	}
-	return hasLetter && hasNumber
 }
 
 // randomAlnum generates a random alphanumeric string of the given length.

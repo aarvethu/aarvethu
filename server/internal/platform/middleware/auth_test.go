@@ -35,7 +35,6 @@ func TestAuthSelfAuthPathsPassWithGarbageCookie(t *testing.T) {
 	// vetoed by a poisoned bearer cookie. This is the regression for the
 	// first-attempt login 401s.
 	for _, path := range []string{
-		"/api/auth/login",
 		"/api/auth/register",
 		"/api/auth/email/check",
 		"/api/auth/email/otp/mint",
@@ -52,7 +51,6 @@ func TestAuthSelfAuthPathsPassWithGarbageCookie(t *testing.T) {
 func TestAuthSelfAuthPathsPassWithNoCookie(t *testing.T) {
 	// The same routes must pass with no cookie at all (fully anonymous).
 	for _, path := range []string{
-		"/api/auth/login",
 		"/api/auth/register",
 		"/api/auth/email/check",
 		"/api/auth/email/otp/mint",

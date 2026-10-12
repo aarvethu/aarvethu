@@ -30,7 +30,6 @@ const AUTH_RETRY_DELAY_MS = 500;
 // of attempting a refresh or flagging an auth failure. Mirrors the server's
 // IsIdentitySelfAuthPath list (server/internal/platform/middleware).
 const AUTH_SELF_401 = new Set([
-  '/auth/login',
   '/auth/register',
   '/auth/email/check',
   '/auth/email/otp/request',

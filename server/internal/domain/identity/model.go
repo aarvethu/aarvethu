@@ -1,5 +1,5 @@
  // Package identity implements the identity domain (platform schema: users, sessions).
- // server-architecture.md §5.1: POST /auth/register, /login, /email/check,
+ // server-architecture.md §5.1: POST /auth/register, /email/check,
  // /refresh, /logout, GET /auth/me.
  package identity
  

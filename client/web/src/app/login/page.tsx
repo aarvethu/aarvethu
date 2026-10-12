@@ -100,6 +100,16 @@ export default function LoginPage() {
     return () => clearTimeout(timer);
   }, [resendIn]);
 
+  // Prefill from a post-registration redirect (/login?email=…&tab=guide|college):
+  // registration mints no session, so the new account signs in here by OTP.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const t = params.get('tab');
+    if (t === 'student' || t === 'guide' || t === 'college') setTab(t);
+    const em = params.get('email');
+    if (em) setEmail(em);
+  }, []);
+
   if (!loading && user) return null;
 
   const finish = (authed: { role: string }) => {

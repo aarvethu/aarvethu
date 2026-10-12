@@ -3,7 +3,6 @@
  // RegisterRequest is the body for POST /auth/register.
  type RegisterRequest struct {
  	Email      string `json:"email"`
- 	Password   string `json:"password"`
  	Mobile     string `json:"mobile"`
  	Role       string `json:"role"`
  	Name       string `json:"name"`
@@ -46,15 +45,6 @@
  	RepMobile       string `json:"repMobile,omitempty"`
  }
  
-// LoginRequest is the body for POST /auth/login.
-type LoginRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	// RememberMe extends the refresh/session TTL from the short default (24h)
-	// to the full configured refresh TTL (default 720h / 30 days).
-	RememberMe bool `json:"rememberMe"`
-}
- 
  // AuthResponse is returned by register and login (without tokens — tokens go in cookies).
  type AuthResponse struct {
  	User User `json:"user"`
@@ -62,8 +52,8 @@ type LoginRequest struct {
 
 // EmailCheckRequest is the body for POST /auth/email/check — the pre-login
 // email existence probe used by the /login partner flow to branch between
-// "reveal password box" (registered) and "open partner registration" (new).
-// Unauthenticated by design, so it is CSRF-exempt like /auth/login.
+// a registered account (proceed to OTP) and an unregistered one (open that
+// role's registration form). Unauthenticated by design, so it is CSRF-exempt.
 type EmailCheckRequest struct {
 	Email string `json:"email"`
 	// Role is the login tab the probe was made from (student|guide|college).

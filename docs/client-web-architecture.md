@@ -78,7 +78,7 @@ route/role dispatch work (§6.1a), and the trust/fidelity rules that govern it
 │   ├── tokens.ts                 # Design tokens (§3.1) + SHELL_THEMES (§6.1a)
 │   ├── use-tab-param.ts          # useTabParam — console ?tab= state (§6.1a)
 │   ├── use-section-param.ts      # College profile ?s= + ?edit= state (§6.1j-a)
-│   ├── auth-context.tsx          # /auth/me session provider + login / requestEmailOtp / loginWithEmailOtp / loginWithGoogle / register / checkEmailRegistered / logout
+│   ├── auth-context.tsx          # /auth/me session provider + requestEmailOtp / loginWithEmailOtp / loginWithGoogle / register / checkEmailRegistered / logout
 │   ├── api-client.ts             # Fetch wrapper: base URL, auth header
 │   ├── realtime.ts               # Singleton WS manager + realtimeHealthy() (§5.6a)
 │   ├── realtime-bridge.tsx       # Renders nothing; maps WS events → QueryClient (§5.6a)
@@ -130,10 +130,10 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
 - **RoleGate** (`need-login.tsx`) captures `pathname + search` as the intent →
   the user returns exactly where they were headed (fixes the lost-deep-link flaw).
 - **TopBar** login → `/login` with **no** intent (fresh-entry policy → role home).
-- **`/login` page**: single surface, two modes (§6.1g) — **Student (OTP)** default
-  (mobile → Send OTP → OTP → `POST /auth/otp/verify`) and **Partner** (email →
-  `POST /auth/email/check` probe → registered: reveal password box → `POST /auth/login`;
-  unregistered: `PartnerRegisterModal`). Success →
+- **`/login` page**: three tabs (Student | Guide | College Partner) — **Student**
+  signs in with Google Identity Services; **Guide**/**College** use email →
+  `POST /auth/email/check` probe → OTP → Verify (see §6.1ay/§6.1ba). Registration
+  mints no session, so a new account completes the OTP/Google sign-in. Success →
   `consumePendingRedirect(roleHome)`; already-authed visitors bounce to their role
   home; suspended accounts show the 403 inline.
 - **Remember-me is real**: `LoginRequest.rememberMe` sets the refresh/session TTL —
@@ -172,8 +172,8 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   self-sustain on either end.
 - **Self-auth 401s surface the server's real error (2026-09-21, user-directed
   deviation §6.1):** a 401 from a self-authenticating bootstrap route
-  (`/auth/login`, `/auth/register`, `/auth/email/check`, `/auth/email/otp/request`,
-  `/auth/email/otp/verify`, `/auth/google/mint`) is a credential outcome — wrong password, invalid OTP,
+  (`/auth/register`, `/auth/email/check`, `/auth/email/otp/request`,
+  `/auth/email/otp/verify`, `/auth/google/mint`) is a credential outcome — invalid OTP,
   suspended account — not a dead session. `api()` routes those 401s directly to
   the caller as the server's parsed body (`ApiError.status, body.error`), with
   **no** refresh attempt and **no** `markAuthFailure()` side effect, so the login
@@ -1047,6 +1047,10 @@ is hidden below `sm` (as before) because the FilterSheet carries the sort on pho
 on `/applications` the sort select is full-width on phones and inline at `sm+`.
 
 ### §6.1p Single-surface `/login` — student OTP + partner email-check flow (user-directed deviation, 2026-09-16)
+> **Superseded (2026-10-12).** The mobile-OTP student mode and the password-box
+> partner mode below are gone: `/login` is now three tabs — Google GIS for
+> students, email OTP for Guide/College (see §6.1ay/§6.1az/§6.1ba). Kept as the
+> historical design record only; do not implement from this section.
 The `/login` page drops its two-tab switcher for **one page, two modes** — no tabs:
 
 - **MODE A — Student (OTP), default.** Unchanged mobile → Send OTP (dev mock) →
@@ -2966,8 +2970,9 @@ Five user-directed landing changes plus one shared primitive, no server change.
   → OTP field → **Verify & Continue**. Demo/staff credential chips are removed.
   Post-login routing uses the internal pending-redirect store, never a URL param.
   Unknown `college` → `/partner?loginEmail=`; unknown `guide` → `/guide-register?loginEmail=`.
-- **`/guide-register`** — minimal public guide onboarding (name/email/password),
-  prefilled from the login email; calls `register({role:'guide'})`.
+- **`/guide-register`** — minimal public guide onboarding (name/email),
+  prefilled from the login email; calls `register({role:'guide'})` (no password —
+  registration mints no session and the guide signs in by emailed one-time code).
 - **`/verify-mobile`** — student mobile gate. `useRoleGate` (need-login.tsx)
   redirects any student with `needs_mobile_verification` from every console route;
   `api()` broadcasts `aarvethu:mobile-required` (MOBILE_REQUIRED_EVENT) on a 428 and
@@ -3016,7 +3021,7 @@ Five user-directed landing changes plus one shared primitive, no server change.
   The mobile transport routes `/auth/email/otp/*` to `AARVETHU_WEB_URL` (the web
   origin); everything else stays on the Go gateway. `access_token`/`refresh_token`
   from the mint response are stored as the bearer grant.
-- **Env.** `client/web/.env.example` documents `SMTP_*`, `OTP_EMAIL_SECRET`,
+- **Env.** `client/web/.env` documents `SMTP_*`, `OTP_EMAIL_SECRET`,
   `OTP_STORE_DSN`, `API_INTERNAL_URL`.
 
 ### §6.1ba Student login via Google GIS (user-directed 2026-10-12)
@@ -3055,8 +3060,10 @@ Five user-directed landing changes plus one shared primitive, no server change.
   (default 6), mirroring the server `OTP_LENGTH`, so the former 7–8 digit
   mismatch cannot occur.
 - **Registration notice.** `/guide-register` and the college partner form show a
-  one-line notice that login is by emailed one-time code (no portal password to
-  remember) — registration stays password-based (fast path).
+  one-line notice that login is by emailed one-time code (no portal password).
+  Registration mints **no session and no password** — the account is created with
+  the unusable `!` marker and the user completes the OTP sign-in (user-directed
+  2026-10-12; the former password-based fast path is retired).
 - **Mobile unchanged (Option A).** The mobile app keeps the Vercel email-OTP flow;
   Google (GIS) is web-only.
 

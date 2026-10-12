@@ -5,7 +5,8 @@
 //
 // The page owns the surrounding header/hero + benefits strip; this component
 // owns the 19-field form, its validation, the real register() mutation, the
-// submit button and the success redirect to /college/onboarding. The
+// submit button and the post-registration redirect to the email-OTP sign-in
+// (registration mints no session). The
 // "Institution type" field is a single-select dropdown sourced from the
 // admin-authored category taxonomy (GET /colleges/categories, migration 074);
 // the selected category id is submitted as a one-element categoryIds array.
@@ -22,7 +23,6 @@ import { useToast } from '@/lib/toast-context';
 import { useCollegeCategories } from '@/hooks/use-college-categories';
 
 const EMAIL_RE = /^[^@]+@[^@]+\.[^@]+$/;
-const PASSWORD_OK = (p: string) => p.length >= 8 && /[a-zA-Z]/.test(p) && /[0-9]/.test(p);
 
 /** Button label shown while submitting. Defaults to 'Register institution'. */
 export function PartnerRegistrationForm({
@@ -64,7 +64,6 @@ export function PartnerRegistrationForm({
     pin: '',
     address: '',
     loginEmail: initialLoginEmail || '',
-    loginPassword: '',
   };
   const [form, setForm] = useState(blank);
   const set = (k: keyof typeof blank) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -82,7 +81,6 @@ export function PartnerRegistrationForm({
     if (!form.repName) errors.push('Official representative name is required.');
     if (!form.state || !form.city) errors.push('State and city are required.');
     if (!EMAIL_RE.test(form.loginEmail)) errors.push('Enter a valid login email for the college portal.');
-    if (!PASSWORD_OK(form.loginPassword)) errors.push('Portal password must be 8+ characters with a letter and a number.');
     if (errors.length) {
       notify(errors[0]);
       return;
@@ -92,7 +90,6 @@ export function PartnerRegistrationForm({
     try {
       await register({
         email: form.loginEmail,
-        password: form.loginPassword,
         name: form.name,
         role: 'college',
         consent,
@@ -113,9 +110,11 @@ export function PartnerRegistrationForm({
         pin: form.pin,
         address: form.address,
       });
-      notify('Institution registered — complete your profile to submit for verification.');
+      notify('Institution registered — sign in with the one-time code we email you, then complete your profile to submit for verification.');
       onSuccess?.();
-      router.push('/college/onboarding');
+      // No session is minted by registration — send the partner to the OTP
+      // sign-in with the login email prefilled.
+      router.push(`/login?email=${encodeURIComponent(form.loginEmail)}&tab=college`);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Registration failed.');
       setSubmitting(false);
@@ -251,13 +250,6 @@ export function PartnerRegistrationForm({
           <Field label="Login email">
             <TInput value={form.loginEmail} onChange={(e) => set('loginEmail')(e.target.value)} />
           </Field>
-          <Field label="Password">
-            <TInput
-              type="password"
-              value={form.loginPassword}
-              onChange={(e) => set('loginPassword')(e.target.value)}
-            />
-          </Field>
         </div>
       </Card>
 
@@ -306,8 +298,8 @@ export function PartnerRegistrationForm({
       </label>
 
       <div className="rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs text-blue-800">
-        Next time you sign in, we&apos;ll email you a one-time code — no portal
-        password to remember.
+        You&apos;ll sign in with a one-time code we email you — no portal
+        password to create or remember.
       </div>
 
       <Btn className="w-full" onClick={submit} disabled={submitting || !consent}>

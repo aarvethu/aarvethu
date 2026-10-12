@@ -1,6 +1,8 @@
- // auth-context.tsx — client session management for AARVETHU.
- // Backed by the Go identity API: POST /auth/login, /auth/register,
- // /auth/logout, GET /auth/me (server sets/clears httpOnly cookies).
+// auth-context.tsx — client session management for AARVETHU.
+// Backed by the Go identity API: POST /auth/register (no session — creates the
+// account only), /auth/email/otp/verify, /auth/google/mint, /auth/logout and
+// GET /auth/me (server sets/clears httpOnly cookies). There is no password
+// login path.
  //
  // This replaces the reference's plaintext session (aarvethu_session_v2) with
  // real cookie-auth. Session shape mirrors server identity.User.
@@ -47,7 +49,6 @@ import {
  
   interface RegisterInput {
     email: string;
-    password: string;
     // Required for students (the login identity); absent for college partners.
     mobile?: string;
     name: string;
@@ -87,7 +88,6 @@ import {
     user: AuthUser | null;
     loading: boolean; // true while initial /me resolves
     connection: ApiConnectivity;
-    login: (email: string, password: string, rememberMe?: boolean) => Promise<AuthUser>;
     // Production email+OTP flow (public guide/college logins).
     requestEmailOtp: (email: string, role: AuthRole) => Promise<void>;
     loginWithEmailOtp: (email: string, role: AuthRole, otp: string, rememberMe?: boolean) => Promise<AuthUser>;
@@ -165,19 +165,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
      };
    }, []);
  
-    const login = useCallback(
-      async (email: string, password: string, rememberMe?: boolean) => {
-        const res = await api<AuthResponse>('/auth/login', {
-          method: 'POST',
-          body: JSON.stringify({ email, password, rememberMe: !!rememberMe }),
-        });
-        setUser(res.user);
-        return res.user;
-      },
-      []
-    );
-
-     // Production email+OTP flow (user-directed 2026-10-11). The OTP lifecycle
+    // Production email+OTP flow (user-directed 2026-10-11). The OTP lifecycle
      // now lives in the Vercel route handlers; the same-origin paths are
      // unchanged, so these callers are unaffected apart from richer error codes.
      const requestEmailOtp = useCallback(async (email: string, role: AuthRole) => {
@@ -233,13 +221,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, []);
 
  
+    // Registration creates the account + role profile stubs but mints NO
+    // session (server Register). The caller must complete the shared email-OTP
+    // (guide/college) or Google (student) sign-in; this never touches `user`.
     const register = useCallback(async (input: RegisterInput) => {
       const { role, ...rest } = input;
       const res = await api<AuthResponse>('/auth/register', {
         method: 'POST',
         body: JSON.stringify({ ...rest, role: role || 'student' }),
       });
-      setUser(res.user);
       return res.user;
     }, []);
 
@@ -278,7 +268,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    }, []);
  
    return (
-      <AuthContext.Provider value={{ user, loading, connection, login, requestEmailOtp, loginWithEmailOtp, loginWithGoogle, requestStudentMobile, verifyStudentMobile, register, checkEmailRegistered, logout, refresh }}>
+      <AuthContext.Provider value={{ user, loading, connection, requestEmailOtp, loginWithEmailOtp, loginWithGoogle, requestStudentMobile, verifyStudentMobile, register, checkEmailRegistered, logout, refresh }}>
        {children}
      </AuthContext.Provider>
    );

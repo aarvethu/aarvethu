@@ -201,8 +201,7 @@ func primaryKey(r *http.Request, class, ip, secret string, isProduction bool) (s
 // are exactly the pre-session routes whose response already sets cookies.
 func isCredentialPath(path string) bool {
 	switch path {
-	case "/api/auth/login",
-		"/api/auth/register",
+	case "/api/auth/register",
 		"/api/auth/otp/request",
 		"/api/auth/otp/verify",
 		"/api/auth/email/check",

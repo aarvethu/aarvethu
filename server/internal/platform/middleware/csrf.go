@@ -20,8 +20,8 @@
 //
 // A small set of pre-session and session-recovery routes is exempt (isCSRFExempt)
 // because the double-submit pair cannot exist or must not be required there:
-//   - login, register, otp/request, otp/verify — the first mutations a client
-//     makes; they carry no prior session, so no CSRF token exists yet. The
+//   - register, email/check, otp/request, otp/verify — the first mutations a
+//     client makes; they carry no prior session, so no CSRF token exists yet. The
 //     aarvethu_csrf cookie is issued in their response, and all subsequent
 //     mutations require it.
 //   - refresh — session recovery. It is already protected by SameSite=Lax (a
@@ -53,7 +53,7 @@ func CSRF(client valkey.Client) func(http.Handler) http.Handler {
 // and therefore must not be gated by an outer credential-bearing middleware.
 // This is the single source of truth shared by CSRF (which must not require
 // the double-submit pair here) and Auth (which must not reject these on a
-// stale/invalid aarvethu_at cookie). login/register/email/check
+// stale/invalid aarvethu_at cookie). register/email/check
 // are the bootstrap routes that issue the aarvethu_csrf cookie in their
 // response; refresh re-issues it on rotation; logout must never be
 // CSRF-blockable.
@@ -75,8 +75,7 @@ func CSRF(client valkey.Client) func(http.Handler) http.Handler {
 // is exempt and bounded by the credential/strict limiter and a 4KB body cap.
 func IsIdentitySelfAuthPath(path string) bool {
 	switch path {
-	case "/api/auth/login",
-		"/api/auth/register",
+	case "/api/auth/register",
 		"/api/auth/email/check",
 		"/api/auth/email/otp/mint",
 		"/api/auth/google/mint",

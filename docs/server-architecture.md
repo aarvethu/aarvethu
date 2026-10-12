@@ -102,17 +102,16 @@
  
  | Method | Path | Role | Body / Params | Returns | Service | Why (trace) |
  |---|---|---|---|---|---|---|
- | POST | `/auth/register` | Public | `{email, password, mobile, role, name, dob?, otp?, ...}` | `{user}` + `Set-Cookie: aarvethu_at, aarvethu_rt` (httpOnly) | `auth_service.Register` | §14.3 S-1, §2.1 |
-  | POST | `/auth/login` | Public | `{email, password, rememberMe}` | `{user}` + `Set-Cookie: aarvethu_at, aarvethu_rt` (httpOnly) | `auth_service.Login` | §14.6 X-1 (legacy API clients; admin/support are OTP-only) |
-  | POST | `/auth/email/check` | Public | `{email}` | `{registered: boolean}` | `identity.Service.CheckEmailRegistered` | `/login` partner email-existence probe — boolean only, no account metadata (single-surface login, client-web-architecture.md §6.1g); also records the silent unregistered guide/college `platform.login_attempts` feed |
+ | POST | `/auth/register` | Public | `{email, mobile, role, name, dob?, otp?, ...}` | `{user}` (no session minted — sign-in is email OTP / Google) | `identity.Service.Register` | §14.3 S-1, §2.1 |
+  | POST | `/auth/email/check` | Public | `{email}` | `{registered: boolean}` | `identity.Service.CheckEmailRegistered` | `/login` partner email-existence probe — boolean only, no account metadata (three-tab login, client-web-architecture.md §6.1ay/§6.1ba); also records the silent unregistered guide/college `platform.login_attempts` feed |
   | POST | `/auth/email/otp/mint` | Internal (HMAC) | `{email, role, rememberMe}` | `{user, access_token, refresh_token}` + `Set-Cookie: aarvethu_at, aarvethu_rt, aarvethu_csrf` | `identity.Service.MintEmailSession` | Session-mint bridge called by the Vercel OTP verify handler after it consumed a valid code. Authenticated by `X-Internal-Signature` (HMAC-SHA256 over the raw body, `OTP_EMAIL_SECRET`) + a fresh `X-Internal-Timestamp`; never browser-callable. Auto-provisions students, stamps `email_verified_at`, claims landing requests, writes the `Login` audit row + `platform.sessions` (server-architecture.md §5.24) |
   | POST | `/auth/refresh` | Public | (reads `aarvethu_rt` cookie) | `{accessToken, refreshToken}` + rotates `Set-Cookie` | `auth_service.Refresh` | Token rotation |
  | POST | `/auth/logout` | Authenticated | — | `204` + `Set-Cookie: ...; Max-Age=0` (clears cookies) | `auth_service.Logout` | §14.6 X-2 |
  | GET | `/auth/me` | Authenticated | — | `{user}` | `auth_service.Me` | Session restore |
 
- > **Token delivery — httpOnly cookies, not response-body strings.** Login/register/refresh set two httpOnly, Secure, SameSite=Lax cookies: `aarvethu_at` (access token, 15m) and `aarvethu_rt` (refresh token, 30d). The response body returns only the `user` object — the tokens never appear in JS-readable space. The reference (line 692) kept `session` in `localStorage`; this is the deliberate security upgrade (removes the XSS token-leak vector). See `client-web-architecture.md` §5.5 for the client side and §4.1/§4.4 for the server middleware.
+ > **Token delivery — httpOnly cookies, not response-body strings.** The email-OTP/Google mint and refresh responses set two httpOnly, Secure, SameSite=Lax cookies: `aarvethu_at` (access token, 15m) and `aarvethu_rt` (refresh token, 30d). The response body returns only the `user` object — the tokens never appear in JS-readable space. `POST /auth/register` mints no session and sets no cookie. The reference (line 692) kept `session` in `localStorage`; this is the deliberate security upgrade (removes the XSS token-leak vector). See `client-web-architecture.md` §5.5 for the client side and §4.1/§4.4 for the server middleware.
  
-  > **Public email OTP now lives in the web client (user-directed 2026-10-11b).** `POST /api/auth/email/otp/{request,verify}` are App Router handlers in `client/web` on Vercel (Nodemailer + `platform.fn_email_otp_*`), not Go routes — they take precedence over the `/api/:path*` rewrite. The Go server keeps only `/auth/email/otp/mint` (§5.24). The retired `/auth/otp/*` mobile+`OTP_DEV_CODE` login is gone; student *registration* still carries the `OTP_DEV_CODE` dev-mock check gated by `OTP_MOCK_ENABLED` (AGENTS.md §3.2). `/auth/login` (email+password) remains for legacy API clients only — **admin/support are OTP-only** (migration 077 writes them the unusable `!` marker).
+  > **Public email OTP now lives in the web client (user-directed 2026-10-11b).** `POST /api/auth/email/otp/{request,verify}` are App Router handlers in `client/web` on Vercel (Nodemailer + `platform.fn_email_otp_*`), not Go routes — they take precedence over the `/api/:path*` rewrite. The Go server keeps only `/auth/email/otp/mint` (§5.24). The retired `/auth/otp/*` mobile+`OTP_DEV_CODE` login is gone; the public `/auth/login` email+password route is **also retired (user-directed 2026-10-12)** — every role signs in through email OTP (student additionally by Google) and registration mints no session, so no password bypass survives. Student *registration* still carries the `OTP_DEV_CODE` dev-mock check gated by `OTP_MOCK_ENABLED` (AGENTS.md §3.2), and **admin/support are OTP-only** (migration 077 writes them the unusable `!` marker).
 
   > **CSRF double-submit — exemptions (`platform/middleware/csrf.go`, `isCSRFExempt`).**
   > All POST/PATCH/DELETE require `aarvethu_csrf` cookie == `X-CSRF-Token` header,
@@ -1197,7 +1196,7 @@ drops the retired Clerk `clerk_id` column.
   server knobs. The mobile gate's `MOBILE_OTP_MOCK` remains.
 - **Vercel env.** `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
   `SMTP_SENDER`, `OTP_EMAIL_SECRET`, `OTP_STORE_DSN`, `API_INTERNAL_URL` (see
-  `client/web/.env.example`). `OTP_EMAIL_SECRET` must match the value on Render.
+  `client/web/.env`). `OTP_EMAIL_SECRET` must match the value on Render.
 - **Guard.** 075 routes through the owner pool (`needsSuperuser`); schema relations/
   columns/functions registered in `db.schema`; `fn_create_guide_profile` added to
   `requiredFunctions`. 077 (staff OTP role widening) also routes through the owner

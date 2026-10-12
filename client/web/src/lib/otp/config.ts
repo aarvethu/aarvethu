@@ -27,7 +27,7 @@ export type OtpConfig = {
 };
 
 // Default prose sender. The welcome address/domain is NOT hardcoded — override
-// SMTP_SENDER in the Vercel dashboard / .env.local.
+// SMTP_SENDER in the Vercel dashboard / .env.
 const DEFAULT_SENDER = 'AARVETHU <hicoretechofficial@gmail.com>';
 
 function intEnv(name: string, fallback: number): number {

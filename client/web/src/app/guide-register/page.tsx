@@ -1,8 +1,9 @@
 // /guide-register — minimal public guide onboarding (user-directed 2026-10-11).
 // Reached only from the /login Guide tab when the email is not yet registered.
-// Creates platform.users(role=guide) + a guide profile stub, then signs the
-// guide into the guide console. Kept intentionally small (email + name +
-// password); richer guide details are completed later from the console.
+// Creates platform.users(role=guide) + a guide profile stub, then sends the
+// guide to the email-OTP sign-in. Kept intentionally small (email + name);
+// richer guide details are completed later from the console. There is no
+// password — the guide signs in by emailed one-time code.
 'use client';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -12,7 +13,6 @@ import { Btn, Field, TInput } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { useAuth } from '@/lib/auth-context';
 import { ApiTransportError, RateLimitError } from '@/lib/api-client';
-import { consumePendingRedirect } from '@/lib/auth-redirect';
 import logoUrl from '@/assets/logo.webp';
 import loginImageUrl from '@/assets/login_image.webp';
 import { StudentCard } from '@/components/ui/student-card';
@@ -41,7 +41,6 @@ export default function GuideRegisterPage() {
   const { user, loading, register } = useAuth();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
-  const [password, setPassword] = useState('');
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -61,16 +60,13 @@ export default function GuideRegisterPage() {
     setError('');
     if (!EMAIL_RE.test(email)) return setError('Enter a valid email address.');
     if (!name.trim()) return setError('Enter your name.');
-    if (password.length < 8) return setError('Password must be at least 8 characters.');
-    if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
-      return setError('Password must contain a letter and a number.');
-    }
     if (!consent) return setError('Please accept the terms to continue.');
     setBusy(true);
     try {
-      const authed = await register({ role: 'guide', email, name: name.trim(), password, consent });
-      router.replace(consumePendingRedirect('/guide/dashboard'));
-      void authed;
+      await register({ role: 'guide', email, name: name.trim(), consent });
+      // No session is minted by registration — send the guide to the OTP
+      // sign-in with the email prefilled.
+      router.replace(`/login?email=${encodeURIComponent(email)}&tab=guide`);
     } catch (e) {
       setError(requestError(e, 'Registration failed'));
       setBusy(false);
@@ -101,8 +97,8 @@ export default function GuideRegisterPage() {
           </p>
 
           <div className="rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs text-blue-800 mb-5">
-            Next time you sign in, we&apos;ll email you a one-time code — no
-            password to remember.
+            You&apos;ll sign in with a one-time code we email you — no password
+            to create or remember.
           </div>
 
           {error && <StudentInlineError className="mb-3 text-center text-xs">{error}</StudentInlineError>}
@@ -113,9 +109,6 @@ export default function GuideRegisterPage() {
             </Field>
             <Field label="Email">
               <TInput value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" type="email" autoComplete="email" />
-            </Field>
-            <Field label="Password">
-              <TInput value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" type="password" autoComplete="new-password" />
             </Field>
             <label className="flex items-start gap-2 text-sm cursor-pointer" style={{ color: C.body }}>
               <input type="checkbox" className="mt-0.5" checked={consent} onChange={(e) => setConsent(e.target.checked)} />

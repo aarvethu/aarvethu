@@ -1,5 +1,5 @@
 // Package identity — HTTP handler.
-// Routes: POST /auth/register, /login, /email/check, /email/otp/mint,
+// Routes: POST /auth/register, /email/check, /email/otp/mint,
 // /google/mint, /student/mobile/{request,verify}, /refresh,
 // /logout, GET /auth/me. Staff (admin/support) authenticate through the same
 // /auth/email/otp/mint bridge as everyone else — there is no password route.
@@ -38,7 +38,10 @@ func NewHandler(svc *Service, isProduction bool, rateCfg config.RateLimitConfig,
 	return &Handler{svc: svc, isProduction: isProduction, rateCfg: rateCfg, otpEmailSecret: otpEmailSecret}
 }
 
-// Register handles POST /auth/register.
+// Register handles POST /auth/register. It creates the account + role profile
+// stubs but mints NO session — the new user must complete the shared email-OTP
+// (guide/college) or Google (student) sign-in. Registration stays an anonymous
+// pre-session route, so it remains CSRF/Auth-exempt.
 func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	tx := pmw.GetTx(r.Context())
 	if tx == nil {
@@ -52,54 +55,13 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ip := pmw.ClientIP(r, h.rateCfg)
-	ua := r.UserAgent()
-
-	user, access, refresh, err := h.svc.Register(r.Context(), tx, req, ip, ua)
+	user, err := h.svc.Register(r.Context(), tx, req)
 	if err != nil {
 		phttp.WriteError(w, err)
 		return
 	}
-
-	// Issue CSRF token for the new session
-	pmw.IssueCSRFToken(w, h.isProduction)
-
-	// Set auth cookies
-	h.svc.SetAuthCookies(w, access, refresh, h.svc.cfg.RefreshTTL, h.isProduction)
 
 	phttp.JSON(w, http.StatusCreated, AuthResponse{User: *user})
-}
-
-// Login handles POST /auth/login.
-func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
-	tx := pmw.GetTx(r.Context())
-	if tx == nil {
-		phttp.Error(w, http.StatusInternalServerError, "no transaction")
-		return
-	}
-
-	var req LoginRequest
-	if err := phttp.Decode(r, &req); err != nil {
-		phttp.Error(w, http.StatusBadRequest, "invalid request body")
-		return
-	}
-
-	ip := pmw.ClientIP(r, h.rateCfg)
-	ua := r.UserAgent()
-
-	user, access, refresh, err := h.svc.Login(r.Context(), tx, req, ip, ua)
-	if err != nil {
-		phttp.WriteError(w, err)
-		return
-	}
-
-	// Issue CSRF token
-	pmw.IssueCSRFToken(w, h.isProduction)
-
-	// Set auth cookies (refresh MaxAge matches the session's remember-me TTL)
-	h.svc.SetAuthCookies(w, access, refresh, h.svc.loginRefreshTTL(req), h.isProduction)
-
-	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
 }
 
 // RequestOTP and VerifyOTP (legacy mobile+OTP_DEV_CODE student login) were
@@ -137,7 +99,7 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Re-issue CSRF token (keeps the csrf cookie alive as the session rolls) +
-	// rotate cookies. Mirrors Login/VerifyOTP.
+	// rotate cookies. Mirrors EmailOTPMint/GoogleMint.
 	pmw.IssueCSRFToken(w, h.isProduction)
 	h.svc.SetAuthCookies(w, access, refresh, h.svc.cfg.RefreshTTL, h.isProduction)
 
@@ -362,7 +324,6 @@ func (h *Handler) StudentMobileVerify(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) Routes(r chi.Router) {
 	r.Route("/auth", func(r chi.Router) {
 		r.Post("/register", h.Register)
-		r.Post("/login", h.Login)
 		r.Post("/email/check", h.CheckEmail)
 		r.Post("/email/otp/mint", h.EmailOTPMint)
 		r.Post("/google/mint", h.GoogleMint)

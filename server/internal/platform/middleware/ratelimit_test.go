@@ -153,7 +153,7 @@ func TestBudgetForClassifies(t *testing.T) {
 		{http.MethodPost, "/api/partners", 120, "strict"},
 		{http.MethodGet, "/api/notifications", 120, "strict"},
 		{http.MethodGet, "/api/ws/ticket", 120, "strict"},
-		{http.MethodPost, "/api/auth/login", 120, "strict"},
+		{http.MethodPost, "/api/auth/register", 120, "strict"},
 		{http.MethodGet, "/api/student/profile", 120, "strict"},
 		{http.MethodGet, "/healthz", 0, "internal"},
 		{http.MethodGet, "/", 0, "internal"},
@@ -250,7 +250,6 @@ func TestStrictKeyFallsBackToClientID(t *testing.T) {
 func TestStrictIssuesCIDOnlyOnCredentialPaths(t *testing.T) {
 	const secret = "0123456789abcdef0123456789abcdef"
 	credential := []string{
-		"/api/auth/login",
 		"/api/auth/register",
 		"/api/auth/otp/request",
 		"/api/auth/otp/verify",
@@ -275,7 +274,7 @@ func TestStrictIssuesCIDOnlyOnCredentialPaths(t *testing.T) {
 
 // TestIsCredentialPath verifies the bootstrap-route allowlist is exact.
 func TestIsCredentialPath(t *testing.T) {
-	if !isCredentialPath("/api/auth/login") || !isCredentialPath("/api/auth/otp/verify") {
+	if !isCredentialPath("/api/auth/register") || !isCredentialPath("/api/auth/otp/verify") {
 		t.Fatal("isCredentialPath rejected a credential bootstrap route")
 	}
 	if isCredentialPath("/api/auth/refresh") || isCredentialPath("/api/auth/me") || isCredentialPath("/api/notifications") {
@@ -289,15 +288,15 @@ func TestIPCeilingPolicy(t *testing.T) {
 	cfg := defaultRateCfg()
 	cfg.CredentialIPCeilingPerMinute = 100
 	tests := []struct {
-		name        string
-		class, key  string
-		path        string
-		wantName    string
-		wantLimit   int
-		wantReason  string
+		name       string
+		class, key string
+		path       string
+		wantName   string
+		wantLimit  int
+		wantReason string
 	}{
 		{"public read", "public", "c:abc", "/api/colleges", "ipceil", 3000, "ip_ceiling"},
-		{"credential route", "strict", "c:abc", "/api/auth/login", "credceil", 100, "credential_ip_ceiling"},
+		{"credential route", "strict", "c:abc", "/api/auth/register", "credceil", 100, "credential_ip_ceiling"},
 		{"strict identity key skips ceiling", "strict", "u:user-1", "/api/notifications", "", 0, ""},
 		{"strict client key gets ceiling", "strict", "c:abc", "/api/notifications", "strictceil", 3000, "strict_ip_ceiling"},
 		{"strict ip key gets ceiling", "strict", "ip:1.2.3.4", "/api/notifications", "strictceil", 3000, "strict_ip_ceiling"},
@@ -317,7 +316,7 @@ func TestIPCeilingPolicy(t *testing.T) {
 // names the endpoint in its body response, and never leaks a 5xx.
 func TestWriteLimitedSetsAttribution(t *testing.T) {
 	now := time.Date(2026, 9, 24, 10, 30, 15, 0, time.UTC)
-	r := httptest.NewRequest(http.MethodPost, "/api/auth/login", nil)
+	r := httptest.NewRequest(http.MethodPost, "/api/auth/register", nil)
 	rec := httptest.NewRecorder()
 	writeLimited(rec, r, "strict", "c:abc", 101, 100, now, "credential_ip_ceiling")
 	if rec.Code != http.StatusTooManyRequests {

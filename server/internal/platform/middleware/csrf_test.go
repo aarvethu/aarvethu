@@ -31,7 +31,6 @@ func doRequest(method, path string, cookie string, header string) *httptest.Resp
 func TestCSRFExemptPaths(t *testing.T) {
 	// Pre-session / session-recovery POSTs must pass with no cookies at all.
 	exempt := []string{
-		"/api/auth/login",
 		"/api/auth/register",
 		"/api/auth/email/check",
 		"/api/auth/email/otp/mint",

@@ -207,7 +207,7 @@ failed login).
 
 ### Cold-wake login timeout + region alignment (2026-09-27)
 
-**Symptom:** the first `POST /api/auth/login` (or `/auth/email/check` /
+**Symptom:** the first `POST /api/auth/register` (or `/auth/email/check` /
 `/auth/email/otp/request`) after an idle period fails with the client message "The
 service took too long to respond. Please try again."; the *second* attempt
 succeeds. This is Neon scale-to-zero: the aborted first request wakes the
@@ -235,7 +235,7 @@ DB round trips on the login path, and the cold-wake ping penalty.
    from ~400 ms to <50 ms, and a warm login from ~4.6 s to ~1.5–2 s.
 
 **Verify the cold path:** idle the API/database for ≥5 minutes, then send a
-single `POST /api/auth/login`; it must succeed within the 15s auth deadline
+single `POST /api/auth/register`; it must succeed within the 15s auth deadline
 (and normally well under 10s once the region is aligned).
 
 > **`/healthz` now reports pgxpool stats** (`pool.total_conns`, `idle_conns`,
@@ -245,7 +245,7 @@ single `POST /api/auth/login`; it must succeed within the 15s auth deadline
 
 ### Rate-limit 429 triage (2026-09-28, revised 2026-09-29)
 
-**Symptom:** `/api/auth/login` and/or `/api/auth/me` intermittently returns
+**Symptom:** `/api/auth/email/check` and/or `/api/auth/me` intermittently returns
 429; a saturated window renders the client logged-out, and the login flow then
 429s too. Landscape reads can be rejected at the same time; the page recovers
 only after the window refills.
@@ -257,7 +257,7 @@ were charged to the strict class; and `burst` *replaced* rather than *extended*
 the per-minute limit (`max(limit, burst)`), so the documented knobs were dead.
 
 **Why it recurred (2026-09-29 forensics):** tokenless strict requests — the
-always-tokenless `POST /api/auth/login` and a returning visitor's `/auth/me`
+always-tokenless `POST /api/auth/email/check` and a returning visitor's `/auth/me`
 (15-min access cookie expired, 30-day CSRF cookie alive) — were keyed by the
 resolved IP. With `TRUSTED_PROXY_HOPS=1` the resolved IP was Render's **private
 internal LB node** (`10.x`), so every user routed to that node shared one
@@ -303,7 +303,7 @@ generous.
 
 **Verify locally:** run the API with `RATE_LIMIT_STRICT_PER_MINUTE=5` and
 `RATE_LIMIT_STRICT_BURST=0`, then confirm `RateLimit-*` + `Retry-After` headers,
-the logged `rate limited` line carries `path`, the key sequence on `/auth/login`
+the logged `rate limited` line carries `path`, the key sequence on `/auth/register`
 is `ip:` → `c:` → `u:`, the credential ceiling trips on the 101st attempt, and
 `/healthz` is never limited.
 
@@ -552,7 +552,7 @@ owner DSN, and are unchanged.
 > the Go + Vercel OTP path is verified.
 >
 > **Vercel env (Production + Preview), set in the dashboard**
-> (see `client/web/.env.example`): `SMTP_HOST` (= `smtp.gmail.com`),
+> (see `client/web/.env`): `SMTP_HOST` (= `smtp.gmail.com`),
 > `SMTP_PORT` (= 587), `SMTP_USERNAME`, `SMTP_PASSWORD` (Gmail App Password),
 > `SMTP_SENDER` (= `AARVETHU <…>`), `OTP_EMAIL_SECRET` (shared HMAC secret),
 > `OTP_STORE_DSN` (the Neon DSN, `aarvethu_app` role), `API_INTERNAL_URL`
