@@ -1100,7 +1100,7 @@ the column is written only as the NAME of the college's primary category, so the
   name the table in a subquery before it exists, which would abort `--verify`).
   `seed/seed.sql` rebuilds the link rows after its TRUNCATE CASCADE.
 
-### 5.24 Auth: web-owned email OTP, Clerk students, Go session-mint bridge, OTP-only staff login, mobile-verify gate (user-directed 2026-10-11; restructured 2026-10-11b; Clerk students 2026-10-12)
+### 5.24 Auth: web-owned email OTP, Google (GIS) students, Go session-mint bridge, OTP-only staff login, mobile-verify gate (user-directed 2026-10-11; restructured 2026-10-11b; Google students 2026-10-12)
 
 The email OTP **lifecycle** (generate → store → mail → verify) lives in the web
 client on Vercel, not the Go server (user-directed 2026-10-11b: "Server SMTP
@@ -1110,11 +1110,14 @@ and retained** — no retirement migration: `platform.email_otps` +
 `platform.fn_email_otp_store`/`fn_email_otp_consume` are now called by the
 Vercel handlers instead of Go, so the DB security posture (hashed, single-use,
 expiring, attempt-capped, resend-cooldown) is preserved exactly. 077 appends the
-staff role widening (below); 076 adds the Clerk student link.
+staff role widening (below); 078 adds the Google student link (`google_sub`) and
+drops the retired Clerk `clerk_id` column.
 
 - **Users columns.** `platform.users.email_verified_at`, `mobile_verified_at`
   (both nullable). `email_verified_at` is set by the mint bridge on the first
   successful OTP; `mobile_verified_at` when the student mobile gate passes.
+  `platform.users.google_sub` (nullable + partial unique index, migration 078) is
+  the stable Google account id (ID-token `sub`) linked at first Google login.
 - **`platform.email_otps`** — short-lived, hashed codes. Called from Vercel
   (`client/web/src/lib/otp/store.ts`, `OTP_STORE_DSN`, `aarvethu_app` role):
   `fn_email_otp_store` enforces the resend cooldown; `fn_email_otp_consume`
@@ -1144,20 +1147,26 @@ staff role widening (below); 076 adds the Clerk student link.
     is a 403, and an unknown/suspended/other-role email is a 404/403 — so no one
     can mint a privileged session from an arbitrary email (user-directed
     2026-10-12, `077_staff_email_otp.sql`).
-  - `POST /api/auth/clerk/mint {rememberMe}` — **Vercel** App Router handler
-    (`client/web/src/app/api/auth/clerk/mint/route.ts`) for the **Student** tab
-    (user-directed 2026-10-12). Verifies the Clerk session with `auth()` +
-    `currentUser()` (primary email), then calls the Go bridge; fails closed 503
-    when the Clerk keys are absent.
-  - `POST /auth/clerk/mint {clerk_id, email, rememberMe}` — **Go** bridge
-    (`identity.Handler.ClerkMint`). Same `X-Internal-Signature`/`X-Internal-Timestamp`
-    HMAC proof as `/auth/email/otp/mint`. **Student-only**: a Clerk email that
-    resolves to guide/college/staff is rejected 403. `MintClerkSession` resolves by
-    `platform.users.clerk_id` then the verified email, auto-provisions a student
-    (unusable `!` password marker + 500 credits), links `clerk_id`
-    (`076_clerk_student_identity.sql`), sets `email_verified_at`, claims landing
-    requests, writes the `Login` audit row, issues cookies and returns
-    `{user, access_token, refresh_token}`. Mobile keeps the email-OTP flow
+  - `POST /api/auth/google/mint {idToken, nonce?, rememberMe}` — **Vercel** App
+    Router handler (`client/web/src/app/api/auth/google/mint/route.ts`) for the
+    **Student** tab (user-directed 2026-10-12). Verifies the Google ID token
+    locally with `jose` (RS256 against Google JWKS
+    `https://www.googleapis.com/oauth2/v3/certs`; then `aud ===`
+    `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `iss ∈ {accounts.google.com,
+    https://accounts.google.com}`, `exp`, `email_verified === true`, `sub`
+    present, and the client `nonce` when sent), then calls the Go bridge. 4 KB
+    body cap, 401 on a bad token, 503 when the client id is absent; the raw JWT
+    is never logged. The browser only ever calls this route.
+  - `POST /auth/google/mint {google_sub, email, rememberMe}` — **Go** bridge
+    (`identity.Handler.GoogleMint`). Same
+    `X-Internal-Signature`/`X-Internal-Timestamp` HMAC proof as
+    `/auth/email/otp/mint`. **Student-only**: a Google email that resolves to
+    guide/college/staff is rejected 403. `MintGoogleSession` resolves by
+    `platform.users.google_sub` then the verified email, auto-provisions a
+    student (unusable `!` password marker + 500 credits), links `google_sub`
+    (`078_google_student_identity.sql`), sets `email_verified_at`, claims landing
+    requests, writes the `Login` audit row (resource `google`), issues cookies and
+    returns `{user, access_token, refresh_token}`. Mobile keeps the email-OTP flow
     (Option A).
   - `POST /auth/student/mobile/request {mobile}` / `POST /auth/student/mobile/verify
     {mobile, otp}` — authenticated; verify re-issues tokens with `mv=true`.

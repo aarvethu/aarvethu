@@ -91,9 +91,10 @@ import {
     // Production email+OTP flow (public guide/college logins).
     requestEmailOtp: (email: string, role: AuthRole) => Promise<void>;
     loginWithEmailOtp: (email: string, role: AuthRole, otp: string, rememberMe?: boolean) => Promise<AuthUser>;
-    // Student Clerk login: exchanges a verified Clerk session for the AARVETHU
-    // session via the Vercel Clerk mint route (user-directed 2026-10-12).
-    loginWithClerk: (rememberMe?: boolean) => Promise<AuthUser>;
+    // Student Google (GIS) login: verifies the Google ID token at the Vercel
+    // mint route and exchanges it for the AARVETHU session (user-directed
+    // 2026-10-12).
+    loginWithGoogle: (idToken: string, nonce?: string, rememberMe?: boolean) => Promise<AuthUser>;
     // Student mobile-verification gate.
     requestStudentMobile: (mobile: string) => Promise<void>;
     verifyStudentMobile: (mobile: string, otp: string) => Promise<AuthUser>;
@@ -198,19 +199,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       []
     );
 
-    // Student Clerk login (user-directed 2026-10-12). The Clerk session cookie
-    // is already present (the student tab renders Clerk's own sign-in); this
-    // posts to the Vercel Clerk mint route, which verifies the Clerk session and
+    // Student Google (GIS) login (user-directed 2026-10-12). The GIS button
+    // callback hands us the Google ID token; this posts it to the Vercel mint
+    // route, which verifies the token (JWKS + aud/iss/exp/email_verified) and
     // asks Go to issue the AARVETHU cookies. The response is the same
     // AuthResponse shape as the email-OTP flow.
-    const loginWithClerk = useCallback(async (rememberMe?: boolean) => {
-      const res = await api<AuthResponse>('/auth/clerk/mint', {
-        method: 'POST',
-        body: JSON.stringify({ rememberMe: !!rememberMe }),
-      });
-      setUser(res.user);
-      return res.user;
-    }, []);
+    const loginWithGoogle = useCallback(
+      async (idToken: string, nonce?: string, rememberMe?: boolean) => {
+        const res = await api<AuthResponse>('/auth/google/mint', {
+          method: 'POST',
+          body: JSON.stringify({ idToken, nonce: nonce || undefined, rememberMe: !!rememberMe }),
+        });
+        setUser(res.user);
+        return res.user;
+      },
+      []
+    );
 
     const requestStudentMobile = useCallback(async (mobile: string) => {
       await api<{ status: string }>('/auth/student/mobile/request', {
@@ -274,7 +278,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    }, []);
  
    return (
-      <AuthContext.Provider value={{ user, loading, connection, login, requestEmailOtp, loginWithEmailOtp, loginWithClerk, requestStudentMobile, verifyStudentMobile, register, checkEmailRegistered, logout, refresh }}>
+      <AuthContext.Provider value={{ user, loading, connection, login, requestEmailOtp, loginWithEmailOtp, loginWithGoogle, requestStudentMobile, verifyStudentMobile, register, checkEmailRegistered, logout, refresh }}>
        {children}
      </AuthContext.Provider>
    );

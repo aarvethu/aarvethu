@@ -146,7 +146,7 @@ CREATE TYPE application_status AS ENUM (
  |---|---|---|---|---|---|---|---|
  | 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | Surrogate primary key |
  | 2 | `email` | CITEXT | NO | | | **UQ** `uk_users_email` | Login key, case-insensitive (requires `citext` extension) |
- | 3 | `password_hash` | TEXT | NO | | | | Argon2id or bcrypt hash — never plaintext. The unusable `!` marker is written for OTP-only rows: email-OTP/Clerk students, and all admin/support staff (migration 077) |
+ | 3 | `password_hash` | TEXT | NO | | | | Argon2id or bcrypt hash — never plaintext. The unusable `!` marker is written for OTP-only rows: email-OTP/Google students, and all admin/support staff (migration 077) |
  | 4 | `role` | `user_role` | NO | | | | `student` / `guide` / `college` / `support` / `admin` |
  | 5 | `name` | TEXT | NO | | | | Display name |
  | 6 | `mobile` | TEXT | YES | | | **CK** `ck_users_mobile` `~ '^[6-9]\d{9}$'`, **UQ** `uq_users_active_mobile` (partial) | 10-digit Indian mobile; **student OTP-login identity**; partial unique where `deleted_at IS NULL` (migration 033); null for non-students |
@@ -157,16 +157,16 @@ CREATE TYPE application_status AS ENUM (
  | 11 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
 | 12 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
 | 13 | `deleted_at` | TIMESTAMPTZ | YES | | | | Soft delete (preserves audit trail) |
-| 14 | `email_verified_at` | TIMESTAMPTZ | YES | | | | Set on first successful OTP/Clerk mint (migration 075) |
+| 14 | `email_verified_at` | TIMESTAMPTZ | YES | | | | Set on first successful OTP/Google mint (migration 075) |
 | 15 | `mobile_verified_at` | TIMESTAMPTZ | YES | | | | Set when the student mobile gate passes (migration 075) |
-| 16 | `clerk_id` | TEXT | YES | | | **UQ** `uq_users_clerk_id` (partial) | Clerk user id for the student Clerk login (migration 076); null for guide/college/staff and legacy students |
+| 16 | `google_sub` | TEXT | YES | | | **UQ** `uq_users_google_sub` (partial) | Stable Google account id (ID-token `sub`) for the student Google login (migration 078); null for guide/college/staff and email-OTP-only students |
   
   **Constraints:**
  - `ck_users_role_college`: `role = 'college' AND college_id IS NOT NULL` OR `role != 'college'`
  - `ck_users_role_student_id`: `role = 'student' AND student_id IS NOT NULL` OR `role != 'student'`
  - `ck_users_email`: `email ~ '^[^@]+@[^@]+\.[^@]+$'`
  - `uq_users_active_mobile` (partial, migration 033): `UNIQUE (mobile) WHERE mobile IS NOT NULL AND deleted_at IS NULL` — a mobile lookup resolves to at most one active account (student OTP login).
-  - `uq_users_clerk_id` (partial, migration 076): `UNIQUE (clerk_id) WHERE clerk_id IS NOT NULL` — one Clerk account maps to at most one platform user; the many NULL clerk_id rows (staff/guide/college/legacy students) never collide. `password_hash` stays NOT NULL (Clerk students carry the unusable `!` marker).
+  - `uq_users_google_sub` (partial, migration 078): `UNIQUE (google_sub) WHERE google_sub IS NOT NULL` — one Google account maps to at most one platform user; the many NULL google_sub rows (staff/guide/college/email-OTP-only students) never collide. `password_hash` stays NOT NULL (Google students carry the unusable `!` marker). The retired `clerk_id` column + `uq_users_clerk_id` index were dropped by migration 078.
  - The `users_auth_lookup` RLS policy (migration 033) matches **both** `email = app.auth_email` **and** `mobile = app.auth_mobile` for the unauthenticated login lookups (defense-in-depth parity). `platform.users` stays ENABLE-not-FORCE (auth trust boundary, migration 013).
  
  **Sample rows (6):**

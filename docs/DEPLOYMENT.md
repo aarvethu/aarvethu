@@ -526,8 +526,17 @@ owner DSN, and are unchanged.
 > `075_auth_otp_and_attempts.sql`
 > (`go run ./cmd/migrate/ --only=075_auth_otp_and_attempts.sql --confirm-host=<host>`).
 > The OTP restructure itself needs no new migration: it reuses 075's
-> `platform.email_otps` + `fn_email_otp_*`. `076_clerk_student_identity.sql` adds the
-> Clerk student link, and `077_staff_email_otp.sql` (staff OTP-only) is separate.
+> `platform.email_otps` + `fn_email_otp_*`. `077_staff_email_otp.sql` (staff
+> OTP-only) is separate.
+>
+> **Google (GIS) student login 2026-10-12 (migration 078).** Apply
+> `078_google_student_identity.sql`
+> (`go run ./cmd/migrate/ --only=078_google_student_identity.sql --confirm-host=<host>`,
+> then `--verify`). It adds `platform.users.google_sub` (+ a partial unique index)
+> and drops the retired Clerk `clerk_id` column/index. Ex-Clerk students re-link
+> lazily by verified email on their first Google sign-in (no backfill). Deploy Go
+> (the google mint bridge) and Vercel (the GIS Student tab +
+> `/api/auth/google/mint`) together.
 >
 > **Staff OTP-only 2026-10-12 (migration 077).** Apply
 > `077_staff_email_otp.sql`
@@ -547,8 +556,12 @@ owner DSN, and are unchanged.
 > `SMTP_PORT` (= 587), `SMTP_USERNAME`, `SMTP_PASSWORD` (Gmail App Password),
 > `SMTP_SENDER` (= `AARVETHU <…>`), `OTP_EMAIL_SECRET` (shared HMAC secret),
 > `OTP_STORE_DSN` (the Neon DSN, `aarvethu_app` role), `API_INTERNAL_URL`
-> (the Render API base, for the session-mint bridge). The Gmail App Password and
-> `OTP_EMAIL_SECRET` are secrets — never commit `client/web/.env(.local)`.
+> (the Render API base, for the session-mint bridge), and
+> `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (the GCP Web OAuth client id for the Student
+> Google GIS tab — no secret; add every `/login` origin, including the Vercel
+> preview domains and `http://localhost:3000`, to its Authorized JavaScript
+> origins). The Gmail App Password and `OTP_EMAIL_SECRET` are secrets — never
+> commit `client/web/.env(.local)`.
 >
 > **Render env:** set `OTP_EMAIL_SECRET` to the *same* value; the server exposes
 > only the `/auth/email/otp/mint` bridge. Remove the now-unused `SMTP_*` /

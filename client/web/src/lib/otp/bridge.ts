@@ -28,16 +28,20 @@ export async function mintSession(
   return callBridge('/auth/email/otp/mint', JSON.stringify({ email, role, rememberMe }));
 }
 
-// mintClerkSession mints the AARVETHU session after the Vercel Clerk mint handler
-// has verified a Clerk session. Same HMAC bridge and response contract as the
-// OTP mint; the Go bridge links the Clerk id and issues cookies + bearer tokens
+// mintGoogleSession mints the AARVETHU session after the Vercel Google mint
+// handler has verified a Google ID token (JWKS + aud/iss/exp/email_verified).
+// Same HMAC bridge and response contract as the OTP mint; the Go bridge links
+// the Google account id (`sub`) and issues cookies + bearer tokens
 // (user-directed, 2026-10-12).
-export async function mintClerkSession(
-  clerkID: string,
+export async function mintGoogleSession(
+  googleSub: string,
   email: string,
   rememberMe: boolean,
 ): Promise<MintOutcome> {
-  return callBridge('/auth/clerk/mint', JSON.stringify({ clerk_id: clerkID, email, rememberMe }));
+  return callBridge(
+    '/auth/google/mint',
+    JSON.stringify({ google_sub: googleSub, email, rememberMe }),
+  );
 }
 
 // callBridge signs the raw JSON body and POSTs it to the given Go bridge path,

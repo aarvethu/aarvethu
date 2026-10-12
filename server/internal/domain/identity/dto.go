@@ -89,16 +89,18 @@ type EmailOTPMintRequest struct {
 	RememberMe bool   `json:"rememberMe"`
 }
 
-// ClerkMintRequest is the body for POST /auth/clerk/mint — the internal
-// session-mint bridge called by the Vercel Clerk mint handler after it has
-// verified the Clerk session. It is never reached by a browser directly; it is
-// authenticated by the same HMAC-SHA256 signature over the raw body
-// (OTP_EMAIL_SECRET) as /auth/email/otp/mint.
+// GoogleMintRequest is the body for POST /auth/google/mint — the internal
+// session-mint bridge called by the Vercel Google mint handler after it has
+// verified a Google ID token (JWKS signature + aud/iss/exp/email_verified). It
+// is never reached by a browser directly; it is authenticated by the same
+// HMAC-SHA256 signature over the raw body (OTP_EMAIL_SECRET) as
+// /auth/email/otp/mint.
 //
-// ClerkID is the Clerk user id ("user_…"), linked to platform.users.clerk_id.
-// Email is the Clerk-verified primary email and is the platform join key.
-type ClerkMintRequest struct {
-	ClerkID    string `json:"clerk_id"`
+// GoogleSub is the stable Google account id (ID-token `sub`), linked to
+// platform.users.google_sub. Email is the Google-verified email and is the
+// first-link join key.
+type GoogleMintRequest struct {
+	GoogleSub  string `json:"google_sub"`
 	Email      string `json:"email"`
 	RememberMe bool   `json:"rememberMe"`
 }

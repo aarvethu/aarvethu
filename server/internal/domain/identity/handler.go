@@ -1,6 +1,6 @@
 // Package identity — HTTP handler.
 // Routes: POST /auth/register, /login, /email/check, /email/otp/mint,
-// /clerk/mint, /student/mobile/{request,verify}, /refresh,
+// /google/mint, /student/mobile/{request,verify}, /refresh,
 // /logout, GET /auth/me. Staff (admin/support) authenticate through the same
 // /auth/email/otp/mint bridge as everyone else — there is no password route.
 package identity
@@ -250,11 +250,11 @@ func (h *Handler) EmailOTPMint(w http.ResponseWriter, r *http.Request) {
 	phttp.JSON(w, http.StatusOK, MintResponse{User: *user, AccessToken: access, RefreshToken: refresh})
 }
 
-// ClerkMint handles POST /auth/clerk/mint — the internal bridge the Vercel
-// Clerk mint handler calls after verifying a Clerk session (user-directed,
+// GoogleMint handles POST /auth/google/mint — the internal bridge the Vercel
+// Google mint handler calls after verifying a Google ID token (user-directed,
 // 2026-10-12). It shares the HMAC-SHA256 raw-body bridge authentication with
 // EmailOTPMint (OTP_EMAIL_SECRET + X-Internal-Timestamp) and is student-only.
-func (h *Handler) ClerkMint(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) GoogleMint(w http.ResponseWriter, r *http.Request) {
 	tx := pmw.GetTx(r.Context())
 	if tx == nil {
 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
@@ -266,7 +266,7 @@ func (h *Handler) ClerkMint(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req ClerkMintRequest
+	var req GoogleMintRequest
 	if err := json.Unmarshal(body, &req); err != nil {
 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
 		return
@@ -274,7 +274,7 @@ func (h *Handler) ClerkMint(w http.ResponseWriter, r *http.Request) {
 
 	ip := pmw.ClientIP(r, h.rateCfg)
 	ua := r.UserAgent()
-	user, access, refresh, err := h.svc.MintClerkSession(r.Context(), tx, req.ClerkID, req.Email, req.RememberMe, ip, ua)
+	user, access, refresh, err := h.svc.MintGoogleSession(r.Context(), tx, req.GoogleSub, req.Email, req.RememberMe, ip, ua)
 	if err != nil {
 		phttp.WriteError(w, err)
 		return
@@ -287,7 +287,7 @@ func (h *Handler) ClerkMint(w http.ResponseWriter, r *http.Request) {
 // verifyBridgeSignature authenticates an internal server-to-server bridge call:
 // a fresh X-Internal-Timestamp plus an HMAC-SHA256 over the raw (≤4KB) body
 // using the shared OTP_EMAIL_SECRET. It writes the error response and returns
-// ok=false on any failure. Both /auth/email/otp/mint and /auth/clerk/mint share
+// ok=false on any failure. Both /auth/email/otp/mint and /auth/google/mint share
 // this proof; the browser never holds the secret.
 func (h *Handler) verifyBridgeSignature(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	if h.otpEmailSecret == "" {
@@ -365,7 +365,7 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/login", h.Login)
 		r.Post("/email/check", h.CheckEmail)
 		r.Post("/email/otp/mint", h.EmailOTPMint)
-		r.Post("/clerk/mint", h.ClerkMint)
+		r.Post("/google/mint", h.GoogleMint)
 		r.Post("/refresh", h.Refresh)
 		r.Post("/logout", h.Logout)
 		r.Get("/me", h.Me)

@@ -1,9 +1,11 @@
 // login page — AARVETHU public login (user-directed 2026-10-11 rework; Student
-// tab moved to Clerk 2026-10-12).
+// tab moved to Google GIS 2026-10-12).
 // Three tabs — Student | Guide | College Partner:
-//   • Student → Clerk sign-in/up (email + Clerk's own OTP/OAuth). Clerk verifies
-//     the credential; the Student session is minted by Go at /auth/clerk/mint
-//     (Vercel verifies the Clerk session first), then a new student is gated to
+//   • Student → official "Continue with Google" GIS button (plus an email →
+//     Continue path that opens the Google chooser with the typed email as
+//     login_hint). Google verifies the credential with its own account chooser;
+//     the Student session is minted by Go at /auth/google/mint (Vercel verifies
+//     the Google ID token first) — never an OTP. A new student is gated to
 //     /verify-mobile.
 //   • Guide | College Partner → email → Continue (server email-existence probe)
 //     → OTP → Verify & Continue. Unregistered partner emails show a "not
@@ -22,7 +24,7 @@ import { I } from '@/components/ui/icons';
 import { useAuth, type AuthRole } from '@/lib/auth-context';
 import { ApiTransportError, RateLimitError } from '@/lib/api-client';
 import { consumePendingRedirect } from '@/lib/auth-redirect';
-import { ClerkStudentAuth } from '@/components/clerk-student-auth';
+import { GoogleStudentAuth, googleStudentEnabled } from '@/components/google-student-auth';
 import logoUrl from '@/assets/logo.webp';
 import loginImageUrl from '@/assets/login_image.webp';
 import { StudentCard } from '@/components/ui/student-card';
@@ -82,6 +84,9 @@ export default function LoginPage() {
   // Resend cooldown (seconds). The server also enforces a 60s per-email
   // cooldown; this mirrors it in the UI (HICORE contract).
   const [resendIn, setResendIn] = useState(0);
+  // Bumping this asks GoogleStudentAuth to open the Google account chooser with
+  // the typed email as a login_hint (Student tab "Continue with Google").
+  const [triggerNonce, setTriggerNonce] = useState(0);
 
   useEffect(() => {
     if (!loading && user) {
@@ -190,7 +195,7 @@ export default function LoginPage() {
           <h1 className="type-h1 text-center text-lumina-foreground">Welcome back</h1>
           <p className="type-body text-center mt-1 mb-6 text-lumina-muted-foreground">
             {tab === 'student'
-              ? 'Students sign in with their email.'
+              ? 'Continue with Google to sign in to your student account.'
               : 'Sign in with your email — we’ll send a one-time code.'}
           </p>
 
@@ -227,7 +232,53 @@ export default function LoginPage() {
                 <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
                 Keep me signed in for 30 days
               </label>
-              <ClerkStudentAuth rememberMe={rememberMe} onDone={finish} />
+
+              {googleStudentEnabled() ? (
+                <>
+                  {/* Official GIS button — always the primary Google path. */}
+                  <GoogleStudentAuth
+                    email={email}
+                    rememberMe={rememberMe}
+                    triggerNonce={triggerNonce}
+                    onDone={finish}
+                  />
+
+                  <div className="flex items-center gap-3" style={{ color: C.body }}>
+                    <span className="h-px flex-1" style={{ background: C.border }} aria-hidden />
+                    <span className="text-xs font-medium">or</span>
+                    <span className="h-px flex-1" style={{ background: C.border }} aria-hidden />
+                  </div>
+
+                  <Field label="Email">
+                    <TInput
+                      value={email}
+                      onChange={(e) => { setEmail(e.target.value); setError(''); }}
+                      placeholder="you@example.com"
+                      type="email"
+                      autoComplete="email"
+                    />
+                  </Field>
+
+                  {/* Renders only for a valid email; opens the Google chooser
+                      with that email as login_hint. Never requests an OTP. */}
+                  {EMAIL_RE.test(email) && (
+                    <Btn
+                      full
+                      className="min-h-[44px]"
+                      onClick={() => setTriggerNonce((n) => n + 1)}
+                    >
+                      Continue with Google
+                    </Btn>
+                  )}
+                </>
+              ) : (
+                <GoogleStudentAuth
+                  email={email}
+                  rememberMe={rememberMe}
+                  triggerNonce={triggerNonce}
+                  onDone={finish}
+                />
+              )}
             </div>
           ) : notRegistered ? (
             <div className="space-y-4">

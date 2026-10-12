@@ -158,7 +158,7 @@ var requiredColumns = map[string][]string{
 	"platform.users": {
 		"email_verified_at",  // 075
 		"mobile_verified_at", // 075
-		"clerk_id",           // 076
+		"google_sub",         // 078
 	},
 	"system.growth_levels": {
 		"benefits", // 066
@@ -323,7 +323,7 @@ var requiredObjectMigrations = map[string]string{
 	"column crm.leads.guidance_request_id":                "051_guidance_lead_marketplace.sql",
 	"column platform.users.email_verified_at":             "075_auth_otp_and_attempts.sql",
 	"column platform.users.mobile_verified_at":            "075_auth_otp_and_attempts.sql",
-	"column platform.users.clerk_id":                      "076_clerk_student_identity.sql",
+	"column platform.users.google_sub":                    "078_google_student_identity.sql",
 	"column system.growth_levels.benefits":                "066_growth_level_benefits.sql",
 
 	// Functions.

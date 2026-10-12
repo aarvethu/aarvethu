@@ -78,7 +78,7 @@ route/role dispatch work (§6.1a), and the trust/fidelity rules that govern it
 │   ├── tokens.ts                 # Design tokens (§3.1) + SHELL_THEMES (§6.1a)
 │   ├── use-tab-param.ts          # useTabParam — console ?tab= state (§6.1a)
 │   ├── use-section-param.ts      # College profile ?s= + ?edit= state (§6.1j-a)
-│   ├── auth-context.tsx          # /auth/me session provider + login / requestEmailOtp / loginWithEmailOtp / loginWithClerk / register / checkEmailRegistered / logout
+│   ├── auth-context.tsx          # /auth/me session provider + login / requestEmailOtp / loginWithEmailOtp / loginWithGoogle / register / checkEmailRegistered / logout
 │   ├── api-client.ts             # Fetch wrapper: base URL, auth header
 │   ├── realtime.ts               # Singleton WS manager + realtimeHealthy() (§5.6a)
 │   ├── realtime-bridge.tsx       # Renders nothing; maps WS events → QueryClient (§5.6a)
@@ -173,7 +173,7 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
 - **Self-auth 401s surface the server's real error (2026-09-21, user-directed
   deviation §6.1):** a 401 from a self-authenticating bootstrap route
   (`/auth/login`, `/auth/register`, `/auth/email/check`, `/auth/email/otp/request`,
-  `/auth/email/otp/verify`, `/auth/clerk/mint`) is a credential outcome — wrong password, invalid OTP,
+  `/auth/email/otp/verify`, `/auth/google/mint`) is a credential outcome — wrong password, invalid OTP,
   suspended account — not a dead session. `api()` routes those 401s directly to
   the caller as the server's parsed body (`ApiError.status, body.error`), with
   **no** refresh attempt and **no** `markAuthFailure()` side effect, so the login
@@ -3019,33 +3019,46 @@ Five user-directed landing changes plus one shared primitive, no server change.
 - **Env.** `client/web/.env.example` documents `SMTP_*`, `OTP_EMAIL_SECRET`,
   `OTP_STORE_DSN`, `API_INTERNAL_URL`.
 
-### §6.1ba Student login via Clerk (user-directed 2026-10-12)
+### §6.1ba Student login via Google GIS (user-directed 2026-10-12)
 
-- **Split `/login`.** The **Student** tab now renders Clerk's `<SignIn withSignUp
-  routing="hash">` (`components/clerk-student-auth.tsx`) instead of the AARVETHU
+- **Split `/login`.** The **Student** tab now renders Google Identity Services —
+  the official `components/google-student-auth.tsx` surface
+  (`google.accounts.id.renderButton({type:'standard', text:'continue_with',
+  theme:'outline', size:'large', shape:'pill'})`) — instead of the AARVETHU
   email-code form; the **Guide** and **College Partner** tabs keep the existing
-  email → Continue → OTP → Verify UI verbatim. Clerk's component is wrapped in a
-  local `<ClerkProvider>` (only the student branch) with Lumina-token `appearance`
-  (primary = `T.action`). A "Keep me signed in for 30 days" checkbox still feeds
-  `rememberMe` into the AARVETHU session TTL.
-- **Mint.** Once Clerk reports a signed-in session, the component calls
-  `auth-context.loginWithClerk()` → `POST /api/auth/clerk/mint` (Vercel route
-  `app/api/auth/clerk/mint/route.ts`), which verifies with `auth()`/`currentUser()`
-  and forwards an HMAC-signed call to Go `POST /auth/clerk/mint`. The response is
-  the standard `{user}` shape, so post-login routing (`consumePendingRedirect →
-  /dashboard`, then the 428 `/verify-mobile` gate) is unchanged.
-- **Optional by construction.** No Clerk keys → `middleware.ts` is a pass-through,
-  the Student tab shows a "being set up" notice, `/api/auth/clerk/mint` returns
-  503, and the guide/college OTP flow plus the whole app are unaffected. No route
-  is protected by Clerk; authorization stays in Go.
-- **OTP input length.** The login OTP field now slices to `NEXT_PUBLIC_OTP_LENGTH`
+  email → Continue → OTP → Verify UI verbatim. The GIS script
+  (`https://accounts.google.com/gsi/client`) is injected once and initialized
+  FedCM-ready (`use_fedcm_for_button:true`, `auto_select:false`,
+  `cancel_on_tap_outside:true`; the deprecated `use_fedcm_for_prompt` is omitted).
+  A "Keep me signed in for 30 days" checkbox feeds `rememberMe` into the AARVETHU
+  session TTL. A per-mount random `nonce` rides the ID token and is re-checked
+  server-side.
+- **Student layout.** Official Google button on top, an `or` hairline divider
+  (Lumina `C.border`/`C.body` only), an email input, and a second "Continue with
+  Google" `Btn` that renders only when `EMAIL_RE` passes and opens the Google
+  account chooser with the typed email as `login_hint`. The typed email can never
+  mint without a verified Google JWT — the hint only pre-selects the chooser.
+- **Mint.** The GIS callback hands the ID token to
+  `auth-context.loginWithGoogle(idToken, nonce, rememberMe)` →
+  `POST /api/auth/google/mint` (Vercel route `app/api/auth/google/mint/route.ts`),
+  which verifies the JWT locally with `jose` (Google JWKS + `aud`/`iss`/`exp`/
+  `email_verified`/`sub`/`nonce`) and forwards an HMAC-signed `{google_sub, email}`
+  call to Go `POST /auth/google/mint`. The response is the standard `{user}` shape,
+  so post-login routing (`consumePendingRedirect → /dashboard`, then the 428
+  `/verify-mobile` gate) is unchanged.
+- **Optional by construction.** No `NEXT_PUBLIC_GOOGLE_CLIENT_ID` → the Student
+  tab shows a "being set up" notice, `/api/auth/google/mint` returns 503, and the
+  guide/college OTP flow plus the whole app are unaffected. There is no root
+  middleware (the former Clerk `middleware.ts` is deleted); authorization stays in
+  Go. Exactly one public var is added and no client secret is needed.
+- **OTP input length.** The login OTP field slices to `NEXT_PUBLIC_OTP_LENGTH`
   (default 6), mirroring the server `OTP_LENGTH`, so the former 7–8 digit
   mismatch cannot occur.
 - **Registration notice.** `/guide-register` and the college partner form show a
   one-line notice that login is by emailed one-time code (no portal password to
   remember) — registration stays password-based (fast path).
 - **Mobile unchanged (Option A).** The mobile app keeps the Vercel email-OTP flow;
-  Clerk is web-only for now (`@clerk/clerk-expo` deferred).
+  Google (GIS) is web-only.
 
 ### §6.1bb Staff portals are OTP-only (user-directed 2026-10-12)
 

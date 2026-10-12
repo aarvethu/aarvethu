@@ -590,7 +590,12 @@ func needsSuperuser(base string) bool {
 		// 077 alters the owner-owned platform.email_otps CHECK and reassigns
 		// its SECURITY DEFINER OTP writers to neondb_owner (widening the role
 		// allowlist to admin/support for OTP-only staff login).
-		base == "077_staff_email_otp.sql"
+		base == "077_staff_email_otp.sql" ||
+		// 078 adds platform.users.google_sub (+ partial unique index) and drops
+		// the retired clerk_id column/index — column + index DDL on the
+		// owner-owned platform.users table, so it must use the owner pool like
+		// 062/076.
+		base == "078_google_student_identity.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters
