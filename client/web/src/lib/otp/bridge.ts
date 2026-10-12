@@ -25,14 +25,31 @@ export async function mintSession(
   role: string,
   rememberMe: boolean,
 ): Promise<MintOutcome> {
+  return callBridge('/auth/email/otp/mint', JSON.stringify({ email, role, rememberMe }));
+}
+
+// mintClerkSession mints the AARVETHU session after the Vercel Clerk mint handler
+// has verified a Clerk session. Same HMAC bridge and response contract as the
+// OTP mint; the Go bridge links the Clerk id and issues cookies + bearer tokens
+// (user-directed, 2026-10-12).
+export async function mintClerkSession(
+  clerkID: string,
+  email: string,
+  rememberMe: boolean,
+): Promise<MintOutcome> {
+  return callBridge('/auth/clerk/mint', JSON.stringify({ clerk_id: clerkID, email, rememberMe }));
+}
+
+// callBridge signs the raw JSON body and POSTs it to the given Go bridge path,
+// returning the normalized outcome (user + tokens + Set-Cookie headers).
+async function callBridge(path: string, body: string): Promise<MintOutcome> {
   const cfg = getConfig();
   if (!cfg.secret) {
-    return { ok: false, status: 500, error: 'OTP bridge is not configured' };
+    return { ok: false, status: 500, error: 'Auth bridge is not configured' };
   }
 
-  const body = JSON.stringify({ email, role, rememberMe });
   const signature = signBody(cfg.secret, body);
-  const url = `${cfg.bridgeUrl.replace(/\/$/, '')}/auth/email/otp/mint`;
+  const url = `${cfg.bridgeUrl.replace(/\/$/, '')}${path}`;
 
   let res: Response;
   try {

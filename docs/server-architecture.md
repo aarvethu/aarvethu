@@ -1100,7 +1100,7 @@ the column is written only as the NAME of the college's primary category, so the
   name the table in a subquery before it exists, which would abort `--verify`).
   `seed/seed.sql` rebuilds the link rows after its TRUNCATE CASCADE.
 
-### 5.24 Auth: web-owned email OTP, Go session-mint bridge, staff login, mobile-verify gate (user-directed 2026-10-11, restructured 2026-10-11b)
+### 5.24 Auth: web-owned email OTP, Clerk students, Go session-mint bridge, staff login, mobile-verify gate (user-directed 2026-10-11; restructured 2026-10-11b; Clerk students 2026-10-12)
 
 The email OTP **lifecycle** (generate → store → mail → verify) lives in the web
 client on Vercel, not the Go server (user-directed 2026-10-11b: "Server SMTP
@@ -1136,6 +1136,21 @@ expiring, attempt-capped, resend-cooldown) is preserved exactly.
     credits, profile stub, landing claim), sets `email_verified_at`, issues
     cookies and returns `{user, access_token, refresh_token}` (the web consumes
     the cookies; mobile stores the bearer tokens).
+  - `POST /api/auth/clerk/mint {rememberMe}` — **Vercel** App Router handler
+    (`client/web/src/app/api/auth/clerk/mint/route.ts`) for the **Student** tab
+    (user-directed 2026-10-12). Verifies the Clerk session with `auth()` +
+    `currentUser()` (primary email), then calls the Go bridge; fails closed 503
+    when the Clerk keys are absent.
+  - `POST /auth/clerk/mint {clerk_id, email, rememberMe}` — **Go** bridge
+    (`identity.Handler.ClerkMint`). Same `X-Internal-Signature`/`X-Internal-Timestamp`
+    HMAC proof as `/auth/email/otp/mint`. **Student-only**: a Clerk email that
+    resolves to guide/college/staff is rejected 403. `MintClerkSession` resolves by
+    `platform.users.clerk_id` then the verified email, auto-provisions a student
+    (unusable `!` password marker + 500 credits), links `clerk_id`
+    (`076_clerk_student_identity.sql`), sets `email_verified_at`, claims landing
+    requests, writes the `Login` audit row, issues cookies and returns
+    `{user, access_token, refresh_token}`. Mobile keeps the email-OTP flow
+    (Option A).
   - `POST /auth/staff/login {email, password, expectedRole, rememberMe}` — isolated
     admin/support login; `expectedRole` must match the account or `wrong_portal`.
   - `POST /auth/student/mobile/request {mobile}` / `POST /auth/student/mobile/verify

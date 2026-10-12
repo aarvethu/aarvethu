@@ -29,6 +29,10 @@ const nextConfig = {
       },
     ];
   },
+  // NOTE: App Router route handlers under src/app/api/** (e.g.
+  // /api/auth/email/otp/*, /api/auth/clerk/mint) take precedence over the
+  // /api/:path* rewrite above, so those Vercel-owned handlers are NOT proxied
+  // to the Go API. Do not add a rewrite that would capture them.
   async headers() {
     const noIndex = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }];
     return [

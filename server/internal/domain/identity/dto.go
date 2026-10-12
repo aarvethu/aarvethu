@@ -89,6 +89,20 @@ type EmailOTPMintRequest struct {
 	RememberMe bool   `json:"rememberMe"`
 }
 
+// ClerkMintRequest is the body for POST /auth/clerk/mint — the internal
+// session-mint bridge called by the Vercel Clerk mint handler after it has
+// verified the Clerk session. It is never reached by a browser directly; it is
+// authenticated by the same HMAC-SHA256 signature over the raw body
+// (OTP_EMAIL_SECRET) as /auth/email/otp/mint.
+//
+// ClerkID is the Clerk user id ("user_…"), linked to platform.users.clerk_id.
+// Email is the Clerk-verified primary email and is the platform join key.
+type ClerkMintRequest struct {
+	ClerkID    string `json:"clerk_id"`
+	Email      string `json:"email"`
+	RememberMe bool   `json:"rememberMe"`
+}
+
 // MintResponse is the bridge's reply: the user plus the freshly issued tokens.
 // The browser session consumes them as httpOnly cookies (also set on this
 // response); the mobile app consumes the JSON body tokens as a bearer grant.

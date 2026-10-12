@@ -305,6 +305,11 @@ export function PartnerRegistrationForm({
         </span>
       </label>
 
+      <div className="rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs text-blue-800">
+        Next time you sign in, we&apos;ll email you a one-time code — no portal
+        password to remember.
+      </div>
+
       <Btn className="w-full" onClick={submit} disabled={submitting || !consent}>
         {submitting ? 'Registering…' : submitLabel}
       </Btn>

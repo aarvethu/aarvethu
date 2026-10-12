@@ -31,6 +31,7 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		"073_landing_guidance_request.sql",
 		"074_college_categories.sql",
 		"075_auth_otp_and_attempts.sql",
+		"076_clerk_student_identity.sql",
 	}
 	for _, file := range owner {		if !needsSuperuser(file) {
 			t.Errorf("needsSuperuser(%q) = false, want true", file)

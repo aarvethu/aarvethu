@@ -1,6 +1,7 @@
 // Package identity — HTTP handler.
-// Routes: POST /auth/register, /login, /email/check, /otp/request, /otp/verify,
-// /refresh, /logout, GET /auth/me.
+// Routes: POST /auth/register, /login, /email/check, /email/otp/mint,
+// /clerk/mint, /staff/login, /student/mobile/{request,verify}, /refresh,
+// /logout, GET /auth/me.
 package identity
 
 import (
@@ -224,29 +225,9 @@ func (h *Handler) EmailOTPMint(w http.ResponseWriter, r *http.Request) {
 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
 		return
 	}
-	if h.otpEmailSecret == "" {
-		phttp.Error(w, http.StatusServiceUnavailable, "otp bridge is not configured")
-		return
-	}
 
-	body, err := io.ReadAll(io.LimitReader(r.Body, 4096))
-	if err != nil {
-		phttp.Error(w, http.StatusBadRequest, "invalid request body")
-		return
-	}
-
-	ts := r.Header.Get("X-Internal-Timestamp")
-	tsSecs, err := strconv.ParseInt(ts, 10, 64)
-	if err != nil || time.Since(time.Unix(tsSecs, 0)) > 5*time.Minute || time.Until(time.Unix(tsSecs, 0)) > 5*time.Minute {
-		phttp.Error(w, http.StatusUnauthorized, "stale or missing bridge signature")
-		return
-	}
-	mac := hmac.New(sha256.New, []byte(h.otpEmailSecret))
-	mac.Write(body)
-	want := hex.EncodeToString(mac.Sum(nil))
-	got := r.Header.Get("X-Internal-Signature")
-	if !hmac.Equal([]byte(got), []byte(want)) {
-		phttp.Error(w, http.StatusUnauthorized, "invalid bridge signature")
+	body, ok := h.verifyBridgeSignature(w, r)
+	if !ok {
 		return
 	}
 
@@ -266,6 +247,72 @@ func (h *Handler) EmailOTPMint(w http.ResponseWriter, r *http.Request) {
 	pmw.IssueCSRFToken(w, h.isProduction)
 	h.svc.SetAuthCookies(w, access, refresh, h.svc.rememberTTL(req.RememberMe), h.isProduction)
 	phttp.JSON(w, http.StatusOK, MintResponse{User: *user, AccessToken: access, RefreshToken: refresh})
+}
+
+// ClerkMint handles POST /auth/clerk/mint — the internal bridge the Vercel
+// Clerk mint handler calls after verifying a Clerk session (user-directed,
+// 2026-10-12). It shares the HMAC-SHA256 raw-body bridge authentication with
+// EmailOTPMint (OTP_EMAIL_SECRET + X-Internal-Timestamp) and is student-only.
+func (h *Handler) ClerkMint(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+
+	body, ok := h.verifyBridgeSignature(w, r)
+	if !ok {
+		return
+	}
+
+	var req ClerkMintRequest
+	if err := json.Unmarshal(body, &req); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	ip := pmw.ClientIP(r, h.rateCfg)
+	ua := r.UserAgent()
+	user, access, refresh, err := h.svc.MintClerkSession(r.Context(), tx, req.ClerkID, req.Email, req.RememberMe, ip, ua)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	pmw.IssueCSRFToken(w, h.isProduction)
+	h.svc.SetAuthCookies(w, access, refresh, h.svc.rememberTTL(req.RememberMe), h.isProduction)
+	phttp.JSON(w, http.StatusOK, MintResponse{User: *user, AccessToken: access, RefreshToken: refresh})
+}
+
+// verifyBridgeSignature authenticates an internal server-to-server bridge call:
+// a fresh X-Internal-Timestamp plus an HMAC-SHA256 over the raw (≤4KB) body
+// using the shared OTP_EMAIL_SECRET. It writes the error response and returns
+// ok=false on any failure. Both /auth/email/otp/mint and /auth/clerk/mint share
+// this proof; the browser never holds the secret.
+func (h *Handler) verifyBridgeSignature(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	if h.otpEmailSecret == "" {
+		phttp.Error(w, http.StatusServiceUnavailable, "auth bridge is not configured")
+		return nil, false
+	}
+
+	body, err := io.ReadAll(io.LimitReader(r.Body, 4096))
+	if err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return nil, false
+	}
+
+	tsSecs, err := strconv.ParseInt(r.Header.Get("X-Internal-Timestamp"), 10, 64)
+	if err != nil || time.Since(time.Unix(tsSecs, 0)) > 5*time.Minute || time.Until(time.Unix(tsSecs, 0)) > 5*time.Minute {
+		phttp.Error(w, http.StatusUnauthorized, "stale or missing bridge signature")
+		return nil, false
+	}
+	mac := hmac.New(sha256.New, []byte(h.otpEmailSecret))
+	mac.Write(body)
+	want := hex.EncodeToString(mac.Sum(nil))
+	if !hmac.Equal([]byte(r.Header.Get("X-Internal-Signature")), []byte(want)) {
+		phttp.Error(w, http.StatusUnauthorized, "invalid bridge signature")
+		return nil, false
+	}
+	return body, true
 }
 
 // StaffLogin handles POST /auth/staff/login — the isolated staff portals.
@@ -341,6 +388,7 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/login", h.Login)
 		r.Post("/email/check", h.CheckEmail)
 		r.Post("/email/otp/mint", h.EmailOTPMint)
+		r.Post("/clerk/mint", h.ClerkMint)
 		r.Post("/staff/login", h.StaffLogin)
 		r.Post("/refresh", h.Refresh)
 		r.Post("/logout", h.Logout)

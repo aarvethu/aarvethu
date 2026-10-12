@@ -79,6 +79,7 @@ func IsIdentitySelfAuthPath(path string) bool {
 		"/api/auth/register",
 		"/api/auth/email/check",
 		"/api/auth/email/otp/mint",
+		"/api/auth/clerk/mint",
 		"/api/auth/staff/login",
 		"/api/auth/refresh",
 		"/api/auth/logout",

@@ -155,14 +155,18 @@ CREATE TYPE application_status AS ENUM (
  | 9 | `suspended` | BOOLEAN | NO | `false` | | | Account suspension flag |
  | 10 | `suspend_reason` | TEXT | YES | | | | Reason recorded on suspension |
  | 11 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
- | 12 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
- | 13 | `deleted_at` | TIMESTAMPTZ | YES | | | | Soft delete (preserves audit trail) |
- 
- **Constraints:**
+| 12 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+| 13 | `deleted_at` | TIMESTAMPTZ | YES | | | | Soft delete (preserves audit trail) |
+| 14 | `email_verified_at` | TIMESTAMPTZ | YES | | | | Set on first successful OTP/Clerk mint (migration 075) |
+| 15 | `mobile_verified_at` | TIMESTAMPTZ | YES | | | | Set when the student mobile gate passes (migration 075) |
+| 16 | `clerk_id` | TEXT | YES | | | **UQ** `uq_users_clerk_id` (partial) | Clerk user id for the student Clerk login (migration 076); null for guide/college/staff and legacy students |
+  
+  **Constraints:**
  - `ck_users_role_college`: `role = 'college' AND college_id IS NOT NULL` OR `role != 'college'`
  - `ck_users_role_student_id`: `role = 'student' AND student_id IS NOT NULL` OR `role != 'student'`
  - `ck_users_email`: `email ~ '^[^@]+@[^@]+\.[^@]+$'`
  - `uq_users_active_mobile` (partial, migration 033): `UNIQUE (mobile) WHERE mobile IS NOT NULL AND deleted_at IS NULL` — a mobile lookup resolves to at most one active account (student OTP login).
+  - `uq_users_clerk_id` (partial, migration 076): `UNIQUE (clerk_id) WHERE clerk_id IS NOT NULL` — one Clerk account maps to at most one platform user; the many NULL clerk_id rows (staff/guide/college/legacy students) never collide. `password_hash` stays NOT NULL (Clerk students carry the unusable `!` marker).
  - The `users_auth_lookup` RLS policy (migration 033) matches **both** `email = app.auth_email` **and** `mobile = app.auth_mobile` for the unauthenticated login lookups (defense-in-depth parity). `platform.users` stays ENABLE-not-FORCE (auth trust boundary, migration 013).
  
  **Sample rows (6):**

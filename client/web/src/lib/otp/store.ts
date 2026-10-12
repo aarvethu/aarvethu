@@ -48,7 +48,7 @@ export async function storeOTP(
   const cfg = getConfig();
   const pool = getPool(cfg);
   const { rows } = await pool.query<{ result: OtpStoreResult }>(
-    'SELECT platform.fn_email_otp_store($1, $2, $3, $4, $5) AS result',
+    'SELECT platform.fn_email_otp_store($1::text, $2::text, $3::text, $4::int, $5::int) AS result',
     [email, role, otpHash, ttlSeconds, cooldownSeconds],
   );
   return rows[0]?.result ?? 'stored';
@@ -64,7 +64,7 @@ export async function consumeOTP(
   const cfg = getConfig();
   const pool = getPool(cfg);
   const { rows } = await pool.query<{ result: OtpConsumeResult }>(
-    'SELECT platform.fn_email_otp_consume($1, $2, $3, $4) AS result',
+    'SELECT platform.fn_email_otp_consume($1::text, $2::text, $3::text, $4::int) AS result',
     [email, role, otpHash, maxAttempts],
   );
   return rows[0]?.result ?? 'none';

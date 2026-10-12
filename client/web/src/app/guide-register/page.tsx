@@ -96,9 +96,14 @@ export default function GuideRegisterPage() {
           </button>
 
           <h1 className="type-h1 text-center text-lumina-foreground">Become a guide</h1>
-          <p className="type-body text-center mt-1 mb-6 text-lumina-muted-foreground">
+          <p className="type-body text-center mt-1 mb-4 text-lumina-muted-foreground">
             Create your guide account to start guiding students.
           </p>
+
+          <div className="rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs text-blue-800 mb-5">
+            Next time you sign in, we&apos;ll email you a one-time code — no
+            password to remember.
+          </div>
 
           {error && <StudentInlineError className="mb-3 text-center text-xs">{error}</StudentInlineError>}
 

@@ -582,7 +582,11 @@ func needsSuperuser(base string) bool {
 		base == "074_college_categories.sql" ||
 		// 075 creates the FORCE-RLS email OTP store + login-attempt feed and
 		// reassigns their SECURITY DEFINER writers to neondb_owner.
-		base == "075_auth_otp_and_attempts.sql"
+		base == "075_auth_otp_and_attempts.sql" ||
+		// 076 is column + unique-index DDL on the owner-owned platform.users
+		// table; route it to the owner pool like 062 so a manual --only run
+		// cannot fail the ALTER as the non-owner app role.
+		base == "076_clerk_student_identity.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

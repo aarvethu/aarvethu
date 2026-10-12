@@ -15,6 +15,10 @@ import (
 
 var ErrNotFound = errors.New("identity: not found")
 
+// ErrClerkLinked means the platform user already carries a different Clerk id
+// and cannot be relinked (the identity service maps it to a 403).
+var ErrClerkLinked = errors.New("identity: clerk id already linked")
+
 // Repository handles all SQL for the identity domain.
 type Repository struct{}
 
@@ -70,6 +74,16 @@ const getUserByEmailQuery = `SELECT id, email, password_hash, role, name, mobile
 	        email_verified_at, mobile_verified_at
 	 FROM platform.users
 	 WHERE email = $1 AND deleted_at IS NULL`
+
+// getUserByClerkIDQuery resolves a user by their linked Clerk id (student
+// Clerk login). platform.users is ENABLE-not-FORCE RLS and the identity service
+// is the security boundary for this table (013 rationale), so a plain lookup is
+// used exactly as GetUserByID is.
+const getUserByClerkIDQuery = `SELECT id, email, password_hash, role, name, mobile,
+	        student_id, college_id, suspended, suspend_reason, created_at,
+	        email_verified_at, mobile_verified_at
+	 FROM platform.users
+	 WHERE clerk_id = $1 AND deleted_at IS NULL`
 
 // getUserByMobileQuery is shared by the single and batched mobile lookups.
 const getUserByMobileQuery = `SELECT id, email, password_hash, role, name, mobile,
@@ -151,6 +165,29 @@ func (r *Repository) GetUserByMobile(ctx context.Context, tx pgx.Tx, mobile stri
 // GetUserByEmail looks up a user by case-insensitive email.
 func (r *Repository) GetUserByEmail(ctx context.Context, tx pgx.Tx, email string) (*User, error) {
 	return scanUser(tx.QueryRow(ctx, getUserByEmailQuery, email))
+}
+
+// GetUserByClerkID looks up a user by the Clerk id linked at first Clerk login.
+func (r *Repository) GetUserByClerkID(ctx context.Context, tx pgx.Tx, clerkID string) (*User, error) {
+	return scanUser(tx.QueryRow(ctx, getUserByClerkIDQuery, clerkID))
+}
+
+// SetClerkID links a Clerk user id to a platform user. It refuses to re-link a
+// user that already carries a different Clerk id (ErrClerkLinked); a
+// unique-violation (SQLSTATE 23505 — uq_users_clerk_id) means that Clerk
+// account is already linked to a different platform user. The caller maps both
+// to a 403.
+func (r *Repository) SetClerkID(ctx context.Context, tx pgx.Tx, userID, clerkID string) error {
+	tag, err := tx.Exec(ctx,
+		`UPDATE platform.users SET clerk_id = $1, updated_at = now()
+		 WHERE id = $2 AND (clerk_id IS NULL OR clerk_id = $1)`, clerkID, userID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrClerkLinked
+	}
+	return nil
 }
 
 // GetUserByID looks up a user by UUID.

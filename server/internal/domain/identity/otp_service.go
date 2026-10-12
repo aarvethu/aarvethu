@@ -21,6 +21,7 @@ import (
 
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // emailOTPRoles are the roles that may drive the public email+OTP flow.
@@ -95,6 +96,86 @@ func (s *Service) MintEmailSession(ctx context.Context, tx pgx.Tx, email, role s
 	tokenHash := HashToken(refreshToken)
 	expiresAt := time.Now().Add(s.rememberTTL(rememberMe))
 	if err := s.repo.CreateSessionAndAuditLog(ctx, tx, user.ID, tokenHash, ip, ua, expiresAt, user.Email, user.Role, "Login", "session"); err != nil {
+		return nil, "", "", fmt.Errorf("create session: %w", err)
+	}
+	return user, accessToken, refreshToken, nil
+}
+
+// MintClerkSession completes a Clerk student login (user-directed, 2026-10-12).
+// The caller (the Vercel Clerk mint handler, authenticated by a shared HMAC
+// secret after it verified the Clerk session) has already proven the student
+// owns the Clerk-verified email, so this only resolves/links/creates the
+// platform account and issues the session. It is student-only: a Clerk email
+// that resolves to a guide/college/staff account is rejected with 403 so the
+// public student tab can never mint a privileged session.
+//
+// The account is resolved by the linked Clerk id first (so a changed email
+// still signs in), then by the Clerk-verified email. An unknown email is
+// auto-provisioned as a student (unusable password marker + 500 credits),
+// exactly like the email-OTP path. Linking is idempotent and refuses to move a
+// Clerk account onto a second platform user.
+func (s *Service) MintClerkSession(ctx context.Context, tx pgx.Tx, clerkID, email string, rememberMe bool, ip, ua string) (*User, string, string, error) {
+	if clerkID == "" {
+		return nil, "", "", phttp.NewBadRequest("clerk id is required")
+	}
+	if email == "" || !emailRegex.MatchString(email) {
+		return nil, "", "", phttp.NewBadRequest("valid email is required")
+	}
+	email = strings.ToLower(strings.TrimSpace(email))
+
+	user, err := s.repo.GetUserByClerkID(ctx, tx, clerkID)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return nil, "", "", fmt.Errorf("get user by clerk id: %w", err)
+	}
+	if errors.Is(err, ErrNotFound) {
+		// First Clerk login for this account. Resolve by the verified email and
+		// link the Clerk id, or auto-provision a fresh student.
+		user, err = s.repo.SetAuthEmailAndGetUserByEmail(ctx, tx, email)
+		if err != nil {
+			if !errors.Is(err, ErrNotFound) {
+				return nil, "", "", fmt.Errorf("get user: %w", err)
+			}
+			user, err = s.autoCreateStudent(ctx, tx, email)
+			if err != nil {
+				return nil, "", "", err
+			}
+		} else if user.Role != "student" {
+			return nil, "", "", phttp.NewForbidden("this account is not a student account")
+		}
+		if err := s.repo.SetClerkID(ctx, tx, user.ID, clerkID); err != nil {
+			if errors.Is(err, ErrClerkLinked) {
+				return nil, "", "", phttp.NewForbidden("this account is already linked to a different sign-in method")
+			}
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+				return nil, "", "", phttp.NewForbidden("this sign-in method is already linked to another account")
+			}
+			return nil, "", "", fmt.Errorf("link clerk id: %w", err)
+		}
+	} else if user.Role != "student" {
+		return nil, "", "", phttp.NewForbidden("this account is not a student account")
+	}
+
+	if user.Suspended {
+		return nil, "", "", phttp.NewForbidden("account suspended")
+	}
+
+	if err := s.repo.SetEmailVerified(ctx, tx, user.ID); err != nil {
+		return nil, "", "", fmt.Errorf("set email verified: %w", err)
+	}
+	user.EmailVerifiedAt = ptrTime(time.Now())
+
+	if user.Mobile != "" {
+		s.claimLandingRequests(ctx, tx, user.ID, user.Mobile)
+	}
+
+	accessToken, refreshToken, err := s.issueTokens(user)
+	if err != nil {
+		return nil, "", "", err
+	}
+	tokenHash := HashToken(refreshToken)
+	expiresAt := time.Now().Add(s.rememberTTL(rememberMe))
+	if err := s.repo.CreateSessionAndAuditLog(ctx, tx, user.ID, tokenHash, ip, ua, expiresAt, user.Email, user.Role, "Login", "clerk"); err != nil {
 		return nil, "", "", fmt.Errorf("create session: %w", err)
 	}
 	return user, accessToken, refreshToken, nil

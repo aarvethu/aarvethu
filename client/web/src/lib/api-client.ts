@@ -35,6 +35,7 @@ const AUTH_SELF_401 = new Set([
   '/auth/email/check',
   '/auth/email/otp/request',
   '/auth/email/otp/verify',
+  '/auth/clerk/mint',
   '/auth/staff/login',
 ]);
 

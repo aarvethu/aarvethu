@@ -3015,3 +3015,31 @@ Five user-directed landing changes plus one shared primitive, no server change.
   from the mint response are stored as the bearer grant.
 - **Env.** `client/web/.env.example` documents `SMTP_*`, `OTP_EMAIL_SECRET`,
   `OTP_STORE_DSN`, `API_INTERNAL_URL`.
+
+### §6.1ba Student login via Clerk (user-directed 2026-10-12)
+
+- **Split `/login`.** The **Student** tab now renders Clerk's `<SignIn withSignUp
+  routing="hash">` (`components/clerk-student-auth.tsx`) instead of the AARVETHU
+  email-code form; the **Guide** and **College Partner** tabs keep the existing
+  email → Continue → OTP → Verify UI verbatim. Clerk's component is wrapped in a
+  local `<ClerkProvider>` (only the student branch) with Lumina-token `appearance`
+  (primary = `T.action`). A "Keep me signed in for 30 days" checkbox still feeds
+  `rememberMe` into the AARVETHU session TTL.
+- **Mint.** Once Clerk reports a signed-in session, the component calls
+  `auth-context.loginWithClerk()` → `POST /api/auth/clerk/mint` (Vercel route
+  `app/api/auth/clerk/mint/route.ts`), which verifies with `auth()`/`currentUser()`
+  and forwards an HMAC-signed call to Go `POST /auth/clerk/mint`. The response is
+  the standard `{user}` shape, so post-login routing (`consumePendingRedirect →
+  /dashboard`, then the 428 `/verify-mobile` gate) is unchanged.
+- **Optional by construction.** No Clerk keys → `middleware.ts` is a pass-through,
+  the Student tab shows a "being set up" notice, `/api/auth/clerk/mint` returns
+  503, and the guide/college OTP flow plus the whole app are unaffected. No route
+  is protected by Clerk; authorization stays in Go.
+- **OTP input length.** The login OTP field now slices to `NEXT_PUBLIC_OTP_LENGTH`
+  (default 6), mirroring the server `OTP_LENGTH`, so the former 7–8 digit
+  mismatch cannot occur.
+- **Registration notice.** `/guide-register` and the college partner form show a
+  one-line notice that login is by emailed one-time code (no portal password to
+  remember) — registration stays password-based (fast path).
+- **Mobile unchanged (Option A).** The mobile app keeps the Vercel email-OTP flow;
+  Clerk is web-only for now (`@clerk/clerk-expo` deferred).

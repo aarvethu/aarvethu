@@ -1,11 +1,15 @@
-// login page — AARVETHU public login (user-directed 2026-10-11 rework).
-// Three tabs — Student | Guide | College Partner — one pattern for all:
-//   email → Continue (server email-existence probe) → OTP → Verify & Continue.
-// New students are auto-provisioned at verify (then gated to /verify-mobile);
-// unregistered guide/college emails show a "not registered" notice whose CTA
-// continues to that role's registration form. The demo/staff credential chips
-// are removed — staff log in only through the isolated /superadmin and
-// /supportadmin portals, which are never linked from here.
+// login page — AARVETHU public login (user-directed 2026-10-11 rework; Student
+// tab moved to Clerk 2026-10-12).
+// Three tabs — Student | Guide | College Partner:
+//   • Student → Clerk sign-in/up (email + Clerk's own OTP/OAuth). Clerk verifies
+//     the credential; the Student session is minted by Go at /auth/clerk/mint
+//     (Vercel verifies the Clerk session first), then a new student is gated to
+//     /verify-mobile.
+//   • Guide | College Partner → email → Continue (server email-existence probe)
+//     → OTP → Verify & Continue. Unregistered partner emails show a "not
+//     registered" notice whose CTA continues to that role's registration form.
+// The demo/staff credential chips are removed — staff log in only through the
+// isolated /superadmin and /supportadmin portals, which are never linked here.
 // Post-login redirection uses the internal pending-redirect store
 // (auth-redirect.ts) — never a URL parameter.
 'use client';
@@ -18,6 +22,7 @@ import { I } from '@/components/ui/icons';
 import { useAuth, type AuthRole } from '@/lib/auth-context';
 import { ApiTransportError, RateLimitError } from '@/lib/api-client';
 import { consumePendingRedirect } from '@/lib/auth-redirect';
+import { ClerkStudentAuth } from '@/components/clerk-student-auth';
 import logoUrl from '@/assets/logo.webp';
 import loginImageUrl from '@/assets/login_image.webp';
 import { StudentCard } from '@/components/ui/student-card';
@@ -40,6 +45,11 @@ const TABS: { id: LoginTab; label: string }[] = [
 ];
 
 const EMAIL_RE = /^[^@]+@[^@]+\.[^@]+$/;
+
+// The OTP length is server-owned (OTP_LENGTH); NEXT_PUBLIC_OTP_LENGTH mirrors it
+// to the client so the input slices to the SAME number of digits the Vercel
+// verify handler validates (avoids the former 7–8 digit mismatch).
+const OTP_LENGTH = Math.min(8, Math.max(4, Number(process.env.NEXT_PUBLIC_OTP_LENGTH) || 6));
 
 function requestError(error: unknown, fallback: string): string {
   if (error instanceof ApiTransportError) {
@@ -110,7 +120,7 @@ export default function LoginPage() {
     setBusy(true);
     try {
       const registered = await checkEmailRegistered(email, tab as AuthRole);
-      if (!registered && tab !== 'student') {
+      if (!registered) {
         setNotRegistered(true);
         return;
       }
@@ -179,7 +189,9 @@ export default function LoginPage() {
 
           <h1 className="type-h1 text-center text-lumina-foreground">Welcome back</h1>
           <p className="type-body text-center mt-1 mb-6 text-lumina-muted-foreground">
-            Sign in with your email — we&apos;ll send a one-time code.
+            {tab === 'student'
+              ? 'Students sign in with their email.'
+              : 'Sign in with your email — we’ll send a one-time code.'}
           </p>
 
           {error && (
@@ -209,7 +221,15 @@ export default function LoginPage() {
             ))}
           </div>
 
-          {notRegistered ? (
+          {tab === 'student' ? (
+            <div className="space-y-4">
+              <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: C.body }}>
+                <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
+                Keep me signed in for 30 days
+              </label>
+              <ClerkStudentAuth rememberMe={rememberMe} onDone={finish} />
+            </div>
+          ) : notRegistered ? (
             <div className="space-y-4">
               <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
                 This mail was not registered.
@@ -242,16 +262,14 @@ export default function LoginPage() {
                   <Field label="Verification code">
                     <TInput
                       value={otp}
-                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                      placeholder="Enter the code"
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, OTP_LENGTH))}
+                      placeholder={`Enter the ${OTP_LENGTH}-digit code`}
                       inputMode="numeric"
                       autoComplete="one-time-code"
                     />
                   </Field>
                   <p className="text-[11px]" style={{ color: C.body }}>
-                    {tab === 'student'
-                      ? 'New here? A student account is created automatically when you verify.'
-                      : 'Enter the code we emailed you.'}
+                    Enter the code we emailed you.
                   </p>
                   <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: C.body }}>
                     <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />

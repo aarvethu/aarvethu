@@ -5,6 +5,10 @@
 // next.config.js /api/:path* rewrite to the Go API. Never reveals whether a
 // guide/college email exists — it always attempts delivery.
 //
+// NOTE (2026-10-12): the web Student tab now uses Clerk, but role='student' is
+// intentionally still served here because the mobile app keeps the email-OTP
+// flow (Option A). Do not reject student here — it would break mobile login.
+//
 // Traceability: docs/server-architecture.md §5.24, docs/client-web-architecture.md §6.1.
 
 import { NextResponse } from 'next/server';
