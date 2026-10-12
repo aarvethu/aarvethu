@@ -53,7 +53,7 @@ func CSRF(client valkey.Client) func(http.Handler) http.Handler {
 // and therefore must not be gated by an outer credential-bearing middleware.
 // This is the single source of truth shared by CSRF (which must not require
 // the double-submit pair here) and Auth (which must not reject these on a
-// stale/invalid aarvethu_at cookie). login/register/email/check/staff-login
+// stale/invalid aarvethu_at cookie). login/register/email/check
 // are the bootstrap routes that issue the aarvethu_csrf cookie in their
 // response; refresh re-issues it on rotation; logout must never be
 // CSRF-blockable.
@@ -80,7 +80,6 @@ func IsIdentitySelfAuthPath(path string) bool {
 		"/api/auth/email/check",
 		"/api/auth/email/otp/mint",
 		"/api/auth/clerk/mint",
-		"/api/auth/staff/login",
 		"/api/auth/refresh",
 		"/api/auth/logout",
 		"/api/landing/guide-request",

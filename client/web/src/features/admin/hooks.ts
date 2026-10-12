@@ -898,7 +898,7 @@ export function useStaffUsers(q = '', enabled = true) {
 export function useCreateStaffUser() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { email: string; name: string; role: string; password: string }) =>
+    mutationFn: (body: { email: string; name: string; role: string }) =>
       api<StaffUserRow>(`/admin/users`, { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-staff-users'] }),
   });
@@ -907,8 +907,8 @@ export function useCreateStaffUser() {
 export function useUpdateStaffUser() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...body }: { id: string; name?: string; suspend?: boolean; reason?: string; reset_password?: boolean }) =>
-      api<{ status?: string; password?: string }>(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    mutationFn: ({ id, ...body }: { id: string; name?: string; suspend?: boolean; reason?: string }) =>
+      api<{ status?: string }>(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-staff-users'] }),
   });
 }

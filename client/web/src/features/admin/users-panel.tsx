@@ -1,11 +1,13 @@
 // features/admin/users-panel.tsx — Super-Admin staff account management
-// (user-directed 2026-10-11). Admin + support accounts only; students/colleges
-// are managed from their own tabs.
+// (user-directed 2026-10-11; OTP-only 2026-10-12). Admin + support accounts
+// only; students/colleges are managed from their own tabs. Staff have no
+// password — an account is created by email and the holder signs in through the
+// isolated /superadmin | /supportadmin OTP portal.
 'use client';
 import { useState } from 'react';
 import { Card, Btn, Modal, TInput, Field } from '@/components/ui';
 import { StudentBadge } from '@/components/ui/student-feedback';
-import { T, C } from '@/lib/tokens';
+import { C } from '@/lib/tokens';
 import {
   useStaffUsers, useCreateStaffUser, useUpdateStaffUser, useDeleteStaffUser,
 } from './hooks';
@@ -18,20 +20,19 @@ export function UsersPanel() {
   const remove = useDeleteStaffUser();
 
   const [showCreate, setShowCreate] = useState(false);
-  const [form, setForm] = useState({ email: '', name: '', role: 'support', password: '' });
+  const [form, setForm] = useState({ email: '', name: '', role: 'support' });
   const [error, setError] = useState('');
-  const [resetInfo, setResetInfo] = useState<{ email: string; password: string } | null>(null);
 
   const users = data?.users ?? [];
 
   const submitCreate = () => {
     setError('');
-    if (!form.email || !form.name || form.password.length < 8) {
-      setError('Email, name and an 8+ character password are required.');
+    if (!form.email || !form.name) {
+      setError('Email and name are required.');
       return;
     }
     create.mutate(form, {
-      onSuccess: () => { setShowCreate(false); setForm({ email: '', name: '', role: 'support', password: '' }); },
+      onSuccess: () => { setShowCreate(false); setForm({ email: '', name: '', role: 'support' }); },
       onError: (e) => setError((e as { body?: { error?: string } })?.body?.error || 'Could not create account'),
     });
   };
@@ -63,16 +64,6 @@ export function UsersPanel() {
                 <p className="text-xs" style={{ color: C.body }}>{u.email}</p>
               </div>
               <div className="flex items-center gap-2">
-                <Btn
-                  variant="outline"
-                  tone="trust"
-                  className="!text-xs !py-1.5"
-                  onClick={() => update.mutate({ id: u.id, reset_password: true }, {
-                    onSuccess: (res) => { if (res.password) setResetInfo({ email: u.email, password: res.password }); },
-                  })}
-                >
-                  Reset password
-                </Btn>
                 <Btn
                   variant="outline"
                   tone={u.suspended ? 'jade' : 'danger'}
@@ -111,24 +102,13 @@ export function UsersPanel() {
               <option value="admin">Admin</option>
             </select>
           </Field>
-          <Field label="Temporary password">
-            <TInput value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="At least 8 characters" />
-          </Field>
+          <p className="text-[11px]" style={{ color: C.body }}>
+            The account signs in with an emailed one-time code at the matching portal — there is no password.
+          </p>
           <Btn full onClick={submitCreate} disabled={create.isPending}>
             {create.isPending ? 'Creating…' : 'Create account'}
           </Btn>
         </div>
-      </Modal>
-
-      <Modal open={!!resetInfo} onClose={() => setResetInfo(null)} title="Password reset">
-        {resetInfo && (
-          <div className="space-y-3 text-sm">
-            <p>A new temporary password was generated for <b>{resetInfo.email}</b>:</p>
-            <p className="rounded-xl px-3 py-2 font-mono text-sm" style={{ background: T.bg, color: T.ink }}>{resetInfo.password}</p>
-            <p className="text-xs" style={{ color: C.body }}>Share it securely; it is shown only once.</p>
-            <Btn full onClick={() => setResetInfo(null)}>Done</Btn>
-          </div>
-        )}
       </Modal>
     </div>
   );

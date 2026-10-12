@@ -112,16 +112,6 @@ type MintResponse struct {
 	RefreshToken string `json:"refresh_token"`
 }
 
-// StaffLoginRequest is the body for POST /auth/staff/login — the isolated
-// /superadmin and /supportadmin password logins. expected_role must be 'admin'
-// or 'support'; a valid credential for the wrong role is rejected with 403.
-type StaffLoginRequest struct {
-	Email        string `json:"email"`
-	Password     string `json:"password"`
-	ExpectedRole string `json:"expectedRole"`
-	RememberMe   bool   `json:"rememberMe"`
-}
-
 // StudentMobileVerifyRequest is the body for POST /auth/student/mobile/{request,verify}.
 type StudentMobileVerifyRequest struct {
 	Mobile string `json:"mobile"`

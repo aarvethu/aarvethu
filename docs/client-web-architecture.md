@@ -78,7 +78,7 @@ route/role dispatch work (§6.1a), and the trust/fidelity rules that govern it
 │   ├── tokens.ts                 # Design tokens (§3.1) + SHELL_THEMES (§6.1a)
 │   ├── use-tab-param.ts          # useTabParam — console ?tab= state (§6.1a)
 │   ├── use-section-param.ts      # College profile ?s= + ?edit= state (§6.1j-a)
-│   ├── auth-context.tsx          # /auth/me session provider + login / requestEmailOtp / loginWithEmailOtp / staffLogin / register / checkEmailRegistered / logout
+│   ├── auth-context.tsx          # /auth/me session provider + login / requestEmailOtp / loginWithEmailOtp / loginWithClerk / register / checkEmailRegistered / logout
 │   ├── api-client.ts             # Fetch wrapper: base URL, auth header
 │   ├── realtime.ts               # Singleton WS manager + realtimeHealthy() (§5.6a)
 │   ├── realtime-bridge.tsx       # Renders nothing; maps WS events → QueryClient (§5.6a)
@@ -173,7 +173,7 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
 - **Self-auth 401s surface the server's real error (2026-09-21, user-directed
   deviation §6.1):** a 401 from a self-authenticating bootstrap route
   (`/auth/login`, `/auth/register`, `/auth/email/check`, `/auth/email/otp/request`,
-  `/auth/email/otp/verify`, `/auth/staff/login`) is a credential outcome — wrong password, invalid OTP,
+  `/auth/email/otp/verify`, `/auth/clerk/mint`) is a credential outcome — wrong password, invalid OTP,
   suspended account — not a dead session. `api()` routes those 401s directly to
   the caller as the server's parsed body (`ApiError.status, body.error`), with
   **no** refresh attempt and **no** `markAuthFailure()` side effect, so the login
@@ -206,7 +206,7 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   only the historical `document_verification` enum value remains for append-only
   timeline rows. **Razorpay is disabled** (mock-only payments). Same time-boxed
   dev-mock surface (AGENTS.md §3.2). Other roles are
-  unaffected — staff log in with seeded credentials.
+  unaffected — staff sign in with an emailed OTP (no password; migration 077).
 - The `/login` right panel is static brand copy (same non-functional precedent as
   the landing marketing copy — no data, no state).
 
@@ -2974,10 +2974,13 @@ Five user-directed landing changes plus one shared primitive, no server change.
   the auth provider flips the derived flag. Server enforces the same gate (428).
 - **`/superadmin` + `/supportadmin`** — isolated, unlinked, noindex staff portals
   (bare in `app-shell.tsx` BARE_ROUTES; disallowed in `robots.ts`). Shared
-  `StaffLogin` component posts to `/auth/staff/login` with `expectedRole`.
-- **`auth-context`** adds `requestEmailOtp`, `loginWithEmailOtp`, `staffLogin`,
+  `StaffLogin` component is email → Continue → OTP → Verify with `expectedRole`
+  (OTP-only — no password input; user-directed 2026-10-12).
+- **`auth-context`** adds `requestEmailOtp`, `loginWithEmailOtp`,
   `requestStudentMobile`, `verifyStudentMobile`; `AuthUser` carries
-  `email_verified_at`/`mobile_verified_at`/`needs_mobile_verification`.
+  `email_verified_at`/`mobile_verified_at`/`needs_mobile_verification`. The staff
+  portals reuse `requestEmailOtp`/`loginWithEmailOtp` with `role` = admin/support
+  (the former `staffLogin` password method is gone).
 - **Consoles.** Admin gains **Staff** (`users-panel.tsx`) and **Login Attempts**
   (`login-attempts-panel.tsx`); Support gains **Guides** (`guides-panel.tsx`);
   nav-config + area TABS updated 1:1.
@@ -3043,3 +3046,25 @@ Five user-directed landing changes plus one shared primitive, no server change.
   remember) — registration stays password-based (fast path).
 - **Mobile unchanged (Option A).** The mobile app keeps the Vercel email-OTP flow;
   Clerk is web-only for now (`@clerk/clerk-expo` deferred).
+
+### §6.1bb Staff portals are OTP-only (user-directed 2026-10-12)
+
+- **`OTP_ROLES`.** `lib/otp/config.ts` widens `OTP_ROLES` to
+  `['student','guide','college','admin','support']`; `isRole` (validator) accepts
+  the new members automatically, so the same Vercel handlers
+  (`/api/auth/email/otp/{request,verify}`) serve the isolated staff portals. No new
+  OTP security surface: same TTL, cooldown, attempt cap and HMAC bridge.
+- **`StaffLogin`.** `components/staff-login.tsx` is rewritten to the shared
+  email → Continue → OTP → Verify flow (Lumina `StudentCard`, `Btn` per §3.8a). It
+  reuses `requestEmailOtp`/`loginWithEmailOtp` with `role` = `expectedRole`; error
+  copy maps `not_registered` → "No staff account for this email.", cross-portal
+  403 → "This account cannot sign in here.", and `account suspended`. No password
+  input, no demo chips; `/superadmin` + `/supportadmin` stay unlinked/noindex.
+- **Staff console.** `features/admin/users-panel.tsx` drops the temporary-password
+  field and the "Reset password" action; a staff account is created by email and
+  the holder signs in by OTP. `hooks.ts` `useCreateStaffUser`/`useUpdateStaffUser`
+  drop `password`/`reset_password`. Server `POST /admin/users` inserts the unusable
+  `!` marker (migration 077) and there is no staff password route or reset branch.
+- **Client allowlists.** `AUTH_SELF_401` (`lib/api-client.ts`) no longer lists
+  `/auth/staff/login` (deleted); the staff OTP flow already rides
+  `/auth/email/otp/{request,verify}`.

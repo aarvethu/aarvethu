@@ -91,6 +91,19 @@ var dataRepairs = []DataRepair{
 			WHERE p.college_id = '33333333-0000-0000-0000-000000000003'
 			  AND (p.avg_package IS NULL OR p.avg_package <= 0))`,
 	},
+	{
+		File: "077_staff_email_otp.sql",
+		Name: "staff email-OTP role widening (admin/support may use the OTP store)",
+		// 077 creates no new relation, so the object guard is blind to it. True
+		// once platform.email_otps' CHECK admits 'admin'. to_regclass is NULL
+		// before 075, so the predicate reports pending (false) rather than
+		// aborting parse analysis.
+		Applied: `SELECT EXISTS (
+			SELECT 1 FROM pg_constraint
+			WHERE conrelid = to_regclass('platform.email_otps')
+			  AND contype = 'c'
+			  AND pg_get_constraintdef(oid) LIKE '%admin%')`,
+	},
 }
 
 // MissingDataRepairs returns the migration files whose data-repair effect is

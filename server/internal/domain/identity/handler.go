@@ -1,7 +1,8 @@
 // Package identity — HTTP handler.
 // Routes: POST /auth/register, /login, /email/check, /email/otp/mint,
-// /clerk/mint, /staff/login, /student/mobile/{request,verify}, /refresh,
-// /logout, GET /auth/me.
+// /clerk/mint, /student/mobile/{request,verify}, /refresh,
+// /logout, GET /auth/me. Staff (admin/support) authenticate through the same
+// /auth/email/otp/mint bridge as everyone else — there is no password route.
 package identity
 
 import (
@@ -315,30 +316,6 @@ func (h *Handler) verifyBridgeSignature(w http.ResponseWriter, r *http.Request) 
 	return body, true
 }
 
-// StaffLogin handles POST /auth/staff/login — the isolated staff portals.
-func (h *Handler) StaffLogin(w http.ResponseWriter, r *http.Request) {
-	tx := pmw.GetTx(r.Context())
-	if tx == nil {
-		phttp.Error(w, http.StatusInternalServerError, "no transaction")
-		return
-	}
-	var req StaffLoginRequest
-	if err := phttp.Decode(r, &req); err != nil {
-		phttp.Error(w, http.StatusBadRequest, "invalid request body")
-		return
-	}
-	ip := pmw.ClientIP(r, h.rateCfg)
-	ua := r.UserAgent()
-	user, access, refresh, err := h.svc.StaffLogin(r.Context(), tx, req, ip, ua)
-	if err != nil {
-		phttp.WriteError(w, err)
-		return
-	}
-	pmw.IssueCSRFToken(w, h.isProduction)
-	h.svc.SetAuthCookies(w, access, refresh, h.svc.rememberTTL(req.RememberMe), h.isProduction)
-	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
-}
-
 // StudentMobileRequest handles POST /auth/student/mobile/request.
 func (h *Handler) StudentMobileRequest(w http.ResponseWriter, r *http.Request) {
 	var req StudentMobileVerifyRequest
@@ -389,7 +366,6 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/email/check", h.CheckEmail)
 		r.Post("/email/otp/mint", h.EmailOTPMint)
 		r.Post("/clerk/mint", h.ClerkMint)
-		r.Post("/staff/login", h.StaffLogin)
 		r.Post("/refresh", h.Refresh)
 		r.Post("/logout", h.Logout)
 		r.Get("/me", h.Me)

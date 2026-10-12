@@ -2,14 +2,17 @@
 //
 //	GET    /admin/users?role=admin,support&q=   list staff accounts (admin only)
 //	POST   /admin/users                         create an admin/support account
-//	PATCH  /admin/users/{id}                    rename / suspend / reset password
+//	PATCH  /admin/users/{id}                    rename / suspend
 //	DELETE /admin/users/{id}                    soft delete
 //	GET    /admin/login-attempts?role=college|guide   unregistered login attempts
 //
-// Staff management is Super-Admin only (requireSuperAdmin). The login-attempt
-// feed is readable by admin + support, but the guide slice is admin-only
-// (support sees the college slice). Attempt capture itself happens silently in
-// identity.CheckEmailRegistered; this is read-only.
+// Staff accounts authenticate by email OTP only (user-directed 2026-10-12):
+// there is no password — a created row carries the unusable '!' marker and the
+// staff portal mints its session through the same Vercel OTP + Go bridge as
+// every other login. Staff management is Super-Admin only (requireSuperAdmin).
+// The login-attempt feed is readable by admin + support, but the guide slice is
+// admin-only (support sees the college slice). Attempt capture itself happens
+// silently in identity.CheckEmailRegistered; this is read-only.
 //
 // Every write is recorded in the append-only audit log (trust rule §12.8).
 package admin
@@ -23,7 +26,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/aarvethu/server/internal/domain/identity"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	pmw "github.com/aarvethu/server/internal/platform/middleware"
 )
@@ -51,17 +53,15 @@ type LoginAttempt struct {
 }
 
 type staffUserRequest struct {
-	Email    string `json:"email"`
-	Name     string `json:"name"`
-	Role     string `json:"role"`
-	Password string `json:"password"`
+	Email string `json:"email"`
+	Name  string `json:"name"`
+	Role  string `json:"role"`
 }
 
 type staffUpdateRequest struct {
-	Name          *string `json:"name"`
-	Suspend       *bool   `json:"suspend"`
-	Reason        string  `json:"reason"`
-	ResetPassword bool    `json:"reset_password"`
+	Name    *string `json:"name"`
+	Suspend *bool   `json:"suspend"`
+	Reason  string  `json:"reason"`
 }
 
 // ListStaffUsers handles GET /admin/users.
@@ -103,16 +103,9 @@ func (h *Handler) CreateStaffUser(w http.ResponseWriter, r *http.Request) {
 		phttp.Error(w, http.StatusBadRequest, "name is required")
 		return
 	}
-	if len(req.Password) < 8 {
-		phttp.Error(w, http.StatusBadRequest, "password must be at least 8 characters")
-		return
-	}
-	hash, err := identity.HashPassword(req.Password)
-	if err != nil {
-		phttp.WriteError(w, err)
-		return
-	}
-	u, err := h.repo.CreateStaffUser(r.Context(), pmw.GetTx(r.Context()), req.Email, req.Name, req.Role, hash)
+	// OTP-only staff: the row is created with the unusable '!' password marker,
+	// so it can never authenticate through a password path.
+	u, err := h.repo.CreateStaffUser(r.Context(), pmw.GetTx(r.Context()), req.Email, req.Name, req.Role)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -164,25 +157,6 @@ func (h *Handler) UpdateStaffUser(w http.ResponseWriter, r *http.Request) {
 			writeStaffErr(w, err)
 			return
 		}
-	}
-	if req.ResetPassword {
-		pw, err := generateCollegePassword()
-		if err != nil {
-			phttp.WriteError(w, err)
-			return
-		}
-		hash, err := identity.HashPassword(pw)
-		if err != nil {
-			phttp.WriteError(w, err)
-			return
-		}
-		if err := h.repo.SetStaffPassword(r.Context(), tx, id, hash); err != nil {
-			writeStaffErr(w, err)
-			return
-		}
-		_ = h.repo.InsertAuditLog(r.Context(), tx, email, pmw.GetRole(r.Context()), "Staff password reset", "user:"+id)
-		phttp.JSON(w, http.StatusOK, map[string]string{"password": pw})
-		return
 	}
 
 	_ = h.repo.InsertAuditLog(r.Context(), tx, email, pmw.GetRole(r.Context()), "Staff account updated", "user:"+id)

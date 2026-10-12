@@ -525,8 +525,22 @@ owner DSN, and are unchanged.
 > alongside the release that ships email-OTP auth, apply
 > `075_auth_otp_and_attempts.sql`
 > (`go run ./cmd/migrate/ --only=075_auth_otp_and_attempts.sql --confirm-host=<host>`).
-> **No 076/077 is needed**: the OTP restructure reuses 075's `platform.email_otps`
-> + `fn_email_otp_*` — the Vercel handlers call them directly.
+> The OTP restructure itself needs no new migration: it reuses 075's
+> `platform.email_otps` + `fn_email_otp_*`. `076_clerk_student_identity.sql` adds the
+> Clerk student link, and `077_staff_email_otp.sql` (staff OTP-only) is separate.
+>
+> **Staff OTP-only 2026-10-12 (migration 077).** Apply
+> `077_staff_email_otp.sql`
+> (`go run ./cmd/migrate/ --only=077_staff_email_otp.sql --confirm-host=<host>`,
+> then `--verify`). It widens the `platform.email_otps` role CHECK and the
+> `fn_email_otp_*` guard to include `admin`/`support`, and writes every existing
+> staff row (`role IN ('admin','support')`) the unusable `!` password marker.
+> Deploy Go (mint accepts staff) and Vercel (portals + `OTP_ROLES`) together; the
+> same SMTP/OTP env above serves staff OTP. Bootstrap the first superadmin by a
+> direct `platform.users` INSERT (documented chicken-and-egg exception) — every
+> later one via the console `POST /admin/users` with no password. The `!` marker
+> breaks any staff password immediately, so create the bootstrap row only after
+> the Go + Vercel OTP path is verified.
 >
 > **Vercel env (Production + Preview), set in the dashboard**
 > (see `client/web/.env.example`): `SMTP_HOST` (= `smtp.gmail.com`),

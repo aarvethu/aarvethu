@@ -586,7 +586,11 @@ func needsSuperuser(base string) bool {
 		// 076 is column + unique-index DDL on the owner-owned platform.users
 		// table; route it to the owner pool like 062 so a manual --only run
 		// cannot fail the ALTER as the non-owner app role.
-		base == "076_clerk_student_identity.sql"
+		base == "076_clerk_student_identity.sql" ||
+		// 077 alters the owner-owned platform.email_otps CHECK and reassigns
+		// its SECURITY DEFINER OTP writers to neondb_owner (widening the role
+		// allowlist to admin/support for OTP-only staff login).
+		base == "077_staff_email_otp.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

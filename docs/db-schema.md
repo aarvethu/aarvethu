@@ -146,7 +146,7 @@ CREATE TYPE application_status AS ENUM (
  |---|---|---|---|---|---|---|---|
  | 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | Surrogate primary key |
  | 2 | `email` | CITEXT | NO | | | **UQ** `uk_users_email` | Login key, case-insensitive (requires `citext` extension) |
- | 3 | `password_hash` | TEXT | NO | | | | Argon2id or bcrypt hash — never plaintext |
+ | 3 | `password_hash` | TEXT | NO | | | | Argon2id or bcrypt hash — never plaintext. The unusable `!` marker is written for OTP-only rows: email-OTP/Clerk students, and all admin/support staff (migration 077) |
  | 4 | `role` | `user_role` | NO | | | | `student` / `guide` / `college` / `support` / `admin` |
  | 5 | `name` | TEXT | NO | | | | Display name |
  | 6 | `mobile` | TEXT | YES | | | **CK** `ck_users_mobile` `~ '^[6-9]\d{9}$'`, **UQ** `uq_users_active_mobile` (partial) | 10-digit Indian mobile; **student OTP-login identity**; partial unique where `deleted_at IS NULL` (migration 033); null for non-students |
@@ -1428,6 +1428,8 @@ search by a secondary category uses `EXISTS` on that table.
   `role`, `code_hash`, `expires_at`, `attempts`, `consumed_at`, `created_at`.
   Written/read only through SECURITY DEFINER functions (`fn_email_otp_store`,
   `fn_email_otp_consume`); the table itself is not directly writable by the app role.
+  Migration 077 widens the `role` CHECK and both functions' guard to
+  `('student','guide','college','admin','support')` for OTP-only staff login.
 - **`platform.login_attempts`** — deduplicated unregistered-login feed:
   `id`, `email CITEXT`, `attempted_role`, `attempt_count`, `first_seen_at`,
   `last_seen_at`, UNIQUE `(email, attempted_role)`. Populated silently via
@@ -1437,3 +1439,17 @@ search by a secondary category uses `EXISTS` on that table.
   (FORCE-RLS table, unauthenticated caller).
 - **`crm.guide_profiles`** policy `guide_profiles_support` extends write to the
   support role (previously admin-only via `guide_profiles_admin`).
+
+### 16.5 Staff email-OTP role widening (migration 077, user-directed 2026-10-12)
+
+- **`platform.email_otps`** CHECK widened to
+  `role IN ('student','guide','college','admin','support')` (constraint
+  `email_otps_role_check`); `fn_email_otp_store` / `fn_email_otp_consume`
+  re-created with the same guard and re-granted to `aarvethu_app`. This lets the
+  isolated `/superadmin` | `/supportadmin` portals use the shared OTP store for
+  admin/support with no new table.
+- **`platform.users` staff rows** (`role IN ('admin','support')`) have
+  `password_hash` set to the unusable `!` marker — the staff password route and
+  reset branch are deleted, so OTP is the only staff credential. This creates no
+  new schema object, so the migration is tracked in `db/data_repairs.go`
+  (predicate: the `email_otps` CHECK admits `admin`).

@@ -6,7 +6,7 @@
 // env-driven so nothing is hardcoded: the prose sender defaults to AARVETHU but
 // the address/display come from SMTP_SENDER.
 
-export const OTP_ROLES = ['student', 'guide', 'college'] as const;
+export const OTP_ROLES = ['student', 'guide', 'college', 'admin', 'support'] as const;
 export type OtpRole = (typeof OTP_ROLES)[number];
 
 export type OtpConfig = {

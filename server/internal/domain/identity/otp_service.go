@@ -1,4 +1,5 @@
-// otp_service.go — passwordless email+OTP session mint (user-directed, 2026-10-11).
+// otp_service.go — passwordless email+OTP session mint (user-directed, 2026-10-11;
+// staff moved onto OTP 2026-10-12).
 //
 // The email OTP *lifecycle* (generate, store, mail, verify) now lives entirely
 // in the web client on Vercel (Nodemailer + the shared platform.fn_email_otp_*
@@ -6,8 +7,9 @@
 // flow:
 //
 //	MintEmailSession → the Vercel verify handler has already proven email
-//	                   ownership; this issues the AARVETHU session.
-//	StaffLogin       → isolated /superadmin | /supportadmin password login.
+//	                   ownership; this issues the AARVETHU session for
+//	                   student/guide/college AND the isolated admin/support
+//	                   portals. There is no staff password path.
 //
 // Student mobile verification lives in the student domain (mobile_service.go).
 package identity
@@ -24,8 +26,15 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// emailOTPRoles are the roles that may drive the public email+OTP flow.
-var emailOTPRoles = map[string]bool{"student": true, "guide": true, "college": true}
+// emailOTPRoles are the roles that may drive the public email+OTP flow. Staff
+// (admin/support) ride the same flow for the isolated /superadmin and
+// /supportadmin portals — they are never auto-provisioned.
+var emailOTPRoles = map[string]bool{"student": true, "guide": true, "college": true, "admin": true, "support": true}
+
+// isStaffRole reports whether role is an isolated staff portal role.
+func isStaffRole(role string) bool {
+	return role == "admin" || role == "support"
+}
 
 // nameFromEmail derives a placeholder display name from an email local part.
 func nameFromEmail(email string) string {
@@ -45,8 +54,10 @@ func nameFromEmail(email string) string {
 // handler, authenticated by a shared HMAC secret) has already consumed the OTP,
 // so this only resolves/creates the account and issues the session. Unknown
 // student emails are auto-provisioned (unusable password marker + 500 credits);
-// unknown guide/college emails return 404 not_registered so the login page can
-// offer the matching registration CTA. SetEmailVerified/audit run on success.
+// unknown guide/college/staff emails return 404 not_registered so the login page
+// can offer the matching registration CTA (staff are never auto-provisioned —
+// only an existing admin/support row can mint a staff session). SetEmailVerified/
+// audit run on success.
 func (s *Service) MintEmailSession(ctx context.Context, tx pgx.Tx, email, role string, rememberMe bool, ip, ua string) (*User, string, string, error) {
 	if email == "" || !emailRegex.MatchString(email) {
 		return nil, "", "", phttp.NewBadRequest("valid email is required")
@@ -61,7 +72,8 @@ func (s *Service) MintEmailSession(ctx context.Context, tx pgx.Tx, email, role s
 			return nil, "", "", fmt.Errorf("get user: %w", err)
 		}
 		// Unknown email. Only a student is auto-provisioned; guide/college
-		// accounts are provisioned deliberately (registration / support).
+		// accounts are provisioned deliberately (registration / support) and
+		// staff accounts only by an existing superadmin.
 		if role != "student" {
 			return nil, "", "", phttp.NewNotFound("not_registered")
 		}
@@ -70,9 +82,14 @@ func (s *Service) MintEmailSession(ctx context.Context, tx pgx.Tx, email, role s
 			return nil, "", "", err
 		}
 	} else if user.Role != role {
-		// A registered email used from the wrong tab: guide it to the correct
-		// one without leaking which role it belongs to beyond "not registered
-		// here".
+		// A registered email used from the wrong surface. A cross-staff-portal
+		// mismatch (admin vs support) is a deliberate 403 — the credential is
+		// valid but belongs to the other isolated portal. Everything else stays
+		// a generic 404 so the public flow never leaks which role an email
+		// belongs to beyond "not registered here".
+		if isStaffRole(role) && isStaffRole(user.Role) {
+			return nil, "", "", phttp.NewForbidden("this account cannot sign in here")
+		}
 		return nil, "", "", phttp.NewNotFound("not_registered")
 	}
 
@@ -176,46 +193,6 @@ func (s *Service) MintClerkSession(ctx context.Context, tx pgx.Tx, clerkID, emai
 	tokenHash := HashToken(refreshToken)
 	expiresAt := time.Now().Add(s.rememberTTL(rememberMe))
 	if err := s.repo.CreateSessionAndAuditLog(ctx, tx, user.ID, tokenHash, ip, ua, expiresAt, user.Email, user.Role, "Login", "clerk"); err != nil {
-		return nil, "", "", fmt.Errorf("create session: %w", err)
-	}
-	return user, accessToken, refreshToken, nil
-}
-
-// StaffLogin authenticates an admin/support password credential for the
-// isolated /superadmin | /supportadmin logins. A valid credential for the wrong
-// portal is rejected with 403 (prevents cross-shell confusion); an unknown
-// email or bad password is a generic 401 (no enumeration).
-func (s *Service) StaffLogin(ctx context.Context, tx pgx.Tx, req StaffLoginRequest, ip, ua string) (*User, string, string, error) {
-	if req.ExpectedRole != "admin" && req.ExpectedRole != "support" {
-		return nil, "", "", phttp.NewBadRequest("invalid portal")
-	}
-	if req.Email == "" || req.Password == "" {
-		return nil, "", "", phttp.NewUnauthorized("invalid email or password")
-	}
-	user, err := s.repo.SetAuthEmailAndGetUserByEmail(ctx, tx, req.Email)
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return nil, "", "", phttp.NewUnauthorized("invalid email or password")
-		}
-		return nil, "", "", fmt.Errorf("get user: %w", err)
-	}
-	if !verifyPassword(req.Password, user.PasswordHash) {
-		return nil, "", "", phttp.NewUnauthorized("invalid email or password")
-	}
-	if user.Role != req.ExpectedRole {
-		return nil, "", "", phttp.NewForbidden("this portal is not available for your account")
-	}
-	if user.Suspended {
-		return nil, "", "", phttp.NewForbidden("account suspended")
-	}
-
-	accessToken, refreshToken, err := s.issueTokens(user)
-	if err != nil {
-		return nil, "", "", err
-	}
-	tokenHash := HashToken(refreshToken)
-	expiresAt := time.Now().Add(s.rememberTTL(req.RememberMe))
-	if err := s.repo.CreateSessionAndAuditLog(ctx, tx, user.ID, tokenHash, ip, ua, expiresAt, user.Email, user.Role, "Login", "session"); err != nil {
 		return nil, "", "", fmt.Errorf("create session: %w", err)
 	}
 	return user, accessToken, refreshToken, nil

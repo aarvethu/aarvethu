@@ -1,6 +1,7 @@
-// /supportadmin — isolated Support portal entry (user-directed 2026-10-11).
-// Unlinked and noindex'd; staff never use the public /login. On success the
-// support console is at /support/dashboard.
+// /supportadmin — isolated Support portal entry (user-directed 2026-10-11;
+// OTP-only 2026-10-12). Unlinked and noindex'd; staff never use the public
+// /login and never use a password. On success the support console is at
+// /support/dashboard.
 'use client';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';

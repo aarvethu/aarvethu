@@ -36,14 +36,15 @@ func (r *Repository) ListStaffUsers(ctx context.Context, tx pgx.Tx, q string) ([
 	return users, rows.Err()
 }
 
-// CreateStaffUser inserts an admin/support account.
-func (r *Repository) CreateStaffUser(ctx context.Context, tx pgx.Tx, email, name, role, hash string) (*StaffUser, error) {
+// CreateStaffUser inserts an admin/support account. Staff are OTP-only, so the
+// password hash is always the unusable '!' marker (never a verifiable hash).
+func (r *Repository) CreateStaffUser(ctx context.Context, tx pgx.Tx, email, name, role string) (*StaffUser, error) {
 	u := &StaffUser{Email: email, Name: name, Role: role}
 	var createdAt time.Time
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO platform.users (email, password_hash, role, name)
-		VALUES ($1, $2, $3, $4)
-		RETURNING id::text, created_at`, email, hash, role, name).Scan(&u.ID, &createdAt); err != nil {
+		VALUES ($1, '!', $2, $3)
+		RETURNING id::text, created_at`, email, role, name).Scan(&u.ID, &createdAt); err != nil {
 		return nil, err
 	}
 	u.CreatedAt = createdAt.Format(time.RFC3339)
@@ -82,15 +83,6 @@ func (r *Repository) SetStaffSuspended(ctx context.Context, tx pgx.Tx, id string
 		UPDATE platform.users
 		SET suspended = $2, suspend_reason = NULLIF($3, ''), updated_at = now()
 		WHERE id = $1::uuid`, id, suspend, reason)
-	return err
-}
-
-// SetStaffPassword rotates a staff account's password hash.
-func (r *Repository) SetStaffPassword(ctx context.Context, tx pgx.Tx, id, hash string) error {
-	if err := r.staffTarget(ctx, tx, id); err != nil {
-		return err
-	}
-	_, err := tx.Exec(ctx, `UPDATE platform.users SET password_hash = $2, updated_at = now() WHERE id = $1::uuid`, id, hash)
 	return err
 }
 

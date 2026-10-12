@@ -94,8 +94,6 @@ import {
     // Student Clerk login: exchanges a verified Clerk session for the AARVETHU
     // session via the Vercel Clerk mint route (user-directed 2026-10-12).
     loginWithClerk: (rememberMe?: boolean) => Promise<AuthUser>;
-    // Isolated staff portals (/superadmin, /supportadmin).
-    staffLogin: (email: string, password: string, expectedRole: 'admin' | 'support', rememberMe?: boolean) => Promise<AuthUser>;
     // Student mobile-verification gate.
     requestStudentMobile: (mobile: string) => Promise<void>;
     verifyStudentMobile: (mobile: string, otp: string) => Promise<AuthUser>;
@@ -214,18 +212,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return res.user;
     }, []);
 
-    const staffLogin = useCallback(
-      async (email: string, password: string, expectedRole: 'admin' | 'support', rememberMe?: boolean) => {
-        const res = await api<AuthResponse>('/auth/staff/login', {
-          method: 'POST',
-          body: JSON.stringify({ email, password, expectedRole, rememberMe: !!rememberMe }),
-        });
-        setUser(res.user);
-        return res.user;
-      },
-      []
-    );
-
     const requestStudentMobile = useCallback(async (mobile: string) => {
       await api<{ status: string }>('/auth/student/mobile/request', {
         method: 'POST',
@@ -288,7 +274,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    }, []);
  
    return (
-      <AuthContext.Provider value={{ user, loading, connection, login, requestEmailOtp, loginWithEmailOtp, loginWithClerk, staffLogin, requestStudentMobile, verifyStudentMobile, register, checkEmailRegistered, logout, refresh }}>
+      <AuthContext.Provider value={{ user, loading, connection, login, requestEmailOtp, loginWithEmailOtp, loginWithClerk, requestStudentMobile, verifyStudentMobile, register, checkEmailRegistered, logout, refresh }}>
        {children}
      </AuthContext.Provider>
    );
