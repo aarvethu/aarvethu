@@ -346,6 +346,11 @@ func validateTitle(raw string) (string, error) {
 
 // normalizeWebsiteURL trims the input, prepends https:// when the scheme is
 // missing, and rejects anything that is not a valid http(s) URL.
+//
+// A non-http(s) scheme carrying `://` (ftp://, ws://, …) is rejected before the
+// prepend: without this guard `ftp://x.com` became the nonsense
+// `https://ftp://x.com`, which url.Parse accepted with Host "ftp". The client
+// mirrors this in client/web/src/lib/website-url.ts.
 func normalizeWebsiteURL(raw string) (string, error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -353,11 +358,17 @@ func normalizeWebsiteURL(raw string) (string, error) {
 	}
 	lower := strings.ToLower(s)
 	if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
+		if strings.Contains(s, "://") {
+			return "", phttp.NewBadRequest("website URL must be a valid http(s) URL")
+		}
 		s = "https://" + s
 	}
 	u, err := url.Parse(s)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || strings.ContainsAny(u.Host, " \t") {
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || strings.ContainsAny(u.Host, " \t") {
 		return "", phttp.NewBadRequest("website URL must be a valid http(s) URL")
+	}
+	if u.Host == "" {
+		return "", phttp.NewBadRequest("website URL must include a host (e.g. https://example.com)")
 	}
 	return u.String(), nil
 }

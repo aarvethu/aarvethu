@@ -1409,6 +1409,15 @@ Writes are admin-only (`requireAdmin` + RLS `partners_admin`); reads are public
 (`partners_public_read`). In the R2 dev-mock the upload returns a clean 400 and
 the rails keep rendering the seeded placeholders.
 
+The add/edit modal validates inline on blur through the shared
+`client/web/src/lib/website-url.ts` (`websiteError`/`normalizeWebsiteInput`),
+mirroring the server's `normalizeWebsiteURL`: a blank title, a title over 120
+runes, or a URL that is not http(s) (including a whitespace host or a non-http
+`://` scheme) disables Save and shows the field error, and a missing scheme
+shows a `Saves as https://…` preview. The server re-validates every write
+(trust rule §3.4), and a rejected mutation surfaces the server's named reason
+plus its `X-Request-ID` in the toast instead of generic copy.
+
 Files: `server/internal/domain/partners/{model,repository,service,handler,webp}.go`,
 `server/migrations/049_landing_partners.sql`, `client/web/src/hooks/use-partners.ts`,
 `client/web/src/components/ImageMarquee.tsx`, `client/web/src/app/page.tsx`,

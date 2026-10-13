@@ -24,8 +24,13 @@ func TestNormalizeWebsiteURL(t *testing.T) {
 		{"https://www.hicoretech.in/", "https://www.hicoretech.in/", false},
 		{"http://example.com", "http://example.com", false},
 		{"  scoutedge.in  ", "https://scoutedge.in", false},
+		{"  example.com  ", "https://example.com", false},
 		{"", "", true},
 		{"javascript:alert(1)", "", true},
+		{"ftp://x.com", "", true},
+		{"https://", "", true},
+		{"exa mple.com", "", true},
+		{"https://exa mple.com", "", true},
 	}
 	for _, c := range cases {
 		got, err := normalizeWebsiteURL(c.in)
@@ -41,6 +46,22 @@ func TestNormalizeWebsiteURL(t *testing.T) {
 		if got != c.want {
 			t.Fatalf("normalizeWebsiteURL(%q) = %q, want %q", c.in, got, c.want)
 		}
+	}
+}
+
+// TestNormalizeWebsiteURLHostMessage locks the host-less case to its named copy
+// so the message an admin reads can never collapse back into the generic one.
+func TestNormalizeWebsiteURLHostMessage(t *testing.T) {
+	_, err := normalizeWebsiteURL("https://")
+	if err == nil {
+		t.Fatal("https:// with no host should be rejected")
+	}
+	if !strings.Contains(err.Error(), "host") {
+		t.Fatalf("error should name the missing host, got %q", err.Error())
+	}
+	// A non-http(s) scheme must not be silently rewritten to https://ftp://…
+	if _, err := normalizeWebsiteURL("ftp://x.com"); err == nil {
+		t.Fatal("ftp:// scheme should be rejected, not prepended")
 	}
 }
 

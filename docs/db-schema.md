@@ -1079,6 +1079,14 @@ wall: `width >= 640`, `height >= 400`) and a 1.50–1.85 aspect-ratio band (16:1
 → 16:9). The pure-stdlib parser (`server/internal/domain/partners/webp.go`)
 supports VP8 / VP8L / VP8X headers.
 
+**Website URL rules (server-enforced, `normalizeWebsiteURL`):** trimmed, and
+`https://` is prepended when no http(s) scheme is present (`example.com` →
+`https://example.com`). A non-http(s) `://` scheme (`ftp://`, `ws://`, …) is
+rejected rather than rewritten, as are a missing host and a whitespace host. The
+Super-Admin form mirrors this client-side (`client/web/src/lib/website-url.ts`)
+so the Save button is gated before any round-trip; the server stays
+authoritative (trust rule §3.4).
+
 ---
 
 ### 8.3 `system.landing_assets` (landing hero image, migration 072)

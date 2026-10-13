@@ -383,6 +383,9 @@ export function useAdminPartners(enabled = true) {
 export function useCreatePartner() {
   const qc = useQueryClient();
   return useMutation({
+    // A validation 4xx is deterministic — never retry it (the toast shows the
+    // server's named reason instead).
+    retry: false,
     mutationFn: (data: { kind: 'learning' | 'career'; title: string; website_url: string }) =>
       api<{ partner: AdminPartner; message: string }>('/admin/partners', {
         method: 'POST',
@@ -395,6 +398,7 @@ export function useCreatePartner() {
 export function useUpdatePartner() {
   const qc = useQueryClient();
   return useMutation({
+    retry: false,
     mutationFn: ({ id, title, website_url }: { id: string; title: string; website_url: string }) =>
       api<{ partner: AdminPartner; message: string }>(`/admin/partners/${id}`, {
         method: 'PATCH',

@@ -7,6 +7,7 @@ import (
 
 	"github.com/aarvethu/server/internal/admin"
 	"github.com/aarvethu/server/internal/domain/catalog"
+	"github.com/aarvethu/server/internal/domain/partners"
 )
 
 // newAdminCollegeMux reproduces the production composition of the portal
@@ -46,6 +47,53 @@ func TestAdminCollegeRouteComposition(t *testing.T) {
 		{"GET", "/api/admin/colleges/" + uuid + "/profile", "/api/admin/colleges/{collegeId}/profile"},
 		{"PATCH", "/api/admin/colleges/" + uuid + "/legal", "/api/admin/colleges/{collegeId}/legal"},
 		{"GET", "/api/admin/overview", "/api/admin/overview"},
+	}
+
+	for _, tc := range cases {
+		rctx := chi.NewRouteContext()
+		if !mux.Match(rctx, tc.method, tc.path) {
+			t.Errorf("%s %s: no route matched (production 404)", tc.method, tc.path)
+			continue
+		}
+		if got := rctx.RoutePattern(); got != tc.wantPattern {
+			t.Errorf("%s %s: RoutePattern = %q, want %q", tc.method, tc.path, got, tc.wantPattern)
+		}
+	}
+}
+
+// newAdminPartnerMux reproduces the partner route composition (router.New's
+// /api group) without middleware or a database, so the tree can be matched in
+// isolation. The constructor never dereferences the nil service and
+// chi.Mux.Match never executes a handler.
+func newAdminPartnerMux() *chi.Mux {
+	r := chi.NewRouter()
+	r.Route("/api", func(r chi.Router) {
+		partners.NewHandler(nil).Routes(r)
+	})
+	return r
+}
+
+// TestAdminPartnerRouteComposition locks the /admin/partners/{id} family against
+// the static /admin/partners/order sibling — a PATCH /order must never be
+// captured by PATCH /{id} (which would try to parse "order" as a UUID). Mirrors
+// TestAdminCollegeRouteComposition for the /admin/colleges shadowing outage.
+func TestAdminPartnerRouteComposition(t *testing.T) {
+	mux := newAdminPartnerMux()
+
+	cases := []struct {
+		method, path string
+		wantPattern  string
+	}{
+		{"GET", "/api/partners", "/api/partners"},
+		{"GET", "/api/landing/hero", "/api/landing/hero"},
+		{"GET", "/api/admin/partners", "/api/admin/partners"},
+		{"POST", "/api/admin/partners", "/api/admin/partners"},
+		{"PATCH", "/api/admin/partners/order", "/api/admin/partners/order"},
+		{"PATCH", "/api/admin/partners/" + uuid, "/api/admin/partners/{id}"},
+		{"DELETE", "/api/admin/partners/" + uuid, "/api/admin/partners/{id}"},
+		{"POST", "/api/admin/partners/" + uuid + "/image", "/api/admin/partners/{id}/image"},
+		{"POST", "/api/admin/landing/hero/image", "/api/admin/landing/hero/image"},
+		{"DELETE", "/api/admin/landing/hero/image", "/api/admin/landing/hero/image"},
 	}
 
 	for _, tc := range cases {

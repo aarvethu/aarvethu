@@ -14,6 +14,8 @@ import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/
 import { StudentCard, StudentCardHeader, StudentCardTitle } from '@/components/ui/student-card';
 import { useToast } from '@/lib/toast-context';
 import { useAuth } from '@/lib/auth-context';
+import { ApiError } from '@/lib/api-client';
+import { normalizeWebsiteInput, websiteError } from '@/lib/website-url';
 import { ADMIN_HELP } from './help-content';
 import {
   useAdminPartners, useCreatePartner, useUpdatePartner, useDeletePartner, useReorderPartners,
@@ -25,6 +27,18 @@ import { LandingHeroPanel } from './landing-hero-panel';
 type Kind = 'learning' | 'career';
 
 const KIND_LABEL: Record<Kind, string> = { learning: 'Learning Partners', career: 'Career Partners' };
+
+// A partner mutation failure must show the server's named reason (e.g. the
+// website-URL rejection) rather than a generic toast, plus the request id for
+// support triage. The server is the authoritative validator (trust rule §3.4);
+// this only surfaces what it already said (§3.11 correlation).
+function mutationErrorMessage(e: unknown, fallback: string): string {
+  if (e instanceof ApiError) {
+    const ref = e.requestId ? ` (ref ${e.requestId})` : '';
+    return `${e.body.error}${ref}`;
+  }
+  return e instanceof Error ? e.message : fallback;
+}
 
 export function PartnersPanel() {
   // Admin reads wait for the exact role (§6.1): do not fire GET /admin/partners
@@ -153,7 +167,7 @@ export function PartnersPanel() {
               { kind: addKind, title, website_url: website },
               {
                 onSuccess: () => { notify('Partner added.'); setAddKind(null); },
-                onError: (e) => notify(e instanceof Error ? e.message : 'Could not add partner.'),
+                onError: (e) => notify(mutationErrorMessage(e, 'Could not add partner.'), 'error'),
               },
             );
           }}
@@ -172,7 +186,7 @@ export function PartnersPanel() {
               { id: editTarget.id, title, website_url: website },
               {
                 onSuccess: () => { notify('Partner updated.'); setEditTarget(null); },
-                onError: (e) => notify(e instanceof Error ? e.message : 'Could not update partner.'),
+                onError: (e) => notify(mutationErrorMessage(e, 'Could not update partner.'), 'error'),
               },
             );
           }}
@@ -191,7 +205,7 @@ export function PartnersPanel() {
                 onClick={() => {
                   remove.mutate(deleteTarget.id, {
                     onSuccess: () => { notify('Partner deleted.'); setDeleteTarget(null); },
-                    onError: (e) => notify(e instanceof Error ? e.message : 'Could not delete partner.'),
+                    onError: (e) => notify(mutationErrorMessage(e, 'Could not delete partner.'), 'error'),
                   });
                 }}
               >
@@ -211,6 +225,15 @@ export function PartnersPanel() {
   );
 }
 
+// titleFieldError mirrors the server's validateTitle (1..120 runes) so the
+// Save button is gated before any round-trip.
+function titleFieldError(raw: string): string {
+  const title = raw.trim();
+  if (!title) return 'Title is required';
+  if ([...title].length > 120) return 'Title must be 120 characters or fewer';
+  return '';
+}
+
 function PartnerFormModal({ title, initialTitle = '', initialWebsite = '', submitting, onClose, onSubmit }: {
   title: string;
   initialTitle?: string;
@@ -221,18 +244,40 @@ function PartnerFormModal({ title, initialTitle = '', initialWebsite = '', submi
 }) {
   const [value, setValue] = useState(initialTitle);
   const [website, setWebsite] = useState(initialWebsite);
-  const valid = value.trim().length > 0 && website.trim().length > 0;
+  const [titleTouched, setTitleTouched] = useState(false);
+  const [websiteTouched, setWebsiteTouched] = useState(false);
+
+  const titleErr = titleFieldError(value);
+  const websiteErr = websiteError(website, true);
+  const valid = !titleErr && !websiteErr;
+  const normalizedWebsite = normalizeWebsiteInput(website);
+  const showsPrefix = valid && normalizedWebsite !== website.trim();
 
   return (
     <Modal open onClose={onClose} title={title}>
       <div className="space-y-4">
         <div>
           <label className="mb-1 block text-xs font-medium text-lumina-muted-foreground">Title</label>
-          <TInput value={value} onChange={(e) => setValue(e.target.value)} placeholder="e.g. Learning Partner A" />
+          <TInput
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onBlur={() => setTitleTouched(true)}
+            placeholder="e.g. Learning Partner A"
+          />
+          {titleTouched && titleErr && <p className="mt-1 text-xs text-red-700">{titleErr}</p>}
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-lumina-muted-foreground">Website URL</label>
-          <TInput value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://example.com" />
+          <TInput
+            value={website}
+            onChange={(e) => setWebsite(e.target.value)}
+            onBlur={() => setWebsiteTouched(true)}
+            placeholder="https://example.com"
+          />
+          {websiteTouched && websiteErr && <p className="mt-1 text-xs text-red-700">{websiteErr}</p>}
+          {websiteTouched && !websiteErr && showsPrefix && (
+            <p className="mt-1 text-xs text-lumina-muted-foreground">Saves as {normalizedWebsite}</p>
+          )}
         </div>
         <div className="flex justify-end gap-2">
           <Btn variant="ghost" onClick={onClose} disabled={submitting}>Cancel</Btn>
