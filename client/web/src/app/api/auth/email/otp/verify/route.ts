@@ -70,7 +70,14 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const minted = await mintSession(email, role, rememberMe);
   if (!minted.ok) {
-    return NextResponse.json({ error: minted.error }, { status: minted.status });
+    return NextResponse.json(
+      {
+        error: minted.error,
+        ...(minted.code ? { code: minted.code } : {}),
+        ...(minted.actualRole ? { actualRole: minted.actualRole } : {}),
+      },
+      { status: minted.status },
+    );
   }
 
   const response = NextResponse.json({

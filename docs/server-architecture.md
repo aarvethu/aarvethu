@@ -1142,10 +1142,14 @@ drops the retired Clerk `clerk_id` column.
     cookies and returns `{user, access_token, refresh_token}` (the web consumes
     the cookies; mobile stores the bearer tokens). `role` may also be
     `admin`/`support` for the isolated staff portals: an existing staff row is
-    required (never auto-provisioned), a cross-portal mismatch (admin vs support)
-    is a 403, and an unknown/suspended/other-role email is a 404/403 — so no one
-    can mint a privileged session from an arbitrary email (user-directed
-    2026-10-12, `077_staff_email_otp.sql`).
+    required (never auto-provisioned) and an unknown email is a 404
+    `not_registered`. A registered email used from the wrong surface returns a
+    403 `{error, code: ROLE_MISMATCH, actualRole}` (user-directed 2026-10-13) —
+    the OTP was already consumed, so mailbox ownership is proven and the login
+    page can name the role and route to its portal; the pre-credential
+    `POST /auth/email/check` stays boolean-only so anonymous probing still learns
+    nothing. No one can mint a privileged session from an arbitrary email
+    (`077_staff_email_otp.sql`).
   - `POST /api/auth/google/mint {idToken, nonce?, rememberMe}` — **Vercel** App
     Router handler (`client/web/src/app/api/auth/google/mint/route.ts`) for the
     **Student** tab (user-directed 2026-10-12). Verifies the Google ID token
@@ -1159,8 +1163,10 @@ drops the retired Clerk `clerk_id` column.
   - `POST /auth/google/mint {google_sub, email, rememberMe}` — **Go** bridge
     (`identity.Handler.GoogleMint`). Same
     `X-Internal-Signature`/`X-Internal-Timestamp` HMAC proof as
-    `/auth/email/otp/mint`. **Student-only**: a Google email that resolves to
-    guide/college/staff is rejected 403. `MintGoogleSession` resolves by
+    `/auth/email/otp/mint`. **Student-only**: a Google-verified email that
+    resolves to guide/college/staff is rejected `403 {code: ROLE_MISMATCH,
+    actualRole}` (user-directed 2026-10-13) so the web Student tab routes the
+    user to that role's portal. `MintGoogleSession` resolves by
     `platform.users.google_sub` then the verified email, auto-provisions a
     student (unusable `!` password marker + 500 credits), links `google_sub`
     (`078_google_student_identity.sql`), sets `email_verified_at`, claims landing

@@ -24,19 +24,13 @@ import { I } from '@/components/ui/icons';
 import { useAuth, type AuthRole } from '@/lib/auth-context';
 import { ApiTransportError, RateLimitError } from '@/lib/api-client';
 import { consumePendingRedirect } from '@/lib/auth-redirect';
+import { roleHome, roleLabel } from '@/lib/roles';
 import { GoogleStudentAuth, googleStudentEnabled } from '@/components/google-student-auth';
 import logoUrl from '@/assets/logo.webp';
 import loginImageUrl from '@/assets/login_image.webp';
 import { StudentCard } from '@/components/ui/student-card';
 import { StudentInlineError } from '@/components/ui/student-feedback';
-
-const roleHome: Record<string, string> = {
-  student: '/dashboard',
-  guide: '/guide/dashboard',
-  college: '/college/dashboard',
-  admin: '/admin/dashboard',
-  support: '/support/dashboard',
-};
+import { useToast } from '@/lib/toast-context';
 
 type LoginTab = 'student' | 'guide' | 'college';
 
@@ -72,6 +66,7 @@ function requestError(error: unknown, fallback: string): string {
 
 export default function LoginPage() {
   const router = useRouter();
+  const { notify } = useToast();
   const { user, loading, connection, requestEmailOtp, loginWithEmailOtp, checkEmailRegistered } = useAuth();
   const [tab, setTab] = useState<LoginTab>('student');
   const [email, setEmail] = useState('');
@@ -126,6 +121,20 @@ export default function LoginPage() {
     setResendIn(0);
   };
 
+  // Post-credential cross-role outcome (server ROLE_MISMATCH, 2026-10-13): the
+  // mailbox is proven but belongs to a different role. Name it and send the user
+  // to their actual portal instead of a dead-end error. Returns true when handled.
+  const handleRoleMismatch = (error: unknown): boolean => {
+    const body = (error as { body?: { code?: string; actualRole?: string } })?.body;
+    const role = body?.actualRole;
+    if (body?.code === 'ROLE_MISMATCH' && role && roleHome[role]) {
+      notify(`This email is registered as ${roleLabel(role)}. Redirecting to your account…`, 'error');
+      router.replace(roleHome[role]);
+      return true;
+    }
+    return false;
+  };
+
   const continueEmail = async () => {
     setError('');
     if (!EMAIL_RE.test(email)) {
@@ -174,6 +183,10 @@ export default function LoginPage() {
       const authed = await loginWithEmailOtp(email, tab as AuthRole, otp, rememberMe);
       finish(authed);
     } catch (e) {
+      if (handleRoleMismatch(e)) {
+        setBusy(false);
+        return;
+      }
       setError(requestError(e, 'Login failed'));
       setBusy(false);
     }

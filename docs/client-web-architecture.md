@@ -3094,8 +3094,10 @@ Five user-directed landing changes plus one shared primitive, no server change.
 - **`StaffLogin`.** `components/staff-login.tsx` is rewritten to the shared
   email → Continue → OTP → Verify flow (Lumina `StudentCard`, `Btn` per §3.8a). It
   reuses `requestEmailOtp`/`loginWithEmailOtp` with `role` = `expectedRole`; error
-  copy maps `not_registered` → "No staff account for this email.", cross-portal
-  403 → "This account cannot sign in here.", and `account suspended`. No password
+  copy maps `not_registered` → "No staff account for this email." and
+  `account suspended`. A valid credential for the other portal now returns the
+  shared `ROLE_MISMATCH` outcome handled by §6.1bc (toast + redirect), replacing
+  the former "This account cannot sign in here." No password
   input, no demo chips; `/superadmin` + `/supportadmin` stay unlinked/noindex.
 - **Staff console.** `features/admin/users-panel.tsx` drops the temporary-password
   field and the "Reset password" action; a staff account is created by email and
@@ -3105,3 +3107,34 @@ Five user-directed landing changes plus one shared primitive, no server change.
 - **Client allowlists.** `AUTH_SELF_401` (`lib/api-client.ts`) no longer lists
   `/auth/staff/login` (deleted); the staff OTP flow already rides
   `/auth/email/otp/{request,verify}`.
+
+### §6.1bc Credential-gated cross-role reveal — ROLE_MISMATCH (user-directed 2026-10-13)
+
+- **Problem.** A registered email used from the wrong login surface (e.g. a guide
+  email on the College Partner tab, a support email on `/superadmin`, or a
+  guide/college/staff email through the Student Google button) previously ended in
+  a generic `404 not_registered` / `403` dead-end, with no hint of where the
+  account actually belongs.
+- **Server (no migration, post-credential only).** `phttp.APIError` gains
+  `Code`/`Meta`; `phttp.NewRoleMismatch(actualRole)` returns
+  `403 {error, code: ROLE_MISMATCH, actualRole}`. `identity.MintEmailSession` and
+  `identity.MintGoogleSession` return it on a role mismatch (`otp_service.go`).
+  Both are reached **after** the caller has consumed the OTP / verified the Google
+  ID token, so mailbox ownership is already proven — revealing the role is safe.
+  `POST /auth/email/check` stays boolean-only, so anonymous probing still learns
+  nothing (the anti-enumeration trade-off is documented and accepted).
+- **Bridge.** `lib/otp/bridge.ts` `MintOutcome` carries `actualRole`; it now
+  prefers a server-provided `code` over the origin-tagged `GO_BRIDGE_<status>`, and
+  both `POST /api/auth/email/otp/verify` and `POST /api/auth/google/mint` forward
+  `code` + `actualRole`. `lib/api-client.ts` `readErrorBody`/`ApiError` preserve
+  `actualRole`.
+- **Client UX.** `lib/roles.ts` is the single `roleHome`/`roleLabel` source (used
+  by `login/page.tsx`, `need-login.tsx`, `google-student-auth.tsx`,
+  `staff-login.tsx`). Each of the three sign-in surfaces maps
+  `ROLE_MISMATCH` → `useToast().notify("This email is registered as <Role>.
+  Redirecting to your account…", 'error')` + `router.replace(roleHome[actualRole])`.
+  Unknown guide/college keeps the amber notice + registration CTA; unknown staff
+  keeps "No staff account for this email." with no CTA.
+- **Config diagnosis.** `google-student-auth.tsx` `GOOGLE_CLIENT_ID_MISSING` copy
+  now states that adding the client id on the host needs a redeploy, so a stale
+  inlined `NEXT_PUBLIC_*` bundle is not mistaken for a nonce problem.

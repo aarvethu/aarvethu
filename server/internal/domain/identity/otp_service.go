@@ -31,11 +31,6 @@ import (
 // /supportadmin portals — they are never auto-provisioned.
 var emailOTPRoles = map[string]bool{"student": true, "guide": true, "college": true, "admin": true, "support": true}
 
-// isStaffRole reports whether role is an isolated staff portal role.
-func isStaffRole(role string) bool {
-	return role == "admin" || role == "support"
-}
-
 // nameFromEmail derives a placeholder display name from an email local part.
 func nameFromEmail(email string) string {
 	local := email
@@ -56,8 +51,10 @@ func nameFromEmail(email string) string {
 // student emails are auto-provisioned (unusable password marker + 500 credits);
 // unknown guide/college/staff emails return 404 not_registered so the login page
 // can offer the matching registration CTA (staff are never auto-provisioned —
-// only an existing admin/support row can mint a staff session). SetEmailVerified/
-// audit run on success.
+// only an existing admin/support row can mint a staff session). Because the OTP
+// is already consumed, a registered email used from the wrong surface returns a
+// 403 ROLE_MISMATCH carrying the actual role (2026-10-13) so the client can name
+// it and route to the correct portal. SetEmailVerified/audit run on success.
 func (s *Service) MintEmailSession(ctx context.Context, tx pgx.Tx, email, role string, rememberMe bool, ip, ua string) (*User, string, string, error) {
 	if email == "" || !emailRegex.MatchString(email) {
 		return nil, "", "", phttp.NewBadRequest("valid email is required")
@@ -82,15 +79,14 @@ func (s *Service) MintEmailSession(ctx context.Context, tx pgx.Tx, email, role s
 			return nil, "", "", err
 		}
 	} else if user.Role != role {
-		// A registered email used from the wrong surface. A cross-staff-portal
-		// mismatch (admin vs support) is a deliberate 403 — the credential is
-		// valid but belongs to the other isolated portal. Everything else stays
-		// a generic 404 so the public flow never leaks which role an email
-		// belongs to beyond "not registered here".
-		if isStaffRole(role) && isStaffRole(user.Role) {
-			return nil, "", "", phttp.NewForbidden("this account cannot sign in here")
-		}
-		return nil, "", "", phttp.NewNotFound("not_registered")
+		// A registered email used from the wrong surface. The OTP has already
+		// been consumed by the caller, so mailbox ownership IS proven here: it is
+		// safe (and user-directed, 2026-10-13) to reveal the actual role in a
+		// machine-readable 403 {code: ROLE_MISMATCH, actualRole} so the login page
+		// can name it and route the user to the right portal. This replaces the
+		// former generic 404 + cross-staff-portal 403. Anonymous probing still
+		// learns nothing because /auth/email/check stays boolean-only.
+		return nil, "", "", phttp.NewRoleMismatch(user.Role)
 	}
 
 	if user.Suspended {
@@ -123,8 +119,10 @@ func (s *Service) MintEmailSession(ctx context.Context, tx pgx.Tx, email, role s
 // shared HMAC secret after it verified the Google ID token) has already proven
 // the student owns the Google-verified email, so this only resolves/links/creates
 // the platform account and issues the session. It is student-only: a Google
-// email that resolves to a guide/college/staff account is rejected with 403 so
-// the public student tab can never mint a privileged session.
+// email that resolves to a guide/college/staff account is rejected with a 403
+// ROLE_MISMATCH carrying the actual role (2026-10-13) so the web Student tab can
+// route the user to that role's portal rather than dead-end, and so the tab can
+// never mint a privileged session.
 //
 // The account is resolved by the linked Google account id (ID-token `sub`) first
 // (so a changed email still signs in), then by the Google-verified email. An
@@ -157,7 +155,10 @@ func (s *Service) MintGoogleSession(ctx context.Context, tx pgx.Tx, googleSub, e
 				return nil, "", "", err
 			}
 		} else if user.Role != "student" {
-			return nil, "", "", phttp.NewForbidden("this account is not a student account")
+			// Google-verified mailbox, but the account belongs to another role.
+			// Ownership is proven, so reveal the actual role (2026-10-13) and let
+			// the client route to that role's portal rather than dead-end.
+			return nil, "", "", phttp.NewRoleMismatch(user.Role)
 		}
 		if err := s.repo.SetGoogleSub(ctx, tx, user.ID, googleSub); err != nil {
 			if errors.Is(err, ErrGoogleLinked) {
@@ -170,7 +171,9 @@ func (s *Service) MintGoogleSession(ctx context.Context, tx pgx.Tx, googleSub, e
 			return nil, "", "", fmt.Errorf("link google account: %w", err)
 		}
 	} else if user.Role != "student" {
-		return nil, "", "", phttp.NewForbidden("this account is not a student account")
+		// Already-linked Google account that is not a student: ownership proven,
+		// reveal the role for correct portal routing (2026-10-13).
+		return nil, "", "", phttp.NewRoleMismatch(user.Role)
 	}
 
 	if user.Suspended {

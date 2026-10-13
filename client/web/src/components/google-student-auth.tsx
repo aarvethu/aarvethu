@@ -18,8 +18,11 @@
 // preview still builds and the guide/college OTP tabs keep working.
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth, type AuthUser } from '@/lib/auth-context';
 import { T } from '@/lib/tokens';
+import { roleHome, roleLabel } from '@/lib/roles';
+import { useToast } from '@/lib/toast-context';
 import { StudentInlineError } from '@/components/ui/student-feedback';
 
 const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
@@ -131,6 +134,8 @@ export function GoogleStudentAuth({
   onDone: (user: AuthUser) => void;
 }) {
   const { loginWithGoogle } = useAuth();
+  const router = useRouter();
+  const { notify } = useToast();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
@@ -155,12 +160,22 @@ export function GoogleStudentAuth({
       loginWithGoogle(response.credential, nonceRef.current, rememberRef.current)
         .then((user) => onDoneRef.current(user))
         .catch((e: unknown) => {
-          const body = (e as { body?: { error?: string; code?: string } })?.body;
+          const body = (e as { body?: { error?: string; code?: string; actualRole?: string } })?.body;
+          // Post-credential cross-role outcome (2026-10-13): the Google email is
+          // proven but belongs to another role. Name it and route to that portal.
+          if (body?.code === 'ROLE_MISMATCH' && body.actualRole && roleHome[body.actualRole]) {
+            notify(
+              `This email is registered as ${roleLabel(body.actualRole)}. Redirecting to your account…`,
+              'error',
+            );
+            router.replace(roleHome[body.actualRole]);
+            return;
+          }
           // A config error is not a credential error — say so plainly instead
           // of the generic retry copy (A3). Reuses StudentInlineError (Lumina).
           if (body?.code === 'GOOGLE_CLIENT_ID_MISSING') {
             setError(
-              'Student sign-in is being set up (missing configuration). The team has been notified — please try the Guide/College tabs or come back after the next deploy.',
+              'Student sign-in is being set up (missing configuration). Adding the Google client id on the host requires a redeploy before it takes effect — please try the Guide/College tabs or come back after the next deploy.',
             );
           } else {
             setError(body?.error || 'Could not complete sign-in. Please try again.');
@@ -169,7 +184,7 @@ export function GoogleStudentAuth({
           startedRef.current = false;
         });
     },
-    [loginWithGoogle],
+    [loginWithGoogle, router, notify],
   );
 
   // Inject GIS and render the official "Continue with Google" button once.

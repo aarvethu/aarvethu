@@ -18,7 +18,7 @@ export type MintOutcome =
       refreshToken: string;
       setCookies: string[];
     }
-  | { ok: false; status: number; error: string; code?: string };
+  | { ok: false; status: number; error: string; code?: string; actualRole?: string };
 
 export async function mintSession(
   email: string,
@@ -84,14 +84,24 @@ async function callBridge(path: string, body: string): Promise<MintOutcome> {
   }
 
   if (!res.ok) {
-    const payload = (await res.json().catch(() => ({}))) as { error?: string };
+    const payload = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      code?: string;
+      actualRole?: string;
+    };
     // Log the Go status only — never the JWT/HMAC/body (§5.24).
     console.warn(JSON.stringify({ event: 'go_bridge_error', path, status: res.status }));
     return {
       ok: false,
       status: res.status,
       error: payload.error || 'Login failed',
-      code: `GO_BRIDGE_${res.status}`,
+      // Prefer the server's machine-readable code (e.g. ROLE_MISMATCH) and fall
+      // back to the origin-tagged GO_BRIDGE_<status> so a Go-side 503 stays
+      // distinguishable from a Vercel-side config failure.
+      code: typeof payload.code === 'string' ? payload.code : `GO_BRIDGE_${res.status}`,
+      // Preserve the post-credential role hint (ROLE_MISMATCH) so the client can
+      // name the actual role and route to its portal.
+      actualRole: typeof payload.actualRole === 'string' ? payload.actualRole : undefined,
     };
   }
 

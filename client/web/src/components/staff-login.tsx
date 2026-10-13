@@ -13,8 +13,10 @@ import { T, C } from '@/lib/tokens';
 import { Btn, Field, TInput } from '@/components/ui';
 import { useAuth, type AuthRole } from '@/lib/auth-context';
 import { ApiTransportError, RateLimitError } from '@/lib/api-client';
+import { roleHome, roleLabel } from '@/lib/roles';
 import { StudentCard } from '@/components/ui/student-card';
 import { StudentInlineError } from '@/components/ui/student-feedback';
+import { useToast } from '@/lib/toast-context';
 
 const EMAIL_RE = /^[^@]+@[^@]+\.[^@]+$/;
 
@@ -35,7 +37,6 @@ function requestError(error: unknown, fallback: string): string {
   }
   const msg = (error as { body?: { error?: string } })?.body?.error;
   if (msg === 'not_registered') return 'No staff account for this email.';
-  if (msg === 'this account cannot sign in here') return 'This account cannot sign in here.';
   if (msg === 'account suspended') return 'Account suspended.';
   return msg || fallback;
 }
@@ -52,6 +53,7 @@ export function StaffLogin({
   home: string;
 }) {
   const router = useRouter();
+  const { notify } = useToast();
   const { requestEmailOtp, loginWithEmailOtp } = useAuth();
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
@@ -103,6 +105,16 @@ export function StaffLogin({
       await loginWithEmailOtp(email, expectedRole as AuthRole, otp, false);
       router.replace(home);
     } catch (e) {
+      // Post-credential cross-role outcome (server ROLE_MISMATCH, 2026-10-13):
+      // the staff mailbox is proven but belongs to the other portal/role. Name it
+      // and route there instead of the former generic 403.
+      const body = (e as { body?: { code?: string; actualRole?: string } })?.body;
+      const actualRole = body?.actualRole;
+      if (body?.code === 'ROLE_MISMATCH' && actualRole && roleHome[actualRole]) {
+        notify(`This email is registered as ${roleLabel(actualRole)}. Redirecting to your account…`, 'error');
+        router.replace(roleHome[actualRole]);
+        return;
+      }
       setError(requestError(e, 'Login failed'));
       setBusy(false);
     }

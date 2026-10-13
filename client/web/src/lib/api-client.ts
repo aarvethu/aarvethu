@@ -45,7 +45,13 @@ export const MOBILE_REQUIRED_EVENT = 'aarvethu:mobile-required';
 export class ApiError extends Error {
   constructor(
     public status: number,
-    public body: { error: string; fields?: Record<string, string>; code?: string },
+    public body: {
+      error: string;
+      fields?: Record<string, string>;
+      code?: string;
+      /** Post-credential role hint (ROLE_MISMATCH) — the account's actual role. */
+      actualRole?: string;
+    },
     /** Public incident reference (X-Incident-Id) for 5xx, when present. */
     public incidentId?: string,
     /** Correlation id (X-Request-ID) for support triage. */
@@ -69,7 +75,7 @@ export class ApiTransportError extends Error {
 export class RateLimitError extends ApiError {
   constructor(
     public retryAfterMs: number,
-    body: { error: string; fields?: Record<string, string>; code?: string },
+    body: { error: string; fields?: Record<string, string>; code?: string; actualRole?: string },
   ) {
     super(429, body);
     this.name = 'RateLimitError';
@@ -95,15 +101,21 @@ export type UploadProgress = { loaded: number; total: number; percent: number };
 // an empty body, malformed JSON) becomes an HTTP-status message so a stale
 // server or missing route self-diagnoses in the UI instead of the opaque
 // "request failed".
-async function readErrorBody(res: Response): Promise<{ error: string; fields?: Record<string, string>; code?: string }> {
+async function readErrorBody(res: Response): Promise<{ error: string; fields?: Record<string, string>; code?: string; actualRole?: string }> {
   const fallback = { error: `Request failed (HTTP ${res.status}).` };
   try {
-    const body = (await res.json()) as { error?: unknown; fields?: Record<string, string>; code?: unknown };
+    const body = (await res.json()) as {
+      error?: unknown;
+      fields?: Record<string, string>;
+      code?: unknown;
+      actualRole?: unknown;
+    };
     if (body && typeof body === 'object' && typeof body.error === 'string') {
       return {
         error: body.error,
         fields: body.fields,
         code: typeof body.code === 'string' ? body.code : undefined,
+        actualRole: typeof body.actualRole === 'string' ? body.actualRole : undefined,
       };
     }
   } catch {

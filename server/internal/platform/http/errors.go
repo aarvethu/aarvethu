@@ -8,9 +8,16 @@ import (
 
 // APIError is a domain-level error that carries an HTTP status code.
 // Domain services return *APIError; the handler maps it to the HTTP response.
+//
+// Code is an optional machine-readable discriminator the client branches on
+// (e.g. ROLE_MISMATCH) and Meta carries optional structured detail the client
+// needs alongside it (e.g. actualRole). Both are only ever populated with
+// server-controlled values for non-5xx responses.
 type APIError struct {
 	Status  int
 	Message string
+	Code    string
+	Meta    map[string]any
 }
 
 func (e *APIError) Error() string { return e.Message }
@@ -26,6 +33,21 @@ func NewForbidden(msg string) *APIError { return &APIError{Status: 403, Message:
 
 // NewNotFound returns a 404 error.
 func NewNotFound(msg string) *APIError { return &APIError{Status: 404, Message: msg} }
+
+// NewRoleMismatch returns the post-credential cross-role error: the caller has
+// already proven ownership of the mailbox (OTP consumed or Google ID token
+// verified) but the account belongs to a different role/surface. It is a 403
+// with code ROLE_MISMATCH and the actual role, so the login page can name it
+// and route the user to the correct portal. Never returned pre-credential —
+// /auth/email/check stays a boolean so anonymous probing learns nothing.
+func NewRoleMismatch(actualRole string) *APIError {
+	return &APIError{
+		Status:  http.StatusForbidden,
+		Message: "this email is registered under a different role",
+		Code:    "ROLE_MISMATCH",
+		Meta:    map[string]any{"actualRole": actualRole},
+	}
+}
 
 // NewConflict returns a 409 error.
 func NewConflict(msg string) *APIError { return &APIError{Status: 409, Message: msg} }
@@ -57,7 +79,18 @@ func WriteError(w http.ResponseWriter, err error) {
 			Error(w, apiErr.Status, "internal server error")
 			return
 		}
-		Error(w, apiErr.Status, apiErr.Message)
+		if apiErr.Code == "" && len(apiErr.Meta) == 0 {
+			Error(w, apiErr.Status, apiErr.Message)
+			return
+		}
+		body := map[string]any{"error": apiErr.Message}
+		if apiErr.Code != "" {
+			body["code"] = apiErr.Code
+		}
+		for k, v := range apiErr.Meta {
+			body[k] = v
+		}
+		JSON(w, apiErr.Status, body)
 		return
 	}
 	slog.Error("internal error", "error", err.Error(), "request_id", reqID)

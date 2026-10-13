@@ -9,22 +9,15 @@
  import { useAuth } from '@/lib/auth-context';
  import { Btn, Card } from '@/components/ui';
  import { T, C } from '@/lib/tokens';
- import { setPendingRedirect } from '@/lib/auth-redirect';
- import { hasSessionCookie } from '@/lib/session-cookie';
- import { InlineLoader } from '@/components/ui/full-screen-loader';
+import { setPendingRedirect } from '@/lib/auth-redirect';
+  import { roleHome } from '@/lib/roles';
+  import { hasSessionCookie } from '@/lib/session-cookie';
+  import { InlineLoader } from '@/components/ui/full-screen-loader';
 
 // Re-exported for existing callers; the implementation lives in lib/ so
 // foundational modules (auth-context) do not import session logic from a
 // presentational component.
 export { hasSessionCookie };
- 
- const roleHome: Record<string, string> = {
-   student: '/dashboard',
-   guide: '/guide/dashboard',
-   college: '/college/dashboard',
-   admin: '/admin/dashboard',
-   support: '/support/dashboard',
- };
 
 type RequiredRole = 'student' | 'guide' | 'college' | 'support' | 'admin' | null;
 
