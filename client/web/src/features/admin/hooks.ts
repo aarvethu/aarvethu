@@ -3,6 +3,9 @@
  'use client';
  import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
  import { api } from '@/lib/api-client';
+ import type { CompanyProfile } from '@/hooks/use-legal-doc';
+ 
+ export type { CompanyProfile };
  
 export interface DataQualityCollege {
   id: string;
@@ -972,5 +975,103 @@ export function useLoginAttempts(role: 'college' | 'guide', enabled = true) {
     queryKey: ['admin-login-attempts', role],
     queryFn: () => api(`/admin/login-attempts?role=${role}`),
     enabled,
+  });
+}
+
+// ─── Site Pages (migrations 083/084) ─────────────────────────────────────────
+
+export interface SitePageSummary {
+  key: string;
+  title: string;
+  route: string;
+  version: string;
+  effective_date: string;
+  published_by?: string;
+  updated_at?: string;
+  is_current: boolean;
+}
+
+export interface SitePageDoc {
+  id: string;
+  doc_type: string;
+  version: string;
+  effective_date: string;
+  content: string;
+  published_by?: string;
+  is_current: boolean;
+}
+
+export interface SitePageDetail {
+  page: SitePageDoc;
+  title: string;
+  route: string;
+  content_html: boolean;
+}
+
+export function useSitePages(enabled = true) {
+  return useQuery<{ pages: SitePageSummary[] }>({
+    queryKey: ['admin-site-pages'],
+    queryFn: () => api('/admin/site-pages'),
+    enabled,
+  });
+}
+
+export function useSitePage(key: string, enabled = true) {
+  return useQuery<SitePageDetail>({
+    queryKey: ['admin-site-page', key],
+    queryFn: () => api(`/admin/site-pages/${key}`),
+    enabled: enabled && key.length > 0,
+  });
+}
+
+export function useSiteHistory(key: string, enabled = true) {
+  return useQuery<{ history: SitePageDoc[] }>({
+    queryKey: ['admin-site-history', key],
+    queryFn: () => api(`/admin/site-pages/${key}/history`),
+    enabled: enabled && key.length > 0,
+  });
+}
+
+// Invalidate the admin list/detail/history and the public ['legal', key] cache
+// so the live page reflects a publish without a manual refresh.
+function invalidateSitePage(qc: ReturnType<typeof useQueryClient>, key: string) {
+  qc.invalidateQueries({ queryKey: ['admin-site-pages'] });
+  qc.invalidateQueries({ queryKey: ['admin-site-page', key] });
+  qc.invalidateQueries({ queryKey: ['admin-site-history', key] });
+  qc.invalidateQueries({ queryKey: ['legal', key] });
+}
+
+export function usePublishSitePage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { key: string; content_html: string; version: string; effective_date: string }) =>
+      api<{ page: SitePageDoc }>('/admin/site-pages/publish', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    onSuccess: (_data, vars) => invalidateSitePage(qc, vars.key),
+  });
+}
+
+export function useCompanyProfileAdmin(enabled = true) {
+  return useQuery<{ profile: CompanyProfile }>({
+    queryKey: ['admin-company-profile'],
+    queryFn: () => api('/admin/company-profile'),
+    enabled,
+  });
+}
+
+export function useUpdateCompanyProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (profile: CompanyProfile) =>
+      api<{ profile: CompanyProfile }>('/admin/company-profile', {
+        method: 'PUT',
+        body: JSON.stringify({ profile }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-company-profile'] });
+      qc.invalidateQueries({ queryKey: ['company-profile'] });
+    },
   });
 }

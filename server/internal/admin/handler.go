@@ -35,6 +35,7 @@ import (
 
 	"github.com/aarvethu/server/internal/domain/configschema"
 	"github.com/aarvethu/server/internal/domain/incidents"
+	"github.com/aarvethu/server/internal/domain/system"
 	"github.com/aarvethu/server/internal/domain/trustscore"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	pmw "github.com/aarvethu/server/internal/platform/middleware"
@@ -46,13 +47,14 @@ type Handler struct {
 	repo       *Repository
 	console    *ConsoleService
 	cfg        *configschema.Repository
+	legal      *system.Repository
 	trustStore *trustscore.Store
 	rescoreAll func(ctx context.Context, tx pgx.Tx) error
 	incidents  *incidents.Service
 }
 
 func NewHandler(svc *Service, repo *Repository, console *ConsoleService) *Handler {
-	return &Handler{svc: svc, repo: repo, console: console, cfg: configschema.NewRepository()}
+	return &Handler{svc: svc, repo: repo, console: console, cfg: configschema.NewRepository(), legal: system.NewRepository()}
 }
 
 // SetIncidents wires the incident console service (§5.18). Optional: when
@@ -125,6 +127,15 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Get("/incidents/metrics", h.IncidentMetrics)
 		r.Get("/incidents/{id}", h.IncidentDetail)
 		r.Patch("/incidents/{id}", h.UpdateIncidentStatus)
+		// Site Pages console (migrations 083/084) — DB-editable Contact page
+		// plus the five statutory documents. Static children (publish,
+		// company-profile) are registered before {key} so chi prefers them.
+		r.Get("/site-pages", h.ListSitePages)
+		r.Post("/site-pages/publish", h.PublishSitePage)
+		r.Get("/site-pages/{key}", h.GetSitePage)
+		r.Get("/site-pages/{key}/history", h.SitePageHistory)
+		r.Get("/company-profile", h.GetCompanyProfile)
+		r.Put("/company-profile", h.PutCompanyProfile)
 	})
 
 	// /admin/colleges/{id} family — deliberately registered on the parent

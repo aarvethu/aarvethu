@@ -3463,3 +3463,92 @@ Backend: migrations `081_legal_document_types.sql` +
 `082_legal_document_publication.sql`, `legal_doc_type` enum (docs/db-schema.md
 §3), `internal/domain/system/legal.go`. See `docs/server-architecture.md` §5.10
 and `docs/DEPLOYMENT.md` §5.
+
+### §6.1bg Site Pages console — editable Contact + five legal docs (user-directed, 2026-10-13)
+
+**What it closes.** After §6.1bf every statutory surface had a URL, but **none of
+them was editable from the console**. `internal/admin` had no `POST/PUT` route for
+a legal document at all, `/contact` was code-only (JSX over `lib/company.ts`), and
+`legal-doc-page.tsx` could only render plain text — a `## Heading` and blank-line
+paragraphs. Correcting the operator's own registered address, or a grievance
+timeline, still needed a client release. This section adds the missing write path
+and a Word-like canvas without adopting a third-party editor.
+
+**Six sidebar rows, six independent canvases (not one tab with pills).** The repo
+rule (`nav-config.ts`) is that console nav ids are exactly the area's tab ids, and
+`RoleShell` highlights by `?tab=`. Six ids — `site-contact`, `site-terms`,
+`site-privacy`, `site-refund`, `site-fees`, `site-sla` — give six deep links
+(`/admin/dashboard?tab=site-privacy`), per-page active highlighting, and one
+`<SitePagesPanel>` instance per page. A single tab with an internal doc switcher
+was rejected: it breaks highlighting for five of six docs and needs nested state.
+
+**Contact joins `system.terms_documents` as `doc_type='contact'`** (migration
+`083_site_page_contact_type.sql`) rather than getting a new table. The table
+already carries the exact machinery a versioned, publicly-readable, admin-writable
+document needs: `idx_terms_current` (one current row per type), the `terms_public`
+read policy, `terms_admin` write policy, and `version` + `effective_date` +
+`published_by`. `084_site_page_contact_publish.sql` publishes the floor row (the
+legacy plain-text body) and seeds the structured facts under
+`system.app_config('company_profile')`. A second table would have meant a second
+RLS surface, schema routing, repository and versioning scheme for no gain. Contact
+rows live in a "legal" table — recorded as the accepted cost; `CurrentVersions()`
+reads only `terms` + `refund_policy`, so adding contact can never affect a payment
+consent snapshot.
+
+**Structured facts stay structured.** `/contact`'s address, mailboxes, phone,
+hours and targets are not prose — they are read from `company_profile` via
+`GET /api/legal/company-profile` (served under `/api/legal/*` so it stays in the
+public rate-limit class and cache path) and rendered as cards; the admin edits
+them in a small form above the canvas. `lib/company.ts` is retained as documented
+fallback defaults, so a missing key renders real values instead of blanks, and the
+file keeps its single-source role without per-change code edits. The escalation
+*ladders* to statutory bodies stay in code — they are outbound links, not copy.
+
+**Zero-dependency Word-like canvas.** `package.json` has no editor dependency and
+the rule is confirmed-deps-only, so TipTap/Quill/Lexical were rejected: each adds
+200–500 KB, an SSR/hydration shim, and its own HTML dialect that would still need
+our sanitizer. `site-pages/word-canvas.tsx` + `toolbar.tsx` use `contentEditable`
+and `document.execCommand` (deprecated but universally implemented), forced into
+semantic mode (`styleWithCSS=false`) so the output is `<b>/<u>/<strike>/<h2>/<ul>`
+— tags the server allowlist can accept exactly, not styled `<span>`s it would
+unwrap. Every toolbar button is live (bold/italic/underline/strike, H1–H3/normal,
+lists, quote, link/unlink with a URL dialog, alignment, clear-formatting,
+undo/redo) with activity driven by `queryCommandState`/`queryCommandValue`; paste
+is forced to plain text; a status bar shows words/characters. Out of v1 and named
+as such: images, tables and track-changes — each needs R2 storage, multipart
+endpoints and table-sanitizer work.
+
+**HTML is rendered with a legacy fallback.** `components/rich-text.tsx` is the
+single renderer: a body whose first non-space character is `<` is treated as
+sanitized HTML and injected (the server has already stripped everything but its
+allowlist), while anything else keeps the original `## Heading` plain-text path.
+Headings get stable slug ids after mount, so `/privacy#your-rights` still
+resolves and survives an edit. `legal-doc-page.tsx` and `app/contact/page.tsx`
+both render through it.
+
+**Versioned publish, never in place; Support reads but cannot publish.** Each
+write is Super-Admin only (server `requireSuperAdmin`); the read/admin list and
+history require admin/support. Publishing is one transaction: flip the old
+`is_current` row false, insert the new version, append the audit row — the
+append-only trail can never miss a publication, and a published version is never
+edited. The panel keeps a browser draft per page, offers Preview, a History list
+(view any version, load it back into the editor to republish), and a version +
+effective-date form. The publish content is sanitized server-side before storage
+(`internal/platform/htmlsanitize`, `golang.org/x/net/html` tokenizer — a naive
+regex strip would reassemble `<scr<script>ipt>` into live script); the client
+never supplies trusted HTML.
+
+**Wiring.** `nav-config.ts` gains a `Site Pages` group (six rows);
+`admin-area.tsx` gains the six ids and branches (its stale "10 tabs" comment is
+fixed); `features/admin/hooks.ts` gains `useSitePages`/`useSitePage`/
+`useSiteHistory`/`usePublishSitePage`/`useCompanyProfileAdmin`/`useUpdateCompanyProfile`
+and invalidates both the admin and public (`['legal', key]`, `['company-profile']`)
+caches; `help-content.ts` gains seven entries, each naming the public URL it
+changes. `use-legal-doc.ts` widens `LegalDocType` with `contact` and adds
+`useCompanyProfile`.
+
+Server: migrations `083_site_page_contact_type.sql` +
+`084_site_page_contact_publish.sql`, `internal/platform/htmlsanitize/`,
+`internal/domain/system/{legal_repository,validate}.go`,
+`internal/admin/sitepages.go`. See `docs/server-architecture.md` §5.10 and
+`docs/db-schema.md` §3.

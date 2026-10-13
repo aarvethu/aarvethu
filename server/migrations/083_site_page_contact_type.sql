@@ -1,0 +1,42 @@
+-- 083_site_page_contact_type.sql
+-- Widen `legal_doc_type` with 'contact' so the Contact & Grievances page can be
+-- published, versioned and edited from the admin console like every other
+-- statutory document (user-directed 2026-10-13).
+--
+-- Until this migration /contact was code-only: every address, mailbox, phone
+-- number and escalation ladder was hardcoded in
+-- client/web/src/lib/company.ts plus JSX in app/contact/page.tsx. That made the
+-- operator's own registered address and Grievance Officer impossible to correct
+-- without a client release — for a surface the Consumer Protection
+-- (E-Commerce) Rules 2020 and the IT Rules 2021 require to be published, that
+-- is the wrong place for the truth to live.
+--
+-- Rather than introduce a second table with its own RLS policies, schema.go
+-- routing and versioning scheme, the contact body joins system.terms_documents.
+-- The table already provides exactly what is needed: idx_terms_current
+-- (one current row per doc_type), the terms_public read policy, terms_admin
+-- write policy, and the version + effective_date + published_by columns. The
+-- structured contact facts (address, mailboxes, phone, hours) live in
+-- system.app_config under the 'company_profile' key, seeded by 084.
+--
+-- LABELS ONLY — this file inserts nothing. PostgreSQL cannot use a new enum
+-- label in the same transaction that added it, so the publication row lives in
+-- 084_site_page_contact_publish.sql, which runs after this file has committed.
+-- This is the same two-file split 050/056 and 081/082 already use; do not merge
+-- them.
+--
+-- Existing rows are untouched: `terms` and `refund_policy` keep their versions
+-- and is_current flags, so the payment consent snapshot (termsVersion +
+-- refundPolicyVersion) is unaffected. CurrentVersions() reads only terms and
+-- refund_policy, so adding 'contact' can never break an admission.
+--
+-- IF NOT EXISTS keeps this re-runnable on a partially-migrated database.
+--
+-- Owner DDL role required: 002_enums.sql created this type under the owner role,
+-- so the runtime app role cannot ALTER it (same reason as 050/056/060/081).
+--
+-- Traceability: /contact (operator + Grievance Officer disclosure)
+--   (docs/client-web-architecture.md §6.1bf, docs/server-architecture.md §5.10,
+--    docs/db-schema.md §3).
+
+ALTER TYPE legal_doc_type ADD VALUE IF NOT EXISTS 'contact';

@@ -111,11 +111,12 @@ var requiredEnumValues = map[string][]string{
 	"incident_severity": {"debug", "info", "warn", "error", "critical"},
 	"incident_source":   {"server", "client"},
 	"incident_status":   {"unresolved", "resolved", "ignored"},
-	// 081 adds the statutory document types. The public legal read allowlist in
+	// 081 adds the statutory document types and 083 adds the database-editable
+	// Contact & Grievances page. The public legal read allowlist in
 	// internal/domain/system/legal.go rejects anything absent here, so a missing
-	// label would turn /privacy, /fees and /support-sla into a 400 — logged at
-	// boot rather than discovered on the page.
-	"legal_doc_type": {"privacy", "fee_schedule", "service_levels"},
+	// label would turn /privacy, /fees, /support-sla or /contact into a 400 —
+	// logged at boot rather than discovered on the page.
+	"legal_doc_type": {"privacy", "fee_schedule", "service_levels", "contact"},
 }
 
 // requiredColumns maps each relation to the columns the server reads or writes
@@ -362,7 +363,7 @@ var requiredObjectMigrations = map[string]string{
 	"function platform.fn_create_student_profile":    "019_security_definer_create_student_profile.sql",
 	"function platform.fn_decrement_seat":            "017_security_definer_seat_fn.sql",
 	"function platform.fn_email_otp_consume":         "075_auth_otp_and_attempts.sql",
-	"function platform.fn_email_otp_store":            "075_auth_otp_and_attempts.sql",
+	"function platform.fn_email_otp_store":           "075_auth_otp_and_attempts.sql",
 	"function platform.fn_record_login_attempt":      "075_auth_otp_and_attempts.sql",
 	"function platform.fn_public_college_cutoffs":    "027_security_definer_public_college_cutoffs.sql",
 	"function platform.fn_public_college_metric":     "023_security_definer_public_college_metrics.sql",
@@ -416,6 +417,8 @@ var requiredObjectMigrations = map[string]string{
 	"enum legal_doc_type.privacy":        "081_legal_document_types.sql",
 	"enum legal_doc_type.fee_schedule":   "081_legal_document_types.sql",
 	"enum legal_doc_type.service_levels": "081_legal_document_types.sql",
+	// 083 adds the editable Contact & Grievances document type.
+	"enum legal_doc_type.contact": "083_site_page_contact_type.sql",
 }
 
 // migrationOrder extracts the numeric prefix from a migration filename

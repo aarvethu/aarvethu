@@ -136,6 +136,16 @@ export const ADMIN_SHELL: RoleShellConfig = {
 
     { id: 'users', label: 'Staff', icon: I.Users, group: 'Access' },
     { id: 'loginattempts', label: 'Login Attempts', icon: I.Alert, group: 'Access' },
+
+    // Site Pages (migrations 083/084) — the DB-editable public documents. One
+    // sidebar row and one ?tab= id per page, so each has a deep link
+    // (/admin/dashboard?tab=site-privacy) and its own independent canvas.
+    { id: 'site-contact', label: 'Contact & Grievances', icon: I.Mail, group: 'Site Pages' },
+    { id: 'site-terms', label: 'Terms & Conditions', icon: I.File, group: 'Site Pages' },
+    { id: 'site-privacy', label: 'Privacy Notice', icon: I.Shield, group: 'Site Pages' },
+    { id: 'site-refund', label: 'Refund Policy', icon: I.Rotate, group: 'Site Pages' },
+    { id: 'site-fees', label: 'Fee & Charges', icon: I.IndianRupee, group: 'Site Pages' },
+    { id: 'site-sla', label: 'Service Levels', icon: I.CheckCircle, group: 'Site Pages' },
   ],
 };
 

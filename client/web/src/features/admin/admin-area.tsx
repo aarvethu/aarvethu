@@ -1,9 +1,10 @@
 // features/admin/admin-area.tsx — the AARVETHU Super Admin console (reference
-// AdminArea L1409–1497): 10 tabs (overview, students, colleges, applications,
-// payments, reviews, questions, partners, analytics, auditlogs),
+// AdminArea L1409–1497): overview, students, colleges, applications, payments,
+// reviews, questions, partners, analytics, auditlogs, plus the trust/growth/
+// schema/categories/incidents/staff/site-pages consoles,
 // suspend / raise-question / college-detail modals.
- // Admin-role only (reference dispatch: role === "admin" → AdminArea).
- // Reviews/questions reuse shared panels — single source, no duplication (§6.3a).
+  // Admin-role only (reference dispatch: role === "admin" → AdminArea).
+  // Reviews/questions reuse shared panels — single source, no duplication (§6.3a).
  'use client';
 import { useState } from 'react';
 import { useRoleGate } from '@/components/need-login';
@@ -26,6 +27,7 @@ import { CategoriesPanel } from './categories-panel';
  import { AuditLogPanel } from './audit-log-panel';
  import { UsersPanel } from './users-panel';
  import { LoginAttemptsPanel } from './login-attempts-panel';
+ import { SitePagesPanel } from './site-pages/site-pages-panel';
  import { CollegesTable } from '@/features/shared/colleges-table';
  import { useSupportTickets } from '../support/hooks';
 import { Card, Btn, Modal, TInput, InfoButton } from '@/components/ui';
@@ -37,7 +39,7 @@ import { ADMIN_HELP } from './help-content';
  import { LuminaPageShell } from '@/components/ui/student-page-shell';
  import { PastelStatTile } from '@/components/ui/student-stats';
  
- const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'growth', 'schema', 'categories', 'reviews', 'questions', 'partners', 'requests', 'analytics', 'incidents', 'auditlogs', 'users', 'loginattempts'] as const;
+ const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'growth', 'schema', 'categories', 'reviews', 'questions', 'partners', 'requests', 'analytics', 'incidents', 'auditlogs', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla'] as const;
  const FUNNEL_STAGES = ['submitted', 'under_review', 'shortlisted', 'offer', 'confirmed'];
  
 export function AdminArea() {
@@ -335,6 +337,15 @@ export function AdminArea() {
         {tab === 'auditlogs' && <AuditLogPanel />}
         {tab === 'users' && <UsersPanel />}
         {tab === 'loginattempts' && <LoginAttemptsPanel />}
+
+        {/* Site Pages (migrations 083/084) — one independent panel/canvas per
+            tab, ids matched 1:1 by ADMIN_SHELL nav. */}
+        {tab === 'site-contact' && <SitePagesPanel docKey="contact" />}
+        {tab === 'site-terms' && <SitePagesPanel docKey="terms" />}
+        {tab === 'site-privacy' && <SitePagesPanel docKey="privacy" />}
+        {tab === 'site-refund' && <SitePagesPanel docKey="refund_policy" />}
+        {tab === 'site-fees' && <SitePagesPanel docKey="fee_schedule" />}
+        {tab === 'site-sla' && <SitePagesPanel docKey="service_levels" />}
  
        {/* Suspend modal (reference L1478–1479) */}
        <Modal open={!!suspendTarget} onClose={() => setSuspendTarget(null)} title="Confirm action">

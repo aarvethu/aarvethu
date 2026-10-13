@@ -17,12 +17,12 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// TestLegalDocTypesCoverEveryPublishedDocument pins the allowlist to the five
-// document types the platform publishes. Adding a doc type to 081 without adding
-// it here makes the new page return 400; removing one here silently orphans a
-// route and its sitemap entry.
+// TestLegalDocTypesCoverEveryPublishedDocument pins the allowlist to the six
+// document types the platform publishes. Adding a doc type to 081/083 without
+// adding it here makes the new page return 400; removing one here silently
+// orphans a route and its sitemap entry.
 func TestLegalDocTypesCoverEveryPublishedDocument(t *testing.T) {
-	want := []string{"terms", "refund_policy", "privacy", "fee_schedule", "service_levels"}
+	want := []string{"terms", "refund_policy", "privacy", "fee_schedule", "service_levels", "contact"}
 	if len(legalDocTypes) != len(want) {
 		t.Fatalf("legalDocTypes has %d entries, want %d", len(legalDocTypes), len(want))
 	}

@@ -142,6 +142,10 @@ CREATE TYPE application_status AS ENUM (
   -- PostgreSQL cannot use a new label in the transaction that added it (the same
   -- split as 050/056). Every label here is a standalone public URL, not a section
   -- of another document — see docs/client-web-architecture.md §6.1bf.
+  -- 083_site_page_contact_type.sql adds the editable Contact & Grievances page:
+  --   ALTER TYPE legal_doc_type ADD VALUE 'contact';
+  -- published (with the structured company profile) by
+  -- 084_site_page_contact_publish.sql. See §6.1bg.
   ```
  
  ---

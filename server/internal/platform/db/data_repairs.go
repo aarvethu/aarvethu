@@ -145,6 +145,33 @@ var dataRepairs = []DataRepair{
 			  AND d.doc_type::text IN ('privacy', 'fee_schedule', 'service_levels')
 		) = 3`,
 	},
+	{
+		File: "084_site_page_contact_publish.sql",
+		Name: "editable Contact & Grievances page published (contact row + company profile)",
+		// 084 creates no schema object either — it inserts the `contact` document
+		// row and the `company_profile` app_config key — so like 082 the object
+		// guard proves 083 (the enum) ran but says nothing about the content.
+		// True only when the label exists AND a current contact row exists AND
+		// the company_profile key is present. All three are required: a database
+		// with the row but no profile would render /contact with code fallbacks,
+		// and one with the profile but no row would 404 the body.
+		//
+		// Parse-safe by construction, like the 082/074 entries: it reads the label
+		// out of pg_enum and casts doc_type to text instead of comparing against
+		// the enum literal, so a database that has not run 083 reports pending
+		// rather than aborting parse analysis. Not scoped to the seed wording:
+		// production is expected to replace the copy through the console.
+		Applied: `SELECT EXISTS (
+			SELECT 1 FROM pg_enum e
+			JOIN pg_type t ON t.oid = e.enumtypid
+			WHERE t.typname = 'legal_doc_type' AND e.enumlabel = 'contact'
+		)
+		And EXISTS (
+			SELECT 1 FROM system.terms_documents d
+			WHERE d.is_current AND d.doc_type::text = 'contact'
+		)
+		AND system.fn_get_app_config('company_profile') IS NOT NULL`,
+	},
 }
 
 // MissingDataRepairs returns the migration files whose data-repair effect is

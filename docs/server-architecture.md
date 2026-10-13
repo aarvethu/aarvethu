@@ -416,8 +416,7 @@ the REST endpoints above remain the fetch/fallback/mutation path.
 > **Implemented shape (2026-10-13).** The table above is the blueprint. In code
 > there is **one** public route, `GET /legal/terms?type=<doc_type>`, and the
 > blueprint's `/legal/refund-policy` alias is **not** served — the client reads
-> `?type=refund_policy`. There are also no admin publish routes (documents are
-> published by the admin console / a migration).
+> `?type=refund_policy`.
 >
 > `doc_type` was widened by migration `081_legal_document_types.sql` from
 > `('terms','refund_policy')` to also carry **`privacy`** (the DPDP Act §5
@@ -425,7 +424,10 @@ the REST endpoints above remain the fetch/fallback/mutation path.
 > **`service_levels`** (the committed timelines), each published by
 > `082_legal_document_publication.sql` as its own public URL `/privacy`, `/fees`
 > and `/support-sla`. The DPDP notice previously existed only as a section inside
-> the Terms row and was not independently linkable or indexable.
+> the Terms row and was not independently linkable or indexable. Migration
+> `083_site_page_contact_type.sql` adds **`contact`** and
+> `084_site_page_contact_publish.sql` publishes `/contact`, so the operator +
+> Grievance Officer page is a versioned document instead of code-only JSX.
 >
 > `internal/domain/system/legal.go` keeps a `legalDocTypes` **allowlist** (not a
 > pass-through — the value is a SQL parameter) and normalises the parameter with
@@ -434,10 +436,43 @@ the REST endpoints above remain the fetch/fallback/mutation path.
 > contract and its rate-limit class (`/api/legal/*`, AGENTS.md §3.9) are
 > unchanged.
 >
+> **Reads (public, 6 doc types).** `GET /legal/terms?type=<type>` returns the
+> current row; an unpublished but allowlisted type is a 404, not a 500. The
+> structured operator facts are `GET /legal/company-profile` (the
+> `system.app_config('company_profile')` JSON, read through the SECURITY DEFINER
+> `fn_get_app_config`; an absent key returns `{}` and the client falls back to
+> `lib/company.ts`). Both are under `/api/legal/*`, so both stay in the public
+> rate-limit class and send `phttp.PublicCache`.
+>
+> **Writes (Super-Admin only).** The Site Pages console is served by
+> `internal/admin/sitepages.go` (mounted in `admin.Handler.Routes`), all writes
+> behind `requireSuperAdmin` and audited:
+>
+> | Method | Path | Role | Body | Why |
+> |---|---|---|---|---|
+> | GET | `/admin/site-pages` | admin/support | — | list all six with current version metadata |
+> | GET | `/admin/site-pages/{key}` | admin/support | — | current version incl. content |
+> | GET | `/admin/site-pages/{key}/history` | admin/support | — | recent versions (republish source) |
+> | POST | `/admin/site-pages/publish` | Super Admin | `{key, content_html, version, effective_date}` | versioned publish |
+> | GET | `/admin/company-profile` | admin/support | — | structured contact facts |
+> | PUT | `/admin/company-profile` | Super Admin | `{profile}` | replace the facts; audited |
+>
+> `POST /admin/site-pages/publish` sanitizes the body first
+> (`internal/platform/htmlsanitize` — allowlist p/h1-h3/ul/ol/li/blockquote/a/
+> strong/b/em/i/u/s/strike/br/hr, href http/https/mailto/relative only, all
+> active content dropped), then validates it (`internal/domain/system/validate.go`:
+> 100–200 000 chars, `major.minor` version, `YYYY-MM-DD` effective date not more
+> than 30 days ahead) and rejects a body containing active content with a clear
+> 400. Publishing is one transaction — flip the old `is_current` row false, insert
+> the new row, append the audit row — so a published version is never edited in
+> place and the audit trail can never miss a publication. A duplicate
+> `(doc_type, version)` (uk_terms_doc_version) is a friendly 409. Support can read
+> the console but `requireSuperAdmin` refuses every write.
+>
 > `Repository.CurrentVersions` is **unchanged**: the admissions payment consent
 > snapshot still records only the terms + refund-policy versions, so republishing
-> a notice can never break an admission. The three new labels are read-only
-> public documents and are deliberately excluded from that snapshot.
+> a notice — or adding contact — can never break an admission. The other four
+> document types are deliberately excluded from that snapshot.
  
  ### 5.11 Student Profile (`/api/student`)
  

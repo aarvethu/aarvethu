@@ -21,6 +21,7 @@ import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback'
 import { StudentCard } from '@/components/ui/student-card';
 import { useLegalDoc, type LegalDocType } from '@/hooks/use-legal-doc';
 import { ApiError } from '@/lib/api-client';
+import { RichText } from '@/components/rich-text';
 import { PageHero } from '@/components/marketing/page-hero';
 import { MarketingSection } from '@/components/marketing/section';
 import { LuminaPageShell } from '@/components/ui/student-page-shell';
@@ -64,17 +65,17 @@ const DOC_META: Record<LegalDocType, DocMeta> = {
     title: 'Service Levels & Timelines',
     lead: 'The timelines we work to for college review, our own support response, refunds and appeals — so you know what to expect and what to hold us to.',
   },
+  contact: {
+    title: 'Contact & Grievances',
+    lead: 'Who operates AARVETHU, how to reach support, and how to escalate a formal grievance.',
+  },
 };
 
 // slugify turns a rendered heading into a stable HTML anchor id, so a
 // cross-link into a section of a DB-managed document resolves against content the
-// admin console can edit (the anchors survive an edit to the body text).
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
+// admin console can edit (the anchors survive an edit to the body text). The
+// heading-id decoration now lives in <RichText>, which both this page and the
+// Contact page use.
 
 export const LegalDocPage: React.FC<{ docKey: LegalDocType }> = ({ docKey }) => {
   const router = useRouter();
@@ -162,32 +163,7 @@ export const LegalDocPage: React.FC<{ docKey: LegalDocType }> = ({ docKey }) => 
           <MarketingSection size="sm">
             <div className="max-w-3xl">
               <StudentCard className="p-6 md:p-8">
-                {data.content.split('\n\n').map((block, i) => {
-                  // A line written as "## Heading" (or # / ###) becomes a
-                  // slug-id heading, so a section of any published doc is
-                  // deep-linkable (e.g. /privacy#your-rights).
-                  const heading = /^#{1,3}\s+(.*)$/.exec(block.trim());
-                  if (heading) {
-                    const text = heading[1].trim();
-                    return (
-                      <h2
-                        key={i}
-                        id={slugify(text)}
-                        className="mb-3 mt-6 scroll-mt-24 text-base font-bold text-lumina-foreground first:mt-0"
-                      >
-                        {text}
-                      </h2>
-                    );
-                  }
-                  return (
-                    <p
-                      key={i}
-                      className="mb-4 text-sm leading-relaxed text-lumina-muted-foreground last:mb-0"
-                    >
-                      {block}
-                    </p>
-                  );
-                })}
+                <RichText content={data.content} />
               </StudentCard>
 
               {/* The document index. Every legal page carries every other one, so
@@ -235,4 +211,5 @@ export const LEGAL_DOC_ROUTES: Record<LegalDocType, string> = {
   privacy: '/privacy',
   fee_schedule: '/fees',
   service_levels: '/support-sla',
+  contact: '/contact',
 };

@@ -18,11 +18,12 @@ import (
 )
 
 // legalDocTypes is the whitelist of publishable document types. It is the read
-// half of the `legal_doc_type` enum (002_enums.sql, widened by 081): terms and
-// refund_policy existed from the start, and 081 added the three statutory
+// half of the `legal_doc_type` enum (002_enums.sql, widened by 081 and 083):
+// terms and refund_policy existed from the start; 081 added the three statutory
 // surfaces a marketplace must publish as their own URLs rather than as a
 // section of another document — privacy (DPDP Act §5), fee_schedule (what you
-// pay and to whom) and service_levels (the timelines we commit to).
+// pay and to whom) and service_levels (the timelines we commit to); 083 added
+// contact, the operator + Grievance Officer page that was previously code-only.
 //
 // It is deliberately an allowlist rather than a pass-through to the database: the
 // parameter reaches SQL, and an unrecognised value must be a 400 rather than an
@@ -35,6 +36,7 @@ var legalDocTypes = map[string]bool{
 	"privacy":        true,
 	"fee_schedule":   true,
 	"service_levels": true,
+	"contact":        true,
 }
 
 // Handler holds the system domain HTTP handler dependencies.
@@ -56,6 +58,11 @@ func NewHandler(repo *Repository) *Handler {
 func (h *Handler) Routes(r chi.Router) {
 	r.Route("/legal", func(r chi.Router) {
 		r.Get("/terms", h.GetTermsDoc)
+		// The structured company profile (operator identity + support/grievance
+		// contacts) that /contact renders above the editable body. Served under
+		// the /legal prefix so it stays in the public rate-limit class and the
+		// public cache path (AGENTS.md §3.9).
+		r.Get("/company-profile", h.GetCompanyProfile)
 	})
 }
 
@@ -100,5 +107,25 @@ if !legalDocTypes[docType] {
 
 	phttp.PublicCache(w)
 	phttp.JSON(w, http.StatusOK, doc)
+}
+
+// GetCompanyProfile handles GET /legal/company-profile.
+// Public endpoint — returns the structured operator identity and contact facts
+// stored under system.app_config 'company_profile' (migration 084). An absent
+// key returns an empty object; client/web/src/lib/company.ts is the documented
+// fallback so the page never renders blank.
+func (h *Handler) GetCompanyProfile(w http.ResponseWriter, r *http.Request) {
+	tx := h.getTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	profile, err := h.repo.GetCompanyProfile(r.Context(), tx)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.PublicCache(w)
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"profile": profile})
 }
 

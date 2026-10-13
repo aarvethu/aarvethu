@@ -812,4 +812,64 @@ export const ADMIN_HELP: Record<string, HelpEntry> = {
       { portal: 'All portals', page: '—', effect: 'A non-zero critical count should be treated as a page-worthy regression.' },
     ],
   },
+
+  // ── Site Pages (migrations 083/084) ───────────────────────────────────────
+  'site.contact': {
+    title: 'Contact & Grievances',
+    what: 'The DB-managed body of /contact. Publishing writes a new version; the previous text is kept in History and never edited in place.',
+        impacts: [
+      { portal: 'Public', page: '/contact', effect: 'The edited body renders under the structured contact cards, with its version and effective date.' },
+    ],
+    note: 'The structured address/mailbox facts are edited in the Company profile card above; the body here is the prose (escalation ladder, commitments).',
+  },
+  'site.terms': {
+    title: 'Terms & Conditions',
+    what: 'The governing agreement. Publishing writes a new version; the payment consent snapshot keeps recording the version in force at payment.',
+    impacts: [
+      { portal: 'Public', page: '/terms', effect: 'The public page renders the new version and its effective date.' },
+      { portal: 'Student', page: 'payment consent', effect: 'New admissions record the new terms version; in-flight admissions are unaffected.' },
+    ],
+    note: 'Versioning is append-only: a published version is never edited in place.',
+  },
+  'site.privacy': {
+    title: 'Privacy Notice',
+    what: 'The DPDP Act 2023 §5 notice. Editing and republishing changes what a Data Principal is told.',
+    impacts: [
+      { portal: 'Public', page: '/privacy', effect: 'The public notice renders the new version.' },
+      { portal: 'Student', page: '/guidelines', effect: 'The Authoritative rules card shows the new published version.' },
+    ],
+    note: 'A change to a name, address or grievance contact must be a new version, not an in-place edit.',
+  },
+  'site.refund': {
+    title: 'Refund Policy',
+    what: 'The refund windows. Publishing writes a new version; the payment consent snapshot keeps recording the version in force at payment.',
+    impacts: [
+      { portal: 'Public', page: '/refund-policy', effect: 'The public page renders the new version.' },
+      { portal: 'Student', page: '/applications', effect: 'Refund requests are decided against the policy shown; the recorded snapshot is the version at payment.' },
+    ],
+  },
+  'site.fees': {
+    title: 'Fee & Charges',
+    what: 'What a student pays and to whom, published before any payment step.',
+    impacts: [
+      { portal: 'Public', page: '/fees', effect: 'The public schedule renders the new version.' },
+      { portal: 'Student', page: 'payment step', effect: 'The payment screen links to this page for the fee breakdown.' },
+    ],
+    note: 'In this build every payment runs through the sandbox gateway; no real money moves.',
+  },
+  'site.sla': {
+    title: 'Service Levels',
+    what: 'The timelines AARVETHU commits to for review, support, refunds and appeals.',
+    impacts: [
+      { portal: 'Public', page: '/support-sla', effect: 'The public page renders the new version.' },
+    ],
+  },
+  'site.company-profile': {
+    title: 'Company profile',
+    what: 'The structured operator facts on /contact: legal/trading name, registered office, support and grievance mailboxes, phone, hours and targets.',
+    impacts: [
+      { portal: 'Public', page: '/contact', effect: 'The contact cards render these values; a blank field falls back to the built-in default.' },
+    ],
+    note: 'A changed address or grievance contact should also be reflected in the Contact body as a new version.',
+  },
 };

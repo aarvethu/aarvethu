@@ -7,10 +7,17 @@
 // an escalation avenue to be published; the DPDP Act requires the grievance
 // contact inside the privacy notice, which links here.
 //
-// Until now the footer offered a single mailto: and the phone number, refund
-// address and grievance address existed only inside a SQL seed — published
-// nowhere a visitor could reach. Every value here comes from lib/company.ts so
-// this page, the footer and the published legal documents cannot drift apart.
+// Two sources compose the page (user-directed 2026-10-13):
+//   · the structured operator facts come from system.app_config
+//     'company_profile' via GET /api/legal/company-profile, with
+//     lib/company.ts as documented fallback defaults so the page never renders
+//     blank; and
+//   · the editable prose body is the DB-managed `contact` legal document
+//     (migration 083/084) rendered through <RichText>, so an address or a
+//     commitment can be corrected from the admin console as a new version
+//     instead of a client release.
+// The escalation *ladders* to statutory bodies stay in code: they are outbound
+// links, not copy.
 'use client';
 import { useRouter } from 'next/navigation';
 import { Btn } from '@/components/ui';
@@ -20,6 +27,8 @@ import { StudentBadge } from '@/components/ui/student-feedback';
 import { PageHero } from '@/components/marketing/page-hero';
 import { MarketingSection } from '@/components/marketing/section';
 import { LuminaPageShell } from '@/components/ui/student-page-shell';
+import { RichText } from '@/components/rich-text';
+import { useCompanyProfile, useLegalDoc } from '@/hooks/use-legal-doc';
 import {
   COMPANY_LEGAL_NAME,
   COMPANY_REGISTERED_OFFICE,
@@ -31,11 +40,8 @@ import {
   GRIEVANCE_ACK_DAYS,
   GRIEVANCE_OFFICER_DESIGNATION,
   GRIEVANCE_OFFICER_EMAIL,
-  GRIEVANCE_ESCALATION,
   GRIEVANCE_RESOLVE_DAYS,
   REFUND_EMAIL,
-  grievanceMailto,
-  supportMailto,
 } from '@/lib/company';
 
 // A published, clickable detail row. Deliberately not a form: every route here
@@ -89,13 +95,33 @@ function ContactRow({
 
 export default function ContactPage() {
   const router = useRouter();
+  const { data: profile } = useCompanyProfile();
+  const { data: contactDoc } = useLegalDoc('contact');
+
+  // Server profile wins; lib/company.ts is the documented fallback.
+  const legalName = profile?.legal_name || COMPANY_LEGAL_NAME;
+  const tradingName = profile?.trading_name || COMPANY_TRADING_NAME;
+  const office = profile?.registered_office || COMPANY_REGISTERED_OFFICE;
+  const supportEmail = profile?.support_email || COMPANY_SUPPORT_EMAIL;
+  const supportPhone = profile?.support_phone || COMPANY_SUPPORT_PHONE;
+  const supportHours = profile?.support_hours || COMPANY_SUPPORT_HOURS;
+  const grievanceDesignation = profile?.grievance_designation || GRIEVANCE_OFFICER_DESIGNATION;
+  const grievanceEmail = profile?.grievance_email || GRIEVANCE_OFFICER_EMAIL;
+  const refundEmail = profile?.refund_email || REFUND_EMAIL;
+  const ackDays = profile?.grievance_ack_days || GRIEVANCE_ACK_DAYS;
+  const resolveDays = profile?.grievance_resolve_days || GRIEVANCE_RESOLVE_DAYS;
+
+  const supportMailto = `mailto:${supportEmail}?subject=${encodeURIComponent('AARVETHU support request')}`;
+  const grievanceMailto = `mailto:${grievanceEmail}?subject=${encodeURIComponent(
+    'Grievance — please reference my email address and the date of the issue',
+  )}`;
 
   return (
     <LuminaPageShell maxWidth="page" dock={false} className="!p-0">
       <PageHero
         eyebrow="Contact & grievances"
         title="Reach us, and reach us if we get something wrong."
-        lead={`${COMPANY_TRADING_NAME} is operated by ${COMPANY_LEGAL_NAME}. Below is the operator's address, the support line, the Grievance Officer, and where to go if our answer does not satisfy you.`}
+        lead={`${tradingName} is operated by ${legalName}. Below is the operator's address, the support line, the Grievance Officer, and where to go if our answer does not satisfy you.`}
       />
 
       <MarketingSection size="sm">
@@ -111,21 +137,21 @@ export default function ContactPage() {
             <ContactRow
               icon={<I.Phone size={18} />}
               label="Phone"
-              value={COMPANY_SUPPORT_PHONE}
-              href={`tel:${COMPANY_SUPPORT_PHONE}`}
-              note={COMPANY_SUPPORT_HOURS}
+              value={supportPhone}
+              href={`tel:${supportPhone}`}
+              note={supportHours}
             />
             <ContactRow
               icon={<I.Mail size={18} />}
               label="Email"
-              value={COMPANY_SUPPORT_EMAIL}
-              href={supportMailto()}
+              value={supportEmail}
+              href={supportMailto}
             />
             <ContactRow
               icon={<I.Wallet size={18} />}
               label="Refunds & cancellation"
-              value={REFUND_EMAIL}
-              href={`mailto:${REFUND_EMAIL}`}
+              value={refundEmail}
+              href={`mailto:${refundEmail}`}
               note="Refund and cancellation decisions belong to the college that holds the fee; this mailbox routes the request."
             />
           </StudentCard>
@@ -133,7 +159,7 @@ export default function ContactPage() {
           <StudentCard className="divide-y divide-lumina-border">
             <div className="p-5">
               <p className="flex items-center gap-2 text-sm font-bold text-lumina-foreground">
-                {GRIEVANCE_OFFICER_DESIGNATION}
+                {grievanceDesignation}
                 <StudentBadge variant="success">Named</StudentBadge>
               </p>
               <p className="mt-1 text-sm leading-relaxed text-lumina-muted-foreground">
@@ -145,119 +171,89 @@ export default function ContactPage() {
             <ContactRow
               icon={<I.Scale size={18} />}
               label="Email"
-              value={GRIEVANCE_OFFICER_EMAIL}
-              href={grievanceMailto()}
-              note={`We acknowledge within ${GRIEVANCE_ACK_DAYS} and resolve within ${GRIEVANCE_RESOLVE_DAYS}.`}
+              value={grievanceEmail}
+              href={grievanceMailto}
+              note={`We acknowledge within ${ackDays} and resolve within ${resolveDays}.`}
             />
             <ContactRow
               icon={<I.MapPin size={18} />}
               label="Registered office"
-              value={COMPANY_REGISTERED_OFFICE}
+              value={office}
               note="A notice may be served here by post."
             />
             <ContactRow
               icon={<I.Globe size={18} />}
               label="Operator"
-              value={COMPANY_LEGAL_NAME}
+              value={legalName}
             />
           </StudentCard>
         </div>
       </MarketingSection>
 
-      {/* The ladder, then the external bodies. Publishing only the first mailbox
-          is what makes a grievance process a dead end; this is the part a
-          regulator looks for. */}
+      {/* Statutory bodies: publishing only the first mailbox is what makes a
+          grievance process a dead end; this is the part a regulator looks for. */}
       <MarketingSection
         eyebrow="If we do not resolve it"
-        title="Escalate up, then go further."
-        lead="Our own escalation ladder is published below. If you have been through it and are still not satisfied, you can take the complaint to a statutory body — you do not need our permission to do so."
+        title="You are not bound by our internal ladder."
+        lead="Our own escalation ladder — Grievance Officer, then Head of Data Protection, then the Managing Director — is published below. If you have been through it and are still not satisfied, you can take the complaint to a statutory body, without our permission."
       >
-        <div className="grid gap-4 lg:grid-cols-2">
-          <StudentCard className="p-6 md:p-7">
-            <p className="text-sm font-bold text-lumina-foreground">Inside AARVETHU</p>
-            <ol className="mt-4 space-y-4">
-              {GRIEVANCE_ESCALATION.map((level, i) => (
-                <li key={level.step} className="flex gap-3">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-lumina-primary/10 text-xs font-bold text-lumina-primary">
-                    {level.step}
+        <StudentCard className="divide-y divide-lumina-border">
+          <div className="p-5">
+            <p className="text-sm font-bold text-lumina-foreground">
+              Statutory bodies
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-lumina-muted-foreground">
+              Independent of AARVETHU. Use whichever body covers what went wrong.
+            </p>
+          </div>
+          {EXTERNAL_ESCALATION.map((body) => (
+            <div key={body.body} className="p-5">
+              <a
+                href={body.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex items-start justify-between gap-3"
+              >
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-lumina-foreground">
+                    {body.body}
                   </span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-lumina-foreground">
-                      {level.role}
-                    </span>
-                    <span className="block text-xs break-words text-lumina-muted-foreground">
-                      {level.email}
-                    </span>
-                    {i === GRIEVANCE_ESCALATION.length - 1 && (
-                      <span className="mt-0.5 block text-xs leading-relaxed text-lumina-muted-foreground">
-                        The Managing Director is the final internal escalation for any
-                        grievance.
-                      </span>
-                    )}
+                  <span className="mt-0.5 block text-xs leading-relaxed text-lumina-muted-foreground">
+                    {body.description}
                   </span>
-                </li>
-              ))}
-            </ol>
-          </StudentCard>
-
-          <StudentCard className="divide-y divide-lumina-border">
-            <div className="p-5">
-              <p className="text-sm font-bold text-lumina-foreground">
-                Statutory bodies
-              </p>
-              <p className="mt-1 text-sm leading-relaxed text-lumina-muted-foreground">
-                Independent of AARVETHU. Use whichever body covers what went wrong.
-              </p>
+                </span>
+                <I.ExternalLink
+                  size={16}
+                  className="mt-0.5 shrink-0 text-lumina-muted-foreground transition-colors group-hover:text-lumina-foreground"
+                />
+              </a>
             </div>
-            {EXTERNAL_ESCALATION.map((body) => (
-              <div key={body.body} className="p-5">
-                <a
-                  href={body.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group flex items-start justify-between gap-3"
-                >
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-lumina-foreground">
-                      {body.body}
-                    </span>
-                    <span className="mt-0.5 block text-xs leading-relaxed text-lumina-muted-foreground">
-                      {body.description}
-                    </span>
-                  </span>
-                  <I.ExternalLink
-                    size={16}
-                    className="mt-0.5 shrink-0 text-lumina-muted-foreground transition-colors group-hover:text-lumina-foreground"
-                  />
-                </a>
-              </div>
-            ))}
-          </StudentCard>
-        </div>
+          ))}
+        </StudentCard>
       </MarketingSection>
 
+      {/* The editable body: the escalation ladder and our service commitments,
+          managed from the admin console as a versioned document. */}
+      {contactDoc && (
+        <MarketingSection size="sm">
+          <StudentCard className="p-6 md:p-8">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <StudentBadge variant="info">Version {contactDoc.version}</StudentBadge>
+              <StudentBadge variant="info">Effective {contactDoc.effective_date}</StudentBadge>
+            </div>
+            <RichText content={contactDoc.content} />
+          </StudentCard>
+        </MarketingSection>
+      )}
+
       {/* The full published documents sit one click away: a visitor who arrived
-          here to complain about data or money needs the actual text, not a
-          summary. */}
+          here to complain about data or money needs the actual text. */}
       <MarketingSection size="sm">
         <StudentCard className="p-6 md:p-7">
-          <p className="text-sm font-bold text-lumina-foreground">
-            What we commit to
+          <p className="text-sm font-bold text-lumina-foreground">The full documents</p>
+          <p className="mt-1 text-sm leading-relaxed text-lumina-muted-foreground">
+            What we commit to is written down, versioned and dated. Read the real text.
           </p>
-          <ul className="mt-3 space-y-2">
-            {[
-              `Support queries: acknowledged within 1 working day, resolved within 7.`,
-              `Refund and cancellation requests: acknowledged within ${GRIEVANCE_ACK_DAYS}, decided within 15 working days.`,
-              `Data requests and grievances: acknowledged within ${GRIEVANCE_ACK_DAYS}, answered within ${GRIEVANCE_RESOLVE_DAYS}.`,
-            ].map((line) => (
-              <li key={line} className="flex items-start gap-2">
-                <I.CheckCircle size={16} className="mt-0.5 shrink-0 text-lumina-primary" />
-                <span className="text-sm leading-relaxed text-lumina-muted-foreground">
-                  {line}
-                </span>
-              </li>
-            ))}
-          </ul>
           <div className="mt-5 flex flex-wrap gap-3">
             <Btn variant="outline" onClick={() => router.push('/support-sla')}>
               Service levels & timelines
