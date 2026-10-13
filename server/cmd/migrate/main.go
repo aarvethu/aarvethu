@@ -553,20 +553,20 @@ func needsSuperuser(base string) bool {
 		// 066 alters the owner-owned system.growth_levels table (adds the
 		// benefits column, toggles FORCE for the backfill, drops unlock_text).
 		base == "066_growth_level_benefits.sql" ||
-	// 067 toggles FORCE on owner-owned FORCE-RLS catalog tables and writes
-	// them (colleges + four profile extension tables) to backfill the public
-	// profile data the 063 visibility gate requires.
-	base == "067_public_college_profile_backfill.sql" ||
+		// 067 toggles FORCE on owner-owned FORCE-RLS catalog tables and writes
+		// them (colleges + four profile extension tables) to backfill the public
+		// profile data the 063 visibility gate requires.
+		base == "067_public_college_profile_backfill.sql" ||
 		// 068 creates the incident enums/partitioned table, policies and the
 		// SECURITY DEFINER prune/split functions reassigned to neondb_owner.
 		base == "068_incident_log.sql" ||
 		// 069 toggles FORCE on owner-owned catalog.colleges and recomputes its
 		// stored completion_percent (the correct FORCE window 067 §9 lacked).
 		base == "069_recompute_profile_completion.sql" ||
-	// 070 toggles FORCE on owner-owned catalog.colleges/college_placement
-	// and repairs SASC's placeholder placement row (067 §6's insert-only
-	// blind spot).
-	base == "070_repair_sasc_placement.sql" ||
+		// 070 toggles FORCE on owner-owned catalog.colleges/college_placement
+		// and repairs SASC's placeholder placement row (067 §6's insert-only
+		// blind spot).
+		base == "070_repair_sasc_placement.sql" ||
 		// 071 creates the SECURITY DEFINER retention prune reassigned to
 		// neondb_owner, swaps the audit_log DELETE trigger's function, and adds
 		// the GUC-gated DELETE policy (all owner-role operations).
@@ -605,7 +605,14 @@ func needsSuperuser(base string) bool {
 		// 082 writes system.terms_documents, a FORCE-RLS table; it toggles FORCE
 		// off around its own inserts and back on before the file ends, so it must
 		// run through the owner pool (same reason as 074/067).
-		base == "082_legal_document_publication.sql"
+		base == "082_legal_document_publication.sql" ||
+		// 083 ALTERs legal_doc_type, owner-owned since 002_enums.sql, so the
+		// runtime app role cannot alter it (same reason as 081).
+		base == "083_site_page_contact_type.sql" ||
+		// 084 writes system.terms_documents + system.app_config, both FORCE-RLS
+		// tables; it toggles FORCE off around its own writes and back on before
+		// the file ends (same reason as 082).
+		base == "084_site_page_contact_publish.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters
@@ -696,20 +703,20 @@ func printSummary(ctx context.Context, pool *pgxpool.Pool) {
 		// dark (verified_colleges > 0, public_colleges 0) right after a run.
 		"verified_colleges": "SELECT count(*) FROM catalog.colleges WHERE partner_status = 'verified' AND deleted_at IS NULL",
 		"public_colleges":   "SELECT count(*) FROM catalog.colleges WHERE partner_status = 'verified' AND deleted_at IS NULL AND completion_percent = 100",
-		"landing_partners": "SELECT count(*) FROM system.landing_partners",
-		"courses":          "SELECT count(*) FROM catalog.courses",
-		"applications":     "SELECT count(*) FROM admissions.applications",
-		"payments":         "SELECT count(*) FROM admissions.payments",
-		"timeline":         "SELECT count(*) FROM admissions.application_timeline",
-		"reviews":          "SELECT count(*) FROM catalog.reviews",
-		"notifications":    "SELECT count(*) FROM engagement.notifications",
-		"chats":            "SELECT count(*) FROM engagement.chats",
-		"messages":         "SELECT count(*) FROM engagement.chat_messages",
-		"audit_log":        "SELECT count(*) FROM system.audit_log",
-		"states":           "SELECT count(*) FROM system.reference_states",
-		"districts":        "SELECT count(*) FROM system.reference_districts",
-		"terms_docs":       "SELECT count(*) FROM system.terms_documents",
-		"important_dates":  "SELECT count(*) FROM system.important_dates",
+		"landing_partners":  "SELECT count(*) FROM system.landing_partners",
+		"courses":           "SELECT count(*) FROM catalog.courses",
+		"applications":      "SELECT count(*) FROM admissions.applications",
+		"payments":          "SELECT count(*) FROM admissions.payments",
+		"timeline":          "SELECT count(*) FROM admissions.application_timeline",
+		"reviews":           "SELECT count(*) FROM catalog.reviews",
+		"notifications":     "SELECT count(*) FROM engagement.notifications",
+		"chats":             "SELECT count(*) FROM engagement.chats",
+		"messages":          "SELECT count(*) FROM engagement.chat_messages",
+		"audit_log":         "SELECT count(*) FROM system.audit_log",
+		"states":            "SELECT count(*) FROM system.reference_states",
+		"districts":         "SELECT count(*) FROM system.reference_districts",
+		"terms_docs":        "SELECT count(*) FROM system.terms_documents",
+		"important_dates":   "SELECT count(*) FROM system.important_dates",
 	}
 
 	fmt.Println("\n═══════════════════════════════════════════")
