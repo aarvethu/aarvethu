@@ -4,6 +4,11 @@
 
 export const OTP_SUBJECT = 'Your AARVETHU verification code';
 
+// Subject for the proof-only form-verify code (guide/college registration,
+// landing capture). Same body; a distinct subject keeps the two flows legible
+// in a mailbox.
+export const VERIFY_SUBJECT = 'Verify your email for AARVETHU';
+
 export function otpEmailHtml(code: string, ttlMinutes: number): string {
   return `<!doctype html>
 <html><body style="margin:0;padding:0;background:#f7f9fc;font-family:Inter,Arial,sans-serif;color:#1b2430">

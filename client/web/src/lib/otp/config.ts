@@ -9,8 +9,18 @@
 export const OTP_ROLES = ['student', 'guide', 'college', 'admin', 'support'] as const;
 export type OtpRole = (typeof OTP_ROLES)[number];
 
+// Which backend holds the short-lived OTP state. 'valkey' gives store + native
+// 10-minute expiry in one atomic op; 'db' is the retained platform.email_otps
+// adapter used as the instant-rollback path and for local dev without Valkey.
+export type OtpBackend = 'valkey' | 'db';
+
 export type OtpConfig = {
+  backend: OtpBackend;
   storeDsn: string;
+  valkey: {
+    url: string;
+    token: string;
+  };
   bridgeUrl: string;
   secret: string;
   smtp: {
@@ -42,12 +52,23 @@ function intEnv(name: string, fallback: number): number {
 // (500) instead of silently mis-sending.
 export function getConfig(): OtpConfig {
   const storeDsn = process.env.OTP_STORE_DSN || '';
+  const valkeyUrl = process.env.OTP_VALKEY_URL || '';
+  const valkeyToken = process.env.OTP_VALKEY_TOKEN || '';
   const secret = process.env.OTP_EMAIL_SECRET || '';
   const host = process.env.SMTP_HOST || '';
   const port = intEnv('SMTP_PORT', 587);
   const user = process.env.SMTP_USERNAME || '';
   const pass = process.env.SMTP_PASSWORD || '';
   const sender = process.env.SMTP_SENDER || DEFAULT_SENDER;
+  // Backend selection: an explicit OTP_STORE_BACKEND wins; otherwise Valkey is
+  // used the moment OTP_VALKEY_URL is present, and the DB adapter is the
+  // fallback for local dev / rollback (user-directed 2026-10-13).
+  const backend: OtpBackend =
+    process.env.OTP_STORE_BACKEND === 'db'
+      ? 'db'
+      : process.env.OTP_STORE_BACKEND === 'valkey' || valkeyUrl
+        ? 'valkey'
+        : 'db';
   // The Go session-mint bridge. Prefer an internal URL, fall back to the public
   // API base already used by the /api/:path* rewrite.
   const bridgeUrl =
@@ -56,7 +77,9 @@ export function getConfig(): OtpConfig {
     'http://localhost:8080/api';
 
   return {
+    backend,
     storeDsn,
+    valkey: { url: valkeyUrl, token: valkeyToken },
     bridgeUrl,
     secret,
     smtp: { host, port, user, pass, sender },
@@ -65,6 +88,15 @@ export function getConfig(): OtpConfig {
     maxAttempts: intEnv('OTP_MAX_ATTEMPTS', 5),
     length: Math.min(8, Math.max(4, intEnv('OTP_LENGTH', 6))),
   };
+}
+
+// requireValkeyUrl returns the configured Valkey URL or throws with an
+// actionable message. Called lazily by the Valkey adapter.
+export function requireValkeyUrl(cfg: OtpConfig): string {
+  if (!cfg.valkey.url) {
+    throw new Error('OTP Valkey store not configured. Set OTP_VALKEY_URL or OTP_STORE_BACKEND=db.');
+  }
+  return cfg.valkey.url;
 }
 
 // requireStoreConfig asserts the DB connection is present. Called by the store

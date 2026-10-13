@@ -26,7 +26,7 @@ import { NextResponse } from 'next/server';
 import { createRemoteJWKSet, decodeJwt, jwtVerify } from 'jose';
 import { mintGoogleSession } from '@/lib/otp/bridge';
 import {
-  limitAll,
+  limitAllShared,
   rateLimitHeaders,
   clientIP,
   devicePrefix,
@@ -77,7 +77,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const device = devicePrefix(request.headers.get('X-Device-Hash'));
   const specs: BucketSpec[] = [{ key: `gmint:ip:${ip}`, limit: 20, windowMs: 60_000 }];
   if (device) specs.push({ key: `gmint:dev:${device}`, limit: 20, windowMs: 60_000 });
-  const limited = limitAll(specs);
+  const limited = await limitAllShared(specs);
   if (!limited.allowed) {
     console.warn(
       JSON.stringify({ event: 'google_mint_limited', ip_class: ipClass(ip), device_hash_prefix: device }),

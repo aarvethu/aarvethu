@@ -1,15 +1,20 @@
 // rate-limit.ts — best-effort fixed-window limiter (hardened 2026-10-13).
 //
-// Vercel has no shared cache in this stack, so this is per-instance in-memory
-// (documented residual abuse window). The authoritative throttle remains the
-// database resend cooldown (platform.fn_email_otp_store) and attempt cap
-// (fn_email_otp_consume); this blunts a burst hitting one warm instance and adds
-// the layered per-IP / per-email / per-device triple that OWASP recommends.
+// The in-memory limiter below is per-instance (documented residual abuse
+// window). When Valkey is configured (OTP_STORE_BACKEND=valkey / OTP_VALKEY_URL),
+// the route handlers call the *Shared variants, which move the same fixed-window
+// counters and strike counters into Valkey so the budget is shared across Vercel
+// instances (user-directed 2026-10-13). The authoritative throttle remains the
+// store resend cooldown and attempt cap; a Valkey hiccup falls back to the
+// in-memory limiter so a store outage can never lock every user out.
 //
 // Never IP-only (shared NAT/CGNAT punishes innocents) and never account-only
 // (an attacker rotates emails). The device key (d:) is a privacy-preserving,
 // salted hash computed in the browser (lib/device-hash.ts) — a risk signal, not
 // an authentication factor.
+
+import { getConfig } from './config';
+import { getValkey, valkeyConfigured } from './valkey';
 
 type Bucket = { count: number; resetAt: number };
 
@@ -92,6 +97,115 @@ export function currentCount(key: string): number {
 
 export function clear(key: string): void {
   buckets.delete(key);
+}
+
+// ─── Valkey-shared variants (user-directed 2026-10-13) ───────────────────────
+//
+// These mirror limitAll/increment/currentCount/clear but keep the window and
+// strike counters in Valkey so the budget is shared across instances. Each
+// falls back to the in-memory implementation on any Valkey error.
+
+async function sharedConsume(spec: BucketSpec): Promise<{ count: number; resetSeconds: number }> {
+  const cfg = getConfig();
+  const client = getValkey(cfg);
+  const key = `otp:rl:${spec.key}`;
+  const count = await client.incr(key);
+  if (count === 1) await client.pexpire(key, spec.windowMs);
+  const pttl = await client.pttl(key);
+  return {
+    count,
+    resetSeconds: Math.max(1, Math.ceil((pttl > 0 ? pttl : spec.windowMs) / 1000)),
+  };
+}
+
+export async function limitAllShared(specs: BucketSpec[]): Promise<LimitResult> {
+  const cfg = getConfig();
+  if (!valkeyConfigured(cfg)) return limitAll(specs);
+  try {
+    const client = getValkey(cfg);
+    // Preview every bucket first (GET/PTTL) so a saturated shared bucket never
+    // burns another user's own email budget.
+    const previews = await Promise.all(
+      specs.map(async (spec) => {
+        const key = `otp:rl:${spec.key}`;
+        const raw = await client.get(key);
+        const count = raw ? Number.parseInt(raw, 10) : 0;
+        const pttl = raw ? await client.pttl(key) : -1;
+        return {
+          spec,
+          count,
+          resetSeconds: Math.max(1, Math.ceil((pttl > 0 ? pttl : spec.windowMs) / 1000)),
+        };
+      }),
+    );
+
+    const rejected = previews.filter((p) => p.count >= p.spec.limit);
+    if (rejected.length > 0) {
+      return {
+        allowed: false,
+        limit: Math.min(...rejected.map((p) => p.spec.limit)),
+        remaining: 0,
+        resetSeconds: Math.max(1, ...rejected.map((p) => p.resetSeconds)),
+      };
+    }
+
+    let minRemaining = Number.POSITIVE_INFINITY;
+    let resetSeconds = 1;
+    for (const preview of previews) {
+      const consumed = await sharedConsume(preview.spec);
+      minRemaining = Math.min(minRemaining, preview.spec.limit - consumed.count);
+      resetSeconds = Math.max(resetSeconds, consumed.resetSeconds);
+    }
+    return {
+      allowed: true,
+      limit: Math.min(...specs.map((s) => s.limit)),
+      remaining: Math.max(0, minRemaining),
+      resetSeconds,
+    };
+  } catch {
+    return limitAll(specs);
+  }
+}
+
+// strikeIncrement/strikeCount/strikeClear share the verification strike record.
+// Callers pass an already-hashed email key (see strikeEmailKey).
+export async function strikeIncrement(key: string, windowMs: number): Promise<void> {
+  const cfg = getConfig();
+  if (!valkeyConfigured(cfg)) {
+    increment(key, windowMs);
+    return;
+  }
+  try {
+    const vkey = `otp:strike:${key}`;
+    const count = await getValkey(cfg).incr(vkey);
+    if (count === 1) await getValkey(cfg).pexpire(vkey, windowMs);
+  } catch {
+    increment(key, windowMs);
+  }
+}
+
+export async function strikeCount(key: string): Promise<number> {
+  const cfg = getConfig();
+  if (!valkeyConfigured(cfg)) return currentCount(key);
+  try {
+    const raw = await getValkey(cfg).get(`otp:strike:${key}`);
+    return raw ? Number.parseInt(raw, 10) : 0;
+  } catch {
+    return currentCount(key);
+  }
+}
+
+export async function strikeClear(key: string): Promise<void> {
+  const cfg = getConfig();
+  if (!valkeyConfigured(cfg)) {
+    clear(key);
+    return;
+  }
+  try {
+    await getValkey(cfg).del(`otp:strike:${key}`);
+  } catch {
+    clear(key);
+  }
 }
 
 // rateLimitHeaders mirrors the Go limiter's observability contract (§3.9):

@@ -15,16 +15,16 @@ import { NextResponse } from 'next/server';
 import { getConfig } from '@/lib/otp/config';
 import { randomDigits, hashOTP } from '@/lib/otp/crypto';
 import { isEmail, isRole, normalizeEmail } from '@/lib/otp/validator';
-import { storeOTP } from '@/lib/otp/store';
+import { storeOTP, otpStoreBackend } from '@/lib/otp/otp-store';
 import { sendOTP } from '@/lib/otp/mailer';
 import { otpEmailHtml, otpEmailText, OTP_SUBJECT } from '@/lib/otp/template';
 import {
-  limitAll,
+  limitAllShared,
   rateLimitHeaders,
   clientIP,
   devicePrefix,
   ipClass,
-  currentCount,
+  strikeCount,
   type BucketSpec,
 } from '@/lib/otp/rate-limit';
 
@@ -54,15 +54,17 @@ export async function POST(request: Request): Promise<NextResponse> {
   // Layered OWASP triple: per-IP ∧ per-email ∧ per-device (when disclosed).
   // A mailbox with recent failed verifications (strike counter, set by the
   // verify handler) is stepped up to a 3-per-10-minutes budget. Never a hard
-  // lockout — the account itself is never disabled.
-  const strikes = currentCount(`strike:em:${email}`);
+  // lockout — the account itself is never disabled. The strike key hashes the
+  // email so no raw PII reaches the shared Valkey keyspace.
+  const strikeKey = `strike:em:${hashOTP(email)}`;
+  const strikes = await strikeCount(strikeKey);
   const specs: BucketSpec[] = [
     { key: `req:ip:${ip}`, limit: 20, windowMs: 60_000 },
     { key: `req:em:${email}`, limit: strikes >= 3 ? 3 : 5, windowMs: strikes >= 3 ? 600_000 : 60_000 },
   ];
   if (device) specs.push({ key: `req:dev:${device}`, limit: 30, windowMs: 60_000 });
 
-  const limited = limitAll(specs);
+  const limited = await limitAllShared(specs);
   if (!limited.allowed) {
     console.warn(
       JSON.stringify({ event: 'otp_request_limited', role, ip_class: ipClass(ip), device_hash_prefix: device }),
@@ -74,6 +76,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const cfg = getConfig();
+  const backend = otpStoreBackend();
   const code = randomDigits(cfg.length);
 
   let result;
@@ -107,5 +110,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
+  // PII-free telemetry: backend + result only (never the email or code).
+  console.info(JSON.stringify({ event: 'otp_request_sent', role, otp_store_backend: backend }));
   return NextResponse.json({ status: 'sent' }, { headers: rateLimitHeaders(limited) });
 }

@@ -11,16 +11,16 @@ import { NextResponse } from 'next/server';
 import { getConfig } from '@/lib/otp/config';
 import { hashOTP } from '@/lib/otp/crypto';
 import { isEmail, isRole, isOtpCode, normalizeEmail } from '@/lib/otp/validator';
-import { consumeOTP } from '@/lib/otp/store';
+import { consumeOTP, otpStoreBackend } from '@/lib/otp/otp-store';
 import { mintSession } from '@/lib/otp/bridge';
 import {
-  limitAll,
+  limitAllShared,
   rateLimitHeaders,
   clientIP,
   devicePrefix,
   ipClass,
-  increment,
-  clear,
+  strikeIncrement,
+  strikeClear,
   type BucketSpec,
 } from '@/lib/otp/rate-limit';
 
@@ -67,7 +67,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   ];
   if (device) specs.push({ key: `ver:dev:${device}`, limit: 20, windowMs: 60_000 });
 
-  const limited = limitAll(specs);
+  const limited = await limitAllShared(specs);
   if (!limited.allowed) {
     console.warn(
       JSON.stringify({ event: 'otp_verify_limited', role, ip_class: ipClass(ip), device_hash_prefix: device }),
@@ -77,6 +77,10 @@ export async function POST(request: Request): Promise<NextResponse> {
       { status: 429, headers: rateLimitHeaders(limited, true) },
     );
   }
+
+  // Hashing the email keeps raw PII out of the shared Valkey strike keyspace.
+  const strikeKey = `strike:em:${hashOTP(email)}`;
+  const backend = otpStoreBackend();
 
   let result;
   try {
@@ -88,9 +92,9 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (result !== 'ok') {
     // Step-up signal: repeated failed verifications tighten the resend budget.
     // PII-free structured log — never the OTP, never the email address.
-    increment(`strike:em:${email}`, 600_000);
+    await strikeIncrement(strikeKey, 600_000);
     console.warn(
-      JSON.stringify({ event: 'otp_verify_failed', outcome: result, role, ip_class: ipClass(ip), device_hash_prefix: device }),
+      JSON.stringify({ event: 'otp_verify_failed', outcome: result, role, otp_store_backend: backend, ip_class: ipClass(ip), device_hash_prefix: device }),
     );
     const mapped = consumeMessages[result] || { status: 401, error: 'invalid OTP' };
     return NextResponse.json(
@@ -99,7 +103,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
   // A proven mailbox clears its strike record.
-  clear(`strike:em:${email}`);
+  await strikeClear(strikeKey);
 
   const minted = await mintSession(email, role);
   if (!minted.ok) {
