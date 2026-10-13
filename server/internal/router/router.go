@@ -21,6 +21,7 @@ import (
 	"github.com/aarvethu/server/internal/domain/guide"
 	"github.com/aarvethu/server/internal/domain/identity"
 	"github.com/aarvethu/server/internal/domain/incidents"
+	"github.com/aarvethu/server/internal/domain/partnerreq"
 	"github.com/aarvethu/server/internal/domain/partners"
 	"github.com/aarvethu/server/internal/domain/sponsor"
 	"github.com/aarvethu/server/internal/domain/student"
@@ -174,6 +175,14 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		partnersSvc := partners.NewService(partnersRepo, r2Svc)
 		partnersHandler := partners.NewHandler(partnersSvc)
 		partnersHandler.Routes(r)
+
+		// Inbound partner-request intake — POST /api/partner-requests (public,
+		// CSRF-exempt, strict/IP rate limited) plus the Super Admin triage queue
+		// at /api/admin/partner-requests (migration 080).
+		partnerReqRepo := partnerreq.NewRepository()
+		partnerReqSvc := partnerreq.NewService(partnerReqRepo)
+		partnerReqHandler := partnerreq.NewHandler(partnerReqSvc)
+		partnerReqHandler.Routes(r)
 
 		// Student domain — /api/student (profile, saved, compare) for students.
 		studentRepo := student.NewRepository()

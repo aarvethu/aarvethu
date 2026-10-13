@@ -1459,3 +1459,21 @@ search by a secondary category uses `EXISTS` on that table.
   reset branch are deleted, so OTP is the only staff credential. This creates no
   new schema object, so the migration is tracked in `db/data_repairs.go`
   (predicate: the `email_otps` CHECK admits `admin`).
+
+### 16.6 Partner requests (inbound intake, migration 080, user-directed 2026-10-13)
+
+- **`system.partner_requests`** — inbound interest from the public `/partner`
+  hub: `id UUID PK`, `kind TEXT CHECK (kind IN ('guide','college','learning','career'))`,
+  `name TEXT (1–120, trimmed)`, `email TEXT` (shape checked), `phone TEXT` (NULL
+  or `^[6-9]\d{9}$`), `org TEXT` (≤160), `website TEXT` (≤300), `message TEXT`
+  (≤1000), `status TEXT DEFAULT 'pending' CHECK (status IN
+  ('pending','contacted','approved','rejected'))`, `created_at`, `updated_at`.
+  Indexes on `(status, created_at DESC)` and `(kind, created_at DESC)`.
+- **RLS.** ENABLE + FORCE, admin-only policy (`partner_requests_admin`); there is
+  **no public policy**. The unauthenticated public route inserts through the
+  SECURITY DEFINER **`system.fn_create_partner_request(kind, name, email, phone,
+  org, website, message)`** (owned by `neondb_owner`, granted to `aarvethu_app`),
+  which validates every field independently. This is inbound demand — distinct
+  from the admin-managed landing rails `system.landing_partners` (§8.2).
+- **Guard.** 080 routes through the owner pool (`needsSuperuser`); the relation
+  and function are registered in `internal/platform/db/schema.go`.

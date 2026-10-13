@@ -422,6 +422,52 @@ export function useReorderPartners() {
   });
 }
 
+// ─── Partner requests (system.partner_requests, migration 080) ──────────────
+
+export type PartnerRequestKind = 'guide' | 'college' | 'learning' | 'career';
+export type PartnerRequestStatus = 'pending' | 'contacted' | 'approved' | 'rejected';
+
+export interface AdminPartnerRequest {
+  id: string;
+  kind: PartnerRequestKind;
+  name: string;
+  email: string;
+  phone?: string;
+  org?: string;
+  website?: string;
+  message?: string;
+  status: PartnerRequestStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export function useAdminPartnerRequests(
+  filters: { kind?: string; status?: string } = {},
+  enabled = true,
+) {
+  const params = new URLSearchParams();
+  if (filters.kind) params.set('kind', filters.kind);
+  if (filters.status) params.set('status', filters.status);
+  const qs = params.toString();
+  return useQuery<{ requests: AdminPartnerRequest[]; count: number }>({
+    queryKey: ['admin-partner-requests', filters.kind ?? '', filters.status ?? ''],
+    queryFn: () => api(`/admin/partner-requests${qs ? `?${qs}` : ''}`),
+    enabled,
+  });
+}
+
+export function useDecidePartnerRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: PartnerRequestStatus }) =>
+      api<{ request: AdminPartnerRequest; message: string }>(`/admin/partner-requests/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-partner-requests'] }),
+  });
+}
+
 // ─── College categories (system.college_categories, migration 074) ──────────
 
 export interface AdminCategory {

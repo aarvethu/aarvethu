@@ -100,8 +100,7 @@ export default function GuideRegisterPage() {
           </p>
 
           <div className="rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs text-blue-800 mb-5">
-            You&apos;ll sign in with a one-time code we email you — no password
-            to create or remember.
+            You&apos;ll sign in with a one-time code we email you.
           </div>
 
           {error && <StudentInlineError className="mb-3 text-center text-xs">{error}</StudentInlineError>}

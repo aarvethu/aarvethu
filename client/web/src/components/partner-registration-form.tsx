@@ -317,8 +317,7 @@ export function PartnerRegistrationForm({
       </label>
 
       <div className="rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs text-blue-800">
-        You&apos;ll sign in with a one-time code we email you — no portal
-        password to create or remember.
+        You&apos;ll sign in with a one-time code we email you.
       </div>
 
       <Btn className="w-full" onClick={submit} disabled={submitting || !consent}>

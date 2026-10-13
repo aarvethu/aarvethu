@@ -172,6 +172,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           { label: 'Home', path: '/', icon: <I.Home size={18} />, onClick: () => router.push('/') },
           { label: 'About', path: '/about', icon: <I.Info size={18} />, onClick: () => router.push('/about') },
           { label: 'Terms', path: '/terms', icon: <I.File size={18} />, onClick: () => router.push('/terms') },
+          { label: 'Partner With Us', path: '/partner', icon: <I.Briefcase size={18} />, onClick: () => router.push('/partner') },
           { label: 'Founding 100+', path: '/partner/founding100', icon: <I.Briefcase size={18} />, onClick: () => router.push('/partner/founding100') },
         ];
 

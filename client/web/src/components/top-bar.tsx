@@ -106,12 +106,18 @@ export function TopBar({
            <button onClick={() => router.push('/about')} className={`hidden lg:block ${linkCls}`}>
              About
            </button>
-           <button
-             onClick={() => router.push('/partner/founding100')}
-             className={`hidden sm:block ${linkCls}`}
-           >
-             Founding 100+
-           </button>
+<button
+              onClick={() => router.push('/partner')}
+              className={`hidden lg:block ${linkCls}`}
+            >
+              Partner With Us
+            </button>
+            <button
+              onClick={() => router.push('/partner/founding100')}
+              className={`hidden sm:block ${linkCls}`}
+            >
+              Founding 100+
+            </button>
            {/* The only state-dependent element: label swaps, styling does not. */}
            {session ? (
              <button

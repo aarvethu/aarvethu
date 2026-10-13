@@ -74,6 +74,10 @@ func CSRF(client valkey.Client) func(http.Handler) http.Handler {
 // /api/landing/guide-request is the anonymous "Ask a Guide" landing capture
 // (user-directed 2026-10-04): a visitor with no session has no CSRF pair, so it
 // is exempt and bounded by the credential/strict limiter and a 4KB body cap.
+//
+// /api/partner-requests is the public partner-intake capture (user-directed
+// 2026-10-13): like the "Ask a Guide" capture it has no session, so it is
+// exempt and bounded by the strict/IP limiter, a 4KB body cap and a honeypot.
 func IsIdentitySelfAuthPath(path string) bool {
 	switch path {
 	case "/api/auth/register",
@@ -83,6 +87,7 @@ func IsIdentitySelfAuthPath(path string) bool {
 		"/api/auth/refresh",
 		"/api/auth/logout",
 		"/api/landing/guide-request",
+		"/api/partner-requests",
 		"/api/incidents":
 		return true
 	}

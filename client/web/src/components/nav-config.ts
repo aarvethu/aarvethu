@@ -102,7 +102,9 @@ export const COLLEGE_SHELL: RoleShellConfig = {
   ],
 };
 
-// Admin console — 10 tabs, flat. Ids match AdminArea TABS exactly.
+// Admin console — grouped into sections (user-directed 2026-10-13). The ids
+// are unchanged, so every ?tab= deep link still resolves; only the sidebar
+// gains group headers (RoleShell already renders them for the college shell).
 export const ADMIN_SHELL: RoleShellConfig = {
   // Unified navy console sidebar — same chrome as the College portal
   // (user-directed 2026-09-30).
@@ -111,23 +113,29 @@ export const ADMIN_SHELL: RoleShellConfig = {
   homePath: '/admin/dashboard',
   storageKey: 'sidebar-collapsed:admin',
   nav: [
-    { id: 'overview', label: 'Overview', icon: I.Home },
-    { id: 'students', label: 'Students', icon: I.Users },
-    { id: 'colleges', label: 'Colleges', icon: I.Building },
-    { id: 'applications', label: 'Applications', icon: I.Send },
-    { id: 'payments', label: 'Payments', icon: I.Wallet },
-    { id: 'trust', label: 'Trust & Payouts', icon: I.Shield },
-    { id: 'growth', label: 'Growth', icon: I.Award },
-    { id: 'schema', label: 'Profile Schema', icon: I.Layers },
-    { id: 'categories', label: 'Categories', icon: I.Layers },
-    { id: 'reviews', label: 'Reviews', icon: I.Star },
-    { id: 'questions', label: 'Questions', icon: I.Chat },
-    { id: 'partners', label: 'Landing Page', icon: I.Globe },
-    { id: 'analytics', label: 'Analytics', icon: I.TrendingUp },
-    { id: 'incidents', label: 'Incidents', icon: I.Alert },
-    { id: 'auditlogs', label: 'Audit Logs', icon: I.Lock },
-    { id: 'users', label: 'Staff', icon: I.Users },
-    { id: 'loginattempts', label: 'Login Attempts', icon: I.Alert },
+    { id: 'overview', label: 'Overview', icon: I.Home, group: 'Overview' },
+    { id: 'analytics', label: 'Analytics', icon: I.TrendingUp, group: 'Overview' },
+
+    { id: 'students', label: 'Students', icon: I.Users, group: 'Pipeline' },
+    { id: 'colleges', label: 'Colleges', icon: I.Building, group: 'Pipeline' },
+    { id: 'applications', label: 'Applications', icon: I.Send, group: 'Pipeline' },
+    { id: 'payments', label: 'Payments', icon: I.Wallet, group: 'Pipeline' },
+    { id: 'trust', label: 'Trust & Payouts', icon: I.Shield, group: 'Pipeline' },
+
+    { id: 'growth', label: 'Growth', icon: I.Award, group: 'Growth & Catalog' },
+    { id: 'schema', label: 'Profile Schema', icon: I.Layers, group: 'Growth & Catalog' },
+    { id: 'categories', label: 'Categories', icon: I.Layers, group: 'Growth & Catalog' },
+    { id: 'partners', label: 'Landing Page', icon: I.Globe, group: 'Growth & Catalog' },
+    { id: 'requests', label: 'Partner Requests', icon: I.Clipboard, group: 'Growth & Catalog' },
+
+    { id: 'reviews', label: 'Reviews', icon: I.Star, group: 'Engagement' },
+    { id: 'questions', label: 'Questions', icon: I.Chat, group: 'Engagement' },
+
+    { id: 'incidents', label: 'Incidents', icon: I.Alert, group: 'Safety' },
+    { id: 'auditlogs', label: 'Audit Logs', icon: I.Lock, group: 'Safety' },
+
+    { id: 'users', label: 'Staff', icon: I.Users, group: 'Access' },
+    { id: 'loginattempts', label: 'Login Attempts', icon: I.Alert, group: 'Access' },
   ],
 };
 

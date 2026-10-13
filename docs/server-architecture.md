@@ -1257,3 +1257,34 @@ drops the retired Clerk `clerk_id` column.
   `079_otp_valkey_cutover.sql` is an intentional no-op record (no DDL; the table
   is not dropped). Client surface: `EmailOtpField` +
   `hooks/use-inline-email-otp.ts` (see `docs/client-web-architecture.md` §6.1).
+
+### 5.25 Inbound partner-request intake (`/api/partner-requests`) (user-directed 2026-10-13)
+
+The public `/partner` hub collects interest across four tracks. The **college**
+track keeps the real registration flow (`POST /auth/register role=college`); the
+three lightweight tracks (guide / learning / career) submit here.
+
+- **Routes.** `POST /api/partner-requests` is public, CSRF-exempt
+  (`IsIdentitySelfAuthPath`), strict/IP rate limited (`isCredentialPath` mints a
+  signed client cookie so it buckets per browser) and capped at **4KB**. A hidden
+  `trap` honeypot returns a benign `{created:false}` without persisting. The
+  response is `{id, created}` — **never PII**.
+- **Admin.** `GET /api/admin/partner-requests?kind=&status=` and
+  `PATCH /api/admin/partner-requests/{id}` are **admin-only** (support is not
+  sufficient). Status is one of `pending|contacted|approved|rejected`; each
+  decision appends to `system.audit_log`.
+- **Domain.** `internal/domain/partnerreq` (model / repository / service /
+  handler) — handler → service (validate) → repository → audit (§3.5). The
+  service re-validates kind, name (≤120), email shape, optional 10-digit mobile,
+  org (≤160), website (≤300) and message (≤1000) before any write.
+- **Storage.** `system.partner_requests` (migration `080_partner_requests.sql`),
+  RLS ENABLE + FORCE with an admin-only policy and **no public policy**; the
+  unauthenticated insert goes through the SECURITY DEFINER
+  `system.fn_create_partner_request` (owned by `neondb_owner`), the same
+  narrowly-scoped privileged-write pattern as the "Ask a Guide" capture (§5.22)
+  and partner registration (§5.1). 080 routes through the owner pool
+  (`needsSuperuser`); the relation and function are registered in `db.schema` so
+  `--verify`/`--apply-pending` see them.
+- **Client.** `hooks/use-partner-request.ts` (public mutation) and the admin
+  `PartnerRequestsPanel` (`?tab=requests`). See
+  `docs/client-web-architecture.md` §6.1be.

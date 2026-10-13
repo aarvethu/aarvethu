@@ -691,6 +691,24 @@ export const ADMIN_HELP: Record<string, HelpEntry> = {
     ],
   },
 
+  // ── Partner requests (inbound intake, migration 080) ──────────────────────
+  'admin.partner-requests': {
+    title: 'Partner Requests',
+    what: 'Inbound interest submitted through the public /partner hub by the guide, learning and career lightweight forms. This is the intake queue — the Landing Page tab manages the rails that are published to the public home page.',
+    impacts: [
+      { portal: 'Public', page: '/partner', effect: 'Submitting a lightweight track form writes one request here; the college track uses real registration instead.' },
+      { portal: 'Public', page: '/ (landing)', effect: 'Approving a request does NOT publish anything — partner rails are managed in the Landing Page tab.' },
+    ],
+    note: 'A new request is untrusted until reviewed. Status changes are written to the append-only audit log.',
+  },
+  'requests.filters': {
+    title: 'Filter requests',
+    what: 'Narrows the intake queue by partner track and triage status. Filters run server-side; the counts and list reflect the selected combination.',
+    impacts: [
+      { portal: 'Public', page: '/partner', effect: 'No public effect — filters only change what this admin list shows.' },
+    ],
+  },
+
   // ── Landing hero image ─────────────────────────────────────────────────────
   'landing.hero': {
     title: 'Landing hero image',

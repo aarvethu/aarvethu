@@ -595,7 +595,10 @@ func needsSuperuser(base string) bool {
 		// the retired clerk_id column/index — column + index DDL on the
 		// owner-owned platform.users table, so it must use the owner pool like
 		// 062/076.
-		base == "078_google_student_identity.sql"
+		base == "078_google_student_identity.sql" ||
+		// 080 creates the partner-request intake table/RLS and (re)defines the
+		// SECURITY DEFINER anonymous capture function reassigned to neondb_owner.
+		base == "080_partner_requests.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

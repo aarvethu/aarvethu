@@ -932,11 +932,16 @@ keeps its founding header + temporary-notice + benefits strip.
 **Header / footer labels (traceability):**
 - `components/top-bar.tsx` — the public CTA was relabelled from "Partner With Us" to
   **"Founding 100+"** and re-routed from `/partner` to `/partner/founding100`.
+  **Superseded 2026-10-13 (§6.1be):** both links now render — **"Partner With Us"**
+  (`hidden lg:block` → `/partner`) and **"Founding 100+"** (`hidden sm:block` →
+  `/partner/founding100`).
 - `components/site-footer.tsx` — the company-link row item was relabelled to
-  **"Founding 100+"** and re-routed to `/partner/founding100`.
+  **"Founding 100+"** and re-routed to `/partner/founding100`. **Superseded
+  2026-10-13:** the footer now lists **both** "Partner With Us" and "Founding 100+".
 - `components/app-shell.tsx` — `/partner/founding100` added to `PUBLIC_ROUTES` so it
   renders the standard public header + footer. `/partner` stays public as the general
-  registration route (no redirect).
+  registration route (no redirect). **2026-10-13:** the mobile drawer adds a
+  "Partner With Us" entry so header/drawer/footer agree.
 
 ### §6.1n Landing responsive layout (user-directed deviation, 2026-09-16)
 Mobile/tablet layout fixes for the landing page (`app/page.tsx`). Root cause: the
@@ -3094,7 +3099,7 @@ Five user-directed landing changes plus one shared primitive, no server change.
   (default 6), mirroring the server `OTP_LENGTH`, so the former 7–8 digit
   mismatch cannot occur.
 - **Registration notice.** `/guide-register` and the college partner form show a
-  one-line notice that login is by emailed one-time code (no portal password).
+  one-line notice that login is by emailed one-time code.
   Registration mints **no session and no password** — the account is created with
   the unusable `!` marker and the user completes the OTP sign-in (user-directed
   2026-10-12; the former password-based fast path is retired).
@@ -3255,3 +3260,51 @@ Five user-directed landing changes plus one shared primitive, no server change.
   the existing `otp_*` log lines.
 - **Migration.** `079_otp_valkey_cutover.sql` is an intentional no-op record;
   the table is not dropped (rollback path).
+
+### §6.1be Partner hub + inbound partner requests (user-directed 2026-10-13)
+
+**`/partner` is now a real hub** (`app/partner/page.tsx`), assembled from the
+shared public block library (§6.1ar): `PageHero` → a "Why partner" `FeatureGrid`
+(4 cards) → a "Four ways to partner" `FeatureGrid` + a CTA row of four orange
+`Btn`s → a single deep-linkable tabbed form section (`?type=college|guide|learning|career`).
+The CTA buttons and tab pills write `?type=` with `router.replace(..., {scroll:false})`
+and scroll to `#partner-form`.
+
+- **College tab** renders the shared `<PartnerRegistrationForm>` unchanged — the
+  real `POST /auth/register` with `role=college` (single mutation path §3.5).
+- **Guide / Learning / Career tabs** render a lightweight interest form
+  (`name`, `email`, `mobile`, optional `org`/`website`, `message`, hidden
+  honeypot) that POSTs to the new public `POST /api/partner-requests`
+  (`hooks/use-partner-request.ts`). The guide tab also links to the full
+  `/guide-register` onboarding. Email is `isEmailShape` blur-validated
+  (`lib/email.ts`), **not** OTP-proven — these tracks create no account.
+- **College track does not write a `partner_requests` row** (recommendation
+  accepted): it uses the real registration + the Colleges tab. The `college`
+  kind remains valid in the enum for future/manual intake.
+
+**Super Admin intake tab.** New `?tab=requests` ("Partner Requests",
+`features/admin/partner-requests-panel.tsx` + `hooks` `useAdminPartnerRequests` /
+`useDecidePartnerRequest`) lists the inbound queue, filters by track + status,
+shows a detail dialog and drives the `pending → contacted|approved|rejected`
+workflow. It is distinct from the Landing Page tab (that publishes the rails this
+tab only triages) and is cross-referenced in `help-content.ts`.
+
+**Admin sidebar grouping.** `ADMIN_SHELL.nav` gains group headers (Overview /
+Pipeline / Growth & Catalog / Engagement / Safety / Access) — ids unchanged, so
+every `?tab=` deep link still resolves; collapsed 72px mode hides headers as
+before. The in-page tab strip stays flat (minimal change).
+
+**Founding notice contrast.** `app/partner/founding100/page.tsx` replaces the
+mild `T.action14` wash with a solid navy block (`SHELL_THEMES.navy.sidebarBg`),
+white title, `rgba(255,255,255,.82)` body, `T.action` Zap and a
+`rgba(255,255,255,.22)` hairline — existing tokens only (§3.8).
+
+**Registration notice.** Both partner/guide notices keep only "You'll sign in
+with a one-time code we email you." (the "no portal password to create or
+remember" half is removed).
+
+Backend: `system.partner_requests` + `system.fn_create_partner_request` (migration
+`080_partner_requests.sql`); routes `POST /api/partner-requests` (public,
+CSRF-exempt, strict/IP rate limited, 4KB cap, honeypot) and admin
+`GET/PATCH /api/admin/partner-requests`. See `docs/server-architecture.md` §5.25
+and `docs/db-schema.md` §16.6.

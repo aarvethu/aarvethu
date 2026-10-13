@@ -32,6 +32,7 @@ export function SiteFooter() {
         { label: 'Home', onClick: () => router.push('/') },
         { label: 'About', onClick: () => router.push('/about') },
         { label: 'Colleges', onClick: () => router.push('/') },
+        { label: 'Partner With Us', onClick: () => router.push('/partner') },
         { label: 'Founding 100+', onClick: () => router.push('/partner/founding100') },
       ],
     },

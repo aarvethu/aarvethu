@@ -8,7 +8,7 @@
 // Header is the shared PageHero (campaign variant: the orange temporary-program
 // notice rides its slot). See §6.1ar.
 'use client';
-import { T } from '@/lib/tokens';
+import { T, SHELL_THEMES } from '@/lib/tokens';
 import { I } from '@/components/ui/icons';
 import { PageHero } from '@/components/marketing/page-hero';
 import { MarketingSection } from '@/components/marketing/section';
@@ -25,12 +25,17 @@ export default function Founding100Page() {
       >
         <div
           className="mt-6 flex items-start gap-3 rounded-2xl px-5 py-4"
-          style={{ background: `${T.action}14`, border: `1px solid ${T.action}33` }}
+          style={{
+            background: SHELL_THEMES.navy.sidebarBg,
+            border: '1px solid rgba(255, 255, 255, 0.22)',
+          }}
         >
           <I.Zap size={18} style={{ color: T.action, marginTop: 2 }} />
           <div>
-            <p className="text-sm font-bold text-lumina-foreground">Temporary founding program</p>
-            <p className="mt-1 text-xs leading-relaxed text-lumina-muted-foreground">
+            <p className="text-sm font-bold" style={{ color: '#fff' }}>
+              Temporary founding program
+            </p>
+            <p className="mt-1 text-xs leading-relaxed" style={{ color: 'rgba(255, 255, 255, 0.82)' }}>
               The &ldquo;Founding 100+&rdquo; campaign is a limited-time program. Submitting this
               form registers your institution through the standard college-partner flow;
               founding placement is confirmed as the campaign finalizes its partner list.
