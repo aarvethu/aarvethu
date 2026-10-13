@@ -39,11 +39,21 @@
  	District        string `json:"district,omitempty"`
  	Pin             string `json:"pin,omitempty"`
  	Address         string `json:"address,omitempty"`
- 	RepName         string `json:"repName,omitempty"`
- 	RepDesignation  string `json:"repDesignation,omitempty"`
- 	RepEmail        string `json:"repEmail,omitempty"`
- 	RepMobile       string `json:"repMobile,omitempty"`
- }
+RepName         string `json:"repName,omitempty"`
+	RepDesignation  string `json:"repDesignation,omitempty"`
+	RepEmail        string `json:"repEmail,omitempty"`
+	RepMobile       string `json:"repMobile,omitempty"`
+
+	// Proof-of-ownership tokens (user-directed 2026-10-13). The web client
+	// verifies the mailbox via /api/auth/email/verify/* and presents the
+	// short-lived signed token here; the handler HMAC-verifies it before the
+	// service registers. EmailVerificationToken covers the login email (guide
+	// register / college portal login email); OfficialEmailVerificationToken
+	// covers the college's official email. Required for guide/college roles when
+	// the shared OTP_EMAIL_SECRET is configured.
+	EmailVerificationToken         string `json:"emailVerificationToken,omitempty"`
+	OfficialEmailVerificationToken string `json:"officialEmailVerificationToken,omitempty"`
+}
  
  // AuthResponse is returned by register and login (without tokens — tokens go in cookies).
  type AuthResponse struct {

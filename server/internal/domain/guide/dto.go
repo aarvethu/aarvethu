@@ -75,4 +75,9 @@ type LandingRequestInput struct {
 	Message   string `json:"message"`
 	CollegeID string `json:"college_id"`
 	Website   string `json:"website"`
+	// EmailVerificationToken is the short-lived, HMAC-signed proof that the
+	// visitor proved the email via /api/auth/email/verify/* (user-directed
+	// 2026-10-13). Verified server-side in the handler; never trusted as a
+	// client-side boolean.
+	EmailVerificationToken string `json:"emailVerificationToken,omitempty"`
 }

@@ -6,8 +6,8 @@ import {Alert, Pressable, StyleSheet, Text, TextInput, View} from 'react-native'
 import {LuminaCard, LuminaScreen} from '@mobile/components/ui/Lumina';
 import {T} from '@mobile/components/ui/tokens';
 import {useAuth} from '@mobile/lib/auth';
+import {isEmailShape} from '@mobile/lib/email';
 
-const EMAIL_RE = /^[^@]+@[^@]+\.[^@]+$/;
 const MOBILE_RE = /^[6-9]\d{9}$/;
 
 function Field({label, value, onChangeText, keyboardType = 'default', editable = true}: {label: string; value: string; onChangeText: (value: string) => void; keyboardType?: 'default' | 'phone-pad' | 'number-pad' | 'email-address'; editable?: boolean}) {
@@ -26,7 +26,7 @@ export function LoginScreen() {
   async function submit() {
     setBusy(true);
     try {
-      if (!EMAIL_RE.test(email)) {throw new Error('Enter a valid email address');}
+      if (!isEmailShape(email)) {throw new Error('Enter a valid email address');}
       if (!sent) {await requestEmailOtp(email, 'student'); setSent(true);}
       else {await loginWithEmailOtp(email, 'student', otp);}
     } catch (error) {Alert.alert('Sign in', error instanceof Error ? error.message : 'Please try again');}

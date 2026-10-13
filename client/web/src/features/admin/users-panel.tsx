@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Card, Btn, Modal, TInput, Field } from '@/components/ui';
 import { StudentBadge } from '@/components/ui/student-feedback';
 import { C } from '@/lib/tokens';
+import { emailError, isEmailShape } from '@/lib/email';
 import {
   useStaffUsers, useCreateStaffUser, useUpdateStaffUser, useDeleteStaffUser,
 } from './hooks';
@@ -22,13 +23,19 @@ export function UsersPanel() {
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({ email: '', name: '', role: 'support' });
   const [error, setError] = useState('');
+  const [emailTouched, setEmailTouched] = useState(false);
 
   const users = data?.users ?? [];
 
   const submitCreate = () => {
     setError('');
-    if (!form.email || !form.name) {
-      setError('Email and name are required.');
+    setEmailTouched(true);
+    if (!isEmailShape(form.email)) {
+      setError('Please enter a valid email');
+      return;
+    }
+    if (!form.name) {
+      setError('Name is required.');
       return;
     }
     create.mutate(form, {
@@ -87,8 +94,18 @@ export function UsersPanel() {
             <div className="rounded-2xl border border-red-200 bg-red-50 text-red-700 text-xs px-3 py-2">{error}</div>
           )}
           <Field label="Email">
-            <TInput value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="staff@aarvethu.com" />
+            <TInput
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              onBlur={() => setEmailTouched(true)}
+              placeholder="staff@aarvethu.com"
+            />
           </Field>
+          {emailTouched && emailError(form.email) && (
+            <p className="rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
+              {emailError(form.email)}
+            </p>
+          )}
           <Field label="Full name">
             <TInput value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Name" />
           </Field>

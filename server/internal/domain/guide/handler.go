@@ -7,13 +7,22 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/aarvethu/server/internal/platform/emailverify"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	pmw "github.com/aarvethu/server/internal/platform/middleware"
 )
 
-type Handler struct{ svc *Service }
+type Handler struct {
+	svc *Service
+	// otpEmailSecret verifies the proof-only email verificationToken presented
+	// by the anonymous "Ask a Guide" capture (user-directed 2026-10-13). Shared
+	// with the session-mint bridge (OTP_EMAIL_SECRET); empty disables the check.
+	otpEmailSecret string
+}
 
-func NewHandler(s *Service) *Handler { return &Handler{svc: s} }
+func NewHandler(s *Service, otpEmailSecret string) *Handler {
+	return &Handler{svc: s, otpEmailSecret: otpEmailSecret}
+}
 
 func (h *Handler) Routes(r chi.Router) {
 	r.Post("/landing/guide-request", h.CaptureLandingRequest)
@@ -95,6 +104,15 @@ func (h *Handler) CaptureLandingRequest(w http.ResponseWriter, r *http.Request) 
 	if err := phttp.Decode(r, &in); err != nil {
 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
 		return
+	}
+	// The honeypot stays silent (the service returns a benign success), so a bot
+	// that trips it never learns that an email proof was required. Only a real
+	// submission is checked, and only when the verification secret is set.
+	if in.Website == "" && h.otpEmailSecret != "" {
+		if err := emailverify.Verify(h.otpEmailSecret, in.EmailVerificationToken, in.Email, emailverify.PurposeLanding); err != nil {
+			phttp.Error(w, http.StatusBadRequest, "email verification is required")
+			return
+		}
 	}
 	v, err := h.svc.CaptureLandingRequest(r.Context(), tx, in)
 	if err != nil {

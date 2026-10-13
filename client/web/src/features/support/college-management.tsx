@@ -23,6 +23,7 @@ import {
 } from '@/features/admin/hooks';
 import { PARTNER_OWNERSHIP_TYPES } from '@/lib/india';
 import { useCollegeCategories } from '@/hooks/use-college-categories';
+import { emailError } from '@/lib/email';
 
 const EMPTY_FORM: CreateCollegeInput = { name: '', category_ids: [], ownership: '', state: '', city: '', official_email: '', rep_name: '', rep_designation: '', rep_email: '', rep_mobile: '' };
 
@@ -55,6 +56,8 @@ export function CollegeManagement() {
   const [deleteTarget, setDeleteTarget] = useState<CollegeRow | null>(null);
   const [deleteName, setDeleteName] = useState('');
   const [deleteReason, setDeleteReason] = useState('');
+  const [officialEmailTouched, setOfficialEmailTouched] = useState(false);
+  const [repEmailTouched, setRepEmailTouched] = useState(false);
 
   const openCollege = (college: CollegeRow | null) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -102,14 +105,14 @@ export function CollegeManagement() {
           {create.error ? <StudentInlineError>{create.error instanceof Error ? create.error.message : 'Unable to create the account.'}</StudentInlineError> : null}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Institution name"><TInput required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
-            <Field label="Official email"><TInput required type="email" value={form.official_email} onChange={(event) => setForm({ ...form, official_email: event.target.value })} /></Field>
+            <Field label="Official email"><TInput required type="email" value={form.official_email} onChange={(event) => setForm({ ...form, official_email: event.target.value })} onBlur={() => setOfficialEmailTouched(true)} />{officialEmailTouched && emailError(form.official_email) ? <p className="mt-1 rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">{emailError(form.official_email)}</p> : null}</Field>
             <Field label="Institution type"><TSelect required value={form.category_ids[0] ?? ''} disabled={categories.length === 0} onChange={(event) => setForm({ ...form, category_ids: event.target.value ? [event.target.value] : [] })}><option value="">{categories.length === 0 ? 'Loading…' : 'Select type'}</option>{categories.map((c) => { const id = c.id ?? c.slug ?? c.category; return <option key={id} value={id}>{c.category}</option>; })}</TSelect></Field>
             <Field label="Ownership"><TSelect required value={form.ownership} onChange={(event) => setForm({ ...form, ownership: event.target.value })}><option value="">Select ownership</option>{PARTNER_OWNERSHIP_TYPES.map((value) => <option key={value} value={value}>{value}</option>)}</TSelect></Field>
             <Field label="State"><TInput required value={form.state} onChange={(event) => setForm({ ...form, state: event.target.value })} /></Field>
             <Field label="City"><TInput required value={form.city} onChange={(event) => setForm({ ...form, city: event.target.value })} /></Field>
             <Field label="Representative name"><TInput required value={form.rep_name} onChange={(event) => setForm({ ...form, rep_name: event.target.value })} /></Field>
             <Field label="Representative designation"><TInput value={form.rep_designation} onChange={(event) => setForm({ ...form, rep_designation: event.target.value })} /></Field>
-            <Field label="Representative email"><TInput type="email" value={form.rep_email} onChange={(event) => setForm({ ...form, rep_email: event.target.value })} /></Field>
+            <Field label="Representative email"><TInput type="email" value={form.rep_email} onChange={(event) => setForm({ ...form, rep_email: event.target.value })} onBlur={() => setRepEmailTouched(true)} />{repEmailTouched && emailError(form.rep_email ?? '') ? <p className="mt-1 rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">{emailError(form.rep_email ?? '')}</p> : null}</Field>
             <Field label="Representative mobile"><TInput inputMode="tel" value={form.rep_mobile} onChange={(event) => setForm({ ...form, rep_mobile: event.target.value })} /></Field>
           </div>
           <button type="submit" disabled={create.isPending || form.category_ids.length === 0} className="min-h-[44px] rounded-xl bg-lumina-primary px-4 py-2 text-sm font-semibold text-lumina-primary-foreground disabled:opacity-50">{create.isPending ? 'Creating…' : 'Create account'}</button>

@@ -17,8 +17,7 @@ import { roleHome, roleLabel } from '@/lib/roles';
 import { StudentCard } from '@/components/ui/student-card';
 import { StudentInlineError } from '@/components/ui/student-feedback';
 import { useToast } from '@/lib/toast-context';
-
-const EMAIL_RE = /^[^@]+@[^@]+\.[^@]+$/;
+import { emailError, isEmailShape } from '@/lib/email';
 
 // The OTP length is server-owned (OTP_LENGTH); NEXT_PUBLIC_OTP_LENGTH mirrors it
 // to the client so the input slices to the SAME number of digits the Vercel
@@ -61,6 +60,8 @@ export function StaffLogin({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [resendIn, setResendIn] = useState(0);
+  const [emailTouched, setEmailTouched] = useState(false);
+  const emailShapeError = emailTouched && !otpSent ? emailError(email) : '';
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -70,7 +71,10 @@ export function StaffLogin({
 
   const sendCode = async () => {
     setError('');
-    if (!EMAIL_RE.test(email)) return setError('Enter a valid email address.');
+    if (!isEmailShape(email)) {
+      setEmailTouched(true);
+      return setError('Please enter a valid email');
+    }
     setBusy(true);
     try {
       await requestEmailOtp(email, expectedRole as AuthRole);
@@ -136,12 +140,18 @@ export function StaffLogin({
             <TInput
               value={email}
               onChange={(e) => { setEmail(e.target.value); setOtpSent(false); setResendIn(0); setError(''); }}
+              onBlur={() => setEmailTouched(true)}
               placeholder="staff@aarvethu.com"
               type="email"
               autoComplete="username"
               disabled={otpSent || busy}
             />
           </Field>
+          {emailShapeError && (
+            <p className="rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
+              {emailShapeError}
+            </p>
+          )}
 
           {otpSent && (
             <>

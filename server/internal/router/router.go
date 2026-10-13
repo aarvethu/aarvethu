@@ -206,7 +206,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		// Bind anonymous landing guidance requests to a user when they register
 		// or log in by mobile (identity never imports crm — narrow Claimer).
 		identitySvc.SetClaimer(guideSvc)
-		guideHandler := guide.NewHandler(guideSvc)
+		guideHandler := guide.NewHandler(guideSvc, cfg.OTPEmailSecret)
 		guideHandler.Routes(r)
 
 		// Admissions domain — applications, drafts, timeline, the M2 status

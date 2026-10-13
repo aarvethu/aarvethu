@@ -15,6 +15,8 @@ export interface LandingGuideRequestInput {
   message?: string;
   /** Hidden honeypot — must stay empty for real users. */
   website?: string;
+  /** Short-lived proof that the email was verified inline (server-enforced). */
+  emailVerificationToken?: string;
 }
 
 export interface LandingGuideRequestResult {
@@ -34,6 +36,7 @@ export function useLandingGuideRequest() {
           message: (input.message ?? '').trim(),
           college_id: '',
           website: input.website ?? '',
+          emailVerificationToken: input.emailVerificationToken ?? '',
         }),
       }),
   });

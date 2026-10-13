@@ -41,6 +41,7 @@ import loginImageUrl from '@/assets/login_image.webp';
 import { StudentCard } from '@/components/ui/student-card';
 import { StudentInlineError } from '@/components/ui/student-feedback';
 import { useToast } from '@/lib/toast-context';
+import { emailError, isEmailShape } from '@/lib/email';
 
 // `mode` gates the partner sub-view; the partner sub-tabs map 1:1 to the two
 // partner roles. `activeRole` is the single value the OTP calls receive.
@@ -51,8 +52,6 @@ const PARTNER_TABS: { id: PartnerTab; label: string }[] = [
   { id: 'guide', label: 'Guide' },
   { id: 'college', label: 'College Partner' },
 ];
-
-const EMAIL_RE = /^[^@]+@[^@]+\.[^@]+$/;
 
 // The OTP length is server-owned (OTP_LENGTH); NEXT_PUBLIC_OTP_LENGTH mirrors it
 // to the client so the input slices to the SAME number of digits the Vercel
@@ -99,6 +98,10 @@ export default function LoginPage() {
   // Bumping this asks GoogleStudentAuth to open the Google account chooser with
   // the typed email as a login_hint (Student view "Continue with Google").
   const [triggerNonce, setTriggerNonce] = useState(0);
+  // Blur-validate the email shape (shared rule, lib/email.ts). Typing mid-address
+  // must not flash red, so the error appears only after the field is blurred.
+  const [emailTouched, setEmailTouched] = useState(false);
+  const emailShapeError = emailTouched ? emailError(email) : '';
 
   useEffect(() => {
     if (!loading && user) {
@@ -179,8 +182,9 @@ export default function LoginPage() {
 
   const continueEmail = async () => {
     setError('');
-    if (!EMAIL_RE.test(email)) {
-      setError('Enter a valid email address.');
+    if (!isEmailShape(email)) {
+      setEmailTouched(true);
+      setError('Please enter a valid email');
       return;
     }
     setBusy(true);
@@ -304,15 +308,21 @@ export default function LoginPage() {
                 <TInput
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); setError(''); }}
+                  onBlur={() => setEmailTouched(true)}
                   placeholder="you@example.com"
                   type="email"
                   autoComplete="email"
                 />
               </Field>
+              {emailShapeError && (
+                <p className="rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
+                  {emailShapeError}
+                </p>
+              )}
 
               {/* Renders only for a valid email; opens the Google chooser
                   with that email as login_hint. Never requests an OTP. */}
-              {googleStudentEnabled() && EMAIL_RE.test(email) && (
+              {googleStudentEnabled() && isEmailShape(email) && (
                 <Btn
                   full
                   className="min-h-[44px]"
@@ -374,12 +384,18 @@ export default function LoginPage() {
                     <TInput
                       value={email}
                       onChange={(e) => { setEmail(e.target.value); setOtpSent(false); setResendIn(0); setError(''); }}
+                      onBlur={() => setEmailTouched(true)}
                       placeholder="you@example.com"
                       type="email"
                       autoComplete="email"
                       disabled={otpSent}
                     />
                   </Field>
+                  {emailShapeError && !otpSent && (
+                    <p className="rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
+                      {emailShapeError}
+                    </p>
+                  )}
                   {otpSent && (
                     <>
                       <Field label="Verification code">

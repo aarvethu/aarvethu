@@ -19,6 +19,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/aarvethu/server/internal/platform/config"
+	"github.com/aarvethu/server/internal/platform/emailverify"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	pmw "github.com/aarvethu/server/internal/platform/middleware"
 )
@@ -55,6 +56,11 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := h.verifyProofTokens(req); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+
 	user, err := h.svc.Register(r.Context(), tx, req)
 	if err != nil {
 		phttp.WriteError(w, err)
@@ -62,6 +68,34 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	}
 
 	phttp.JSON(w, http.StatusCreated, AuthResponse{User: *user})
+}
+
+// verifyProofTokens enforces server-side mailbox proof for the roles whose
+// registration email is a contact we will act on (user-directed 2026-10-13,
+// trust rule §3.4). It closes the "the client said verified, trust me" hole: the
+// client presents a short-lived HMAC token minted only after the OTP confirm
+// route proved the mailbox, and the handler recomputes the HMAC here.
+//
+// Enforcement follows the shared OTP_EMAIL_SECRET (also the mint-bridge secret):
+// when it is unset (some local/dev setups) the check is skipped.
+func (h *Handler) verifyProofTokens(req RegisterRequest) error {
+	if h.otpEmailSecret == "" {
+		return nil
+	}
+	switch req.Role {
+	case "guide":
+		if err := emailverify.Verify(h.otpEmailSecret, req.EmailVerificationToken, req.Email, emailverify.PurposeGuideRegister); err != nil {
+			return phttp.NewBadRequest("please verify your email before continuing")
+		}
+	case "college":
+		if err := emailverify.Verify(h.otpEmailSecret, req.EmailVerificationToken, req.Email, emailverify.PurposeCollegeLogin); err != nil {
+			return phttp.NewBadRequest("please verify your portal login email before continuing")
+		}
+		if err := emailverify.Verify(h.otpEmailSecret, req.OfficialEmailVerificationToken, req.OfficialEmail, emailverify.PurposeCollegeOfficial); err != nil {
+			return phttp.NewBadRequest("please verify the official email before continuing")
+		}
+	}
+	return nil
 }
 
 // RequestOTP and VerifyOTP (legacy mobile+OTP_DEV_CODE student login) were

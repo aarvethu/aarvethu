@@ -18,8 +18,8 @@ import logoUrl from '@/assets/logo.webp';
 import loginImageUrl from '@/assets/login_image.webp';
 import { StudentCard } from '@/components/ui/student-card';
 import { StudentInlineError } from '@/components/ui/student-feedback';
-
-const EMAIL_RE = /^[^@]+@[^@]+\.[^@]+$/;
+import { EmailOtpField } from '@/components/email-otp-field';
+import { isEmailShape } from '@/lib/email';
 
 function requestError(error: unknown, fallback: string): string {
   if (error instanceof ApiTransportError) {
@@ -41,6 +41,7 @@ export default function GuideRegisterPage() {
   const router = useRouter();
   const { user, loading, register } = useAuth();
   const [email, setEmail] = useState('');
+  const [emailToken, setEmailToken] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
@@ -59,12 +60,13 @@ export default function GuideRegisterPage() {
 
   const submit = async () => {
     setError('');
-    if (!EMAIL_RE.test(email)) return setError('Enter a valid email address.');
+    if (!isEmailShape(email)) return setError('Enter a valid email address.');
+    if (!emailToken) return setError('Please verify your email before continuing.');
     if (!name.trim()) return setError('Enter your name.');
     if (!consent) return setError('Please accept the terms to continue.');
     setBusy(true);
     try {
-      await register({ role: 'guide', email, name: name.trim(), consent });
+      await register({ role: 'guide', email, name: name.trim(), consent, emailVerificationToken: emailToken });
       // No session is minted by registration — send the guide to the OTP
       // sign-in with the email prefilled.
       router.replace(`/login?email=${encodeURIComponent(email)}&tab=guide`);
@@ -108,9 +110,13 @@ export default function GuideRegisterPage() {
             <Field label="Full name">
               <TInput value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="name" />
             </Field>
-            <Field label="Email">
-              <TInput value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" type="email" autoComplete="email" />
-            </Field>
+            <EmailOtpField
+              label="Email"
+              value={email}
+              onChange={setEmail}
+              purpose="verify:guide-register"
+              onVerified={setEmailToken}
+            />
             <label className="flex items-start gap-2 text-sm cursor-pointer" style={{ color: C.body }}>
               <input type="checkbox" className="mt-0.5" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
               I agree to the{' '}
@@ -123,7 +129,7 @@ export default function GuideRegisterPage() {
               </Link>
               .
             </label>
-            <Btn full className="min-h-[44px]" onClick={submit} disabled={busy}>
+            <Btn full className="min-h-[44px]" onClick={submit} disabled={busy || !emailToken}>
               {busy ? 'Creating account…' : 'Create guide account'}
             </Btn>
           </div>

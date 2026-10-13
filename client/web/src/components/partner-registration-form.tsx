@@ -16,13 +16,13 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Btn, Card, Field, TInput, TSelect, SearchSelect, SectionHeader } from '@/components/ui';
+import { EmailOtpField } from '@/components/email-otp-field';
 import { C, T } from '@/lib/tokens';
 import { INDIA_STATES, DISTRICTS_BY_STATE, PARTNER_OWNERSHIP_TYPES } from '@/lib/india';
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
 import { useCollegeCategories } from '@/hooks/use-college-categories';
-
-const EMAIL_RE = /^[^@]+@[^@]+\.[^@]+$/;
+import { isEmailShape } from '@/lib/email';
 
 /** Button label shown while submitting. Defaults to 'Register institution'. */
 export function PartnerRegistrationForm({
@@ -67,6 +67,9 @@ export function PartnerRegistrationForm({
   };
   const [form, setForm] = useState(blank);
   const set = (k: keyof typeof blank) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+  // Proof-of-ownership tokens minted by the inline EmailOtpField.
+  const [officialEmailToken, setOfficialEmailToken] = useState<string | null>(null);
+  const [loginEmailToken, setLoginEmailToken] = useState<string | null>(null);
 
   async function submit() {
     if (!consent) {
@@ -77,10 +80,12 @@ export function PartnerRegistrationForm({
     if (!form.institutionType) errors.push('Select an institution type.');
     if (!form.ownership) errors.push('Select an ownership type.');
     if (!form.name) errors.push('Institution name is required.');
-    if (!EMAIL_RE.test(form.officialEmail)) errors.push('Enter a valid official email.');
+    if (!isEmailShape(form.officialEmail)) errors.push('Enter a valid official email.');
+    if (!officialEmailToken) errors.push('Please verify the official email.');
     if (!form.repName) errors.push('Official representative name is required.');
     if (!form.state || !form.city) errors.push('State and city are required.');
-    if (!EMAIL_RE.test(form.loginEmail)) errors.push('Enter a valid login email for the college portal.');
+    if (!isEmailShape(form.loginEmail)) errors.push('Enter a valid login email for the college portal.');
+    if (!loginEmailToken) errors.push('Please verify the college portal login email.');
     if (errors.length) {
       notify(errors[0]);
       return;
@@ -109,6 +114,8 @@ export function PartnerRegistrationForm({
         city: form.city,
         pin: form.pin,
         address: form.address,
+        emailVerificationToken: loginEmailToken || undefined,
+        officialEmailVerificationToken: officialEmailToken || undefined,
       });
       notify('Institution registered — sign in with the one-time code we email you, then complete your profile to submit for verification.');
       onSuccess?.();
@@ -168,9 +175,13 @@ export function PartnerRegistrationForm({
           <Field label="Official website">
             <TInput value={form.website} onChange={(e) => set('website')(e.target.value)} />
           </Field>
-          <Field label="Official email">
-            <TInput value={form.officialEmail} onChange={(e) => set('officialEmail')(e.target.value)} />
-          </Field>
+          <EmailOtpField
+            label="Official email"
+            value={form.officialEmail}
+            onChange={set('officialEmail')}
+            purpose="verify:college-official"
+            onVerified={setOfficialEmailToken}
+          />
           <Field label="Official phone">
             <TInput value={form.officialPhone} onChange={(e) => set('officialPhone')(e.target.value)} />
           </Field>
@@ -186,9 +197,13 @@ export function PartnerRegistrationForm({
           <Field label="Designation">
             <TInput value={form.repDesignation} onChange={(e) => set('repDesignation')(e.target.value)} />
           </Field>
-          <Field label="Official email">
-            <TInput value={form.repEmail} onChange={(e) => set('repEmail')(e.target.value)} />
-          </Field>
+          <EmailOtpField
+            label="Official email"
+            value={form.repEmail}
+            onChange={set('repEmail')}
+            requireOtp={false}
+            placeholder="rep@institution.edu"
+          />
           <Field label="Official mobile">
             <TInput value={form.repMobile} onChange={(e) => set('repMobile')(e.target.value)} />
           </Field>
@@ -247,9 +262,13 @@ export function PartnerRegistrationForm({
       <Card className="p-5 md:p-6 space-y-4">
         <SectionHeader title="Set your College Portal login" />
         <div className="grid md:grid-cols-2 gap-3">
-          <Field label="Login email">
-            <TInput value={form.loginEmail} onChange={(e) => set('loginEmail')(e.target.value)} />
-          </Field>
+          <EmailOtpField
+            label="Login email"
+            value={form.loginEmail}
+            onChange={set('loginEmail')}
+            purpose="verify:college-login"
+            onVerified={setLoginEmailToken}
+          />
         </div>
       </Card>
 

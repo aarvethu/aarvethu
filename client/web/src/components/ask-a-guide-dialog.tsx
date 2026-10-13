@@ -24,10 +24,10 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Btn, Field, Modal, TInput } from '@/components/ui';
 import { StudentInlineError } from '@/components/ui/student-feedback';
+import { EmailOtpField } from '@/components/email-otp-field';
 import { useLandingGuideRequest } from '@/hooks/use-landing-guide-request';
 
 const MOBILE_RE = /^[6-9]\d{9}$/;
-const EMAIL_RE = /^[^@]+@[^@]+\.[^@]+$/;
 
 export function AskAGuideDialog({
   open,
@@ -40,6 +40,7 @@ export function AskAGuideDialog({
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [email, setEmail] = useState('');
+  const [emailToken, setEmailToken] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [website, setWebsite] = useState(''); // honeypot — stays empty for humans
   const [localError, setLocalError] = useState('');
@@ -62,12 +63,12 @@ export function AskAGuideDialog({
       setLocalError('Enter a valid 10-digit mobile number.');
       return;
     }
-    if (!EMAIL_RE.test(email.trim())) {
-      setLocalError('Enter a valid email address.');
+    if (!emailToken) {
+      setLocalError('Please verify your email before sending.');
       return;
     }
     request.mutate(
-      { name, mobile, email, message, website },
+      { name, mobile, email, message, website, emailVerificationToken: emailToken || undefined },
       {
         onSuccess: () => setDone(true),
         onError: (e) => setLocalError(e.message || 'Something went wrong. Please try again.'),
@@ -110,14 +111,14 @@ export function AskAGuideDialog({
               autoComplete="tel"
             />
           </Field>
-          <Field label="Email" required>
-            <TInput
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="email"
-            />
-          </Field>
+          <EmailOtpField
+            label="Email"
+            value={email}
+            onChange={setEmail}
+            purpose="verify:landing"
+            onVerified={setEmailToken}
+            hint="Verify to get the callback"
+          />
 
           {/* Honeypot: hidden from humans, tempting to bots. Any value => server no-op. */}
           <input
@@ -129,7 +130,7 @@ export function AskAGuideDialog({
             onChange={(e) => setWebsite(e.target.value)}
             className="hidden"
           />
-          <Btn full onClick={submit} disabled={request.isPending}>
+          <Btn full onClick={submit} disabled={request.isPending || !emailToken}>
             {request.isPending ? 'Sending…' : 'Send request'}
           </Btn>
           <p className="text-[11px] leading-relaxed text-lumina-muted-foreground">
