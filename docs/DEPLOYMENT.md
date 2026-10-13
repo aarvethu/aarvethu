@@ -109,6 +109,7 @@ RATE_LIMIT_STRICT_PER_MINUTE=120 # strict (auth/mutations/consoles) per client p
 RATE_LIMIT_STRICT_BURST=180 # strict burst allowance (ceiling = 300)
 RATE_LIMIT_IP_CEILING_PER_MINUTE=3000 # coarse per-IP abuse ceiling over public + strict c:/ip: keys
 RATE_LIMIT_CREDENTIAL_IP_CEILING_PER_MINUTE=100 # per-IP ceiling on login/register/otp/*/email-check
+RATE_LIMIT_DEVICE_CREDENTIAL_CEILING_PER_MINUTE=30 # per-device ceiling when X-Device-Hash (d:) keys a credential route; 0 disables
 # Trusted-proxy client-IP resolution. The client IP is counted from the RIGHT of
 # the forwarded chain, so a client-supplied prefix can never move its own bucket.
 # Production is browser → Vercel → Cloudflare → Render edge → Render internal LB
@@ -279,6 +280,11 @@ credential per-IP ceiling and a friendly client 429 message were added.
    - `u:<id>` → authenticated bucket (normal).
    - `c:<opaque>` → per-browser bucket from the signed `aarvethu_cid` cookie
      (normal; login/refresh/tokenless-`/auth/me` and public reads).
+   - `d:<12 hex>` → per-device bucket from the browser-computed `X-Device-Hash`
+     (2026-10-13). Reached only when the cid cookie is absent; a `d:` key on a
+     credential path draws the `device_credential_ceiling` instead of the
+     per-IP `credential_ip_ceiling`. A client rotating the hash falls back to
+     the IP ceiling — it is a signal, not a bypass.
    - `ip:<public>` → cookie-less client (normal for non-browser paths; if this
      is a browser on a credential path, the cid cookie is not being stored).
    - `ip:10.x` (private) for a browser → hop drift again: compare the resolved
@@ -290,6 +296,9 @@ credential per-IP ceiling and a friendly client 429 message were added.
 **Ceiling reasons:** `ip_ceiling` (public cookie-deletion abuse),
 `credential_ip_ceiling` (101st login/OTP/email-check from one IP/min — bounds
 brute force now that cookie keying makes buckets per-browser),
+`device_credential_ceiling` (31st credential request from one `X-Device-Hash`
+device/min — splits a shared CGNAT/hostel IP per device; tune with
+`RATE_LIMIT_DEVICE_CREDENTIAL_CEILING_PER_MINUTE`, `0` disables),
 `strict_ip_ceiling` (strict `c:`/`ip:` flood before the DB path; **never** an
 authenticated `u:` key), `rate_limit` (the normal per-client class budget).
 

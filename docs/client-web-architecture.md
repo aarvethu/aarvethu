@@ -3151,3 +3151,66 @@ Five user-directed landing changes plus one shared primitive, no server change.
 - **Config diagnosis.** `google-student-auth.tsx` `GOOGLE_CLIENT_ID_MISSING` copy
   now states that adding the client id on the host needs a redeploy, so a stale
   inlined `NEXT_PUBLIC_*` bundle is not mistaken for a nonce problem.
+
+### §6.1bd Login hardening — DPDP notice, anti-enumeration, layered device throttle (user-directed 2026-10-13)
+
+- **Legal notice on the card.** `/login` now carries, on both modes, a consent
+  microline (Terms & Conditions + Refund Policy + "How we protect your data"),
+  an expandable **Why we need this** block (data + purpose), the anti-phishing
+  line ("AARVETHU staff will never call to ask for a code"), and the rights +
+  grievance footer naming `grievance@aarvethu.com`, Support `8825454486` /
+  `refund@aarvethu.com`, and the Data Protection Board of India — the three
+  DPDP §5 limbs on the exact surface where consent is given. `LoginLegalFooter`
+  lives in `app/login/page.tsx`; links are Lumina/T.trust only (no new hex).
+- **Privacy anchor (option A, no migration).** `components/legal-doc-page.tsx`
+  now renders `## Heading` lines in DB-managed legal content as slug-id
+  headings and scrolls to the hash once the doc resolves, so
+  `/terms#privacy-notice` works. `server/seed/seed.sql` Terms carry a
+  `## Privacy Notice` section (data/purpose, rights, grievance, Board,
+  Eighth-Schedule language note) — **dev seed only**; production updates the row
+  via the admin console. There is no standalone `/privacy` route and the
+  `legal_doc_type` enum is unchanged.
+- **Anti-enumeration.** The partner `Continue` no longer branches on the
+  `/auth/email/check` result. The probe is fired best-effort (it still feeds the
+  admin `platform.login_attempts` record) but its result is ignored: the UI
+  always shows "If an account exists for this role, we've emailed a code. It
+  expires in 10 minutes." The not-registered state + registration CTA is
+  revealed only **after** the mailbox is proven at verify (`404 not_registered`
+  from the Go mint). `app/guide-register/page.tsx` now links real
+  Terms & Conditions + Refund Policy (was "Privacy Policy", a route that does
+  not exist); `app/login/layout.tsx` describes Google/OTP and sets `noindex`.
+- **Incident references.** `login/page.tsx` `requestError()` and
+  `google-student-auth.tsx` append `Reference: ERR-XXXXXXXX` from `ApiError.incidentId`
+  (§3.11) so a user-quoted failure joins to the exact request.
+- **Layered device signal (web → Vercel, web → Go).** `lib/device-hash.ts`
+  builds a salted SHA-256 hash of coarse browser signals (UA/platform/language/
+  tz/screen/hardware/canvas) in the browser and sends only `d:<12 hex>` as
+  `X-Device-Hash` on the credential calls (`requestEmailOtp`,
+  `loginWithEmailOtp`, `loginWithGoogle`, `checkEmailRegistered`). Raw signals
+  never leave the page. A browser cannot read a device MAC or "hardware IP" —
+  this is explicitly **not** claimed.
+- **Vercel throttling (OWASP triple).** `lib/otp/rate-limit.ts` gains
+  `limitAll` (preview-then-consume so a saturated shared bucket never burns a
+  user's own budget), `RateLimit-*` + `Retry-After` headers (matching Go §3.9),
+  per-device buckets, and a 10-minute strike counter. The OTP request/verify
+  handlers enforce **per-IP ∧ per-email (stepped up to 3/10min after repeated
+  failures) ∧ per-device**; `POST /api/auth/google/mint` caps per-IP/per-device
+  **before** the JWKS fetch. Never a hard lockout. The in-memory limiter remains
+  a blunt per-instance pre-filter — the DB cooldown/attempt cap and Go Valkey
+  are authoritative.
+- **Go keying.** `middleware/ratelimit.go` strict keying is now
+  **`u:` → `c:` → `d:` → `ip:`**; any credential request carrying a valid
+  `X-Device-Hash` uses the device as its ceiling subject
+  (`device_credential_ceiling`,
+  `RATE_LIMIT_DEVICE_CREDENTIAL_CEILING_PER_MINUTE`, default 30) instead of the
+  per-IP `credential_ip_ceiling`. Malformed hashes are ignored. The per-IP
+  ceiling stays as the backstop.
+- **Abuse telemetry (no migration).** Requests/verifies/mints emit PII-free
+  one-line JSON (`event`, `outcome`, `role`, `ip_class`, `device_hash_prefix`)
+  on the Vercel boundary, where the real client IP/device are visible — never
+  the OTP, the email address, or a raw fingerprint. A DB-column extension of
+  `platform.login_attempts` is deferred (would need a manual migration, §3.10).
+- **Recorded, not changed.** `OTP_MOCK_ENABLED`/`OTP_DEV_CODE` stay as
+  documented in AGENTS.md §3.2 (user-directed production mock); the plan's
+  "rotate to inert-in-prod" note is tracked as an open hardening item, not
+  silently applied here.

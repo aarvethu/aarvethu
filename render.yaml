@@ -57,6 +57,10 @@ services:
         value: "3000"
       - key: RATE_LIMIT_CREDENTIAL_IP_CEILING_PER_MINUTE
         value: "100"
+      # Per-device credential ceiling (X-Device-Hash d:). Splits a shared
+      # CGNAT/hostel IP into per-device buckets; 0 disables it.
+      - key: RATE_LIMIT_DEVICE_CREDENTIAL_CEILING_PER_MINUTE
+        value: "30"
       # Structured logging + incident pipeline (server-architecture §5.18).
       # LOG_LEVEL: empty = debug in development, info elsewhere.
       # Incident pipeline (server-architecture §5.18).

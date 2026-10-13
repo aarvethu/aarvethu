@@ -4,7 +4,7 @@
 // and a "Related documents" cross-link card. One layout for both docs guarantees
 // identical polish: Skeleton shimmer while loading, EmptyState with retry on
 // error, and the Terms ↔ Refund cross-link.
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { EmptyState, Btn } from '@/components/ui';
 import { I } from '@/components/ui/icons';
@@ -35,10 +35,30 @@ const DOC_META: Record<
   },
 };
 
+// slugify turns a rendered heading into a stable HTML anchor id, so a
+// cross-link like /terms#privacy-notice resolves against DB-managed content
+// (option A, 2026-10-13 — no migration, no standalone /privacy route).
+function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 export const LegalDocPage: React.FC<{ docKey: 'terms' | 'refund_policy' }> = ({ docKey }) => {
   const router = useRouter();
   const { data, isLoading, error, refetch } = useLegalDoc(docKey);
   const meta = DOC_META[docKey];
+
+  // Scroll to a hash anchor once the document resolves (the anchor element only
+  // exists after data renders). Runs on docKey change too, since useLegalDoc
+  // caches per docType.
+  useEffect(() => {
+    if (!data || typeof window === 'undefined') return;
+    const hash = window.location.hash.replace(/^#/, '');
+    if (!hash) return;
+    document.getElementById(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [data]);
 
   return (
     <LuminaPageShell maxWidth="page" dock={false} className="!p-0">
@@ -79,14 +99,31 @@ export const LegalDocPage: React.FC<{ docKey: 'terms' | 'refund_policy' }> = ({ 
           <MarketingSection size="sm">
             <div className="max-w-3xl">
               <StudentCard className="p-6 md:p-8">
-                {data.content.split('\n\n').map((p, i) => (
-                  <p
-                    key={i}
-                    className="mb-4 text-sm leading-relaxed text-lumina-muted-foreground last:mb-0"
-                  >
-                    {p}
-                  </p>
-                ))}
+                {data.content.split('\n\n').map((block, i) => {
+                  // A line written as "## Heading" (or # / ###) becomes a
+                  // slug-id heading, which is what makes #privacy-notice work.
+                  const heading = /^#{1,3}\s+(.*)$/.exec(block.trim());
+                  if (heading) {
+                    const text = heading[1].trim();
+                    return (
+                      <h2
+                        key={i}
+                        id={slugify(text)}
+                        className="mb-3 mt-6 scroll-mt-24 text-base font-bold text-lumina-foreground first:mt-0"
+                      >
+                        {text}
+                      </h2>
+                    );
+                  }
+                  return (
+                    <p
+                      key={i}
+                      className="mb-4 text-sm leading-relaxed text-lumina-muted-foreground last:mb-0"
+                    >
+                      {block}
+                    </p>
+                  );
+                })}
               </StudentCard>
 
               <StudentCard className="mt-6 flex items-center justify-between p-5">

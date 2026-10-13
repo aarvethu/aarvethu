@@ -25,6 +25,14 @@ import (
 // ceiling.
 const clientIDCookieName = "aarvethu_cid"
 
+// deviceHashHeader carries the browser-computed, privacy-preserving device hash
+// (d: + 12 lowercase hex) minted by the web client (lib/device-hash.ts). It is a
+// layered risk signal, never an authentication factor: a browser can rotate it,
+// so it only ever ADDS a bucket between the per-browser cookie and the per-IP
+// backstop. Malformed values are ignored, so a client cannot smuggle an
+// arbitrary bucket key.
+const deviceHashHeader = "X-Device-Hash"
+
 // RateLimit applies a fixed-window rate limit per client using Valkey:
 // INCR ratelimit:{class}:{key}:{unix_minute} + EXPIRE 60s. Three budget classes
 // (server-architecture.md §4):
@@ -73,16 +81,18 @@ func RateLimit(client valkey.Client, cfg config.RateLimitConfig, secret string, 
 			if setCookie != nil {
 				http.SetCookie(w, setCookie)
 			}
+			device, _ := deviceKey(r)
 
 			// Coarse per-IP abuse ceiling layered on top of per-client keying.
 			// Public: a client that deletes its client cookie cannot mint
-			// unbounded buckets. Credential routes: cookie keying makes those
-			// buckets per-browser, so this replaces the accidental shared-node
-			// bound on brute force. Strict c:/ip: keys: bounds cid minting and
+			// unbounded buckets. Credential routes: a valid device hash keys the
+			// ceiling per device so a shared college/hostel IP does not collapse
+			// every student into one bucket; without one, the per-IP credential
+			// ceiling is the backstop. Strict c:/ip: keys: bounds cid minting and
 			// cookie-less floods. Authenticated u: keys are exempt so a CGNAT
 			// block of signed-in users can never false-positive.
-			if name, climit, reason := ipCeilingFor(class, key, r.URL.Path, cfg); climit > 0 {
-				ceilKey := "ratelimit:" + name + ":" + ip + ":" + window
+			if name, climit, reason, subject := ipCeilingFor(class, key, r.URL.Path, ip, device, cfg); climit > 0 {
+				ceilKey := "ratelimit:" + name + ":" + subject + ":" + window
 				c, ok := applyIPCeiling(r.Context(), client, ceilKey)
 				if !ok {
 					next.ServeHTTP(w, r)
@@ -180,6 +190,13 @@ func primaryKey(r *http.Request, class, ip, secret string, isProduction bool) (s
 				return "c:" + id, nil
 			}
 		}
+		// A browser with no client-id cookie but a disclosed device hash keys on
+		// the device rather than minting a fresh cookie per request — so deleting
+		// the cookie no longer resets the bucket to a random c:. The per-IP
+		// ceiling below still bounds a client that rotates the hash too.
+		if d, ok := deviceKey(r); ok {
+			return "d:" + d, nil
+		}
 		if isCredentialPath(r.URL.Path) {
 			id, cookie := issueClientID(secret, isProduction)
 			return "c:" + id, cookie
@@ -214,19 +231,44 @@ func isCredentialPath(path string) bool {
 	return false
 }
 
-// ipCeilingFor reports whether a coarse per-IP ceiling applies to this request
-// and, if so, the valkey key segment, the limit, and the log reason. It is pure
-// so the keying policy is unit-testable without a Valkey broker.
-func ipCeilingFor(class, key, path string, cfg config.RateLimitConfig) (name string, limit int, reason string) {
+// deviceKey extracts and validates the X-Device-Hash header (d: + 12 lowercase
+// hex), returning the bare hash. Any malformed value is rejected so a client
+// cannot choose its own bucket key.
+func deviceKey(r *http.Request) (string, bool) {
+	v := strings.TrimSpace(r.Header.Get(deviceHashHeader))
+	if len(v) != 14 || !strings.HasPrefix(v, "d:") {
+		return "", false
+	}
+	for _, c := range v[2:] {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return "", false
+		}
+	}
+	return v[2:], true
+}
+
+// ipCeilingFor reports whether a coarse ceiling applies to this request and, if
+// so, the valkey key name, the limit, the log reason, and the subject the
+// ceiling is bucketed by. A credential request carrying a valid device hash gets
+// its own, tighter per-device ceiling (whether or not a client cookie set the
+// primary key) so a shared college/hostel IP does not collapse every student
+// into one bucket; without a device hash the ceiling is per-IP. It is pure so
+// the keying policy is unit-testable without a Valkey broker.
+func ipCeilingFor(class, key, path, ip, device string, cfg config.RateLimitConfig) (name string, limit int, reason, subject string) {
 	switch {
 	case class == "public" && cfg.IPCeilingPerMinute > 0:
-		return "ipceil", cfg.IPCeilingPerMinute, "ip_ceiling"
-	case class == "strict" && isCredentialPath(path) && cfg.CredentialIPCeilingPerMinute > 0:
-		return "credceil", cfg.CredentialIPCeilingPerMinute, "credential_ip_ceiling"
+		return "ipceil", cfg.IPCeilingPerMinute, "ip_ceiling", ip
+	case class == "strict" && isCredentialPath(path):
+		if device != "" && cfg.DeviceCredentialCeilingPerMinute > 0 {
+			return "devceil", cfg.DeviceCredentialCeilingPerMinute, "device_credential_ceiling", device
+		}
+		if cfg.CredentialIPCeilingPerMinute > 0 {
+			return "credceil", cfg.CredentialIPCeilingPerMinute, "credential_ip_ceiling", ip
+		}
 	case class == "strict" && cfg.IPCeilingPerMinute > 0 && !strings.HasPrefix(key, "u:"):
-		return "strictceil", cfg.IPCeilingPerMinute, "strict_ip_ceiling"
+		return "strictceil", cfg.IPCeilingPerMinute, "strict_ip_ceiling", ip
 	}
-	return "", 0, ""
+	return "", 0, "", ""
 }
 
 // applyIPCeiling INCRs a coarse per-IP ceiling key and returns the new count.

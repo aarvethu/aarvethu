@@ -13,7 +13,16 @@ import { hashOTP } from '@/lib/otp/crypto';
 import { isEmail, isRole, isOtpCode, normalizeEmail } from '@/lib/otp/validator';
 import { consumeOTP } from '@/lib/otp/store';
 import { mintSession } from '@/lib/otp/bridge';
-import { check, clientIP } from '@/lib/otp/rate-limit';
+import {
+  limitAll,
+  rateLimitHeaders,
+  clientIP,
+  devicePrefix,
+  ipClass,
+  increment,
+  clear,
+  type BucketSpec,
+} from '@/lib/otp/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -49,10 +58,24 @@ export async function POST(request: Request): Promise<NextResponse> {
   const rememberMe = payload.rememberMe === true;
 
   const ip = clientIP(request.headers);
-  if (!check(`ver:ip:${ip}`, 30, 60_000) || !check(`ver:em:${email}`, 10, 60_000)) {
+  const device = devicePrefix(request.headers.get('X-Device-Hash'));
+
+  // Layered OWASP triple: per-IP ∧ per-email ∧ per-device. A failure here also
+  // feeds the strike counter that tightens the request budget (see request route).
+  const specs: BucketSpec[] = [
+    { key: `ver:ip:${ip}`, limit: 30, windowMs: 60_000 },
+    { key: `ver:em:${email}`, limit: 10, windowMs: 60_000 },
+  ];
+  if (device) specs.push({ key: `ver:dev:${device}`, limit: 20, windowMs: 60_000 });
+
+  const limited = limitAll(specs);
+  if (!limited.allowed) {
+    console.warn(
+      JSON.stringify({ event: 'otp_verify_limited', role, ip_class: ipClass(ip), device_hash_prefix: device }),
+    );
     return NextResponse.json(
       { error: 'Too many requests — please wait a moment and try again.' },
-      { status: 429, headers: { 'Retry-After': '60' } },
+      { status: 429, headers: rateLimitHeaders(limited, true) },
     );
   }
 
@@ -64,9 +87,20 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: 'Something went wrong on our side. Please try again.' }, { status: 500 });
   }
   if (result !== 'ok') {
+    // Step-up signal: repeated failed verifications tighten the resend budget.
+    // PII-free structured log — never the OTP, never the email address.
+    increment(`strike:em:${email}`, 600_000);
+    console.warn(
+      JSON.stringify({ event: 'otp_verify_failed', outcome: result, role, ip_class: ipClass(ip), device_hash_prefix: device }),
+    );
     const mapped = consumeMessages[result] || { status: 401, error: 'invalid OTP' };
-    return NextResponse.json({ error: mapped.error }, { status: mapped.status });
+    return NextResponse.json(
+      { error: mapped.error },
+      { status: mapped.status, headers: rateLimitHeaders(limited) },
+    );
   }
+  // A proven mailbox clears its strike record.
+  clear(`strike:em:${email}`);
 
   const minted = await mintSession(email, role, rememberMe);
   if (!minted.ok) {
@@ -80,11 +114,14 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  const response = NextResponse.json({
-    user: minted.user,
-    access_token: minted.accessToken,
-    refresh_token: minted.refreshToken,
-  });
+  const response = NextResponse.json(
+    {
+      user: minted.user,
+      access_token: minted.accessToken,
+      refresh_token: minted.refreshToken,
+    },
+    { headers: rateLimitHeaders(limited) },
+  );
   for (const cookie of minted.setCookies) response.headers.append('set-cookie', cookie);
   return response;
 }

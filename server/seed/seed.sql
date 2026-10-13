@@ -391,6 +391,18 @@ INSERT INTO catalog.college_earnings (college_id, application_id, payment_id, co
 
 10. Updates: These Terms may be updated from time to time; the effective date above reflects the latest version.
 
+## Privacy Notice
+
+This notice accompanies every consent request, including the login screen (Digital Personal Data Protection Act, 2023 — Section 5). Production must publish current copy through the admin console; the text here is the dev seed.
+
+Personal data and purpose: we process your email address to identify your account and send one-time codes; your Google profile (name, email and verified identifier) when you choose student Google sign-in; and limited device and network information (browser type and an approximate region derived from IP) to detect bots and one-time-code abuse. A privacy-preserving device signal is hashed in your browser and stored only as a truncated, non-reversible value.
+
+Your rights: you may request access to, correction of, or erasure of your personal data, and you may withdraw consent at any time, by contacting Support at 8825454486 or refund@aarvethu.com. Withdrawal does not affect processing already carried out.
+
+Grievance: a Grievance Officer is available at grievance@aarvethu.com. If your complaint is not resolved, you may raise it before the Data Protection Board of India.
+
+Language: this notice is available in English; a translation in any language listed in the Eighth Schedule to the Constitution of India is available on request.
+
 This is a general-purpose Terms template for demonstration and has not been reviewed by a lawyer — it should not be treated as legal advice.',
      'superadmin@aarvethu.com', true),
     ('refund_policy', '1.0', '2026-04-01', '2026-08-18',

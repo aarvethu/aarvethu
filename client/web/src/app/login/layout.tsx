@@ -5,7 +5,11 @@ import type { Metadata } from 'next';
 // disallowed in robots.ts.
 export const metadata: Metadata = {
   title: 'Log in',
-  description: 'Log in to AARVETHU with your mobile (students) or college partner account.',
+  description:
+    'Log in to AARVETHU with Google (students) or an emailed one-time code (guide and college partner accounts).',
+  // /login stays disallowed in robots.ts and inherits the noindex X-Robots-Tag
+  // set for /api in next.config.js; no staff portals are ever linked here.
+  robots: { index: false, follow: false },
 };
 
 export default function LoginLayout({ children }: { children: React.ReactNode }) {

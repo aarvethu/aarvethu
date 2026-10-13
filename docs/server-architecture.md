@@ -44,17 +44,31 @@
 >   deletes its cookie cannot mint unbounded buckets.
 > - **strict** — everything else under `/api` (auth bootstrap/OTP/refresh, all
 >   mutations, all console reads). Keyed by **authenticated identity (`u:`) →
->   the signed `aarvethu_cid` cookie (`c:`) → IP (`ip:`)** (2026-09-29). The
+>   the signed `aarvethu_cid` cookie (`c:`) → the validated `X-Device-Hash`
+>   device signal (`d:`, 2026-10-13) → IP (`ip:`)** (2026-09-29). The
 >   cookie is minted on credential bootstrap routes only (`login`, `register`,
 >   `otp/request`, `otp/verify`, `email/check`) and on the public class, so a
 >   cookie-less client cannot obtain unbounded strict buckets from arbitrary
->   strict reads. This makes login/refresh/tokenless-`/auth/me` bucket per
->   browser, immune to a shared Render-node IP, hop miscounting, CGNAT and
->   topology drift. Coarse per-IP ceilings bound abuse without keying by
->   identity: `RATE_LIMIT_CREDENTIAL_IP_CEILING_PER_MINUTE` (default 100/min) on
->   the credential routes, and `RATE_LIMIT_IP_CEILING_PER_MINUTE` on strict
->   `c:`/`ip:` keys (never `u:`, so a CGNAT block of signed-in users cannot
->   false-positive). The limiter runs *after* Auth so `u:` is available.
+>   strict reads. `d:` is a browser-computed, salted, truncated hash
+>   (`lib/device-hash.ts`; `d:` + 12 lowercase hex) sent only on the credential
+>   calls — a layered risk signal, never an auth factor (a browser can rotate
+>   it). It sits *below* the cookie so deleting the cookie still keys on the
+>   device instead of a fresh random bucket. This makes
+>   login/refresh/tokenless-`/auth/me` bucket per browser/device, immune to a
+>   shared Render-node IP, hop miscounting, CGNAT and topology drift. Coarse
+>   ceilings bound abuse without keying by identity:
+>   `RATE_LIMIT_CREDENTIAL_IP_CEILING_PER_MINUTE` (default 100/min) on
+>   credential routes with no device hash;
+>   `RATE_LIMIT_DEVICE_CREDENTIAL_CEILING_PER_MINUTE` (default 30/min, `0`
+>   disables) on any credential route carrying a valid `X-Device-Hash` so a
+>   shared hostel/college IP does not collapse every student into one bucket; and
+>   `RATE_LIMIT_IP_CEILING_PER_MINUTE` on strict `c:`/`ip:` keys (never `u:`, so
+>   a CGNAT block of signed-in users cannot false-positive). The limiter runs
+>   *after* Auth so `u:` is available.
+>   The Vercel-owned email-OTP/Google handlers enforce the same layered triple
+>   (per-IP ∧ per-email ∧ per-device) in `lib/otp/rate-limit.ts` and emit
+>   PII-free abuse log lines (outcome, role, `ip_class`, `device_hash_prefix`) —
+>   never the OTP, the email address, or a raw fingerprint (§5.24).
 > - **internal** — `/healthz` and any non-`/api` path: **never** limited. A
 >   health probe must never be able to read as an unhealthy service.
 >

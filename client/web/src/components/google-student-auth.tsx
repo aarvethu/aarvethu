@@ -173,12 +173,20 @@ export function GoogleStudentAuth({
           }
           // A config error is not a credential error — say so plainly instead
           // of the generic retry copy (A3). Reuses StudentInlineError (Lumina).
+          const incidentId = (e as { incidentId?: string })?.incidentId;
           if (body?.code === 'GOOGLE_CLIENT_ID_MISSING') {
             setError(
               'Student sign-in is being set up (missing configuration). Adding the Google client id on the host requires a redeploy before it takes effect — please try partner sign-in or come back after the next deploy.',
             );
           } else {
-            setError(body?.error || 'Could not complete sign-in. Please try again.');
+            const base = body?.error || 'Could not complete sign-in. Please try again.';
+            // Surface the public incident reference (§3.11) so a user-quoted
+            // failure joins to the exact request; never show raw 5xx detail.
+            setError(
+              incidentId && !base.includes(incidentId)
+                ? `${base} Reference: ${incidentId}.`
+                : base,
+            );
           }
           setBusy(false);
           startedRef.current = false;

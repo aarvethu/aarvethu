@@ -7,6 +7,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import Image from 'next/image';
 import { T, C } from '@/lib/tokens';
 import { Btn, Field, TInput } from '@/components/ui';
@@ -112,7 +113,15 @@ export default function GuideRegisterPage() {
             </Field>
             <label className="flex items-start gap-2 text-sm cursor-pointer" style={{ color: C.body }}>
               <input type="checkbox" className="mt-0.5" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-              I agree to the Terms of Service and Privacy Policy.
+              I agree to the{' '}
+              <Link href="/terms" className="font-medium underline-offset-2 hover:underline" style={{ color: T.trust }}>
+                Terms &amp; Conditions
+              </Link>{' '}
+              and{' '}
+              <Link href="/refund-policy" className="font-medium underline-offset-2 hover:underline" style={{ color: T.trust }}>
+                Refund Policy
+              </Link>
+              .
             </label>
             <Btn full className="min-h-[44px]" onClick={submit} disabled={busy}>
               {busy ? 'Creating account…' : 'Create guide account'}

@@ -13,13 +13,15 @@ import (
 
 func defaultRateCfg() config.RateLimitConfig {
 	return config.RateLimitConfig{
-		PublicPerMinute:    600,
-		PublicBurst:        600,
-		StrictPerMinute:    120,
-		StrictBurst:        180,
-		IPCeilingPerMinute: 3000,
-		ClientIPHeader:     "X-Forwarded-For",
-		TrustedHops:        1,
+		PublicPerMinute:                  600,
+		PublicBurst:                      600,
+		StrictPerMinute:                  120,
+		StrictBurst:                      180,
+		IPCeilingPerMinute:               3000,
+		CredentialIPCeilingPerMinute:     100,
+		DeviceCredentialCeilingPerMinute: 30,
+		ClientIPHeader:                   "X-Forwarded-For",
+		TrustedHops:                      1,
 	}
 }
 
@@ -286,29 +288,75 @@ func TestIsCredentialPath(t *testing.T) {
 // public always, credential routes tighter, strict c:/ip: keys (never u:).
 func TestIPCeilingPolicy(t *testing.T) {
 	cfg := defaultRateCfg()
-	cfg.CredentialIPCeilingPerMinute = 100
 	tests := []struct {
-		name       string
-		class, key string
-		path       string
-		wantName   string
-		wantLimit  int
-		wantReason string
+		name        string
+		class, key  string
+		path        string
+		device      string
+		wantName    string
+		wantLimit   int
+		wantReason  string
+		wantSubject string
 	}{
-		{"public read", "public", "c:abc", "/api/colleges", "ipceil", 3000, "ip_ceiling"},
-		{"credential route", "strict", "c:abc", "/api/auth/register", "credceil", 100, "credential_ip_ceiling"},
-		{"strict identity key skips ceiling", "strict", "u:user-1", "/api/notifications", "", 0, ""},
-		{"strict client key gets ceiling", "strict", "c:abc", "/api/notifications", "strictceil", 3000, "strict_ip_ceiling"},
-		{"strict ip key gets ceiling", "strict", "ip:1.2.3.4", "/api/notifications", "strictceil", 3000, "strict_ip_ceiling"},
+		{"public read", "public", "c:abc", "/api/colleges", "", "ipceil", 3000, "ip_ceiling", "1.2.3.4"},
+		{"credential route by cookie", "strict", "c:abc", "/api/auth/register", "", "credceil", 100, "credential_ip_ceiling", "1.2.3.4"},
+		{"credential route by device", "strict", "c:abc", "/api/auth/register", "abcdef123456", "devceil", 30, "device_credential_ceiling", "abcdef123456"},
+		{"strict identity key skips ceiling", "strict", "u:user-1", "/api/notifications", "", "", 0, "", ""},
+		{"strict client key gets ceiling", "strict", "c:abc", "/api/notifications", "", "strictceil", 3000, "strict_ip_ceiling", "1.2.3.4"},
+		{"strict ip key gets ceiling", "strict", "ip:1.2.3.4", "/api/notifications", "", "strictceil", 3000, "strict_ip_ceiling", "1.2.3.4"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			name, limit, reason := ipCeilingFor(tc.class, tc.key, tc.path, cfg)
-			if name != tc.wantName || limit != tc.wantLimit || reason != tc.wantReason {
-				t.Fatalf("ipCeilingFor = (%q,%d,%q), want (%q,%d,%q)",
-					name, limit, reason, tc.wantName, tc.wantLimit, tc.wantReason)
+			name, limit, reason, subject := ipCeilingFor(tc.class, tc.key, tc.path, "1.2.3.4", tc.device, cfg)
+			if name != tc.wantName || limit != tc.wantLimit || reason != tc.wantReason || subject != tc.wantSubject {
+				t.Fatalf("ipCeilingFor = (%q,%d,%q,%q), want (%q,%d,%q,%q)",
+					name, limit, reason, subject, tc.wantName, tc.wantLimit, tc.wantReason, tc.wantSubject)
 			}
 		})
+	}
+}
+
+// TestStrictDeviceKeyOrdering verifies a browser without a client-id cookie but
+// with a valid device hash keys on the device (d:) rather than getting a fresh
+// random cookie per request, and that a malformed hash is rejected.
+func TestStrictDeviceKeyOrdering(t *testing.T) {
+	const secret = "0123456789abcdef0123456789abcdef"
+	r := httptest.NewRequest(http.MethodPost, "/api/auth/email/otp/request", nil)
+	r.Header.Set(deviceHashHeader, "d:abcdef123456")
+	key, cookie := primaryKey(r, "strict", "10.28.19.133", secret, true)
+	if key != "d:abcdef123456" {
+		t.Fatalf("primaryKey = %q, want d:abcdef123456", key)
+	}
+	if cookie != nil {
+		t.Fatal("primaryKey issued a cookie for a device-keyed request")
+	}
+
+	bad := httptest.NewRequest(http.MethodPost, "/api/auth/email/otp/request", nil)
+	bad.Header.Set(deviceHashHeader, "d:NOTHEX")
+	// A malformed hash must fall through to the credential-path c: issuance.
+	key, cookie = primaryKey(bad, "strict", "10.28.19.133", secret, true)
+	if !strings.HasPrefix(key, "c:") || cookie == nil {
+		t.Fatalf("primaryKey with malformed device = (%q,%v), want issued c: key", key, cookie)
+	}
+}
+
+// TestDeviceKeyValidates verifies only a well-formed d:<12 hex> is accepted.
+func TestDeviceKeyValidates(t *testing.T) {
+	for _, v := range []string{"d:abcdef123456", "d:0123456789ab"} {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.Header.Set(deviceHashHeader, v)
+		if _, ok := deviceKey(r); !ok {
+			t.Errorf("deviceKey rejected valid %q", v)
+		}
+	}
+	for _, v := range []string{"", "abc", "d:xyz", "d:ABCDEF123456", "d:abcdef12345", "d:abcdef1234567"} {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		if v != "" {
+			r.Header.Set(deviceHashHeader, v)
+		}
+		if _, ok := deviceKey(r); ok {
+			t.Errorf("deviceKey accepted invalid %q", v)
+		}
 	}
 }
 

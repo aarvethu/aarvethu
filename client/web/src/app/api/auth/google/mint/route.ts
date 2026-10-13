@@ -25,6 +25,14 @@
 import { NextResponse } from 'next/server';
 import { createRemoteJWKSet, decodeJwt, jwtVerify } from 'jose';
 import { mintGoogleSession } from '@/lib/otp/bridge';
+import {
+  limitAll,
+  rateLimitHeaders,
+  clientIP,
+  devicePrefix,
+  ipClass,
+  type BucketSpec,
+} from '@/lib/otp/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -58,6 +66,25 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json(
       { error: 'Student sign-in is not configured yet.', code: 'GOOGLE_CLIENT_ID_MISSING' },
       { status: 503 },
+    );
+  }
+
+  // Cheap first line of defence: cap abuse per IP and per device BEFORE the
+// (comparatively expensive) JWKS fetch and signature verification. Google owns
+// the credential, but this route is an unauthenticated POST that triggers
+// network work, so it must not be a free amplification point.
+  const ip = clientIP(request.headers);
+  const device = devicePrefix(request.headers.get('X-Device-Hash'));
+  const specs: BucketSpec[] = [{ key: `gmint:ip:${ip}`, limit: 20, windowMs: 60_000 }];
+  if (device) specs.push({ key: `gmint:dev:${device}`, limit: 20, windowMs: 60_000 });
+  const limited = limitAll(specs);
+  if (!limited.allowed) {
+    console.warn(
+      JSON.stringify({ event: 'google_mint_limited', ip_class: ipClass(ip), device_hash_prefix: device }),
+    );
+    return NextResponse.json(
+      { error: 'Too many requests — please wait a moment and try again.' },
+      { status: 429, headers: rateLimitHeaders(limited, true) },
     );
   }
 
@@ -101,7 +128,12 @@ export async function POST(request: Request): Promise<NextResponse> {
     // JWKS/outage failure from a user-token problem without PII (§5.19).
     const flags = verifyFailureBooleans(idToken);
     console.warn(
-      JSON.stringify({ event: 'google_mint_verify_failed', ...flags }),
+      JSON.stringify({
+        event: 'google_mint_verify_failed',
+        ...flags,
+        ip_class: ipClass(ip),
+        device_hash_prefix: device,
+      }),
     );
     return NextResponse.json(
       { error: 'invalid Google credential', code: 'GOOGLE_CREDENTIAL_INVALID' },
@@ -121,11 +153,14 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  const response = NextResponse.json({
-    user: minted.user,
-    access_token: minted.accessToken,
-    refresh_token: minted.refreshToken,
-  });
+  const response = NextResponse.json(
+    {
+      user: minted.user,
+      access_token: minted.accessToken,
+      refresh_token: minted.refreshToken,
+    },
+    { headers: rateLimitHeaders(limited) },
+  );
   for (const cookie of minted.setCookies) response.headers.append('set-cookie', cookie);
   return response;
 }

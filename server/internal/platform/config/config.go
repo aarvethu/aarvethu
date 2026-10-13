@@ -186,6 +186,13 @@ type RateLimitConfig struct {
 	// accidentally bounded brute force before: an attacker rotating client
 	// cookies must still be capped per source IP.
 	CredentialIPCeilingPerMinute int
+	// DeviceCredentialCeilingPerMinute is the per-device ceiling for credential
+	// routes that arrive with a valid X-Device-Hash (0 disables it). It lets a
+	// shared NAT/hostel IP split hundreds of students into per-device buckets
+	// while the per-IP credential ceiling below remains the backstop for a
+	// client that rotates the hash. Privacy-preserving: the subject is a
+	// browser-computed, truncated hash, never a raw fingerprint.
+	DeviceCredentialCeilingPerMinute int
 	// ClientIPHeader names the header carrying the client IP in production.
 	// Defaults to X-Forwarded-For; CF-Connecting-IP / X-Real-IP are also
 	// supported when named explicitly.
@@ -286,10 +293,11 @@ func Load() (*Config, error) {
 			StrictPerMinute: getEnvInt("RATE_LIMIT_STRICT_PER_MINUTE", 120),
 			StrictBurst:     getEnvInt("RATE_LIMIT_STRICT_BURST", 180),
 
-			IPCeilingPerMinute:           getEnvInt("RATE_LIMIT_IP_CEILING_PER_MINUTE", 3000),
-			CredentialIPCeilingPerMinute: getEnvInt("RATE_LIMIT_CREDENTIAL_IP_CEILING_PER_MINUTE", 100),
-			ClientIPHeader:               getEnv("CLIENT_IP_HEADER", "X-Forwarded-For"),
-			TrustedHops:                  getEnvInt("TRUSTED_PROXY_HOPS", defaultTrustedHops(env)),
+			IPCeilingPerMinute:               getEnvInt("RATE_LIMIT_IP_CEILING_PER_MINUTE", 3000),
+			CredentialIPCeilingPerMinute:     getEnvInt("RATE_LIMIT_CREDENTIAL_IP_CEILING_PER_MINUTE", 100),
+			DeviceCredentialCeilingPerMinute: getEnvInt("RATE_LIMIT_DEVICE_CREDENTIAL_CEILING_PER_MINUTE", 30),
+			ClientIPHeader:                   getEnv("CLIENT_IP_HEADER", "X-Forwarded-For"),
+			TrustedHops:                      getEnvInt("TRUSTED_PROXY_HOPS", defaultTrustedHops(env)),
 		},
 		// Payment: PaymentConfig{
 		// 	Mode:           getEnv("PAYMENT_MODE", "sandbox"),
@@ -354,6 +362,9 @@ func (c *Config) validate() error {
 	}
 	if c.RateLimit.TrustedHops < 1 {
 		return fmt.Errorf("TRUSTED_PROXY_HOPS must be at least 1")
+	}
+	if c.RateLimit.DeviceCredentialCeilingPerMinute < 0 {
+		return fmt.Errorf("RATE_LIMIT_DEVICE_CREDENTIAL_CEILING_PER_MINUTE must not be negative")
 	}
 	if c.Incidents.SampleRatePct < 0 || c.Incidents.SampleRatePct > 100 {
 		return fmt.Errorf("INCIDENT_SAMPLE_RATE_PCT must be between 0 and 100")

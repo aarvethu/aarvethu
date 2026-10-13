@@ -15,6 +15,7 @@ import React, {
    useState,
 } from 'react';
 import { api, RateLimitError, MOBILE_REQUIRED_EVENT } from '@/lib/api-client';
+import { deviceHashHeaders } from '@/lib/device-hash';
 import { hasSessionCookie } from '@/lib/session-cookie';
 import {
   apiConnectivity,
@@ -172,6 +173,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await api<{ status: string }>('/auth/email/otp/request', {
         method: 'POST',
         body: JSON.stringify({ email, role }),
+        headers: await deviceHashHeaders(),
       });
     }, []);
 
@@ -180,6 +182,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const res = await api<AuthResponse>('/auth/email/otp/verify', {
           method: 'POST',
           body: JSON.stringify({ email, role, otp, rememberMe: !!rememberMe }),
+          headers: await deviceHashHeaders(),
         });
         setUser(res.user);
         return res.user;
@@ -197,6 +200,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const res = await api<AuthResponse>('/auth/google/mint', {
           method: 'POST',
           body: JSON.stringify({ idToken, nonce: nonce || undefined, rememberMe: !!rememberMe }),
+          headers: await deviceHashHeaders(),
         });
         setUser(res.user);
         return res.user;
@@ -242,6 +246,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await api<{ registered: boolean }>('/auth/email/check', {
         method: 'POST',
         body: JSON.stringify({ email, role }),
+        headers: await deviceHashHeaders(),
       });
       return res.registered;
     }, []);
