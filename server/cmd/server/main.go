@@ -45,6 +45,19 @@ func main() {
 	})
 	slog.Info("config loaded", "env", cfg.Env, "port", cfg.Port)
 
+	// Warn (never fail) when the Vercel → Go session-mint bridge has no shared
+	// secret: verifyBridgeSignature returns 503 for /auth/email/otp/mint and
+	// /auth/google/mint, so email-OTP and Google logins fail on the last step
+	// with no server error logged at the handler (the client only sees
+	// GO_BRIDGE_503). Log-only, in the style of the guards below. The value
+	// must byte-match OTP_EMAIL_SECRET in client/web/.env (Vercel) and the
+	// Render dashboard.
+	if cfg.OTPEmailSecret == "" {
+		slog.Warn("auth session-mint bridge is disabled — OTP_EMAIL_SECRET is empty",
+			"impact", "/auth/email/otp/mint and /auth/google/mint return 503; email-OTP and Google logins cannot complete",
+			"remediation", "set OTP_EMAIL_SECRET to the same value as client/web/.env (Vercel) and the Render dashboard; locally in server/.env")
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 

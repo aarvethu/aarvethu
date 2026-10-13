@@ -568,6 +568,13 @@ owner DSN, and are unchanged.
 > `EMAIL_OTP_*` vars from the Render dashboard (`render.yaml` no longer declares
 > the policy knobs). `MOBILE_OTP_MOCK` still governs the student mobile gate.
 >
+> **Local Go env:** `server/.env` must also carry the *same* `OTP_EMAIL_SECRET`
+> as `client/web/.env` — the local Go process disables both mint bridges
+> (`/auth/email/otp/mint`, `/auth/google/mint` → 503) when it is empty. `cmd/server`
+> logs a log-only boot warning in that case, but a running API that predates the
+> set value keeps returning 503 until it is restarted (the Go API does not
+> hot-reload).
+>
 > **Cutover is flag-day:** pending OTPs in `platform.email_otps` survive (the
 > table is shared), but requests in flight during the switch may 404 on the old
 > Go routes — deploy Vercel before removing the server routes from the Render
