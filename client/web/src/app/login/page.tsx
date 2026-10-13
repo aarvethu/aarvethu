@@ -1,15 +1,17 @@
 // login page — AARVETHU public login (user-directed 2026-10-11 rework; Student
-// tab moved to Google GIS 2026-10-12).
-// Three tabs — Student | Guide | College Partner:
-//   • Student → official "Continue with Google" GIS button (plus an email →
-//     Continue path that opens the Google chooser with the typed email as
-//     login_hint). Google verifies the credential with its own account chooser;
-//     the Student session is minted by Go at /auth/google/mint (Vercel verifies
-//     the Google ID token first) — never an OTP. A new student is gated to
-//     /verify-mobile.
-//   • Guide | College Partner → email → Continue (server email-existence probe)
+// Google GIS 2026-10-12; Google-first student + partner grouping 2026-10-13).
+// One `/login` route, two modes:
+//   • Student (default, no visible tabs) → official "Continue with Google" GIS
+//     button on top, then an email → Continue path that opens the Google chooser
+//     with the typed email as login_hint. Google verifies the credential with its
+//     own account chooser; the Student session is minted by Go at
+//     /auth/google/mint (Vercel verifies the Google ID token first) — never an
+//     OTP. A new student is gated to /verify-mobile.
+//   • Partner (revealed by the "Continue as partner →" link) → a 2-tab sub-view
+//     (Guide | College Partner), email → Continue (server email-existence probe)
 //     → OTP → Verify & Continue. Unregistered partner emails show a "not
-//     registered" notice whose CTA continues to that role's registration form.
+//     registered" notice whose CTA continues to that role's registration form,
+//     and a "← Back to student sign-in" link returns to the student view.
 // The demo/staff credential chips are removed — staff log in only through the
 // isolated /superadmin and /supportadmin portals, which are never linked here.
 // Post-login redirection uses the internal pending-redirect store
@@ -32,10 +34,12 @@ import { StudentCard } from '@/components/ui/student-card';
 import { StudentInlineError } from '@/components/ui/student-feedback';
 import { useToast } from '@/lib/toast-context';
 
-type LoginTab = 'student' | 'guide' | 'college';
+// `mode` gates the partner sub-view; the partner sub-tabs map 1:1 to the two
+// partner roles. `activeRole` is the single value the OTP calls receive.
+type Mode = 'student' | 'partner';
+type PartnerTab = 'guide' | 'college';
 
-const TABS: { id: LoginTab; label: string }[] = [
-  { id: 'student', label: 'Student' },
+const PARTNER_TABS: { id: PartnerTab; label: string }[] = [
   { id: 'guide', label: 'Guide' },
   { id: 'college', label: 'College Partner' },
 ];
@@ -68,7 +72,8 @@ export default function LoginPage() {
   const router = useRouter();
   const { notify } = useToast();
   const { user, loading, connection, requestEmailOtp, loginWithEmailOtp, checkEmailRegistered } = useAuth();
-  const [tab, setTab] = useState<LoginTab>('student');
+  const [mode, setMode] = useState<Mode>('student');
+  const [partnerTab, setPartnerTab] = useState<PartnerTab>('guide');
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
@@ -80,7 +85,7 @@ export default function LoginPage() {
   // cooldown; this mirrors it in the UI (HICORE contract).
   const [resendIn, setResendIn] = useState(0);
   // Bumping this asks GoogleStudentAuth to open the Google account chooser with
-  // the typed email as a login_hint (Student tab "Continue with Google").
+  // the typed email as a login_hint (Student view "Continue with Google").
   const [triggerNonce, setTriggerNonce] = useState(0);
 
   useEffect(() => {
@@ -96,29 +101,54 @@ export default function LoginPage() {
   }, [resendIn]);
 
   // Prefill from a post-registration redirect (/login?email=…&tab=guide|college):
-  // registration mints no session, so the new account signs in here by OTP.
+  // registration mints no session, so the new account signs in here by OTP. A
+  // partner tab deep-link opens the partner sub-view with that tab active.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const t = params.get('tab');
-    if (t === 'student' || t === 'guide' || t === 'college') setTab(t);
+    if (t === 'guide' || t === 'college') {
+      setMode('partner');
+      setPartnerTab(t);
+    } else if (t === 'student') {
+      setMode('student');
+    }
     const em = params.get('email');
     if (em) setEmail(em);
   }, []);
 
   if (!loading && user) return null;
 
+  const activeRole: AuthRole = mode === 'student' ? 'student' : partnerTab;
+
   const finish = (authed: { role: string }) => {
     const fallback = roleHome[authed.role] || '/';
     router.replace(consumePendingRedirect(fallback));
   };
 
-  const reset = (next: LoginTab) => {
-    setTab(next);
+  // Every mode/tab switch clears credential state but keeps the typed email
+  // (forgiving UX — a typed student email carries into partner mode).
+  const clearCredentialState = () => {
     setOtpSent(false);
     setOtp('');
     setNotRegistered(false);
     setError('');
     setResendIn(0);
+  };
+
+  const enterPartner = (tab: PartnerTab) => {
+    setMode('partner');
+    setPartnerTab(tab);
+    clearCredentialState();
+  };
+
+  const backToStudent = () => {
+    setMode('student');
+    clearCredentialState();
+  };
+
+  const switchPartnerTab = (tab: PartnerTab) => {
+    setPartnerTab(tab);
+    clearCredentialState();
   };
 
   // Post-credential cross-role outcome (server ROLE_MISMATCH, 2026-10-13): the
@@ -143,12 +173,12 @@ export default function LoginPage() {
     }
     setBusy(true);
     try {
-      const registered = await checkEmailRegistered(email, tab as AuthRole);
+      const registered = await checkEmailRegistered(email, activeRole);
       if (!registered) {
         setNotRegistered(true);
         return;
       }
-      await requestEmailOtp(email, tab as AuthRole);
+      await requestEmailOtp(email, activeRole);
       setOtpSent(true);
       setResendIn(60);
     } catch (e) {
@@ -163,7 +193,7 @@ export default function LoginPage() {
     setError('');
     setBusy(true);
     try {
-      await requestEmailOtp(email, tab as AuthRole);
+      await requestEmailOtp(email, activeRole);
       setResendIn(60);
     } catch (e) {
       setError(requestError(e, 'Could not resend the code'));
@@ -180,7 +210,7 @@ export default function LoginPage() {
     }
     setBusy(true);
     try {
-      const authed = await loginWithEmailOtp(email, tab as AuthRole, otp, rememberMe);
+      const authed = await loginWithEmailOtp(email, activeRole, otp, rememberMe);
       finish(authed);
     } catch (e) {
       if (handleRoleMismatch(e)) {
@@ -193,7 +223,7 @@ export default function LoginPage() {
   };
 
   const registerHref =
-    tab === 'college'
+    partnerTab === 'college'
       ? `/partner?loginEmail=${encodeURIComponent(email)}`
       : `/guide-register?loginEmail=${encodeURIComponent(email)}`;
 
@@ -217,7 +247,7 @@ export default function LoginPage() {
 
           <h1 className="type-h1 text-center text-lumina-foreground">Welcome back</h1>
           <p className="type-body text-center mt-1 mb-6 text-lumina-muted-foreground">
-            {tab === 'student'
+            {mode === 'student'
               ? 'Continue with Google to sign in to your student account.'
               : 'Sign in with your email — we’ll send a one-time code.'}
           </p>
@@ -231,145 +261,156 @@ export default function LoginPage() {
             </StudentInlineError>
           )}
 
-          {/* Role tabs */}
-          <div className="grid grid-cols-3 gap-2 mb-5">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => reset(t.id)}
-                className="rounded-xl px-2 py-2.5 text-xs font-semibold border transition-colors"
-                style={{
-                  background: tab === t.id ? T.trust : T.bg,
-                  color: tab === t.id ? '#fff' : T.trust,
-                  borderColor: tab === t.id ? T.trust : T.border,
-                }}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-
-          {tab === 'student' ? (
+          {mode === 'student' ? (
             <div className="space-y-4">
+              {/* Official GIS button — always the primary Google path. Renders
+                  the "being set up" notice in its place when unconfigured. */}
+              <GoogleStudentAuth
+                email={email}
+                rememberMe={rememberMe}
+                triggerNonce={triggerNonce}
+                onDone={finish}
+              />
+
+              <div className="flex items-center gap-3" style={{ color: C.body }}>
+                <span className="h-px flex-1" style={{ background: C.border }} aria-hidden />
+                <span className="text-xs font-medium">or continue with email</span>
+                <span className="h-px flex-1" style={{ background: C.border }} aria-hidden />
+              </div>
+
+              <Field label="Email">
+                <TInput
+                  value={email}
+                  onChange={(e) => { setEmail(e.target.value); setError(''); }}
+                  placeholder="you@example.com"
+                  type="email"
+                  autoComplete="email"
+                />
+              </Field>
+
               <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: C.body }}>
                 <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
                 Keep me signed in for 30 days
               </label>
 
-              {googleStudentEnabled() ? (
-                <>
-                  {/* Official GIS button — always the primary Google path. */}
-                  <GoogleStudentAuth
-                    email={email}
-                    rememberMe={rememberMe}
-                    triggerNonce={triggerNonce}
-                    onDone={finish}
-                  />
-
-                  <div className="flex items-center gap-3" style={{ color: C.body }}>
-                    <span className="h-px flex-1" style={{ background: C.border }} aria-hidden />
-                    <span className="text-xs font-medium">or</span>
-                    <span className="h-px flex-1" style={{ background: C.border }} aria-hidden />
-                  </div>
-
-                  <Field label="Email">
-                    <TInput
-                      value={email}
-                      onChange={(e) => { setEmail(e.target.value); setError(''); }}
-                      placeholder="you@example.com"
-                      type="email"
-                      autoComplete="email"
-                    />
-                  </Field>
-
-                  {/* Renders only for a valid email; opens the Google chooser
-                      with that email as login_hint. Never requests an OTP. */}
-                  {EMAIL_RE.test(email) && (
-                    <Btn
-                      full
-                      className="min-h-[44px]"
-                      onClick={() => setTriggerNonce((n) => n + 1)}
-                    >
-                      Continue with Google
-                    </Btn>
-                  )}
-                </>
-              ) : (
-                <GoogleStudentAuth
-                  email={email}
-                  rememberMe={rememberMe}
-                  triggerNonce={triggerNonce}
-                  onDone={finish}
-                />
+              {/* Renders only for a valid email; opens the Google chooser
+                  with that email as login_hint. Never requests an OTP. */}
+              {googleStudentEnabled() && EMAIL_RE.test(email) && (
+                <Btn
+                  full
+                  className="min-h-[44px]"
+                  onClick={() => setTriggerNonce((n) => n + 1)}
+                >
+                  Continue with Google
+                </Btn>
               )}
-            </div>
-          ) : notRegistered ? (
-            <div className="space-y-4">
-              <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                This mail was not registered.
-              </div>
-              <Btn full className="min-h-[44px]" onClick={() => router.push(registerHref)}>
-                {tab === 'college' ? 'Continue college registration' : 'Continue guide onboarding'}
-              </Btn>
+
               <button
-                onClick={() => { setNotRegistered(false); setError(''); }}
-                className="text-sm font-medium block mx-auto pt-2"
+                onClick={() => enterPartner('guide')}
+                className="text-sm font-medium block mx-auto pt-4"
                 style={{ color: T.trust }}
               >
-                ← Use a different email
+                Continue as partner →
               </button>
             </div>
           ) : (
             <div className="space-y-4">
-              <Field label="Email">
-                <TInput
-                  value={email}
-                  onChange={(e) => { setEmail(e.target.value); setOtpSent(false); setResendIn(0); setError(''); }}
-                  placeholder="you@example.com"
-                  type="email"
-                  autoComplete="email"
-                  disabled={otpSent}
-                />
-              </Field>
-              {otpSent && (
-                <>
-                  <Field label="Verification code">
-                    <TInput
-                      value={otp}
-                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, OTP_LENGTH))}
-                      placeholder={`Enter the ${OTP_LENGTH}-digit code`}
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                    />
-                  </Field>
-                  <p className="text-[11px]" style={{ color: C.body }}>
-                    Enter the code we emailed you.
-                  </p>
-                  <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: C.body }}>
-                    <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
-                    Keep me signed in for 30 days
-                  </label>
+              {/* Partner sub-view — Guide | College Partner. Defaults to guide
+                  unless the URL deep-linked tab=college. */}
+              <div className="grid grid-cols-2 gap-2">
+                {PARTNER_TABS.map((t) => (
                   <button
-                    type="button"
-                    onClick={resend}
-                    disabled={busy || resendIn > 0}
-                    className="text-sm font-medium block mx-auto disabled:opacity-60"
+                    key={t.id}
+                    onClick={() => switchPartnerTab(t.id)}
+                    className="rounded-xl px-2 py-2.5 text-xs font-semibold border transition-colors"
+                    style={{
+                      background: partnerTab === t.id ? T.trust : T.bg,
+                      color: partnerTab === t.id ? '#fff' : T.trust,
+                      borderColor: partnerTab === t.id ? T.trust : T.border,
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              {notRegistered ? (
+                <div className="space-y-4">
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                    This mail was not registered.
+                  </div>
+                  <Btn full className="min-h-[44px]" onClick={() => router.push(registerHref)}>
+                    {partnerTab === 'college' ? 'Continue college registration' : 'Continue guide onboarding'}
+                  </Btn>
+                  <button
+                    onClick={() => { setNotRegistered(false); setError(''); }}
+                    className="text-sm font-medium block mx-auto pt-2"
                     style={{ color: T.trust }}
                   >
-                    {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}
+                    ← Use a different email
                   </button>
-                </>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <Field label="Email">
+                    <TInput
+                      value={email}
+                      onChange={(e) => { setEmail(e.target.value); setOtpSent(false); setResendIn(0); setError(''); }}
+                      placeholder="you@example.com"
+                      type="email"
+                      autoComplete="email"
+                      disabled={otpSent}
+                    />
+                  </Field>
+                  {otpSent && (
+                    <>
+                      <Field label="Verification code">
+                        <TInput
+                          value={otp}
+                          onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, OTP_LENGTH))}
+                          placeholder={`Enter the ${OTP_LENGTH}-digit code`}
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                        />
+                      </Field>
+                      <p className="text-[11px]" style={{ color: C.body }}>
+                        Enter the code we emailed you.
+                      </p>
+                      <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: C.body }}>
+                        <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
+                        Keep me signed in for 30 days
+                      </label>
+                      <button
+                        type="button"
+                        onClick={resend}
+                        disabled={busy || resendIn > 0}
+                        className="text-sm font-medium block mx-auto disabled:opacity-60"
+                        style={{ color: T.trust }}
+                      >
+                        {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}
+                      </button>
+                    </>
+                  )}
+
+                  {!otpSent ? (
+                    <Btn full className="min-h-[44px]" onClick={continueEmail} disabled={busy}>
+                      {busy ? 'Checking…' : 'Continue'}
+                    </Btn>
+                  ) : (
+                    <Btn full className="min-h-[44px]" onClick={verify} disabled={busy}>
+                      {busy ? 'Verifying…' : 'Verify & Continue'}
+                    </Btn>
+                  )}
+                </div>
               )}
 
-              {!otpSent ? (
-                <Btn full className="min-h-[44px]" onClick={continueEmail} disabled={busy}>
-                  {busy ? 'Checking…' : 'Continue'}
-                </Btn>
-              ) : (
-                <Btn full className="min-h-[44px]" onClick={verify} disabled={busy}>
-                  {busy ? 'Verifying…' : 'Verify & Continue'}
-                </Btn>
-              )}
+              <button
+                onClick={backToStudent}
+                className="text-sm font-medium block mx-auto pt-4"
+                style={{ color: T.trust }}
+              >
+                ← Back to student sign-in
+              </button>
             </div>
           )}
         </StudentCard>

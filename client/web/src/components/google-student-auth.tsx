@@ -15,7 +15,7 @@
 //
 // Google is OPTIONAL by construction: when NEXT_PUBLIC_GOOGLE_CLIENT_ID is
 // absent the component renders a friendly configuration notice so local dev /
-// preview still builds and the guide/college OTP tabs keep working.
+// preview still builds and partner sign-in keeps working.
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -175,7 +175,7 @@ export function GoogleStudentAuth({
           // of the generic retry copy (A3). Reuses StudentInlineError (Lumina).
           if (body?.code === 'GOOGLE_CLIENT_ID_MISSING') {
             setError(
-              'Student sign-in is being set up (missing configuration). Adding the Google client id on the host requires a redeploy before it takes effect — please try the Guide/College tabs or come back after the next deploy.',
+              'Student sign-in is being set up (missing configuration). Adding the Google client id on the host requires a redeploy before it takes effect — please try partner sign-in or come back after the next deploy.',
             );
           } else {
             setError(body?.error || 'Could not complete sign-in. Please try again.');
@@ -257,8 +257,8 @@ export function GoogleStudentAuth({
         className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
         role="status"
       >
-        Student sign-in is being set up. Please try again shortly, or use the
-        Guide / College Partner tabs.
+        Student sign-in is being set up. Please try again shortly, or use
+        partner sign-in.
       </div>
     );
   }
@@ -266,12 +266,20 @@ export function GoogleStudentAuth({
   return (
     <div className="space-y-3">
       {error && <StudentInlineError className="text-center text-xs">{error}</StudentInlineError>}
-      {busy ? (
-        <p className="text-center text-sm py-8" style={{ color: T.muted }}>
+      {/* The official GIS button is ALWAYS mounted (never replaced by a busy/
+          error state) so a ROLE_MISMATCH toast/redirect is purely additive and
+          never unmounts "Continue with Google". Busy only dims and locks it. */}
+      <div
+        ref={buttonRef}
+        aria-busy={busy}
+        className={`flex justify-center min-h-[44px] transition-opacity ${
+          busy ? 'opacity-60 pointer-events-none' : ''
+        }`}
+      />
+      {busy && (
+        <p className="text-center text-sm" style={{ color: T.muted }}>
           Signing you in…
         </p>
-      ) : (
-        <div ref={buttonRef} className="flex justify-center min-h-[44px]" />
       )}
     </div>
   );

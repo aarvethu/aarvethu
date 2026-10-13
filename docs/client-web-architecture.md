@@ -130,10 +130,12 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
 - **RoleGate** (`need-login.tsx`) captures `pathname + search` as the intent →
   the user returns exactly where they were headed (fixes the lost-deep-link flaw).
 - **TopBar** login → `/login` with **no** intent (fresh-entry policy → role home).
-- **`/login` page**: three tabs (Student | Guide | College Partner) — **Student**
-  signs in with Google Identity Services; **Guide**/**College** use email →
-  `POST /auth/email/check` probe → OTP → Verify (see §6.1ay/§6.1ba). Registration
-  mints no session, so a new account completes the OTP/Google sign-in. Success →
+- **`/login` page**: student-default with a partner sub-view — **Student**
+  signs in with Google Identity Services; **Guide**/**College** are revealed
+  behind a "Continue as partner →" link (same `/login` route, inline 2-tab
+  sub-view) and use email → `POST /auth/email/check` probe → OTP → Verify
+  (see §6.1ay/§6.1ba). Registration mints no session, so a new account completes
+  the OTP/Google sign-in. Success →
   `consumePendingRedirect(roleHome)`; already-authed visitors bounce to their role
   home; suspended accounts show the 403 inline.
 - **Remember-me is real**: `LoginRequest.rememberMe` sets the refresh/session TTL —
@@ -1048,9 +1050,10 @@ on `/applications` the sort select is full-width on phones and inline at `sm+`.
 
 ### §6.1p Single-surface `/login` — student OTP + partner email-check flow (user-directed deviation, 2026-09-16)
 > **Superseded (2026-10-12).** The mobile-OTP student mode and the password-box
-> partner mode below are gone: `/login` is now three tabs — Google GIS for
-> students, email OTP for Guide/College (see §6.1ay/§6.1az/§6.1ba). Kept as the
-> historical design record only; do not implement from this section.
+> partner mode below are gone: `/login` is now student-default (Google GIS) with
+> Guide/College revealed as an inline partner sub-view (email OTP) — see
+> §6.1ay/§6.1az/§6.1ba. Kept as the historical design record only; do not
+> implement from this section.
 The `/login` page drops its two-tab switcher for **one page, two modes** — no tabs:
 
 - **MODE A — Student (OTP), default.** Unchanged mobile → Send OTP (dev mock) →
@@ -2965,11 +2968,16 @@ Five user-directed landing changes plus one shared primitive, no server change.
 
 ### §6.1ay Auth rework — email OTP, isolated staff portals, mobile gate (user-directed 2026-10-11)
 
-- **`/login`** is three tabs (Student | Guide | College Partner), one flow:
+- **`/login`** is student-default with a partner sub-view, one `/login` route:
+  the **Student** view (Google GIS, §6.1ba) opens first with no visible tabs; the
+  **Guide**/**College Partner** sub-view is revealed by a "Continue as partner →"
+  text link and shows a 2-tab bar. The partner flow is
   email → **Continue** (server email-existence probe via `checkEmailRegistered`)
   → OTP field → **Verify & Continue**. Demo/staff credential chips are removed.
   Post-login routing uses the internal pending-redirect store, never a URL param.
   Unknown `college` → `/partner?loginEmail=`; unknown `guide` → `/guide-register?loginEmail=`.
+  A partner deep-link (`?tab=guide|college`) opens the partner sub-view directly;
+  `?tab=student` opens the student view.
 - **`/guide-register`** — minimal public guide onboarding (name/email),
   prefilled from the login email; calls `register({role:'guide'})` (no password —
   registration mints no session and the guide signs in by emailed one-time code).
@@ -3026,23 +3034,28 @@ Five user-directed landing changes plus one shared primitive, no server change.
 
 ### §6.1ba Student login via Google GIS (user-directed 2026-10-12)
 
-- **Split `/login`.** The **Student** tab now renders Google Identity Services —
-  the official `components/google-student-auth.tsx` surface
+- **Split `/login`.** The default **Student** view renders Google Identity
+  Services — the official `components/google-student-auth.tsx` surface
   (`google.accounts.id.renderButton({type:'standard', text:'continue_with',
   theme:'outline', size:'large', shape:'pill'})`) — instead of the AARVETHU
-  email-code form; the **Guide** and **College Partner** tabs keep the existing
-  email → Continue → OTP → Verify UI verbatim. The GIS script
+  email-code form; the **Guide** and **College Partner** sub-tabs (revealed by the
+  "Continue as partner →" link) keep the existing email → Continue → OTP → Verify
+  UI verbatim. The GIS script
   (`https://accounts.google.com/gsi/client`) is injected once and initialized
   FedCM-ready (`use_fedcm_for_button:true`, `auto_select:false`,
   `cancel_on_tap_outside:true`; the deprecated `use_fedcm_for_prompt` is omitted).
   A "Keep me signed in for 30 days" checkbox feeds `rememberMe` into the AARVETHU
   session TTL. A per-mount random `nonce` rides the ID token and is re-checked
   server-side.
-- **Student layout.** Official Google button on top, an `or` hairline divider
-  (Lumina `C.border`/`C.body` only), an email input, and a second "Continue with
-  Google" `Btn` that renders only when `EMAIL_RE` passes and opens the Google
-  account chooser with the typed email as `login_hint`. The typed email can never
-  mint without a verified Google JWT — the hint only pre-selects the chooser.
+- **Student layout.** Official Google button on top, an `or continue with email`
+  hairline divider (Lumina `C.border`/`C.body` only), an email input below, the
+  shared "Keep me signed in for 30 days" checkbox, and a second "Continue with
+  Google" `Btn` that renders only when `EMAIL_RE` passes and `googleStudentEnabled()`
+  is true, opening the Google account chooser with the typed email as `login_hint`.
+  The typed email can never mint without a verified Google JWT — the hint only
+  pre-selects the chooser. The GIS button stays mounted through busy/error states
+  (dimmed + `pointer-events-none` while busy) so a ROLE_MISMATCH toast/redirect is
+  purely additive and never unmounts "Continue with Google".
 - **Mint.** The GIS callback hands the ID token to
   `auth-context.loginWithGoogle(idToken, nonce, rememberMe)` →
   `POST /api/auth/google/mint` (Vercel route `app/api/auth/google/mint/route.ts`),
@@ -3052,7 +3065,7 @@ Five user-directed landing changes plus one shared primitive, no server change.
   so post-login routing (`consumePendingRedirect → /dashboard`, then the 428
   `/verify-mobile` gate) is unchanged.
 - **Optional by construction.** No `NEXT_PUBLIC_GOOGLE_CLIENT_ID` → the Student
-  tab shows a "being set up" notice, `/api/auth/google/mint` returns 503, and the
+  view shows a "being set up" notice, `/api/auth/google/mint` returns 503, and the
   guide/college OTP flow plus the whole app are unaffected. There is no root
   middleware (the former Clerk `middleware.ts` is deleted); authorization stays in
   Go. Exactly one public var is added and no client secret is needed.
