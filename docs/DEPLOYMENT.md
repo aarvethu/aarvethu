@@ -151,6 +151,36 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 NEXT_PUBLIC_WS_URL= # empty = derived from same-origin (http→ws, append /ws)
 ```
 
+Email-OTP + proof-only verification vars (also in `client/web/.env`; set in the
+Vercel dashboard for prod — user-directed 2026-10-13):
+
+```env
+SMTP_HOST= # Gmail SMTP
+SMTP_PORT=587
+SMTP_USERNAME=
+SMTP_PASSWORD=
+SMTP_SENDER=AARVETHU <hicoretechofficial@gmail.com>
+OTP_EMAIL_SECRET= # shared with Render; also signs the verificationToken
+API_INTERNAL_URL= # Go API base for the session-mint bridge
+NEXT_PUBLIC_OTP_LENGTH=6
+# OTP store backend (2026-10-13): Valkey is primary once OTP_VALKEY_URL is set;
+# omit both to keep the retained platform.email_otps DB adapter (local dev /
+# instant rollback). OTP_STORE_BACKEND explicitly overrides ('valkey' | 'db').
+OTP_VALKEY_URL= # rediss://… (Aiven ap-south-1 TLS, or local redis://valkey:6379)
+OTP_VALKEY_TOKEN= # optional password when not embedded in the URL
+OTP_STORE_BACKEND=valkey
+# OTP_STORE_DSN= # retained DB fallback (Neon owner/read-write role)
+```
+
+> **Valkey OTP store.** `OTP_VALKEY_URL` must be reachable from Vercel (Aiven
+> `rediss://` over TCP/TLS, or Upstash's `rediss://` endpoint; the client is
+> `ioredis`). Keys are `otp:*` and always carry a SHA-256 hash of the email —
+> never raw PII. If Valkey is selected but unreachable, the request fails closed
+> with the friendly 5xx path; it never silently writes to two backends. The
+> `/healthz` OTP block is deliberately not wired on Go (the web OTP Valkey may be
+> a separate instance from Go's cache) — watch `otp_store_backend` in the Vercel
+> logs instead.
+
 Production: `NEXT_PUBLIC_API_URL=https://aarvethu.onrender.com/api`,
 `NEXT_PUBLIC_WS_URL=wss://aarvethu.onrender.com/api/ws`,
 `NEXT_PUBLIC_APP_ENV=production`. (The Render service is named `aarvethu`;

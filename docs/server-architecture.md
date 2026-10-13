@@ -1221,3 +1221,39 @@ drops the retired Clerk `clerk_id` column.
   columns/functions registered in `db.schema`; `fn_create_guide_profile` added to
   `requiredFunctions`. 077 (staff OTP role widening) also routes through the owner
   pool and is tracked in `db/data_repairs.go` so `--verify`/`--apply-pending` see it.
+
+#### 5.24a Proof-only email verification + Valkey OTP store (user-directed 2026-10-13)
+
+- **Two OTP families, never conflated.** The login routes
+  (`/api/auth/email/otp/*`) still mint a session (keyed by role). The new
+  **proof-only** routes `POST /api/auth/email/verify/request` and
+  `POST /api/auth/email/verify/confirm` (`client/web/src/app/api/auth/email/verify/*`)
+  prove mailbox ownership for a form, mint **no** session, and are keyed by a
+  purpose from `client/web/src/lib/otp/purposes.ts`
+  (`verify:guide-register|college-login|college-official|college-rep|landing|staff-create`).
+  Confirm returns `{verified:true, verificationToken}`.
+- **`verificationToken`.** `<exp>.<hex hmac>` over `email|purpose|exp`
+  (SHA-256 HMAC, `OTP_EMAIL_SECRET`), 15-minute TTL, minted by
+  `client/web/src/lib/otp/crypto.ts:signVerificationToken`.
+- **Go enforcement (`internal/platform/emailverify`).** The handler recomputes
+  the HMAC and rejects a missing/tampered/wrong-purpose/expired token:
+  `identity.Handler.Register` for `role=guide` (`verify:guide-register`) and
+  `role=college` (`verify:college-login` on the login email +
+  `verify:college-official` on the official email), and
+  `guide.Handler.CaptureLandingRequest` for `verify:landing` (the honeypot stays
+  silent — a trip returns the benign success before any check). Enforcement is
+  active whenever `OTP_EMAIL_SECRET` is set; the client can never assert "verified"
+  on its own (trust rule §3.4).
+- **Valkey OTP store.** The web OTP state moved from `platform.email_otps` to
+  Valkey (`client/web/src/lib/otp/valkey-store.ts`, `valkey.ts`): atomic Lua
+  store/consume, native 10-minute TTL, `otp:*` keys carrying a SHA-256 hash of
+  the email, an expiry tombstone preserving the `410 expired` outcome, and
+  attempt cap + resend cooldown preserved. Selected by `OTP_STORE_BACKEND=valkey`
+  or `OTP_VALKEY_URL`; the DB adapter (`lib/otp/store.ts`) and 075's functions/
+  table are **retained unchanged** for rollback and local dev (`OTP_STORE_BACKEND=db`).
+  The web rate-limit/strike counters move to the same Valkey with an in-memory
+  fallback. Fail-closed: a selected-but-unreachable Valkey returns the friendly
+  5xx path and never silently writes to the DB. Migration
+  `079_otp_valkey_cutover.sql` is an intentional no-op record (no DDL; the table
+  is not dropped). Client surface: `EmailOtpField` +
+  `hooks/use-inline-email-otp.ts` (see `docs/client-web-architecture.md` §6.1).

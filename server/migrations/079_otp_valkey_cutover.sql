@@ -1,0 +1,35 @@
+-- 079_otp_valkey_cutover.sql
+-- OTP store: DB → Valkey cutover record (user-directed, 2026-10-13).
+--
+-- INTENTIONALLY A NO-OP. This file ships NO DDL and creates NO schema object.
+-- It is an append-only record of the storage cutover, kept in the migration
+-- sequence so the decision is traceable from the schema history.
+--
+-- What changed
+--   • The web client's email-OTP lifecycle (request → store → mail → verify) no
+--     longer reads/writes platform.email_otps on the hot path. OTP state lives
+--     in Valkey (`otp:code:{purpose}:{sha256(email)}`), written and consumed by
+--     atomic Lua scripts in client/web/src/lib/otp/valkey-store.ts, with a
+--     native 10-minute TTL (plus an expiry tombstone that preserves the `410
+--     expired` contract) — no prune job, no expires_at polling.
+--   • Selection is env-driven: OTP_STORE_BACKEND=valkey (or the presence of
+--     OTP_VALKEY_URL) opts in; OTP_STORE_BACKEND=db is the instant-rollback
+--     path. The DB adapter (client/web/src/lib/otp/store.ts) and the
+--     platform.email_otps table + platform.fn_email_otp_store /
+--     fn_email_otp_consume functions are RETAINED unchanged (migration 075 is
+--     never edited — append-only rule §3.10).
+--
+-- Why the table is NOT dropped
+--   • It remains the fallback store when Valkey is unset/unreachable, so a
+--     rollback is an env flip with no code or schema change.
+--   • The authoritative login audit is unchanged: the Go bridge still writes the
+--     `Login` audit row + platform.users.email_verified_at on a successful
+--     session mint.
+--
+-- Traceability: docs/server-architecture.md §5.24,
+-- docs/client-web-architecture.md §6.1, docs/DEPLOYMENT.md §3/§5.
+--
+-- Apply (manual, per §3.10): this file needs no execution — it is a record.
+--   cd server && go run ./cmd/migrate/ --only=079_otp_valkey_cutover.sql --confirm-host=<host>
+
+-- No statements follow. (pgx accepts a comment-only file as a no-op.)

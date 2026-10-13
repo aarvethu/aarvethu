@@ -1430,6 +1430,12 @@ search by a secondary category uses `EXISTS` on that table.
   `fn_email_otp_consume`); the table itself is not directly writable by the app role.
   Migration 077 widens the `role` CHECK and both functions' guard to
   `('student','guide','college','admin','support')` for OTP-only staff login.
+  **Read-path note (user-directed 2026-10-13):** the web OTP lifecycle now prefers
+  a Valkey store (`lib/otp/valkey-store.ts`, `OTP_STORE_BACKEND=valkey` /
+  `OTP_VALKEY_URL`) and reaches this table/functions only when the DB backend is
+  selected (`OTP_STORE_BACKEND=db`, local dev / rollback). The table and functions
+  are **retained unchanged** — migration `079_otp_valkey_cutover.sql` is an
+  intentional no-op record and does not drop them (append-only rule §3.10).
 - **`platform.login_attempts`** — deduplicated unregistered-login feed:
   `id`, `email CITEXT`, `attempted_role`, `attempt_count`, `first_seen_at`,
   `last_seen_at`, UNIQUE `(email, attempted_role)`. Populated silently via

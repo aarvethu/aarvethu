@@ -3218,3 +3218,40 @@ Five user-directed landing changes plus one shared primitive, no server change.
   documented in AGENTS.md §3.2 (user-directed production mock); the plan's
   "rotate to inert-in-prod" note is tracked as an open hardening item, not
   silently applied here.
+
+### §6.1ba Blur-validated emails + proof-only inline OTP + Valkey store (user-directed 2026-10-13)
+
+- **One shape rule.** `src/lib/email.ts` (`isEmailShape`, `emailError`,
+  `normalizeEmail`; message `Please enter a valid email`) replaces six divergent
+  `/^[^@]+@[^@]+\.[^@]+$/` copies. Every email input validates on `onBlur` — typing
+  mid-address never flashes red. `src/lib/otp/validator.ts:isEmail` is a thin
+  wrapper over the same rule, so the route handlers and the UI never disagree.
+  Mirrored for the mobile login screen in `client/mobile/src/lib/email.ts`.
+- **`EmailOtpField`** (`src/components/email-otp-field.tsx` +
+  `src/hooks/use-inline-email-otp.ts`). Props: `label`, `value`, `onChange`,
+  `purpose`, `requireOtp`, `autoRequest`, `onVerified(token)`. Owns the blur
+  error slot (Lumina inline error), the collapsible OTP row (numeric input +
+  Verify + resend countdown), the green "Verified ✓" badge, the email lock, and
+  edit-to-reset (changing the address clears the proof). `requireOtp=false` is a
+  blur-validate-only email field.
+- **Proof-only routes.** `POST /api/auth/email/verify/{request,confirm}`
+  (session-less, purpose-scoped, `src/lib/otp/purposes.ts`) → confirm returns a
+  15-minute `verificationToken`. Go enforces it on `/auth/register` and
+  `/landing/guide-request` (`internal/platform/emailverify`; see
+  `docs/server-architecture.md` §5.24a). The existing login routes
+  (`/api/auth/email/otp/*`) are untouched.
+- **Wired forms.** guide-register email (`verify:guide-register`); partner
+  registration official (`verify:college-official`) + login
+  (`verify:college-login`) email — representative email is blur-only; Ask a Guide
+  email (`verify:landing`). The login, staff-login, support create-college and
+  admin users-panel email fields are blur-validate only. The student `/login`
+  email stays Google-GIS-only (blur-validate → `login_hint`).
+- **Valkey store.** `src/lib/otp/valkey-store.ts` (ioredis, atomic Lua, native
+  10-minute TTL + expiry tombstone) selected by `OTP_STORE_BACKEND=valkey` /
+  `OTP_VALKEY_URL`; `otp-store.ts` is the selector; `src/lib/otp/store.ts` (DB)
+  is retained as the rollback/local-dev path. `rate-limit.ts` gains
+  `limitAllShared` + shared strike counters with an in-memory fallback. Every
+  `otp:*` key hashes the email. PII-free telemetry adds `otp_store_backend` to
+  the existing `otp_*` log lines.
+- **Migration.** `079_otp_valkey_cutover.sql` is an intentional no-op record;
+  the table is not dropped (rollback path).
