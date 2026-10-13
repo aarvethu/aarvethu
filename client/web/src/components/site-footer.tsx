@@ -8,11 +8,19 @@
 // (FOOTER_BG #0A0A0A) with light text, a white/12 hairline, white headings and
 // social chips on white/8 — a color-only change; the wordmark renders as a
 // white silhouette (brightness(0) invert(1)) so it stays legible on black.
+//
+// Footer IA (user-directed 2026-10-13): "Contact" was a mailto: to one support
+// mailbox, and the only legal links were Terms and the Refund Policy — so the
+// operator's address, the Grievance Officer, the DPDP notice, the fee schedule
+// and the timelines we commit to were all unreachable from the one surface every
+// page already had. Contact is now a real page and the Legal & support column
+// carries all five published documents.
 'use client';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { C, PAGE_CONTAINER, FOOTER_BG, FOOTER_HAIRLINE, FOOTER_CHIP, FOOTER_HEADING } from '@/lib/tokens';
 import { I } from '@/components/ui/icons';
+import { COMPANY_LEGAL_NAME } from '@/lib/company';
 import logoUrl from '@/assets/logo.webp';
 
 export function SiteFooter() {
@@ -32,6 +40,8 @@ export function SiteFooter() {
         { label: 'Home', onClick: () => router.push('/') },
         { label: 'About', onClick: () => router.push('/about') },
         { label: 'Colleges', onClick: () => router.push('/') },
+        { label: 'How it works', onClick: () => router.push('/how-it-works') },
+        { label: 'FAQs', onClick: () => router.push('/faqs') },
         { label: 'Partner With Us', onClick: () => router.push('/partner') },
         { label: 'Founding 100+', onClick: () => router.push('/partner/founding100') },
       ],
@@ -39,14 +49,12 @@ export function SiteFooter() {
     {
       heading: 'Legal & support',
       links: [
-        { label: 'Terms', onClick: () => router.push('/terms') },
+        { label: 'Contact & Grievances', onClick: () => router.push('/contact') },
+        { label: 'Terms & Conditions', onClick: () => router.push('/terms') },
+        { label: 'Privacy Notice', onClick: () => router.push('/privacy') },
         { label: 'Refund Policy', onClick: () => router.push('/refund-policy') },
-        {
-          label: 'Contact',
-          onClick: () => {
-            window.location.href = 'mailto:support.gardengreens.official@gmail.com';
-          },
-        },
+        { label: 'Fee & Charges', onClick: () => router.push('/fees') },
+        { label: 'Service Levels', onClick: () => router.push('/support-sla') },
       ],
     },
   ];
@@ -112,7 +120,7 @@ export function SiteFooter() {
             © {new Date().getFullYear()} AARVETHU. All rights reserved.
           </p>
           <p className="text-xs" style={{ color: C.faint }}>
-            Product of Garden Greens Private Limited
+            Product of {COMPANY_LEGAL_NAME}
           </p>
         </div>
       </div>

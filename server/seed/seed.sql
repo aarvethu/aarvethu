@@ -381,7 +381,7 @@ INSERT INTO catalog.college_earnings (college_id, application_id, payment_id, co
 
 5. Payments: Demo/sandbox payments involve no real money. Production payments, where enabled, are processed by a licensed payment gateway; AARVETHU does not store raw card details.
 
-6. Privacy & data usage: Student mobile numbers are never shared in full with colleges. Application data is private and access-controlled.
+6. Privacy & data usage: The full Privacy Notice is published at /privacy and applies to every part of these Terms. Student mobile numbers are never shared in full with colleges. Application data is private and access-controlled.
 
 7. Third-party integrations: Maps and payment integrations are provided by third parties under their own terms.
 
@@ -393,17 +393,7 @@ INSERT INTO catalog.college_earnings (college_id, application_id, payment_id, co
 
 ## Privacy Notice
 
-This notice accompanies every consent request, including the login screen (Digital Personal Data Protection Act, 2023 — Section 5). Production must publish current copy through the admin console; the text here is the dev seed.
-
-Personal data and purpose: we process your email address to identify your account and send one-time codes; your Google profile (name, email and verified identifier) when you choose student Google sign-in; and limited device and network information (browser type and an approximate region derived from IP) to detect bots and one-time-code abuse. A privacy-preserving device signal is hashed in your browser and stored only as a truncated, non-reversible value.
-
-Your rights: you may request access to, correction of, or erasure of your personal data, and you may withdraw consent at any time, by contacting Support at 8825454486 or refund@aarvethu.com. Withdrawal does not affect processing already carried out.
-
-Grievance: a Grievance Officer is available at grievance@aarvethu.com. If your complaint is not resolved, you may raise it before the Data Protection Board of India.
-
-Language: this notice is available in English; a translation in any language listed in the Eighth Schedule to the Constitution of India is available on request.
-
-This is a general-purpose Terms template for demonstration and has not been reviewed by a lawyer — it should not be treated as legal advice.',
+The full Privacy Notice is published as a standalone document at /privacy, with its own version number and effective date. It accompanies every consent request, including the login screen (Digital Personal Data Protection Act, 2023 — Section 5). It is maintained as a separate versioned document rather than as a section of these Terms, so it can be linked, cited and updated on its own; this paragraph is a pointer, not the notice itself. Production must publish current copy through the admin console; the text here is the dev seed.',
      'superadmin@aarvethu.com', true),
     ('refund_policy', '1.0', '2026-04-01', '2026-08-18',
      'AARVETHU Refund & Cancellation Policy
@@ -441,9 +431,223 @@ How to request a refund or cancellation: Student Portal → My Applications → 
 
 Support: 8825454486 · refund@aarvethu.com
 Grievance: grievance@aarvethu.com
+Full contact details, the named Grievance Officer and the escalation ladder: /contact
+What each fee is for, and who it is paid to: /fees. The timelines we commit to: /support-sla.
 
 Important note: this policy is a platform-level template provided for this build. It has not been independently benchmarked against a specific current UGC circular or other regulatory requirement, and does not constitute legal advice. Production use should have this policy reviewed by qualified counsel and aligned with applicable regulations in force at that time, alongside each partner college''s own refund terms.',
-     'superadmin@aarvethu.com', true); 
+     'superadmin@aarvethu.com', true);
+
+ -- ═══ Statutory legal documents (privacy, fee schedule, service levels) ═══
+ -- Dev seed only, and only for a database that has NOT already published its
+ -- own copy of these documents (each is guarded by WHERE NOT EXISTS on the same
+ -- is_current condition 082 uses). 082_legal_document_publication.sql ships the
+ -- authoritative text for a fresh database; these rows exist so a developer who
+ -- runs the dev seed keeps a populated /privacy, /fees and /support-sla without
+ -- waiting for the migration numbering to be replayed.
+ --
+ -- Every value here mirrors client/web/src/lib/company.ts, the single source for
+ -- the operator's contact details. When one changes, all of these land together.
+ INSERT INTO system.terms_documents (doc_type, version, effective_date, content, published_by, is_current)
+ SELECT 'privacy', '1.0', '2026-10-13', $doc$AARVETHU Privacy Notice
+
+Effective Date: 13/10/2026
+Version: 1.0
+Operated by: Garden Greens Private Limited ("AARVETHU", "we", "us")
+Contact: support.gardengreens.official@gmail.com · 8825454486
+
+This notice is given under the Digital Personal Data Protection Act, 2023 ("DPDP Act"). The authoritative published text is the version shown at /privacy; this row is the development seed and is not legal advice.
+
+## 1. Who is responsible for your data
+
+Garden Greens Private Limited is the Data Fiduciary for the personal data described in this notice.
+
+## 2. What we collect, and why
+
+Account and identity data (email address; your name and verified identifier when you sign in with Google): to create and identify your account, to send one-time codes or complete Google sign-in, and to let you sign back in.
+
+Mobile number: to verify that you are the person who owns the account and to protect accounts from one-time-code abuse.
+
+Academic and application data (courses you are interested in, marks, preferences, the applications you submit, documents you upload, and each application's status history): to assess your applications with the colleges you apply to and to show you where each application stands.
+
+Communication data (messages you send to a college through the platform, questions you post, support tickets): to relay your message to the college and to answer you.
+
+Payment records (fee type, amount, status, and the receipt of a transaction): to process a payment and to resolve a refund or a duplicate charge. In this build payments run through a sandbox gateway and no real money moves; AARVETHU never stores raw card details.
+
+Device and network information (browser type, and an approximate region derived from your IP address): to detect bots, automated abuse and one-time-code abuse. A privacy-preserving device signal is hashed in your browser and stored only as a truncated, non-reversible value.
+
+Business and registration data (institution name, official email, representative details, bank and tax records) from colleges that register: to verify the institution, run its console, and pay it the fees its applicants pay.
+
+Contact and website data you choose to give us (enquiries, partnership requests, or an "Ask a Guide" request made before you register): to respond to you and, where you asked for it, to connect you with a Guide.
+
+## 3. The lawful basis for each use
+
+Consent: sending you a one-time code, marking an email as verified, and — where you asked for it — connecting you with a Guide.
+
+Performance of a contract: operating your account, saving your profile, processing your applications, and issuing receipts and refunds.
+
+Compliance with a legal obligation: retaining an audit trail of privileged actions, and producing records where a competent authority lawfully requires them.
+
+Legitimate interests, balanced against your interests: securing the platform against fraud and abuse, improving search and discovery, and understanding aggregate usage. We do not use your data for advertising, and we do not sell it.
+
+## 4. Who we share it with, and who we do not
+
+We share your data only with the college you apply to, and only what that application needs: the academic and application data you submitted, your status with them, and a masked contact detail. A college never receives your account identity, your full mobile number, or another student's data. Every college is identified to you by a college-scoped student code.
+
+We share nothing with data brokers, advertising networks, or advertising platforms.
+
+Our service providers — hosting, database, email delivery, and a professional guide marketplace — process data only on our instructions.
+
+We may disclose data where a competent authority lawfully requires it.
+
+## 5. Where your data is stored, and for how long
+
+Your data is stored on servers located in India. We keep it for as long as your account is open, and afterwards only as long as we need it to answer a genuine dispute about an admission or a refund, or to meet a legal retention requirement. If you ask us to delete your account, we delete or anonymise your personal data once we have no outstanding reason to keep it.
+
+## 6. Your rights
+
+Access: ask what personal data we hold about you, and get a copy.
+Correction: ask us to correct data that is inaccurate or incomplete.
+Erasure: ask us to delete your data when we no longer have a lawful reason to keep it.
+Withdrawal of consent: withdraw consent at any time. Withdrawal does not affect processing already carried out.
+Grievance redress: complain to us and get a response.
+Nomination: nominate someone to exercise your rights on your behalf if you are unable to.
+
+Write to the Grievance Officer at grievance@aarvethu.com with "Data Request" in the subject line, or call 8825454486. We do not charge for a request. We acknowledge within 2 working days and respond within 30 days, or explain in writing why it needs longer.
+
+## 7. Grievance Officer and escalation
+
+Grievance Officer: grievance@aarvethu.com
+
+We acknowledge within 2 working days, resolve most grievances within 30 days, and keep you informed in writing. If your grievance is not resolved to your satisfaction, you may complain to the Data Protection Board of India at https://www.dpb.gov.in.
+
+## 8. Language
+
+This notice is published in English. A translation into any language listed in the Eighth Schedule to the Constitution of India is available on request, free of charge, by writing to the Grievance Officer.
+
+## 9. Children
+
+AARVETHU is intended for users aged 18 and above. We do not knowingly collect personal data from anyone under 18. If you believe a child has given us personal data, write to grievance@aarvethu.com and we will delete it.
+
+## 10. Cookies and similar technologies
+
+We use a session cookie to keep you signed in and a security cookie to detect automated abuse. We do not use advertising cookies, and we do not sell or share data through them.
+
+## 11. Changes to this notice
+
+If we change this notice we publish the new version on this page with a new version number and effective date.$doc$, 'superadmin@aarvethu.com', true
+ WHERE NOT EXISTS (
+     SELECT 1 FROM system.terms_documents WHERE doc_type = 'privacy' AND is_current
+ );
+
+ INSERT INTO system.terms_documents (doc_type, version, effective_date, content, published_by, is_current)
+ SELECT 'fee_schedule', '1.0', '2026-10-13', $doc$AARVETHU Fee & Charges Schedule
+
+Effective Date: 13/10/2026
+Version: 1.0
+Operated by: Garden Greens Private Limited
+
+The authoritative published text is the version shown at /fees; this row is the development seed and is not legal advice.
+
+## 1. Read this first: this build collects no real money
+
+Every payment in AARVETHU runs through a built-in sandbox gateway. No real money is transferred and no card or bank account is charged. A payment returns an itemised receipt carrying a mock transaction reference.
+
+## 2. Who charges what
+
+A college fee is charged by the college, for that college. A platform fee is charged by AARVETHU, for the service of running the marketplace. They are itemised separately on every receipt.
+
+Application fee: set by each college and paid to that college when you submit an application to it. Each college's fee is shown before you apply.
+
+Admission fee: set by each college and paid to that college when you accept an offer and confirm your seat. The listed admission fee is charged as listed and is credited to the college in full.
+
+AARVETHU platform or service fee: charged only where one is applied, and only where it is shown as its own line before you pay. If a step shows no platform fee, there is none.
+
+## 3. Where the admission fee goes
+
+The admission fee you pay is credited to the college in full. AARVETHU does not retain a cut of it.
+
+## 4. AARVETHU Credits
+
+AARVETHU Credits are an in-platform balance used to pay for guidance, not money. Credits cannot be withdrawn, transferred, or redeemed for cash.
+
+Every student receives 500 free credits when the account is opened. Credits cannot be bought by a student at any point.
+
+A Guide buys credits with the same sandbox gateway to take up a guidance request, at 100 credits per request.
+
+Revealing a registered student's contact number to a Guide costs a further 100 credits, once per request.
+
+On completion the held credits pay out to the Guide; on cancellation they return to the student.
+
+A college buys credits only for sponsored placement. Sponsored colleges are always labelled "Sponsored", and sponsorship never affects the AARVETHU Score.
+
+## 5. Refund windows
+
+Full detail is in our Refund Policy. In summary, before you pay:
+
+Application fee: 70% refundable if you secure admission elsewhere and the remaining applications are no longer proceeding; 50% if you cancel an eligible application before any offer is made. Non-refundable once an offer is issued and accepted, except for a confirmed duplicate payment or technical error.
+
+Admission fee: each college sets its own cancellation window — commonly 3, 7 or 14 days from payment — and the window that applies to you is shown before you pay.
+
+Platform fee and gateway charges: non-refundable once processed, except for a confirmed technical error or duplicate charge.
+
+## 6. Refunds are paid to the original payment method
+
+Every eligible refund is returned to the method you paid with. We do not issue cash refunds.
+
+## 7. Sponsored placement, disclosed
+
+Where a college has bought a sponsored placement, its card is labelled "Sponsored" and it may appear first in search and in recommendations. A college can pay to be seen; it cannot pay for rank, and it cannot pay to remove a deduction from the AARVETHU Score.$doc$, 'superadmin@aarvethu.com', true
+ WHERE NOT EXISTS (
+     SELECT 1 FROM system.terms_documents WHERE doc_type = 'fee_schedule' AND is_current
+ );
+
+ INSERT INTO system.terms_documents (doc_type, version, effective_date, content, published_by, is_current)
+ SELECT 'service_levels', '1.0', '2026-10-13', $doc$AARVETHU Service Levels & Timelines
+
+Effective Date: 13/10/2026
+Version: 1.0
+Operated by: Garden Greens Private Limited
+
+The authoritative published text is the version shown at /support-sla; this row is the development seed and is not legal advice.
+
+## 1. College review of your application
+
+A college sets its own review time, and it shows on the college's public profile before you apply. Where a college has not published one, the AARVETHU default is to move the application out of "submitted" within 15 working days.
+
+Once a college asks you for a correction, the clock is with you: an application stays open until you respond. An application not actioned for 30 days is treated as withdrawn.
+
+## 2. Your application status
+
+Every application moves through a visible timeline: submitted, under review, then one of shortlisted, correction required, or rejected. You are notified at each step.
+
+## 3. Our support response times
+
+A general support query: acknowledged within 1 working day, resolved within 7 working days.
+
+A refund or cancellation request: acknowledged within 2 working days, decided within 15 working days of receiving the request, because the decision belongs to the college that holds your fee.
+
+A privacy or data request: acknowledged within 2 working days, answered within 30 days.
+
+A grievance: acknowledged within 2 working days, resolved within 30 days.
+
+## 4. Refunds
+
+An approved refund is processed within 7–14 working days of approval, and the credit reaches your original payment method. If a payment fails, or you are charged twice for the same fee, tell us and we reverse it once the gateway confirms; if it is not reversed within 3 working days, we escalate it.
+
+## 5. Corrections and appeals
+
+If you believe a decision is wrong, write to us from the email on your account. We put it to the college that made the decision and come back within 15 working days with either a revised outcome or a written reason for the original one.
+
+## 6. If we miss a target
+
+If we miss a target above, tell us. We log the miss, tell you what went wrong, and escalate it inside AARVETHU. We do not automatically pay compensation; what we commit to is the correction and the explanation.
+
+## 7. About these numbers
+
+These timelines describe the workflow this build implements, and the payment and credit steps run through a sandbox gateway in which no real money moves.$doc$, 'superadmin@aarvethu.com', true
+ WHERE NOT EXISTS (
+     SELECT 1 FROM system.terms_documents WHERE doc_type = 'service_levels' AND is_current
+ ); 
  -- ═══ Update min_tuition for each college ═══
  UPDATE catalog.colleges SET min_tuition = (
      SELECT MIN(cf.tuition) FROM catalog.course_fees cf

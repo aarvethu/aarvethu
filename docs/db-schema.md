@@ -129,10 +129,20 @@ CREATE TYPE application_status AS ENUM (
  CREATE TYPE ticket_status AS ENUM ('open', 'closed');
  CREATE TYPE question_status AS ENUM ('open', 'closed');
  
- -- ═══ system ═══
- CREATE TYPE audit_result AS ENUM ('success', 'failure');
- CREATE TYPE legal_doc_type AS ENUM ('terms', 'refund_policy');
- ```
+-- ═══ system ═══
+  CREATE TYPE audit_result AS ENUM ('success', 'failure');
+  CREATE TYPE legal_doc_type AS ENUM ('terms', 'refund_policy');
+
+  -- 081_legal_document_types.sql adds three labels (widened in place; see below):
+  --   ALTER TYPE legal_doc_type ADD VALUE 'privacy';
+  --   ALTER TYPE legal_doc_type ADD VALUE 'fee_schedule';
+  --   ALTER TYPE legal_doc_type ADD VALUE 'service_levels';
+  -- They are published as rows by 082_legal_document_publication.sql. The enum and
+  -- its publication rows are deliberately split across two files because
+  -- PostgreSQL cannot use a new label in the transaction that added it (the same
+  -- split as 050/056). Every label here is a standalone public URL, not a section
+  -- of another document — see docs/client-web-architecture.md §6.1bf.
+  ```
  
  ---
  

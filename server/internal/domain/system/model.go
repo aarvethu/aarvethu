@@ -12,10 +12,10 @@
  	CreatedAt string `json:"created_at"`
  }
  
- // TermsDoc mirrors system.terms_documents (the current published document).
- type TermsDoc struct {
- 	ID            string `json:"id"`
- 	DocType       string `json:"doc_type"` // terms | refund_policy
+// TermsDoc mirrors system.terms_documents (the current published document).
+type TermsDoc struct {
+	ID            string `json:"id"`
+	DocType       string `json:"doc_type"` // terms | refund_policy | privacy | fee_schedule | service_levels
  	Version       string `json:"version"`
  	EffectiveDate string `json:"effective_date"`
  	LastUpdated   string `json:"last_updated,omitempty"`

@@ -1,0 +1,50 @@
+-- 081_legal_document_types.sql
+-- Widen `legal_doc_type` so the platform can publish the statutory documents
+-- India actually requires as standalone, versioned, linkable URLs
+-- (user-directed 2026-10-13).
+--
+-- Until this migration the enum carried only ('terms', 'refund_policy'), so a
+-- DPDP notice lived only as a "## Privacy Notice" section inside the Terms row
+-- (option A, 2026-10-13). That anchor is undiscoverable: it has no URL of its
+-- own, no entry in sitemap.xml, no robots-level identity, and it cannot be
+-- linked from a consent checkbox the way every comparable marketplace does
+-- (CollegeDekho publishes Terms and Privacy Policy as two separate links).
+-- The same argument applies to what a consumer is told before they pay:
+-- fee/charges transparency (Consumer Protection (E-Commerce) Rules 2020) and
+-- service timelines, neither of which existed on any public surface.
+--
+-- Three new labels, one per new document:
+--   privacy         → /privacy       DPDP Act 2023 §5 notice (categories +
+--                                  purpose, rights, grievance, Board path,
+--                                  language choice). Replaces the Terms anchor.
+--   fee_schedule    → /fees          what the college charges vs what the
+--                                  platform charges, when credits apply, and
+--                                  the refund window per fee type.
+--   service_levels  → /support-sla   the timelines that were previously only
+--                                  implied in the Refund Policy.
+--
+-- LABELS ONLY — this file deliberately inserts nothing. PostgreSQL cannot use a
+-- new enum label in the same transaction that adds it, so the publication rows
+-- live in 082_legal_document_publication.sql, which runs after this file has
+-- committed. This is the same two-file split the repo already uses for 050 and
+-- 056; do not merge them.
+--
+-- Existing rows are untouched: `terms` and `refund_policy` keep their versions
+-- and their is_current flag, so the payment consent snapshot (termsVersion +
+-- refundPolicyVersion, internal/domain/admissions/payment_service.go) is
+-- unaffected. The new labels are read-only public documents and are deliberately
+-- NOT added to that snapshot — no admission may break because a notice was
+-- republished.
+--
+-- IF NOT EXISTS keeps this re-runnable on a partially-migrated database.
+--
+-- Owner DDL role required: 002_enums.sql created this type under the owner role,
+-- so the runtime app role cannot ALTER it (same reason as 050/060).
+--
+-- Traceability: statutory disclosure surfaces
+--   (docs/client-web-architecture.md §6.1u / new §6.1bf,
+--    docs/server-architecture.md §5.10, docs/db-schema.md §3).
+
+ALTER TYPE legal_doc_type ADD VALUE IF NOT EXISTS 'privacy';
+ALTER TYPE legal_doc_type ADD VALUE IF NOT EXISTS 'fee_schedule';
+ALTER TYPE legal_doc_type ADD VALUE IF NOT EXISTS 'service_levels';

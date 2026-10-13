@@ -598,7 +598,14 @@ func needsSuperuser(base string) bool {
 		base == "078_google_student_identity.sql" ||
 		// 080 creates the partner-request intake table/RLS and (re)defines the
 		// SECURITY DEFINER anonymous capture function reassigned to neondb_owner.
-		base == "080_partner_requests.sql"
+		base == "080_partner_requests.sql" ||
+		// 081 ALTERs legal_doc_type, which 002_enums.sql created under the owner
+		// role — the runtime app role cannot alter it (same reason as 050/060).
+		base == "081_legal_document_types.sql" ||
+		// 082 writes system.terms_documents, a FORCE-RLS table; it toggles FORCE
+		// off around its own inserts and back on before the file ends, so it must
+		// run through the owner pool (same reason as 074/067).
+		base == "082_legal_document_publication.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

@@ -111,6 +111,11 @@ var requiredEnumValues = map[string][]string{
 	"incident_severity": {"debug", "info", "warn", "error", "critical"},
 	"incident_source":   {"server", "client"},
 	"incident_status":   {"unresolved", "resolved", "ignored"},
+	// 081 adds the statutory document types. The public legal read allowlist in
+	// internal/domain/system/legal.go rejects anything absent here, so a missing
+	// label would turn /privacy, /fees and /support-sla into a 400 — logged at
+	// boot rather than discovered on the page.
+	"legal_doc_type": {"privacy", "fee_schedule", "service_levels"},
 }
 
 // requiredColumns maps each relation to the columns the server reads or writes
@@ -405,6 +410,12 @@ var requiredObjectMigrations = map[string]string{
 	"enum incident_status.unresolved": "068_incident_log.sql",
 	"enum incident_status.resolved":   "068_incident_log.sql",
 	"enum incident_status.ignored":    "068_incident_log.sql",
+
+	// Legal document types (081). These three labels are the whole of what
+	// 081 creates, so the enum check is what proves the migration ran.
+	"enum legal_doc_type.privacy":        "081_legal_document_types.sql",
+	"enum legal_doc_type.fee_schedule":   "081_legal_document_types.sql",
+	"enum legal_doc_type.service_levels": "081_legal_document_types.sql",
 }
 
 // migrationOrder extracts the numeric prefix from a migration filename

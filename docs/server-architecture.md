@@ -412,6 +412,32 @@ the REST endpoints above remain the fetch/fallback/mutation path.
  | GET | `/legal/refund-policy` | Public | — | `TermsDoc` | `legal_service.GetRefundPolicy` | §14.6 X-3 |
  | POST | `/legal/terms` | Admin | `{content}` | `TermsDoc` (new version) | `legal_service.PublishTerms` | §12.7 |
  | POST | `/legal/refund-policy` | Admin | `{content}` | `TermsDoc` | `legal_service.PublishRefundPolicy` | §12.7 |
+
+> **Implemented shape (2026-10-13).** The table above is the blueprint. In code
+> there is **one** public route, `GET /legal/terms?type=<doc_type>`, and the
+> blueprint's `/legal/refund-policy` alias is **not** served — the client reads
+> `?type=refund_policy`. There are also no admin publish routes (documents are
+> published by the admin console / a migration).
+>
+> `doc_type` was widened by migration `081_legal_document_types.sql` from
+> `('terms','refund_policy')` to also carry **`privacy`** (the DPDP Act §5
+> notice), **`fee_schedule`** (what a buyer pays and to whom) and
+> **`service_levels`** (the committed timelines), each published by
+> `082_legal_document_publication.sql` as its own public URL `/privacy`, `/fees`
+> and `/support-sla`. The DPDP notice previously existed only as a section inside
+> the Terms row and was not independently linkable or indexable.
+>
+> `internal/domain/system/legal.go` keeps a `legalDocTypes` **allowlist** (not a
+> pass-through — the value is a SQL parameter) and normalises the parameter with
+> trim + lowercase before checking it; an unknown type is a 400. The route name
+> `GetTermsDoc`/`/legal/terms` is retained deliberately so the public read
+> contract and its rate-limit class (`/api/legal/*`, AGENTS.md §3.9) are
+> unchanged.
+>
+> `Repository.CurrentVersions` is **unchanged**: the admissions payment consent
+> snapshot still records only the terms + refund-policy versions, so republishing
+> a notice can never break an admission. The three new labels are read-only
+> public documents and are deliberately excluded from that snapshot.
  
  ### 5.11 Student Profile (`/api/student`)
  

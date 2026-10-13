@@ -104,6 +104,37 @@ var dataRepairs = []DataRepair{
 			  AND contype = 'c'
 			  AND pg_get_constraintdef(oid) LIKE '%admin%')`,
 	},
+	{
+		File: "082_legal_document_publication.sql",
+		Name: "statutory legal documents published (privacy, fee schedule, service levels)",
+		// 082 creates no schema object — it only inserts rows — so the object
+		// guard proves 081 (the enum) ran but says nothing about the content. That
+		// is the 2026-09-30b failure mode again: the labels could be present while
+		// /privacy, /fees and /support-sla rendered an empty state, because
+		// GetCurrentTermsDoc returns ErrNotFound and the page shows "Unable to
+		// load…". True only when the labels exist AND all three have a current row.
+		//
+		// Deliberately NOT scoped to "content matches the migration text": a
+		// production deployment is expected to replace these rows with
+		// counsel-reviewed copy, and the guard must not demand the seed wording.
+		//
+		// Parse-safe by construction, like the 074 entry above: it reads the
+		// labels out of pg_enum and casts doc_type to text instead of comparing
+		// against enum literals. Comparing literals would abort --verify outright
+		// on any database that has not run 081 yet — the enum labels are not
+		// valid input until they commit — turning "pending" into a hard error.
+		Applied: `SELECT (
+			SELECT count(*) FROM pg_enum e
+			JOIN pg_type t ON t.oid = e.enumtypid
+			WHERE t.typname = 'legal_doc_type'
+			  AND e.enumlabel IN ('privacy', 'fee_schedule', 'service_levels')
+		) = 3
+		AND EXISTS (
+			SELECT 1 FROM system.terms_documents d
+			WHERE d.is_current
+			  AND d.doc_type::text IN ('privacy', 'fee_schedule', 'service_levels')
+		)`,
+	},
 }
 
 // MissingDataRepairs returns the migration files whose data-repair effect is

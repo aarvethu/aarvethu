@@ -3179,6 +3179,13 @@ Five user-directed landing changes plus one shared primitive, no server change.
   Eighth-Schedule language note) — **dev seed only**; production updates the row
   via the admin console. There is no standalone `/privacy` route and the
   `legal_doc_type` enum is unchanged.
+
+  > **Superseded 2026-10-13 by §6.1ba.** The slug-id heading rendering and the
+  > hash scroll are **kept** (any section of any published document is still
+  > deep-linkable, e.g. `/privacy#your-rights`). The arrangement itself is not:
+  > the DPDP notice is now a standalone `/privacy` document and the Terms section
+  > is a pointer. The enum changed (`privacy`, `fee_schedule`, `service_levels`
+  > added by 081).
 - **Anti-enumeration.** The partner `Continue` no longer branches on the
   `/auth/email/check` result. The probe is fired best-effort (it still feeds the
   admin `platform.login_attempts` record) but its result is ignored: the UI
@@ -3315,3 +3322,125 @@ Backend: `system.partner_requests` + `system.fn_create_partner_request` (migrati
 CSRF-exempt, strict/IP rate limited, 4KB cap, honeypot) and admin
 `GET/PATCH /api/admin/partner-requests`. See `docs/server-architecture.md` §5.25
 and `docs/db-schema.md` §16.6.
+
+---
+
+### §6.1bf Standalone legal, contact and help surfaces (user-directed, 2026-10-13)
+
+**The gap this closes.** The platform had exactly two published legal documents
+(`/terms`, `/refund-policy`) and one of them was doing a job it could not do. The
+DPDP notice existed only as a `## Privacy Notice` heading inside the Terms row,
+reachable at `/terms#privacy-notice` (§6.1az "option A"). That arrangement fails
+on three counts: an anchor inside another document has **no URL of its own**,
+**no sitemap entry**, and **nothing a consent checkbox can cite**. Every
+comparable marketplace publishes Terms and Privacy Policy as two separate links
+(CollegeDekho's footer). Alongside that, there was **no `/contact` page at all** —
+the footer's only contact affordance was a `mailto:` to one support mailbox —
+while the phone number, refund address and grievance address existed only inside
+a SQL seed, published nowhere a visitor could reach. The Consumer Protection
+(E-Commerce) Rules 2020 and the IT Rules 2021 require the operator, its grievance
+officer and its response timelines to be published; the DPDP Act requires the
+grievance contact inside the notice. Fees were explained only in the Refund
+Policy (money coming back), never what goes out; and the only help page,
+`/guidelines`, is student-gated, so an anonymous visitor had no help and nothing
+search could rank.
+
+**Six new public surfaces.** Three are DB-managed legal documents (new
+`legal_doc_type` labels from `081_legal_document_types.sql`, published by
+`082_legal_document_publication.sql`); three are code-owned marketing pages.
+
+| Route | File | Type | Content source |
+|---|---|---|---|
+| `/privacy` | `app/privacy/page.tsx` | legal doc | `GET /api/legal/terms?type=privacy` |
+| `/fees` | `app/fees/page.tsx` | legal doc | `?type=fee_schedule` |
+| `/support-sla` | `app/support-sla/page.tsx` | legal doc | `?type=service_levels` |
+| `/contact` | `app/contact/page.tsx` | static page | `lib/company.ts` |
+| `/faqs` | `app/faqs/page.tsx` | static page | in-page content |
+| `/how-it-works` | `app/how-it-works/page.tsx` | static page | in-page content |
+
+The three legal routes are thin `LegalDocPage` wrappers, exactly like `/terms` and
+`/refund-policy` — one layout, so version/effective badges, the
+Skeleton/EmptyState/retry states and the cross-link card are identical across all
+five documents. Each adds a `layout.tsx` with `title` / `description` /
+`alternates.canonical`.
+
+**The document index replaced the cross-link card.** `legal-doc-page.tsx` used to
+render a single "Related document" button (Terms ↔ Refund). With five documents
+that is a dead end, so it is now a **"Related documents" list** rendering every
+other document in reading order (agreement → what it costs → how long it takes →
+money back → your data), each with its one-line description. Any legal page now
+reaches every other one in one click.
+
+**`lib/company.ts` is the single source for operator contact details.** Every
+printed address, phone number, mailbox, escalation body and turnaround now reads
+from one module, so `/contact`, the footer and the published documents cannot
+drift. It mirrors the Refund Policy and Privacy Notice rows; because a legal
+document is versioned, **whenever a value there changes the same change must land
+in the document content as a new version** — a published notice is never edited
+in place. `/contact` publishes the registered office, Support, the refund
+mailbox, the named Grievance Officer with the `2 working days` / `30 days`
+targets, the internal escalation ladder (Officer → Head of Data Protection →
+Managing Director), and the three statutory bodies (Data Protection Board,
+National Consumer Helpline, Department of Consumer Affairs). Publishing only the
+first mailbox is what makes a grievance process a dead end.
+
+**Fees and timelines are now first-class documents.** `/fees` separates the
+college fee from the platform fee, states where the admission fee goes (to the
+college **in full** — no cut), defines the 500-free-student / 100-per-lead credit
+rules and the sponsored-placement disclosure, and states plainly that this build
+moves **no real money** (sandbox gateway, mock receipt). `/support-sla` publishes
+the timelines the `app.sla` field always implied: college review (college's own
+window, or our 15-working-day default), support ack/resolve, refund decision and
+credit time, and the appeal path.
+
+**`/faqs` is a native `<details>` accordion.** No JS and no new dependency:
+accessible and keyboard-operable before hydration, and each answer stays in the
+DOM for crawlers. Grouped by audience (getting started, colleges/seats/score,
+applying, fees/credits/refunds, privacy/safety). `/how-it-works` gives the
+six-step journey its own indexable URL; the step content is the same six stages
+the product implements, so it cannot describe a flow that does not exist.
+
+**Wiring.** `site-footer.tsx` gains Privacy Notice, Fee & Charges, Service Levels
+and a real `/contact` link (was a `mailto:`), plus How it works and FAQs in the
+Platform column; the operator line reads `COMPANY_LEGAL_NAME` instead of a
+hardcoded string. `sitemap.ts` gains all six (legal at `0.2` yearly, `/contact`
+`0.5`, `/faqs` `0.6`, `/how-it-works` `0.7`). `robots.ts` is unchanged — these
+are allow-by-default routes. The `/login` consent microline's "How we protect
+your data" link moved from `/terms#privacy-notice` to `/privacy`; the microline
+itself is otherwise untouched (the fuller DPDP block stays removed per the
+2026-10-13 request). All six are public: `app-shell.tsx` renders them through the
+existing TopBar + SiteFooter branch with no change.
+
+**Server-side.** `internal/domain/system/legal.go` replaces the two-value
+`if docType != "terms" && docType != "refund_policy"` check with a
+`legalDocTypes` allowlist (5 entries) and normalises the parameter
+(trim + lowercase) before checking. It remains an allowlist, not a pass-through,
+because the value reaches SQL. `CurrentVersions` is deliberately **unchanged**:
+the payment consent snapshot still records only terms + refund versions, so no
+admission can break because a notice was republished. `legal_test.go` pins the
+allowlist and proves an unknown type is rejected before any database work.
+
+**The guard sees both halves.** 081's three enum labels are registered in
+`requiredEnumValues` / `requiredObjectMigrations`, so a missing label is a boot
+warning. 082 creates no schema object — it only inserts rows — so it is
+registered in `data_repairs.go` as a tracked data repair, the 2026-09-30b lesson:
+labels present but rows absent means `/privacy` renders "Unable to load…" with no
+error anywhere. Its predicate reads the labels from `pg_enum` and casts
+`doc_type::text` rather than comparing enum literals, because literals are not
+valid input until 081 commits — comparing them would **abort `--verify`** instead
+of reporting "pending" (the trap the 074 entry documents). It is also not scoped
+to the seed wording, so counsel-reviewed production copy satisfies it. Both
+migrations route through the owner pool (`needsSuperuser`): 081 because 002
+created the enum under the owner role, 082 because it toggles FORCE off around
+its own inserts on `system.terms_documents` and re-applies it (the 074 pattern).
+
+**Seed.** `server/seed/seed.sql` gains the three rows (each `WHERE NOT EXISTS` on
+`is_current`, so a database that already published its own copy keeps it), the
+Terms `## Privacy Notice` section becomes a pointer to `/privacy`, clause 6 gains
+the pointer, and the Refund Policy links `/contact` + `/fees` + `/support-sla`.
+Production replaces this copy through the admin console as a new version.
+
+Backend: migrations `081_legal_document_types.sql` +
+`082_legal_document_publication.sql`, `legal_doc_type` enum (docs/db-schema.md
+§3), `internal/domain/system/legal.go`. See `docs/server-architecture.md` §5.10
+and `docs/DEPLOYMENT.md` §5.

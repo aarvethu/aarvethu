@@ -471,6 +471,11 @@ export default function LoginPage() {
 // (user-directed 2026-10-13). The fuller DPDP block ("Why we need this",
 // anti-phishing line, rights + grievance footer) was removed by user request
 // (2026-10-13); the consent microline remains. Links are Lumina/T.trust only.
+//
+// The "How we protect your data" link moved from /terms#privacy-notice to
+// /privacy on 2026-10-13: the DPDP notice is now its own versioned, indexed
+// document (081 added the `privacy` doc type), so the consent line can cite a
+// real URL instead of an anchor inside another document.
 function LoginLegalFooter() {
   return (
     <div className="mt-6 border-t pt-4" style={{ borderColor: C.border }}>
@@ -485,7 +490,7 @@ function LoginLegalFooter() {
         </Link>
         . We use your email, OTP/Google verification and basic device info only to
         verify you and prevent misuse.{' '}
-        <Link href="/terms#privacy-notice" className="font-medium underline-offset-2 hover:underline" style={{ color: T.trust }}>
+        <Link href="/privacy" className="font-medium underline-offset-2 hover:underline" style={{ color: T.trust }}>
           How we protect your data
         </Link>
         .
