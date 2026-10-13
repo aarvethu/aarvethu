@@ -1394,7 +1394,7 @@ dedicated page, per §3.7).
 | Logo upload | `features/admin/partners-upload-dialog.tsx` — `createImageBitmap` preview + WEBP-only + byte-level XHR progress via `apiUpload()` | `POST /admin/partners/{id}/image` |
 
 Captions/subtitles/icon rows are removed (image-only clickable tiles). The upload
-path enforces WEBP-only, ≤ 5 MB, min 640×360 and an aspect-ratio band of
+path enforces WEBP-only, ≤ 5 MB, min 640×400 and an aspect-ratio band of
 1.50–1.85 (16:10 → 16:9) on the client for instant UX **and** independently on
 the server, which parses the real WEBP RIFF/VP8/VP8L/VP8X header in pure stdlib
 (`server/internal/domain/partners/webp.go`). The band replaced the former

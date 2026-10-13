@@ -13,6 +13,7 @@ import { I } from '@/components/ui/icons';
 import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/ui/student-feedback';
 import { StudentCard, StudentCardHeader, StudentCardTitle } from '@/components/ui/student-card';
 import { useToast } from '@/lib/toast-context';
+import { useAuth } from '@/lib/auth-context';
 import { ADMIN_HELP } from './help-content';
 import {
   useAdminPartners, useCreatePartner, useUpdatePartner, useDeletePartner, useReorderPartners,
@@ -26,7 +27,11 @@ type Kind = 'learning' | 'career';
 const KIND_LABEL: Record<Kind, string> = { learning: 'Learning Partners', career: 'Career Partners' };
 
 export function PartnersPanel() {
-  const { data, isLoading, error } = useAdminPartners();
+  // Admin reads wait for the exact role (§6.1): do not fire GET /admin/partners
+  // until the session is restored and the admin role is known, avoiding 401s
+  // while the initial /auth/me probe resolves.
+  const { user, loading } = useAuth();
+  const { data, isLoading, error } = useAdminPartners(!loading && user?.role === 'admin');
   const create = useCreatePartner();
   const update = useUpdatePartner();
   const remove = useDeletePartner();

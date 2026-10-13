@@ -663,7 +663,7 @@ export const ADMIN_HELP: Record<string, HelpEntry> = {
   },
   'partners.row.logo': {
     title: 'Replace logo',
-    what: 'Uploads a WEBP logo (max 5 MB, at least 640×360px, ratio 1.50–1.85 — 16:10 to 16:9). The tile cover-crops any accepted ratio, so 16:9 is fine. Until one is uploaded, a placeholder renders.',
+    what: 'Uploads a WEBP logo (max 5 MB, at least 640×400px, ratio 1.50–1.85 — 16:10 to 16:9). The tile cover-crops any accepted ratio, so 16:9 is fine. Until one is uploaded, a placeholder renders.',
     impacts: [
       { portal: 'Public', page: '/ (landing)', effect: 'The uploaded logo replaces the placeholder tile image.' },
     ],

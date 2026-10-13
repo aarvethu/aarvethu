@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	phttp "github.com/aarvethu/server/internal/platform/http"
 )
@@ -25,12 +26,14 @@ import (
 // fixed aspect-[16/10] frame with object-cover, so any ratio in the accepted
 // band renders correctly (cover-cropped, exactly as the shipped 16:9 seed
 // assets already do). The band 1.50–1.85 spans 16:10 (1.60) → 16:9 (1.78) with
-// headroom for both; 800×500 is the recommended upload. The 640×360 floor
-// admits the smallest shipped seed (founding-learning-02.webp).
+// headroom for both; 800×500 is the recommended upload. The 640×400 floor is
+// exactly 16:10 and matches the 049 DB CHECK (width >= 640, height >= 400) —
+// the DB outer wall. Seeded/placeholder rows insert NULL dimensions, so they
+// are unaffected by the floor.
 const (
 	MaxPartnerLogoSize   = 5 << 20 // 5 MB
 	MinPartnerLogoWidth  = 640
-	MinPartnerLogoHeight = 360
+	MinPartnerLogoHeight = 400
 	partnerLogoAspectMin = 1.50
 	partnerLogoAspectMax = 1.85
 )
@@ -194,6 +197,17 @@ func (s *Service) UploadImage(ctx context.Context, tx pgx.Tx, actorEmail, id, fi
 		return nil, err
 	}
 	if err := s.repo.SetImage(ctx, tx, id, key, &width, &height); err != nil {
+		// The just-Put object must never be left behind if the DB rejects the
+		// write (any failure mode), so best-effort delete before returning.
+		_ = s.r2.Delete(ctx, key)
+		// The DB CHECK is the outer wall (049). The service validates against
+		// the same floor first, so a CHECK violation here means the two floors
+		// have drifted; surface a 400 rather than a 500 + incident row.
+		if isPartnerDimensionCheck(err) {
+			return nil, phttp.NewBadRequest(fmt.Sprintf(
+				"logo dimensions %d×%d do not meet the %d×%d minimum",
+				width, height, MinPartnerLogoWidth, MinPartnerLogoHeight))
+		}
 		return nil, mapNotFound(err)
 	}
 	if current.ObjectKey != "" && current.ObjectKey != key {
@@ -393,4 +407,19 @@ func mapNotFound(err error) error {
 		return phttp.NewNotFound("partner not found")
 	}
 	return err
+}
+
+// isPartnerDimensionCheck reports whether err is a Postgres CHECK-constraint
+// violation (SQLSTATE 23514) on a landing_partners size wall (049's
+// landing_partners_width_check / landing_partners_height_check). This is the
+// defence-in-depth path: the service already validates the same floor, so this
+// only fires if the code and DB floors drift again — the admin then sees a 400
+// instead of a 500, no incident row is minted, and the uploaded R2 object is
+// cleaned up.
+func isPartnerDimensionCheck(err error) bool {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
+		return false
+	}
+	return strings.Contains(pgErr.ConstraintName, "landing_partners")
 }

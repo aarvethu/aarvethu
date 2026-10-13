@@ -18,10 +18,12 @@ import type { AdminPartner } from './hooks';
 const MB = 1024 * 1024;
 const MAX_BYTES = 5 * MB;
 // Mirror server/internal/domain/partners/service.go (the server is authoritative
-// per §3.4). The landing tile is a fixed aspect-[16/10] frame with object-cover,
-// so any ratio in the band renders correctly cover-cropped.
+// per §3.4); the 640×400 floor also matches the 049 DB CHECK outer wall
+// (width >= 640, height >= 400). The landing tile is a fixed aspect-[16/10]
+// frame with object-cover, so any ratio in the band renders correctly
+// cover-cropped.
 const MIN_WIDTH = 640;
-const MIN_HEIGHT = 360;
+const MIN_HEIGHT = 400;
 const ASPECT_MIN = 1.5;
 const ASPECT_MAX = 1.85;
 

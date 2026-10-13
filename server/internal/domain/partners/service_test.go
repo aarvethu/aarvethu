@@ -1,6 +1,9 @@
 package partners
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestKindValid(t *testing.T) {
 	if !KindLearning.Valid() || !KindCareer.Valid() {
@@ -45,7 +48,7 @@ func TestValidateLogoDimensions(t *testing.T) {
 	valid := [][2]int{
 		{800, 500},  // 16:10, the recommended upload
 		{1672, 941}, // 16:9, the shipped founding-learning-01 seed
-		{640, 360},  // 16:9, the smallest shipped seed
+		{640, 400},  // 16:10, exactly the floor and the 049 DB CHECK
 		{800, 450},  // 16:9, previously rejected under the 16:10-only gate
 		{1000, 600}, // 5:3 (1.67), inside the band
 		{900, 500},  // 1.80, upper edge of the band
@@ -56,7 +59,9 @@ func TestValidateLogoDimensions(t *testing.T) {
 		}
 	}
 	invalid := [][2]int{
-		{320, 200},   // below the 640×360 floor
+		{320, 200},   // below the 640×400 floor
+		{640, 360},   // 16:9 but below the height floor (the old, drifted gate)
+		{800, 399},   // just under the height floor
 		{1000, 900},  // 1.11, portrait-ish / nearly square
 		{1000, 1000}, // square
 		{1200, 1600}, // portrait
@@ -67,6 +72,18 @@ func TestValidateLogoDimensions(t *testing.T) {
 		if err := validateLogoDimensions(c[0], c[1]); err == nil {
 			t.Fatalf("%d×%d is outside the accepted band and should be rejected", c[0], c[1])
 		}
+	}
+}
+
+// TestValidateLogoDimensionsFloorMessage locks the floor to the error copy so
+// the consts and the message an admin reads can never drift apart.
+func TestValidateLogoDimensionsFloorMessage(t *testing.T) {
+	err := validateLogoDimensions(640, 360)
+	if err == nil {
+		t.Fatal("640×360 should be rejected under the 640×400 floor")
+	}
+	if !strings.Contains(err.Error(), "640×400") {
+		t.Fatalf("error should name the 640×400 floor, got %q", err.Error())
 	}
 }
 

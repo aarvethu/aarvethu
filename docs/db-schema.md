@@ -1074,8 +1074,9 @@ The 7 founding rows are seeded inside the migration using the 038
 the public read orders by kind then position then created_at.
 
 **Upload rules (server-enforced):** WEBP only (extension + `image/webp`
-content-type must agree), ≤ 5 MB, real dimensions ≥ 640×400 and 16:10 aspect
-(±3%). The pure-stdlib parser (`server/internal/domain/partners/webp.go`)
+content-type must agree), ≤ 5 MB, real dimensions ≥ 640×400 (the DB CHECK outer
+wall: `width >= 640`, `height >= 400`) and a 1.50–1.85 aspect-ratio band (16:10
+→ 16:9). The pure-stdlib parser (`server/internal/domain/partners/webp.go`)
 supports VP8 / VP8L / VP8X headers.
 
 ---
