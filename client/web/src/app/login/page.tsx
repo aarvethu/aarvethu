@@ -310,11 +310,6 @@ export default function LoginPage() {
                 />
               </Field>
 
-              <p className="text-[11px] leading-relaxed" style={{ color: C.body }}>
-                We keep you signed in on this device for 30 days. Use Sign out
-                on shared devices.
-              </p>
-
               {/* Renders only for a valid email; opens the Google chooser
                   with that email as login_hint. Never requests an OTP. */}
               {googleStudentEnabled() && EMAIL_RE.test(email) && (
@@ -403,10 +398,6 @@ export default function LoginPage() {
                       <p className="text-[11px]" style={{ color: C.body }}>
                         Never share this code. AARVETHU staff will never call to
                         ask for it.
-                      </p>
-                      <p className="text-[11px]" style={{ color: C.body }}>
-                        We keep you signed in on this device for 30 days. Use
-                        Sign out on shared devices.
                       </p>
                       <button
                         type="button"
