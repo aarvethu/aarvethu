@@ -30,6 +30,7 @@ export function EmailOtpField({
   onChange,
   purpose,
   requireOtp = true,
+  required,
   autoRequest = true,
   disabled = false,
   id,
@@ -37,6 +38,7 @@ export function EmailOtpField({
   autoComplete = 'email',
   hint,
   onVerified,
+  compact = false,
   className = '',
 }: {
   label?: string;
@@ -45,6 +47,8 @@ export function EmailOtpField({
   /** Required when requireOtp is true — the proof-only verification purpose. */
   purpose?: VerifyPurpose;
   requireOtp?: boolean;
+  /** Forces the required (*) marker regardless of requireOtp (console cards). */
+  required?: boolean;
   /** Auto-request a code on a valid blur (default) or wait for an explicit Send. */
   autoRequest?: boolean;
   disabled?: boolean;
@@ -53,6 +57,8 @@ export function EmailOtpField({
   autoComplete?: string;
   hint?: string;
   onVerified?: (token: string | null) => void;
+  /** Denser layout for console cards (tighter OTP row, no helper sentence). */
+  compact?: boolean;
   className?: string;
 }) {
   const [touched, setTouched] = useState(false);
@@ -91,7 +97,7 @@ export function EmailOtpField({
 
   return (
     <div className={className}>
-      <Field label={label} required={active} error={undefined} info={hint}>
+      <Field label={label} required={required ?? active} error={undefined} info={hint}>
         <TInput
           id={id}
           type="email"
@@ -135,7 +141,7 @@ export function EmailOtpField({
       )}
 
       {active && !shapeError && !otp.verified && otp.status !== 'idle' && (
-        <div className="mt-2 space-y-2">
+        <div className={compact ? 'mt-1.5 space-y-1.5' : 'mt-2 space-y-2'}>
           <Field label="Verification code">
             <TInput
               value={otp.otp}
@@ -167,9 +173,11 @@ export function EmailOtpField({
               {otp.busy ? 'Verifying…' : 'Verify email'}
             </button>
           </div>
-          <p className="text-[11px] leading-relaxed" style={{ color: C.body }}>
-            If this mailbox accepts mail, we&apos;ve sent a code. It expires in 10 minutes.
-          </p>
+          {!compact && (
+            <p className="text-[11px] leading-relaxed" style={{ color: C.body }}>
+              If this mailbox accepts mail, we&apos;ve sent a code. It expires in 10 minutes.
+            </p>
+          )}
         </div>
       )}
 

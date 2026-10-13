@@ -13,6 +13,7 @@
 import { useState } from 'react';
 import { Btn, Card, Field, TInput } from '@/components/ui';
 import { I } from '@/components/ui/icons';
+import { EmailOtpField } from '@/components/email-otp-field';
 import { T, C } from '@/lib/tokens';
 import { useUpdateProfile } from '@/features/college/hooks';
 import { SectionSaveFooter, useSectionDraft, useSectionSaveAction } from '../profile/section-save';
@@ -55,6 +56,10 @@ function InfoTile({
 
 export function BasicInfoPanel({ c, embedded = false }: { c: CollegeDetail; embedded?: boolean }) {
   const updateProfile = useUpdateProfile();
+  // Proof-only OTP token for a changed official email (user-directed 2026-10-13).
+  // Changing the official contact without proving the new mailbox lets a
+  // hijacked session reroute admissions mail, so the server enforces it too.
+  const [officialEmailToken, setOfficialEmailToken] = useState<string | null>(null);
 
   // §6.1k — a fresh college faces empty columns, so default to EDIT mode until
   // the basic details are populated (once filled, present the read view with
@@ -86,7 +91,10 @@ export function BasicInfoPanel({ c, embedded = false }: { c: CollegeDetail; embe
   const missing = missingRequired('basic', values);
   const showErrors = dirty;
   const err = (key: string) => fieldError('basic', key, values, showErrors);
-  const invalid = missing.length > 0 || !aboutValid;
+  // The official email only needs a fresh proof when it actually changes.
+  const officialEmailChanged =
+    (basic.value.official_email || '').trim().toLowerCase() !== (c.official_email || '').trim().toLowerCase();
+  const invalid = missing.length > 0 || !aboutValid || (officialEmailChanged && !officialEmailToken);
 
   // Website read-mode link: never double the scheme (https://https://…).
   const websiteHref = c.website
@@ -94,11 +102,14 @@ export function BasicInfoPanel({ c, embedded = false }: { c: CollegeDetail; embe
     : undefined;
 
   async function save() {
-    const payload: Record<string, string | number | null> = {
+    const payload: Record<string, unknown> = {
       ...basic.value,
       students_count: basic.value.students_count ? Number(basic.value.students_count) : null,
       description: about.value,
     };
+    if (officialEmailChanged) {
+      payload.emailVerificationTokens = { official_email: officialEmailToken };
+    }
     await updateProfile.mutateAsync(payload);
     basic.markSaved();
     about.markSaved();
@@ -187,20 +198,34 @@ export function BasicInfoPanel({ c, embedded = false }: { c: CollegeDetail; embe
       {editing ? (
         <div className="grid md:grid-cols-2 gap-3">
           {basicFields.map(({ key, label, placeholder, numeric, year }) => (
-            <Field key={key} label={label} required error={err(key)}>
-              <TInput
+            key === 'official_email' ? (
+              <EmailOtpField
+                key={key}
+                label={label}
+                value={basic.value[key] ?? ''}
+                onChange={(v) => basic.setValue({ ...basic.value, [key]: v })}
+                purpose="verify:college-profile-edit"
+                requireOtp={officialEmailChanged}
                 required
-                placeholder={placeholder}
-                inputMode={numeric ? 'numeric' : undefined}
-                value={basic.value[key]}
-                onChange={(e) => {
-                  let v = e.target.value;
-                  if (year) v = v.replace(/\D/g, '').slice(0, 4);
-                  else if (numeric) v = v.replace(/\D/g, '');
-                  basic.setValue({ ...basic.value, [key]: v });
-                }}
+                onVerified={setOfficialEmailToken}
+                compact
               />
-            </Field>
+            ) : (
+              <Field key={key} label={label} required error={err(key)}>
+                <TInput
+                  required
+                  placeholder={placeholder}
+                  inputMode={numeric ? 'numeric' : undefined}
+                  value={basic.value[key]}
+                  onChange={(e) => {
+                    let v = e.target.value;
+                    if (year) v = v.replace(/\D/g, '').slice(0, 4);
+                    else if (numeric) v = v.replace(/\D/g, '');
+                    basic.setValue({ ...basic.value, [key]: v });
+                  }}
+                />
+              </Field>
+            )
           ))}
         </div>
       ) : (

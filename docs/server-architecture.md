@@ -1230,7 +1230,7 @@ drops the retired Clerk `clerk_id` column.
   `POST /api/auth/email/verify/confirm` (`client/web/src/app/api/auth/email/verify/*`)
   prove mailbox ownership for a form, mint **no** session, and are keyed by a
   purpose from `client/web/src/lib/otp/purposes.ts`
-  (`verify:guide-register|college-login|college-official|college-rep|landing|staff-create`).
+  (`verify:guide-register|college-login|college-official|college-rep|landing|staff-create|partner-request|college-profile-edit`).
   Confirm returns `{verified:true, verificationToken}`.
 - **`verificationToken`.** `<exp>.<hex hmac>` over `email|purpose|exp`
   (SHA-256 HMAC, `OTP_EMAIL_SECRET`), 15-minute TTL, minted by
@@ -1239,9 +1239,16 @@ drops the retired Clerk `clerk_id` column.
   the HMAC and rejects a missing/tampered/wrong-purpose/expired token:
   `identity.Handler.Register` for `role=guide` (`verify:guide-register`) and
   `role=college` (`verify:college-login` on the login email +
-  `verify:college-official` on the official email), and
+  `verify:college-official` on the official email + `verify:college-rep` on the
+  optional representative email when supplied),
   `guide.Handler.CaptureLandingRequest` for `verify:landing` (the honeypot stays
-  silent — a trip returns the benign success before any check). Enforcement is
+  silent — a trip returns the benign success before any check),
+  `partnerreq.Handler.Capture` for `verify:partner-request` (the honeypot stays
+  silent the same way), and the college portal
+  (`catalog.PortalService.UpdateBasicDetails` + `UpdateSection`) for
+  `verify:college-profile-edit` — a changed college-owned email (`official_email`
+  / a schema `input_type='email'` field such as the representative email) must
+  present a valid token; staff-typed edits skip it (Option A). Enforcement is
   active whenever `OTP_EMAIL_SECRET` is set; the client can never assert "verified"
   on its own (trust rule §3.4).
 - **Valkey OTP store.** The web OTP state moved from `platform.email_otps` to
@@ -1276,7 +1283,11 @@ three lightweight tracks (guide / learning / career) submit here.
 - **Domain.** `internal/domain/partnerreq` (model / repository / service /
   handler) — handler → service (validate) → repository → audit (§3.5). The
   service re-validates kind, name (≤120), email shape, optional 10-digit mobile,
-  org (≤160), website (≤300) and message (≤1000) before any write.
+  org (≤160), website (≤300) and message (≤1000) before any write. The handler
+  additionally HMAC-verifies `emailVerificationToken` (`verify:partner-request`)
+  when the honeypot is empty and `OTP_EMAIL_SECRET` is set — this is the only
+  public capture with a real acted-on email, so mailbox proof is mandatory
+  (user-directed 2026-10-13).
 - **Storage.** `system.partner_requests` (migration `080_partner_requests.sql`),
   RLS ENABLE + FORCE with an admin-only policy and **no public policy**; the
   unauthenticated insert goes through the SECURITY DEFINER

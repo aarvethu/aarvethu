@@ -302,6 +302,27 @@ func (h *PortalHandler) GetMotivation(w http.ResponseWriter, r *http.Request) {
 	phttp.JSON(w, http.StatusOK, m)
 }
 
+// extractEmailTokens pulls the reserved `emailVerificationTokens` map out of a
+// profile/section patch body and removes it from the persisted fields. The map
+// is field-key → proof-only token, verified server-side (user-directed
+// 2026-10-13).
+func extractEmailTokens(fields map[string]interface{}) map[string]string {
+	raw, ok := fields["emailVerificationTokens"]
+	if !ok {
+		return nil
+	}
+	delete(fields, "emailVerificationTokens")
+	out := map[string]string{}
+	if m, ok := raw.(map[string]interface{}); ok {
+		for k, v := range m {
+			if s, ok := v.(string); ok && s != "" {
+				out[k] = s
+			}
+		}
+	}
+	return out
+}
+
 // UpdateProfile handles PATCH /college/profile (basic details).
 func (h *PortalHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	collegeID, ok := h.requireCollege(w, r)
@@ -314,7 +335,11 @@ func (h *PortalHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if err := h.svc.UpdateBasicDetails(r.Context(), tx, collegeID, fields); err != nil {
+	tokens := extractEmailTokens(fields)
+	// Only the college's own role proves mailbox ownership; staff edits are
+	// blur-shape-only by design (Option A).
+	enforce := pmw.GetRole(r.Context()) == "college"
+	if err := h.svc.UpdateBasicDetails(r.Context(), tx, collegeID, fields, tokens, enforce); err != nil {
 		phttp.WriteError(w, err)
 		return
 	}
@@ -392,7 +417,9 @@ func (h *PortalHandler) UpdateSection(section string) http.HandlerFunc {
 			phttp.Error(w, http.StatusBadRequest, "invalid request body")
 			return
 		}
-		if err := h.svc.UpdateSection(r.Context(), tx, collegeID, section, fields); err != nil {
+		tokens := extractEmailTokens(fields)
+		enforce := pmw.GetRole(r.Context()) == "college"
+		if err := h.svc.UpdateSection(r.Context(), tx, collegeID, section, fields, tokens, enforce); err != nil {
 			phttp.WriteError(w, err)
 			return
 		}

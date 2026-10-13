@@ -13,6 +13,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import { Btn, Card, Field, TInput, SearchSelect } from '@/components/ui';
 import { I } from '@/components/ui/icons';
+import { EmailOtpField } from '@/components/email-otp-field';
 import { StudentBadge } from '@/components/ui/student-feedback';
 import { T, C } from '@/lib/tokens';
 import { collegeImage } from '@/lib/campus-photo';
@@ -83,6 +84,9 @@ export function LegalPanel({ c, embedded = false }: { c: CollegeDetail; embedded
 
 export function RepresentativePanel({ c, embedded = false }: { c: CollegeDetail; embedded?: boolean }) {
   const updateSection = useUpdateSection();
+  // Proof-only OTP token for a changed representative email (user-directed
+  // 2026-10-13); mirrors the same server-side enforcement as the basic card.
+  const [emailToken, setEmailToken] = useState<string | null>(null);
   const rep = useSectionDraft<Record<string, string>>({
     name: c.representative?.name || '', designation: c.representative?.designation || '',
     email: c.representative?.email || '', mobile: c.representative?.mobile || '',
@@ -93,11 +97,16 @@ export function RepresentativePanel({ c, embedded = false }: { c: CollegeDetail;
   // server-side in requiredSectionFields["representative"].
   const missing = missingRequired('representative', rep.value);
   const err = (key: string) => fieldError('representative', key, rep.value, rep.dirty);
+  const emailChanged =
+    (rep.value.email || '').trim().toLowerCase() !== (c.representative?.email || '').trim().toLowerCase();
+  const invalid = missing.length > 0 || (emailChanged && !emailToken);
   async function save() {
-    await updateSection.mutateAsync({ section: 'representative', data: rep.value as Record<string, unknown> });
+    const data: Record<string, unknown> = { ...rep.value };
+    if (emailChanged) data.emailVerificationTokens = { email: emailToken };
+    await updateSection.mutateAsync({ section: 'representative', data });
     rep.markSaved();
   }
-  const { inCard } = useSectionSaveAction('representative', { dirty: rep.dirty, pending: updateSection.isPending, error, invalid: missing.length > 0, save });
+  const { inCard } = useSectionSaveAction('representative', { dirty: rep.dirty, pending: updateSection.isPending, error, invalid, save });
   return (
     <SectionCard embedded={embedded} title="Official Representative" subtitle="The point of contact for admission and portal enquiries.">
       <div className="grid md:grid-cols-2 gap-3">
@@ -105,10 +114,24 @@ export function RepresentativePanel({ c, embedded = false }: { c: CollegeDetail;
           [['name', 'Name', true], ['designation', 'Designation', true], ['email', 'Official email', true],
             ['mobile', 'Official mobile', true], ['department', 'Department', true]] as [keyof typeof rep.value, string, boolean][]
         ).map(([k, l, required]) => (
-          <Field key={k} label={l} required={required} error={err(k)}><TInput required={required} value={rep.value[k] || ''} onChange={(e) => rep.setValue({ ...rep.value, [k]: e.target.value })} /></Field>
+          k === 'email' ? (
+            <EmailOtpField
+              key={k}
+              label={l}
+              value={rep.value[k] || ''}
+              onChange={(v) => rep.setValue({ ...rep.value, email: v })}
+              purpose="verify:college-profile-edit"
+              requireOtp={emailChanged}
+              required
+              onVerified={setEmailToken}
+              compact
+            />
+          ) : (
+            <Field key={k} label={l} required={required} error={err(k)}><TInput required={required} value={rep.value[k] || ''} onChange={(e) => rep.setValue({ ...rep.value, [k]: e.target.value })} /></Field>
+          )
         ))}
       </div>
-      {!inCard && <SectionSaveFooter dirty={rep.dirty} pending={updateSection.isPending} error={error} invalid={missing.length > 0} invalidMessage="Fill every required field (marked *) before saving." onSave={save} />}
+      {!inCard && <SectionSaveFooter dirty={rep.dirty} pending={updateSection.isPending} error={error} invalid={invalid} invalidMessage="Verify the new email, then fill every required field (marked *) before saving." onSave={save} />}
     </SectionCard>
   );
 }

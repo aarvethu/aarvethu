@@ -3247,10 +3247,17 @@ Five user-directed landing changes plus one shared primitive, no server change.
   (`/api/auth/email/otp/*`) are untouched.
 - **Wired forms.** guide-register email (`verify:guide-register`); partner
   registration official (`verify:college-official`) + login
-  (`verify:college-login`) email — representative email is blur-only; Ask a Guide
-  email (`verify:landing`). The login, staff-login, support create-college and
-  admin users-panel email fields are blur-validate only. The student `/login`
-  email stays Google-GIS-only (blur-validate → `login_hint`).
+  (`verify:college-login`) + representative (`verify:college-rep`) email; Ask a
+  Guide email (`verify:landing`); the lightweight `/partner` guide/learning/career
+  capture email (`verify:partner-request`); a changed logged-in college-owned
+  email — the basic official email, the representative email (schema
+  `input_type='email'`), and schema-rendered email fields
+  (`verify:college-profile-edit`). The login, staff-login, support create-college
+  and admin users-panel email fields are blur-validate only. Staff-typed
+  addresses (admin staff-create, support college-create) are **blur-only by
+  design (Option A)**: the typist does not own the mailbox, so inline OTP is
+  uncompletable — proof happens at that holder's first OTP login. The student
+  `/login` email stays Google-GIS-only (blur-validate → `login_hint`).
 - **Valkey store.** `src/lib/otp/valkey-store.ts` (ioredis, atomic Lua, native
   10-minute TTL + expiry tombstone) selected by `OTP_STORE_BACKEND=valkey` /
   `OTP_VALKEY_URL`; `otp-store.ts` is the selector; `src/lib/otp/store.ts` (DB)

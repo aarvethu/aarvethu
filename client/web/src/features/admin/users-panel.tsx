@@ -27,6 +27,10 @@ export function UsersPanel() {
 
   const users = data?.users ?? [];
 
+  // Staff-typed address is blur-shape-only by design (Option A, user-directed
+  // 2026-10-13): the superadmin does not own the mailbox, so inline OTP is
+  // uncompletable — the holder proves it at their first /superadmin OTP login.
+  // Save stays blocked on a malformed shape only.
   const submitCreate = () => {
     setError('');
     setEmailTouched(true);

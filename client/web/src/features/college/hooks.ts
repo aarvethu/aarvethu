@@ -239,7 +239,7 @@ export function useUpdateProfile() {
   const qc = useQueryClient();
   const target = useCollegeEditTarget();
   return useMutation({
-    mutationFn: (data: Record<string, string | number | null>) =>
+    mutationFn: (data: Record<string, unknown>) =>
       api<{ message: string }>(`${target.base}/profile`, { method: 'PATCH', body: JSON.stringify(data) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: target.queryKey }),
   });

@@ -96,6 +96,34 @@ func (r *Repository) GetCollegeColumns(ctx context.Context, tx pgx.Tx, collegeID
 	return out, nil
 }
 
+// GetSectionColumn reads one stored column of a 1:1 college section table. The
+// table and column come only from the fixed sectionTables registry, never
+// request input. A section that was never saved has no row and returns "".
+func (r *Repository) GetSectionColumn(ctx context.Context, tx pgx.Tx, collegeID, section, column string) (string, error) {
+	cfg, ok := sectionTables[section]
+	if !ok {
+		return "", fmt.Errorf("unknown section: %s", section)
+	}
+	col, ok := cfg.cols[column]
+	if !ok {
+		return "", fmt.Errorf("unknown column %s for section %s", column, section)
+	}
+	var out *string
+	err := tx.QueryRow(ctx,
+		fmt.Sprintf(`SELECT %s FROM catalog.%s WHERE college_id = $1::uuid`, col, cfg.table),
+		collegeID).Scan(&out)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if out == nil {
+		return "", nil
+	}
+	return *out, nil
+}
+
 // SetCollegeImageURL records the R2 object key of the college's uploaded
 // building photo (migration 032). RLS colleges_own scopes the write to the
 // caller's own college.

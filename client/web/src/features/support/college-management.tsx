@@ -23,7 +23,7 @@ import {
 } from '@/features/admin/hooks';
 import { PARTNER_OWNERSHIP_TYPES } from '@/lib/india';
 import { useCollegeCategories } from '@/hooks/use-college-categories';
-import { emailError } from '@/lib/email';
+import { emailError, isEmailShape } from '@/lib/email';
 
 const EMPTY_FORM: CreateCollegeInput = { name: '', category_ids: [], ownership: '', state: '', city: '', official_email: '', rep_name: '', rep_designation: '', rep_email: '', rep_mobile: '' };
 
@@ -58,6 +58,7 @@ export function CollegeManagement() {
   const [deleteReason, setDeleteReason] = useState('');
   const [officialEmailTouched, setOfficialEmailTouched] = useState(false);
   const [repEmailTouched, setRepEmailTouched] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const openCollege = (college: CollegeRow | null) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -100,8 +101,25 @@ export function CollegeManagement() {
       <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Create college account">
         <form className="space-y-4" onSubmit={(event) => {
           event.preventDefault();
+          // Staff-typed addresses are blur-shape-only by design (Option A,
+          // user-directed 2026-10-13): the typist does not own the mailbox, so
+          // inline OTP is uncompletable — mailbox proof happens at that
+          // holder's first OTP login. The save is still blocked on a malformed
+          // shape, mirroring the server's adminEmailRegex.
+          setOfficialEmailTouched(true);
+          setRepEmailTouched(true);
+          if (!isEmailShape(form.official_email)) {
+            setFormError('Please enter a valid official email.');
+            return;
+          }
+          if (form.rep_email && !isEmailShape(form.rep_email)) {
+            setFormError('Please enter a valid representative email.');
+            return;
+          }
+          setFormError('');
           create.mutate(form, { onSuccess: (value) => { setShowCreate(false); setForm(EMPTY_FORM); showCredentials(value); } });
         }}>
+          {formError ? <StudentInlineError>{formError}</StudentInlineError> : null}
           {create.error ? <StudentInlineError>{create.error instanceof Error ? create.error.message : 'Unable to create the account.'}</StudentInlineError> : null}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Institution name"><TInput required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>

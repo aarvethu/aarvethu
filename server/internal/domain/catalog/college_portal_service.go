@@ -55,6 +55,7 @@ import (
 	"github.com/aarvethu/server/internal/domain/credits"
 	"github.com/aarvethu/server/internal/domain/trustscore"
 	"github.com/aarvethu/server/internal/integration/payment"
+	"github.com/aarvethu/server/internal/platform/emailverify"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 )
 
@@ -156,12 +157,21 @@ type PortalService struct {
 	trust   *trustscore.Service
 	gw      *payment.Service
 	credits *credits.Service
+	// emailSecret is OTP_EMAIL_SECRET — when set, a changed college-owned email
+	// (basic official email / representative email / schema email fields) must
+	// present a valid proof-only verification token (user-directed 2026-10-13).
+	emailSecret string
 }
 
 // NewPortalService creates the portal service.
 func NewPortalService(repo *Repository, r2 ImageStore) *PortalService {
 	return &PortalService{repo: repo, r2: r2, cfg: configschema.NewRepository()}
 }
+
+// SetEmailVerifier wires the shared proof-only email-verification secret so the
+// portal rejects a changed contact email without a valid token. Empty disables
+// enforcement for local/dev setups.
+func (s *PortalService) SetEmailVerifier(secret string) { s.emailSecret = secret }
 
 // SetTrustScore wires the AARVETHU Score engine (optional; nil disables the
 // live score/penalty/growth sections).
@@ -865,7 +875,11 @@ func submitCompletionError(pct int) error {
 
 // UpdateBasicDetails patches the college's own basic fields (profile editor,
 // reference CollegeProfileEditor L1270–1277).
-func (s *PortalService) UpdateBasicDetails(ctx context.Context, tx pgx.Tx, collegeID string, fields map[string]interface{}) error {
+//
+// emailTokens carries the per-field proof-only OTP tokens; enforceEmails is true
+// only for the college's own role (staff-typed edits are blur-only by design,
+// Option A) — a changed official_email then requires a valid token.
+func (s *PortalService) UpdateBasicDetails(ctx context.Context, tx pgx.Tx, collegeID string, fields map[string]interface{}, emailTokens map[string]string, enforceEmails bool) error {
 	allowed := map[string]bool{
 		"name": true, "short_name": true, "established_year": true,
 		"website": true, "official_email": true, "official_phone": true, "alt_phone": true,
@@ -908,6 +922,17 @@ func (s *PortalService) UpdateBasicDetails(ctx context.Context, tx pgx.Tx, colle
 			}
 			if len([]rune(s)) > 300 {
 				return phttp.NewBadRequest(k + " must be 300 characters or fewer")
+			}
+		}
+	}
+	// Proof-only email change (user-directed 2026-10-13, trust rule §3.4). A
+	// changed official email must carry a token minted after the OTP proved the
+	// new mailbox; staff-typed edits skip it (enforceEmails=false) because the
+	// typist does not own the mailbox (Option A).
+	if enforceEmails {
+		if v, ok := fields["official_email"].(string); ok {
+			if err := s.requireEmailProof(ctx, tx, collegeID, "", "official_email", v, emailTokens["official_email"]); err != nil {
+				return err
 			}
 		}
 	}
@@ -1253,13 +1278,27 @@ func (s *PortalService) ReorderCollegePhotos(ctx context.Context, tx pgx.Tx, col
 // numeric strings to numbers (or NULL) and rejects out-of-range values with a
 // field-level 400 — fixing the former 500 when a numeric field arrived as a
 // string ("") or the date column received "".
-func (s *PortalService) UpdateSection(ctx context.Context, tx pgx.Tx, collegeID, section string, fields map[string]interface{}) error {
+func (s *PortalService) UpdateSection(ctx context.Context, tx pgx.Tx, collegeID, section string, fields map[string]interface{}, emailTokens map[string]string, enforceEmails bool) error {
 	// Schema-driven enforcement (Phase 2c): required/min/max/type come from the
 	// Super-Admin profile definition, never from a code map. If the schema
 	// cannot be read the request fails closed rather than skipping validation.
 	schema, err := s.cfg.LoadSchema(ctx, tx)
 	if err != nil {
 		return err
+	}
+	// Proof-only email change (user-directed 2026-10-13): every schema-defined
+	// email field must carry a valid token when its value changes.
+	if enforceEmails {
+		for key := range schemaEmailKeys(schema, section) {
+			v, present := fields[key]
+			if !present {
+				continue
+			}
+			sv, _ := v.(string)
+			if err := s.requireEmailProof(ctx, tx, collegeID, section, key, sv, emailTokens[key]); err != nil {
+				return err
+			}
+		}
 	}
 	required, numeric, dates := schemaSectionRules(schema, section)
 	if err := normalizeSectionFieldsWith(section, fields, numeric, dates); err != nil {
@@ -1320,6 +1359,52 @@ func schemaSectionKey(section string) string {
 		return "infrastructure"
 	}
 	return section
+}
+
+// schemaEmailKeys returns the keys of the section's active email-typed fields.
+func schemaEmailKeys(schema *configschema.Schema, section string) map[string]bool {
+	out := map[string]bool{}
+	for _, f := range schema.FieldsBySection(schemaSectionKey(section)) {
+		if f.InputType == "email" {
+			out[f.Key] = true
+		}
+	}
+	return out
+}
+
+// requireEmailProof rejects a changed college-owned email that does not present
+// a valid proof-only token (user-directed 2026-10-13, trust rule §3.4). An
+// unchanged value or an empty (cleared) value needs no proof. `section` is ""
+// for catalog.colleges columns (basic) or the 1:1 section table slug otherwise.
+func (s *PortalService) requireEmailProof(ctx context.Context, tx pgx.Tx, collegeID, section, key, value, token string) error {
+	if s.emailSecret == "" {
+		return nil
+	}
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return nil
+	}
+	var stored string
+	if section == "" {
+		cols, err := s.repo.GetCollegeColumns(ctx, tx, collegeID, []string{key})
+		if err != nil {
+			return err
+		}
+		stored = toStr(cols[key])
+	} else {
+		v, err := s.repo.GetSectionColumn(ctx, tx, collegeID, section, key)
+		if err != nil {
+			return err
+		}
+		stored = v
+	}
+	if strings.EqualFold(trimmed, strings.TrimSpace(stored)) {
+		return nil
+	}
+	if err := emailverify.Verify(s.emailSecret, token, trimmed, emailverify.PurposeCollegeProfileEdit); err != nil {
+		return phttp.NewBadRequest("please verify the new email before saving")
+	}
+	return nil
 }
 
 // customFieldsFor selects the admin-created (source='custom') values out of a

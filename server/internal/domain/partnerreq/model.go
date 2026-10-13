@@ -69,15 +69,22 @@ type PartnerRequest struct {
 
 // CreateInput is the public POST /api/partner-requests body. Trap is the hidden
 // honeypot — a bot that fills it gets a benign success and no row.
+//
+// EmailVerificationToken is the short-lived, HMAC-signed proof that the visitor
+// owns the email (minted by the web client's EmailOtpField via
+// /api/auth/email/verify/*, purpose verify:partner-request). The handler
+// verifies it before the service persists, so a bot cannot forge a mailbox
+// (user-directed 2026-10-13, trust rule §3.4). It is never stored.
 type CreateInput struct {
-	Kind    string `json:"kind"`
-	Name    string `json:"name"`
-	Email   string `json:"email"`
-	Phone   string `json:"phone"`
-	Org     string `json:"org"`
-	Website string `json:"website"`
-	Message string `json:"message"`
-	Trap    string `json:"trap"`
+	Kind                   string `json:"kind"`
+	Name                   string `json:"name"`
+	Email                  string `json:"email"`
+	Phone                  string `json:"phone"`
+	Org                    string `json:"org"`
+	Website                string `json:"website"`
+	Message                string `json:"message"`
+	Trap                   string `json:"trap"`
+	EmailVerificationToken string `json:"emailVerificationToken,omitempty"`
 }
 
 // CreateResult is the capture outcome. Created=false is the benign honeypot /

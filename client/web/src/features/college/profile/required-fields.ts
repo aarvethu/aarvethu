@@ -6,6 +6,8 @@
 // Keep both sides in sync (§3.4). The scope is deliberately limited to the
 // basic → bank cards; the later cards keep their existing mandatory logic.
 
+import { INVALID_EMAIL_MESSAGE, isEmailShape } from '@/lib/email';
+
 export const REQUIRED_FIELDS: Record<string, readonly string[]> = {
   basic: [
     'name', 'short_name', 'established_year', 'website', 'official_email',
@@ -66,7 +68,10 @@ export function fieldError(
       return undefined;
     }
     case 'official_email':
-      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text) ? undefined : 'Enter a valid email address.';
+    case 'email':
+      // One shape rule platform-wide (user-directed 2026-10-13): the shared
+      // isEmailShape replaces the last divergent copy-pasted regex.
+      return isEmailShape(text) ? undefined : INVALID_EMAIL_MESSAGE;
     case 'pin':
       return /^\d{6}$/.test(text) ? undefined : 'PIN code must be 6 digits.';
     case 'ifsc':

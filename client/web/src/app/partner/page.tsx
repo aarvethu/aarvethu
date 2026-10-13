@@ -19,6 +19,7 @@ import { PageHero } from '@/components/marketing/page-hero';
 import { MarketingSection } from '@/components/marketing/section';
 import { FeatureGrid, type FeatureItem } from '@/components/marketing/feature-grid';
 import { PartnerRegistrationForm } from '@/components/partner-registration-form';
+import { EmailOtpField } from '@/components/email-otp-field';
 import { LuminaPageShell } from '@/components/ui/student-page-shell';
 import { StudentCard } from '@/components/ui/student-card';
 import { StudentInlineError } from '@/components/ui/student-feedback';
@@ -180,6 +181,7 @@ function LightweightPartnerForm({
   const request = usePartnerRequest();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [emailToken, setEmailToken] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
   const [org, setOrg] = useState('');
   const [website, setWebsite] = useState('');
@@ -196,10 +198,11 @@ function LightweightPartnerForm({
     setError('');
     if (!name.trim()) return setError('Please enter your name.');
     if (!isEmailShape(email)) return setError('Please enter a valid email.');
+    if (!emailToken) return setError('Please verify your email before sending.');
     if (phone && !/^[6-9]\d{9}$/.test(phone)) return setError('Enter a valid 10-digit mobile number.');
     if (needsOrg && !org.trim()) return setError('Please enter your organisation name.');
     request.mutate(
-      { kind, name, email, phone, org, website, message, trap },
+      { kind, name, email, phone, org, website, message, trap, emailVerificationToken: emailToken || undefined },
       {
         onSuccess: () => setDone(true),
         onError: (e) => setError(e.message || 'Something went wrong. Please try again.'),
@@ -231,17 +234,14 @@ function LightweightPartnerForm({
             <Field label={needsOrg ? 'Contact name' : 'Your name'} required>
               <TInput value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
             </Field>
-            <Field label="Email" required>
-              <TInput
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                onBlur={() => {
-                  if (email && !isEmailShape(email)) setError('Please enter a valid email.');
-                }}
-                autoComplete="email"
-              />
-            </Field>
+            <EmailOtpField
+              label="Email"
+              value={email}
+              onChange={setEmail}
+              purpose="verify:partner-request"
+              onVerified={setEmailToken}
+              hint="We verify this so we can reach you"
+            />
             <Field label="Mobile number">
               <TInput
                 value={phone}
@@ -286,7 +286,7 @@ function LightweightPartnerForm({
             className="hidden"
           />
 
-          <Btn full onClick={submit} disabled={request.isPending}>
+          <Btn full onClick={submit} disabled={request.isPending || !emailToken}>
             {request.isPending ? 'Sending…' : 'Send request'}
           </Btn>
           {kind === 'guide' && (

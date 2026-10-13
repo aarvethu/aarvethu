@@ -22,6 +22,11 @@ export interface PartnerRequestInput {
   message?: string;
   /** Hidden honeypot — must stay empty for humans. */
   trap?: string;
+  /**
+   * Proof-only mailbox verification token (purpose verify:partner-request)
+   * minted by EmailOtpField; Go HMAC-verifies it before persisting.
+   */
+  emailVerificationToken?: string;
 }
 
 export interface PartnerRequestResult {
@@ -43,6 +48,7 @@ export function usePartnerRequest() {
           website: (input.website ?? '').trim(),
           message: (input.message ?? '').trim(),
           trap: input.trap ?? '',
+          emailVerificationToken: input.emailVerificationToken || undefined,
         }),
       }),
   });

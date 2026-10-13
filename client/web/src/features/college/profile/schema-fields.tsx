@@ -12,10 +12,12 @@
 // bespoke panels. Saves ride the same single path as before (§3.5):
 // PATCH /college/{section}, or PATCH /college/profile for basic/location.
 'use client';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Field, TInput } from '@/components/ui';
 import { StudentBadge } from '@/components/ui/student-feedback';
+import { EmailOtpField } from '@/components/email-otp-field';
+import { INVALID_EMAIL_MESSAGE, isEmailShape } from '@/lib/email';
 import { api } from '@/lib/api-client';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
 import { SectionSaveFooter, useSectionDraft, useSectionSaveAction } from './section-save';
@@ -114,6 +116,7 @@ function fieldError(field: ProfileField, value: unknown, show: boolean): string 
   const blank = isBlank(value);
   if (field.required && blank) return 'Required';
   if (blank) return undefined;
+  if (field.input_type === 'email' && !isEmailShape(String(value))) return INVALID_EMAIL_MESSAGE;
   if (field.input_type === 'number' || field.input_type === 'year') {
     const n = Number(value);
     if (!Number.isFinite(n)) return 'Enter a number.';
@@ -199,17 +202,30 @@ export function SchemaFieldsPanel({ section, college }: { section: string; colle
   }, [fields, college, section]);
 
   const draft = useSectionDraft<Record<string, unknown>>(initial);
+  // Per-field proof-only OTP tokens for changed email fields (user-directed
+  // 2026-10-13). The server verifies each changed address against its token.
+  const [emailTokens, setEmailTokens] = useState<Record<string, string | null>>({});
+  const emailChanged = (field: ProfileField): boolean =>
+    field.input_type === 'email' &&
+    String(draft.value[field.key] ?? '').trim().toLowerCase() !==
+      String(initial[field.key] ?? '').trim().toLowerCase();
   const error = mutation.error
     ? mutation.error instanceof Error
       ? mutation.error.message
       : 'Could not save.'
     : null;
   const show = draft.dirty;
-  const invalid = fields.some((field) => fieldError(field, draft.value[field.key], show));
+  const invalid =
+    fields.some((field) => fieldError(field, draft.value[field.key], show)) ||
+    fields.some((field) => emailChanged(field) && !emailTokens[field.key]);
 
   async function save() {
     const payload: Record<string, unknown> = {};
+    const tokens: Record<string, string> = {};
     for (const field of fields) {
+      if (emailChanged(field) && emailTokens[field.key]) {
+        tokens[field.key] = emailTokens[field.key] as string;
+      }
       const value = draft.value[field.key];
       if (field.input_type === 'checkbox') {
         payload[field.key] = value === true;
@@ -220,8 +236,9 @@ export function SchemaFieldsPanel({ section, college }: { section: string; colle
         payload[field.key] = value ?? '';
       }
     }
+    if (Object.keys(tokens).length > 0) payload.emailVerificationTokens = tokens;
     if (usesProfile) {
-      await updateProfile.mutateAsync(payload as Record<string, string | number | null>);
+      await updateProfile.mutateAsync(payload);
     } else {
       await updateSection.mutateAsync({ section: apiSection, data: payload });
     }
@@ -257,6 +274,21 @@ export function SchemaFieldsPanel({ section, college }: { section: string; colle
                 />
                 {field.label}
               </label>
+            );
+          }
+          if (field.input_type === 'email') {
+            return (
+              <EmailOtpField
+                key={field.key}
+                label={field.label}
+                value={String(value ?? '')}
+                onChange={(v) => draft.setValue({ ...draft.value, [field.key]: v })}
+                purpose="verify:college-profile-edit"
+                requireOtp={emailChanged(field)}
+                required={field.required}
+                onVerified={(token) => setEmailTokens((prev) => ({ ...prev, [field.key]: token }))}
+                compact
+              />
             );
           }
           return (

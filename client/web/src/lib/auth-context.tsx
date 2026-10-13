@@ -83,13 +83,15 @@ import {
    repDesignation?: string;
    repEmail?: string;
    repMobile?: string;
-   // Proof-of-ownership tokens (user-directed 2026-10-13). Verified inline by
-   // EmailOtpField, then HMAC-verified server-side on register. The first covers
-   // the login email (guide register / college portal login email); the second
-   // covers the college's official email.
-   emailVerificationToken?: string;
-   officialEmailVerificationToken?: string;
- }
+// Proof-of-ownership tokens (user-directed 2026-10-13). Verified inline by
+    // EmailOtpField, then HMAC-verified server-side on register. The first covers
+    // the login email (guide register / college portal login email); the second
+    // covers the college's official email; the third the optional representative
+    // email (verified only when provided).
+    emailVerificationToken?: string;
+    officialEmailVerificationToken?: string;
+    repEmailVerificationToken?: string;
+  }
  
  interface AuthContextValue {
     user: AuthUser | null;

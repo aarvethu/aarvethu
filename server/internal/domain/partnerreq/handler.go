@@ -14,9 +14,11 @@ package partnerreq
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/aarvethu/server/internal/platform/emailverify"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	pmw "github.com/aarvethu/server/internal/platform/middleware"
 )
@@ -24,9 +26,15 @@ import (
 // Handler holds the partner-request HTTP handler dependencies.
 type Handler struct {
 	svc *Service
+	// otpEmailSecret authenticates the proof-only email verification token
+	// (OTP_EMAIL_SECRET, shared with the Vercel verify handler). Empty disables
+	// enforcement for local/dev setups.
+	otpEmailSecret string
 }
 
-func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
+func NewHandler(svc *Service, otpEmailSecret string) *Handler {
+	return &Handler{svc: svc, otpEmailSecret: otpEmailSecret}
+}
 
 // Routes registers the partner-request routes (mounted under /api).
 func (h *Handler) Routes(r chi.Router) {
@@ -51,6 +59,17 @@ func (h *Handler) Capture(w http.ResponseWriter, r *http.Request) {
 	if err := phttp.Decode(r, &in); err != nil {
 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
 		return
+	}
+	// Mailbox proof (user-directed 2026-10-13): this is the only public capture
+	// with a real, acted-on email, so the HMAC-signed token is required. The
+	// honeypot stays silent — a bot that trips it gets the benign success before
+	// any proof check, so it never learns an email proof was required. The check
+	// is active only when the shared OTP_EMAIL_SECRET is configured.
+	if strings.TrimSpace(in.Trap) == "" && h.otpEmailSecret != "" {
+		if err := emailverify.Verify(h.otpEmailSecret, in.EmailVerificationToken, in.Email, emailverify.PurposePartnerRequest); err != nil {
+			phttp.Error(w, http.StatusBadRequest, "email verification is required")
+			return
+		}
 	}
 	res, err := h.svc.Capture(r.Context(), tx, in)
 	if err != nil {

@@ -14,6 +14,11 @@ export const VERIFY_PURPOSES = [
   'verify:college-rep',
   'verify:landing',
   'verify:staff-create',
+  // Lightweight partner-interest intake (/partner guide|learning|career).
+  'verify:partner-request',
+  // Logged-in college-owned contact change (basic official email / the
+  // representative email / schema-rendered email fields).
+  'verify:college-profile-edit',
 ] as const;
 
 export type VerifyPurpose = (typeof VERIFY_PURPOSES)[number];

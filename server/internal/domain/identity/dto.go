@@ -53,6 +53,9 @@ RepName         string `json:"repName,omitempty"`
 	// the shared OTP_EMAIL_SECRET is configured.
 	EmailVerificationToken         string `json:"emailVerificationToken,omitempty"`
 	OfficialEmailVerificationToken string `json:"officialEmailVerificationToken,omitempty"`
+	// RepEmailVerificationToken covers the optional representative email — it is
+	// verified only when RepEmail is provided (user-directed 2026-10-13).
+	RepEmailVerificationToken string `json:"repEmailVerificationToken,omitempty"`
 }
  
  // AuthResponse is returned by register and login (without tokens — tokens go in cookies).

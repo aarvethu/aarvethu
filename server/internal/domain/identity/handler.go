@@ -94,6 +94,12 @@ func (h *Handler) verifyProofTokens(req RegisterRequest) error {
 		if err := emailverify.Verify(h.otpEmailSecret, req.OfficialEmailVerificationToken, req.OfficialEmail, emailverify.PurposeCollegeOfficial); err != nil {
 			return phttp.NewBadRequest("please verify the official email before continuing")
 		}
+		// The representative email is optional; verify it only when supplied.
+		if req.RepEmail != "" {
+			if err := emailverify.Verify(h.otpEmailSecret, req.RepEmailVerificationToken, req.RepEmail, emailverify.PurposeCollegeRep); err != nil {
+				return phttp.NewBadRequest("please verify the representative email before continuing")
+			}
+		}
 	}
 	return nil
 }

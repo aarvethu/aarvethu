@@ -153,6 +153,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 
 		portalSvc := catalog.NewPortalService(catalogRepo, r2Svc)
 		portalSvc.SetTrustScore(trustSvc)
+		portalSvc.SetEmailVerifier(cfg.OTPEmailSecret)
 		portalHandler := catalog.NewPortalHandler(portalSvc)
 		portalHandler.Routes(r)
 
@@ -181,7 +182,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		// at /api/admin/partner-requests (migration 080).
 		partnerReqRepo := partnerreq.NewRepository()
 		partnerReqSvc := partnerreq.NewService(partnerReqRepo)
-		partnerReqHandler := partnerreq.NewHandler(partnerReqSvc)
+		partnerReqHandler := partnerreq.NewHandler(partnerReqSvc, cfg.OTPEmailSecret)
 		partnerReqHandler.Routes(r)
 
 		// Student domain — /api/student (profile, saved, compare) for students.

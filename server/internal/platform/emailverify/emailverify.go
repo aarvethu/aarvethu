@@ -55,8 +55,12 @@ func Verify(secret, token, email, purpose string) error {
 // Purposes enforced server-side. Keep in lockstep with the web client's
 // lib/otp/purposes.ts.
 const (
-	PurposeGuideRegister   = "verify:guide-register"
-	PurposeCollegeLogin    = "verify:college-login"
-	PurposeCollegeOfficial = "verify:college-official"
-	PurposeLanding         = "verify:landing"
+	PurposeGuideRegister      = "verify:guide-register"
+	PurposeCollegeLogin       = "verify:college-login"
+	PurposeCollegeOfficial    = "verify:college-official"
+	PurposeCollegeRep         = "verify:college-rep"
+	PurposeLanding            = "verify:landing"
+	PurposeStaffCreate        = "verify:staff-create"
+	PurposePartnerRequest     = "verify:partner-request"
+	PurposeCollegeProfileEdit = "verify:college-profile-edit"
 )

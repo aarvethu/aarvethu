@@ -70,6 +70,7 @@ export function PartnerRegistrationForm({
   // Proof-of-ownership tokens minted by the inline EmailOtpField.
   const [officialEmailToken, setOfficialEmailToken] = useState<string | null>(null);
   const [loginEmailToken, setLoginEmailToken] = useState<string | null>(null);
+  const [repEmailToken, setRepEmailToken] = useState<string | null>(null);
 
   async function submit() {
     if (!consent) {
@@ -83,6 +84,8 @@ export function PartnerRegistrationForm({
     if (!isEmailShape(form.officialEmail)) errors.push('Enter a valid official email.');
     if (!officialEmailToken) errors.push('Please verify the official email.');
     if (!form.repName) errors.push('Official representative name is required.');
+    if (form.repEmail && !isEmailShape(form.repEmail)) errors.push('Enter a valid representative email.');
+    if (form.repEmail && !repEmailToken) errors.push('Please verify the representative email.');
     if (!form.state || !form.city) errors.push('State and city are required.');
     if (!isEmailShape(form.loginEmail)) errors.push('Enter a valid login email for the college portal.');
     if (!loginEmailToken) errors.push('Please verify the college portal login email.');
@@ -116,6 +119,7 @@ export function PartnerRegistrationForm({
         address: form.address,
         emailVerificationToken: loginEmailToken || undefined,
         officialEmailVerificationToken: officialEmailToken || undefined,
+        repEmailVerificationToken: repEmailToken || undefined,
       });
       notify('Institution registered — sign in with the one-time code we email you, then complete your profile to submit for verification.');
       onSuccess?.();
@@ -201,7 +205,9 @@ export function PartnerRegistrationForm({
             label="Official email"
             value={form.repEmail}
             onChange={set('repEmail')}
-            requireOtp={false}
+            purpose="verify:college-rep"
+            requireOtp={Boolean(form.repEmail.trim())}
+            onVerified={setRepEmailToken}
             placeholder="rep@institution.edu"
           />
           <Field label="Official mobile">
