@@ -20,6 +20,7 @@ import { I } from '@/components/ui/icons';
 import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
 import { StudentCard } from '@/components/ui/student-card';
 import { useLegalDoc, type LegalDocType } from '@/hooks/use-legal-doc';
+import { ApiError } from '@/lib/api-client';
 import { PageHero } from '@/components/marketing/page-hero';
 import { MarketingSection } from '@/components/marketing/section';
 import { LuminaPageShell } from '@/components/ui/student-page-shell';
@@ -92,18 +93,47 @@ export const LegalDocPage: React.FC<{ docKey: LegalDocType }> = ({ docKey }) => 
 
   const related = DOC_ORDER.filter((t) => t !== docKey);
 
+  // A not-published document (404) is a publication state, not a failure: the
+  // type is valid but no current row exists — the shape a database has when 081
+  // added the enum label before 082 published its content. It reads differently
+  // from a 5xx (our fault, and it carries a public reference code) and from a
+  // transport failure (the reader's connection), so each gets its own copy.
+  // Before this split all three rendered the same "Unable to load" card.
+  const errorView =
+    error instanceof ApiError && error.status === 404
+      ? {
+          title: `${meta.title} is not published yet`,
+          description: 'This document has not been published yet. Please check back later.',
+          canRetry: false,
+        }
+      : error instanceof ApiError && error.status >= 500
+        ? {
+            title: `Unable to load ${meta.title.toLowerCase()}`,
+            description: error.incidentId
+              ? `Something went wrong on our side. Reference: ${error.incidentId}`
+              : 'Something went wrong on our side. Please try again later.',
+            canRetry: true,
+          }
+        : {
+            title: `Unable to load ${meta.title.toLowerCase()}`,
+            description: 'Please check your connection and try again.',
+            canRetry: true,
+          };
+
   return (
     <LuminaPageShell maxWidth="page" dock={false} className="!p-0">
       {error ? (
         <MarketingSection>
           <EmptyState
-            title={`Unable to load ${meta.title.toLowerCase()}`}
-            description="Please try again later."
+            title={errorView.title}
+            description={errorView.description}
             icon={<I.Info size={28} />}
             action={
-              <Btn variant="outline" onClick={() => refetch()}>
-                Retry
-              </Btn>
+              errorView.canRetry ? (
+                <Btn variant="outline" onClick={() => refetch()}>
+                  Retry
+                </Btn>
+              ) : undefined
             }
           />
         </MarketingSection>

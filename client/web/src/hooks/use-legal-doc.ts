@@ -1,7 +1,7 @@
 // use-legal-doc.ts — TanStack Query hook for the system legal domain.
 // GET /api/legal/terms?type=<docType> (public read of current docs).
 import { useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api-client';
+import { api, ApiError } from '@/lib/api-client';
 
 /**
  * The publishable document types, mirroring the `legal_doc_type` enum
@@ -30,5 +30,24 @@ export function useLegalDoc(docType: LegalDocType) {
   return useQuery<LegalDoc>({
     queryKey: ['legal', docType],
     queryFn: () => api<LegalDoc>(`/legal/terms?type=${docType}`),
+    // Legal documents are versioned and immutable between publications, so a
+    // published row can be trusted for far longer than the 1-minute global
+    // default. A 5-minute stale time stops a remount or refocus from refetching
+    // a static body (and from surfacing a browser-level network flap such as
+    // ERR_NETWORK_CHANGED on a page whose content had already loaded); 30-minute
+    // gc keeps it warm across navigation.
+    staleTime: 5 * 60_000,
+    gcTime: 30 * 60_000,
+    refetchOnWindowFocus: false,
+    // The guidelines page mounts five of these in parallel, so an unpublished
+    // (404) or rejected (400) document must fail immediately rather than
+    // multiply the global 3-retry policy into a wall of requests. A 5xx is
+    // transient: retry it once, then let the page render the reference code.
+    retry: (failureCount, error) => {
+      if (error instanceof ApiError && (error.status === 400 || error.status === 404)) {
+        return false;
+      }
+      return failureCount < 1;
+    },
   });
 }

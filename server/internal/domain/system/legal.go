@@ -5,10 +5,13 @@
 package system
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 
 	pmw "github.com/aarvethu/server/internal/platform/middleware"
 	phttp "github.com/aarvethu/server/internal/platform/http"
@@ -37,10 +40,16 @@ var legalDocTypes = map[string]bool{
 // Handler holds the system domain HTTP handler dependencies.
 type Handler struct {
 	repo *Repository
+	// getTx reads the request transaction the RLS middleware installed. It is a
+	// field, defaulting to pmw.GetTx, so the handler test can exercise the
+	// unpublished-document path without a database: the middleware's context key
+	// is unexported, so a package-external transaction cannot be injected
+	// directly. Production never overrides it.
+	getTx func(context.Context) pgx.Tx
 }
 
 func NewHandler(repo *Repository) *Handler {
-	return &Handler{repo: repo}
+	return &Handler{repo: repo, getTx: pmw.GetTx}
 }
 
 // Routes registers the system routes on the chi router.
@@ -61,23 +70,33 @@ func (h *Handler) GetTermsDoc(w http.ResponseWriter, r *http.Request) {
 	if docType == "" {
 		docType = "terms"
 	}
-	if !legalDocTypes[docType] {
-		phttp.Error(w, http.StatusBadRequest, "unsupported document type")
-		return
-	}
+if !legalDocTypes[docType] {
+ 		phttp.Error(w, http.StatusBadRequest, "unsupported document type")
+ 		return
+ 	}
  
  	// Optional auth context (admin edit identity is not required for read).
- 	tx := pmw.GetTx(r.Context())
+ 	tx := h.getTx(r.Context())
  	if tx == nil {
  		phttp.Error(w, http.StatusInternalServerError, "no transaction")
  		return
  	}
  
-	doc, err := h.repo.GetCurrentTermsDoc(r.Context(), tx, docType)
-	if err != nil {
-		phttp.WriteError(w, err)
-		return
-	}
+ 	doc, err := h.repo.GetCurrentTermsDoc(r.Context(), tx, docType)
+ 	if err != nil {
+ 		// An absent current row is a publication state, not a server fault: a
+ 		// document type the enum admits but nobody has published yet (e.g. a
+ 		// database where 081 ran before 082) must degrade to 404, not 500. A 500
+ 		// here minted an incident row and a TanStack retry storm on exactly the
+ 		// pages that simply had no content. Real failures still reach
+ 		// WriteError and remain 500s.
+ 		if errors.Is(err, ErrNotFound) {
+ 			phttp.Error(w, http.StatusNotFound, "document not published")
+ 			return
+ 		}
+ 		phttp.WriteError(w, err)
+ 		return
+ 	}
 
 	phttp.PublicCache(w)
 	phttp.JSON(w, http.StatusOK, doc)
