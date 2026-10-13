@@ -462,14 +462,13 @@ export default function LoginPage() {
   );
 }
 
-// LoginLegalFooter — the shared legal + trust block for BOTH login modes
-// (user-directed 2026-10-13). Carries the DPDP §5 notice limbs on the surface
-// where consent is given: (i) the data + purpose, (ii) how to exercise rights,
-// (iii) how to complain to the Data Protection Board, plus the anti-phishing
-// line and a PII-free footer. Links are Lumina/T.trust only — no new hex.
+// LoginLegalFooter — the shared consent line for BOTH login modes
+// (user-directed 2026-10-13). The fuller DPDP block ("Why we need this",
+// anti-phishing line, rights + grievance footer) was removed by user request
+// (2026-10-13); the consent microline remains. Links are Lumina/T.trust only.
 function LoginLegalFooter() {
   return (
-    <div className="mt-6 space-y-3 border-t pt-4" style={{ borderColor: C.border }}>
+    <div className="mt-6 border-t pt-4" style={{ borderColor: C.border }}>
       <p className="text-[11px] leading-relaxed text-center" style={{ color: C.body }}>
         By continuing you agree to our{' '}
         <Link href="/terms" className="font-medium underline-offset-2 hover:underline" style={{ color: T.trust }}>
@@ -486,54 +485,6 @@ function LoginLegalFooter() {
         </Link>
         .
       </p>
-
-      <details className="rounded-xl border px-3 py-2 text-[11px]" style={{ borderColor: C.border, background: T.bg }}>
-        <summary className="cursor-pointer font-medium" style={{ color: T.trust }}>
-          Why we need this
-        </summary>
-        <ul className="mt-2 list-disc space-y-1 pl-4" style={{ color: C.body }}>
-          <li>Email — to identify your account and send one-time codes.</li>
-          <li>
-            Google profile (students) — name, email and verified ID only, to sign
-            you in.
-          </li>
-          <li>
-            Device &amp; network info (browser type, approximate region from IP) —
-            to block bots and OTP abuse.
-          </li>
-        </ul>
-        <p className="mt-1" style={{ color: C.body }}>
-          We never sell your data.
-        </p>
-      </details>
-
-      <p className="text-[11px] leading-relaxed" style={{ color: C.body }}>
-        Never share a code. AARVETHU staff will never call to ask for it.
-      </p>
-
-      <p className="text-[11px] leading-relaxed" style={{ color: C.body }}>
-        You can access, correct or delete your data and withdraw consent anytime
-        via Support. Grievance Officer:{' '}
-        <a href="mailto:grievance@aarvethu.com" style={{ color: T.trust }}>
-          grievance@aarvethu.com
-        </a>{' '}
-        · Support: 8825454486 /{' '}
-        <a href="mailto:refund@aarvethu.com" style={{ color: T.trust }}>
-          refund@aarvethu.com
-        </a>
-        . Unresolved complaints may be raised before the Data Protection Board of
-        India.
-      </p>
-
-      <div
-        className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px]"
-        style={{ color: C.muted }}
-      >
-        <span>Protected by rate limiting &amp; device checks</span>
-        <Link href="/terms" style={{ color: C.muted }}>Terms</Link>
-        <Link href="/refund-policy" style={{ color: C.muted }}>Refund</Link>
-        <span>Reference shown on errors</span>
-      </div>
     </div>
   );
 }
