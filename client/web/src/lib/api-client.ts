@@ -45,7 +45,7 @@ export const MOBILE_REQUIRED_EVENT = 'aarvethu:mobile-required';
 export class ApiError extends Error {
   constructor(
     public status: number,
-    public body: { error: string; fields?: Record<string, string> },
+    public body: { error: string; fields?: Record<string, string>; code?: string },
     /** Public incident reference (X-Incident-Id) for 5xx, when present. */
     public incidentId?: string,
     /** Correlation id (X-Request-ID) for support triage. */
@@ -69,7 +69,7 @@ export class ApiTransportError extends Error {
 export class RateLimitError extends ApiError {
   constructor(
     public retryAfterMs: number,
-    body: { error: string; fields?: Record<string, string> },
+    body: { error: string; fields?: Record<string, string>; code?: string },
   ) {
     super(429, body);
     this.name = 'RateLimitError';
@@ -95,12 +95,16 @@ export type UploadProgress = { loaded: number; total: number; percent: number };
 // an empty body, malformed JSON) becomes an HTTP-status message so a stale
 // server or missing route self-diagnoses in the UI instead of the opaque
 // "request failed".
-async function readErrorBody(res: Response): Promise<{ error: string; fields?: Record<string, string> }> {
+async function readErrorBody(res: Response): Promise<{ error: string; fields?: Record<string, string>; code?: string }> {
   const fallback = { error: `Request failed (HTTP ${res.status}).` };
   try {
-    const body = (await res.json()) as { error?: unknown; fields?: Record<string, string> };
+    const body = (await res.json()) as { error?: unknown; fields?: Record<string, string>; code?: unknown };
     if (body && typeof body === 'object' && typeof body.error === 'string') {
-      return { error: body.error, fields: body.fields };
+      return {
+        error: body.error,
+        fields: body.fields,
+        code: typeof body.code === 'string' ? body.code : undefined,
+      };
     }
   } catch {
     // Non-JSON body — keep the HTTP-status fallback.
@@ -117,12 +121,16 @@ async function toApiError(res: Response): Promise<ApiError> {
   const incidentId = res.headers.get('X-Incident-Id') || undefined;
   const body = await readErrorBody(res);
   if (res.status >= 500) {
+    // Keep the friendly copy but preserve any machine-readable origin code
+    // (e.g. GOOGLE_CLIENT_ID_MISSING / BRIDGE_SECRET_MISSING) so the UI can
+    // render config-specific guidance instead of a generic failure.
     return new ApiError(
       res.status,
       {
         error: incidentId
           ? `Something went wrong on our side. Reference: ${incidentId}`
           : 'Something went wrong on our side. Please try again.',
+        code: body.code,
       },
       incidentId,
       requestId,

@@ -18,7 +18,7 @@ export type MintOutcome =
       refreshToken: string;
       setCookies: string[];
     }
-  | { ok: false; status: number; error: string };
+  | { ok: false; status: number; error: string; code?: string };
 
 export async function mintSession(
   email: string,
@@ -49,7 +49,14 @@ export async function mintGoogleSession(
 async function callBridge(path: string, body: string): Promise<MintOutcome> {
   const cfg = getConfig();
   if (!cfg.secret) {
-    return { ok: false, status: 500, error: 'Auth bridge is not configured' };
+    // Origin-tagged (A2): distinguish a Vercel-side missing OTP_EMAIL_SECRET
+    // from a Go-side bridge 503 without ever logging the secret.
+    return {
+      ok: false,
+      status: 500,
+      error: 'Auth bridge is not configured',
+      code: 'BRIDGE_SECRET_MISSING',
+    };
   }
 
   const signature = signBody(cfg.secret, body);
@@ -68,12 +75,24 @@ async function callBridge(path: string, body: string): Promise<MintOutcome> {
       cache: 'no-store',
     });
   } catch {
-    return { ok: false, status: 502, error: 'The service is unavailable. Please try again.' };
+    return {
+      ok: false,
+      status: 502,
+      error: 'The service is unavailable. Please try again.',
+      code: 'BRIDGE_UNREACHABLE',
+    };
   }
 
   if (!res.ok) {
     const payload = (await res.json().catch(() => ({}))) as { error?: string };
-    return { ok: false, status: res.status, error: payload.error || 'Login failed' };
+    // Log the Go status only — never the JWT/HMAC/body (§5.24).
+    console.warn(JSON.stringify({ event: 'go_bridge_error', path, status: res.status }));
+    return {
+      ok: false,
+      status: res.status,
+      error: payload.error || 'Login failed',
+      code: `GO_BRIDGE_${res.status}`,
+    };
   }
 
   const payload = (await res.json()) as {

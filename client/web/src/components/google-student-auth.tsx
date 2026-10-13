@@ -38,6 +38,13 @@ type GsiIdConfiguration = {
   use_fedcm_for_button?: boolean;
   button_auto_select?: boolean;
   nonce?: string;
+  // Escape hatch for the Chrome 143→145 FedCM migration. GIS's IdConfiguration
+  // has NO `params` field today: the top-level `nonce` above is the documented
+  // GIS contract, and GIS maps it into the FedCM `params.nonce` internally.
+  // Do NOT populate this until Google documents `params` support — GIS would
+  // silently ignore it and the server-side re-check would then 401. Kept only
+  // so a future GIS changelog update has a typed, reviewed place to land.
+  params?: { nonce?: string };
 };
 
 type GsiButtonConfiguration = {
@@ -148,8 +155,16 @@ export function GoogleStudentAuth({
       loginWithGoogle(response.credential, nonceRef.current, rememberRef.current)
         .then((user) => onDoneRef.current(user))
         .catch((e: unknown) => {
-          const msg = (e as { body?: { error?: string } })?.body?.error;
-          setError(msg || 'Could not complete sign-in. Please try again.');
+          const body = (e as { body?: { error?: string; code?: string } })?.body;
+          // A config error is not a credential error — say so plainly instead
+          // of the generic retry copy (A3). Reuses StudentInlineError (Lumina).
+          if (body?.code === 'GOOGLE_CLIENT_ID_MISSING') {
+            setError(
+              'Student sign-in is being set up (missing configuration). The team has been notified — please try the Guide/College tabs or come back after the next deploy.',
+            );
+          } else {
+            setError(body?.error || 'Could not complete sign-in. Please try again.');
+          }
           setBusy(false);
           startedRef.current = false;
         });
@@ -164,6 +179,11 @@ export function GoogleStudentAuth({
     loadGsi()
       .then(() => {
         if (cancelled || !buttonRef.current || !window.google?.accounts?.id) return;
+        // Chrome 143–144 dual-support / 145 enforcement of the FedCM nonce
+        // relocation happens INSIDE Google's gsi/client library. Top-level
+        // nonce is the correct GIS IdConfiguration contract here — do not
+        // "move it into params" (see the params note on the type above).
+        // https://developer.chrome.com/blog/fedcm-chrome-143-updates
         window.google.accounts.id.initialize({
           client_id: clientId,
           callback: handleCredential,
@@ -200,6 +220,9 @@ export function GoogleStudentAuth({
     const gis = window.google?.accounts?.id;
     if (!gis) return;
     setError('');
+    // Top-level nonce is the GIS contract (see the button effect above and the
+    // Chrome 143→145 note on GsiIdConfiguration); the FedCM params migration
+    // is owned by gsi/client.
     gis.initialize({
       client_id: clientId,
       callback: handleCredential,

@@ -3056,6 +3056,23 @@ Five user-directed landing changes plus one shared primitive, no server change.
   guide/college OTP flow plus the whole app are unaffected. There is no root
   middleware (the former Clerk `middleware.ts` is deleted); authorization stays in
   Go. Exactly one public var is added and no client secret is needed.
+- **Chrome 143→145 nonce migration (docs-only, 2026-10-13).** Chrome 143/144
+  warn that "the 'nonce' parameter should be passed within the 'params' object";
+  Chrome 145 discontinues top-level nonce support in the raw FedCM
+  `navigator.credentials.get()` call. That call is made **inside Google's
+  `https://accounts.google.com/gsi/client` library**, not in our code. For GIS,
+  top-level `nonce` on `google.accounts.id.initialize()` is still the documented
+  contract (`IdConfiguration` has no `params` field); the migration is Google's
+  to make and reaches us because we load `gsi/client` live. Do **not** remove or
+  relocate the nonce: removing it drops replay protection, and inventing a
+  `params` key would be silently ignored by GIS and then 401 the server
+  re-check. `GsiIdConfiguration` carries a typed, disabled `params?` escape
+  hatch for the day GIS documents support, and the server check stays optional
+  (`if (nonce && payload.nonce !== nonce)`) so a future params-flow token still
+  verifies on `aud`/`iss`/`exp`/`email_verified`/`sub`. The mint route tags its
+  503s with origin codes (`GOOGLE_CLIENT_ID_MISSING`, `BRIDGE_SECRET_MISSING`,
+  `GO_BRIDGE_*`) so a browser status alone can no longer be mistaken for a nonce
+  problem. See `docs/server-architecture.md` §5.24.
 - **OTP input length.** The login OTP field slices to `NEXT_PUBLIC_OTP_LENGTH`
   (default 6), mirroring the server `OTP_LENGTH`, so the former 7–8 digit
   mismatch cannot occur.

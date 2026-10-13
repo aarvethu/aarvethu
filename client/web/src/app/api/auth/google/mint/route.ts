@@ -23,22 +23,42 @@
 // Traceability: docs/server-architecture.md §5.24, docs/client-web-architecture.md §6.1.
 
 import { NextResponse } from 'next/server';
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { createRemoteJWKSet, decodeJwt, jwtVerify } from 'jose';
 import { mintGoogleSession } from '@/lib/otp/bridge';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// Google is optional at build/runtime: without a client id the student tab
-// renders a configuration notice and this route fails closed with 503.
-const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
 const ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
 const MAX_BODY_BYTES = 4096;
 const JWKS = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
 
+// verifyFailureBooleans extracts present/absent flags from the unverified
+// claims purely for a PII-free server log line. The token is never logged.
+function verifyFailureBooleans(idToken: string): { iss: boolean; aud: boolean; nonce: boolean } {
+  try {
+    const claims = decodeJwt(idToken);
+    return {
+      iss: typeof claims.iss === 'string',
+      aud: claims.aud !== undefined,
+      nonce: typeof claims.nonce === 'string',
+    };
+  } catch {
+    return { iss: false, aud: false, nonce: false };
+  }
+}
+
 export async function POST(request: Request): Promise<NextResponse> {
+  // Read per-request, not at module scope: NEXT_PUBLIC_* is inlined at build
+  // time, but a warm serverless module would otherwise freeze a stale empty
+  // value even after the var is added. Fail closed with a machine-readable code
+  // so the UI/triage can tell this 503 apart from the Go bridge 503.
+  const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
   if (!CLIENT_ID) {
-    return NextResponse.json({ error: 'Student sign-in is not configured yet.' }, { status: 503 });
+    return NextResponse.json(
+      { error: 'Student sign-in is not configured yet.', code: 'GOOGLE_CLIENT_ID_MISSING' },
+      { status: 503 },
+    );
   }
 
   const raw = await request.text();
@@ -69,19 +89,32 @@ export async function POST(request: Request): Promise<NextResponse> {
       audience: CLIENT_ID,
     });
     if (payload.email_verified !== true) throw new Error('email not verified');
+    // Intentionally optional (B2): a future GIS params-flow token may omit the
+    // top-level nonce claim; aud/iss/exp/email_verified/sub still verify it.
     if (nonce && payload.nonce !== nonce) throw new Error('nonce mismatch');
     if (typeof payload.sub !== 'string' || !payload.sub) throw new Error('missing sub');
     if (typeof payload.email !== 'string' || !payload.email) throw new Error('missing email');
     sub = payload.sub;
     email = payload.email;
   } catch {
-    // Never log the token. The payload (and thus sub) is not even parsed here.
-    return NextResponse.json({ error: 'invalid Google credential' }, { status: 401 });
+    // Never log the token or any claim value. Booleans distinguish a Google
+    // JWKS/outage failure from a user-token problem without PII (§5.19).
+    const flags = verifyFailureBooleans(idToken);
+    console.warn(
+      JSON.stringify({ event: 'google_mint_verify_failed', ...flags }),
+    );
+    return NextResponse.json(
+      { error: 'invalid Google credential', code: 'GOOGLE_CREDENTIAL_INVALID' },
+      { status: 401 },
+    );
   }
 
   const minted = await mintGoogleSession(sub, email, rememberMe);
   if (!minted.ok) {
-    return NextResponse.json({ error: minted.error }, { status: minted.status });
+    return NextResponse.json(
+      { error: minted.error, ...(minted.code ? { code: minted.code } : {}) },
+      { status: minted.status },
+    );
   }
 
   const response = NextResponse.json({
