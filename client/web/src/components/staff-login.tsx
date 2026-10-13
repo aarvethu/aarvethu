@@ -102,7 +102,7 @@ export function StaffLogin({
     if (!otp) return setError('Enter the code sent to your email.');
     setBusy(true);
     try {
-      await loginWithEmailOtp(email, expectedRole as AuthRole, otp, false);
+      await loginWithEmailOtp(email, expectedRole as AuthRole, otp);
       router.replace(home);
     } catch (e) {
       // Post-credential cross-role outcome (server ROLE_MISMATCH, 2026-10-13):

@@ -93,7 +93,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: 'request body too large' }, { status: 413 });
   }
 
-  let body: { idToken?: unknown; nonce?: unknown; rememberMe?: unknown };
+  let body: { idToken?: unknown; nonce?: unknown };
   try {
     body = JSON.parse(raw || '{}') as typeof body;
   } catch {
@@ -102,7 +102,6 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const idToken = typeof body.idToken === 'string' ? body.idToken : '';
   const nonce = typeof body.nonce === 'string' ? body.nonce : '';
-  const rememberMe = body.rememberMe === true;
 
   if (!idToken) {
     return NextResponse.json({ error: 'missing Google credential' }, { status: 400 });
@@ -141,7 +140,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  const minted = await mintGoogleSession(sub, email, rememberMe);
+  const minted = await mintGoogleSession(sub, email);
   if (!minted.ok) {
     return NextResponse.json(
       {

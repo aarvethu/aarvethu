@@ -40,6 +40,9 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
     await request<{status: string}>('/auth/email/otp/request', {method: 'POST', body: JSON.stringify({email, role})});
   }, []);
   const loginWithEmailOtp = useCallback(async (email: string, role: 'student', otp: string) => {
+    // Always-long parity with web (user-directed 2026-10-13): no rememberMe
+    // exists here; the Go mint ignores the field and uses the full rolling
+    // RefreshTTL (30d) for every role. Rotation persists the new refresh_token.
     const result = await request<Grant>('/auth/email/otp/verify', {method: 'POST', body: JSON.stringify({email, role, otp})});
     await keepGrant(result);
     setUser(result.user);

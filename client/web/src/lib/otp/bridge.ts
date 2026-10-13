@@ -23,9 +23,8 @@ export type MintOutcome =
 export async function mintSession(
   email: string,
   role: string,
-  rememberMe: boolean,
 ): Promise<MintOutcome> {
-  return callBridge('/auth/email/otp/mint', JSON.stringify({ email, role, rememberMe }));
+  return callBridge('/auth/email/otp/mint', JSON.stringify({ email, role }));
 }
 
 // mintGoogleSession mints the AARVETHU session after the Vercel Google mint
@@ -36,11 +35,10 @@ export async function mintSession(
 export async function mintGoogleSession(
   googleSub: string,
   email: string,
-  rememberMe: boolean,
 ): Promise<MintOutcome> {
   return callBridge(
     '/auth/google/mint',
-    JSON.stringify({ google_sub: googleSub, email, rememberMe }),
+    JSON.stringify({ google_sub: googleSub, email }),
   );
 }
 

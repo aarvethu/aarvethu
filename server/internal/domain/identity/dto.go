@@ -74,9 +74,12 @@ type EmailCheckResponse struct {
 // consumed a valid code. It is never reached by a browser directly; it is
 // authenticated by an HMAC-SHA256 signature over the raw body (OTP_EMAIL_SECRET).
 type EmailOTPMintRequest struct {
-	Email      string `json:"email"`
-	Role       string `json:"role"`
-	RememberMe bool   `json:"rememberMe"`
+	Email string `json:"email"`
+	Role  string `json:"role"`
+	// RememberMe is deprecated and ignored (user-directed 2026-10-13): sessions
+	// are always-long. The field is retained for one release so in-flight Vercel
+	// deployments and old mobile builds still decode; hard-delete next release.
+	RememberMe bool `json:"rememberMe,omitempty"`
 }
 
 // GoogleMintRequest is the body for POST /auth/google/mint — the internal
@@ -90,9 +93,11 @@ type EmailOTPMintRequest struct {
 // platform.users.google_sub. Email is the Google-verified email and is the
 // first-link join key.
 type GoogleMintRequest struct {
-	GoogleSub  string `json:"google_sub"`
-	Email      string `json:"email"`
-	RememberMe bool   `json:"rememberMe"`
+	GoogleSub string `json:"google_sub"`
+	Email     string `json:"email"`
+	// RememberMe is deprecated and ignored (user-directed 2026-10-13): sessions
+	// are always-long. Retained for one release for backward compatibility.
+	RememberMe bool `json:"rememberMe,omitempty"`
 }
 
 // MintResponse is the bridge's reply: the user plus the freshly issued tokens.

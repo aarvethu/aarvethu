@@ -1,13 +1,14 @@
  package middleware
  
- import (
- 	"context"
- 	"crypto/rand"
- 	"encoding/base64"
- 	"net/http"
- 
- 	"github.com/valkey-io/valkey-go"
- )
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"net/http"
+	"time"
+
+	"github.com/valkey-io/valkey-go"
+)
  
 // CSRF implements the double-submit token pattern (server-architecture.md §5.1,
 // auth endpoints). Applies to POST, PATCH, DELETE only. GET/HEAD/OPTIONS pass
@@ -106,17 +107,19 @@ func isCSRFExempt(path string) bool {
  
 // IssueCSRFToken generates a random 32-byte CSRF token and sets it as a
 // non-HttpOnly cookie. Called by the identity service on login/register/otp-verify
-// (session bootstrap) and on refresh (session recovery / rotation).
- func IssueCSRFToken(w http.ResponseWriter, isProduction bool) {
+// (session bootstrap) and on refresh (session recovery / rotation). ttl is the
+// session lifetime the cookie must track — the CSRF heuristic must expire with
+// the refresh cookie, not on a hardcoded window (user-directed 2026-10-13).
+ func IssueCSRFToken(w http.ResponseWriter, isProduction bool, ttl time.Duration) {
  	b := make([]byte, 32)
  	_, _ = rand.Read(b)
  	token := base64.StdEncoding.EncodeToString(b)
- 
+
  	http.SetCookie(w, &http.Cookie{
  		Name:     "aarvethu_csrf",
  		Value:    token,
  		Path:     "/",
- 		MaxAge:   86400 * 30, // 30 days
+ 		MaxAge:   int(ttl.Seconds()),
  		HttpOnly: false,       // JS must read this to set the X-CSRF-Token header
  		Secure:   isProduction,
  		SameSite: http.SameSiteLaxMode,

@@ -91,7 +91,6 @@ export default function LoginPage() {
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [notRegistered, setNotRegistered] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   // Resend cooldown (seconds). The server also enforces a 60s per-email
@@ -224,7 +223,7 @@ export default function LoginPage() {
     }
     setBusy(true);
     try {
-      const authed = await loginWithEmailOtp(email, activeRole, otp, rememberMe);
+      const authed = await loginWithEmailOtp(email, activeRole, otp);
       finish(authed);
     } catch (e) {
       if (handleRoleMismatch(e)) {
@@ -291,7 +290,6 @@ export default function LoginPage() {
                   the "being set up" notice in its place when unconfigured. */}
               <GoogleStudentAuth
                 email={email}
-                rememberMe={rememberMe}
                 triggerNonce={triggerNonce}
                 onDone={finish}
               />
@@ -312,10 +310,10 @@ export default function LoginPage() {
                 />
               </Field>
 
-              <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: C.body }}>
-                <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
-                Keep me signed in for 30 days
-              </label>
+              <p className="text-[11px] leading-relaxed" style={{ color: C.body }}>
+                We keep you signed in on this device for 30 days. Use Sign out
+                on shared devices.
+              </p>
 
               {/* Renders only for a valid email; opens the Google chooser
                   with that email as login_hint. Never requests an OTP. */}
@@ -406,10 +404,10 @@ export default function LoginPage() {
                         Never share this code. AARVETHU staff will never call to
                         ask for it.
                       </p>
-                      <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: C.body }}>
-                        <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
-                        Keep me signed in for 30 days
-                      </label>
+                      <p className="text-[11px]" style={{ color: C.body }}>
+                        We keep you signed in on this device for 30 days. Use
+                        Sign out on shared devices.
+                      </p>
                       <button
                         type="button"
                         onClick={resend}

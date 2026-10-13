@@ -118,7 +118,7 @@
  |---|---|---|---|---|---|---|
  | POST | `/auth/register` | Public | `{email, mobile, role, name, dob?, otp?, ...}` | `{user}` (no session minted — sign-in is email OTP / Google) | `identity.Service.Register` | §14.3 S-1, §2.1 |
   | POST | `/auth/email/check` | Public | `{email}` | `{registered: boolean}` | `identity.Service.CheckEmailRegistered` | `/login` partner email-existence probe — boolean only, no account metadata (three-tab login, client-web-architecture.md §6.1ay/§6.1ba); also records the silent unregistered guide/college `platform.login_attempts` feed |
-  | POST | `/auth/email/otp/mint` | Internal (HMAC) | `{email, role, rememberMe}` | `{user, access_token, refresh_token}` + `Set-Cookie: aarvethu_at, aarvethu_rt, aarvethu_csrf` | `identity.Service.MintEmailSession` | Session-mint bridge called by the Vercel OTP verify handler after it consumed a valid code. Authenticated by `X-Internal-Signature` (HMAC-SHA256 over the raw body, `OTP_EMAIL_SECRET`) + a fresh `X-Internal-Timestamp`; never browser-callable. Auto-provisions students, stamps `email_verified_at`, claims landing requests, writes the `Login` audit row + `platform.sessions` (server-architecture.md §5.24) |
+  | POST | `/auth/email/otp/mint` | Internal (HMAC) | `{email, role}` (`rememberMe` deprecated/ignored) | `{user, access_token, refresh_token}` + `Set-Cookie: aarvethu_at, aarvethu_rt, aarvethu_csrf` | `identity.Service.MintEmailSession` | Session-mint bridge called by the Vercel OTP verify handler after it consumed a valid code. Authenticated by `X-Internal-Signature` (HMAC-SHA256 over the raw body, `OTP_EMAIL_SECRET`) + a fresh `X-Internal-Timestamp`; never browser-callable. Auto-provisions students, stamps `email_verified_at`, claims landing requests, writes the `Login` audit row + `platform.sessions` (server-architecture.md §5.24). Sessions are always-long (user-directed 2026-10-13): every mint uses the full `JWT_REFRESH_TTL` (default 30d) |
   | POST | `/auth/refresh` | Public | (reads `aarvethu_rt` cookie) | `{accessToken, refreshToken}` + rotates `Set-Cookie` | `auth_service.Refresh` | Token rotation |
  | POST | `/auth/logout` | Authenticated | — | `204` + `Set-Cookie: ...; Max-Age=0` (clears cookies) | `auth_service.Logout` | §14.6 X-2 |
  | GET | `/auth/me` | Authenticated | — | `{user}` | `auth_service.Me` | Session restore |
@@ -1146,9 +1146,9 @@ drops the retired Clerk `clerk_id` column.
     handler (`client/web/src/app/api/auth/email/otp/request/route.ts`):
     generate + `fn_email_otp_store` + Nodemailer `sendMail` (`SMTP_*`,
     `SMTP_SENDER` = AARVETHU). Takes precedence over the `/api/:path*` rewrite.
-  - `POST /api/auth/email/otp/verify {email, role, otp, rememberMe}` — **Vercel**
+  - `POST /api/auth/email/otp/verify {email, role, otp}` — **Vercel**
     handler: `fn_email_otp_consume`, then calls the Go bridge.
-  - `POST /auth/email/otp/mint {email, role, rememberMe}` — **Go** bridge
+  - `POST /auth/email/otp/mint {email, role}` — **Go** bridge
     (`identity.Handler.EmailOTPMint`). Authenticated by `X-Internal-Signature`
     (HMAC-SHA256 over the raw body with `OTP_EMAIL_SECRET`) + a ±5 min
     `X-Internal-Timestamp`; never browser-callable. Auto-creates students (+500
@@ -1164,7 +1164,7 @@ drops the retired Clerk `clerk_id` column.
     `POST /auth/email/check` stays boolean-only so anonymous probing still learns
     nothing. No one can mint a privileged session from an arbitrary email
     (`077_staff_email_otp.sql`).
-  - `POST /api/auth/google/mint {idToken, nonce?, rememberMe}` — **Vercel** App
+  - `POST /api/auth/google/mint {idToken, nonce?}` — **Vercel** App
     Router handler (`client/web/src/app/api/auth/google/mint/route.ts`) for the
     **Student** tab (user-directed 2026-10-12). Verifies the Google ID token
     locally with `jose` (RS256 against Google JWKS
@@ -1174,7 +1174,7 @@ drops the retired Clerk `clerk_id` column.
     present, and the client `nonce` when sent), then calls the Go bridge. 4 KB
     body cap, 401 on a bad token, 503 when the client id is absent; the raw JWT
     is never logged. The browser only ever calls this route.
-  - `POST /auth/google/mint {google_sub, email, rememberMe}` — **Go** bridge
+  - `POST /auth/google/mint {google_sub, email}` — **Go** bridge
     (`identity.Handler.GoogleMint`). Same
     `X-Internal-Signature`/`X-Internal-Timestamp` HMAC proof as
     `/auth/email/otp/mint`. **Student-only**: a Google-verified email that

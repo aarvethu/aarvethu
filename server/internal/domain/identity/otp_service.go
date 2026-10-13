@@ -55,7 +55,7 @@ func nameFromEmail(email string) string {
 // is already consumed, a registered email used from the wrong surface returns a
 // 403 ROLE_MISMATCH carrying the actual role (2026-10-13) so the client can name
 // it and route to the correct portal. SetEmailVerified/audit run on success.
-func (s *Service) MintEmailSession(ctx context.Context, tx pgx.Tx, email, role string, rememberMe bool, ip, ua string) (*User, string, string, error) {
+func (s *Service) MintEmailSession(ctx context.Context, tx pgx.Tx, email, role string, ip, ua string) (*User, string, string, error) {
 	if email == "" || !emailRegex.MatchString(email) {
 		return nil, "", "", phttp.NewBadRequest("valid email is required")
 	}
@@ -107,7 +107,7 @@ func (s *Service) MintEmailSession(ctx context.Context, tx pgx.Tx, email, role s
 		return nil, "", "", err
 	}
 	tokenHash := HashToken(refreshToken)
-	expiresAt := time.Now().Add(s.rememberTTL(rememberMe))
+	expiresAt := time.Now().Add(s.cfg.RefreshTTL)
 	if err := s.repo.CreateSessionAndAuditLog(ctx, tx, user.ID, tokenHash, ip, ua, expiresAt, user.Email, user.Role, "Login", "session"); err != nil {
 		return nil, "", "", fmt.Errorf("create session: %w", err)
 	}
@@ -129,7 +129,7 @@ func (s *Service) MintEmailSession(ctx context.Context, tx pgx.Tx, email, role s
 // unknown email is auto-provisioned as a student (unusable password marker + 500
 // credits), exactly like the email-OTP path. Linking is idempotent and refuses to
 // move a Google account onto a second platform user.
-func (s *Service) MintGoogleSession(ctx context.Context, tx pgx.Tx, googleSub, email string, rememberMe bool, ip, ua string) (*User, string, string, error) {
+func (s *Service) MintGoogleSession(ctx context.Context, tx pgx.Tx, googleSub, email string, ip, ua string) (*User, string, string, error) {
 	if googleSub == "" {
 		return nil, "", "", phttp.NewBadRequest("google account is required")
 	}
@@ -194,7 +194,7 @@ func (s *Service) MintGoogleSession(ctx context.Context, tx pgx.Tx, googleSub, e
 		return nil, "", "", err
 	}
 	tokenHash := HashToken(refreshToken)
-	expiresAt := time.Now().Add(s.rememberTTL(rememberMe))
+	expiresAt := time.Now().Add(s.cfg.RefreshTTL)
 	if err := s.repo.CreateSessionAndAuditLog(ctx, tx, user.ID, tokenHash, ip, ua, expiresAt, user.Email, user.Role, "Login", "google"); err != nil {
 		return nil, "", "", fmt.Errorf("create session: %w", err)
 	}
@@ -222,14 +222,6 @@ func (s *Service) autoCreateStudent(ctx context.Context, tx pgx.Tx, email string
 		return nil, fmt.Errorf("grant signup credits: %w", err)
 	}
 	return user, nil
-}
-
-// rememberTTL mirrors loginRefreshTTL for the email-OTP/staff flows.
-func (s *Service) rememberTTL(remember bool) time.Duration {
-	if remember {
-		return s.cfg.RefreshTTL
-	}
-	return shortSessionTTL
 }
 
 // ptrTime formats a time as the RFC3339 string the User DTO carries.

@@ -123,12 +123,10 @@ export function googleStudentEnabled(): boolean {
 
 export function GoogleStudentAuth({
   email,
-  rememberMe,
   triggerNonce,
   onDone,
 }: {
   email: string;
-  rememberMe: boolean;
   /** Parent bumps this to open the Google account chooser with the typed email. */
   triggerNonce: number;
   onDone: (user: AuthUser) => void;
@@ -140,13 +138,11 @@ export function GoogleStudentAuth({
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const buttonRef = useRef<HTMLDivElement>(null);
-  const rememberRef = useRef(rememberMe);
   const emailRef = useRef(email);
   const onDoneRef = useRef(onDone);
   const startedRef = useRef(false);
   const nonceRef = useRef<string>('');
 
-  rememberRef.current = rememberMe;
   emailRef.current = email;
   onDoneRef.current = onDone;
   if (!nonceRef.current) nonceRef.current = randomNonce();
@@ -157,7 +153,7 @@ export function GoogleStudentAuth({
       startedRef.current = true;
       setBusy(true);
       setError('');
-      loginWithGoogle(response.credential, nonceRef.current, rememberRef.current)
+      loginWithGoogle(response.credential, nonceRef.current)
         .then((user) => onDoneRef.current(user))
         .catch((e: unknown) => {
           const body = (e as { body?: { error?: string; code?: string; actualRole?: string } })?.body;

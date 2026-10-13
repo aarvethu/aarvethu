@@ -71,7 +71,7 @@ func TestSessionBootstrapSetsAllThreeCookies(t *testing.T) {
 	rr := httptest.NewRecorder()
 
 	svc.SetAuthCookies(rr, "access-token", "refresh-token", 24*time.Hour, false)
-	pmw.IssueCSRFToken(rr, false)
+	pmw.IssueCSRFToken(rr, false, 24*time.Hour)
 
 	names := cookieNames(rr)
 	for _, name := range []string{"aarvethu_at", "aarvethu_rt", "aarvethu_csrf"} {
@@ -83,5 +83,33 @@ func TestSessionBootstrapSetsAllThreeCookies(t *testing.T) {
 		if c.Name == "aarvethu_csrf" && c.Value == "" {
 			t.Error("aarvethu_csrf was set with an empty value")
 		}
+	}
+}
+
+// TestSessionTTLInvariant locks the always-long session invariant (user-directed
+// 2026-10-13): the refresh cookie MaxAge and the CSRF heuristic MaxAge both
+// track the SAME session TTL, and the access cookie stays short. There is no
+// rememberMe fork — every portal (student GIS, guide/college OTP, staff OTP,
+// mobile) mints through this one path with s.cfg.RefreshTTL.
+func TestSessionTTLInvariant(t *testing.T) {
+	const refreshTTL = 720 * time.Hour
+	svc := &Service{cfg: config.JWTConfig{AccessTTL: 15 * time.Minute, RefreshTTL: refreshTTL}}
+	rr := httptest.NewRecorder()
+
+	svc.SetAuthCookies(rr, "access-token", "refresh-token", svc.cfg.RefreshTTL, false)
+	pmw.IssueCSRFToken(rr, false, svc.cfg.RefreshTTL)
+
+	got := map[string]int{}
+	for _, c := range rr.Result().Cookies() {
+		got[c.Name] = c.MaxAge
+	}
+	if want := int(refreshTTL.Seconds()); got["aarvethu_rt"] != want {
+		t.Errorf("aarvethu_rt MaxAge = %d, want %d (RefreshTTL)", got["aarvethu_rt"], want)
+	}
+	if want := int(refreshTTL.Seconds()); got["aarvethu_csrf"] != want {
+		t.Errorf("aarvethu_csrf MaxAge = %d, want %d (must track the session TTL)", got["aarvethu_csrf"], want)
+	}
+	if want := int(svc.cfg.AccessTTL.Seconds()); got["aarvethu_at"] != want {
+		t.Errorf("aarvethu_at MaxAge = %d, want %d (AccessTTL)", got["aarvethu_at"], want)
 	}
 }

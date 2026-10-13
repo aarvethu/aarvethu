@@ -138,10 +138,12 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   the OTP/Google sign-in. Success →
   `consumePendingRedirect(roleHome)`; already-authed visitors bounce to their role
   home; suspended accounts show the 403 inline.
-- **Remember-me is real**: `LoginRequest.rememberMe` sets the refresh/session TTL —
-  24h when unchecked, the full configured refresh TTL (default 720h / 30 days)
-  when checked. The server keeps the refresh cookie `MaxAge` and the session row's
-  `expires_at` on the same TTL (`server-architecture.md` §5.1).
+- **Sessions are always-long**: there is no remember-me checkbox. Every login
+  (student GIS, guide/college OTP, isolated staff OTP, mobile) mints the full
+  configured refresh TTL — default 720h / 30 days, rolling on each refresh. The
+  server keeps the refresh cookie `MaxAge`, the CSRF heuristic `MaxAge`, and the
+  session row's `expires_at` on the same TTL, and the access cookie stays short
+  (15m) (`server-architecture.md` §5.1). Use Sign out on shared devices.
 - **Silent session recovery (`lib/api-client.ts`)** is single-flight: when a
   request 401s (expired 15-min `aarvethu_at`), `api()` shares ONE in-flight
   `POST /auth/refresh` across all concurrent 401s (`refreshOnce()`) — the server
@@ -3044,20 +3046,22 @@ Five user-directed landing changes plus one shared primitive, no server change.
   (`https://accounts.google.com/gsi/client`) is injected once and initialized
   FedCM-ready (`use_fedcm_for_button:true`, `auto_select:false`,
   `cancel_on_tap_outside:true`; the deprecated `use_fedcm_for_prompt` is omitted).
-  A "Keep me signed in for 30 days" checkbox feeds `rememberMe` into the AARVETHU
-  session TTL. A per-mount random `nonce` rides the ID token and is re-checked
-  server-side.
+  Every session — Google and email-OTP — is always-long (default 30 days rolling);
+  the promised "Keep me signed in for 30 days" checkbox was removed (user-directed
+  2026-10-13) and replaced by static microcopy. A per-mount random `nonce` rides
+  the ID token and is re-checked server-side.
 - **Student layout.** Official Google button on top, an `or continue with email`
   hairline divider (Lumina `C.border`/`C.body` only), an email input below, the
-  shared "Keep me signed in for 30 days" checkbox, and a second "Continue with
-  Google" `Btn` that renders only when `EMAIL_RE` passes and `googleStudentEnabled()`
+  static "We keep you signed in on this device for 30 days…" microline, and a
+  second "Continue with Google" `Btn` that renders only when `EMAIL_RE` passes and
+  `googleStudentEnabled()`
   is true, opening the Google account chooser with the typed email as `login_hint`.
   The typed email can never mint without a verified Google JWT — the hint only
   pre-selects the chooser. The GIS button stays mounted through busy/error states
   (dimmed + `pointer-events-none` while busy) so a ROLE_MISMATCH toast/redirect is
   purely additive and never unmounts "Continue with Google".
 - **Mint.** The GIS callback hands the ID token to
-  `auth-context.loginWithGoogle(idToken, nonce, rememberMe)` →
+  `auth-context.loginWithGoogle(idToken, nonce)` →
   `POST /api/auth/google/mint` (Vercel route `app/api/auth/google/mint/route.ts`),
   which verifies the JWT locally with `jose` (Google JWKS + `aud`/`iss`/`exp`/
   `email_verified`/`sub`/`nonce`) and forwards an HMAC-signed `{google_sub, email}`

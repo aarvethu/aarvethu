@@ -91,11 +91,11 @@ import {
     connection: ApiConnectivity;
     // Production email+OTP flow (public guide/college logins).
     requestEmailOtp: (email: string, role: AuthRole) => Promise<void>;
-    loginWithEmailOtp: (email: string, role: AuthRole, otp: string, rememberMe?: boolean) => Promise<AuthUser>;
+    loginWithEmailOtp: (email: string, role: AuthRole, otp: string) => Promise<AuthUser>;
     // Student Google (GIS) login: verifies the Google ID token at the Vercel
     // mint route and exchanges it for the AARVETHU session (user-directed
     // 2026-10-12).
-    loginWithGoogle: (idToken: string, nonce?: string, rememberMe?: boolean) => Promise<AuthUser>;
+    loginWithGoogle: (idToken: string, nonce?: string) => Promise<AuthUser>;
     // Student mobile-verification gate.
     requestStudentMobile: (mobile: string) => Promise<void>;
     verifyStudentMobile: (mobile: string, otp: string) => Promise<AuthUser>;
@@ -178,10 +178,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, []);
 
     const loginWithEmailOtp = useCallback(
-      async (email: string, role: AuthRole, otp: string, rememberMe?: boolean) => {
+      async (email: string, role: AuthRole, otp: string) => {
         const res = await api<AuthResponse>('/auth/email/otp/verify', {
           method: 'POST',
-          body: JSON.stringify({ email, role, otp, rememberMe: !!rememberMe }),
+          body: JSON.stringify({ email, role, otp }),
           headers: await deviceHashHeaders(),
         });
         setUser(res.user);
@@ -196,10 +196,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // asks Go to issue the AARVETHU cookies. The response is the same
     // AuthResponse shape as the email-OTP flow.
     const loginWithGoogle = useCallback(
-      async (idToken: string, nonce?: string, rememberMe?: boolean) => {
+      async (idToken: string, nonce?: string) => {
         const res = await api<AuthResponse>('/auth/google/mint', {
           method: 'POST',
-          body: JSON.stringify({ idToken, nonce: nonce || undefined, rememberMe: !!rememberMe }),
+          body: JSON.stringify({ idToken, nonce: nonce || undefined }),
           headers: await deviceHashHeaders(),
         });
         setUser(res.user);
@@ -257,6 +257,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         await api<void>('/auth/logout', { method: 'POST' });
       } finally {
+        // GIS hygiene (user-directed 2026-10-13): drop any Google auto-select
+        // state so a later One Tap/auto sign-in cannot resurrect a signed-out
+        // user. Safe no-op when GIS is not loaded.
+        window.google?.accounts?.id.disableAutoSelect();
         setUser(null);
       }
     }, []);

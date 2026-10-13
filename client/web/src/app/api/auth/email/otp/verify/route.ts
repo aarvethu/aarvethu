@@ -36,7 +36,7 @@ const consumeMessages: Record<string, { status: number; error: string }> = {
 };
 
 export async function POST(request: Request): Promise<NextResponse> {
-  let payload: { email?: unknown; role?: unknown; otp?: unknown; rememberMe?: unknown };
+  let payload: { email?: unknown; role?: unknown; otp?: unknown };
   try {
     payload = (await request.json()) as typeof payload;
   } catch {
@@ -55,7 +55,6 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
   const email = normalizeEmail(payload.email);
   const role = payload.role;
-  const rememberMe = payload.rememberMe === true;
 
   const ip = clientIP(request.headers);
   const device = devicePrefix(request.headers.get('X-Device-Hash'));
@@ -102,7 +101,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   // A proven mailbox clears its strike record.
   clear(`strike:em:${email}`);
 
-  const minted = await mintSession(email, role, rememberMe);
+  const minted = await mintSession(email, role);
   if (!minted.ok) {
     return NextResponse.json(
       {

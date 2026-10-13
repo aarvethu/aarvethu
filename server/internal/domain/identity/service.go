@@ -27,11 +27,6 @@ var (
 	// aadhaarRegex removed (Aadhaar identity check disabled — AGENTS.md §3.2).
 )
 
-// shortSessionTTL is the refresh/session lifetime when "Remember me" is NOT
-// checked on login — a single-day browser session (24h). Remembered logins use
-// the full configured refresh TTL (default 720h / 30 days).
-const shortSessionTTL = 24 * time.Hour
-
 // signupCreditGrant is the free AARVETHU Credits opening grant for every new
 // student account (guidance-as-lead marketplace, user-directed 2026-09-24).
 const signupCreditGrant = 500

@@ -100,7 +100,7 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 
 	// Re-issue CSRF token (keeps the csrf cookie alive as the session rolls) +
 	// rotate cookies. Mirrors EmailOTPMint/GoogleMint.
-	pmw.IssueCSRFToken(w, h.isProduction)
+	pmw.IssueCSRFToken(w, h.isProduction, h.svc.cfg.RefreshTTL)
 	h.svc.SetAuthCookies(w, access, refresh, h.svc.cfg.RefreshTTL, h.isProduction)
 
 	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
@@ -202,13 +202,16 @@ func (h *Handler) EmailOTPMint(w http.ResponseWriter, r *http.Request) {
 
 	ip := pmw.ClientIP(r, h.rateCfg)
 	ua := r.UserAgent()
-	user, access, refresh, err := h.svc.MintEmailSession(r.Context(), tx, req.Email, req.Role, req.RememberMe, ip, ua)
+	// Sessions are always-long (user-directed 2026-10-13): rememberMe is
+	// deprecated and ignored — every mint uses the full RefreshTTL.
+	_ = req.RememberMe
+	user, access, refresh, err := h.svc.MintEmailSession(r.Context(), tx, req.Email, req.Role, ip, ua)
 	if err != nil {
 		phttp.WriteError(w, err)
 		return
 	}
-	pmw.IssueCSRFToken(w, h.isProduction)
-	h.svc.SetAuthCookies(w, access, refresh, h.svc.rememberTTL(req.RememberMe), h.isProduction)
+	pmw.IssueCSRFToken(w, h.isProduction, h.svc.cfg.RefreshTTL)
+	h.svc.SetAuthCookies(w, access, refresh, h.svc.cfg.RefreshTTL, h.isProduction)
 	phttp.JSON(w, http.StatusOK, MintResponse{User: *user, AccessToken: access, RefreshToken: refresh})
 }
 
@@ -236,13 +239,16 @@ func (h *Handler) GoogleMint(w http.ResponseWriter, r *http.Request) {
 
 	ip := pmw.ClientIP(r, h.rateCfg)
 	ua := r.UserAgent()
-	user, access, refresh, err := h.svc.MintGoogleSession(r.Context(), tx, req.GoogleSub, req.Email, req.RememberMe, ip, ua)
+	// Sessions are always-long (user-directed 2026-10-13): rememberMe is
+	// deprecated and ignored — every mint uses the full RefreshTTL.
+	_ = req.RememberMe
+	user, access, refresh, err := h.svc.MintGoogleSession(r.Context(), tx, req.GoogleSub, req.Email, ip, ua)
 	if err != nil {
 		phttp.WriteError(w, err)
 		return
 	}
-	pmw.IssueCSRFToken(w, h.isProduction)
-	h.svc.SetAuthCookies(w, access, refresh, h.svc.rememberTTL(req.RememberMe), h.isProduction)
+	pmw.IssueCSRFToken(w, h.isProduction, h.svc.cfg.RefreshTTL)
+	h.svc.SetAuthCookies(w, access, refresh, h.svc.cfg.RefreshTTL, h.isProduction)
 	phttp.JSON(w, http.StatusOK, MintResponse{User: *user, AccessToken: access, RefreshToken: refresh})
 }
 
@@ -315,7 +321,7 @@ func (h *Handler) StudentMobileVerify(w http.ResponseWriter, r *http.Request) {
 		phttp.WriteError(w, err)
 		return
 	}
-	pmw.IssueCSRFToken(w, h.isProduction)
+	pmw.IssueCSRFToken(w, h.isProduction, ttl)
 	h.svc.SetAuthCookies(w, access, refresh, ttl, h.isProduction)
 	phttp.JSON(w, http.StatusOK, AuthResponse{User: *user})
 }

@@ -141,8 +141,12 @@ type R2Config struct {
 }
 
 type JWTConfig struct {
-	Secret     string
-	AccessTTL  time.Duration
+	Secret    string
+	AccessTTL time.Duration
+	// RefreshTTL is the single rolling web/mobile session lifetime (default 30d)
+	// for every role — student/guide/college/admin/support — and for the Google
+	// path; it slides forward on each refresh. Access stays short (AccessTTL).
+	// Longer logins are one env var: JWT_REFRESH_TTL.
 	RefreshTTL time.Duration
 }
 
