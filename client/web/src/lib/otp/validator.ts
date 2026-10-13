@@ -1,20 +1,21 @@
 // validator.ts — pure request-shape checks for the OTP routes. No I/O, so it
 // is unit-testable without SMTP or a database.
+//
+// The email shape lives in lib/email.ts (single rule shared by the UI and every
+// route handler, user-directed 2026-10-13); isEmail is kept as a thin wrapper so
+// existing callers do not change.
 
 import { OTP_ROLES, type OtpRole } from './config';
+import { isEmailShape, normalizeEmail } from '../email';
 
-const EMAIL_RE = /^[^@]+@[^@]+\.[^@]+$/;
+export { normalizeEmail };
 
 export function isEmail(value: unknown): value is string {
-  return typeof value === 'string' && EMAIL_RE.test(value.trim());
+  return isEmailShape(value);
 }
 
 export function isRole(value: unknown): value is OtpRole {
   return typeof value === 'string' && (OTP_ROLES as readonly string[]).includes(value);
-}
-
-export function normalizeEmail(value: string): string {
-  return value.trim().toLowerCase();
 }
 
 // isOtpCode checks the submitted code matches the configured digit length.
