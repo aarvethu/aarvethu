@@ -1,25 +1,58 @@
- // guidelines/page.tsx — Support Guidelines (student shell sidebar item).
- // Real content page: how the application process works (real statuses from
- // lib/admissions-constants.ts), real refund/cancellation rules,
- // and links to the two real legal docs (GET /legal/terms?type=terms|refund_policy).
- // NOTE: there is NO student-facing ticket-creation API (engagement.support_tickets
- // has only the support console's endpoints) — so no ticket form is built here;
- // this page points students to the legal docs for the authoritative rules.
- 'use client';
- import { useRouter } from 'next/navigation';
- import { T, C } from '@/lib/tokens';
- import { Card, SectionHeader } from '@/components/ui';
- import { I } from '@/components/ui/icons';
- import { StudentBadge } from '@/components/ui/student-feedback';
- import { RoleGate } from '@/components/need-login';
- import { STATUS_FLOW, STATUS_LABEL } from '@/lib/admissions-constants';
- import { useLegalDoc } from '@/hooks/use-legal-doc';
- import { StudentPageShell } from '@/components/ui/student-page-shell';
- 
- function GuidelinesBody() {
-   const router = useRouter();
-   const { data: termsDoc } = useLegalDoc('terms');
-   const { data: refundDoc } = useLegalDoc('refund_policy');
+// guidelines/page.tsx — Support Guidelines (student shell sidebar item).
+// Real content page: how the application process works (real statuses from
+// lib/admissions-constants.ts), real refund/cancellation rules,
+// and links to the five real legal docs (GET /legal/terms?type=<doc_type>).
+// NOTE: there is NO student-facing ticket-creation API (engagement.support_tickets
+// has only the support console's endpoints) — so no ticket form is built here;
+// this page points students to the legal docs for the authoritative rules.
+'use client';
+import { useRouter } from 'next/navigation';
+import { T, C } from '@/lib/tokens';
+import { Card, SectionHeader } from '@/components/ui';
+import { I } from '@/components/ui/icons';
+import { StudentBadge } from '@/components/ui/student-feedback';
+import { RoleGate } from '@/components/need-login';
+import { STATUS_FLOW, STATUS_LABEL } from '@/lib/admissions-constants';
+import { useLegalDoc, type LegalDocType } from '@/hooks/use-legal-doc';
+import { LEGAL_DOC_ROUTES } from '@/components/legal-doc-page';
+import { StudentPageShell } from '@/components/ui/student-page-shell';
+
+// The published documents surfaced in the "Authoritative rules" card, in the
+// order a student meets them: what the agreement is, what it costs, how long
+// things take, what happens to the money, and what happens to their data. Adding
+// a document type to the enum means adding one line here.
+const LEGAL_DOC_GUIDELINES: { docKey: LegalDocType; label: string }[] = [
+  { docKey: 'terms', label: 'Terms & Conditions' },
+  { docKey: 'fee_schedule', label: 'Fee & Charges' },
+  { docKey: 'service_levels', label: 'Service Levels' },
+  { docKey: 'refund_policy', label: 'Refund Policy' },
+  { docKey: 'privacy', label: 'Privacy Notice' },
+];
+
+function GuidelinesBody() {
+  const router = useRouter();
+  const { data: termsDoc } = useLegalDoc('terms');
+  const { data: refundDoc } = useLegalDoc('refund_policy');
+  // The three added by 081 (privacy, fee_schedule, service_levels). A student
+  // reading "what will this cost" and "how long does a review take" on this page
+  // should reach the published answer, not only the Refund Policy's account of
+  // money coming back. Fetched in parallel and rendered only when the row exists,
+  // so a database that has not published one yet degrades instead of erroring.
+  const { data: privacyDoc } = useLegalDoc('privacy');
+  const { data: feesDoc } = useLegalDoc('fee_schedule');
+  const { data: slaDoc } = useLegalDoc('service_levels');
+
+  // Version lookup for the version badge on each button. A document that is not
+  // yet published renders without a version rather than as an error, so this page
+  // still works on a database where only 081 has run.
+  const versions: Partial<Record<LegalDocType, string>> = {
+    terms: termsDoc?.version,
+    refund_policy: refundDoc?.version,
+    privacy: privacyDoc?.version,
+    fee_schedule: feesDoc?.version,
+    service_levels: slaDoc?.version,
+  };
+  const guidelineDocVersion = (docKey: LegalDocType) => versions[docKey];
  
    return (
      <StudentPageShell className="space-y-4">
@@ -66,34 +99,35 @@
           )}
         </Card>
  
-        {/* Legal docs */}
-        <Card className="p-5">
-          <SectionHeader title="Authoritative rules" subtitle="For the complete, current rules:" />
-          <div className="flex flex-col sm:flex-row gap-2">
-           <button
-             onClick={() => router.push('/terms')}
-             className="rounded-xl px-4 py-2.5 text-sm font-medium flex items-center justify-center gap-2"
-             style={{ background: `${T.trust}12`, color: T.trust }}
-           >
-             <I.File size={15} />
-             Terms &amp; Conditions
-             {termsDoc ? ` · v${termsDoc.version}` : ''}
-           </button>
-           <button
-             onClick={() => router.push('/refund-policy')}
-             className="rounded-xl px-4 py-2.5 text-sm font-medium flex items-center justify-center gap-2"
-             style={{ background: `${T.trust}12`, color: T.trust }}
-           >
-             <I.File size={15} />
-             Refund Policy
-             {refundDoc ? ` · v${refundDoc.version}` : ''}
-           </button>
-         </div>
-         <p className="text-xs mt-3" style={{ color: C.muted }}>
-           For account-specific help, contact support from your college&apos;s portal
-           or write to us through the platform.
-         </p>
-       </Card>
+{/* Legal docs */}
+         <Card className="p-5">
+           <SectionHeader title="Authoritative rules" subtitle="For the complete, current rules:" />
+           <div className="flex flex-col sm:flex-row flex-wrap gap-2">
+            {/* Every published document, not just Terms + Refund: a student asking
+                "what does this cost", "how long will a college take" or "what do
+                you do with my data" needs the real published answer. Routes come
+                from LEGAL_DOC_ROUTES so a doc type and its URL cannot drift. */}
+            {LEGAL_DOC_GUIDELINES.map(({ docKey, label }) => {
+              const version = guidelineDocVersion(docKey);
+              return (
+             <button
+               key={docKey}
+               onClick={() => router.push(LEGAL_DOC_ROUTES[docKey])}
+               className="rounded-xl px-4 py-2.5 text-sm font-medium flex items-center justify-center gap-2"
+               style={{ background: `${T.trust}12`, color: T.trust }}
+             >
+               <I.File size={15} />
+               {label}
+               {version ? ` · v${version}` : ''}
+             </button>
+              );
+            })}
+           </div>
+           <p className="text-xs mt-3" style={{ color: C.muted }}>
+             For account-specific help, contact support from your college&apos;s portal
+             or write to us through the platform.
+           </p>
+         </Card>
      </StudentPageShell>
    );
  }

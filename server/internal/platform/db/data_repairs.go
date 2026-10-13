@@ -123,17 +123,27 @@ var dataRepairs = []DataRepair{
 		// against enum literals. Comparing literals would abort --verify outright
 		// on any database that has not run 081 yet — the enum labels are not
 		// valid input until they commit — turning "pending" into a hard error.
+		//
+		// BOTH halves require all three, not "any". A plain EXISTS(... IN (...))
+		// over the rows would report the repair applied while two of the three
+		// pages still rendered "Unable to load…", which is precisely the silent
+		// partial-failure this registry exists to catch. count(DISTINCT) is used
+		// rather than count(*) so a database holding two current rows for one
+		// doc_type cannot fake a complete publication (the partial unique index
+		// idx_terms_current makes that impossible today, but the predicate should
+		// not depend on that).
 		Applied: `SELECT (
 			SELECT count(*) FROM pg_enum e
 			JOIN pg_type t ON t.oid = e.enumtypid
 			WHERE t.typname = 'legal_doc_type'
 			  AND e.enumlabel IN ('privacy', 'fee_schedule', 'service_levels')
 		) = 3
-		AND EXISTS (
-			SELECT 1 FROM system.terms_documents d
+		AND (
+			SELECT count(DISTINCT d.doc_type::text)
+			FROM system.terms_documents d
 			WHERE d.is_current
 			  AND d.doc_type::text IN ('privacy', 'fee_schedule', 'service_levels')
-		)`,
+		) = 3`,
 	},
 }
 

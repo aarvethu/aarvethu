@@ -9,8 +9,19 @@
 //                       role matches the route prefix. Session restoration uses
 //                       a headerless loader; logged-out / wrong-role visitors
 //                       see RoleGate's denial flow without shell chrome.
-//   public routes     → pill TopBar + SiteFooter (/, /about, /terms,
-//                       /refund-policy, /partner, /partner/founding100).
+//   public routes     → pill TopBar + SiteFooter. This is not an allowlist: any
+//                       route that is not a student route, a console route or a
+//                       BARE_ROUTE falls through to the public branch below, so
+//                       new public pages (the legal/contact/help surfaces —
+//                       /privacy, /fees, /support-sla, /contact, /faqs,
+//                       /how-it-works — plus /about, /partner,
+//                       /partner/founding100, /terms, /refund-policy and the
+//                       logged-out /guides and /colleges/* SEO pages) get the
+//                       public chrome automatically. The old comment here named
+//                       six routes as if they were enumerated in code; they are
+//                       not, and a new public route needs no edit to appear
+//                       correctly here (only its own layout.tsx metadata and its
+//                       sitemap entry).
 'use client';
 import { Suspense, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';

@@ -3400,6 +3400,15 @@ applying, fees/credits/refunds, privacy/safety). `/how-it-works` gives the
 six-step journey its own indexable URL; the step content is the same six stages
 the product implements, so it cannot describe a flow that does not exist.
 
+**In-product surfaces reach the documents too.** `/guidelines` (student-gated)
+previously listed only Terms + Refund in its "Authoritative rules" card. It now
+renders **all five** from one `LEGAL_DOC_GUIDELINES` list, routing through
+`LEGAL_DOC_ROUTES` so a doc type and its URL cannot drift, with each button
+showing its published version when the row exists and degrading to a plain label
+when it does not. A student asking "what does this cost", "how long does a review
+take" or "what do you do with my data" on the page that already explains the
+status flow now reaches the published answer.
+
 **Wiring.** `site-footer.tsx` gains Privacy Notice, Fee & Charges, Service Levels
 and a real `/contact` link (was a `mailto:`), plus How it works and FAQs in the
 Platform column; the operator line reads `COMPANY_LEGAL_NAME` instead of a
@@ -3408,8 +3417,12 @@ hardcoded string. `sitemap.ts` gains all six (legal at `0.2` yearly, `/contact`
 are allow-by-default routes. The `/login` consent microline's "How we protect
 your data" link moved from `/terms#privacy-notice` to `/privacy`; the microline
 itself is otherwise untouched (the fuller DPDP block stays removed per the
-2026-10-13 request). All six are public: `app-shell.tsx` renders them through the
-existing TopBar + SiteFooter branch with no change.
+2026-10-13 request). All six are public and need **no** `app-shell.tsx` edit: that file has no public
+allowlist — any route that is not a student route, a console route or a
+`BARE_ROUTE` falls through to the TopBar + SiteFooter branch. Its header comment
+previously named six routes as if they were enumerated in code, which is what
+made the omission look like a gap; it now describes the actual mechanism so the
+next public route is not mistaken for one needing registration.
 
 **Server-side.** `internal/domain/system/legal.go` replaces the two-value
 `if docType != "terms" && docType != "refund_policy"` check with a
@@ -3428,12 +3441,18 @@ labels present but rows absent means `/privacy` renders "Unable to load…" with
 error anywhere. Its predicate reads the labels from `pg_enum` and casts
 `doc_type::text` rather than comparing enum literals, because literals are not
 valid input until 081 commits — comparing them would **abort `--verify`** instead
-of reporting "pending" (the trap the 074 entry documents). It is also not scoped
-to the seed wording, so counsel-reviewed production copy satisfies it. Both
-migrations route through the owner pool (`needsSuperuser`): 081 because 002
-created the enum under the owner role, 082 because it toggles FORCE off around
-its own inserts on `system.terms_documents` and re-applies it (the 074 pattern).
-
+of reporting "pending" (the trap the 074 entry documents). **Both halves require
+all three**, not "any": a plain `EXISTS(... IN (...))` over the rows reports the
+repair applied while two of the three pages still render "Unable to load…",
+exactly the silent partial failure the registry exists to catch — verified
+against a real Postgres across the published / 2-of-3 / 1-of-3 / none states.
+`count(DISTINCT)` is used rather than `count(*)` so the predicate does not depend
+on `idx_terms_current` to rule out two current rows for one doc type. It is also
+not scoped to the seed wording, so counsel-reviewed production copy satisfies
+it. Both migrations route through the owner pool (`needsSuperuser`): 081 because
+002 created the enum under the owner role, 082 because it toggles FORCE off
+around its own inserts on `system.terms_documents` and re-applies it (the 074
+pattern).
 **Seed.** `server/seed/seed.sql` gains the three rows (each `WHERE NOT EXISTS` on
 `is_current`, so a database that already published its own copy keeps it), the
 Terms `## Privacy Notice` section becomes a pointer to `/privacy`, clause 6 gains
