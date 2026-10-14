@@ -8,11 +8,16 @@ const nextConfig = {
   //  • **.r2.cloudflarestorage.com — production Cloudflare R2 presigned URLs
   //    for the same uploaded building images. (Real R2 presigned GET URLs
   //    resolve to *.r2.cloudflarestorage.com, NOT *.r2.cloudflaredomain.com.)
+  //  • **.r2.dev — R2 public-bucket dev domains, and any account-scoped
+  //    endpoint a deployment may be pointed at via R2_ENDPOINT. next/image
+  //    400s an unlisted host, which silently blanks a landing tile while the
+  //    admin console (which renders unoptimized) still shows the logo; §6.1y.
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'images.unsplash.com' },
       { protocol: 'http', hostname: 'localhost', port: '9000' },
       { protocol: 'https', hostname: '**.r2.cloudflarestorage.com' },
+      { protocol: 'https', hostname: '**.r2.dev' },
     ],
   },
   // API proxy for development — avoids CORS issues during local dev.

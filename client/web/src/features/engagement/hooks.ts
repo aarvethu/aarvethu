@@ -33,10 +33,14 @@ export interface Message {
   created_at: string;
 }
 
-export function useNotifications() {
+// enabled defaults to true so existing role-shell callers are unchanged; a
+// caller that can mount on a public route passes hasSessionCookie() so an
+// anonymous visitor never emits an authenticated 401 → /auth/refresh pair.
+export function useNotifications(enabled = true) {
   return useQuery<{ notifications: Notification[]; count: number }>({
     queryKey: ['notifications'],
     queryFn: () => api(`/notifications`),
+    enabled,
   });
 }
 

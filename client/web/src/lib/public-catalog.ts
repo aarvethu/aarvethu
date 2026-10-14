@@ -101,6 +101,15 @@ export async function getLandingPartners(): Promise<LandingPartner[] | null> {
   // A 200-with-empty-array is silent (2026-09-30b lesson). This one line
   // distinguishes "admin intentionally emptied a rail" from a DB/seed problem.
   if (payload && payload.partners.length === 0) warnEmptyRail('/partners', 'partners: 0');
+  // A rail with rows but zero uploaded logos renders the static fallback tiles,
+  // which reads as "my upload did not land" while the admin console (unoptimized
+  // <Image>) shows the logo. Log it once per ISR refresh so the R2/presign path
+  // and the next.config.js image-host allowlist are triageable from Vercel logs.
+  if (payload && payload.partners.length > 0 && payload.partners.every((p) => !p.uploaded)) {
+    console.warn(
+      `[public-catalog] /partners returned ${payload.partners.length} rows but 0 uploaded logos — check R2 credentials/presign and the next.config.js image host allowlist; see docs/DEPLOYMENT.md §5`,
+    );
+  }
   return payload?.partners ?? null;
 }
 

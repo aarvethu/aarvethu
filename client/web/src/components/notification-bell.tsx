@@ -7,6 +7,7 @@
  import { T, C } from '@/lib/tokens';
  import { I } from '@/components/ui/icons';
  import { useNotifications, useReadAll } from '@/features/engagement/hooks';
+import { hasSessionCookie } from '@/lib/session-cookie';
  
  // variant: 'pill' (student-shell floating pill) | 'topbar' (inline in TopBar).
  // accent: the role-shell theme's primary color for the pill icon (defaults
@@ -18,8 +19,11 @@
    variant?: 'pill' | 'topbar';
    accent?: string;
  }) {
-   const [open, setOpen] = useState(false);
-   const { data } = useNotifications();
+const [open, setOpen] = useState(false);
+  // Authenticated read: gate on the local session heuristic so the bell can
+  // mount on public chrome without firing an anonymous /notifications 401 →
+  // /auth/refresh pair (§3.4). Role shells always carry the auth cookie.
+  const { data } = useNotifications(hasSessionCookie());
    const readAll = useReadAll();
    const notifs = data?.notifications || [];
    const unread = notifs.filter((n) => !n.read).length;

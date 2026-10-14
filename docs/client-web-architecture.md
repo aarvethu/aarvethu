@@ -1413,6 +1413,21 @@ Writes are admin-only (`requireAdmin` + RLS `partners_admin`); reads are public
 (`partners_public_read`). In the R2 dev-mock the upload returns a clean 400 and
 the rails keep rendering the seeded placeholders.
 
+**Authenticated reads never mount ungated on a public route (§6.1).**
+`CollegePhotoCard` gates `useStudentProfile(hasSessionCookie())` and
+`NotificationBell` gates `useNotifications(hasSessionCookie())`, so an anonymous
+visitor to `/`, `/search` or any partner-rail surface emits zero
+`/student/profile` and `/notifications` reads — and therefore no anonymous
+401 → `/auth/refresh` pair. This is the same heuristic every other student
+surface uses (`dashboard.tsx`, `college-area.tsx`, `score-badge.tsx`); the server
+401/403 split is unchanged. The admin tile renders the uploaded logo with
+`unoptimized`, so it can display a URL that the landing page's optimized
+`next/image` rejects for an un-allowlisted host; the presigned host must be in
+`next.config.js` `images.remotePatterns` (dev `localhost:9000`, prod
+`**.r2.cloudflarestorage.com` / `**.r2.dev`). `public-catalog.ts` warns once per
+ISR refresh when a rail returns rows but zero uploaded logos, so that
+optimizer/presign split is triageable from the Vercel log.
+
 The add/edit modal validates inline on blur through the shared
 `client/web/src/lib/website-url.ts` (`websiteError`/`normalizeWebsiteInput`),
 mirroring the server's `normalizeWebsiteURL`: a blank title, a title over 120

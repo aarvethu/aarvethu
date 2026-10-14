@@ -21,6 +21,7 @@ import { useToast } from '@/lib/toast-context';
 import { fetchCollegeDetail } from '@/hooks/use-college-detail';
 import { useAuth } from '@/lib/auth-context';
 import { useFireLead } from '@/features/guide/hooks';
+import { hasSessionCookie } from '@/lib/session-cookie';
 
 const BADGE_VIOLET = '#7C3AED';
 
@@ -56,7 +57,12 @@ export const CollegePhotoCard: React.FC<{
   const toggleSave = useToggleSave();
   const toggleCompare = useToggleCompare();
   const { notify } = useToast();
-  const { data: profileData } = useStudentProfile();
+  // Authenticated read: never fire GET /student/profile on a public route.
+  // hasSessionCookie() is the cheap local heuristic every other student surface
+  // gates on (dashboard.tsx, college-area.tsx, score-badge.tsx); without it this
+  // shared card emits an anonymous 401 → /auth/refresh pair on /, /search, etc.
+  const hasSession = hasSessionCookie();
+  const { data: profileData } = useStudentProfile(hasSession);
   const saved = (profileData?.saved_colleges || []).includes(college.id);
   const inCompare = (profileData?.compare_list || []).includes(college.id);
   const badge = cardBadge(college);

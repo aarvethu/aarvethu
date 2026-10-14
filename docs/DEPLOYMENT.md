@@ -401,6 +401,15 @@ write — the same four checks above.
 1. **Neon** — create project (region `ap-south-1`), note pooled vs direct URIs.
 2. **Cloudflare R2** — create bucket `aarvethu-documents`, create Object R/W API
    token, note Account ID + keys. Leave `R2_ENDPOINT` empty.
+   **Presigned host allowlist:** `client/web/next.config.js`
+   `images.remotePatterns` must list every host a presigned URL can resolve to —
+   dev MinIO `localhost:9000`, production `**.r2.cloudflarestorage.com`, and
+   `**.r2.dev` for public-bucket/an account-scoped `R2_ENDPOINT`. `next/image`
+   returns 400 for an unlisted host, which silently blanks a landing/college
+   tile while the admin console (which renders `unoptimized`) still shows the
+   logo. The landing partner rails are ISR (`revalidate = 60`) with a 5-minute
+   client `staleTime`; a fresh upload can take that long to appear without a
+   hard reload (`lib/public-catalog.ts`).
 3. **Aiven for Valkey** — create a managed Valkey service in **AWS ap-south-1
    (Mumbai)**; copy the Service URI (`rediss://default:<pw>@<host>:<port>`).
    TLS is required by default (`VALKEY_TLS=true`).
