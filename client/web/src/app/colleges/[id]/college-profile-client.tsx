@@ -17,12 +17,17 @@ import { useStudentProfile, useToggleCompare, useToggleSave } from '@/features/s
 import { ApiError } from '@/lib/api-client';
 import { useTabParam } from '@/lib/use-tab-param';
 import { useToast } from '@/lib/toast-context';
+import { hasSessionCookie } from '@/lib/session-cookie';
 
 export default function CollegeProfilePage({ params, initialCollege }: { params: { id: string }; initialCollege?: CollegeDetail }) {
   const router = useRouter();
   const { data: college, isLoading, error } = useCollegeDetail(params.id, initialCollege);
   const { active, setTab } = useTabParam(PROFILE_TABS, 'overview');
-  const { data: profile } = useStudentProfile();
+  // Authenticated read: the college profile is a PUBLIC route (SEO), so gate on
+  // the local session heuristic — an anonymous visitor must not fire
+  // GET /student/profile → 401 → a redundant POST /auth/refresh (§3.4). Same
+  // heuristic CollegePhotoCard and every student surface use.
+  const { data: profile } = useStudentProfile(hasSessionCookie());
   const toggleSave = useToggleSave();
   const toggleCompare = useToggleCompare();
   const { notify } = useToast();

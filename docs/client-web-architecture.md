@@ -1414,9 +1414,10 @@ Writes are admin-only (`requireAdmin` + RLS `partners_admin`); reads are public
 the rails keep rendering the seeded placeholders.
 
 **Authenticated reads never mount ungated on a public route (§6.1).**
-`CollegePhotoCard` gates `useStudentProfile(hasSessionCookie())` and
-`NotificationBell` gates `useNotifications(hasSessionCookie())`, so an anonymous
-visitor to `/`, `/search` or any partner-rail surface emits zero
+`CollegePhotoCard` and the public `/colleges/[slug]` profile page gate
+`useStudentProfile(hasSessionCookie())`, and `NotificationBell` gates
+`useNotifications(hasSessionCookie())`, so an anonymous
+visitor to `/`, `/search`, a college profile or any partner-rail surface emits zero
 `/student/profile` and `/notifications` reads — and therefore no anonymous
 401 → `/auth/refresh` pair. This is the same heuristic every other student
 surface uses (`dashboard.tsx`, `college-area.tsx`, `score-badge.tsx`); the server
