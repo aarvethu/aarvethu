@@ -153,6 +153,24 @@ async function toApiError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, body, incidentId, requestId);
 }
 
+// apiErrorMessage renders the server's named reason plus the correlation id for
+// support triage. Admin panels use it for both reads and mutations so a
+// validation 4xx never collapses into generic copy (the server is the
+// authoritative validator, trust rule §3.4; §3.11 correlation).
+export function apiErrorMessage(e: unknown, fallback: string): string {
+  if (e instanceof ApiError) {
+    const ref = e.requestId ? ` (ref ${e.requestId})` : '';
+    return `${e.body.error}${ref}`;
+  }
+  return e instanceof Error ? e.message : fallback;
+}
+
+// apiErrorFields exposes the server's per-field validation map (if any) so a
+// form can highlight the exact input the server rejected.
+export function apiErrorFields(e: unknown): Record<string, string> {
+  return e instanceof ApiError && e.body.fields ? e.body.fields : {};
+}
+
 function getCsrfToken(): string | undefined {
   if (typeof document === 'undefined') return undefined;
   const match = document.cookie.match(/aarvethu_csrf=([^;]+)/);
@@ -287,6 +305,17 @@ async function requestWithReadRetry(path: string, options?: RequestInit): Promis
 
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await requestWithReadRetry(path, options);
+
+  // Dev-only triage for deterministic 4xx (validation, CSRF, bad UUIDs): log the
+  // method, path, status and server body so a named server reason is visible
+  // without a debugger. Never runs in production.
+  if (process.env.NODE_ENV !== 'production' && res.status >= 400 && res.status < 500) {
+    res
+      .clone()
+      .json()
+      .then((body) => console.debug('[api]', options?.method || 'GET', path, res.status, body))
+      .catch(() => console.debug('[api]', options?.method || 'GET', path, res.status, '<non-JSON body>'));
+  }
 
   if (res.status === 401) {
     // A 401 on a self-authenticating bootstrap route is a credential outcome,

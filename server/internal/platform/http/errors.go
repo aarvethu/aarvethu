@@ -18,12 +18,19 @@ type APIError struct {
 	Message string
 	Code    string
 	Meta    map[string]any
+	Fields  map[string]string
 }
 
 func (e *APIError) Error() string { return e.Message }
 
 // NewBadRequest returns a 400 error.
 func NewBadRequest(msg string) *APIError { return &APIError{Status: 400, Message: msg} }
+
+// NewBadRequestField returns a 400 error tagged with the offending field name
+// and message, so a form can highlight the exact input the server rejected.
+func NewBadRequestField(field, msg string) *APIError {
+	return &APIError{Status: 400, Message: msg, Fields: map[string]string{field: msg}}
+}
 
 // NewUnauthorized returns a 401 error.
 func NewUnauthorized(msg string) *APIError { return &APIError{Status: 401, Message: msg} }
@@ -79,13 +86,16 @@ func WriteError(w http.ResponseWriter, err error) {
 			Error(w, apiErr.Status, "internal server error")
 			return
 		}
-		if apiErr.Code == "" && len(apiErr.Meta) == 0 {
+		if apiErr.Code == "" && len(apiErr.Meta) == 0 && len(apiErr.Fields) == 0 {
 			Error(w, apiErr.Status, apiErr.Message)
 			return
 		}
 		body := map[string]any{"error": apiErr.Message}
 		if apiErr.Code != "" {
 			body["code"] = apiErr.Code
+		}
+		if len(apiErr.Fields) > 0 {
+			body["fields"] = apiErr.Fields
 		}
 		for k, v := range apiErr.Meta {
 			body[k] = v

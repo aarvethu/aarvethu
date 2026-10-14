@@ -14,6 +14,7 @@ import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/
 import { StudentCard, StudentCardHeader, StudentCardTitle } from '@/components/ui/student-card';
 import { useToast } from '@/lib/toast-context';
 import { ADMIN_HELP } from './help-content';
+import { apiErrorMessage } from '@/lib/api-client';
 import { useAdminLandingHero, useDeleteLandingHero } from './hooks';
 import { LandingHeroUploadDialog } from './landing-hero-upload-dialog';
 
@@ -36,7 +37,7 @@ export function LandingHeroPanel() {
     return <StudentSkeleton className="h-64 w-full" />;
   }
   if (error) {
-    return <StudentInlineError>Unable to load the landing hero. Please retry.</StudentInlineError>;
+    return <StudentInlineError>{apiErrorMessage(error, 'Unable to load the landing hero. Please retry.')}</StudentInlineError>;
   }
 
   return (
@@ -112,7 +113,7 @@ export function LandingHeroPanel() {
                 onClick={() => {
                   remove.mutate(undefined, {
                     onSuccess: () => { notify('Hero image removed.'); setConfirmRemove(false); },
-                    onError: (e) => notify(e instanceof Error ? e.message : 'Could not remove hero image.'),
+                    onError: (e) => notify(apiErrorMessage(e, 'Could not remove hero image.'), 'error'),
                   });
                 }}
               >

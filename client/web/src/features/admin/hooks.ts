@@ -377,6 +377,10 @@ export function useAdminPartners(enabled = true) {
     queryKey: ['admin-partners'],
     queryFn: () => api(`/admin/partners`),
     enabled,
+    // A deterministic 4xx (validation, auth, bad route) must not be retried as
+    // transient; api() already retries transient network/timeout reads. Without
+    // this, one 400 became four identical console requests and buried the reason.
+    retry: false,
   });
 }
 
@@ -567,6 +571,8 @@ export function useAdminLandingHero(enabled = true) {
     queryKey: ['admin-landing-hero'],
     queryFn: () => api(`/landing/hero`),
     enabled,
+    // Deterministic 4xx must fail fast so the panel surfaces the server reason.
+    retry: false,
   });
 }
 

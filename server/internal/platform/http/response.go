@@ -3,7 +3,10 @@ package http
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 )
@@ -55,4 +58,39 @@ func Decode(r *http.Request, dst interface{}) error {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	return dec.Decode(dst)
+}
+
+// DecodeErrorMessage classifies a Decode error into named, non-PII copy so a
+// client sees why a body was rejected (empty, malformed, or an unknown field)
+// instead of the opaque "invalid request body". An unknown-field name is schema
+// information the caller already knows and carries no user data.
+func DecodeErrorMessage(err error) string {
+	if err == nil {
+		return ""
+	}
+	if errors.Is(err, io.EOF) {
+		return "empty request body"
+	}
+	// A truncated body (`{`) surfaces as unexpected EOF, not a SyntaxError.
+	if errors.Is(err, io.ErrUnexpectedEOF) || strings.Contains(err.Error(), "unexpected end of JSON input") {
+		return "invalid JSON body"
+	}
+	if strings.Contains(err.Error(), "unknown field") {
+		return "unknown field in request body"
+	}
+	var unmarshalErr *json.UnmarshalTypeError
+	if errors.As(err, &unmarshalErr) {
+		if strings.Contains(unmarshalErr.Value, "unknown field") {
+			return "unknown field in request body"
+		}
+		if unmarshalErr.Field != "" {
+			return "invalid value for field " + unmarshalErr.Field
+		}
+		return "invalid value in request body"
+	}
+	var syntaxErr *json.SyntaxError
+	if errors.As(err, &syntaxErr) {
+		return "invalid JSON body"
+	}
+	return "invalid request body"
 }

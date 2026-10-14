@@ -14,7 +14,7 @@ import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/
 import { StudentCard, StudentCardHeader, StudentCardTitle } from '@/components/ui/student-card';
 import { useToast } from '@/lib/toast-context';
 import { useAuth } from '@/lib/auth-context';
-import { ApiError } from '@/lib/api-client';
+import { apiErrorFields, apiErrorMessage } from '@/lib/api-client';
 import { normalizeWebsiteInput, websiteError } from '@/lib/website-url';
 import { ADMIN_HELP } from './help-content';
 import {
@@ -28,17 +28,11 @@ type Kind = 'learning' | 'career';
 
 const KIND_LABEL: Record<Kind, string> = { learning: 'Learning Partners', career: 'Career Partners' };
 
-// A partner mutation failure must show the server's named reason (e.g. the
-// website-URL rejection) rather than a generic toast, plus the request id for
+// A partner read or mutation failure must show the server's named reason (e.g.
+// the website-URL rejection) rather than generic copy, plus the request id for
 // support triage. The server is the authoritative validator (trust rule §3.4);
 // this only surfaces what it already said (§3.11 correlation).
-function mutationErrorMessage(e: unknown, fallback: string): string {
-  if (e instanceof ApiError) {
-    const ref = e.requestId ? ` (ref ${e.requestId})` : '';
-    return `${e.body.error}${ref}`;
-  }
-  return e instanceof Error ? e.message : fallback;
-}
+const mutationErrorMessage = apiErrorMessage;
 
 export function PartnersPanel() {
   // Admin reads wait for the exact role (§6.1): do not fire GET /admin/partners
@@ -56,6 +50,9 @@ export function PartnersPanel() {
   const [editTarget, setEditTarget] = useState<AdminPartner | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminPartner | null>(null);
   const [uploadTarget, setUploadTarget] = useState<AdminPartner | null>(null);
+  // Server-authoritative field errors ({field: message}) from the last create/
+  // edit 4xx, rendered inline on the exact input the server rejected (§3.4).
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   const partners = data?.partners ?? [];
   const byKind = (kind: Kind) => partners.filter((p) => p.kind === kind);
@@ -83,7 +80,7 @@ export function PartnersPanel() {
     return (
       <div className="space-y-6">
         <LandingHeroPanel />
-        <StudentInlineError>Unable to load landing partners. Please retry.</StudentInlineError>
+        <StudentInlineError>{mutationErrorMessage(error, 'Unable to load landing partners. Please retry.')}</StudentInlineError>
       </div>
     );
   }
@@ -100,7 +97,7 @@ export function PartnersPanel() {
                 <StudentCardTitle className="text-lg">{KIND_LABEL[kind]}</StudentCardTitle>
                 <InfoButton entry={ADMIN_HELP['partners.rails']} />
               </div>
-              <Btn tone="trust" variant="outline" className="!text-xs !py-1.5" onClick={() => setAddKind(kind)}>
+              <Btn tone="trust" variant="outline" className="!text-xs !py-1.5" onClick={() => { setFormErrors({}); setAddKind(kind); }}>
                 <I.Plus size={14} className="mr-1 inline" /> Add partner
               </Btn>
             </StudentCardHeader>
@@ -140,7 +137,7 @@ export function PartnersPanel() {
                       <InfoButton entry={ADMIN_HELP['partners.row.reorder']} />
                       <Btn variant="outline" tone="trust" className="!text-xs !py-1.5" onClick={() => setUploadTarget(p)}>Replace logo</Btn>
                       <InfoButton entry={ADMIN_HELP['partners.row.logo']} />
-                      <Btn variant="outline" tone="trust" className="!text-xs !py-1.5" onClick={() => setEditTarget(p)}>
+                      <Btn variant="outline" tone="trust" className="!text-xs !py-1.5" onClick={() => { setFormErrors({}); setEditTarget(p); }}>
                         <I.Pencil size={12} className="mr-1 inline" /> Edit
                       </Btn>
                       <InfoButton entry={ADMIN_HELP['partners.row.edit']} />
@@ -161,13 +158,17 @@ export function PartnersPanel() {
         <PartnerFormModal
           title={`Add ${KIND_LABEL[addKind]} partner`}
           submitting={create.isPending}
-          onClose={() => setAddKind(null)}
+          serverErrors={formErrors}
+          onClose={() => { setAddKind(null); setFormErrors({}); }}
           onSubmit={(title, website) => {
             create.mutate(
               { kind: addKind, title, website_url: website },
               {
-                onSuccess: () => { notify('Partner added.'); setAddKind(null); },
-                onError: (e) => notify(mutationErrorMessage(e, 'Could not add partner.'), 'error'),
+                onSuccess: () => { notify('Partner added.'); setAddKind(null); setFormErrors({}); },
+                onError: (e) => {
+                  setFormErrors(apiErrorFields(e));
+                  notify(mutationErrorMessage(e, 'Could not add partner.'), 'error');
+                },
               },
             );
           }}
@@ -180,13 +181,17 @@ export function PartnersPanel() {
           initialTitle={editTarget.title}
           initialWebsite={editTarget.website_url}
           submitting={update.isPending}
-          onClose={() => setEditTarget(null)}
+          serverErrors={formErrors}
+          onClose={() => { setEditTarget(null); setFormErrors({}); }}
           onSubmit={(title, website) => {
             update.mutate(
               { id: editTarget.id, title, website_url: website },
               {
-                onSuccess: () => { notify('Partner updated.'); setEditTarget(null); },
-                onError: (e) => notify(mutationErrorMessage(e, 'Could not update partner.'), 'error'),
+                onSuccess: () => { notify('Partner updated.'); setEditTarget(null); setFormErrors({}); },
+                onError: (e) => {
+                  setFormErrors(apiErrorFields(e));
+                  notify(mutationErrorMessage(e, 'Could not update partner.'), 'error');
+                },
               },
             );
           }}
@@ -234,10 +239,11 @@ function titleFieldError(raw: string): string {
   return '';
 }
 
-function PartnerFormModal({ title, initialTitle = '', initialWebsite = '', submitting, onClose, onSubmit }: {
+function PartnerFormModal({ title, initialTitle = '', initialWebsite = '', serverErrors = {}, submitting, onClose, onSubmit }: {
   title: string;
   initialTitle?: string;
   initialWebsite?: string;
+  serverErrors?: Record<string, string>;
   submitting: boolean;
   onClose: () => void;
   onSubmit: (title: string, website: string) => void;
@@ -264,7 +270,9 @@ function PartnerFormModal({ title, initialTitle = '', initialWebsite = '', submi
             onBlur={() => setTitleTouched(true)}
             placeholder="e.g. Learning Partner A"
           />
-          {titleTouched && titleErr && <p className="mt-1 text-xs text-red-700">{titleErr}</p>}
+          {titleTouched && titleErr
+            ? <p className="mt-1 text-xs text-red-700">{titleErr}</p>
+            : serverErrors.title && <p className="mt-1 text-xs text-red-700">{serverErrors.title}</p>}
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-lumina-muted-foreground">Website URL</label>
@@ -274,7 +282,9 @@ function PartnerFormModal({ title, initialTitle = '', initialWebsite = '', submi
             onBlur={() => setWebsiteTouched(true)}
             placeholder="https://example.com"
           />
-          {websiteTouched && websiteErr && <p className="mt-1 text-xs text-red-700">{websiteErr}</p>}
+          {websiteTouched && websiteErr
+            ? <p className="mt-1 text-xs text-red-700">{websiteErr}</p>
+            : serverErrors.website_url && <p className="mt-1 text-xs text-red-700">{serverErrors.website_url}</p>}
           {websiteTouched && !websiteErr && showsPrefix && (
             <p className="mt-1 text-xs text-lumina-muted-foreground">Saves as {normalizedWebsite}</p>
           )}

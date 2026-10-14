@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -88,7 +89,7 @@ func (s *Service) List(ctx context.Context, tx pgx.Tx) ([]Partner, error) {
 func (s *Service) Create(ctx context.Context, tx pgx.Tx, actorEmail string, req CreateRequest) (*Partner, error) {
 	kind := Kind(strings.TrimSpace(req.Kind))
 	if !kind.Valid() {
-		return nil, phttp.NewBadRequest("kind must be 'learning' or 'career'")
+		return nil, phttp.NewBadRequestField("kind", "kind must be 'learning' or 'career'")
 	}
 	title, err := validateTitle(req.Title)
 	if err != nil {
@@ -153,7 +154,7 @@ func (s *Service) Reorder(ctx context.Context, tx pgx.Tx, actorEmail string, ids
 	seen := make(map[string]bool, len(ids))
 	for position, id := range ids {
 		if seen[id] {
-			return phttp.NewBadRequest("partner ids must be unique")
+			return phttp.NewBadRequestField("ids", "partner ids must be unique")
 		}
 		seen[id] = true
 		if err := s.repo.SetPosition(ctx, tx, id, position); err != nil {
@@ -167,6 +168,10 @@ func (s *Service) Reorder(ctx context.Context, tx pgx.Tx, actorEmail string, ids
 // dimensions, and deletes the replaced object.
 func (s *Service) UploadImage(ctx context.Context, tx pgx.Tx, actorEmail, id, filename, contentType string, body io.Reader) (*Partner, error) {
 	if s.r2 == nil || s.r2.IsMock() {
+		// The client gets a clean 400; the dev-mock hint stays server-side only so
+		// infra state never leaks to the browser (§3.4).
+		slog.Warn("partner logo upload rejected: image storage not configured",
+			"is_mock", s.r2 != nil, "partner_id", id)
 		return nil, phttp.NewBadRequest("image storage is not configured")
 	}
 	current, err := s.repo.GetByID(ctx, tx, id)
@@ -246,6 +251,9 @@ func (s *Service) GetHero(ctx context.Context, tx pgx.Tx) (*HeroImage, error) {
 // object, and appends the audit trail.
 func (s *Service) UploadHero(ctx context.Context, tx pgx.Tx, actorEmail, filename, contentType string, body io.Reader) (*HeroImage, error) {
 	if s.r2 == nil || s.r2.IsMock() {
+		// Server-side only: the client gets a clean 400 (infra state never leaks).
+		slog.Warn("hero image upload rejected: image storage not configured",
+			"is_mock", s.r2 != nil)
 		return nil, phttp.NewBadRequest("image storage is not configured")
 	}
 	if ext := strings.ToLower(filepath.Ext(filename)); ext != ".webp" {
@@ -336,10 +344,10 @@ func (s *Service) resolveImage(ctx context.Context, p *Partner) {
 func validateTitle(raw string) (string, error) {
 	title := strings.TrimSpace(raw)
 	if title == "" {
-		return "", phttp.NewBadRequest("title is required")
+		return "", phttp.NewBadRequestField("title", "title is required")
 	}
 	if utf8.RuneCountInString(title) > 120 {
-		return "", phttp.NewBadRequest("title must be 120 characters or fewer")
+		return "", phttp.NewBadRequestField("title", "title must be 120 characters or fewer")
 	}
 	return title, nil
 }
@@ -354,21 +362,21 @@ func validateTitle(raw string) (string, error) {
 func normalizeWebsiteURL(raw string) (string, error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
-		return "", phttp.NewBadRequest("website URL is required")
+		return "", phttp.NewBadRequestField("website_url", "website URL is required")
 	}
 	lower := strings.ToLower(s)
 	if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
 		if strings.Contains(s, "://") {
-			return "", phttp.NewBadRequest("website URL must be a valid http(s) URL")
+			return "", phttp.NewBadRequestField("website_url", "website URL must be a valid http(s) URL")
 		}
 		s = "https://" + s
 	}
 	u, err := url.Parse(s)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || strings.ContainsAny(u.Host, " \t") {
-		return "", phttp.NewBadRequest("website URL must be a valid http(s) URL")
+		return "", phttp.NewBadRequestField("website_url", "website URL must be a valid http(s) URL")
 	}
 	if u.Host == "" {
-		return "", phttp.NewBadRequest("website URL must include a host (e.g. https://example.com)")
+		return "", phttp.NewBadRequestField("website_url", "website URL must include a host (e.g. https://example.com)")
 	}
 	return u.String(), nil
 }

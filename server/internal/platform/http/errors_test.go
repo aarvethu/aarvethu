@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -51,5 +52,61 @@ func TestWriteErrorPlainShape(t *testing.T) {
 	}
 	if body["error"] != "not_registered" {
 		t.Errorf("error = %v, want not_registered", body["error"])
+	}
+}
+
+// TestWriteErrorFieldShape locks the field-tagged validation contract: a
+// NewBadRequestField error emits {"error":…, "fields":{field:message}} so the
+// admin forms can highlight the exact rejected input.
+func TestWriteErrorFieldShape(t *testing.T) {
+	rec := httptest.NewRecorder()
+	WriteError(rec, NewBadRequestField("website_url", "website URL is required"))
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+	var body struct {
+		Error  string            `json:"error"`
+		Fields map[string]string `json:"fields"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if body.Fields["website_url"] != "website URL is required" {
+		t.Errorf("fields.website_url = %q, want the field message", body.Fields["website_url"])
+	}
+	if body.Error != "website URL is required" {
+		t.Errorf("error = %q, want the field message", body.Error)
+	}
+}
+
+type decodeTarget struct {
+	Title string `json:"title"`
+}
+
+// TestDecodeErrorMessage locks the named decode failures so a rejected body
+// names the cause (empty, malformed, unknown field, wrong type) instead of the
+// former opaque "invalid request body".
+func TestDecodeErrorMessage(t *testing.T) {
+	cases := []struct {
+		name, body, want string
+	}{
+		{"empty", "", "empty request body"},
+		{"malformed", "{", "invalid JSON body"},
+		{"unknown field", `{"title":"a","extra":1}`, "unknown field"},
+		{"wrong type", `{"title":123}`, "invalid value for field title"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(c.body))
+			err := Decode(r, &decodeTarget{})
+			if err == nil {
+				t.Fatal("expected a decode error")
+			}
+			got := DecodeErrorMessage(err)
+			if !strings.Contains(got, c.want) {
+				t.Fatalf("DecodeErrorMessage = %q, want substring %q", got, c.want)
+			}
+		})
 	}
 }

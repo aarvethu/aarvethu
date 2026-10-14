@@ -89,7 +89,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 	var req CreateRequest
 	if err := phttp.Decode(r, &req); err != nil {
-		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		phttp.Error(w, http.StatusBadRequest, phttp.DecodeErrorMessage(err))
 		return
 	}
 	partner, err := h.svc.Create(r.Context(), pmw.GetTx(r.Context()), email, req)
@@ -113,7 +113,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	var req UpdateRequest
 	if err := phttp.Decode(r, &req); err != nil {
-		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		phttp.Error(w, http.StatusBadRequest, phttp.DecodeErrorMessage(err))
 		return
 	}
 	partner, err := h.svc.Update(r.Context(), pmw.GetTx(r.Context()), email, id, req)
@@ -150,7 +150,7 @@ func (h *Handler) Reorder(w http.ResponseWriter, r *http.Request) {
 	}
 	var req ReorderRequest
 	if err := phttp.Decode(r, &req); err != nil {
-		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		phttp.Error(w, http.StatusBadRequest, phttp.DecodeErrorMessage(err))
 		return
 	}
 	for _, id := range req.IDs {

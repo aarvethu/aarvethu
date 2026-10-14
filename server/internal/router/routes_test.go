@@ -88,6 +88,8 @@ func TestAdminPartnerRouteComposition(t *testing.T) {
 		{"GET", "/api/landing/hero", "/api/landing/hero"},
 		{"GET", "/api/admin/partners", "/api/admin/partners"},
 		{"POST", "/api/admin/partners", "/api/admin/partners"},
+		{"GET", "/api/admin/partners/", "/api/admin/partners"},
+		{"POST", "/api/admin/partners/", "/api/admin/partners"},
 		{"PATCH", "/api/admin/partners/order", "/api/admin/partners/order"},
 		{"PATCH", "/api/admin/partners/" + uuid, "/api/admin/partners/{id}"},
 		{"DELETE", "/api/admin/partners/" + uuid, "/api/admin/partners/{id}"},
