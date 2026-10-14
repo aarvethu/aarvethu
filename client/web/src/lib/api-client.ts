@@ -278,6 +278,14 @@ function refreshOnce(): Promise<boolean> {
   return refreshInFlight;
 }
 
+// api() and apiUpload() share this 401 recovery: never refresh the refresh call
+// itself, and honour the dead-session latch so a burst of 401s (ws/ticket,
+// college/portal, upload) yields at most one refresh.
+async function recoverFrom401(path: string): Promise<boolean> {
+  if (path === '/auth/refresh' || refreshDefinitivelyFailed) return false;
+  return refreshOnce();
+}
+
 async function requestWithReadRetry(path: string, options?: RequestInit): Promise<Response> {
   const safeRead = isSafeRead(options);
   const authSelfPost = AUTH_SELF_401.has(path) && !safeRead;
@@ -329,8 +337,7 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
     // refresh call — that would double-rotate the one-time token. Once a refresh
     // has definitively failed, skip it entirely and fail fast so a burst of 401s
     // (ws/ticket, college/portal, …) cannot produce a burst of refresh 401s.
-    const refreshed =
-      path !== '/auth/refresh' && !refreshDefinitivelyFailed ? await refreshOnce() : false;
+    const refreshed = await recoverFrom401(path);
     if (!refreshed) {
       markAuthFailure();
       throw new ApiError(401, { error: 'Unauthorized' });
@@ -377,13 +384,22 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 // XMLHttpRequest is intentionally limited to file uploads: fetch does not
-// expose cross-browser request-body progress events. Error classes and CSRF
-// behavior match api(), while upload 401s surface directly to the active row.
-export function apiUpload<T>(
+// expose cross-browser request-body progress events. Error classes, CSRF
+// handling, and silent 401 recovery match api(): a 401 triggers the shared
+// single-flight refresh (recoverFrom401) and at most one upload retry, so a
+// short-lived aarvethu_at can never turn a recoverable upload into a logout.
+type UploadResult<T> = {
+  status: number;
+  parsed?: T & { error?: string; fields?: Record<string, string> };
+  incidentId?: string;
+  requestId?: string;
+};
+
+function sendUploadOnce<T>(
   path: string,
   file: File,
   onProgress?: (progress: UploadProgress) => void,
-): Promise<T> {
+): Promise<UploadResult<T>> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const form = new FormData();
@@ -413,38 +429,63 @@ export function apiUpload<T>(
       markApiAvailable(xhr.status >= 200 && xhr.status < 300);
       const parsed = xhr.responseText
         ? (() => {
-            try { return JSON.parse(xhr.responseText) as T | { error?: string; fields?: Record<string, string> }; }
+            try { return JSON.parse(xhr.responseText) as T & { error?: string; fields?: Record<string, string> }; }
             catch { return undefined; }
           })()
         : undefined;
-      if (xhr.status < 200 || xhr.status >= 300) {
-        if (xhr.status === 401) markAuthFailure();
-        const incidentId = xhr.getResponseHeader('X-Incident-Id') || undefined;
-        const requestId = xhr.getResponseHeader('X-Request-ID') || undefined;
-        if (xhr.status >= 500) {
-          reject(
-            new ApiError(
-              xhr.status,
-              {
-                error: incidentId
-                  ? `Something went wrong on our side. Reference: ${incidentId}`
-                  : 'Something went wrong on our side. Please try again.',
-              },
-              incidentId,
-              requestId,
-            ),
-          );
-          return;
-        }
-        const body = parsed && typeof parsed === 'object' && 'error' in parsed
-          ? { error: parsed.error || `Request failed (HTTP ${xhr.status}).`, fields: parsed.fields }
-          : { error: `Request failed (HTTP ${xhr.status}).` };
-        reject(new ApiError(xhr.status, body, incidentId, requestId));
-        return;
-      }
-      onProgress?.({ loaded: file.size, total: file.size, percent: 100 });
-      resolve(parsed as T);
+      resolve({
+        status: xhr.status,
+        parsed,
+        incidentId: xhr.getResponseHeader('X-Incident-Id') || undefined,
+        requestId: xhr.getResponseHeader('X-Request-ID') || undefined,
+      });
     };
     xhr.send(form);
   });
+}
+
+// apiUpload() reuses api()'s refresh semantics: a non-self-auth 401 runs the one
+// shared refreshOnce() and retries the upload exactly once; if the refresh fails
+// (or the retry 401s again) the session is dead and markAuthFailure() fires,
+// matching api(). The latch inside recoverFrom401 keeps a dead session from
+// producing a refresh storm.
+export async function apiUpload<T>(
+  path: string,
+  file: File,
+  onProgress?: (progress: UploadProgress) => void,
+): Promise<T> {
+  let result = await sendUploadOnce<T>(path, file, onProgress);
+
+  if (result.status === 401 && !AUTH_SELF_401.has(path)) {
+    const refreshed = await recoverFrom401(path);
+    if (!refreshed) {
+      markAuthFailure();
+      throw new ApiError(401, { error: 'Unauthorized' });
+    }
+    result = await sendUploadOnce<T>(path, file, onProgress);
+  }
+
+  if (result.status < 200 || result.status >= 300) {
+    if (result.status === 401) markAuthFailure();
+    if (result.status >= 500) {
+      throw new ApiError(
+        result.status,
+        {
+          error: result.incidentId
+            ? `Something went wrong on our side. Reference: ${result.incidentId}`
+            : 'Something went wrong on our side. Please try again.',
+        },
+        result.incidentId,
+        result.requestId,
+      );
+    }
+    const body =
+      result.parsed && typeof result.parsed === 'object' && 'error' in result.parsed
+        ? { error: result.parsed.error || `Request failed (HTTP ${result.status}).`, fields: result.parsed.fields }
+        : { error: `Request failed (HTTP ${result.status}).` };
+    throw new ApiError(result.status, body, result.incidentId, result.requestId);
+  }
+
+  onProgress?.({ loaded: file.size, total: file.size, percent: 100 });
+  return result.parsed as T;
 }

@@ -155,7 +155,10 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   (2026-09-28): role-gated routes answer **401** when no identity is present and
   **403** only for a present-but-wrong role (`phttp.RequireRole`), so an expired
   15-min `aarvethu_at` reaches `refreshOnce()` instead of surfacing an
-  authorization error the client never refreshes.
+  authorization error the client never refreshes. `apiUpload()` (XHR file
+  uploads) shares the same `recoverFrom401()` path (2026-10-14): a non-self-auth
+  401 runs the one single-flight refresh and retries the upload exactly once, so
+  a recoverable upload can never trigger a global logout.
 - **Transport recovery (`lib/api-client.ts`)** bounds every request at 10 seconds,
   except the self-auth bootstrap POSTs (`AUTH_SELF_401`), which get a 15-second
   deadline (`AUTH_TIMEOUT_MS`) so a scale-to-zero database cold wake cannot
@@ -1281,8 +1284,9 @@ All logo, cover, and gallery selection now enters
 `features/college/profile/media-upload-dialog.tsx`. It states server limits,
 prevalidates type/size/count, uploads gallery files sequentially, and renders
 per-file queued/uploading/done/error states with real XHR percentage and byte
-counters plus retry. `apiUpload()` mirrors `/api`, credentials, CSRF, and the
-shared error classes; XHR is restricted to this request-progress requirement.
+counters plus retry. `apiUpload()` mirrors `/api`, credentials, CSRF, the shared
+error classes, and silent 401 recovery (`recoverFrom401()` + one retry); XHR is
+restricted to this request-progress requirement.
 The queue invalidates `['college-portal']` once after successful work. Logo SVG
 support remains logo-only. The legacy Media panel opens the same dialog.
 
@@ -1391,7 +1395,7 @@ dedicated page, per §3.7).
 | Logo image | `next/image` of `image_url` (presigned R2 URL) or the seeded static `image_path` fallback; text placeholder if neither | `object_key` → `image_path` |
 | Loading | `StudentSkeleton` tiles shaped like real tiles | — |
 | Admin tab | `features/admin/partners-panel.tsx` (add/edit/delete/↑↓ reorder per kind) plus the landing hero card (§6.1an) | `GET /admin/partners` + mutations |
-| Logo upload | `features/admin/partners-upload-dialog.tsx` — `createImageBitmap` preview + WEBP-only + byte-level XHR progress via `apiUpload()` | `POST /admin/partners/{id}/image` |
+| Logo upload | `features/admin/partners-upload-dialog.tsx` — `createImageBitmap` preview + WEBP-only + byte-level XHR progress via `apiUpload()` (silent 401 refresh + one retry, never a global logout) | `POST /admin/partners/{id}/image` |
 
 Captions/subtitles/icon rows are removed (image-only clickable tiles). The upload
 path enforces WEBP-only, ≤ 5 MB, min 640×400 and an aspect-ratio band of
