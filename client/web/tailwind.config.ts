@@ -2,7 +2,7 @@ import type { Config } from 'tailwindcss';
 
 // tailwind.config.ts — mirrors client/src/lib/tokens.ts (single source of truth).
 // New color roles (user-directed amendment, supersedes Phase 0 §0.10):
-//   trust #0052CC · action #FF6600 · growth #10B981 · bg #F9FAFB · surface #FFFFFF
+//   trust #0052CC · action #FF6600 · growth #10B981 · bg #FBF8F1 · surface #FFFFFF
 //   ink #0F172A · body #475569 · muted #94A3B8 · border #E2E8F0
 // Old names (midnight/copper/jade/sand/charcoal) are kept as deprecated
 // aliases pointing at the new values so any surviving class compiles to the
@@ -18,12 +18,32 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Editorial marketing palette (cream canvas). Blue = trust, orange = the one
+        // conversion action, mint = verified/safe, butter/peach/sky = soft highlight tiles.
+        ed: {
+          cream: '#FBF8F1',
+          sand: '#F3ECDD',
+          paper: '#FFFFFF',
+          ink: '#0F1B3D',
+          body: '#4A5470',
+          soft: '#7A8299',
+          line: '#E7DFCF',
+          blue: '#0052CC',
+          'blue-deep': '#0A2A6B',
+          orange: '#FF6600',
+          'orange-deep': '#E05500',
+          mint: '#D3F1E3',
+          'mint-ink': '#0F7A52',
+          butter: '#FFEDB0',
+          peach: '#FFE2CF',
+          sky: '#DDE8FF',
+        },
         aarvethu: {
           // New roles (must match tokens.ts T)
           trust: '#0052CC',
           action: '#FF6600',
           growth: '#10B981',
-          bg: '#F9FAFB',
+          bg: '#FBF8F1',
           surface: '#FFFFFF',
           ink: '#0F172A',
           body: '#475569',
@@ -33,7 +53,7 @@ const config: Config = {
           midnight: '#0052CC', // was #0A1F44 → trust
           copper: '#FF6600',   // was #C47A52 → action
           jade: '#10B981',    // was #3CA6A0 → growth
-          sand: '#F9FAFB',    // was #FFFFFF → bg
+          sand: '#FBF8F1',    // was #FFFFFF → bg
           charcoal: '#0F172A', // was #202027 → ink
           // Extended roles (must match tokens.ts C)
           bubble: '#F1F5F9',
@@ -74,6 +94,7 @@ const config: Config = {
         // 2026-09-24, supersedes the system-ui-only rule). system-ui remains
         // the fallback while the webfont loads.
         sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
+        display: ['var(--font-display)', '"Bricolage Grotesque"', 'var(--font-sans)', 'system-ui', 'sans-serif'],
       },
       screens: {
         '2k': '1920px',

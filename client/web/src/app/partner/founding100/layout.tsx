@@ -1,13 +1,16 @@
 import type { Metadata } from 'next';
 
-// /partner/founding100 previously inherited its parent layout's metadata, so it
-// shipped the /partner canonical + title (live SEO bug, §6.1ar). Give the
-// campaign route its own title, description and canonical.
 export const metadata: Metadata = {
-  title: 'Founding 100+ Partners',
-  description:
-    'Join AARVETHU as a Founding 100+ college partner and establish your verified profile on the platform from day one.',
+  title: { absolute: 'Founding 100+ Partners | AARVETHU' },
+  description: 'Explore AARVETHU’s Founding 100+ campaign. Register a college-partner account, prepare your profile and understand how founding placement is confirmed.',
   alternates: { canonical: '/partner/founding100' },
+  openGraph: {
+    type: 'website',
+    title: 'Founding 100+ Partners | AARVETHU',
+    description: 'Explore AARVETHU’s Founding 100+ campaign. Register a college-partner account, prepare your profile and understand how founding placement is confirmed.',
+    url: '/partner/founding100',
+  },
+  twitter: { card: 'summary_large_image' },
 };
 
 export default function Founding100Layout({ children }: { children: React.ReactNode }) {

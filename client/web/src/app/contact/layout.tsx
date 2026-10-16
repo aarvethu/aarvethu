@@ -1,10 +1,16 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Contact & Grievances',
-  description:
-    'Reach AARVETHU support, the Grievance Officer, the registered office and the statutory bodies you can escalate to.',
+  title: { absolute: 'Contact & Grievances | AARVETHU' },
+  description: 'Reach AARVETHU support, the Grievance Officer and the registered office.',
   alternates: { canonical: '/contact' },
+  openGraph: {
+    type: 'website',
+    title: 'Contact & Grievances | AARVETHU',
+    description: 'Reach AARVETHU support, the Grievance Officer and the registered office.',
+    url: '/contact',
+  },
+  twitter: { card: 'summary_large_image' },
 };
 
 export default function ContactLayout({ children }: { children: React.ReactNode }) {

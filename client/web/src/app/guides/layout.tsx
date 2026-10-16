@@ -1,12 +1,16 @@
 import type { Metadata } from 'next';
 
-// Metadata for /guides (the page itself is a client component, so metadata
-// lives on the layout — same pattern as app/about/layout.tsx).
 export const metadata: Metadata = {
-  title: 'Talk to a Guide',
-  description:
-    'Talk to a verified admissions consultant — free, private, and at your pace. Ask your real question and get a straight answer about colleges, cutoffs and options.',
+  title: { absolute: 'College Admission Guidance | Talk to a Guide | AARVETHU' },
+  description: 'Discuss college choices, scores, budgets and admissions with an AARVETHU Guide. Review the public enquiry process, contact privacy and signed-in guidance credits.',
   alternates: { canonical: '/guides' },
+  openGraph: {
+    type: 'website',
+    title: 'College Admission Guidance | Talk to a Guide | AARVETHU',
+    description: 'Discuss college choices, scores, budgets and admissions with an AARVETHU Guide. Review the public enquiry process, contact privacy and signed-in guidance credits.',
+    url: '/guides',
+  },
+  twitter: { card: 'summary_large_image' },
 };
 
 export default function GuidesLayout({ children }: { children: React.ReactNode }) {

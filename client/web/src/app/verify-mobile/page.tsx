@@ -12,7 +12,7 @@ import { Btn, Field, TInput } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 import { ApiTransportError, RateLimitError } from '@/lib/api-client';
 import logoUrl from '@/assets/logo.webp';
-import loginImageUrl from '@/assets/login_image.webp';
+import loginImageUrl from '@/assets/login-illustration.jpg';
 import { StudentCard } from '@/components/ui/student-card';
 import { StudentInlineError } from '@/components/ui/student-feedback';
 import { InlineLoader } from '@/components/ui/full-screen-loader';

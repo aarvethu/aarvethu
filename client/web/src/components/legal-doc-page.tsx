@@ -1,3 +1,4 @@
+'use client';
 // legal-doc-page.tsx — the shared layout for every published legal document:
 // Terms & Conditions, Refund Policy, Privacy Notice, Fee & Charges Schedule and
 // Service Levels. Assembled from the public block library (§6.1ar): the shared
@@ -17,14 +18,12 @@ import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { EmptyState, Btn } from '@/components/ui';
 import { I } from '@/components/ui/icons';
-import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
-import { StudentCard } from '@/components/ui/student-card';
+import { StudentSkeleton } from '@/components/ui/student-feedback';
 import { useLegalDoc, type LegalDocType } from '@/hooks/use-legal-doc';
 import { ApiError } from '@/lib/api-client';
 import { RichText } from '@/components/rich-text';
-import { PageHero } from '@/components/marketing/page-hero';
-import { MarketingSection } from '@/components/marketing/section';
-import { LuminaPageShell } from '@/components/ui/student-page-shell';
+import { EdPage, EdContainer, Eyebrow } from '@/components/editorial/kit';
+import legalArt from '@/assets/illustrations/legal.jpg';
 
 interface DocMeta {
   title: string;
@@ -121,90 +120,107 @@ export const LegalDocPage: React.FC<{ docKey: LegalDocType }> = ({ docKey }) => 
             canRetry: true,
           };
 
-  return (
-    <LuminaPageShell maxWidth="page" dock={false} className="!p-0">
-      {error ? (
-        <MarketingSection>
-          <EmptyState
-            title={errorView.title}
-            description={errorView.description}
-            icon={<I.Info size={28} />}
-            action={
-              errorView.canRetry ? (
-                <Btn variant="outline" onClick={() => refetch()}>
-                  Retry
-                </Btn>
-              ) : undefined
-            }
-          />
-        </MarketingSection>
-      ) : isLoading ? (
-        <MarketingSection>
-          <div className="max-w-3xl space-y-3">
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <StudentSkeleton key={i} className="h-4 w-full" />
-            ))}
-          </div>
-        </MarketingSection>
-      ) : data ? (
-        <>
-          <PageHero
-            eyebrow="Legal"
-            title={meta.title}
-            lead={meta.lead}
-            meta={
-              <>
-                <StudentBadge variant="info">Version {data.version}</StudentBadge>
-                <StudentBadge variant="info">Effective {data.effective_date}</StudentBadge>
-                <StudentBadge variant="success">Current</StudentBadge>
-              </>
-            }
-          />
-          <MarketingSection size="sm">
-            <div className="max-w-3xl">
-              <StudentCard className="p-6 md:p-8">
-                <RichText content={data.content} />
-              </StudentCard>
+  const allDocs = DOC_ORDER;
 
-              {/* The document index. Every legal page carries every other one, so
-                  a reader who lands on /fees from a payment screen can reach the
-                  Refund Policy or the Privacy Notice in one click — the linked
-                  footer and the consent line point here. */}
-              <div className="mt-6">
-                <p className="text-sm font-bold uppercase tracking-wide text-lumina-foreground">
-                  Related documents
-                </p>
-                <StudentCard className="mt-3 divide-y divide-lumina-border">
-                  {related.map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => router.push(LEGAL_DOC_ROUTES[t])}
-                      className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-lumina-muted/60"
-                    >
-                      <span>
-                        <span className="block text-sm font-bold text-lumina-foreground">
-                          {DOC_META[t].title}
-                        </span>
-                        <span className="mt-0.5 block text-xs leading-relaxed text-lumina-muted-foreground">
-                          {DOC_META[t].lead}
-                        </span>
-                      </span>
-                      <I.ChevronRight size={18} className="shrink-0 text-lumina-muted-foreground" />
-                    </button>
-                  ))}
-                </StudentCard>
+  return (
+    <EdPage>
+      <header className="relative overflow-hidden pt-4 pb-12 md:pt-8 md:pb-16">
+        <div className="ed-grain pointer-events-none absolute inset-0 opacity-60" />
+        <EdContainer className="relative grid items-center gap-10 lg:grid-cols-[1.4fr_1fr]">
+          <div className="ed-rise">
+            <Eyebrow>Legal &amp; policies</Eyebrow>
+            <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.05] tracking-tight md:text-5xl">{meta.title}</h1>
+            <p className="mt-5 max-w-2xl text-base leading-relaxed text-ed-body md:text-lg">{meta.lead}</p>
+            {data && (
+              <div className="mt-6 flex flex-wrap gap-2 text-xs font-semibold">
+                <span className="rounded-full bg-ed-mint px-3 py-1.5 text-ed-mint-ink">● Current version</span>
+                <span className="rounded-full border border-ed-line bg-ed-paper px-3 py-1.5 text-ed-body">Version {data.version}</span>
+                <span className="rounded-full border border-ed-line bg-ed-paper px-3 py-1.5 text-ed-body">Effective {data.effective_date}</span>
               </div>
+            )}
+          </div>
+          <div className="ed-rise ed-rise-2 hidden lg:block">
+            <div className="overflow-hidden rounded-[2rem] border border-ed-line">
+              <img src={legalArt.src} alt="Documents protected by a shield, with a balance scale and clock" width={1200} height={1000} className="w-full" />
             </div>
-          </MarketingSection>
-        </>
-      ) : null}
-    </LuminaPageShell>
+          </div>
+        </EdContainer>
+      </header>
+
+      <section className="bg-ed-sand/60 py-12 md:py-16">
+        <EdContainer className="grid gap-8 lg:grid-cols-[280px_1fr] lg:gap-12">
+          <aside className="lg:sticky lg:top-28 lg:self-start">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-ed-soft">Documents</p>
+            <nav className="mt-4 flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:gap-1 lg:overflow-visible">
+              {allDocs.map((t) => {
+                const active = t === docKey;
+                return (
+                  <button
+                    key={t}
+                    onClick={() => router.push(LEGAL_DOC_ROUTES[t])}
+                    className={`flex shrink-0 items-center justify-between gap-3 rounded-xl px-4 py-3 text-left text-sm font-semibold transition-colors ${
+                      active ? 'bg-ed-ink text-white' : 'bg-ed-paper text-ed-body hover:text-ed-ink lg:bg-transparent lg:hover:bg-ed-paper'
+                    }`}
+                  >
+                    {DOC_META[t].title}
+                    {active && <I.ChevronRight size={16} className="hidden lg:block" />}
+                  </button>
+                );
+              })}
+            </nav>
+            <div className="mt-6 hidden rounded-2xl bg-ed-paper p-5 lg:block">
+              <p className="font-semibold">Need help with a policy?</p>
+              <p className="mt-1 text-sm text-ed-body">Our Grievance Officer replies within 2 working days.</p>
+              <button onClick={() => router.push('/contact')} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-ed-blue">
+                Contact support <I.ArrowR size={14} />
+              </button>
+            </div>
+          </aside>
+
+          <div className="min-w-0">
+            {error ? (
+              <div className="ed-card p-6">
+                <EmptyState
+                  title={errorView.title}
+                  description={errorView.description}
+                  icon={<I.Info size={28} />}
+                  action={
+                    errorView.canRetry ? (
+                      <Btn variant="outline" onClick={() => refetch()}>
+                        Retry
+                      </Btn>
+                    ) : undefined
+                  }
+                />
+              </div>
+            ) : isLoading ? (
+              <div className="ed-card space-y-3 p-8">
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <StudentSkeleton key={i} className="h-4 w-full" />
+                ))}
+              </div>
+            ) : data ? (
+              <article className="ed-card ed-prose p-6 md:p-12">
+                <RichText content={data.content} />
+              </article>
+            ) : null}
+
+            <div className="mt-8 grid gap-4 md:grid-cols-2">
+              {related.slice(0, 2).map((t) => (
+                <button key={t} onClick={() => router.push(LEGAL_DOC_ROUTES[t])} className="ed-card ed-lift p-6 text-left">
+                  <span className="text-xs font-bold uppercase tracking-[0.14em] text-ed-soft">Related</span>
+                  <p className="mt-2 font-display text-lg font-bold">{DOC_META[t].title}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-ed-body">{DOC_META[t].lead}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </EdContainer>
+      </section>
+    </EdPage>
   );
 };
 
-// The public route for each published document type. Kept beside the page so a
-// doc type and its URL can never drift apart, and so the footer, the sitemap and
-// the routes themselves read the same map.
 export const LEGAL_DOC_ROUTES: Record<LegalDocType, string> = {
   terms: '/terms',
   refund_policy: '/refund-policy',

@@ -37,7 +37,7 @@ import { consumePendingRedirect } from '@/lib/auth-redirect';
 import { roleHome, roleLabel } from '@/lib/roles';
 import { GoogleStudentAuth, googleStudentEnabled } from '@/components/google-student-auth';
 import logoUrl from '@/assets/logo.webp';
-import loginImageUrl from '@/assets/login_image.webp';
+import loginImageUrl from '@/assets/login-illustration.jpg';
 import { StudentCard } from '@/components/ui/student-card';
 import { StudentInlineError } from '@/components/ui/student-feedback';
 import { useToast } from '@/lib/toast-context';

@@ -6,7 +6,7 @@
  //   action #FF6600  — ONLY high-value CTAs: "Apply Now", "Check Eligibility", "Top-Up Credits",
  //                     "Sponsor Profile", "Log in"
  //   growth #10B981  — success toasts, verified/synced states, placement/active-drive indicators
- //   bg     #F7F9FC  — page background (unified with CANVAS_BG)
+ //   bg     #FBF8F1  — page background (unified with CANVAS_BG)
  //   surface #FFFFFF — cards
  //   ink    #0F172A  — primary text
  //   body   #475569  — secondary text
@@ -21,7 +21,7 @@
    trust: '#0052CC',
    action: '#FF6600',
    growth: '#10B981',
-   bg: '#F7F9FC',
+   bg: '#FBF8F1',
    surface: '#FFFFFF',
    ink: '#0F172A',
    body: '#475569',
@@ -32,7 +32,7 @@
    midnight: '#0052CC', // was #0A1F44 navy → trust
    copper: '#FF6600',   // was #C47A52 → action
    jade: '#10B981',     // was #3CA6A0 → growth
-   sand: '#F7F9FC',     // was #ECEFF4 → bg (fixes input-vs-page split brain)
+   sand: '#FBF8F1',     // was #ECEFF4 → bg (fixes input-vs-page split brain)
    charcoal: '#0F172A', // was #202027 → ink
  } as const;
  
@@ -58,9 +58,9 @@ export const SHELL_CONTAINER = 'max-w-[1760px] mx-auto px-4 sm:px-5 lg:px-6';
 // Unified Lumina content surface (user-directed deviation 2026-09-25): the
 // floating content card is ONE color on every portal so inside-content never
 // splits white-vs-gray. The shell region *behind* the card is the same neutral
-// #F7F9FC on every portal (SHELL_THEMES[theme].backdrop — Option B), so there
+// #FBF8F1 on every portal (SHELL_THEMES[theme].backdrop — Option B), so there
 // is no white-behind-content seam.
-export const CANVAS_BG = '#F7F9FC';
+export const CANVAS_BG = '#FBF8F1';
 
 // Dark page footer (user-directed deviation 2026-10-10): every page that has a
 // footer (all non-console, non-login routes — see §6.1ar) renders it near-black
@@ -147,7 +147,7 @@ export const SHELL_THEMES: Record<ShellTheme, ShellThemeColors> = {
     // solid dark-blue sidebar, white text. Backdrop is the unified neutral
     // content surface (Option B, user-directed 2026-09-25) — the sidebar keeps
     // its portal color but the region behind/beside the content card is
-    // #F7F9FC on every portal, so there is no white-behind-content seam.
+    // #FBF8F1 on every portal, so there is no white-behind-content seam.
     primary: '#0B1F4B',
     activeText: '#FFFFFF',
     soft: 'rgba(255, 255, 255, 0.14)',

@@ -1,333 +1,187 @@
-// GuidesPublic — the public, non-student view of /guides (user-directed,
-// 2026-10-11; docs/client-web-architecture.md §6.1aw).
-//
-// Why this exists: the landing "Talk to a guide" CTA (how-it-works.tsx) routes to
-// /guides, but every card in features/student/guides.tsx is isStudent-gated — a
-// logged-out visitor landed on a heading and nothing else. This component is
-// that missing content: an orange-themed, psychology-first page that meets the
-// student where the anxiety actually lives (one irreversible-feeling choice,
-// family pressure, comparison, fear of a wasted year) BEFORE it sells anything.
-// Signed-in students never see this — app/guides/page.tsx dispatches to the
-// existing StudentGuides console for role === 'student'.
-//
-// Copy rules (anti-slop contract, §3.6 traceability applied to prose):
-//   - name the specific feeling first, pitch second; one reframe per card
-//   - every claim names a real mechanism (escrow, reveal-on-grant, 500 free
-//     credits, idempotent free enquiry) or a real StatRow aggregate — no
-//     fabricated numbers, no "unlock your potential" vocabulary
-//   - state the limit out loud ("a guide won't decide for you", "nobody can
-//     buy a seat") — the honesty IS the persuasion
-//
-// Color: orange identity moments only — the hero band tint + section eyebrows +
-// quote accents use T.action (alpha-suffixed, `${T.action}14`, same vocabulary
-// as §6.1ao; no new hex, §3.8) and every CTA is the orange Btn default (§3.8a).
-// All other content sits on Lumina tokens; radii follow §3.8b (32 page card /
-// 16 inner tile / 12 icon box / full pill). Outer cards are StudentCard, inner
-// tiles rounded-2xl (§3.8).
-//
-// One AskAGuideDialog instance lives at the page root; hero, mid-page and
-// closing CTAs all open it (single mutation path, §3.5).
 'use client';
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { T, PAGE_CONTAINER } from '@/lib/tokens';
-import { Btn, DemoTag } from '@/components/ui';
-import { I } from '@/components/ui/icons';
-import { StudentCard } from '@/components/ui/student-card';
-import { LuminaPageShell } from '@/components/ui/student-page-shell';
-import { MarketingSection } from '@/components/marketing/section';
-import { FeatureGrid, type FeatureItem } from '@/components/marketing/feature-grid';
-import { TrustPanel, type TrustProof } from '@/components/marketing/trust-panel';
-import { StatRow } from '@/components/marketing/stat-row';
-import { CtaBand } from '@/components/marketing/cta-band';
-import { AskAGuideDialog } from '@/components/ask-a-guide-dialog';
-// ─── The empathy section: four thoughts students have and rarely say aloud ───
-// Each is the student's own inner sentence, followed by the honest reframe.
-const THOUGHTS: { title: string; description: string }[] = [
-  {
-    title: '“Everyone wants an answer I don’t have.”',
-    description:
-      'Relatives, parents, the group chat. But nobody else lives with this choice for the next four years. Their urgency is not information about you.',
-  },
-  {
-    title: '“I keep reopening the same five college tabs.”',
-    description:
-      'You have already seen everything those pages can show you. Re-reading will not manufacture certainty — it just feels like work.',
-  },
-  {
-    title: '“Everyone else seems sure.”',
-    description:
-      'Certainty is loud and mostly performed. You are comparing your private doubts with everyone else’s public answers.',
-  },
-  {
-    title: '“What if I pick wrong and waste a year?”',
-    description:
-      'A wrong start is something you correct; it is not something that follows you. The thing that actually follows you is deciding in a panic.',
-  },
-];
-
-const GUIDE_PROOFS: TrustProof[] = [
-  {
-    icon: <I.BadgeCheck size={20} />,
-    title: 'A verified consultant — not a bot',
-    description:
-      'Every guide on AARVETHU is verified and works with real applications. A person reads your request and answers as themselves.',
-  },
-  {
-    icon: <I.Lock size={20} />,
-    title: 'Your phone stays sealed',
-    description:
-      'Your number and profile stay private until you grant access — on your schedule. You are not handing details to a call list.',
-  },
-  {
-    icon: <I.Wallet size={20} />,
-    title: 'Held, not spent',
-    description:
-      'Signed-in requests lock 100 credits in escrow. Cancel while pending and the credits return. Credits are a sandbox ledger — no real money moves here.',
-  },
-  {
-    icon: <I.Scale size={20} />,
-    title: 'What a guide will NOT do',
-    description:
-      'They will not pick for you, and nobody can buy a seat. What they will do: read your actual scores and budget, kill the options that cannot work, and say plainly what is still open.',
-  },
-];
-const STEPS: FeatureItem[] = [
-  {
-    icon: <I.Chat size={20} />,
-    title: 'Say it in thirty seconds',
-    description:
-      'Name, mobile, one line about what is eating at you. No account, no payment, no form essay.',
-  },
-  {
-    icon: <I.Users size={20} />,
-    title: 'A consultant picks it up',
-    description:
-      'Your question reaches verified consultants who do this daily. First to take it is assigned to you.',
-  },
-  {
-    icon: <I.Lock size={20} />,
-    title: 'You open the door',
-    description:
-      'Profile and phone stay sealed until you grant access. You decide when the conversation starts.',
-  },
-  {
-    icon: <I.IndianRupee size={20} />,
-    title: 'Asking costs nothing',
-    description:
-      'The enquiry itself is free. Signed-in students send requests from the 500 free credits they got at signup — no top-up exists, cancel returns the hold.',
-  },
-];
+// Public guidance presentation; the existing dialog and signed-in dispatch own behavior.
+import { useState } from "react";
+import { DemoTag } from "@/components/ui";
+import { I } from "@/components/ui/icons";
+import {
+  EdPage,
+  EdHeading,
+  EdSection,
+  EdContainer,
+  EdButton,
+  EdDefinitions,
+  EdClosing,
+} from "@/components/editorial/kit";
+import { AskAGuideDialog } from "@/components/ask-a-guide-dialog";
+import guidesArt from "@/assets/illustrations/guidance-discussion.jpg";
 
 const QUESTIONS: { q: string; a: string }[] = [
   {
-    q: 'Is someone going to keep calling me?',
-    a: 'No. Your number stays private until you grant access, and contact runs through the platform. That privacy rule is the entire reason this works.',
+    q: "Is someone going to keep calling me?",
+    a: "No. Your number stays private until you grant access, and contact runs through the platform. That privacy rule is the entire reason this works.",
   },
   {
-    q: 'What does this actually cost?',
-    a: 'Asking is free. Signed-in students hold 100 of their 500 signup credits against a request — cancel while pending and it comes back. Credits are a sandbox ledger; no real money is collected.',
+    q: "What does this actually cost?",
+    a: "Asking is free. Signed-in students hold 100 of their 500 signup credits against a request — cancel while pending and it comes back. Credits are a sandbox ledger; no real money is collected.",
   },
   {
-    q: 'Is this just AI?',
-    a: 'No. The AARVETHU Assistant in the app is AI and says so itself. A guide is a verified consultant — a human who picks up your request and answers as a person.',
+    q: "Is this just AI?",
+    a: "No. The AARVETHU Assistant in the app is AI and says so itself. A guide is a verified consultant — a human who picks up your request and answers as a person.",
   },
 ];
 
-// Orange-accented section header (page-local): MarketingSection owns the
-// container/rhythm, this owns the header so every eyebrow on this page speaks in
-// the action token — the page's one deliberate non-Lumina content color.
-function GuideHead({ kicker, title, lead }: { kicker: string; title: string; lead?: string }) {
-  return (
-    <header className="mb-6 max-w-3xl">
-      <p className="text-xs font-bold uppercase tracking-widest" style={{ color: T.action }}>
-        {kicker}
-      </p>
-      <h2 className="mt-2 text-2xl font-bold tracking-tight text-lumina-foreground md:text-3xl">
-        {title}
-      </h2>
-      {lead && (
-        <p className="mt-2 text-sm leading-relaxed text-lumina-muted-foreground md:text-base">
-          {lead}
-        </p>
-      )}
-    </header>
-  );
-}
-
 export function GuidesPublic() {
-  const router = useRouter();
   const [askOpen, setAskOpen] = useState(false);
-
-  const scrollToSteps = () => {
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    document
-      .getElementById('guides-how')
-      ?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-  };
-
   return (
-    <LuminaPageShell maxWidth="page" dock={false} className="!p-0">
-      {/* ── Hero: the orange identity moment. The H1 names the state, not the
-          feature; the lead immediately lowers the stakes. */}
-      <section className={PAGE_CONTAINER}>
-        <div
-          className="mt-2 overflow-hidden rounded-[32px] px-6 py-10 sm:px-10 sm:py-12 lg:px-14 lg:py-16"
-          style={{
-            background: `linear-gradient(135deg, ${T.action}1A, ${T.action}0A 55%, ${T.action}14)`,
-          }}
+    <EdPage>
+      <div className="public-content">
+        <EdHeading
+          label="Admissions guidance"
+          title="Talk to an AARVETHU Guide."
+          lead="Discuss your scores, budget and college options with a consultant. A guide helps you review the choices—not decide for you."
         >
-          <div className="max-w-3xl">
-            <p
-              className="text-xs font-bold uppercase tracking-widest"
-              style={{ color: T.action }}
-            >
-              Talk to a guide
-            </p>
-            <h1 className="mt-3 text-3xl font-black leading-tight tracking-tight text-lumina-foreground sm:text-4xl lg:text-5xl">
-              Choosing a college shouldn&apos;t feel like{' '}
-              <span style={{ color: T.action }}>closing every other door.</span>
-            </h1>
-            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-lumina-muted-foreground sm:text-base">
-              It does, though — that is the trap. One decision at seventeen feels like
-              it locks the next fifty years. A guide won&apos;t pick for you. They will
-              sit with your actual scores, your actual budget and the options that are
-              genuinely open — until this stops feeling like a cliff.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Btn size="lg" onClick={() => setAskOpen(true)}>
-                <span className="inline-flex items-center gap-2">
-                  Ask a Guide
-                  <I.ArrowR size={16} />
-                </span>
-              </Btn>
-              <Btn size="lg" variant="outline" onClick={scrollToSteps}>
-                How this works
-              </Btn>
-            </div>
-            <p className="mt-4 text-xs font-medium text-lumina-muted-foreground">
-              Free · no account needed · your number stays private
-            </p>
+          <div className="flex flex-wrap items-center gap-5">
+            <EdButton onClick={() => setAskOpen(true)}>
+              Ask a Guide <I.ArrowR size={16} />
+            </EdButton>
+            <p className="text-xs text-ed-body">Free public enquiry · no account required</p>
           </div>
-        </div>
-      </section>
-
-      {/* ── The empathy core: their inner monologue first, the reframe second. */}
-      <MarketingSection>
-        <GuideHead
-          kicker="The honest part"
-          title="What is actually going on"
-          lead="Four thoughts most students have and almost nobody says out loud."
-        />
-        <StudentCard className="p-6 md:p-8">
-          <div className="grid gap-4 sm:grid-cols-2">
-            {THOUGHTS.map((t) => (
-              <div
-                key={t.title}
-                className="rounded-2xl p-5"
-                style={{ background: `${T.action}0F` }}
-              >
-                <span
-                  className="grid h-10 w-10 place-items-center rounded-xl"
-                  style={{ background: `${T.action}1A`, color: T.action }}
-                >
-                  <I.Quote size={18} />
-                </span>
-                <p className="mt-3 text-sm font-semibold text-lumina-foreground">
-                  {t.title}
-                </p>
-                <p className="mt-1.5 text-sm leading-relaxed text-lumina-muted-foreground">
-                  {t.description}
-                </p>
+        </EdHeading>
+        <EdSection>
+          <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
+            <div>
+              <p className="text-xs font-semibold uppercase text-ed-blue">
+                A practical conversation
+              </p>
+              <h2 className="mt-4 font-display text-3xl font-bold">
+                Bring your questions.
+                <br />
+                Start with what matters.
+              </h2>
+              <img
+                src={guidesArt.src}
+                alt="Students discussing college options"
+                width={1536}
+                height={864}
+                loading="lazy"
+                className="mt-6 aspect-[16/9] w-full object-cover"
+              />
+            </div>
+            <EdDefinitions
+              items={[
+                {
+                  title: "Your shortlist",
+                  description:
+                    "Discuss the colleges you are considering and the differences that matter to you.",
+                  icon: <I.Columns size={24} />,
+                },
+                {
+                  title: "Scores and requirements",
+                  description:
+                    "Review your academic results alongside published eligibility and cutoffs.",
+                  icon: <I.File size={24} />,
+                },
+                {
+                  title: "Fees and budget",
+                  description: "Discuss published fees and the costs to consider before applying.",
+                  icon: <I.Wallet size={24} />,
+                },
+                {
+                  title: "Application questions",
+                  description: "Clarify documents, application stages and your next step.",
+                  icon: <I.Clipboard size={24} />,
+                },
+              ]}
+            />
+          </div>
+        </EdSection>
+        <section className="border-y border-ed-line bg-ed-sky/30 py-10">
+          <EdContainer>
+            <h2 className="font-display text-2xl font-bold">
+              From your question to a conversation.
+            </h2>
+            <ol className="mt-8 grid gap-8 md:grid-cols-3">
+              {[
+                {
+                  title: "Send your enquiry",
+                  text: "Share your name, mobile and verified email in the enquiry form.",
+                },
+                {
+                  title: "A consultant takes the request",
+                  text: "Your question reaches consultants; the first to take it is assigned.",
+                },
+                {
+                  title: "You control access",
+                  text: "Your profile and phone remain private until you grant access.",
+                },
+              ].map((item, i) => (
+                <li key={item.title} className="border-t border-ed-line pt-5">
+                  <span className="font-display text-3xl font-bold text-ed-blue">0{i + 1}</span>
+                  <h3 className="mt-4 font-display text-xl font-bold">{item.title}</h3>
+                  <p className="mt-3 text-sm leading-relaxed text-ed-body">{item.text}</p>
+                </li>
+              ))}
+            </ol>
+          </EdContainer>
+        </section>
+        <EdSection>
+          <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
+            <div>
+              <p className="text-xs font-semibold uppercase text-ed-blue">Before you ask</p>
+              <h2 className="mt-4 font-display text-3xl font-bold">Clear expectations.</h2>
+              <p className="mt-4 text-sm leading-relaxed text-ed-body">
+                Guidance does not guarantee admission. College decisions and published requirements
+                still apply.
+              </p>
+              <div className="mt-5">
+                <DemoTag />
               </div>
+            </div>
+            <EdDefinitions
+              items={[
+                {
+                  title: "A public enquiry is free",
+                  description: "No account or payment is needed to send the public enquiry.",
+                },
+                {
+                  title: "Signed-in guidance uses credits",
+                  description:
+                    "A request holds 100 of the 500 free signup credits. Cancelling while pending returns the hold. Credits are a sandbox ledger; no real money moves.",
+                },
+                {
+                  title: "Your contact stays private",
+                  description: "Your phone and profile remain private until you grant access.",
+                },
+                {
+                  title: "A guide is not the AI assistant",
+                  description:
+                    "A guide is a consultant. The in-app AARVETHU Assistant is a separate AI service.",
+                },
+              ]}
+            />
+          </div>
+        </EdSection>
+        <EdContainer>
+          <div className="mb-12 border-t border-ed-line">
+            {QUESTIONS.map((item) => (
+              <details key={item.q} className="group border-b border-ed-line py-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
+                  {item.q}
+                  <I.Plus size={18} className="shrink-0 text-ed-blue group-open:rotate-45" />
+                </summary>
+                <p className="mt-4 max-w-3xl text-sm leading-relaxed text-ed-body">{item.a}</p>
+              </details>
             ))}
           </div>
-          <p
-            className="mt-6 rounded-2xl p-5 text-sm leading-relaxed text-lumina-foreground"
-            style={{ background: `${T.action}0A` }}
-          >
-            This is what a real decision looks like when the stakes are high and you
-            cannot test-drive either option: no choice dominates, the information
-            never feels complete, and waiting feels like falling behind. It does not
-            mean you are unprepared — it means it matters to you. What does not fix it
-            is another ranking list at 1&nbsp;a.m. What fixes it is talking it through
-            with someone who has watched a thousand students walk this same line.
-          </p>
-        </StudentCard>
-      </MarketingSection>
-
-      {/* ── Trust: the mechanism list, with the limits stated out loud. */}
-      <MarketingSection>
-        <TrustPanel
-          headline="A guide is a person with a checklist, not a fortune teller."
-          lead="Here is exactly what you are getting — and what you are not."
-          proofs={GUIDE_PROOFS}
-          badge={<DemoTag />}
-        />
-      </MarketingSection>
-
-      {/* ── Mechanics: four steps, every one a real flow (§6.1ap / §6.1z). */}
-      <div id="guides-how" className="scroll-mt-28">
-        <MarketingSection>
-          <GuideHead
-            kicker="How it works"
-            title="From a knot in your stomach to a straight answer"
-            lead="Four steps, and only the first one is yours to take."
-          />
-          <FeatureGrid items={STEPS} columns={2} />
-        </MarketingSection>
-      </div>
-
-      {/* ── Real aggregates only (migration 028) — never fabricated figures. */}
-      <MarketingSection>
-        <GuideHead
-          kicker="Real numbers"
-          title="The platform behind the conversation"
-          lead="Live catalogue aggregates, not marketing figures."
-        />
-        <StatRow />
-      </MarketingSection>
-
-      {/* ── Objections, answered before they become the reason to leave. */}
-      <MarketingSection>
-        <GuideHead kicker="Before you ask" title="What students ask first" />
-        <div className="grid gap-4 md:grid-cols-3">
-          {QUESTIONS.map((item) => (
-            <StudentCard key={item.q} className="p-5">
-              <p className="text-sm font-semibold text-lumina-foreground">{item.q}</p>
-              <p className="mt-2 text-sm leading-relaxed text-lumina-muted-foreground">
-                {item.a}
-              </p>
-            </StudentCard>
-          ))}
-        </div>
-      </MarketingSection>
-
-      {/* ── Closing CTA: the same popup, third entry point. */}
-      <MarketingSection size="lg">
-        <CtaBand
-          title="One conversation beats another night of tabs."
-          lead="Thirty seconds to write down what is actually worrying you. A verified consultant takes it from there."
-          actionLabel="Ask a Guide"
+        </EdContainer>
+        <EdClosing
+          title="Talk through your options."
+          lead="Share your contact details to start a guidance enquiry."
+          action="Ask a Guide"
           onAction={() => setAskOpen(true)}
-        >
-          <p className="mt-4 text-sm text-lumina-muted-foreground">
-            Already have an account?{' '}
-            <button
-              type="button"
-              className="font-semibold underline-offset-4 hover:underline"
-              style={{ color: T.trust }}
-              onClick={() => router.push('/login')}
-            >
-              Log in
-            </button>{' '}
-            — your requests live in Get Guidance.
-          </p>
-        </CtaBand>
-      </MarketingSection>
-
-      {/* One dialog, three triggers (hero / band / CTA). */}
-      <AskAGuideDialog open={askOpen} onClose={() => setAskOpen(false)} />
-    </LuminaPageShell>
+        />
+        <AskAGuideDialog open={askOpen} onClose={() => setAskOpen(false)} />
+      </div>
+    </EdPage>
   );
 }

@@ -3581,3 +3581,76 @@ Server: migrations `083_site_page_contact_type.sql` +
 `internal/domain/system/{legal_repository,validate}.go`,
 `internal/admin/sitepages.go`. See `docs/server-architecture.md` §5.10 and
 `docs/db-schema.md` §3.
+
+### §6.1bh Editorial public redesign — cream canvas, editorial kit, public icons (user-directed, 2026-10-15)
+
+**What it is.** The public marketing/legal/help surfaces were rebuilt on an
+editorial design language ported from the standalone `client/updatedwebui`
+prototype (CHANGELOG #3–#11), while `client/web` stays **Next.js 14 App Router**.
+The port is a translation, not a copy: `client/updatedwebui` is TanStack Start +
+Vite, so every ported view dropped its `@/compat/next-*` shims back to the real
+`next/link`, `next/navigation` and `next/image`, regained `'use client'` where
+the body uses hooks, and its `head()` metadata was translated to Next `metadata`
+exports in per-route `layout.tsx` files. No `client/updatedwebui` runtime is
+shipped; the directory is a reference prototype only.
+
+**Design tokens.** `tailwind.config.ts` gains the `ed.*` palette (cream `#FBF8F1`
+canvas, ink `#0F1B3D`, blue `#0052CC`, single-action orange `#FF6600`,
+mint/butter/peach/sky tiles) and `fontFamily.display`; `tokens.ts` `T.bg`/`T.sand`
+and `CANVAS_BG` flip `#F7F9FC → #FBF8F1`; `globals.css` appends (never replaces)
+the `.ed-*` card/motion/prose utilities, the `--pi-*` public-icon tokens and the
+`.public-content` / `.public-profile` scopes. **Fonts stay self-hosted via
+`next/font`** (Inter `--font-sans`, Bricolage Grotesque `--font-display`) — the
+prototype's Google `<link>` is intentionally not ported (AGENTS §3.3); the
+`font-display` stack and the `.ed-prose`/`.public-profile` heading rules reference
+`var(--font-display)` so the self-hosted face resolves.
+
+**Shared kit + icons.** `components/editorial/kit.tsx` (EdPage/EdHeading/EdHero/
+EdSection/EdFeatureGrid/EdTrustSlab/EdCta/EdButton/Eyebrow/EdDefinitions/
+EdClosing) is the single public marketing framework; `icon-context.tsx` +
+`illustrative-icon.tsx` provide the dimensional SVG objects, gated by
+`PublicIconContext`. `app-shell.tsx` wraps the signed-out public tree (and the
+bare `/login`, `/guide-register`, `/verify-mobile` entry routes) in
+`PublicIconContext.Provider value={!user}` + `.public-icon-scope`, so
+**authenticated consoles keep their original flat glyphs** and provider/social
+brand marks stay unchanged; `ui/icons.tsx` and `lib/category-icons.tsx` read the
+context. `lib/utils.ts` adds a dependency-free `cn()` (no clsx/tailwind-merge —
+the web client ships **zero new runtime deps**).
+
+**Pages.** `/` (landing hero rebuilt as a cream split layout), `/about`,
+`/how-it-works`, `/faqs`, `/partner`, `/partner/founding100`, `/contact`, the
+`legal-doc-page.tsx` reader (thin `/terms`, `/privacy`, `/refund-policy`,
+`/fees`, `/support-sla` wrappers unchanged), `features/student/guides-public.tsx`,
+`/guide-register`, `components/college-profile/public-profile.tsx` (signed-out
+branch of `/colleges/[id]`), plus the `/login` + `/verify-mobile` illustration
+swap. Consoles (`/dashboard`, `/applications`, `/college/*`, `/guide/*`,
+`/admin/*`, `/support/*`, `/superadmin`, `/supportadmin`) are **parity-checked
+only** — nothing visual ported; the role shells and Lumina content system are
+untouched. Every ported page keeps its payloads, validation, consent, session
+gates, credits and redirects byte-identical.
+
+**Artwork.** `src/assets/illustrations/*.jpg` + `src/assets/login-illustration.jpg`
+are ES imports with intrinsic width/height (no CLS). The prototype's **#10
+landing reversion** and **#11 legal/support reversion** are honored: the landing
+hero uses the original `hero-student.jpg`, the Future-starts banner stays on
+`/images/future-starts.webp` and the confusion band on
+`/images/landingpage-confused.webp`; `legal.jpg`/`support.jpg` are the restored
+1200×1008 originals. The unused `college-questions.jpg`/`future-starts.jpg`
+restyles were **not** copied (no importer). `login_image.webp` is deleted once no
+importer remains.
+
+**SEO.** `lib/search-policy.ts` is the single account-only noindex source, and
+**each leaf route owns `title: { absolute }`, description, self-canonical and
+`og:url`/`og:title`** in its `layout.tsx` (32 layouts: 14 extended, 18 created),
+translated from the prototype's `head()`. The account-only routes also emit
+`robots: { index: false, follow: true }`, so the HTML agrees with the
+`X-Robots-Tag` header set in `next.config.js`. The root layout keeps the
+platform defaults + Organization JSON-LD; `app/page.tsx` owns the homepage
+title. `robots.ts` stays dynamic (it already allows every crawler and keeps the
+private routes disallowed) and `public/llms.txt` already shipped. The dynamic
+`sitemap.ts` (13 static + college slugs) is unchanged.
+
+**Verification.** `npx tsc --noEmit` (0 errors), `npm run lint` (only the
+documented no-img-element warnings for the intentional intrinsic-size `<img>`
+artwork), `npm run build` (all 40 routes prerender), `node --test` for
+`search-policy.test.ts` (4 pass), and `grep -r 'compat/next' src/` empty.

@@ -25,7 +25,7 @@ export default function GlobalError({
 
   return (
     <html lang="en">
-      <body style={{ fontFamily: 'system-ui, sans-serif', background: '#F7F9FC', margin: 0 }}>
+      <body style={{ fontFamily: 'system-ui, sans-serif', background: '#FBF8F1', margin: 0 }}>
         <div
           style={{
             minHeight: '60vh',

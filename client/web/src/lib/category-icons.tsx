@@ -1,3 +1,4 @@
+'use client';
 // category-icons.tsx — "Explore by Category" landing tiles: maps the real
 // institution-type enum values (lib/india.ts INSTITUTION_TYPES) to a react-icons
 // FA5 glyph + an accent color + a short display name. One honest place to extend
@@ -8,6 +9,9 @@
 // tiles. Unknown/future enum values fall back to a neutral university glyph +
 // trust blue so tiles never break.
 import type { IconType } from 'react-icons';
+import { useContext } from 'react';
+import { PublicIconContext } from '@/components/editorial/icon-context';
+import { IllustrativeIcon } from '@/components/editorial/illustrative-icon';
 import {
   FaCogs,
   FaBook,
@@ -110,11 +114,33 @@ const ICON_BY_KEY: Record<string, IconType> = {
   sparkles: FaUniversity,
 };
 
+const PUBLIC_NAMES = new Map<IconType, string>([
+  [FaUniversity, 'Building'], [FaLandmark, 'Landmark'], [FaBuilding, 'Building'],
+  [FaSchool, 'GraduationCap'], [FaBook, 'BookOpen'], [FaStethoscope, 'Stethoscope'],
+  [FaTooth, 'medical'], [FaPills, 'medical'], [FaUserNurse, 'medical'],
+  [FaHeartbeat, 'medical'], [FaNotesMedical, 'medical'], [FaSeedling, 'Sprout'],
+  [FaChartBar, 'BarChart'], [FaBriefcase, 'Briefcase'], [FaBalanceScale, 'Scale'],
+  [FaGavel, 'Scale'], [FaCogs, 'Settings'], [FaTools, 'Settings'],
+  [FaLaptop, 'compare'], [FaFlask, 'medical'], [FaMicroscope, 'medical'],
+]);
+const publicGlyphs = new Map<IconType, IconType>();
+function withPublicStyle(Glyph: IconType): IconType {
+  const cached = publicGlyphs.get(Glyph);
+  if (cached) return cached;
+  const Styled: IconType = ({ size, ...props }) => {
+    const publicStyle = useContext(PublicIconContext);
+    if (!publicStyle) return <Glyph size={size} {...props} />;
+    return <IllustrativeIcon name={PUBLIC_NAMES.get(Glyph) ?? 'category-detail'} size={size ?? 32} fallback={<Glyph size={24} />} className={props.className} />;
+  };
+  publicGlyphs.set(Glyph, Styled);
+  return Styled;
+}
+
 // categoryVisual resolves a tile's glyph/color. Server-provided icon/color
 // (admin taxonomy) take precedence; otherwise the legacy name MAP is used, and
 // anything unknown falls back to a neutral university glyph + trust blue.
 export function categoryVisual(category: string, icon?: string, color?: string): Visual {
   const base = MAP[category] ?? FALLBACK;
   const glyph = icon ? ICON_BY_KEY[icon] : undefined;
-  return { Icon: glyph ?? base.Icon, color: color || base.color };
+  return { Icon: withPublicStyle(glyph ?? base.Icon), color: color || base.color };
 }

@@ -9,8 +9,8 @@
    outside `.student-page-canvas`. HSL channels preserve Tailwind opacity
    modifiers such as bg-lumina-primary/10. */
 :root {
-  /* Unified Lumina content surface (user-directed 2026-09-25): #F7F9FC. */
-  --lumina-background: 216 45% 98%;
+  /* Unified Lumina content surface (user-directed 2026-09-25): #FBF8F1. */
+  --lumina-background: 43 60% 96.5%;
   --lumina-foreground: 220 9% 13%;
   --lumina-card: 0 0% 100%;
   --lumina-muted: 220 14% 93%;
@@ -209,7 +209,7 @@ body {
 body {
   margin: 0;
   font-family: var(--font-sans), system-ui, sans-serif;
-  background: #F7F9FC;
+  background: #FBF8F1;
   color: #0F172A;
   /* iOS safe-area handling — keep the page clear of notches/home indicator. */
   padding-top: env(safe-area-inset-top);
@@ -217,15 +217,15 @@ body {
 }
 
 /* Shell backdrop default (Option B, user-directed 2026-09-25): every portal's
-   outer background + content surface is the ONE neutral #F7F9FC; only the
+   outer background + content surface is the ONE neutral #FBF8F1; only the
    sidebar keeps the portal color. RoleShell paints SHELL_THEMES[theme].backdrop
-   inline (also #F7F9FC); this class only styles the pre-hydration paint. */
+   inline (also #FBF8F1); this class only styles the pre-hydration paint. */
 .aur-shell-backdrop {
-  background: #F7F9FC;
+  background: #FBF8F1;
 }
 
 /* .aur-input — shared input affordance (UI-refactor Phase A, the reported
-   search-bar bug): white surface on the #F7F9FC page bg + trust-blue focus
+   search-bar bug): white surface on the #FBF8F1 page bg + trust-blue focus
    ring. The base bg/border live HERE (not inline) so the :focus rule below
    can override them — inline styles always beat class rules. */
 .aur-input {
@@ -388,4 +388,105 @@ body {
     height: 60vh;
     min-height: 440px;
   }
+}
+/* ── Editorial marketing kit (about / how-it-works / faqs / partner / legal / support / landing) ── */
+.ed-grain {
+  background-image: radial-gradient(rgba(15, 27, 61, 0.05) 1px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+.ed-card {
+  background: #ffffff;
+  border: 1px solid #e7dfcf;
+  border-radius: 1.5rem;
+  box-shadow: 0 1px 0 rgba(15, 27, 61, 0.04), 0 18px 40px -28px rgba(15, 27, 61, 0.25);
+}
+.ed-lift {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.ed-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 1px 0 rgba(15, 27, 61, 0.04), 0 26px 50px -26px rgba(15, 27, 61, 0.35);
+}
+.ed-underline {
+  background-image: linear-gradient(transparent 62%, #ffedb0 62%, #ffedb0 92%, transparent 92%);
+}
+@keyframes ed-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.ed-rise { animation: ed-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.ed-rise-2 { animation-delay: 0.12s; }
+.ed-rise-3 { animation-delay: 0.24s; }
+@keyframes ed-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.ed-float { animation: ed-float 6s ease-in-out infinite; }
+.ed-prose h1, .ed-prose h2, .ed-prose h3 { font-family: var(--font-display), "Bricolage Grotesque", Inter, sans-serif; color: #0f1b3d; letter-spacing: -0.01em; }
+.ed-prose h2 { font-size: 1.5rem; font-weight: 700; margin-top: 2.25rem; padding-top: 1.5rem; border-top: 1px solid #e7dfcf; scroll-margin-top: 7rem; }
+.ed-prose h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.ed-prose h3 { font-size: 1.125rem; font-weight: 700; margin-top: 1.5rem; scroll-margin-top: 7rem; }
+.ed-prose p, .ed-prose li { color: #4a5470; line-height: 1.75; font-size: 0.975rem; }
+.ed-prose a { color: #0052cc; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Public SVG illustration tokens: blue objects, mint verification, butter detail. */
+:root {
+  --pi-blue: #0052CC;
+  --pi-deep: #0A2A6B;
+  --pi-sky: #DDE8FF;
+  --pi-paper: #FFFFFF;
+  --pi-mint: #D3F1E3;
+  --pi-green: #0F7A52;
+  --pi-gold: #FFEDB0;
+  --pi-gold-deep: #CDA84E;
+  --pi-tool-shadow: rgba(15, 27, 61, 0.18);
+}
+.public-icon { flex-shrink: 0; overflow: visible; vertical-align: middle; }
+.pi-edge { fill: var(--pi-deep); }
+.pi-blue { fill: var(--pi-blue); }
+.pi-paper { fill: var(--pi-paper); }
+.pi-green { fill: var(--pi-green); }
+.pi-gold { fill: var(--pi-gold); }
+.pi-gold-deep { fill: var(--pi-gold-deep); }
+.pi-blue-stroke { stroke: var(--pi-blue); stroke-width: 3; }
+.pi-edge-stroke { stroke: var(--pi-deep); stroke-width: 3; }
+.pi-green-stroke { stroke: var(--pi-green); stroke-width: 3; }
+.pi-paper-stroke { stroke: var(--pi-paper); stroke-width: 2.5; }
+.pi-gold-stroke { stroke: var(--pi-gold); stroke-width: 3; }
+.pi-shine { fill: none; stroke: var(--pi-paper); stroke-width: 2.5; opacity: 0.75; }
+.pi-stop-blue { stop-color: var(--pi-blue); }
+.pi-stop-deep { stop-color: var(--pi-deep); }
+.pi-stop-sky { stop-color: var(--pi-sky); }
+.pi-stop-paper { stop-color: var(--pi-paper); }
+.pi-stop-mint { stop-color: var(--pi-mint); }
+.pi-stop-green { stop-color: var(--pi-green); }
+.pi-tool-depth { opacity: 0.18; }
+.public-icon-scope svg.lucide { filter: drop-shadow(1px 2px 0 var(--pi-tool-shadow)); }
+/* Decorative objects get room to read; controls keep their original dimensions. */
+.public-icon-scope .ed-card .public-icon-object:not(button *, a *),
+.public-icon-scope article .public-icon-object:not(button *, a *) { width: 36px; height: 36px; }
+
+/* Opt-in public content compositions; never inherited by landing/legal or role shells. */
+:root {
+  --ed-cta-shadow: 0 10px 24px -12px color-mix(in srgb, #FF6600 70%, transparent);
+  --ed-content-ink: #0F1B3D;
+  --ed-content-body: #4A5470;
+  --ed-content-paper: #FFFFFF;
+  --ed-content-line: #E7DFCF;
+  --ed-content-blue: #0052CC;
+}
+.ed-button-shadow { box-shadow: var(--ed-cta-shadow); }
+.public-content h1, .public-content h2, .public-content h3 { letter-spacing: 0; }
+.public-content button:not([role="tab"]) { white-space: normal; }
+.public-profile [role="tab"] { flex-shrink: 0; white-space: nowrap; }
+.public-content .public-icon-object { max-width: 36px; max-height: 36px; }
+.public-content .aur-input { border-color: var(--ed-content-line); color: var(--ed-content-ink); }
+.public-content .aur-input:focus { border-color: var(--ed-content-blue); }
+.public-content .public-icon-object { flex-shrink: 0; }
+.public-profile .aur-card { border-radius: 8px; box-shadow: none; }
+.public-profile .lumina-page-shell { padding: 0; }
+.public-profile { --lumina-foreground: 224 61% 15%; --lumina-muted-foreground: 224 20% 36%; --lumina-border: 40 33% 86%; --lumina-info: 216 100% 40%; }
+.public-profile h2, .public-profile h3 { font-family: var(--font-display), "Bricolage Grotesque", var(--font-sans), sans-serif; letter-spacing: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .public-content *, .public-profile * { scroll-behavior: auto; animation: none; }
 }

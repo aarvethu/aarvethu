@@ -1,3 +1,4 @@
+'use client';
 // Landing page — AARVETHU design system.
 //
 // §6.1c user-directed deviation (home ditto redesign #2, 2026-09-11): the home
@@ -52,7 +53,7 @@
 // four public payloads with a 60s revalidate and passes them here as
 // initialData. The client hooks then render immediately and do not re-fetch on
 // mount (staleTime 5min), so a page view costs zero upstream calls within a TTL.
-'use client';
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
@@ -76,6 +77,7 @@ import { StudentCard } from '@/components/ui/student-card';
 import { LandingCollegeTabs } from '@/components/landing-college-tabs';
 import type { LandingCollegeTab } from '@/components/landing-college-tabs';
 import ImageMarquee from '@/components/ImageMarquee';
+import heroArt from '@/assets/illustrations/hero-student.jpg';
 import { HowItWorks } from '@/components/how-it-works';
 import { WhyAarvethu } from '@/components/why-aarvethu';
 import { LandingConfusionBand } from '@/components/landing-confusion-band';
@@ -100,7 +102,7 @@ const FIVE_MINUTES = 5 * 60 * 1000;
 // /admin/dashboard?tab=partners (system.landing_assets slot 'hero'). If neither
 // the upload nor this file resolves, the browser drops the background layer and
 // the navy shade alone renders (graceful).
-const DEFAULT_HERO = '/images/hero-campus.webp';
+const DEFAULT_HERO = heroArt.src;
 
 // Dark-blue shade behind the hero text (left column) for readability — a
 // left-to-right navy gradient layered over the right-anchored hero image so
@@ -257,7 +259,7 @@ export default function LandingView({
     setLoc('');
     if (v) router.push(`/search?state=${encodeURIComponent(v)}`);
   };
-  const scroll = (ref: React.RefObject<HTMLDivElement>, dir: number) => {
+  const scroll = (ref: React.RefObject<HTMLDivElement | null>, dir: number) => {
     ref.current?.scrollBy({ left: dir * 300, behavior: 'smooth' });
   };
 
@@ -280,130 +282,106 @@ export default function LandingView({
           so arbitrary-ratio uploads (portrait 9:16 included) are cover-cropped
           with no empty space. Content is vertically centered; below lg a top pad
           clears the fixed pill header that floats over the top. */}
-      <section
-        style={{
-          backgroundImage: `${HERO_SHADE}, url('${heroUrl}')`,
-          backgroundPosition: 'center, center',
-          backgroundSize: 'cover',
-        }}
-        className="landing-hero text-white flex"
-      >
-        <div className="w-full h-full max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6 flex flex-col justify-center pt-24 pb-12 md:pt-16 md:pb-12 lg:pt-0 lg:pb-0">
-          {/* H1 — left-aligned, trailing words amber */}
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-tight max-w-4xl">
-            Find the Right College for a{' '}
-            <span style={{ color: '#FFB347' }}>Brighter You.</span>
-          </h1>
-          <p className="mt-3 max-w-2xl text-base md:text-lg" style={{ color: 'rgba(255,255,255,0.82)' }}>
-            Discover, compare and apply to accredited colleges across India — trusted and transparent.
-          </p>
+      <section className="relative overflow-hidden bg-ed-cream pt-28 pb-12 md:pt-32 md:pb-16">
+        <div className="ed-grain pointer-events-none absolute inset-0 opacity-60" />
+        <div className="pointer-events-none absolute -right-40 top-10 h-[520px] w-[520px] rounded-full bg-ed-sky blur-3xl opacity-70" />
+        <div className="relative max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6 grid items-center gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-14">
+          <div className="ed-rise">
+            <span className="inline-flex items-center gap-2 rounded-full border border-ed-line bg-ed-paper px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-ed-ink">
+              <span className="h-1.5 w-1.5 rounded-full bg-ed-mint-ink" /> Verified colleges across India
+            </span>
+            <h1 className="mt-5 font-display text-[2.6rem] leading-[1.02] sm:text-6xl lg:text-[4.4rem] font-extrabold tracking-tight text-ed-ink">
+              Find the right college for a{' '}
+              <span className="relative whitespace-nowrap text-ed-blue">
+                brighter you.
+                <svg aria-hidden viewBox="0 0 300 16" className="absolute -bottom-2 left-0 h-3 w-full text-ed-orange" preserveAspectRatio="none">
+                  <path d="M2 12 C 80 2, 200 2, 298 10" stroke="currentColor" strokeWidth="5" fill="none" strokeLinecap="round" />
+                </svg>
+              </span>
+            </h1>
+            <p className="mt-6 max-w-xl text-base md:text-lg leading-relaxed text-ed-body">
+              Discover, compare and apply to accredited colleges — with verified seats, honest fees and no paid rankings.
+            </p>
 
-          {/* White search pill — input + location + Search → */}
-          <div className="mt-5 max-w-3xl bg-white rounded-3xl md:rounded-full p-2">
-            <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-0">
-              <div className="flex-1 flex items-center gap-2 px-3">
-                <I.Search size={18} className="shrink-0" color={C.muted} />
-                <input
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && goSearch()}
-                  placeholder="Search colleges, courses, cities…"
-                  className="flex-1 outline-none text-sm py-2 bg-transparent min-w-0"
-                  style={{ color: T.ink }}
-                />
-              </div>
-              <div className="hidden md:block w-px h-6 bg-black/10" />
-              <SelectMenu
-                className="flex-1"
-                value={loc}
-                onChange={goLoc}
-                ariaLabel="Filter by state"
-                options={[
-                  { value: '', label: 'All India' },
-                  ...INDIA_STATES_AND_UTS.map((s) => ({ value: s, label: s })),
-                ]}
-                triggerClassName="flex w-full items-center gap-2 px-3 py-2 text-sm whitespace-nowrap"
-                renderTrigger={({ open, label }) => (
-                  <>
-                    <I.MapPin size={15} className="shrink-0" color={C.muted} />
-                    <span className="truncate" style={{ color: T.ink }}>{label}</span>
-                    <I.ChevronDown
-                      size={14}
-                      className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
-                      color={C.muted}
-                    />
-                  </>
-                )}
-              />
-              <button
-                onClick={goSearch}
-                className="h-11 shrink-0 rounded-full px-5 flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition hover:opacity-90 w-full md:w-auto"
-                style={{ background: T.action }}
-              >
-                Search
-                <I.ArrowR size={15} />
-              </button>
-            </div>
-          </div>
-
-          {/* Trending chips */}
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-white/70 font-medium">Trending:</span>
-            {TRENDING.map((chip) => (
-              <button
-                key={chip}
-                onClick={() => router.push(`/search?query=${encodeURIComponent(chip)}`)}
-                className="rounded-full px-3 py-1 text-white text-xs sm:text-sm transition hover:opacity-80"
-                style={{ background: 'rgba(255,255,255,0.10)' }}
-              >
-                {chip}
-              </button>
-            ))}
-          </div>
-
-          {/* Quick-action tiles (Find Colleges / Compare / Courses / Fees /
-              Trends / Verify) were removed from the hero on 2026-10-04 — the
-              real routes remain reachable from the nav/search pill. */}
-
-          {/* Stat row — real counts. COMMENTED OUT 2026-09-11 (user request) —
-              kept for future re-use (see commented statRow above). */}
-          {/* <div className="mt-10 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-3xl">
-            {statRow.map((s) => (
-              <div key={s.label}>
-                <div className="flex items-center gap-2 text-white/85">
-                  {s.icon}
-                  <span className="text-2xl md:text-3xl font-black">{s.value}</span>
+            {/* Search pill — input + location + Search → */}
+            <div className="mt-8 max-w-2xl rounded-3xl md:rounded-full border border-ed-line bg-ed-paper p-2 shadow-[0_24px_50px_-30px_rgba(15,27,61,0.45)]">
+              <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-0">
+                <div className="flex-1 flex items-center gap-2 px-3">
+                  <I.Search size={18} className="shrink-0 text-ed-soft" />
+                  <input
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && goSearch()}
+                    placeholder="Search colleges, courses, cities…"
+                    className="flex-1 outline-none text-sm py-2 bg-transparent min-w-0 text-ed-ink placeholder:text-ed-soft"
+                  />
                 </div>
-                <p className="text-xs mt-1" style={{ color: 'rgba(255,255,255,0.7)' }}>{s.label}</p>
-              </div>
-            ))}
-          </div> */}
-
-          {/* "Trusted by N students" — CSS-initials avatars, real students count.
-              COMMENTED OUT 2026-09-11 (user request) — kept for future re-use. */}
-          {/* <div className="mt-10 flex items-center gap-3 max-w-3xl">
-            <div className="flex -space-x-2">
-              {['A', 'R', 'K'].map((ch, i) => (
-                <span
-                  key={i}
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold ring-2 ring-white/30"
-                  style={{
-                    background: `linear-gradient(135deg, ${['#FF6600', '#10B981', '#3B82F6'][i]}, ${['#C2410C', '#047857', '#1D4ED8'][i]})`,
-                    color: '#fff',
-                  }}
+                <div className="hidden md:block w-px h-6 bg-ed-line" />
+                <SelectMenu
+                  className="flex-1"
+                  value={loc}
+                  onChange={goLoc}
+                  ariaLabel="Filter by state"
+                  options={[
+                    { value: '', label: 'All India' },
+                    ...INDIA_STATES_AND_UTS.map((s) => ({ value: s, label: s })),
+                  ]}
+                  triggerClassName="flex w-full items-center gap-2 px-3 py-2 text-sm whitespace-nowrap"
+                  renderTrigger={({ open, label }) => (
+                    <>
+                      <I.MapPin size={15} className="shrink-0 text-ed-soft" />
+                      <span className="truncate text-ed-ink">{label}</span>
+                      <I.ChevronDown size={14} className={`shrink-0 text-ed-soft transition-transform ${open ? 'rotate-180' : ''}`} />
+                    </>
+                  )}
+                />
+                <button
+                  onClick={goSearch}
+                  className="h-12 shrink-0 rounded-full px-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-white bg-ed-orange hover:bg-ed-orange-deep transition w-full md:w-auto"
                 >
-                  {ch}
+                  Search
+                  <I.ArrowR size={15} />
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-medium text-ed-soft">Trending:</span>
+              {TRENDING.map((chip) => (
+                <button
+                  key={chip}
+                  onClick={() => router.push(`/search?query=${encodeURIComponent(chip)}`)}
+                  className="rounded-full border border-ed-line bg-ed-paper px-3 py-1 text-xs sm:text-sm text-ed-ink transition hover:border-ed-ink"
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ed-body">
+              {['Seats carry a verification label', 'Sponsored is always labelled', 'Free to explore'].map((t) => (
+                <span key={t} className="inline-flex items-center gap-2">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ed-mint text-ed-mint-ink"><I.Check size={12} /></span>
+                  {t}
                 </span>
               ))}
             </div>
-            <p className="text-sm" style={{ color: 'rgba(255,255,255,0.85)' }}>
-              Trusted by{' '}
-              <span className="font-bold text-white">
-                {stats ? fmtCount(stats.students) : '—'}
-              </span>{' '}
-              student{stats && stats.students !== 1 ? 's' : ''} on AARVETHU
-            </p>
-          </div> */}
+          </div>
+
+          {/* Right visual — admin-uploaded hero when present, else the bundled illustration */}
+          <div className="ed-rise ed-rise-2 relative">
+            <div className="absolute -inset-3 rotate-2 rounded-[2.5rem] bg-ed-butter opacity-80" />
+            <div className="relative overflow-hidden rounded-[2.25rem] border border-ed-line bg-ed-cream">
+              <img src={heroUrl} alt="A student walking to campus with verified college cards floating around her" width={1280} height={1152} className="w-full h-full object-cover aspect-[10/9]" fetchPriority="high" />
+            </div>
+            <div className="ed-float absolute -left-4 bottom-10 hidden sm:flex items-center gap-3 rounded-2xl border border-ed-line bg-ed-paper px-4 py-3 shadow-[0_18px_40px_-24px_rgba(15,27,61,0.45)]">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-ed-mint text-ed-mint-ink"><I.BadgeCheck size={20} /></span>
+              <span>
+                <span className="block text-sm font-bold text-ed-ink">{stats ? fmtCount(stats.verified_colleges) : 'Verified'} colleges</span>
+                <span className="block text-xs text-ed-body">checked before they go live</span>
+              </span>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -420,7 +398,7 @@ export default function LandingView({
               which reuses the existing college-registration flow. */}
           <div
             className="rounded-3xl px-6 py-8 md:px-10 md:py-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6"
-            style={{ background: `linear-gradient(120deg, #F5B041 0%, #D4880F 100%)` }}
+            style={{ background: 'radial-gradient(120% 140% at 100% 0%, rgba(255,102,0,0.35) 0%, transparent 45%), #0F1B3D' }}
           >
             <div className="max-w-xl">
               <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.85)' }}>

@@ -1,34 +1,25 @@
+'use client';
 // /contact — the operator's contact and grievance page.
 //
 // This page exists because a marketplace that takes money has to publish who
 // operates it, where it is, how to reach support, and who the Grievance Officer
 // is with the timelines they will answer by. Both the Consumer Protection
-// (E-commerce) Rules 2020 and the IT Rules 2021 require the grievance officer and
-// an escalation avenue to be published; the DPDP Act requires the grievance
-// contact inside the privacy notice, which links here.
+// (E-commerce) Rules 2020 and the IT Rules 2021 require the grievance officer to
+// be published; the DPDP Act requires the grievance contact inside the privacy
+// notice, which links here.
 //
-// Two sources compose the page (user-directed 2026-10-13):
-//   · the structured operator facts come from system.app_config
-//     'company_profile' via GET /api/legal/company-profile, with
-//     lib/company.ts as documented fallback defaults so the page never renders
-//     blank; and
-//   · the editable prose body is the DB-managed `contact` legal document
-//     (migration 083/084) rendered through <RichText>, so an address or a
-//     commitment can be corrected from the admin console as a new version
-//     instead of a client release.
-// The escalation *ladders* to statutory bodies stay in code: they are outbound
-// links, not copy.
-'use client';
+// One source composes the page (user-directed 2026-10-13): the structured
+// operator facts come from system.app_config 'company_profile' via
+// GET /api/legal/company-profile, with lib/company.ts as documented fallback
+// defaults so the page never renders blank. The former DB-managed `contact`
+// legal document body and the statutory-body escalation section were removed
+// (user-directed 2026-10-13).
+
 import { useRouter } from 'next/navigation';
-import { Btn } from '@/components/ui';
 import { I } from '@/components/ui/icons';
-import { StudentCard } from '@/components/ui/student-card';
-import { StudentBadge } from '@/components/ui/student-feedback';
-import { PageHero } from '@/components/marketing/page-hero';
-import { MarketingSection } from '@/components/marketing/section';
-import { LuminaPageShell } from '@/components/ui/student-page-shell';
-import { RichText } from '@/components/rich-text';
-import { useCompanyProfile, useLegalDoc } from '@/hooks/use-legal-doc';
+import { EdPage, EdHero, EdSection } from '@/components/editorial/kit';
+import supportArt from '@/assets/illustrations/support.jpg';
+import { useCompanyProfile } from '@/hooks/use-legal-doc';
 import {
   COMPANY_LEGAL_NAME,
   COMPANY_REGISTERED_OFFICE,
@@ -36,7 +27,6 @@ import {
   COMPANY_SUPPORT_HOURS,
   COMPANY_SUPPORT_PHONE,
   COMPANY_TRADING_NAME,
-  EXTERNAL_ESCALATION,
   GRIEVANCE_ACK_DAYS,
   GRIEVANCE_OFFICER_DESIGNATION,
   GRIEVANCE_OFFICER_EMAIL,
@@ -62,18 +52,18 @@ function ContactRow({
 }) {
   const body = (
     <span className="flex items-start gap-4">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-lumina-primary/10 text-lumina-primary">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-ed-sky text-ed-blue">
         {icon}
       </span>
       <span className="min-w-0">
-        <span className="block text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
+        <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-ed-soft">
           {label}
         </span>
-        <span className="mt-0.5 block text-sm font-semibold break-words text-lumina-foreground">
+        <span className="mt-0.5 block text-base font-semibold break-words text-ed-ink">
           {value}
         </span>
         {note && (
-          <span className="mt-0.5 block text-xs leading-relaxed text-lumina-muted-foreground">
+          <span className="mt-0.5 block text-sm leading-relaxed text-ed-body">
             {note}
           </span>
         )}
@@ -81,7 +71,7 @@ function ContactRow({
     </span>
   );
   return (
-    <div className="p-5">
+    <div className="px-6 py-5">
       {href ? (
         <a href={href} className="block transition-opacity hover:opacity-80">
           {body}
@@ -96,7 +86,6 @@ function ContactRow({
 export default function ContactPage() {
   const router = useRouter();
   const { data: profile } = useCompanyProfile();
-  const { data: contactDoc } = useLegalDoc('contact');
 
   // Server profile wins; lib/company.ts is the documented fallback.
   const legalName = profile?.legal_name || COMPANY_LEGAL_NAME;
@@ -117,55 +106,59 @@ export default function ContactPage() {
   )}`;
 
   return (
-    <LuminaPageShell maxWidth="page" dock={false} className="!p-0">
-      <PageHero
+    <EdPage>
+      <EdHero
         eyebrow="Contact & grievances"
-        title="Reach us, and reach us if we get something wrong."
-        lead={`${tradingName} is operated by ${legalName}. Below is the operator's address, the support line, the Grievance Officer, and where to go if our answer does not satisfy you.`}
+        title="Real people, real answers —"
+        highlight="on a timeline."
+        lead={`${tradingName} is operated by ${legalName}. Reach support for anything day-to-day, or our Grievance Officer if we got something wrong.`}
+        image={supportArt}
+        imageAlt="A friendly support agent with a headset answering messages"
+        tone="mint"
+        actions={
+          <>
+            <a href={supportMailto} className="inline-flex h-12 items-center gap-2 rounded-full bg-ed-orange px-6 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgba(255,102,0,0.7)] transition-colors hover:bg-ed-orange-deep">
+              <I.Mail size={16} /> Email support
+            </a>
+            <a href={`tel:${supportPhone}`} className="inline-flex h-12 items-center gap-2 rounded-full border border-ed-line bg-ed-paper px-6 text-sm font-semibold text-ed-ink transition-colors hover:border-ed-ink">
+              <I.Phone size={16} /> {supportPhone}
+            </a>
+          </>
+        }
+        meta={
+          <span className="rounded-full bg-ed-mint px-3 py-1.5 text-xs font-semibold text-ed-mint-ink">
+            Acknowledged within {ackDays} · resolved within {resolveDays}
+          </span>
+        }
       />
 
-      <MarketingSection size="sm">
-        <div className="grid gap-4 lg:grid-cols-2">
-          <StudentCard className="divide-y divide-lumina-border">
-            <div className="p-5">
-              <p className="text-sm font-bold text-lumina-foreground">Support</p>
-              <p className="mt-1 text-sm leading-relaxed text-lumina-muted-foreground">
-                For an application, a fee, a refund or anything that is not yet a
-                formal complaint. This is the fastest route to a human.
+      <EdSection band eyebrow="Two routes" title="Pick the door that fits your question.">
+        <div className="grid gap-5 lg:grid-cols-2">
+          <div className="ed-card divide-y divide-ed-line overflow-hidden">
+            <div className="bg-ed-sky/60 p-6 md:p-8">
+              <span className="text-xs font-bold uppercase tracking-[0.14em] text-ed-blue">Everyday help</span>
+              <p className="mt-2 font-display text-2xl font-bold">Support</p>
+              <p className="mt-2 text-sm leading-relaxed text-ed-body">
+                For an application, a fee, a refund or anything that is not yet a formal complaint. The fastest route to a human.
               </p>
             </div>
-            <ContactRow
-              icon={<I.Phone size={18} />}
-              label="Phone"
-              value={supportPhone}
-              href={`tel:${supportPhone}`}
-              note={supportHours}
-            />
-            <ContactRow
-              icon={<I.Mail size={18} />}
-              label="Email"
-              value={supportEmail}
-              href={supportMailto}
-            />
+            <ContactRow icon={<I.Phone size={18} />} label="Phone" value={supportPhone} href={`tel:${supportPhone}`} note={supportHours} />
+            <ContactRow icon={<I.Mail size={18} />} label="Email" value={supportEmail} href={supportMailto} />
             <ContactRow
               icon={<I.Wallet size={18} />}
               label="Refunds & cancellation"
               value={refundEmail}
               href={`mailto:${refundEmail}`}
-              note="Refund and cancellation decisions belong to the college that holds the fee; this mailbox routes the request."
+              note="Refund decisions belong to the college that holds the fee; this mailbox routes the request."
             />
-          </StudentCard>
+          </div>
 
-          <StudentCard className="divide-y divide-lumina-border">
-            <div className="p-5">
-              <p className="flex items-center gap-2 text-sm font-bold text-lumina-foreground">
-                {grievanceDesignation}
-                <StudentBadge variant="success">Named</StudentBadge>
-              </p>
-              <p className="mt-1 text-sm leading-relaxed text-lumina-muted-foreground">
-                For a formal complaint about AARVETHU itself — how we handled your
-                data, how we handled your money, or how we treated you. You do not
-                have to use support first.
+          <div className="ed-card divide-y divide-ed-line overflow-hidden">
+            <div className="bg-ed-butter/60 p-6 md:p-8">
+              <span className="text-xs font-bold uppercase tracking-[0.14em] text-ed-ink">Formal complaint</span>
+              <p className="mt-2 font-display text-2xl font-bold">{grievanceDesignation}</p>
+              <p className="mt-2 text-sm leading-relaxed text-ed-body">
+                About how we handled your data, your money, or how we treated you. You do not have to use support first.
               </p>
             </div>
             <ContactRow
@@ -175,98 +168,28 @@ export default function ContactPage() {
               href={grievanceMailto}
               note={`We acknowledge within ${ackDays} and resolve within ${resolveDays}.`}
             />
-            <ContactRow
-              icon={<I.MapPin size={18} />}
-              label="Registered office"
-              value={office}
-              note="A notice may be served here by post."
-            />
-            <ContactRow
-              icon={<I.Globe size={18} />}
-              label="Operator"
-              value={legalName}
-            />
-          </StudentCard>
+            <ContactRow icon={<I.MapPin size={18} />} label="Registered office" value={office} note="A notice may be served here by post." />
+            <ContactRow icon={<I.Globe size={18} />} label="Operator" value={legalName} />
+          </div>
         </div>
-      </MarketingSection>
+      </EdSection>
 
-      {/* Statutory bodies: publishing only the first mailbox is what makes a
-          grievance process a dead end; this is the part a regulator looks for. */}
-      <MarketingSection
-        eyebrow="If we do not resolve it"
-        title="You are not bound by our internal ladder."
-        lead="Our own escalation ladder — Grievance Officer, then Head of Data Protection, then the Managing Director — is published below. If you have been through it and are still not satisfied, you can take the complaint to a statutory body, without our permission."
-      >
-        <StudentCard className="divide-y divide-lumina-border">
-          <div className="p-5">
-            <p className="text-sm font-bold text-lumina-foreground">
-              Statutory bodies
-            </p>
-            <p className="mt-1 text-sm leading-relaxed text-lumina-muted-foreground">
-              Independent of AARVETHU. Use whichever body covers what went wrong.
-            </p>
-          </div>
-          {EXTERNAL_ESCALATION.map((body) => (
-            <div key={body.body} className="p-5">
-              <a
-                href={body.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex items-start justify-between gap-3"
-              >
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-lumina-foreground">
-                    {body.body}
-                  </span>
-                  <span className="mt-0.5 block text-xs leading-relaxed text-lumina-muted-foreground">
-                    {body.description}
-                  </span>
-                </span>
-                <I.ExternalLink
-                  size={16}
-                  className="mt-0.5 shrink-0 text-lumina-muted-foreground transition-colors group-hover:text-lumina-foreground"
-                />
-              </a>
-            </div>
+      <EdSection eyebrow="In writing" title="What we commit to is versioned and dated.">
+        <div className="grid gap-4 md:grid-cols-3">
+          {[
+            { href: '/support-sla', t: 'Service levels & timelines', d: 'Review, support, refund and appeal timelines.' },
+            { href: '/privacy', t: 'Privacy Notice', d: 'What we collect, why, and your rights over it.' },
+            { href: '/refund-policy', t: 'Refund Policy', d: 'What comes back, how much, and how fast.' },
+          ].map((d) => (
+            <button key={d.href} onClick={() => router.push(d.href)} className="ed-card ed-lift p-6 text-left">
+              <I.File size={20} className="text-ed-blue" />
+              <p className="mt-4 font-display text-lg font-bold">{d.t}</p>
+              <p className="mt-1 text-sm text-ed-body">{d.d}</p>
+              <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-ed-blue">Read <I.ArrowR size={14} /></span>
+            </button>
           ))}
-        </StudentCard>
-      </MarketingSection>
-
-      {/* The editable body: the escalation ladder and our service commitments,
-          managed from the admin console as a versioned document. */}
-      {contactDoc && (
-        <MarketingSection size="sm">
-          <StudentCard className="p-6 md:p-8">
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <StudentBadge variant="info">Version {contactDoc.version}</StudentBadge>
-              <StudentBadge variant="info">Effective {contactDoc.effective_date}</StudentBadge>
-            </div>
-            <RichText content={contactDoc.content} />
-          </StudentCard>
-        </MarketingSection>
-      )}
-
-      {/* The full published documents sit one click away: a visitor who arrived
-          here to complain about data or money needs the actual text. */}
-      <MarketingSection size="sm">
-        <StudentCard className="p-6 md:p-7">
-          <p className="text-sm font-bold text-lumina-foreground">The full documents</p>
-          <p className="mt-1 text-sm leading-relaxed text-lumina-muted-foreground">
-            What we commit to is written down, versioned and dated. Read the real text.
-          </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Btn variant="outline" onClick={() => router.push('/support-sla')}>
-              Service levels & timelines
-            </Btn>
-            <Btn variant="outline" onClick={() => router.push('/privacy')}>
-              Privacy Notice
-            </Btn>
-            <Btn variant="outline" onClick={() => router.push('/refund-policy')}>
-              Refund Policy
-            </Btn>
-          </div>
-        </StudentCard>
-      </MarketingSection>
-    </LuminaPageShell>
+        </div>
+      </EdSection>
+    </EdPage>
   );
 }

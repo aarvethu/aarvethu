@@ -1,6 +1,6 @@
  import type { Metadata } from 'next';
  import type { Viewport } from 'next';
- import { Inter } from 'next/font/google';
+ import { Inter, Bricolage_Grotesque } from 'next/font/google';
  import { QueryProvider } from '@/lib/query-provider';
 import { AuthProvider } from '@/lib/auth-context';
 import { ToastProvider } from '@/lib/toast-context';
@@ -17,6 +17,14 @@ const inter = Inter({
   subsets: ['latin'],
   display: 'swap',
   variable: '--font-sans',
+});
+
+// Editorial display face for public headings (user-directed editorial redesign
+// 2026-10-15). Self-hosted through next/font like Inter — no CDN link, no CLS.
+const bricolage = Bricolage_Grotesque({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-display',
 });
 
 const organizationSchema = {
@@ -55,7 +63,7 @@ const organizationSchema = {
  
  export default function RootLayout({ children }: { children: React.ReactNode }) {
    return (
-     <html lang="en" className={inter.variable}>
+     <html lang="en" className={`${inter.variable} ${bricolage.variable}`}>
        <body className={inter.className}>
           <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema).replace(/</g, '\\u003c') }} />
           <QueryProvider>
