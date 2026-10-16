@@ -311,7 +311,7 @@ export function AdminArea() {
       {tab === 'growth' && <GrowthPanel />}
       {tab === 'schema' && <ProfileSchemaPanel />}
       {tab === 'categories' && <CategoriesPanel />}
-      {tab === 'courses' && <CourseCatalogPanel />}
+      {tab === 'courses' && <CourseCatalogPanel enabled={queryEnabled} />}
       {tab === 'reviews' && <ReviewModerationPanel />}
        {tab === 'questions' && <TicketsPanel />}
        {tab === 'partners' && <PartnersPanel />}

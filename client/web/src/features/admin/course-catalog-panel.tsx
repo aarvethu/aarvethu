@@ -14,9 +14,10 @@
 //   • shortform is uppercased as you type (it is displayed inline, "B.Tech CSE"),
 //   • level is a closed four-value select, never free text.
 import { useMemo, useState } from 'react';
-import { Btn, Card, Field, TInput, Modal, SelectMenu } from '@/components/ui';
+import { Btn, Card, EmptyState, Field, TInput, Modal, SelectMenu } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
+import { ApiError, apiErrorMessage } from '@/lib/api-client';
 import { useToast } from '@/lib/toast-context';
 import {
   AdminCourseDefinition, CourseDefinitionInput,
@@ -24,6 +25,9 @@ import {
   useUpdateCourseDefinition, useDeleteCourseDefinition,
 } from './hooks';
 
+// FALLBACK_LEVELS is LABELS ONLY. It is never a source of rows: an empty table
+// rendered from a failed read would claim "No courses in the catalogue yet",
+// which is a false statement about the platform's vocabulary.
 const FALLBACK_LEVELS: Record<string, string> = {
   ug: 'Undergraduate',
   pg: 'Postgraduate',
@@ -37,8 +41,40 @@ const emptyForm = (sortOrder: number): CourseDefinitionInput => ({
   active: true, sort_order: sortOrder,
 });
 
-export function CourseCatalogPanel() {
-  const { data, isLoading } = useAdminCourseDefinitions();
+// A failed read has three distinct causes and they read differently, so they get
+// three different sentences (the legal-doc page splits the same way):
+//   5xx  — our fault, and the server attached a public incident reference.
+//   401/403 — the session is not an admin session (or expired mid-visit).
+//   anything else — the reader's connection.
+// The 5xx case is the one that matters operationally: it is what a binary
+// deployed ahead of its migration looks like from the browser, so the panel
+// names the cause instead of spinning or pretending the catalogue is empty.
+function courseCatalogErrorView(error: unknown) {
+  if (error instanceof ApiError && error.status >= 500) {
+    return {
+      title: 'Could not load the course catalogue',
+      description: error.incidentId
+        ? `The API is running a release the database has not caught up with. Reference: ${error.incidentId}`
+        : 'The API is running a release the database has not caught up with. Please try again in a moment.',
+      canRetry: true,
+    };
+  }
+  if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+    return {
+      title: 'Admin access required',
+      description: 'This session is not signed in as a Super Admin. Staff sign in at /superadmin.',
+      canRetry: false,
+    };
+  }
+  return {
+    title: 'Could not load the course catalogue',
+    description: 'Please check your connection and try again.',
+    canRetry: true,
+  };
+}
+
+export function CourseCatalogPanel({ enabled = true }: { enabled?: boolean }) {
+  const { data, isLoading, error, refetch, isFetching } = useAdminCourseDefinitions(enabled);
   const create = useCreateCourseDefinition();
   const update = useUpdateCourseDefinition();
   const remove = useDeleteCourseDefinition();
@@ -55,6 +91,7 @@ export function CourseCatalogPanel() {
   const definitions = useMemo(() => data?.definitions ?? [], [data]);
   const levelLabels = data?.levels ?? FALLBACK_LEVELS;
   const levelOrder = data?.level_order ?? FALLBACK_LEVEL_ORDER;
+  const errorView = courseCatalogErrorView(error);
 
   // Degrees with their branches, so the modal offers only legal pairs: a branch
   // is meaningless outside its own degree, which is the whole point of the
@@ -102,8 +139,10 @@ export function CourseCatalogPanel() {
       shortform: form.shortform.trim().toUpperCase(),
       duration: form.duration.trim(),
     };
+    // apiErrorMessage keeps the server's named reason — a 409 "colleges still
+    // offer this" must not collapse into a generic toast.
     const onError = (err: unknown) =>
-      notify(err instanceof Error ? err.message : 'Could not save the course.');
+      notify(apiErrorMessage(err, 'Could not save the course.'));
     const onSuccess = () => {
       notify(editing ? 'Course updated.' : 'Course added to the catalogue.');
       setOpen(false);
@@ -119,7 +158,7 @@ export function CourseCatalogPanel() {
     )) return;
     remove.mutate(d.id, {
       onSuccess: () => notify('Course deleted.'),
-      onError: (err) => notify(err instanceof Error ? err.message : 'Could not delete the course.'),
+      onError: (err) => notify(apiErrorMessage(err, 'Could not delete the course.')),
     });
   };
 
@@ -145,6 +184,9 @@ export function CourseCatalogPanel() {
         </Btn>
       </div>
 
+      {/* Hidden on a failed read: searching and filtering a list that did not
+          load produces a table of zero matches, which reads as an answer. */}
+      {!error && (
       <div className="flex items-center gap-2 flex-wrap">
         <TInput
           value={query}
@@ -169,9 +211,27 @@ export function CourseCatalogPanel() {
           ))}
         </div>
       </div>
+      )}
 
       {isLoading ? (
         <StudentSkeleton className="h-64 w-full" />
+      ) : error ? (
+        // Rendered in place of the table, never as an empty table: on a failed
+        // read `definitions` is [] and the zero-row cell would tell the admin the
+        // catalogue is empty — the exact opposite of the truth, and a false claim
+        // about a vocabulary colleges depend on.
+        <EmptyState
+          title={errorView.title}
+          description={errorView.description}
+          icon={<I.Info size={28} />}
+          action={
+            errorView.canRetry ? (
+              <Btn tone="trust" variant="outline" onClick={() => refetch()} disabled={isFetching}>
+                {isFetching ? 'Retrying…' : 'Retry'}
+              </Btn>
+            ) : undefined
+          }
+        />
       ) : (
         <Card className="p-0 overflow-hidden">
           <div className="overflow-x-auto">

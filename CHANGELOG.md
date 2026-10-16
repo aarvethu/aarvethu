@@ -6,6 +6,143 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-16 — Fix `?tab=courses` 500s: apply 086 to Neon, stop the retry storm, render the failure
+
+**Request.** `GET /api/admin/course-definitions` returned 500 eight times when
+Super Admin opened `/admin/dashboard?tab=courses` (one benign `401 /auth/me`
+alongside). Cause + fix plan reviewed and accepted as recommended; migrations to
+be run from this machine with the Neon credentials in `server/.env`.
+
+### Root cause (confirmed, not assumed)
+
+Two unrelated failures were sharing one console view:
+
+- **`401 /auth/me` ×1 — benign, deliberately not "fixed."** `auth-context.tsx`
+  only probes when a readable `aarvethu_csrf` cookie exists, so this is a stale
+  cookie with an expired 15-minute session. The client leaves `user = null` and
+  the role gate takes over.
+- **`500 /admin/course-definitions` ×8 — the real break.** The taxonomy release
+  (`6af2a2b`) shipped code that SELECTs `catalog.course_definitions` and joins
+  `catalog.courses.course_definition_id`, and its own commit message recorded
+  that **no production migration was run**. Migrations are manual (§3.10), the
+  boot guard is log-only, so the deploy served happily and 500'd per request.
+  `--verify` against Neon confirmed it: *2 required object(s) missing: column
+  catalog.courses.course_definition_id, relation catalog.course_definitions*,
+  resolving to `086_course_taxonomy.sql`.
+- **Why ×8 and not ×1:** `useAdminCourseDefinitions` inherited the global
+  `retry: status >= 500 && failureCount < 3`, so four identical attempts per
+  mount, doubled by a remount. A client hardening gap, not a second server bug.
+
+### Files
+
+- `client/web/src/lib/query-retry.ts` *(new)* — the per-read retry policy as a
+  pure function of `(failureCount, status, retryAfterMs)`.
+- `client/web/src/lib/query-retry.test.ts` *(new)* — 5 tests pinning it.
+- `client/web/src/features/admin/hooks.ts` — `useAdminCourseDefinitions` uses
+  the policy; no other hook changed.
+- `client/web/src/features/admin/course-catalog-panel.tsx` — takes `enabled`,
+  consumes `error` / `refetch`, renders the failure; mutation toasts now use
+  `apiErrorMessage`.
+- `client/web/src/features/admin/admin-area.tsx` — passes
+  `enabled={queryEnabled}`.
+- No server, migration, endpoint, table, RLS or token change.
+
+### What
+
+**1. Applied 086 to Neon (the actual fix).** Through the owner pool
+(`DB_MAINT_DSN` = `neondb_owner`) and the normal manual path —
+`--plan` first, then `--only=086_course_taxonomy.sql`, then `--verify`.
+**087 was deliberately NOT applied** — it is the `SET NOT NULL` half and is
+gated on the client cutover.
+
+Post-apply state, read back from Neon:
+
+| Check | Result |
+|---|---|
+| `catalog.course_definitions` | 66 rows (seed only; console edits grow it) |
+| `catalog.courses WHERE course_definition_id IS NULL` | **0** — all 6 offerings matched a seeded definition exactly, none minted |
+| `fn_public_search_facets('course_level')` | `ug = 5` colleges |
+| `fn_public_search_facets('degree')` | `B.Tech = 3`, `B.Com = 1`, `BA = 1` |
+| `fn_public_search_facets('branch')` | `Computer Science = 2`, `Electronics & Communication = 2`, `Commerce = 1`, `Media Studies = 1` |
+| Schema object guard | **green** (`--verify` no longer reports 086) |
+
+**2. A drifted read now costs one request, not eight.**
+`shouldRetryTaxonomyRead` treats every outcome as terminal for this read —
+5xx drift, 401/403, 404, transport — because none of them is fixed by waiting.
+The single exception is **429**, which is transient by definition: one extra
+attempt, only when the server's `Retry-After` window is ≤ 5s. Self-healing is
+not lost, it is relocated: the panel now offers an explicit **Retry**.
+
+**3. The panel tells the truth instead of showing an empty table.** On a failed
+read `definitions` is `[]`, so the zero-row cell rendered *"No courses in the
+catalogue yet. Add the first one."* — a **false claim about the platform's
+vocabulary**, and worse than the 500 it replaced. The failure now renders a
+shared Lumina `EmptyState` in place of the table, with the incident reference
+and a Retry button. Three causes, three sentences (the legal-doc split): a 5xx
+names the actual cause and shows `ERR-XXXXXXXX`; a 401/403 says the session is
+not an admin session and offers no pointless Retry; anything else points at the
+connection. `FALLBACK_LEVELS` stays labels-only and is never a source of rows.
+
+**4. The query no longer mounts while logged out.** The panel takes `enabled`
+and `admin-area.tsx` passes `queryEnabled` — every other admin read already did;
+courses was the odd one out.
+
+### Why
+
+A 5xx whose cause is "the binary is ahead of the database" is **deterministic**.
+Retrying it three times cannot help and actively harms diagnosis: eight identical
+failures bury the one line that fixes the outage. The retry ladder is for
+transient faults, so this read opts out of it and hands the decision to a human
+who can see the reference code. That is the whole point of `X-Incident-Id`
+(§3.11) — an incident nobody can identify is an incident nobody can close.
+
+### Preserved behavior
+
+- Taxonomy semantics, the 66-row starter set, and every console action
+  (add / edit / retire / reorder / delete) are unchanged.
+- **Delete still refuses a definition a college offers** (FK `ON DELETE
+  RESTRICT` → 409 → "deactivate instead"), and retire-not-delete still keeps
+  existing listings valid. The disabled Delete button keeps its tooltip.
+- `course_code` remains an internal row key and is still not the shortform.
+- `department` / `specialization` are still present and still back 063's public
+  aggregates; `name` / `degree` / `duration` are still derived mirrors.
+- The public `course-definitions` read, the college picker, the apply wizard
+  (still submits `course_id`) and the search filters are untouched.
+- The global query policy is unchanged, so every other read keeps its
+  self-healing ladder.
+- `staleTime` was **not** lowered to 30s as first proposed: the app-wide default
+  is already 60s, so lowering it would only have made the vocabulary read
+  staler. Taxonomy writes invalidate explicitly through
+  `invalidateCourseDefinitions`.
+
+### Verification
+
+- `go build ./...` clean; `npx tsc --noEmit` clean; `npm run lint` clean (only
+  the pre-existing `<img>` warnings).
+- `node --test` on all six `src/lib/*.test.ts` → **32/32** (20 pre-existing + 5
+  new for the retry policy + 7 for the taxonomy derivations).
+- Schema guard re-run against Neon after the apply: 086 no longer reported.
+- **Not verified in a browser**: no authenticated admin session was available
+  here, so the new error card and Retry were not visually confirmed. The retry
+  policy itself is unit-tested; the panel rendering is type-checked only.
+
+### Roadmap blockers
+
+1. **087 is still deferred, deliberately.** `course_definition_id` remains
+   nullable until no browser runs a pre-cutover bundle. This fix does not move
+   that gate.
+2. **One unrelated pre-existing data repair is now the only red `--verify`
+   line:** `085_remove_contact_legal_document.sql` (two `contact` rows still in
+   `system.terms_documents`). It is **not** part of this fix and was left
+   unapplied — it deletes legal-document rows in production, which is a
+   user-directed decision, not an automatic consequence of this incident.
+3. The boot guard stays log-only (§3.10), so this class of drift serves traffic
+   and surfaces as a 500 rather than a blocked deploy. The console now
+   diagnoses it in one line, but detecting it earlier is still a deploy-time
+   concern.
+
+---
+
 ## 2026-10-16 — Strict course shape: degree + branch + shortform, platform-owned
 
 **Request.** Colleges must not design their own courses. Free-text course

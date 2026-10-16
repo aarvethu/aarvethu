@@ -2,7 +2,8 @@
  // All admin endpoints require the admin/support role (server-enforced).
  'use client';
  import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
- import { api } from '@/lib/api-client';
+ import { api, ApiError, RateLimitError } from '@/lib/api-client';
+import { shouldRetryTaxonomyRead } from '@/lib/query-retry';
  import type { CompanyProfile } from '@/hooks/use-legal-doc';
  
  export type { CompanyProfile };
@@ -588,6 +589,24 @@ function invalidateCourseDefinitions(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ['search-facets'] });
 }
 
+// A taxonomy read is the one admin call whose most likely 5xx cause is
+// DETERMINISTIC — the binary is ahead of the database and the list SELECTs
+// catalog.course_definitions (migration 086). The global policy retries a 5xx
+// three times, so a drifted deploy produced four identical 500s per mount, and a
+// remount doubled it, which buried the one line that matters. The policy itself
+// (and the 429 exception) lives in lib/query-retry.ts so it can be unit-tested;
+// this adapter only maps the error object onto it.
+function retryCourseDefinitions(failureCount: number, error: unknown): boolean {
+  if (error instanceof RateLimitError) {
+    return shouldRetryTaxonomyRead(failureCount, 429, error.retryAfterMs);
+  }
+  if (error instanceof ApiError) {
+    return shouldRetryTaxonomyRead(failureCount, error.status);
+  }
+  // status 0 — a transport error (timeout/network), which has no HTTP status.
+  return shouldRetryTaxonomyRead(failureCount, 0);
+}
+
 export function useAdminCourseDefinitions(enabled = true) {
   return useQuery<{
     definitions: AdminCourseDefinition[];
@@ -602,6 +621,7 @@ export function useAdminCourseDefinitions(enabled = true) {
         level_order: string[];
       }>,
     enabled,
+    retry: retryCourseDefinitions,
   });
 }
 
