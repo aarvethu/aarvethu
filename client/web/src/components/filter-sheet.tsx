@@ -7,6 +7,7 @@ import { T, C } from '@/lib/tokens';
 import { I } from '@/components/ui/icons';
 import { TInput, TSelect, Btn } from '@/components/ui';
 import { DualRange } from '@/components/ui/dual-range';
+import { useCourseDefinitions } from '@/hooks/use-course-definitions';
 
 const OWNERSHIP_TYPES = ['Government', 'Government Aided', 'Private', 'Deemed', 'Autonomous', 'Public', 'Other'];
 const COURSE_LEVELS = ['UG', 'PG', 'Diploma', 'PhD'];
@@ -35,6 +36,13 @@ export const FilterSheet: React.FC<{
   onMinFee?: (v: number) => void;
   courseLevel?: string;
   onCourseLevel?: (v: string) => void;
+  // Degree + branch (migration 086) — same exact taxonomy selects as the desktop
+  // sidebar, so a phone user can reach "B.Tech → Computer Science" too. Optional
+  // so other callers of this sheet keep working.
+  degree?: string;
+  onDegree?: (v: string) => void;
+  branch?: string;
+  onBranch?: (v: string) => void;
   hostel: boolean;
   onHostel: (v: boolean) => void;
   openOnly: boolean;
@@ -49,8 +57,21 @@ export const FilterSheet: React.FC<{
   open, onClose, query, onQuery, state, onState, ownership, onOwnership,
   type, onType, sort, onSort, maxFee, onMaxFee, minFee = 0, onMinFee,
   courseLevel = '', onCourseLevel, hostel, onHostel,
+  degree = '', onDegree, branch = '', onBranch,
   openOnly, onOpenOnly, availOnly, onAvailOnly, states, types, onApply, onClear,
 }) => {
+  // Degree/branch options are read from the platform-owned taxonomy so the phone
+  // sheet shows the same values the desktop sidebar and the college console do.
+  // The hook is called BEFORE the `if (!open) return null` guard: this component
+  // is always mounted (the sheet is a controlled overlay), and a conditional hook
+  // would be called on some renders and not others.
+  const { data: taxonomy } = useCourseDefinitions();
+  const degrees = [...new Set((taxonomy?.definitions ?? []).filter((d) => d.active).map((d) => d.degree))]
+    .sort((a, b) => a.localeCompare(b));
+  const branches = [...new Set((taxonomy?.definitions ?? [])
+    .filter((d) => d.active && (!degree || d.degree === degree))
+    .map((d) => d.branch))].sort((a, b) => a.localeCompare(b));
+
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 lg:hidden" style={{ background: '#00000066' }} onClick={onClose}>
@@ -162,6 +183,39 @@ export const FilterSheet: React.FC<{
               ))}
             </TSelect>
           </div>
+          {degrees.length > 0 && (
+            <>
+              <div>
+                <label className="text-xs font-medium block mb-1" style={{ color: T.body }}>
+                  Degree
+                </label>
+                <TSelect
+                  value={degrees.includes(degree) ? degree : ''}
+                  onChange={(e) => {
+                    // A branch from another degree is meaningless once the degree
+                    // changes, so clear it rather than combining the two.
+                    if ((e.target.value || '') !== degree) onBranch?.('');
+                    onDegree?.(e.target.value);
+                  }}
+                >
+                  <option value="">Any degree</option>
+                  {degrees.map((d) => <option key={d} value={d}>{d}</option>)}
+                </TSelect>
+              </div>
+              <div>
+                <label className="text-xs font-medium block mb-1" style={{ color: T.body }}>
+                  Course{degree ? ` under ${degree}` : ''}
+                </label>
+                <TSelect
+                  value={branches.includes(branch) ? branch : ''}
+                  onChange={(e) => onBranch?.(e.target.value)}
+                >
+                  <option value="">Any course</option>
+                  {branches.map((b) => <option key={b} value={b}>{b}</option>)}
+                </TSelect>
+              </div>
+            </>
+          )}
           <div className="flex flex-col gap-2 text-sm">
             {[
               { label: 'Hostel available', val: hostel, set: onHostel },

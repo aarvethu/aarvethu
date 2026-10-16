@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -43,6 +44,39 @@ func (h *Handler) Routes(r chi.Router) {
 	// Public profile schema (Super-Admin-authored form definition) so the
 	// public college profile renders from the same source as the editor.
 	r.Get("/profile-schema", h.GetProfileSchema)
+	// Platform-owned course taxonomy (migration 086). Public and cacheable: it
+	// is the vocabulary every course picker on every surface must agree with —
+	// the college console add-course form, the apply wizard, the student
+	// preference cascade and the search filters.
+	r.Get("/course-definitions", h.GetCourseDefinitions)
+}
+
+// GetCourseDefinitions handles GET /course-definitions — the active taxonomy
+// (degree + branch + shortform + level + duration), plus the per-degree level
+// roll-up so no client re-derives it from its own copy of the vocabulary.
+//
+// Public, identity-free and read-only, so it is served with the shared public
+// cache header and memoized server-side (service.ListCourseDefinitions).
+func (h *Handler) GetCourseDefinitions(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	defs, err := h.svc.ListCourseDefinitions(r.Context(), tx)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	if defs == nil {
+		defs = []CourseDefinition{}
+	}
+	phttp.PublicCache(w)
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{
+		"definitions": defs,
+		"levels":      CourseLevelLabels,
+		"level_order": CourseLevels,
+	})
 }
 
 // GetProfileSchema handles GET /profile-schema — the public, read-only profile
@@ -193,7 +227,12 @@ func (h *Handler) GetCollegeDetail(w http.ResponseWriter, r *http.Request) {
 // ensures only verified colleges are returned (trust rule §12.2).
 // Query params:
 //
-//	query, state, ownership, institutionType, sort, hostel, openOnly, availOnly, maxFee, limit
+//	query, state, ownership, institutionType, category, sort,
+//	courseLevel, degree, branch, hostel, openOnly, availOnly, maxFee, minFee, limit
+//
+// courseLevel/degree/branch (migration 086) are exact matches against the
+// platform-owned taxonomy. An unknown value matches nothing and returns an empty
+// set — never a 500 — so a stale deep link degrades to "no results".
 func (h *Handler) SearchColleges(w http.ResponseWriter, r *http.Request) {
 	tx := pmw.GetTx(r.Context())
 	if tx == nil {
@@ -209,7 +248,9 @@ func (h *Handler) SearchColleges(w http.ResponseWriter, r *http.Request) {
 		Type:        q.Get("institutionType"),
 		Category:    q.Get("category"),
 		Sort:        q.Get("sort"),
-		CourseLevel: q.Get("courseLevel"),
+		CourseLevel: strings.ToLower(strings.TrimSpace(q.Get("courseLevel"))),
+		Degree:      strings.TrimSpace(q.Get("degree")),
+		Branch:      strings.TrimSpace(q.Get("branch")),
 	}
 	// Reference search checkboxes (L1002): hostel / admission open / seats available.
 	f.Hostel = q.Get("hostel") == "1" || q.Get("hostel") == "true"

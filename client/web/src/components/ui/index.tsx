@@ -157,7 +157,10 @@ export const Modal: React.FC<{
  // label to inputs/selects without requiring every caller to duplicate ids.
  // `required` renders the red mandatory asterisk (and an SR-only "(required)")
  // so the star is not the only cue for screen readers.
- export const Field: React.FC<{ label?: string; required?: boolean; error?: string; info?: React.ReactNode; children: React.ReactNode }> = ({ label, required, error, info, children }) => {
+ // `hint` is muted guidance shown under the control (e.g. "shown as B.Tech CSE",
+ // "an allowed character set"); it is suppressed while an `error` is showing, so
+ // a validation failure never reads alongside stale advice.
+ export const Field: React.FC<{ label?: string; required?: boolean; error?: string; hint?: React.ReactNode; info?: React.ReactNode; children: React.ReactNode }> = ({ label, required, error, hint, info, children }) => {
    const generatedId = React.useId();
    const controlId = React.isValidElement<{ id?: string }>(children)
      ? children.props.id || generatedId
@@ -181,6 +184,7 @@ export const Modal: React.FC<{
        )}
        {child}
        {error && <p className="mt-1 text-xs" style={{ color: C.danger }}>{error}</p>}
+       {!error && hint && <p className="mt-1 text-xs" style={{ color: C.faint }}>{hint}</p>}
      </div>
    );
  };

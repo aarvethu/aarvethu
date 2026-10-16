@@ -103,27 +103,39 @@ type SearchFacetCount struct {
 // from the existing /colleges/categories endpoint. States are the distinct
 // verified-college states, so the landing/search location selector no longer
 // needs to fetch 100 full college cards just to build its options.
+//
+// Degree and Branch (migration 086) are the two new groups. They exist because
+// the free-text catalog could not support them honestly: there was no single
+// spelling of "Computer Science" a filter could match on.
 type SearchFacets struct {
 	Ownership   []SearchFacetCount `json:"ownership"`
 	CourseLevel []SearchFacetCount `json:"course_level"`
+	Degree      []SearchFacetCount `json:"degree"`
+	Branch      []SearchFacetCount `json:"branch"`
 	States      []SearchFacetCount `json:"states"`
 }
 
 // SearchFilters holds the query parameters for college search.
 // Mirrors the reference SearchPage filters (lines 948–991).
 type SearchFilters struct {
-	Query       string
-	State       string
-	Ownership   string
-	Type        string
-	Category    string
-	Sort        string
-	Hostel      bool
-	OpenOnly    bool
-	AvailOnly   bool
-	MaxFee      int
-	MinFee      int
+	Query     string
+	State     string
+	Ownership string
+	Type      string
+	Category  string
+	Sort      string
+	Hostel    bool
+	OpenOnly  bool
+	AvailOnly bool
+	MaxFee    int
+	MinFee    int
+	// CourseLevel, Degree and Branch are the taxonomy filters (migration 086).
+	// All three are exact matches against catalog.course_definitions — a
+	// platform-owned value — so a filter and its sidebar count cannot disagree
+	// and no typo can silently produce a different result set.
 	CourseLevel string
+	Degree      string
+	Branch      string
 	Limit       int
 }
 
@@ -200,20 +212,36 @@ func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilt
 		argIdx++
 	}
 	// Course level (search redesign §6.1f "Course level" group). Classifies a
-	// college by its offered degrees (catalog.courses.degree free text) into
-	// ug/pg/diploma/phd with one documented CASE. The exact same CASE expression
-	// powers the facets endpoint (migration 030) so filtering and counts can
-	// never disagree. MBBS stays UG; MD/MS/MDS resolve to PG.
+	// college by the level of the definitions its offerings point at — a
+	// platform-owned value (migration 086), never a regex over college-typed
+	// text. The facets endpoint groups the SAME d.level, and because both sides
+	// use "offers at least one course at this level", the count badge and the
+	// result set cannot disagree. The old four-way CASE over co.degree is gone:
+	// "btech"/"B tech"/"BTech" used to split one college across buckets.
 	if f.CourseLevel != "" {
 		query += fmt.Sprintf(` AND EXISTS (SELECT 1 FROM catalog.courses co_lvl
-			WHERE co_lvl.college_id = c.id AND NOT co_lvl.archived AND
-			CASE
-				WHEN co_lvl.degree ~* '^(ph\.?d|doctor)' THEN 'phd'
-				WHEN co_lvl.degree ~* '(diploma|polytechnic)' THEN 'diploma'
-				WHEN co_lvl.degree ~* '^(m|p\.?g)' AND co_lvl.degree !~* '^(mbbs)' THEN 'pg'
-				ELSE 'ug'
-			END = $%d)`, argIdx)
+			JOIN catalog.course_definitions d ON d.id = co_lvl.course_definition_id
+			WHERE co_lvl.college_id = c.id AND NOT co_lvl.archived AND d.level = $%d)`, argIdx)
 		args = append(args, f.CourseLevel)
+		argIdx++
+	}
+	// Degree + branch (migration 086). Exact equality against the taxonomy — the
+	// filters the free-text catalog could never offer honestly. An unknown value
+	// simply matches no college (empty result set), never an error: the values
+	// come from the client's own facet list, so a stale deep link is a UX edge
+	// case, not a server fault.
+	if f.Degree != "" {
+		query += fmt.Sprintf(` AND EXISTS (SELECT 1 FROM catalog.courses co_deg
+			JOIN catalog.course_definitions d ON d.id = co_deg.course_definition_id
+			WHERE co_deg.college_id = c.id AND NOT co_deg.archived AND d.degree = $%d)`, argIdx)
+		args = append(args, f.Degree)
+		argIdx++
+	}
+	if f.Branch != "" {
+		query += fmt.Sprintf(` AND EXISTS (SELECT 1 FROM catalog.courses co_br
+			JOIN catalog.course_definitions d ON d.id = co_br.course_definition_id
+			WHERE co_br.college_id = c.id AND NOT co_br.archived AND d.branch = $%d)`, argIdx)
+		args = append(args, f.Branch)
 		argIdx++
 	}
 	// Reference search checkboxes (L1002): hostel available / admission open /
@@ -400,12 +428,19 @@ func (r *Repository) ListCategoryCounts(ctx context.Context, tx pgx.Tx) ([]Categ
 }
 
 // ListSearchFacets returns the search-sidebar option counts (redesign §6.1f):
-// verified-college counts grouped by raw ownership and by course level
-// (ug/pg/diploma/phd). Backed by the SECURITY DEFINER aggregate
-// platform.fn_public_search_facets(p_group) (migration 030), which bypasses
-// FORCE-RLS to return aggregate counts only — never row data (db-schema.md
-// §11.2 / AGENTS.md §3.4). The course-level CASE expression is identical to the
-// one in SearchColleges so the filter and its counts can never disagree.
+// verified-college counts grouped by raw ownership, course level (ug/pg/
+// diploma/phd) and — since migration 086 — by degree and branch. Backed by the
+// SECURITY DEFINER aggregate platform.fn_public_search_facets(p_group)
+// (migrations 030/086), which bypasses FORCE-RLS to return aggregate counts only
+// — never row data (db-schema.md §11.2 / AGENTS.md §3.4).
+//
+// 086 rewrote that function so each level/degree/branch is counted
+// INDEPENDENTLY (COUNT(DISTINCT college) per value) instead of filing each
+// college into exactly one bucket. That is what makes a count badge equal the
+// length of the result set the matching filter returns: a college offering both
+// B.Tech and M.Tech is counted under both "ug" and "pg", and matches both
+// filters. Under the old one-bucket-per-college aggregation the badge said 2 and
+// the click returned 3 — the search conflict this whole change exists to remove.
 func (r *Repository) ListSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFacets, error) {
 	var f SearchFacets
 	for _, group := range []struct {
@@ -414,6 +449,8 @@ func (r *Repository) ListSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFac
 	}{
 		{"ownership", &f.Ownership},
 		{"course_level", &f.CourseLevel},
+		{"degree", &f.Degree},
+		{"branch", &f.Branch},
 	} {
 		rows, err := tx.Query(ctx, `SELECT value, count
 			FROM platform.fn_public_search_facets($1)`, group.key)
@@ -949,20 +986,28 @@ func (r *Repository) queryFood(ctx context.Context, tx pgx.Tx, id string) (*Coll
 }
 
 // queryCourses loads all non-archived courses for a college, each joined with
-// its catalog.course_fees row (LEFT JOIN — fees may be the zero value).
+// its catalog.course_fees row (LEFT JOIN — fees may be the zero value) and its
+// catalog.course_definitions row (the strict identity triple, migration 086).
+//
+// The definition join is INNER by design: after 087 course_definition_id is
+// NOT NULL, so every row has one, and the derived degree/branch/shortform/level
+// below are therefore the same values for every reader — there is no second copy
+// left to fall back to or disagree with.
 func (r *Repository) queryCourses(ctx context.Context, tx pgx.Tx, id string) ([]CourseDetail, error) {
-	rows, err := tx.Query(ctx, `SELECT c.id::text, c.college_id::text, c.course_code, c.name,
- 		c.degree, coalesce(c.department,''), coalesce(c.specialization,''), c.duration,
- 		c.study_mode, coalesce(c.eligibility,''), coalesce(c.exam,''), coalesce(c.admission_route,''),
- 		c.seats_total, c.seats_remaining, c.seat_status::text, c.admission_open,
- 		coalesce(c.app_start::text,''), coalesce(c.app_deadline::text,''), coalesce(c.course_start::text,''), c.archived,
- 		coalesce(f.tuition,0), coalesce(f.admission,0), coalesce(f.exam,0), coalesce(f.hostel,0),
- 		coalesce(f.mess,0), coalesce(f.other,0), coalesce(f.total,0),
- 		coalesce(f.installments,''), coalesce(f.refund_policy,''), coalesce(f.scholarship,'')
- 		FROM catalog.courses c
- 		LEFT JOIN catalog.course_fees f ON f.course_id = c.id
- 		WHERE c.college_id=$1 AND c.archived=false
- 		ORDER BY c.name`, id)
+	rows, err := tx.Query(ctx, `SELECT c.id::text, c.college_id::text, c.course_code, c.course_definition_id::text, c.name,
+  		c.degree, d.branch, d.shortform, d.level, c.duration,
+  		c.study_mode, coalesce(c.eligibility,''), coalesce(c.exam,''), coalesce(c.admission_route,''),
+  		coalesce(c.department,''), coalesce(c.specialization,''),
+  		c.seats_total, c.seats_remaining, c.seat_status::text, c.admission_open,
+  		coalesce(c.app_start::text,''), coalesce(c.app_deadline::text,''), coalesce(c.course_start::text,''), c.archived,
+  		coalesce(f.tuition,0), coalesce(f.admission,0), coalesce(f.exam,0), coalesce(f.hostel,0),
+  		coalesce(f.mess,0), coalesce(f.other,0), coalesce(f.total,0),
+  		coalesce(f.installments,''), coalesce(f.refund_policy,''), coalesce(f.scholarship,'')
+		FROM catalog.courses c
+		JOIN catalog.course_definitions d ON d.id = c.course_definition_id
+		LEFT JOIN catalog.course_fees f ON f.course_id = c.id
+		WHERE c.college_id=$1 AND c.archived=false
+		ORDER BY c.name`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -971,10 +1016,12 @@ func (r *Repository) queryCourses(ctx context.Context, tx pgx.Tx, id string) ([]
 	courses := make([]CourseDetail, 0)
 	for rows.Next() {
 		var co CourseDetail
-		if err := rows.Scan(&co.ID, &co.CollegeID, &co.CourseCode, &co.Name, &co.Degree,
-			&co.Department, &co.Specialization, &co.Duration, &co.StudyMode, &co.Eligibility,
-			&co.Exam, &co.AdmissionRoute, &co.SeatsTotal, &co.SeatsRemaining, &co.SeatStatus,
-			&co.AdmissionOpen, &co.AppStart, &co.AppDeadline, &co.CourseStart, &co.Archived,
+		if err := rows.Scan(&co.ID, &co.CollegeID, &co.CourseCode, &co.CourseDefinitionID, &co.Name,
+			&co.Degree, &co.Branch, &co.Shortform, &co.Level, &co.Duration,
+			&co.StudyMode, &co.Eligibility, &co.Exam, &co.AdmissionRoute,
+			&co.Department, &co.Specialization,
+			&co.SeatsTotal, &co.SeatsRemaining, &co.SeatStatus, &co.AdmissionOpen,
+			&co.AppStart, &co.AppDeadline, &co.CourseStart, &co.Archived,
 			&co.Fees.Tuition, &co.Fees.Admission, &co.Fees.Exam, &co.Fees.Hostel, &co.Fees.Mess,
 			&co.Fees.Other, &co.Fees.Total, &co.Fees.Installments, &co.Fees.RefundPolicy,
 			&co.Fees.Scholarship); err != nil {

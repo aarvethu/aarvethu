@@ -160,6 +160,17 @@ func isPublicRead(r *http.Request) bool {
 	switch {
 	case p == "/api/colleges" || strings.HasPrefix(p, "/api/colleges/"):
 		return true
+	// Definition-list reads: public, identity-free and served from a cache.
+	// /api/course-definitions is the platform-owned course taxonomy (migration
+	// 086), fetched by the college course picker, the apply wizard, the student
+	// preference cascade and the search filters — i.e. on nearly every public
+	// page. /api/profile-schema is the same shape (public, read-only form
+	// definition) and was reading the shared STRICT budget, which means ordinary
+	// catalog browsing was spending the same per-minute allowance as
+	// authenticated mutations. §3.9's rule is that public reads never consume
+	// the strict budget.
+	case p == "/api/course-definitions", p == "/api/profile-schema":
+		return true
 	case p == "/api/partners":
 		return true
 	case p == "/api/landing/hero":

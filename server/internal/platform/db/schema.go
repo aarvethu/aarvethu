@@ -48,6 +48,7 @@ var requiredRelations = []string{
 	"catalog.college_representative",
 	"catalog.college_score_events",
 	"catalog.colleges",
+	"catalog.course_definitions",
 	"catalog.course_fees",
 	"catalog.courses",
 	"catalog.reviews",
@@ -156,6 +157,13 @@ var requiredColumns = map[string][]string{
 		"completion_percent", // 063
 		"custom_fields",      // 064
 	},
+	// The strict course identity (086). Required the moment the server joins
+	// catalog.course_definitions into every course read, so a binary deployed
+	// ahead of 086 fails at boot with a copy-pasteable remediation instead of
+	// returning 42703 on the first public profile request.
+	"catalog.courses": {
+		"course_definition_id", // 086
+	},
 	"crm.crm_students": {"active_application_id"}, // 046
 	"crm.guidance_requests": {
 		"student_mobile", // 073
@@ -254,6 +262,7 @@ var requiredObjectMigrations = map[string]string{
 	"relation catalog.college_representative":  "005_catalog.sql",
 	"relation catalog.college_score_events":    "052_score_engine.sql",
 	"relation catalog.colleges":                "005_catalog.sql",
+	"relation catalog.course_definitions":      "086_course_taxonomy.sql",
 	"relation catalog.course_fees":             "005_catalog.sql",
 	"relation catalog.courses":                 "005_catalog.sql",
 	"relation catalog.reviews":                 "005_catalog.sql",
@@ -326,6 +335,7 @@ var requiredObjectMigrations = map[string]string{
 	"column catalog.colleges.seats_updated_at":            "052_score_engine.sql",
 	"column catalog.colleges.completion_percent":          "063_profile_completion_gate.sql",
 	"column catalog.colleges.custom_fields":               "064_admin_config_tables.sql",
+	"column catalog.courses.course_definition_id":       "086_course_taxonomy.sql",
 	"column crm.crm_students.active_application_id":       "046_crm_application_binding.sql",
 	"column crm.guidance_requests.student_mobile":         "073_landing_guidance_request.sql",
 	"column crm.guidance_requests.claimed_at":             "073_landing_guidance_request.sql",

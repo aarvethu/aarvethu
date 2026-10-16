@@ -320,6 +320,14 @@ func (r *Repository) UpsertFoodMenu(ctx context.Context, tx pgx.Tx, collegeID, d
 
 // InsertCourse creates a course + its fees row with the reference defaults.
 // course_code (NOT NULL) is generated as "CRS-" + 8 random chars when absent.
+//
+// Since migration 086 the course_definition_id is the authoritative identity and
+// name/degree/duration are written as DERIVED mirrors of it (the service has
+// already resolved the definition and put the derived values on the struct).
+// The statement is deliberately a single INSERT … SELECT from
+// course_definitions rather than an INSERT of values the caller supplied: even a
+// future caller bug cannot write a name that contradicts the definition it points
+// at, because the database derives it.
 func (r *Repository) InsertCourse(ctx context.Context, tx pgx.Tx, collegeID string, c *CourseDetail, tuition float64) error {
 	code := c.CourseCode
 	if code == "" {
@@ -327,14 +335,25 @@ func (r *Repository) InsertCourse(ctx context.Context, tx pgx.Tx, collegeID stri
 	}
 	var id string
 	err := tx.QueryRow(ctx, `
- 		INSERT INTO catalog.courses
- 			(college_id, course_code, name, degree, department, specialization, duration,
- 			 study_mode, eligibility, exam,
- 			 seats_total, seats_remaining, seat_status, admission_open)
- 		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, 'Full-time', $8, $9, $10, $10, 'information_only', true)
- 		RETURNING id::text`,
-		collegeID, code, c.Name, c.Degree, c.Department, c.Specialization, c.Duration, c.Eligibility, c.Exam, c.SeatsTotal,
+		INSERT INTO catalog.courses
+			(college_id, course_code, course_definition_id, name, degree, department,
+			 specialization, duration, study_mode, eligibility, exam,
+			 seats_total, seats_remaining, seat_status, admission_open)
+		SELECT $1::uuid, $2, d.id,
+		       d.degree || ' ' || d.shortform, d.degree, d.branch,
+		       NULL, d.duration, 'Full-time', $3, $4,
+		       $5, $5, 'information_only', true
+		FROM catalog.course_definitions d
+		WHERE d.id = $6::uuid
+		RETURNING id::text`,
+		collegeID, code, c.Eligibility, orDefault(c.Exam, "None"), c.SeatsTotal, c.CourseDefinitionID,
 	).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		// The SELECT found no definition row. The service resolves one before
+		// this call, so this is unreachable in normal flow — mapped anyway rather
+		// than surfacing a bare "no rows in result set" 500 to a college console.
+		return phttp.NewBadRequest("That course is no longer available to add. Choose another course.")
+	}
 	if err != nil {
 		return err
 	}
@@ -342,8 +361,8 @@ func (r *Repository) InsertCourse(ctx context.Context, tx pgx.Tx, collegeID stri
 	c.CollegeID = collegeID
 	c.CourseCode = code
 	_, err = tx.Exec(ctx, `
- 		INSERT INTO catalog.course_fees (course_id, tuition, total)
- 		VALUES ($1::uuid, $2, $2)`, id, tuition)
+		INSERT INTO catalog.course_fees (course_id, tuition, total)
+		VALUES ($1::uuid, $2, $2)`, id, tuition)
 	return err
 }
 
@@ -361,15 +380,30 @@ func genCourseCode() string {
 	return "CRS-" + string(b)
 }
 
-// UpdateCourse edits the editable fields and recomputes fees.total as the sum
+// UpdateCourse edits the operational fields and recomputes fees.total as the sum
 // of all fee components (reference saveEdit L1313).
+//
+// An empty course_definition_id means "identity unchanged": the join is made
+// against COALESCE($3, co.course_definition_id), so exactly one row always
+// matches and the derived mirrors are rewritten from whichever definition is in
+// effect — the newly picked one, or the current one (an idempotent re-sync).
+// Note the earlier `... AND ($3 IS NULL OR d.id = $3)` form would silently update
+// NOTHING when $3 is NULL, because UPDATE … FROM is an inner join and
+// `d.id = NULL` never matches.
 func (r *Repository) UpdateCourse(ctx context.Context, tx pgx.Tx, collegeID, courseID string, req UpdateCourseRequest) error {
 	tag, err := tx.Exec(ctx, `
- 		UPDATE catalog.courses SET
- 			name = $3, degree = $4, department = $5, duration = $6,
- 			eligibility = $7, exam = $8
- 		WHERE id = $1::uuid AND college_id = $2::uuid`,
-		courseID, collegeID, req.Name, req.Degree, req.Department, req.Duration, req.Eligibility, req.Exam)
+		UPDATE catalog.courses co SET
+			course_definition_id = d.id,
+			name = d.degree || ' ' || d.shortform,
+			degree = d.degree,
+			department = d.branch,
+			duration = d.duration,
+			eligibility = $4,
+			exam = $5
+		FROM catalog.course_definitions d
+		WHERE co.id = $1::uuid AND co.college_id = $2::uuid
+		  AND d.id = COALESCE($3::uuid, co.course_definition_id)`,
+		courseID, collegeID, nullableUUID(req.CourseDefinitionID), req.Eligibility, req.Exam)
 	if err != nil {
 		return err
 	}
@@ -377,12 +411,21 @@ func (r *Repository) UpdateCourse(ctx context.Context, tx pgx.Tx, collegeID, cou
 		return fmt.Errorf("course not found")
 	}
 	_, err = tx.Exec(ctx, `
- 		UPDATE catalog.course_fees SET
- 			tuition = $2,
- 			total = $2 + COALESCE(admission,0) + COALESCE(exam,0) + COALESCE(hostel,0)
- 			         + COALESCE(mess,0) + COALESCE(other,0)
- 		WHERE course_id = $1::uuid`, courseID, req.Tuition)
+		UPDATE catalog.course_fees SET
+			tuition = $2,
+			total = $2 + COALESCE(admission,0) + COALESCE(exam,0) + COALESCE(hostel,0)
+			         + COALESCE(mess,0) + COALESCE(other,0)
+		WHERE course_id = $1::uuid`, courseID, req.Tuition)
 	return err
+}
+
+// nullableUUID maps "" to a SQL NULL so a partial PATCH can distinguish "change
+// the definition" from "leave the definition alone".
+func nullableUUID(v string) *string {
+	if v == "" {
+		return nil
+	}
+	return &v
 }
 
 // CourseHasApplications reports whether any application references the course

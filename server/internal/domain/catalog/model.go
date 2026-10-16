@@ -251,20 +251,34 @@ type CollegeFoodMenu struct {
 	Dinner    string `json:"dinner"`
 }
 
-// CourseDetail is a catalog.courses row joined with its catalog.course_fees row.
+// CourseDetail is a catalog.courses row joined with its catalog.course_fees row
+// and its catalog.course_definitions row (migration 086).
+//
+// The identity triple (Degree + Branch + Shortform) is platform-owned: it comes
+// from the definition the college picked, never from college-typed text. Name and
+// Duration are derived mirrors kept for readers that have not cut over, and
+// Department/Specialization are the retired free-text columns — all three are
+// deprecated and the next release drops them.
 type CourseDetail struct {
 	ID             string `json:"id"`
 	CollegeID      string `json:"college_id"`
 	CourseCode     string `json:"course_code"`
+	CourseDefinitionID string `json:"course_definition_id"`
 	Name           string `json:"name"`
 	Degree         string `json:"degree"`
-	Department     string `json:"department"`
-	Specialization string `json:"specialization"`
+	Branch         string `json:"branch"`
+	Shortform      string `json:"shortform"`
+	Level          string `json:"level"`
 	Duration       string `json:"duration"`
 	StudyMode      string `json:"study_mode"`
 	Eligibility    string `json:"eligibility"`
 	Exam           string `json:"exam"`
 	AdmissionRoute string `json:"admission_route"`
+	// Department and Specialization are the pre-086 free-text identity columns.
+	// Deprecated: read Branch instead. Kept one release so a cached pre-cutover
+	// bundle keeps rendering instead of showing a blank line.
+	Department     string `json:"department,omitempty"`
+	Specialization string `json:"specialization,omitempty"`
 	SeatsTotal     int    `json:"seats_total"`
 	SeatsRemaining int    `json:"seats_remaining"`
 	SeatStatus     string `json:"seat_status"`

@@ -616,7 +616,15 @@ func needsSuperuser(base string) bool {
 		// 085 deletes the retired `contact` rows from system.terms_documents, a
 		// FORCE-RLS table; it toggles FORCE off around the delete and back on
 		// before the file ends (same reason as 084).
-		base == "085_remove_contact_legal_document.sql"
+		base == "085_remove_contact_legal_document.sql" ||
+		// 086 creates the FORCE-RLS catalog.course_definitions taxonomy, writes
+		// catalog.courses (also FORCE-RLS) for the backfill, and reassigns the
+		// rewritten SECURITY DEFINER facets function to neondb_owner — so it needs
+		// the owner pool on every path (same reason as 074/084).
+		base == "086_course_taxonomy.sql" ||
+		// 087 is column DDL (SET NOT NULL) on the owner-written catalog.courses
+		// table, so it must run through the owner pool like 062/076/078.
+		base == "087_course_strict_cutover.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

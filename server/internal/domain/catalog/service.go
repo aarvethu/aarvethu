@@ -254,9 +254,10 @@ func (s *Service) cacheSet(ctx context.Context, key string, value any) {
 	_ = s.cache.Set(ctx, key, string(b), publicAggCacheTTL)
 }
 
-// GetSearchFacets returns the search-sidebar option counts (institution type +
-// course level) over verified colleges. Single read path: handler → service →
-// repo (AGENTS.md §3.5). Real counts from migration 030 — no fabricated figures.
+// GetSearchFacets returns the search-sidebar option counts (institution type,
+// course level, degree, branch) over verified colleges. Single read path: handler
+// → service → repo (AGENTS.md §3.5). Real counts from migrations 030/086 — no
+// fabricated figures.
 func (s *Service) GetSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFacets, error) {
 	facets, err := s.repo.ListSearchFacets(ctx, tx)
 	if err != nil {
@@ -266,6 +267,34 @@ func (s *Service) GetSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFacets,
 		s.noteEmptyPublicRead(ctx, tx, "/api/colleges/facets")
 	}
 	return facets, nil
+}
+
+// ListCourseDefinitions returns the active platform-owned course taxonomy
+// (migration 086). This is the single vocabulary every course picker reads — the
+// college console's add-course form, the apply wizard's labels, the student
+// preference cascade and the search filters — so none of them can drift from each
+// other or invent a spelling.
+//
+// Cached in Valkey for publicAggCacheTTL: it is a reference list that changes
+// only when a Super Admin edits the catalog, and it is read on nearly every
+// public page load. The cache key is version-free on purpose — a taxonomy edit
+// invalidates within one minute, which is the same staleness the client already
+// accepts for every other cached aggregate, and it is a server-trusted
+// configuration list rather than anything consent- or money-bearing.
+func (s *Service) ListCourseDefinitions(ctx context.Context, tx pgx.Tx) ([]CourseDefinition, error) {
+	const key = "catalog:public:course-definitions"
+	if cached, ok := s.cacheGet(ctx, key); ok {
+		var defs []CourseDefinition
+		if json.Unmarshal([]byte(cached), &defs) == nil {
+			return defs, nil
+		}
+	}
+	defs, err := s.repo.ListCourseDefinitions(ctx, tx, true)
+	if err != nil {
+		return defs, err
+	}
+	s.cacheSet(ctx, key, defs)
+	return defs, nil
 }
 
 // RecordCollegeView records one profile view for the analytics counter. The

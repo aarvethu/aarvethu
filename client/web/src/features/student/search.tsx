@@ -47,6 +47,11 @@ export function StudentSearch() {
   const [type, setType] = useState(sp.get('category') ?? '');
   const [legacyType, setLegacyType] = useState(sp.get('institutionType') ?? '');
   const [courseLevel, setCourseLevel] = useState('');
+  // Degree + branch (migration 086). Read from the URL on first load so a search
+  // is shareable and a stale link degrades to an empty result set rather than an
+  // error — the server treats an unknown value as "matches nothing".
+  const [degree, setDegree] = useState(sp.get('degree') ?? '');
+  const [branch, setBranch] = useState(sp.get('branch') ?? '');
   const [sort, setSort] = useState('relevance');
   const [minFee, setMinFee] = useState(0);
   const [maxFee, setMaxFee] = useState(FEE_MAX);
@@ -75,6 +80,8 @@ export function StudentSearch() {
     category: type || undefined,
     institutionType: legacyType || undefined,
     courseLevel: courseLevel || undefined,
+    degree: degree || undefined,
+    branch: branch || undefined,
     sort: sort || undefined,
     minFee: minFee > 0 ? minFee : undefined,
     maxFee: maxFee < FEE_MAX ? maxFee : undefined,
@@ -93,6 +100,8 @@ export function StudentSearch() {
     (type ? 1 : 0) +
     (legacyType ? 1 : 0) +
     (courseLevel ? 1 : 0) +
+    (degree ? 1 : 0) +
+    (branch ? 1 : 0) +
     (feeActive ? 1 : 0) +
     (hostel ? 1 : 0) +
     (openOnly ? 1 : 0) +
@@ -105,6 +114,8 @@ export function StudentSearch() {
   if (type) chips.push({ label: type, clear: () => setType('') });
   if (legacyType) chips.push({ label: legacyType, clear: () => setLegacyType('') });
   if (courseLevel) chips.push({ label: `Course: ${COURSE_LEVELS.find((l) => l.toLowerCase() === courseLevel) ?? courseLevel}`, clear: () => setCourseLevel('') });
+  if (degree) chips.push({ label: degree, clear: () => { setDegree(''); setBranch(''); } });
+  if (branch) chips.push({ label: `Course: ${branch}`, clear: () => setBranch('') });
   if (feeActive) chips.push({ label: `Fee ${fmtMoney(minFee)}–${fmtMoney(maxFee)}`, clear: () => { setMinFee(0); setMaxFee(FEE_MAX); } });
   if (hostel) chips.push({ label: 'Hostel available', clear: () => setHostel(false) });
   if (openOnly) chips.push({ label: 'Admission open', clear: () => setOpenOnly(false) });
@@ -112,7 +123,8 @@ export function StudentSearch() {
 
   const clearAll = () => {
     setQuery(''); setState(''); setOwnership(''); setType(''); setLegacyType('');
-    setCourseLevel(''); setMinFee(0); setMaxFee(FEE_MAX);
+    setCourseLevel(''); setDegree(''); setBranch('');
+    setMinFee(0); setMaxFee(FEE_MAX);
     setHostel(false); setOpenOnly(false); setAvailOnly(false);
   };
 
@@ -264,6 +276,8 @@ export function StudentSearch() {
             ownership={ownership} onOwnership={setOwnership}
             type={type} onType={setType}
             courseLevel={courseLevel} onCourseLevel={setCourseLevel}
+            degree={degree} onDegree={setDegree}
+            branch={branch} onBranch={setBranch}
             minFee={minFee} maxFee={maxFee} onMinFee={setMinFee} onMaxFee={setMaxFee}
             states={states}
             facets={facets}
@@ -327,6 +341,8 @@ export function StudentSearch() {
         maxFee={maxFee} onMaxFee={setMaxFee}
         minFee={minFee} onMinFee={setMinFee}
         courseLevel={courseLevel} onCourseLevel={setCourseLevel}
+        degree={degree} onDegree={setDegree}
+        branch={branch} onBranch={setBranch}
         hostel={hostel} onHostel={setHostel}
         openOnly={openOnly} onOpenOnly={setOpenOnly}
         availOnly={availOnly} onAvailOnly={setAvailOnly}

@@ -1,7 +1,7 @@
 // features/admin/admin-area.tsx — the AARVETHU Super Admin console (reference
 // AdminArea L1409–1497): overview, students, colleges, applications, payments,
 // reviews, questions, partners, analytics, auditlogs, plus the trust/growth/
-// schema/categories/incidents/staff/site-pages consoles,
+// schema/categories/course-catalog/incidents/staff/site-pages consoles,
 // suspend / raise-question / college-detail modals.
   // Admin-role only (reference dispatch: role === "admin" → AdminArea).
   // Reviews/questions reuse shared panels — single source, no duplication (§6.3a).
@@ -23,6 +23,7 @@ import { TrustPanel } from './trust-panel';
 import { GrowthPanel } from './growth-panel';
 import { ProfileSchemaPanel } from './profile-schema-panel';
 import { CategoriesPanel } from './categories-panel';
+import { CourseCatalogPanel } from './course-catalog-panel';
  import { IncidentsPanel } from './incidents-panel';
  import { AuditLogPanel } from './audit-log-panel';
  import { UsersPanel } from './users-panel';
@@ -39,7 +40,11 @@ import { ADMIN_HELP } from './help-content';
  import { LuminaPageShell } from '@/components/ui/student-page-shell';
  import { PastelStatTile } from '@/components/ui/student-stats';
  
- const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'growth', 'schema', 'categories', 'reviews', 'questions', 'partners', 'requests', 'analytics', 'incidents', 'auditlogs', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla'] as const;
+ // 'courses' is the Course Catalog console (migration 086) — the platform-owned
+  // degree + branch + shortform vocabulary colleges pick from. It sits next to
+  // 'categories' in the sidebar for the same reason: both are definition tables
+  // the platform owns and a college may only choose from.
+  const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'growth', 'schema', 'categories', 'courses', 'reviews', 'questions', 'partners', 'requests', 'analytics', 'incidents', 'auditlogs', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla'] as const;
  const FUNNEL_STAGES = ['submitted', 'under_review', 'shortlisted', 'offer', 'confirmed'];
  
 export function AdminArea() {
@@ -306,6 +311,7 @@ export function AdminArea() {
       {tab === 'growth' && <GrowthPanel />}
       {tab === 'schema' && <ProfileSchemaPanel />}
       {tab === 'categories' && <CategoriesPanel />}
+      {tab === 'courses' && <CourseCatalogPanel />}
       {tab === 'reviews' && <ReviewModerationPanel />}
        {tab === 'questions' && <TicketsPanel />}
        {tab === 'partners' && <PartnersPanel />}

@@ -2,7 +2,8 @@
 // Image-ditto 12-col layout: a header band, a left rail (avatar, completion
 // ring, section nav), a center panel (the active section), and a right rail
 // (location, "why this matters", data-safety, support). Reuses the existing
-// cascade logic (state→district→city, stream→degree→course, college→course),
+// cascade logic (state→district→city, degree→course from the live course
+// taxonomy, college→course),
 // the Nominatim GeoLocateButton, profileCompletionPct, and the single
 // mutation path (§3.5) via useSavePersonal/Academic/Preferences.
 //
@@ -13,7 +14,7 @@
 //   • No camera/upload badge on the avatar (no photo storage exists — a dead
 //     button would be a fake action).
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { T, C, HERO_BG, SAFE_TOP } from '@/lib/tokens';
@@ -33,7 +34,11 @@ import {
 } from '@/features/student/hooks';
 import { useCollegeDetail } from '@/hooks/use-college-detail';
 import { api } from '@/lib/api-client';
-import { INDIA_STATES, DISTRICTS_BY_STATE, STREAM_DEGREE_COURSE } from '@/lib/india';
+import { INDIA_STATES, DISTRICTS_BY_STATE } from '@/lib/india';
+import {
+  branchesForDegree, degreesIn, useCourseDefinitions,
+  type CourseDefinition,
+} from '@/hooks/use-course-definitions';
 import { profileCompletionPct } from '@/lib/profile-completion';
 import { useTabParam } from '@/lib/use-tab-param';
 import { StudentPageShell } from '@/components/ui/student-page-shell';
@@ -153,11 +158,18 @@ function ProfileBody() {
     label: `${c.name} — ${c.city}, ${c.state}`,
   }));
 
-  // Preferred college's courses cascade.
+  // Preferred college's courses cascade. The stored value stays the derived
+  // course name (migration 086 makes it platform-owned rather than college-typed,
+  // so it is now consistent across colleges) — the server never interprets this
+  // column, so there is nothing to migrate and no orphan risk.
   const { data: prefCollege } = useCollegeDetail(prefs.college_id || '');
   const prefCourseOptions = ((prefCollege?.courses || []).filter((co) => !co.archived) || []).map(
-    (co) => ({ value: co.name, label: co.name }),
+    (co) => ({ value: co.name, label: `${co.degree} ${co.shortform}` }),
   );
+
+  // The live course taxonomy drives the degree → course cascade below.
+  const { data: taxonomy } = useCourseDefinitions();
+  const definitions = useMemo(() => taxonomy?.definitions ?? [], [taxonomy]);
 
   return (
     <StudentPageShell className="space-y-5">
@@ -287,6 +299,7 @@ function ProfileBody() {
               setPrefs={setPrefs}
               collegeOptions={collegeOptions}
               prefCourseOptions={prefCourseOptions}
+              definitions={definitions}
               onSave={() => save('preferences')}
             />
           )}
@@ -511,14 +524,25 @@ function PreferencesSection({
   setPrefs,
   collegeOptions,
   prefCourseOptions,
+  definitions,
   onSave,
 }: {
   prefs: PreferenceInfo;
   setPrefs: React.Dispatch<React.SetStateAction<PreferenceInfo>>;
   collegeOptions: { value: string; label: string }[];
   prefCourseOptions: { value: string; label: string }[];
+  /** Live taxonomy rows powering the degree → course cascade (migration 086). */
+  definitions: CourseDefinition[];
   onSave: () => void;
 }) {
+  const degrees = degreesIn(definitions);
+  const branchOptions = branchesForDegree(definitions, prefs.degree ?? '');
+  // A stored preference can name something the catalogue no longer offers (the
+  // column predates the taxonomy, so it may hold "Btech" or "Computer Science
+  // Engg"). Treat that as unset rather than leaving an option selected that is
+  // not in the list — and say so, instead of silently discarding their choice.
+  const degreeIsCurrent = !prefs.degree || degrees.includes(prefs.degree);
+  const degreeValue = degreeIsCurrent ? prefs.degree : '';
   return (
     <StudentCard className="p-5">
       <h2 className="text-lg font-bold" style={{ color: T.ink }}>Preferences</h2>
@@ -528,40 +552,48 @@ function PreferencesSection({
       <div className="mt-5 space-y-4">
         <div>
           <p className="text-xs font-semibold mb-2" style={{ color: T.trust }}>Academic interest</p>
-          <div className="grid md:grid-cols-3 gap-3">
-            <Field label="Preferred stream">
+          <div className="grid md:grid-cols-2 gap-3">
+            {/*
+              Degree-first, driven by the live platform taxonomy (migration 086).
+
+              This cascade used to be stream → degree → course off the static
+              STREAM_DEGREE_COURSE map in lib/india.ts, which had no relationship
+              to what colleges actually offered: a student could pick "Engineering
+              → B.Tech → Computer Science" and be matched against colleges whose
+              courses said "Computer Science & Engineering" or "CSE". The stream
+              step is retired — "Engineering / Science / Commerce / Arts" is a
+              display grouping that the taxonomy's own degree list now covers —
+              and the two live selects below read the same rows the college
+              console and the search filters read.
+            */}
+            <Field label="Preferred degree">
               <SearchSelect
-                options={Object.keys(STREAM_DEGREE_COURSE).map((s) => ({ value: s, label: s }))}
-                value={prefs.stream}
-                onChange={(v) => setPrefs({ ...prefs, stream: v, degree: '', interest_course: '' })}
-                placeholder="Search stream…"
+                options={degrees.map((d) => ({ value: d, label: d }))}
+                value={degreeValue}
+                onChange={(v) => setPrefs({ ...prefs, degree: v, interest_course: '' })}
+                placeholder="Search degree…"
+                emptyText="No degrees available yet."
               />
             </Field>
-            <Field label="Preferred degree">
-              {prefs.stream ? (
-                <SearchSelect
-                  options={(STREAM_DEGREE_COURSE[prefs.stream]?.degrees || []).map((d) => ({ value: d, label: d }))}
-                  value={prefs.degree}
-                  onChange={(v) => setPrefs({ ...prefs, degree: v, interest_course: '' })}
-                  placeholder="Search degree…"
-                />
-              ) : (
-                <p className="text-xs italic py-2.5" style={{ color: C.faint }}>Select a stream first.</p>
-              )}
-            </Field>
             <Field label="Preferred course/specialization">
-              {prefs.stream ? (
+              {prefs.degree ? (
                 <SearchSelect
-                  options={(STREAM_DEGREE_COURSE[prefs.stream]?.courses || []).map((c) => ({ value: c, label: c }))}
+                  options={branchOptions.map((b) => ({ value: b, label: b }))}
                   value={prefs.interest_course}
                   onChange={(v) => setPrefs({ ...prefs, interest_course: v })}
                   placeholder="Search course…"
+                  emptyText="No courses available under this degree yet."
                 />
               ) : (
-                <p className="text-xs italic py-2.5" style={{ color: C.faint }}>Select a stream first.</p>
+                <p className="text-xs italic py-2.5" style={{ color: C.faint }}>Select a degree first.</p>
               )}
             </Field>
           </div>
+          {prefs.degree && !degreeIsCurrent && (
+            <p className="text-xs italic mt-2" style={{ color: C.faint }}>
+              We no longer offer {prefs.degree} in our course catalogue — please pick a current degree.
+            </p>
+          )}
         </div>
         <div>
           <p className="text-xs font-semibold mb-2 pt-2 border-t" style={{ color: T.trust, borderColor: C.border }}>

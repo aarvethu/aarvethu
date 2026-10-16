@@ -122,32 +122,57 @@ type PortalAnalytics struct {
 	ConfirmedApps   int `json:"confirmed_applications"`
 }
 
-// AddCourseRequest is the add-course payload (reference form: name, degree,
-// department, duration, eligibility, exam, seatsTotal, tuition).
+// AddCourseRequest is the add-course payload.
+//
+// Since migration 086 a college does NOT type a course. It picks one row of the
+// platform-owned taxonomy (CourseDefinitionID) and supplies only the operational
+// facts it genuinely owns — how many seats it offers, what it charges, its
+// eligibility text and entrance exam. Everything that used to be free identity
+// text (name, degree, department, duration) is DERIVED from the definition:
+//
+//	B.Tech + CSE → "B.Tech CSE", level "ug", duration "4 years"
+//
+// The legacy fields are still accepted so an older web bundle mid-deploy does
+// not 400, but they are IGNORED — identity comes from the definition either way,
+// which is what makes "colleges invent courses" impossible rather than merely
+// discouraged. Once every deployed bundle has cut over, they can be dropped.
 type AddCourseRequest struct {
-	CourseCode  string  `json:"course_code"` // optional; auto-generated when empty
-	Name        string  `json:"name"`
-	Degree      string  `json:"degree"`
-	Department  string  `json:"department"`
-	Duration    string  `json:"duration"`
-	Eligibility string  `json:"eligibility"`
-	Exam        string  `json:"exam"`
-	SeatsTotal  int     `json:"seats_total"`
-	Tuition     float64 `json:"tuition"`
+	// CourseDefinitionID is the chosen catalog.course_definitions row. Required
+	// going forward; the only way to add a course.
+	CourseDefinitionID string `json:"course_definition_id"`
+	CourseCode         string `json:"course_code"` // optional; auto-generated when empty
+	SeatsTotal         int     `json:"seats_total"`
+	Tuition            float64 `json:"tuition"`
+	Eligibility        string  `json:"eligibility"`
+	Exam               string  `json:"exam"`
 	// AdmissionRoute is the image's "Admission mode" select (§6.1m); stored
 	// as-is (free TEXT, empty allowed).
 	AdmissionRoute string `json:"admission_route"`
+
+	// Deprecated identity text (pre-086 clients). Read, never written — see the
+	// type comment. Kept one release so a cached bundle keeps working.
+	Name       string `json:"name"`
+	Degree     string `json:"degree"`
+	Department string `json:"department"`
+	Duration   string `json:"duration"`
 }
 
-// UpdateCourseRequest carries the editable course fields (reference saveEdit).
+// UpdateCourseRequest carries the editable course fields. The only identity
+// change a college may make is re-picking the definition (the "wrong branch"
+// fix); the operational fields behave as before.
 type UpdateCourseRequest struct {
-	Name        string  `json:"name"`
-	Degree      string  `json:"degree"`
-	Department  string  `json:"department"`
-	Duration    string  `json:"duration"`
-	Eligibility string  `json:"eligibility"`
-	Exam        string  `json:"exam"`
-	Tuition     float64 `json:"tuition"`
+	// CourseDefinitionID re-picks the identity. Empty means "leave it alone",
+	// which is what an operational-only edit sends.
+	CourseDefinitionID string  `json:"course_definition_id"`
+	Eligibility        string  `json:"eligibility"`
+	Exam               string  `json:"exam"`
+	Tuition            float64 `json:"tuition"`
+
+	// Deprecated identity text (pre-086 clients) — ignored, see AddCourseRequest.
+	Name       string `json:"name"`
+	Degree     string `json:"degree"`
+	Department string `json:"department"`
+	Duration   string `json:"duration"`
 }
 
 // PortalService implements the college portal write side.
@@ -1703,23 +1728,35 @@ func (s *PortalService) UpdateFoodMenu(ctx context.Context, tx pgx.Tx, collegeID
 	return s.repo.UpsertFoodMenu(ctx, tx, collegeID, day, meals)
 }
 
-// AddCourse creates a course (reference addCourse L1289–1290: only the name
-// is required; defaults seatStatus=information_only, admissionOpen=true,
-// seatsRemaining=seatsTotal, fees.total=tuition).
+// AddCourse creates a course from a platform-owned definition.
+//
+// This is the write side of the strict course shape (migration 086): the college
+// picks a definition, and the service — not the college — derives the display
+// name, the duration and (through the definition) the search level. The
+// reference's defaults are preserved exactly: seatStatus 'information_only',
+// admissionOpen true, seatsRemaining = seatsTotal, fees.total = tuition, and the
+// subject "Name is required" becomes "Pick a course".
 func (s *PortalService) AddCourse(ctx context.Context, tx pgx.Tx, collegeID string, req AddCourseRequest) (*CourseDetail, error) {
-	if req.Name == "" {
-		return nil, phttp.NewBadRequest("Course name is required.")
+	def, err := s.resolveCourseDefinition(ctx, tx, req.CourseDefinitionID, req.Degree, req.Department, req.Name, req.Duration)
+	if err != nil {
+		return nil, err
 	}
 	seatsTotal := req.SeatsTotal
 	if seatsTotal < 0 {
 		seatsTotal = 0
 	}
 	course := &CourseDetail{
-		CourseCode:     req.CourseCode,
-		Name:           req.Name,
-		Degree:         req.Degree,
-		Department:     req.Department,
-		Duration:       req.Duration,
+		CourseCode:         req.CourseCode,
+		CourseDefinitionID: def.ID,
+		Name:               def.DisplayName(),
+		Degree:             def.Degree,
+		Branch:             def.Branch,
+		Shortform:          def.Shortform,
+		Level:              def.Level,
+		Duration:           def.Duration,
+		// department keeps the branch as its mirror for the readers that have not
+		// cut over; it is no longer an independent value.
+		Department:     def.Branch,
 		Eligibility:    req.Eligibility,
 		Exam:           orDefault(req.Exam, "None"),
 		SeatsTotal:     seatsTotal,
@@ -1734,12 +1771,82 @@ func (s *PortalService) AddCourse(ctx context.Context, tx pgx.Tx, collegeID stri
 	return course, nil
 }
 
-// UpdateCourse edits a course's editable fields (reference saveEdit L1297–1313:
-// name, degree, department, duration, eligibility, exam, tuition — with
-// fees.total recomputed as the sum of all components).
+// resolveCourseDefinition turns a request into the definition the college is
+// offering. The happy path is a single active definition id.
+//
+// The fallback exists only for a pre-cutover web bundle that still sends the old
+// free-text form: an unknown id plus a recognizable degree/branch pair is
+// resolved against the taxonomy by exact match, so such a bundle keeps adding
+// the course it meant to instead of failing. It is a compatibility bridge, not a
+// second way to invent a course — the match is exact, so "btech " still resolves
+// to nothing. A request with neither an id nor a resolvable pair gets the plain
+// "pick a course" error, which is the correct answer for a genuinely empty form.
+func (s *PortalService) resolveCourseDefinition(ctx context.Context, tx pgx.Tx, id, degree, branch, name, duration string) (*CourseDefinition, error) {
+	id = strings.TrimSpace(id)
+	if id != "" {
+		return s.repo.GetActiveCourseDefinition(ctx, tx, id)
+	}
+	if match := s.matchDefinitionByText(ctx, tx, degree, branch, name, duration); match != nil {
+		return match, nil
+	}
+	return nil, phttp.NewBadRequest("Pick a course from the list.")
+}
+
+// matchDefinitionByText resolves a legacy free-text identity to an active
+// definition, or nil. Used only by resolveCourseDefinition's compatibility
+// bridge.
+func (s *PortalService) matchDefinitionByText(ctx context.Context, tx pgx.Tx, degree, branch, name, duration string) *CourseDefinition {
+	degree, branch = strings.TrimSpace(degree), strings.TrimSpace(branch)
+	name, duration = strings.TrimSpace(name), strings.TrimSpace(duration)
+	if degree == "" || branch == "" {
+		// Without a branch the text cannot identify a definition: "B.Tech" alone
+		// matches five of them, and picking the first alphabetically would be a
+		// guess dressed as a success. Fall through to the "pick a course" error.
+		return nil
+	}
+	defs, err := s.repo.ListCourseDefinitions(ctx, tx, true)
+	if err != nil {
+		return nil
+	}
+	for i := range defs {
+		if strings.EqualFold(defs[i].Degree, degree) && strings.EqualFold(defs[i].Branch, branch) {
+			return &defs[i]
+		}
+	}
+	// Last resort: the legacy form's `name` was usually "<degree> <shortform>".
+	// Matching a shortform inside a degree is exact enough to be safe — the
+	// taxonomy guarantees shortform is unique per degree.
+	if name != "" {
+		fields := strings.Fields(name)
+		if len(fields) > 1 {
+			shortform := strings.ToUpper(fields[len(fields)-1])
+			for i := range defs {
+				if strings.EqualFold(defs[i].Degree, degree) && defs[i].Shortform == shortform {
+					return &defs[i]
+				}
+			}
+		}
+	}
+	_ = duration
+	return nil
+}
+
+// UpdateCourse edits a course. Operational fields behave as the reference's
+// saveEdit; the identity may only be re-pointed at another active definition, in
+// which case the derived name/degree/duration follow it (fees.total is still
+// recomputed as the sum of its components).
 func (s *PortalService) UpdateCourse(ctx context.Context, tx pgx.Tx, collegeID, courseID string, req UpdateCourseRequest) error {
-	if req.Name == "" {
-		return phttp.NewBadRequest("Course name is required.")
+	if defID := strings.TrimSpace(req.CourseDefinitionID); defID != "" {
+		def, err := s.repo.GetActiveCourseDefinition(ctx, tx, defID)
+		if err != nil {
+			return err
+		}
+		req.CourseDefinitionID = def.ID
+	} else if match := s.matchDefinitionByText(ctx, tx, req.Degree, req.Department, req.Name, req.Duration); match != nil {
+		// Pre-cutover bundle: honour the re-point it asked for, by taxonomy match.
+		req.CourseDefinitionID = match.ID
+	} else {
+		req.CourseDefinitionID = ""
 	}
 	return s.repo.UpdateCourse(ctx, tx, collegeID, courseID, req)
 }

@@ -1397,3 +1397,107 @@ three lightweight tracks (guide / learning / career) submit here.
 - **Client.** `hooks/use-partner-request.ts` (public mutation) and the admin
   `PartnerRequestsPanel` (`?tab=requests`). See
   `docs/client-web-architecture.md` §6.1be.
+
+### 5.26 Strict course taxonomy — degree + branch + shortform (user-directed 2026-10-16)
+
+A course identity is **exactly** `degree + branch + shortform`, and it is
+**platform-owned**: a college picks a definition, it never designs a course.
+
+**The failure this removes.** The identity used to be college-typed free text
+(`name`, `degree`, `department`). Three separate copies of one regex then
+classified that text into ug/pg/diploma/phd — the `?courseLevel=` filter
+(`catalog.SearchColleges`), the sidebar counts
+(`platform.fn_public_search_facets`, 030) and the same CASE inside 063's public
+aggregates — so `"btech "` and `"B.Tech"` produced a filter that disagreed with
+its own count badge. Consultant lead matching had the same class of bug in
+`guide.ListLeads`/`EligibleGuideIDs`, which did
+`co.department ILIKE '%'||specialty||'%'`: a college renaming "Computer Science"
+to "CSE Dept" silently unmatched every consultant.
+
+**Storage** (`086_course_taxonomy.sql`, owner pool via `needsSuperuser`):
+
+- `catalog.course_definitions` — `UNIQUE(degree, branch, shortform)` **and**
+  `UNIQUE(degree, shortform)`; `level` is TEXT + CHECK (`ug|pg|diploma|phd`),
+  RLS ENABLE+FORCE with SELECT-open + admin-write policies. Seeded with 66 rows
+  across 27 degrees as *data*, not policy.
+- `catalog.courses.course_definition_id` — FK ON DELETE **RESTRICT**, so
+  deleting a definition a college offers fails loudly instead of orphaning it.
+- Backfill is exact-match first, then **mints a definition from the row's own
+  free text** for anything unmatched (classified with the legacy regex, so a
+  typo'd degree keeps the bucket it had) — and reports any row it still cannot
+  map via `RAISE NOTICE` rather than failing.
+- The derived mirrors (`name`, `degree`, `duration`) are rewritten from the
+  definition, so they can no longer drift from the taxonomy.
+
+**Endpoints**
+
+| Method | Route | Role | Notes |
+|---|---|---|---|
+| GET | `/api/course-definitions` | public | Active taxonomy + level labels; memoized 60s in Valkey; `PublicCache`; **public rate-limit class** (§3.9 — it is read on nearly every page) |
+| GET | `/api/colleges?degree=&branch=&courseLevel=` | public | Exact `EXISTS` on `d.degree`/`d.branch`/`d.level`; an unknown value returns an empty set, never a 500 |
+| GET | `/api/colleges/facets` | public | `ownership`, `course_level`, **new** `degree` and `branch` groups |
+| GET/POST/PATCH/DELETE | `/api/admin/course-definitions[/{id}]` | admin (writes: **Super Admin**) | The Course Catalog console; every write appends an audit row |
+
+**The count/filter parity fix.** 086 rewrote `fn_public_search_facets(text)`
+(same signature) so each level/degree/branch is counted **per college**
+(`SELECT DISTINCT college_id, value` then `GROUP BY value`), not one bucket per
+college. This matters because the filter is `EXISTS(... d.level = $n)` — "offers
+*at least one* course at this level". A college offering both B.Tech and M.Tech
+matches **both** the ug and the pg filter but could only be filed under one
+bucket, so the badge said 2 while the click returned 3. Counting each value
+independently makes the badge equal the length of the result set by
+construction. *(Verified on a scratch database: a college with B.Tech + M.Tech
+counted under both `ug` and `pg`, each matching its filter exactly.)*
+
+**Write path.** `AddCourseRequest`/`UpdateCourseRequest` no longer carry
+identity text. `PortalService.AddCourse` resolves the definition
+(`GetActiveCourseDefinition`, so a retired course cannot be added), derives name
+/ degree / duration / level, and preserves the reference defaults exactly
+(`seat_status='information_only'`, `admission_open=true`,
+`seats_remaining=seats_total`, `fees.total=tuition`). `Repository.InsertCourse`
+is an `INSERT … SELECT` **from the definition**, so not even a future caller bug
+can write a name contradicting the definition it points at. `UpdateCourse`
+treats an empty `course_definition_id` as "identity unchanged" and joins on
+`d.id = COALESCE($3, co.course_definition_id)` — the naive
+`$3 IS NULL OR d.id = $3` form silently updates **zero** rows, because
+`UPDATE … FROM` is an inner join.
+
+**Pre-cutover compatibility.** The legacy `name`/`degree`/`department`/
+`duration` request fields are still accepted and **ignored**, and an unknown
+definition id falls back to an exact taxonomy match on the old free text, so a
+cached pre-cutover web bundle keeps working instead of 400ing. This is a
+compatibility bridge, not a second way to invent a course — the match is exact.
+
+**Guide matching** is now `specialty = d.shortform OR d.branch OR d.degree`
+(exact) instead of `ILIKE '%specialty%'`. It fails **open but narrow**: an
+unrecognized specialty matches nothing (that consultant sees fewer leads), never
+everything — widening to all colleges would hand a consultant leads for fields
+they did not claim.
+
+**Cutover is two-step by design.** 086 is additive and safe to deploy ahead of
+the client; **087** (`SET NOT NULL`) waits until no browser runs a pre-cutover
+bundle, and it refuses loudly (`RAISE EXCEPTION`) rather than half-applying if a
+row is unmapped. Neither migration drops the deprecated columns; that is a third
+migration gated on a grep proving no reader references them.
+
+Registered in `db/schema.go` (relation + column), `db/data_repairs.go` (the
+backfill is a *data* repair the object guard cannot see — without it a database
+could hold the new table with every course unmapped and the filters silently
+matching nothing, which is the 2026-09-30b dark-catalog failure in a new
+costume), and `cmd/migrate needsSuperuser`. Both files are idempotent.
+
+### 5.26a The count/filter disagreement, precisely (the bug class)
+
+Worth recording because the shape recurs. A sidebar badge is honest only if the
+number is computed with **the same semantics as the filter**:
+
+| | Filter | Badge |
+|---|---|---|
+| Free-text catalog (before 086) | `EXISTS(course WHERE CASE degree ~* '^(m\|p\.?g)' … = $n)` | one CASE bucket per college |
+| Taxonomy (after 086) | `EXISTS(course JOIN definition WHERE d.level = $n)` | `COUNT(DISTINCT college)` per level |
+
+The rule this establishes: **when a filter is an `EXISTS`, its count must be a
+per-college count over the same predicate — never a mutually-exclusive bucket
+assignment.** An institution offering several levels belongs to several buckets;
+any schema that insists on one bucket per row will eventually disagree with its
+own filter.

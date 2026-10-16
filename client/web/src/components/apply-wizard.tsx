@@ -362,7 +362,14 @@
                       checked={courseId === co.id}
                       onChange={() => setCourseId(co.id)}
                     />
-                    <span className="text-sm font-medium">{co.name}</span>
+                    {/* Derived identity + branch (migration 086): the student picks
+                        a real offering whose label is the same one they filtered
+                        the college by, so "B.Tech CSE" here is "B.Tech CSE" there.
+                        `course_id` remains the submitted value. */}
+                    <span className="text-sm font-medium">{co.degree} {co.shortform}</span>
+                    {co.branch && (
+                      <span className="ml-2 text-xs text-lumina-muted-foreground">{co.branch}</span>
+                    )}
                   </div>
                   <span className="shrink-0 text-xs text-lumina-muted-foreground">
                     {fmtMoney(co.fees.tuition)}/yr

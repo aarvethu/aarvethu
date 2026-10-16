@@ -182,6 +182,31 @@ var dataRepairs = []DataRepair{
 			WHERE d.doc_type::text = 'contact'
 		)`,
 	},
+	{
+		File: "086_course_taxonomy.sql",
+		Name: "course taxonomy backfilled (every offering mapped to a definition)",
+		// 086 DOES create schema objects, so the relation + column guards already
+		// prove it ran. What they cannot see is its data half: §4's backfill from
+		// free-text degree/department onto the platform-owned definition. Without
+		// this entry a database could hold the new table with courses still
+		// unmapped, every strict-identity read returning an empty triple, and the
+		// search filters (which join through course_definition_id) silently
+		// matching nothing — a catalogue-wide 0 results with no error anywhere,
+		// which is the 2026-09-30b failure mode in a new costume.
+		//
+		// NOT EXISTS is true when there are no course rows at all, so a fresh or
+		// course-less deployment never trips the check. Unlike 067/070 this is NOT
+		// scoped to demo UUIDs: "no course lacks a definition" is a true invariant
+		// of every catalog, not a property of seeded rows, and 087 depends on it.
+		//
+		// Parse-safe: the only relation named is catalog.courses, which has existed
+		// since 005. to_regclass is not needed because catalog.course_definitions
+		// is already proven present by the object guard before this runs.
+		Applied: `SELECT NOT EXISTS (
+			SELECT 1 FROM catalog.courses
+			WHERE course_definition_id IS NULL
+		)`,
+	},
 }
 
 // MissingDataRepairs returns the migration files whose data-repair effect is

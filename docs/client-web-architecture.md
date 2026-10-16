@@ -3727,3 +3727,85 @@ the documented no-img-element warnings), `npm run build` (all routes prerender),
 `catalog`/`identity`/`admin` packages), `go vet` clean. No DB migration (policy
 only); migrations stay manual (§3.10). Live SMTP/DB flows were **not** exercised
 here.
+
+### §6.1bj Strict course shape — a college picks, it never designs (user-directed, 2026-10-16)
+
+**The change.** The college console's Courses tab used to be seven free-text
+inputs (name, degree, department, duration, eligibility, exam, seats) + tuition.
+Every identity field was an opportunity to invent a spelling the platform could
+not filter on, and that is exactly why the student search sidebar could show
+"PG · 0" beside colleges its own PG filter then returned. It is now **degree →
+course** selects fed by the platform-owned taxonomy, a read-only preview of the
+derived name, and the operational fields the college genuinely owns (intake,
+tuition, eligibility, entrance exam) — those stay per-course on purpose.
+
+**One vocabulary, read once.** `hooks/use-course-definitions.ts` fetches
+`GET /api/course-definitions`; the **pure derivations** live in
+`lib/course-taxonomy.ts` (no imports, so `node --test` covers them exactly like
+`lib/search-policy.ts`). Four surfaces render a course and each now derives the
+same text:
+
+| Surface | Change |
+|---|---|
+| `features/college/tabs/courses.tsx` | Two selects + derived-name preview + operational fields. No free identity text at all |
+| `components/college-profile/public-profile.tsx` | `{degree} {shortform}` heading, `{branch} · {study_mode}` subtitle |
+| `components/apply-wizard.tsx` | Radio label is `{degree} {shortform}` + branch; **`course_id` is still the submitted value** |
+| `features/student/profile.tsx` | Stream picker **retired**; degree → course cascade from the live taxonomy |
+
+`lib/india.ts`'s `STREAM_DEGREE_COURSE` is removed (kept as a comment). It was a
+hand-maintained client copy of a vocabulary that really lived in college-typed
+text, which is precisely why a student could pick "Engineering → B.Tech →
+Computer Science" and be matched against a college whose course said "CSE Dept".
+The `stream` column stays on the server (existing rows, no interpretation); it is
+just no longer written or read.
+
+**Stale preferences are surfaced, not silently swallowed.** `degree` /
+`interest_course` are free strings in columns that predate the taxonomy, so they
+can hold "Btech" or "Computer Science Engg". `isTaxonomyValue` reports that as
+stale and the profile shows "We no longer offer X in our course catalogue —
+please pick a current degree" instead of leaving an option selected that is not
+in the list.
+
+**Search: two new filters.** `search-filters.tsx` and `filter-sheet.tsx` (phone)
+gain Degree and Course selects mapping to `?degree=` / `?branch=`. Options come
+from the **taxonomy**, not the facet list — the facets only contain values some
+verified college currently offers, so a degree with zero results would be missing
+from it entirely, and a student arriving from a stale deep link must still see
+that the degree exists. The facet count annotates each option and, after server
+migration 086, is the exact length of the result set (see
+`server-architecture.md` §5.26a).
+
+Changing the degree **clears the branch** rather than combining "B.Tech" with
+"Physics" — a branch is only meaningful under its own degree, which is what makes
+degree + branch an identity rather than two independent labels.
+
+**Super-Admin Course Catalog.** New sidebar tab (`/admin/dashboard?tab=courses`,
+in the "Growth & Catalog" group beside Categories, with its own right-side
+canvas) — `features/admin/course-catalog-panel.tsx`. It is the **only** writer
+of the vocabulary, so it is where the catalogue is kept current as programmes
+change: add, edit, retire, reorder, delete, with a search box and an
+All/Active/Retired filter. Three deliberate choices:
+
+- **Delete is disabled when a college offers the course** (`offering_count > 0`)
+  and the server answers 409 anyway — retiring is the safe path, because it hides
+  a course from the picker while keeping every existing offering valid. A retired
+  row stays **visible** in the console (with its offering count), or "why can't my
+  college add this any more?" would be unanswerable.
+- The **shortform is uppercased as you type** and the level is a closed select —
+  the console must not become the source of the filter conflicts this migration
+  removed.
+- A **live preview** ("Students will see B.Tech CSE") uses the same derivation
+  the server applies, so there is no second formula to drift.
+
+Every admin write invalidates `['course-definitions']` and `['search-facets']`
+too, not just the admin list — otherwise a college picker could keep offering
+something just retired.
+
+**Verification.** `npx tsc --noEmit`, `npm run lint` (no new errors; the
+pre-existing `no-img-element` warnings are unchanged) and `npm run build` all
+pass; `node --test src/lib/course-taxonomy.test.ts` → 7/7. The migration SQL was
+executed against a scratch Postgres (apply, backfill, facet parity, idempotent
+re-run, 087's refusal path). The authenticated console screens were **not**
+clicked through in a browser here — no local stack with a seeded admin session
+was available — so the Course Catalog form, the college course picker and the
+new filters are type-checked and SQL-verified but not visually confirmed.

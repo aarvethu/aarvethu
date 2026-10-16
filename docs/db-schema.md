@@ -465,49 +465,85 @@ lookups remain supported, while pre-038 UUID-suffixed slugs are not aliases.
  
  ---
  
- ### 5.6 `catalog.courses`
- 
- **Purpose:** Courses offered by a college. 1:N per college. Contains seat info, admission window, and links to fees (1:1).
- 
- | # | Column | Type | Null | Default | Key | Constraints | Description |
- |---|---|---|---|---|---|---|---|
- | 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | |
- | 2 | `college_id` | UUID | NO | | **FK** → `catalog.colleges(id)` ON DELETE CASCADE | **IDX** | |
- | 3 | `course_code` | TEXT | NO | | | | Internal code `c1`, `c2`… (seed) or generated |
- | 4 | `name` | TEXT | NO | | | | e.g. "B.Tech CSE" |
- | 5 | `degree` | TEXT | NO | | | | e.g. "B.Tech", "B.Com" |
- | 6 | `department` | TEXT | YES | | | | |
- | 7 | `specialization` | TEXT | YES | | | | |
- | 8 | `duration` | TEXT | NO | | | | e.g. "4 years" |
- | 9 | `study_mode` | TEXT | NO | | | | "Full-time" etc. |
- | 10 | `eligibility` | TEXT | YES | | | | |
- | 11 | `exam` | TEXT | YES | | | | Entrance exam name |
- | 12 | `admission_route` | TEXT | YES | | | | "Entrance + Merit" etc. |
- | 13 | `seats_total` | INT | NO | | | **CK** `>= 0` | |
- | 14 | `seats_remaining` | INT | NO | | | **CK** `>= 0` | Decremented on admission fee payment |
- | 15 | `seat_status` | `seat_status` | NO | `'information_only'` | | | Trust rule §12.2 — never unlabeled |
- | 16 | `admission_open` | BOOLEAN | NO | `false` | | | |
- | 17 | `app_start` | DATE | YES | | | | |
- | 18 | `app_deadline` | DATE | YES | | | | |
- | 19 | `course_start` | DATE | YES | | | | |
- | 20 | `archived` | BOOLEAN | NO | `false` | | | Soft-archive (activeCourses filter) |
- | 21 | `created_at` | TIMESTAMPTZ | NO | `now()` | | | |
- | 22 | `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
- 
- **Constraints:**
- - `ck_courses_seats`: `seats_remaining <= seats_total`
- 
- **Sample rows (5):**
- 
- | # | college_id | code | name | degree | seats_total | seats_remaining | seat_status | admission_open |
- |---|---|---|---|---|---|---|---|---|
- | 1 | *(Meridian)* | c1 | B.Tech CSE | B.Tech | 120 | 18 | recently_verified | true |
- | 2 | *(Meridian)* | c2 | B.Tech ECE | B.Tech | 60 | 9 | recently_verified | true |
- | 3 | *(GCE Salem)* | c3 | B.Tech CSE | B.Tech | 180 | 32 | live_verified | true |
- | 4 | *(SASC)* | c4 | B.Com | B.Com | 80 | 80 | information_only | true |
- | 5 | *(NHCA)* | c6 | BA Journalism | BA | 40 | 40 | information_only | false |
- 
- > From `seed()` course objects. Course `c5` (B.Tech ECE at CUS) omitted to show 5 distinct.
+### 5.5a `catalog.course_definitions` (migration 086, user-directed 2026-10-16)
+
+**Purpose:** The platform-owned course vocabulary. A college does not type a course — it *picks* a definition, and the displayed name, duration and search level are derived from that row. This is the single source every course surface reads: the college console's two selects, the public profile, the apply wizard, the student preference cascade, the search filters and the consultant specialty matcher.
+
+It exists because the previous free-text identity (`name` / `degree` / `department`) had **three copies of the same regex** classifying it into ug/pg/diploma/phd (the `?courseLevel=` filter, the sidebar facet counts, and 063's public aggregates). One typo — `"btech "`, `"B.Tech"` — made the filter disagree with its own count badge. Storing `level` here deletes all three copies.
+
+| # | Column | Type | Null | Default | Key | Constraints | Description |
+|---|---|---|---|---|---|---|---|
+| 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | |
+| 2 | `degree` | TEXT | NO | | | **CK** `length(btrim(·)) BETWEEN 1 AND 40` | Controlled, e.g. "B.Tech" |
+| 3 | `branch` | TEXT | NO | | | **CK** `BETWEEN 1 AND 80` | Subject, e.g. "Computer Science" |
+| 4 | `shortform` | TEXT | NO | | | **CK** `~ '^[A-Z0-9&.+-]{1,12}$'` | Displayed inline, e.g. "CSE" |
+| 5 | `level` | TEXT | NO | | | **CK** `IN ('ug','pg','diploma','phd')` | What the search filter and counts read |
+| 6 | `duration` | TEXT | NO | `'3 years'` | | **CK** `BETWEEN 1 AND 40` | |
+| 7 | `active` | BOOLEAN | NO | `true` | | | Retired = hidden from pickers, offerings kept |
+| 8 | `sort_order` | INT | NO | `0` | | **IDX** | Picker order |
+| 9 | `created_at` / `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+
+**Constraints:**
+- `uk_course_definitions_triple` UNIQUE (`degree`, `branch`, `shortform`)
+- `uk_course_definitions_shortform` UNIQUE (`degree`, `shortform`) — a shortform is unique **within a degree**: "B.Tech CSE" and "BCA CSE" are both correct, and every consumer scopes by degree.
+- `idx_course_definitions_degree`, `idx_course_definitions_level`, `idx_course_definitions_active`
+
+**RLS:** `ENABLE` + `FORCE`. `course_definitions_read` FOR SELECT USING (true) — the college picker and the public taxonomy endpoint both read it; `course_definitions_admin` FOR ALL gated on `app.current_user_role = 'admin'`. Written only by the Super-Admin Course Catalog console.
+
+**Why TEXT+CHECK for `level` and not an enum:** an enum label cannot be used until a *later* transaction commits (the trap 081/083 document), and `level` is read as a plain string by the filter and the facets function. The CHECK is the outer wall; Go validates first so the admin gets a friendly 4xx.
+
+**Seeded (086 §3):** 66 definitions across 27 degrees — the Indian starter set (B.Tech/B.E./M.Tech, B.Sc/M.Sc, B.Com/M.Com/BBA/MBA, BA/MA, LLB/BA LLB/LLM, MBBS/MD/MS/BDS/MDS/BAMS/BHMS/BPT, B.Pharm/Pharm.D, Diploma/ITI, Ph.D). This is **data, not policy**: the console adds/renames/deactivates/reorders at any time with no migration, and nothing hardcodes these strings.
+
+---
+
+### 5.6 `catalog.courses`
+
+**Purpose:** Courses offered by a college. 1:N per college. Contains seat info, admission window, and links to fees (1:1).
+
+**Strict identity (migration 086):** a course row is `(course_definition_id)` plus the operational facts the college genuinely owns. `name` / `degree` / `duration` are **derived mirrors** written from the definition, and `department` / `specialization` are **deprecated** free text. This is what makes "colleges invent courses" impossible at the storage layer rather than merely rejected by the API.
+
+| # | Column | Type | Null | Default | Key | Constraints | Description |
+|---|---|---|---|---|---|---|---|
+| 1 | `id` | UUID | NO | `gen_random_uuid()` | **PK** | | |
+| 2 | `college_id` | UUID | NO | | **FK** → `catalog.colleges(id)` ON DELETE CASCADE | **IDX** | |
+| 3 | `course_code` | TEXT | NO | | | | Internal row key `c1`, `CRS-XXXXXXXX`. **NOT** the shortform |
+| 3b | `course_definition_id` | UUID | **NO** *(087)* | | **FK** → `catalog.course_definitions(id)` ON DELETE RESTRICT | **IDX** | The identity. Nullable only between 086 and 087 |
+| 4 | `name` | TEXT | NO | | | *DEPRECATED* | Derived mirror `degree \|\| ' ' \|\| shortform` |
+| 5 | `degree` | TEXT | NO | | | *DEPRECATED* | Derived mirror of `course_definitions.degree` |
+| 6 | `department` | TEXT | YES | | | *DEPRECATED* | Superseded by `course_definitions.branch` |
+| 7 | `specialization` | TEXT | YES | | | *DEPRECATED* | Always `''` in practice |
+| 8 | `duration` | TEXT | NO | | | *DEPRECATED* | Derived mirror |
+| 9 | `study_mode` | TEXT | NO | | | | "Full-time" etc. |
+| 10 | `eligibility` | TEXT | YES | | | | **Operational** — the college owns this |
+| 11 | `exam` | TEXT | YES | | | | **Operational** — entrance exam |
+| 12 | `admission_route` | TEXT | YES | | | | **Operational** |
+| 13 | `seats_total` | INT | NO | | | **CK** `>= 0` | **Operational** |
+| 14 | `seats_remaining` | INT | NO | | | **CK** `>= 0` | Decremented on admission fee payment |
+| 15 | `seat_status` | `seat_status` | NO | `'information_only'` | | | Trust rule §12.2 — never unlabeled |
+| 16 | `admission_open` | BOOLEAN | NO | `false` | | | |
+| 17–19 | `app_start` / `app_deadline` / `course_start` | DATE | YES | | | | |
+| 20 | `archived` | BOOLEAN | NO | `false` | | | Soft-archive (activeCourses filter) |
+| 21–22 | `created_at` / `updated_at` | TIMESTAMPTZ | NO | `now()` | | | |
+
+**Constraints:**
+- `ck_courses_seats`: `seats_remaining <= seats_total`
+- The FK is **ON DELETE RESTRICT**: deleting a definition a college still offers must fail loudly (the console maps 23503 → 409 "deactivate it instead") rather than orphan the offering.
+
+**Two-step cutover (deliberate):**
+- **086** adds the column, backfills (exact match → mint from the row's own text for anything unmatched), seeds the taxonomy, rewrites `fn_public_search_facets`, and rewrites the derived mirrors. Old code ignores the new column, so it is safe to deploy ahead of the client.
+- **087** (a separate, later release, once no browser runs a pre-cutover bundle) sets `course_definition_id NOT NULL`. It **does not drop** the deprecated columns — they still back 063's public aggregates, and dropping them mid-deploy would recreate the exact breakage the split avoids. A third migration drops them once a grep proves no reader references them.
+
+**Sample rows (from `seed.sql`, identity resolved by the same `INSERT … SELECT` the server uses):**
+
+| # | college_id | code | degree | shortform | level | name (derived) | seats_total | seats_remaining |
+|---|---|---|---|---|---|---|---|---|
+| 1 | *(Meridian)* | c1 | B.Tech | CSE | ug | B.Tech CSE | 120 | 18 |
+| 2 | *(Meridian)* | c2 | B.Tech | ECE | ug | B.Tech ECE | 60 | 9 |
+| 3 | *(GCE Salem)* | c3 | B.Tech | CSE | ug | B.Tech CSE | 180 | 32 |
+| 4 | *(SASC)* | c4 | B.Com | BCOM | ug | B.Com BCOM | 80 | 80 |
+| 5 | *(NHCA)* | c6 | BA | JRN | ug | BA JRN | 40 | 40 |
+
+> `seed.sql` seeds only the four definitions the demo catalogue uses; the full starter set lives in 086 §3. Redundant-looking names ("B.Com BCOM") are the honest result of deriving `degree + shortform` — a Super Admin can shorten `BCOM` in the console, and the derived name follows on every offering.
  
  ---
  

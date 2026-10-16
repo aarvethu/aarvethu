@@ -33,6 +33,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/aarvethu/server/internal/domain/catalog"
 	"github.com/aarvethu/server/internal/domain/configschema"
 	"github.com/aarvethu/server/internal/domain/incidents"
 	"github.com/aarvethu/server/internal/domain/system"
@@ -48,13 +49,17 @@ type Handler struct {
 	console    *ConsoleService
 	cfg        *configschema.Repository
 	legal      *system.Repository
+	// courseDefs is the platform-owned course taxonomy (catalog.course_definitions,
+	// migration 086). A separate repository from the config schema because it is
+	// a catalog table read by the college course picker as well as this console.
+	courseDefs  *catalog.Repository
 	trustStore *trustscore.Store
 	rescoreAll func(ctx context.Context, tx pgx.Tx) error
 	incidents  *incidents.Service
 }
 
 func NewHandler(svc *Service, repo *Repository, console *ConsoleService) *Handler {
-	return &Handler{svc: svc, repo: repo, console: console, cfg: configschema.NewRepository(), legal: system.NewRepository()}
+	return &Handler{svc: svc, repo: repo, console: console, cfg: configschema.NewRepository(), legal: system.NewRepository(), courseDefs: catalog.NewRepository()}
 }
 
 // SetIncidents wires the incident console service (§5.18). Optional: when
@@ -121,6 +126,13 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/college-categories", h.CreateCollegeCategory)
 		r.Patch("/college-categories/{id}", h.UpdateCollegeCategory)
 		r.Delete("/college-categories/{id}", h.DeleteCollegeCategory)
+		// Course Catalog — the platform-owned course taxonomy (migration 086).
+		// This is the only writer of the vocabulary colleges pick from; reads are
+		// shared with support so the console shows what colleges can actually add.
+		r.Get("/course-definitions", h.ListCourseDefinitions)
+		r.Post("/course-definitions", h.CreateCourseDefinition)
+		r.Patch("/course-definitions/{id}", h.UpdateCourseDefinition)
+		r.Delete("/course-definitions/{id}", h.DeleteCourseDefinition)
 		// Incident console (server-architecture.md §5.18). Static children are
 		// registered before {id} so chi prefers them.
 		r.Get("/incidents", h.ListIncidents)

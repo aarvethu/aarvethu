@@ -1,7 +1,11 @@
- // india.ts — shared reference constants for location/preference cascades.
- // Ported from reference/aarvethu-app-v8.html (INDIA_STATES, DISTRICTS_BY_STATE,
- // STREAM_DEGREE_COURSE, OWNERSHIP_TYPES). Used by profile cascades, GeoLocateButton,
- // and the search filters.
+// india.ts — shared reference constants for location/preference cascades.
+// Ported from reference/aarvethu-app-v8.html (INDIA_STATES, DISTRICTS_BY_STATE,
+// OWNERSHIP_TYPES). Used by profile cascades, GeoLocateButton, and the search
+// filters.
+//
+// Course/degree vocabulary deliberately does NOT live here any more — see the
+// retired STREAM_DEGREE_COURSE note below and read the platform-owned taxonomy
+// from GET /api/course-definitions instead.
  
  export const INDIA_STATES = [
    'Andhra Pradesh',
@@ -61,25 +65,17 @@
  };
  
  // STREAM_DEGREE_COURSE — stream -> degrees -> courses cascade.
- export const STREAM_DEGREE_COURSE: Record<string, { degrees: string[]; courses: string[] }> = {
-   Engineering: {
-     degrees: ['B.E.', 'B.Tech', 'M.Tech', 'Diploma'],
-     courses: ['Computer Science', 'Electronics', 'Mechanical', 'Civil', 'Electrical', 'Information Technology'],
-   },
-   Science: {
-     degrees: ['B.Sc', 'M.Sc', 'B.S.', 'Integrated MSc'],
-     courses: ['Physics', 'Chemistry', 'Mathematics', 'Biology', 'Statistics', 'Computer Science'],
-   },
-   Commerce: {
-     degrees: ['B.Com', 'M.Com', 'BBA', 'CA Foundation'],
-     courses: ['Accounting', 'Finance', 'Business Administration', 'Economics', 'Marketing'],
-   },
-   Arts: {
-     degrees: ['B.A.', 'M.A.', 'BA Hons'],
-     courses: ['English', 'History', 'Economics', 'Political Science', 'Sociology', 'Psychology'],
-   },
- };
- 
+//
+// RETIRED 2026-10-16 (server migration 086, strict course taxonomy). It was a
+// hand-maintained copy of the course vocabulary living in the client while the
+// real vocabulary lived in college-typed free text, so the two drifted: a
+// student could pick "Engineering → B.Tech → Computer Science" and be matched
+// against a college whose course said "CSE Dept". The vocabulary is now
+// platform-owned and served by GET /api/course-definitions — read it through
+// hooks/use-course-definitions.ts (useCourseDefinitions / degreesIn /
+// branchesForDegree). It is kept here only as a commented reference for the
+// grouping it implied; do not reintroduce it as a data source.
+
  // OWNERSHIP_TYPES — search filter options.
  export const OWNERSHIP_TYPES = ['Government', 'Private', 'Deemed University', 'Autonomous'];
  

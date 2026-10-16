@@ -55,14 +55,29 @@ func scanLead(row pgx.Row) (*Lead, error) {
 // ListLeads returns open leads for a consultant. Guidance-request leads are
 // broadcast to EVERY consultant (no region/specialty filter); browsing leads
 // keep their region/specialty matching.
+//
+// Specialty matching is EXACT against the platform-owned course taxonomy
+// (migration 086) — previously it was
+// `co.name ILIKE '%'||specialty||'%' OR co.degree ILIKE … OR co.department ILIKE …`,
+// so a college that renamed "Computer Science" to "CSE Dept" silently stopped
+// matching a consultant whose specialty was "Computer Science". A consultant's
+// specialty now has to equal a shortform, a branch or a degree of the offered
+// definition.
+//
+// Fail-open in the safe direction: an unrecognized specialty matches NOTHING
+// (that consultant simply sees fewer browsing leads), never everything. Silently
+// widening the match to all colleges would hand a consultant leads for fields
+// they did not claim to advise.
 func (r *Repository) ListLeads(ctx context.Context, tx pgx.Tx, guideID string, acquired bool) ([]Lead, error) {
 	where := `l.status='open' AND l.expires_at>now() AND (
 		l.guidance_request_id IS NOT NULL OR EXISTS (
 			SELECT 1 FROM crm.guide_profiles gp WHERE gp.user_id=$1
 			AND (cardinality(gp.regions)=0 OR c.state=ANY(gp.regions) OR c.city=ANY(gp.regions))
 			AND (l.course_id IS NULL OR cardinality(gp.specialties)=0 OR EXISTS (
-				SELECT 1 FROM unnest(gp.specialties) specialty
-				WHERE co.name ILIKE '%'||specialty||'%' OR co.degree ILIKE '%'||specialty||'%' OR co.department ILIKE '%'||specialty||'%'
+				SELECT 1 FROM catalog.course_definitions d
+				WHERE d.id = co.course_definition_id
+				AND EXISTS (SELECT 1 FROM unnest(gp.specialties) specialty
+				            WHERE specialty = d.shortform OR specialty = d.branch OR specialty = d.degree)
 			))
 		)
 	)`
@@ -110,7 +125,11 @@ func (r *Repository) GuideIDs(ctx context.Context, tx pgx.Tx) ([]string, error) 
 }
 
 func (r *Repository) EligibleGuideIDs(ctx context.Context, tx pgx.Tx, leadID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `SELECT gp.user_id::text FROM crm.guide_profiles gp JOIN crm.leads l ON l.id=$1 LEFT JOIN catalog.colleges c ON c.id=l.college_id LEFT JOIN catalog.courses co ON co.id=l.course_id WHERE l.guidance_request_id IS NOT NULL OR ((cardinality(gp.regions)=0 OR c.state=ANY(gp.regions) OR c.city=ANY(gp.regions)) AND (l.course_id IS NULL OR cardinality(gp.specialties)=0 OR EXISTS (SELECT 1 FROM unnest(gp.specialties) specialty WHERE co.name ILIKE '%'||specialty||'%' OR co.degree ILIKE '%'||specialty||'%' OR co.department ILIKE '%'||specialty||'%')))`, leadID)
+	// Same exact taxonomy match as ListLeads — see that function's comment for
+	// why this is no longer an ILIKE over free-text course names. Kept in two
+	// places (the browser list and the notification fan-out) because they query
+	// different lead states; both read the same catalog.course_definitions join.
+	rows, err := tx.Query(ctx, `SELECT gp.user_id::text FROM crm.guide_profiles gp JOIN crm.leads l ON l.id=$1 LEFT JOIN catalog.colleges c ON c.id=l.college_id LEFT JOIN catalog.courses co ON co.id=l.course_id WHERE l.guidance_request_id IS NOT NULL OR ((cardinality(gp.regions)=0 OR c.state=ANY(gp.regions) OR c.city=ANY(gp.regions)) AND (l.course_id IS NULL OR cardinality(gp.specialties)=0 OR EXISTS (SELECT 1 FROM catalog.course_definitions d WHERE d.id=co.course_definition_id AND EXISTS (SELECT 1 FROM unnest(gp.specialties) specialty WHERE specialty=d.shortform OR specialty=d.branch OR specialty=d.degree))))`, leadID)
 	if err != nil {
 		return nil, err
 	}

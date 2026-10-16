@@ -6,14 +6,19 @@
 //   Institution type → OWNERSHIP_TYPES enum labels (single-select radio-like),
 //                      counts from GET /colleges/facets (migration 030)
 //   Course level     → UG/PG/Diploma/PhD, counts from /colleges/facets
+//   Degree + Branch  → the platform-owned course taxonomy (migration 086),
+//                      counts from /colleges/facets
 //   Popular streams  → institution-type buckets with icons, counts from
 //                      GET /colleges/categories (real, §6.1c)
 //
-// All counts are REAL (AGENTS.md §3.4) and the ownership/course-level counts
-// come from the same CASE/normalization as the /colleges filter, so the sidebar
-// and the results it filters can never disagree.
+// All counts are REAL (AGENTS.md §3.4). Course level, degree and branch are exact
+// matches against catalog.course_definitions, and the counts come from the same
+// column — so a badge can never disagree with what the click returns. That was
+// impossible before 086: the counts were derived from a regex over college-typed
+// `degree` text while the filter matched a different expression, which is how a
+// student ended up with "PG · 0" above colleges the PG filter returned.
 'use client';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { T, C } from '@/lib/tokens';
 import { Card } from '@/components/ui';
 import { I } from '@/components/ui/icons';
@@ -24,6 +29,7 @@ import { categoryVisual, categoryDisplayName } from '@/lib/category-icons';
 import { useCollegeCategories } from '@/hooks/use-college-categories';
 import type { SearchFacets, SearchFacetCount } from '@/hooks/use-search-facets';
 import type { CategoryCount } from '@/hooks/use-college-categories';
+import { useCourseDefinitions } from '@/hooks/use-course-definitions';
 
 export const COURSE_LEVELS = ['UG', 'PG', 'Diploma', 'PhD'] as const;
 export const FEE_MAX = 1000000;
@@ -99,6 +105,10 @@ export const SearchFilters: React.FC<{
   onType: (v: string) => void;
   courseLevel: string;
   onCourseLevel: (v: string) => void;
+  degree: string;
+  onDegree: (v: string) => void;
+  branch: string;
+  onBranch: (v: string) => void;
   minFee: number;
   maxFee: number;
   onMinFee: (v: number) => void;
@@ -108,7 +118,8 @@ export const SearchFilters: React.FC<{
   onClear: () => void;
 }> = ({
   state, onState, ownership, onOwnership, type, onType,
-  courseLevel, onCourseLevel, minFee, maxFee, onMinFee, onMaxFee,
+  courseLevel, onCourseLevel, degree, onDegree, branch, onBranch,
+  minFee, maxFee, onMinFee, onMaxFee,
   states, facets, onClear,
 }) => {
   const { data: categories } = useCollegeCategories();
@@ -118,6 +129,31 @@ export const SearchFilters: React.FC<{
   const hasMoreStreams = streams.length > 4;
   // If a deep-linked institution type is hidden behind "Show more", auto-expand.
   const deepLinkHidden = type !== '' && !visibleStreams.some((s) => (s.slug ?? s.category) === type);
+
+  // Degree/branch options come from the taxonomy, not from the counts: the
+  // facet list only contains values some verified college currently offers, so a
+  // degree with zero results would be missing from it entirely — and a student
+  // must be able to still SEE that a degree exists (with a real 0) if they got
+  // there from a stale deep link. The taxonomy is the source of options; the
+  // facet counts annotate them.
+  const { data: taxonomy } = useCourseDefinitions();
+  const degrees = useMemo(() => {
+    const list = taxonomy?.definitions.filter((d) => d.active) ?? [];
+    return [...new Set(list.map((d) => d.degree))].sort((a, b) => a.localeCompare(b));
+  }, [taxonomy]);
+  const branches = useMemo(() => {
+    const list = (taxonomy?.definitions ?? []).filter(
+      (d) => d.active && (!degree || d.degree === degree),
+    );
+    return [...new Set(list.map((d) => d.branch))].sort((a, b) => a.localeCompare(b));
+  }, [taxonomy, degree]);
+
+  // Changing the degree invalidates a branch from another degree, so clear it
+  // rather than silently combining "B.Tech" with "Physics".
+  const pickDegree = (next: string) => {
+    if (next !== degree) onBranch('');
+    onDegree(next);
+  };
 
   return (
     <Card className="p-4 lg:p-5">
@@ -196,6 +232,47 @@ export const SearchFilters: React.FC<{
             })}
           </div>
         </div>
+
+        {/* Degree + branch (migration 086). Selects rather than long checkbox
+            lists: the taxonomy is meant to stay small enough to read, and a
+            checkbox list of 40 branches would bury the filters above it. The
+            count next to each option is the real verified-college count for that
+            exact value. */}
+        {degrees.length > 0 && (
+          <div>
+            <SectionLabel>Degree</SectionLabel>
+            <TSelect
+              value={degrees.includes(degree) ? degree : ''}
+              onChange={(e) => pickDegree(e.target.value)}
+              aria-label="Filter by degree"
+            >
+              <option value="">All degrees</option>
+              {degrees.map((d) => (
+                <option key={d} value={d}>
+                  {d} ({countFor(facets?.degree, d)})
+                </option>
+              ))}
+            </TSelect>
+          </div>
+        )}
+
+        {branches.length > 0 && (
+          <div>
+            <SectionLabel>Course{degree ? ` under ${degree}` : ''}</SectionLabel>
+            <TSelect
+              value={branches.includes(branch) ? branch : ''}
+              onChange={(e) => onBranch(e.target.value)}
+              aria-label="Filter by course"
+            >
+              <option value="">All courses</option>
+              {branches.map((b) => (
+                <option key={b} value={b}>
+                  {b} ({countFor(facets?.branch, b)})
+                </option>
+              ))}
+            </TSelect>
+          </div>
+        )}
 
         {/* Popular streams (institution type) */}
         {streams.length > 0 && (

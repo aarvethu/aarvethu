@@ -59,9 +59,15 @@ export function PublicCollegeProfile({
           <article key={course.id} className="border-b border-ed-line py-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h3 className="font-display text-xl font-semibold">{course.name}</h3>
+                {/* Derived identity (migration 086): "B.Tech CSE" comes from the
+                    platform-owned definition, so a college can no longer type a
+                    course name that disagrees with the one it was filtered on.
+                    The second line is the branch + study mode. */}
+                <h3 className="font-display text-xl font-semibold">
+                  {course.degree} {course.shortform}
+                </h3>
                 <p className="mt-1 text-sm text-ed-body">
-                  {[course.degree, course.department, course.study_mode]
+                  {[course.branch, course.study_mode]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>

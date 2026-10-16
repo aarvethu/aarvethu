@@ -125,6 +125,10 @@ export const ADMIN_SHELL: RoleShellConfig = {
     { id: 'growth', label: 'Growth', icon: I.Award, group: 'Growth & Catalog' },
     { id: 'schema', label: 'Profile Schema', icon: I.Layers, group: 'Growth & Catalog' },
     { id: 'categories', label: 'Categories', icon: I.Layers, group: 'Growth & Catalog' },
+    // Course Catalog (migration 086) — the platform-owned degree + branch +
+    // shortform vocabulary. It lives beside Categories because it plays the same
+    // role: colleges PICK from what this screen defines, they never invent it.
+    { id: 'courses', label: 'Course Catalog', icon: I.BookOpen, group: 'Growth & Catalog' },
     { id: 'partners', label: 'Landing Page', icon: I.Globe, group: 'Growth & Catalog' },
     { id: 'requests', label: 'Partner Requests', icon: I.Clipboard, group: 'Growth & Catalog' },
 

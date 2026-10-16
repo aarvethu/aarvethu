@@ -127,29 +127,46 @@
    scholarship: string;
  }
  
- export interface CourseDetail {
-   id: string;
-   college_id: string;
-   course_code: string;
-   name: string;
-   degree: string;
-   department: string;
-   specialization: string;
-   duration: string;
-   study_mode: string;
-   eligibility: string;
-   exam: string;
-   admission_route: string;
-   seats_total: number;
-   seats_remaining: number;
-   seat_status: string;
-   admission_open: boolean;
-   app_start: string;
-   app_deadline: string;
-   course_start: string;
-   archived: boolean;
-   fees: CourseFees;
- }
+/**
+   * A college's course. The identity triple (degree + branch + shortform) is
+   * platform-owned (migration 086): it comes from the catalog.course_definitions
+   * row this course points at, and `name` is derived from degree + shortform —
+   * never typed by the college. See hooks/use-course-definitions.ts.
+   */
+  export interface CourseDetail {
+    id: string;
+    college_id: string;
+    course_code: string;
+    /** The chosen definition; the authoritative identity. */
+    course_definition_id: string;
+    name: string;
+    degree: string;
+    branch: string;
+    shortform: string;
+    /** 'ug' | 'pg' | 'diploma' | 'phd' — drives the search level filter. */
+    level: string;
+    duration: string;
+    study_mode: string;
+    eligibility: string;
+    exam: string;
+    admission_route: string;
+    /**
+     * @deprecated Pre-086 free-text identity. Use `branch`. Still returned for
+     * one release so a cached pre-cutover bundle renders instead of a blank line.
+     */
+    department?: string;
+    /** @deprecated Always empty in practice; use `branch`. */
+    specialization?: string;
+    seats_total: number;
+    seats_remaining: number;
+    seat_status: string;
+    admission_open: boolean;
+    app_start: string;
+    app_deadline: string;
+    course_start: string;
+    archived: boolean;
+    fees: CourseFees;
+  }
  
  export interface ReviewDetail {
    id: string;

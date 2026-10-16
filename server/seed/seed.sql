@@ -19,8 +19,12 @@
      catalog.college_food_menu, catalog.college_food, catalog.college_hostel,
      catalog.college_placement, catalog.college_admission, catalog.course_fees,
      catalog.courses, catalog.reviews, catalog.college_infra, catalog.college_bank_details,
-     catalog.college_representative, catalog.college_legal, catalog.colleges,
-     catalog.college_card_clicks,
+catalog.college_representative, catalog.college_legal, catalog.colleges,
+    catalog.college_card_clicks,
+    -- Strict course taxonomy (migration 086). Listed explicitly even though
+    -- catalog.courses cascades to it: this seed owns the vocabulary, and
+    -- truncating it makes the demo catalogue reproducible from this file alone.
+    catalog.course_definitions,
      platform.sessions, platform.users,
      system.app_config, system.reference_districts, system.reference_states,
      system.terms_documents, system.audit_log, system.important_dates
@@ -177,19 +181,45 @@
      ('44444444-0000-0000-0000-000000000004', '', NULL, NULL, NULL, true, true, true, true, true, false, false, false, true, true, false, true),
      ('55555555-0000-0000-0000-000000000005', '3 acres', 1, 12, 2, true, false, false, true, false, false, false, false, false, true, false, true);
  
- -- ═══ Courses ═══
- INSERT INTO catalog.courses (id, college_id, course_code, name, degree, department, specialization, duration, study_mode, eligibility, exam, admission_route, seats_total, seats_remaining, seat_status, admission_open, app_start, app_deadline, course_start) VALUES
-     -- Meridian
-     ('a1a1a1a1-0000-0000-0000-0000000000c1', '11111111-0000-0000-0000-000000000001', 'c1', 'B.Tech CSE', 'B.Tech', 'Computer Science', '', '4 years', 'Full-time', '10+2 PCM, min 60%', 'JEE Main', 'Entrance + Merit', 120, 18, 'recently_verified', true, '2026-05-01', '2026-08-30', '2026-09-15'),
-     ('a2a2a2a2-0000-0000-0000-0000000000c2', '11111111-0000-0000-0000-000000000001', 'c2', 'B.Tech ECE', 'B.Tech', 'Electronics & Communication', '', '4 years', 'Full-time', '10+2 PCM, min 60%', 'JEE Main', 'Entrance + Merit', 60, 9, 'recently_verified', true, '2026-05-01', '2026-08-30', '2026-09-15'),
-     -- GCE Salem
-     ('a3a3a3a3-0000-0000-0000-0000000000c3', '22222222-0000-0000-0000-000000000002', 'c3', 'B.Tech CSE', 'B.Tech', 'Computer Science', '', '4 years', 'Full-time', '10+2 PCM, min 60%', 'TNEA', 'State Counselling', 180, 32, 'live_verified', true, '2026-06-01', '2026-08-15', '2026-09-01'),
-     -- SASC
-     ('a4a4a4a4-0000-0000-0000-0000000000c4', '33333333-0000-0000-0000-000000000003', 'c4', 'B.Com', 'B.Com', 'Commerce', '', '3 years', 'Full-time', '10+2 any stream, min 50%', 'None', 'Merit', 80, 80, 'information_only', true, NULL, NULL, NULL),
-     -- CUS
-     ('a5a5a5a5-0000-0000-0000-0000000000c5', '44444444-0000-0000-0000-000000000004', 'c5', 'B.Tech ECE', 'B.Tech', 'Electronics & Communication', '', '4 years', 'Full-time', '10+2 PCM, min 55%', 'EAMCET', 'Entrance + Merit', 90, 14, 'recently_verified', true, NULL, NULL, NULL),
-     -- NHCA
-     ('a6a6a6a6-0000-0000-0000-0000000000c6', '55555555-0000-0000-0000-000000000005', 'c6', 'BA Journalism', 'BA', 'Media Studies', '', '3 years', 'Full-time', '10+2 any stream', 'None', 'Merit', 40, 40, 'information_only', false, NULL, NULL, NULL);
+-- ═══ Course definitions (strict identity, migration 086) ═══
+-- The platform-owned vocabulary a college PICKS from; it can no longer type a
+-- course. Only the four triples the demo catalogue uses are seeded here — the
+-- full starter set (and every later addition) lives in migration 086 / the
+-- Super-Admin Course Catalog console, so this file stays a faithful picture of
+-- the demo data rather than a second copy of the production catalogue.
+INSERT INTO catalog.course_definitions (degree, branch, shortform, level, duration, sort_order) VALUES
+    ('B.Tech', 'Computer Science',         'CSE',  'ug', '4 years', 10),
+    ('B.Tech', 'Electronics & Communication', 'ECE', 'ug', '4 years', 20),
+    ('B.Com',  'Commerce',                 'BCOM', 'ug', '3 years', 30),
+    ('BA',     'Media Studies',            'JRN',  'ug', '3 years', 40);
+
+-- ═══ Courses ═══
+-- A college offering is (degree, branch) + its OWN operational facts. name,
+-- degree and duration are no longer written by hand: they are the derived
+-- mirrors of the definition (the same INSERT … SELECT the server's write path
+-- uses), which is why every seeded row is guaranteed consistent with the
+-- taxonomy. `specialization` is gone — it was always '' in practice.
+INSERT INTO catalog.courses (id, college_id, course_code, course_definition_id, name, degree, department, specialization, duration, study_mode, eligibility, exam, admission_route, seats_total, seats_remaining, seat_status, admission_open, app_start, app_deadline, course_start)
+SELECT c.id, c.college_id, c.course_code, d.id,
+       d.degree || ' ' || d.shortform, d.degree, d.branch, '', d.duration,
+       'Full-time', c.eligibility, c.exam, c.admission_route,
+       c.seats_total, c.seats_remaining, c.seat_status::seat_status, c.admission_open,
+       c.app_start, c.app_deadline, c.course_start
+FROM (VALUES
+    -- Meridian
+    ('a1a1a1a1-0000-0000-0000-0000000000c1'::uuid, '11111111-0000-0000-0000-000000000001'::uuid, 'c1', 'B.Tech', 'Computer Science',         '10+2 PCM, min 60%', 'JEE Main', 'Entrance + Merit', 120, 18, 'recently_verified', true, '2026-05-01'::date, '2026-08-30'::date, '2026-09-15'::date),
+    ('a2a2a2a2-0000-0000-0000-0000000000c2'::uuid, '11111111-0000-0000-0000-000000000001'::uuid, 'c2', 'B.Tech', 'Electronics & Communication', '10+2 PCM, min 60%', 'JEE Main', 'Entrance + Merit', 60, 9, 'recently_verified', true, '2026-05-01'::date, '2026-08-30'::date, '2026-09-15'::date),
+    -- GCE Salem
+    ('a3a3a3a3-0000-0000-0000-0000000000c3'::uuid, '22222222-0000-0000-0000-000000000002'::uuid, 'c3', 'B.Tech', 'Computer Science',         '10+2 PCM, min 60%', 'TNEA', 'State Counselling', 180, 32, 'live_verified', true, '2026-06-01'::date, '2026-08-15'::date, '2026-09-01'::date),
+    -- SASC
+    ('a4a4a4a4-0000-0000-0000-0000000000c4'::uuid, '33333333-0000-0000-0000-000000000003'::uuid, 'c4', 'B.Com',  'Commerce',                 '10+2 any stream, min 50%', 'None', 'Merit', 80, 80, 'information_only', true, NULL::date, NULL::date, NULL::date),
+    -- CUS
+    ('a5a5a5a5-0000-0000-0000-0000000000c5'::uuid, '44444444-0000-0000-0000-000000000004'::uuid, 'c5', 'B.Tech', 'Electronics & Communication', '10+2 PCM, min 55%', 'EAMCET', 'Entrance + Merit', 90, 14, 'recently_verified', true, NULL::date, NULL::date, NULL::date),
+    -- NHCA
+    ('a6a6a6a6-0000-0000-0000-0000000000c6'::uuid, '55555555-0000-0000-0000-000000000005'::uuid, 'c6', 'BA',     'Media Studies',            '10+2 any stream', 'None', 'Merit', 40, 40, 'information_only', false, NULL::date, NULL::date, NULL::date)
+) AS c(id, college_id, course_code, degree, branch, eligibility, exam, admission_route, seats_total, seats_remaining, seat_status, admission_open, app_start, app_deadline, course_start)
+JOIN catalog.course_definitions d
+  ON d.degree = c.degree AND d.branch = c.branch;
  
  -- ═══ Course Fees ═══
  INSERT INTO catalog.course_fees (course_id, tuition, admission, exam, hostel, mess, other, total, installments, refund_policy, scholarship) VALUES
@@ -267,15 +297,25 @@
  INSERT INTO student.student_academic (user_id, tenth_pct, tenth_year, twelfth_pct, twelfth_year, diploma, degree, entrance_exam, marks) VALUES
      ('aaaa1111-0000-0000-0000-000000000001', NULL, NULL, NULL, NULL, '', '', '', '');
  
- -- ═══ Student Preferences ═══
- INSERT INTO student.student_preferences (user_id, preferred_college_id, course, stream, degree, interest_course, preferred_states, preferred_cities, budget, hostel, placement, study_mode, career_interests) VALUES
-     ('aaaa1111-0000-0000-0000-000000000001', NULL, 'B.Tech CSE', 'Engineering & Technology', 'BTech', 'Computer Science & Engineering', '{}', '{}', '', '', '', 'Full-time', '');
+-- ═══ Student Preferences ═══
+-- degree / interest_course now hold TAXONOMY values (migration 086), the same
+-- strings the college console and search filters use — the demo preference is
+-- therefore a real, resolvable choice rather than the free text ("BTech",
+-- "Computer Science & Engineering") that used to sit here and silently match
+-- nothing. `stream` is left empty: that picker was retired in favour of a
+-- degree-first cascade (the column is retained for existing rows).
+INSERT INTO student.student_preferences (user_id, preferred_college_id, course, stream, degree, interest_course, preferred_states, preferred_cities, budget, hostel, placement, study_mode, career_interests) VALUES
+     ('aaaa1111-0000-0000-0000-000000000001', NULL, 'B.Tech CSE', '', 'B.Tech', 'Computer Science', '{}', '{}', '', '', '', 'Full-time', '');
 
 -- ═══ Student Guide / CRM demo ═══
 -- Inserting the guide profile fires crm.fn_guide_profile_signup_bonus, which
 -- grants the guide 500 AARVETHU Credits and appends the 'signup_bonus' txn.
+-- specialties are matched EXACTLY against the course taxonomy's degree, branch
+-- or shortform (migration 086) — no more `department ILIKE '%specialty%'`, so
+-- a consultant's specialty has to be a value the platform actually publishes.
+-- 'CSE' matches every B.Tech Computer Science offering, at any college.
 INSERT INTO crm.guide_profiles (user_id, display_name, headline, specialties, regions, experience_years, rating_avg, rating_count, verified, guidance_fee_default, lead_tier_pref) VALUES
-    ('ffff6666-0000-0000-0000-000000000006', 'Arun Kumar', 'Engineering admissions and application mentor', ARRAY['Engineering','Tamil Nadu counselling','Applications'], ARRAY['Tamil Nadu','Karnataka'], 7, 4.80, 126, true, 75, 'all');
+     ('ffff6666-0000-0000-0000-000000000006', 'Arun Kumar', 'Engineering admissions and application mentor', ARRAY['CSE','ECE'], ARRAY['Tamil Nadu','Karnataka'], 7, 4.80, 126, true, 75, 'all');
 
 -- The demo student receives the same 500-credit opening grant as registration,
 -- then places 100 credits into escrow for an open (unacquired) guidance request.

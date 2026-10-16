@@ -549,6 +549,95 @@ export function useDeleteCategory() {
   });
 }
 
+// ─── Course Catalog (catalog.course_definitions, migration 086) ───────────
+//
+// The platform-owned vocabulary colleges pick from. It is a separate cache key
+// from the public `course-definitions` query on purpose: this list includes
+// RETIRED rows (so the console can show and re-activate them), while the public
+// one is active-only. Editing here must therefore refresh both, or a college
+// picker could keep offering something just deactivated.
+
+export interface AdminCourseDefinition {
+  id: string;
+  degree: string;
+  branch: string;
+  shortform: string;
+  level: string;
+  duration: string;
+  active: boolean;
+  sort_order: number;
+  offering_count: number;
+}
+
+export interface CourseDefinitionInput {
+  degree: string;
+  branch: string;
+  shortform: string;
+  level: string;
+  duration: string;
+  active: boolean;
+  sort_order: number;
+}
+
+function invalidateCourseDefinitions(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ['admin-course-definitions'] });
+  // The college picker, apply wizard, student preference cascade and the search
+  // degree/branch filters all read this one query.
+  qc.invalidateQueries({ queryKey: ['course-definitions'] });
+  // A new/retired course changes which colleges match each search facet.
+  qc.invalidateQueries({ queryKey: ['search-facets'] });
+}
+
+export function useAdminCourseDefinitions(enabled = true) {
+  return useQuery<{
+    definitions: AdminCourseDefinition[];
+    levels: Record<string, string>;
+    level_order: string[];
+  }>({
+    queryKey: ['admin-course-definitions'],
+    queryFn: () =>
+      api('/admin/course-definitions') as Promise<{
+        definitions: AdminCourseDefinition[];
+        levels: Record<string, string>;
+        level_order: string[];
+      }>,
+    enabled,
+  });
+}
+
+export function useCreateCourseDefinition() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: CourseDefinitionInput) =>
+      api<AdminCourseDefinition>('/admin/course-definitions', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => invalidateCourseDefinitions(qc),
+  });
+}
+
+export function useUpdateCourseDefinition() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...data }: CourseDefinitionInput & { id: string }) =>
+      api<AdminCourseDefinition>(`/admin/course-definitions/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => invalidateCourseDefinitions(qc),
+  });
+}
+
+export function useDeleteCourseDefinition() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ message: string }>(`/admin/course-definitions/${id}`, { method: 'DELETE' }),
+    onSuccess: () => invalidateCourseDefinitions(qc),
+  });
+}
+
 // ─── Landing hero image (system.landing_assets, §6.1b) ──────────────────────
 
 export interface AdminLandingHero {

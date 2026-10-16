@@ -13,6 +13,10 @@ export interface SearchFacetCount {
 export interface SearchFacets {
   ownership: SearchFacetCount[];
   course_level: SearchFacetCount[];
+  /** Degree option counts (migration 086) — exact matches on the taxonomy. */
+  degree: SearchFacetCount[];
+  /** Branch option counts (migration 086), scoped to the selected degree. */
+  branch: SearchFacetCount[];
   states: SearchFacetCount[];
 }
 
@@ -20,10 +24,11 @@ interface FacetsResponse {
   facets: SearchFacets;
 }
 
-// useSearchFacets fetches the search-sidebar option counts. The counts come
-// from the same course-level CASE expression used by the /colleges filter, so
-// the sidebar counts and the results they filter can never disagree. Landing
-// ISR passes initialData so the client does not re-fetch on mount.
+// useSearchFacets fetches the search-sidebar option counts. Course level,
+// degree and branch come from the same catalog.course_definitions column the
+// matching /colleges filter compares against (migrations 086), so the sidebar
+// count and the result set are the same query expressed twice. Landing ISR
+// passes initialData so the client does not re-fetch on mount.
 export function useSearchFacets(initialData?: SearchFacets, staleTime?: number) {
   return useQuery<SearchFacets>({
     queryKey: ['search-facets'],
