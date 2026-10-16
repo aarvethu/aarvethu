@@ -147,30 +147,40 @@ var dataRepairs = []DataRepair{
 	},
 	{
 		File: "084_site_page_contact_publish.sql",
-		Name: "editable Contact & Grievances page published (contact row + company profile)",
+		Name: "Contact company profile published (operator identity + support/grievance facts)",
 		// 084 creates no schema object either — it inserts the `contact` document
 		// row and the `company_profile` app_config key — so like 082 the object
-		// guard proves 083 (the enum) ran but says nothing about the content.
-		// True only when the label exists AND a current contact row exists AND
-		// the company_profile key is present. All three are required: a database
-		// with the row but no profile would render /contact with code fallbacks,
-		// and one with the profile but no row would 404 the body.
+		// guard proves 083 (the enum) ran but says nothing about the content. The
+		// `contact` document it once published was retired by 085
+		// (user-directed 2026-10-13), so this predicate now tracks the half of
+		// 084 that remains required: the company_profile key the retained
+		// /contact cards read. The 083 enum label is proven by the object guard
+		// (enum legal_doc_type.contact), so it is not re-checked here.
 		//
-		// Parse-safe by construction, like the 082/074 entries: it reads the label
-		// out of pg_enum and casts doc_type to text instead of comparing against
-		// the enum literal, so a database that has not run 083 reports pending
-		// rather than aborting parse analysis. Not scoped to the seed wording:
-		// production is expected to replace the copy through the console.
-		Applied: `SELECT EXISTS (
-			SELECT 1 FROM pg_enum e
-			JOIN pg_type t ON t.oid = e.enumtypid
-			WHERE t.typname = 'legal_doc_type' AND e.enumlabel = 'contact'
-		)
-		And EXISTS (
+		// Parse-safe by construction, like the 082/074 entries: no enum literal
+		// is compared and fn_get_app_config returns NULL before the key exists.
+		Applied: `SELECT system.fn_get_app_config('company_profile') IS NOT NULL`,
+	},
+	{
+		File: "085_remove_contact_legal_document.sql",
+		Name: "contact legal document retired (contact rows removed)",
+		// 085 creates no schema object either — it only deletes rows — so the
+		// object guard is blind to it. True once the company_profile key exists
+		// AND no `contact` document row remains. Scoping it to company_profile as
+		// well is deliberate: it makes 085 pending on a *fresh* database at the
+		// same moment 084 is (084 is applied first, then 085), so apply-pending
+		// deletes the document 084 just seeded instead of leaving it behind and
+		// then failing re-verification. On production, where 084 already ran,
+		// only 085 is pending and it simply removes the rows.
+		//
+		// Parse-safe like 082/074/084: doc_type is cast to text rather than
+		// compared against an enum literal, so a database that has not run 083
+		// reports pending instead of aborting parse analysis.
+		Applied: `SELECT system.fn_get_app_config('company_profile') IS NOT NULL
+		AND NOT EXISTS (
 			SELECT 1 FROM system.terms_documents d
-			WHERE d.is_current AND d.doc_type::text = 'contact'
-		)
-		AND system.fn_get_app_config('company_profile') IS NOT NULL`,
+			WHERE d.doc_type::text = 'contact'
+		)`,
 	},
 }
 

@@ -39,6 +39,7 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		"082_legal_document_publication.sql",
 		"083_site_page_contact_type.sql",
 		"084_site_page_contact_publish.sql",
+		"085_remove_contact_legal_document.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {

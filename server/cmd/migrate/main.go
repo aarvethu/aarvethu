@@ -612,7 +612,11 @@ func needsSuperuser(base string) bool {
 		// 084 writes system.terms_documents + system.app_config, both FORCE-RLS
 		// tables; it toggles FORCE off around its own writes and back on before
 		// the file ends (same reason as 082).
-		base == "084_site_page_contact_publish.sql"
+		base == "084_site_page_contact_publish.sql" ||
+		// 085 deletes the retired `contact` rows from system.terms_documents, a
+		// FORCE-RLS table; it toggles FORCE off around the delete and back on
+		// before the file ends (same reason as 084).
+		base == "085_remove_contact_legal_document.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

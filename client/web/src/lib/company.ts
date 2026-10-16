@@ -39,44 +39,6 @@ export const GRIEVANCE_RESOLVE_DAYS = '30 days';
 /** Refunds sit with their own mailbox so payment mail is not mixed with support. */
 export const REFUND_EMAIL = 'refund@aarvethu.com';
 
-/**
- * The escalation ladder published on /contact and in the Privacy Notice: the
- * officer first, then a supervisor, then the Managing Director. A published
- * ladder is what makes "we will resolve it" auditable.
- */
-export const GRIEVANCE_ESCALATION: { step: string; role: string; email: string }[] = [
-  { step: '1', role: 'Grievance Officer', email: GRIEVANCE_OFFICER_EMAIL },
-  { step: '2', role: 'Head of Data Protection', email: GRIEVANCE_OFFICER_EMAIL },
-  { step: '3', role: 'Managing Director', email: GRIEVANCE_OFFICER_EMAIL },
-];
-
-/**
- * Statutory escalation bodies. Shown on /contact so a user who is unhappy with
- * our answer is told where to go next rather than left at a dead end — the
- * Consumer Protection Rules require a named grievance officer *and* an avenue
- * beyond the seller.
- */
-export const EXTERNAL_ESCALATION: { body: string; description: string; url: string }[] = [
-  {
-    body: 'Data Protection Board of India',
-    description:
-      'For a grievance about how we handled your personal data. You may complain here once our grievance process has not resolved it.',
-    url: 'https://www.dpb.gov.in',
-  },
-  {
-    body: 'National Consumer Helpline',
-    description:
-      'For a consumer complaint about a college, a fee or a refund, free on a single toll-free number.',
-    url: 'https://consumerhelpline.gov.in',
-  },
-  {
-    body: 'Department of Consumer Affairs',
-    description:
-      'The appellate authority for a consumer dispute that the helpline or an e-daakhil filing has not resolved.',
-    url: 'https://consumeraffairs.nic.in',
-  },
-];
-
 /** A mailto: link for the support address, with a pre-filled subject. */
 export const supportMailto = (subject = 'AARVETHU support request') =>
   `mailto:${COMPANY_SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}`;
