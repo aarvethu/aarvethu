@@ -287,10 +287,7 @@ export default function LandingView({
         <div className="pointer-events-none absolute -right-40 top-10 h-[520px] w-[520px] rounded-full bg-ed-sky blur-3xl opacity-70" />
         <div className="relative max-w-[1536px] mx-auto px-4 sm:px-5 lg:px-6 grid items-center gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-14">
           <div className="ed-rise">
-            <span className="inline-flex items-center gap-2 rounded-full border border-ed-line bg-ed-paper px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-ed-ink">
-              <span className="h-1.5 w-1.5 rounded-full bg-ed-mint-ink" /> Verified colleges across India
-            </span>
-            <h1 className="mt-5 font-display text-[2.6rem] leading-[1.02] sm:text-6xl lg:text-[4.4rem] font-extrabold tracking-tight text-ed-ink">
+            <h1 className="font-display text-[2.6rem] leading-[1.02] sm:text-6xl lg:text-[4.4rem] font-extrabold tracking-tight text-ed-ink">
               Find the right college for a{' '}
               <span className="relative whitespace-nowrap text-ed-blue">
                 brighter you.
@@ -357,15 +354,6 @@ export default function LandingView({
                 </button>
               ))}
             </div>
-
-            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ed-body">
-              {['Seats carry a verification label', 'Sponsored is always labelled', 'Free to explore'].map((t) => (
-                <span key={t} className="inline-flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ed-mint text-ed-mint-ink"><I.Check size={12} /></span>
-                  {t}
-                </span>
-              ))}
-            </div>
           </div>
 
           {/* Right visual — admin-uploaded hero when present, else the bundled illustration */}
@@ -373,13 +361,6 @@ export default function LandingView({
             <div className="absolute -inset-3 rotate-2 rounded-[2.5rem] bg-ed-butter opacity-80" />
             <div className="relative overflow-hidden rounded-[2.25rem] border border-ed-line bg-ed-cream">
               <img src={heroUrl} alt="A student walking to campus with verified college cards floating around her" width={1280} height={1152} className="w-full h-full object-cover aspect-[10/9]" fetchPriority="high" />
-            </div>
-            <div className="ed-float absolute -left-4 bottom-10 hidden sm:flex items-center gap-3 rounded-2xl border border-ed-line bg-ed-paper px-4 py-3 shadow-[0_18px_40px_-24px_rgba(15,27,61,0.45)]">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-ed-mint text-ed-mint-ink"><I.BadgeCheck size={20} /></span>
-              <span>
-                <span className="block text-sm font-bold text-ed-ink">{stats ? fmtCount(stats.verified_colleges) : 'Verified'} colleges</span>
-                <span className="block text-xs text-ed-body">checked before they go live</span>
-              </span>
             </div>
           </div>
         </div>

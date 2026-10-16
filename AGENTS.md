@@ -1,3 +1,103 @@
+# AARVETHU — Unified AI Contribution Rules
+
+Read this file and **`client/updatedwebui/UI_CONTRIBUTING.md`** before UI work.
+This file owns architectural rules and their rationale; the companion holds the
+detailed design recipes.
+
+This file is the **single merged guide** for the monorepo. It absorbs
+`client/updatedwebui/AGENTS.md`; where the two guides described the same fact,
+the **editorial (updatedwebui) wording wins**. The shipped architecture is still
+Next.js + Go + React Native (see below).
+
+## 0. Scope and precedence
+
+- **One repo, four surfaces:** the Go API (`server/`), the **shipped** Next.js 14
+  App Router web client (`client/web/`), the React Native mobile app
+  (`client/mobile/`), and the standalone **editorial reference prototype**
+  (`client/updatedwebui/`, TanStack Start + Vite — **reference only, no runtime
+  shipped**; see `docs/client-web-architecture.md` §6.1bh). The prototype
+  documents the design intent ported into `client/web`; its TanStack-specific
+  file layout (`src/views/**`, `src/routes/**`, `@/compat/next-*`) applies to
+  `client/updatedwebui` only, never to the shipped client.
+- **The approved public editorial redesign supersedes legacy pixel-fidelity,
+  Inter-only headings, all-Lumina public content, grey/white canvas and
+  orange-for-every-control instructions** on public surfaces; preserve current
+  work.
+- **UI requests preserve payloads, validation, consent, session gates,
+  permissions and redirects**; appearance is not authorization to change policy.
+- **Authenticated consoles retain Lumina and role-shell patterns** unless
+  requested; public editorial rules must not leak into them.
+- `client/updatedwebui` is connected to **Lovable**: never force-push, rebase,
+  amend or squash commits already pushed to its branch, and keep that branch in a
+  working state — history rewrites there lose the user's project history.
+- Legacy mocks, migrations and mobile runbooks are historical context, **not
+  permission to add bypasses** or to claim production settings were verified
+  here.
+
+### 0.1 Web UI — public editorial design system
+
+- Public pages use `client/web/src/components/editorial/kit.tsx` (EdPage/
+  EdHeading/EdHero/EdSection/EdFeatureGrid/EdTrustSlab/EdCta/EdButton/Eyebrow/
+  EdDefinitions/EdClosing) and the `ed.*` tokens; extend the shared kit instead
+  of inventing another marketing framework.
+- Content-led platform compositions opt into the `public-content` scope and the
+  shared heading/definition/closing primitives; scope college-profile
+  presentation to the signed-out branch so shared changes cannot restyle
+  excluded pages or authenticated consoles.
+- Keep the single Tailwind `@config` bridge; imports first, no remote CSS
+  imports.
+- Centralize new color/shadow/gradient roles globally; **no raw visual colors or
+  inline palettes in page code**. Read the format first: Lumina uses HSL
+  channels, illustration variables use full colors.
+- Use the shared/public containers on public pages and the existing Lumina
+  containers in consoles; consistent widths prevent drift.
+- Use the existing buttons, fields, feedback and cards; sections are bands/
+  unframed layouts, never nested decorative cards.
+- Public headings use `font-display`, body uses the existing sans stack; fonts
+  load **self-hosted through `next/font`** (`--font-display` / `--font-sans`),
+  never the prototype's Google `<link>` (§3.3).
+- Shared icons read `PublicIconContext` for the dimensional SVG objects on
+  signed-out public/entry pages; role shells retain the original flat glyphs and
+  provider/social brand marks stay unchanged. Extend `illustrative-icon.tsx` and
+  the central `--pi-*` tokens; stable icon dimensions preserve interaction
+  meaning.
+- Decorative art uses ES module imports from `src/assets/` with intrinsic sizes
+  (eager hero, lazy supporting) so there is no layout shift.
+- See `docs/client-web-architecture.md` §6.1bh for the full port record.
+
+### 0.2 Web UI — ownership, content and safety
+
+- Feature code lives in `client/web/src/features/<role>` and consumes shared/
+  exported contracts, never cross-role internals. Page bodies live in
+  `client/web/src/app/**`; the prototype's `src/views/**` + `src/routes/**`
+  split is not the shipped layout.
+- Mutations follow component → hook → API; reuse existing hooks to avoid
+  divergent writes. Business logic stays in the Go server behind `/api/*` —
+  preserve the unset/self-loop/unreachable safeguards on the client proxy.
+- Partner and Founding 100+ reuse `PartnerRegistrationForm`; preserve the single
+  registration/verification/redirect path.
+- Legal/contact versions, catalog categories and partner rails stay
+  data-driven; never invent content or fake success to hide missing data.
+- Pricing, credits, sponsorship, scores, permissions and masked identity remain
+  external-server-owned; presentation must not invent policy.
+- Secrets stay outside code/logs/browser bundles; browser config uses
+  `NEXT_PUBLIC_*` only, and new env files need explicit permission (§3.14).
+- Leaf routes own unique title/description/OG metadata, Twitter card and
+  self-canonical/OG URLs; the root owns defaults, never canonical/share images.
+  The account-search metadata helper owns existing private-page exclusions;
+  `noindex` is **not** authentication — never hide public pages by guessed
+  patterns. With no public domain recorded, retain relative URLs and defer new
+  sitemap work; share images need real absolute HTTPS page-image renditions on
+  leaves, and `lastmod` needs page-specific content evidence.
+- Every edit adds a newest-first `CHANGELOG.md` entry: request, files, what, why
+  and preserved behavior; keep roadmap blockers explicit.
+- Read affected files first, test changed rules concretely and verify UI
+  interactions at desktop/phone sizes; never claim unavailable API/auth flows
+  were tested. Use targeted Vitest and temporary browser scripts under
+  `/tmp/browser/` — never reintroduce the retired monorepo E2E suites.
+
+---
+
  **Dev-only mock fallback (documented exception, user-directed deviations 2026-09-15 and 2026-09-21):** The former **DigiLocker** document-verification integration and all `/api/digilocker/*` routes, client hooks, badges, and configuration have been removed. The `document_verification` application-status enum value is retained only for append-only historical timeline compatibility; the active lifecycle is `submitted → under_review → (shortlisted | correction_required | rejected)`, with `correction_required → under_review` on re-submission. The **Razorpay** payment gateway is **disabled** — the admissions payment *step* stays fully functional through the **internal mock gateway** (900ms delay, fake `MOCK_TXN` id, no money); only the real-Razorpay plumbing is removed. **Consultants** (guide role) use the same gateway delay and `MOCK_TXN` response to top up internal **AARVETHU Credits**; credits are a sandbox ledger and no money is collected. Students receive **500 free credits at account opening** and can never top up. Guidance is a broadcast lead (user-directed deviation 2026-09-24): a student submits one 100-credit guide-agnostic request (escrow-held), the first consultant to acquire it for 100 credits is assigned + enrolled, revealing the student phone costs a further 100 credits (once per lead), and on completion the held credits pay out to that consultant; cancellation refunds the student. Guide reviews are real DB rows and are not mocked. Student identity uses a **Mobile + OTP** dev-mock entry for the registration surface (the public *login* is email OTP — see the next paragraph): `OTP_DEV_CODE` (default `123456`) is the accepted OTP; it is active in ALL environments, including production, via `OTP_MOCK_ENABLED` (default `true`) — a user-directed deviation (2026-09-15) from the original "inert in production" rule. These are the only allowed mock surfaces and do not apply to DB, Valkey, or R2. See `docs/client-web-architecture.md` §6.1.
 
  **Email OTP lives in the web client + mobile (user-directed 2026-10-11, restructured 2026-10-11b):** the public `/login` (web) and the mobile `LoginScreen` are **email → Continue → OTP → Verify** (web `/login` is student-default Google-first with a gated partner sub-view — Guide | College Partner — that keeps this email-OTP flow). The OTP **lifecycle — generate, store, mail, verify — now runs in the web client on Vercel**, not the Go server: `client/web/src/lib/otp/*` + App Router handlers `POST /api/auth/email/otp/{request,verify}` (Nodemailer over Gmail SMTP, `SMTP_SENDER` = AARVETHU; state in `platform.email_otps` via the retained `platform.fn_email_otp_store`/`fn_email_otp_consume`; `OTP_STORE_DSN`). The **Go server no longer sends email or generates/consumes OTP**; its SMTP mailer, `EmailConfig`, `/auth/otp/*` legacy mobile login, and `/auth/email/otp/{request,verify}` were removed. Go keeps only the trusted **session-mint bridge** `POST /auth/email/otp/mint`, authenticated by an HMAC-SHA256 signature over the raw body using `OTP_EMAIL_SECRET` (set in BOTH Vercel and Render): the Vercel verify handler proves email ownership, then Go auto-provisions a student (500 credits), stamps `email_verified_at`, claims landing requests, writes the `Login` audit row + `platform.sessions`, issues `aarvethu_at`/`aarvethu_rt`/`aarvethu_csrf` and returns the user (+ bearer tokens for mobile). Migration `075_auth_otp_and_attempts.sql` is **unchanged and retained**: `platform.email_otps` + `platform.login_attempts` + the `users.email_verified_at`/`mobile_verified_at` columns and the email-OTP functions are now shared with the Vercel handlers (no retirement migration; `078_google_student_identity.sql` adds the Google student link, below). `/auth/email/check` stays on Go, so the silent unregistered `guide`/`college` login-attempt feed and `platform.login_attempts` (+ `/admin/login-attempts`) are preserved. Staff (admin/support) authenticate ONLY at the unlinked, noindex **`/superadmin`** and **`/supportadmin`** portals (never the public login) and **by emailed OTP only — there is no staff password** (user-directed 2026-10-12): `OTP_ROLES`/`emailOTPRoles` extend to admin/support, the portals reuse `POST /api/auth/email/otp/{request,verify}` + the Go `/auth/email/otp/mint` bridge (never auto-provisioned; cross-portal mismatch 403), the former `POST /auth/staff/login`, `StaffLoginRequest`, `Service.StaffLogin`, `SetStaffPassword` and the console password/reset UI are deleted, and migration `077_staff_email_otp.sql` widens the `platform.email_otps` role CHECK and writes every existing staff row the unusable `!` marker. The first superadmin is still bootstrapped by a direct `platform.users` INSERT (the documented chicken-and-egg exception); every later one via the console `POST /admin/users`. A new student is auto-provisioned at email verify, then gated by **mobile verification** (`MOBILE_OTP_MOCK`, unchanged on Go): gated student routes return **428** until `mobile_verified_at` is set and the client routes to `web /verify-mobile` or the mobile `VerifyMobileScreen`. Unregistered guide/college login CTAs continue to `/partner` and `/guide-register`. The Go mint bridge sets the browser cookies; the same JSON response's `access_token`/`refresh_token` are stored by the mobile app, which calls the Vercel OTP routes directly (its transport routes `/auth/email/otp/*` to `AARVETHU_WEB_URL`). Vercel env: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_SENDER`, `OTP_EMAIL_SECRET`, `OTP_STORE_DSN`, `API_INTERNAL_URL` (see `client/web/.env`, §3.14). See `docs/server-architecture.md` §5.24, `docs/client-web-architecture.md` §6.1.
@@ -11,7 +111,12 @@
  **Site Pages console — editable Contact + five legal docs (user-directed 2026-10-13):** the **Site Pages** group in the Super-Admin sidebar (`nav-config.ts`; six rows `site-contact/terms/privacy/refund/fees/sla`, ids exactly matching `admin-area.tsx` TABS, each mounting its own `SitePagesPanel` canvas) edits every public document. `/contact` is no longer code-only: `083_site_page_contact_type.sql` adds `doc_type='contact'` and `084_site_page_contact_publish.sql` publishes the floor row plus the structured facts under `system.app_config('company_profile')`; `lib/company.ts` is retained as the documented fallback defaults the page renders when a field or the key is absent. Go's public reads stay one route `GET /legal/terms?type=<doc_type>` (allowlist now 6) plus `GET /legal/company-profile` (both under `/api/legal/*`, public class + `PublicCache`). The write path is new (`internal/admin/sitepages.go`, all writes `requireSuperAdmin`, reads admin/support): `GET /admin/site-pages`, `GET/POST /admin/site-pages/{key}` + `/history` + `/publish`, `GET/PUT /admin/company-profile`. A publish sanitizes (`internal/platform/htmlsanitize`, x/net tokenizer allowlist) then validates (`internal/domain/system/validate.go`) then writes **one transaction** — flip `is_current` false, insert the new version, append the audit row — so a version is **never edited in place**, a duplicate `(doc_type, version)` is a 409, and Support can read but not publish. `Repository.CurrentVersions` is **unchanged** (payments snapshot still terms + refund only). Content renders through `components/rich-text.tsx` (HTML branch with slug ids, legacy `##` fallback); the zero-dependency Word-like canvas is `contentEditable` + `document.execCommand` (no TipTap/Quill), forced semantic so output matches the sanitiser allowlist; images/tables/track-changes are a named v2. 083's label is in `requiredEnumValues` and 084 is a tracked **data repair** in `db/data_repairs.go` (parse-safe: `pg_enum` + `doc_type::text`, requires the contact row **and** the `company_profile` key). `docs/client-web-architecture.md` §6.1bg, `docs/server-architecture.md` §5.10, `docs/db-schema.md` §3; migrations run through the owner pool and are manual per §3.10.
 
  ### 3.3 Fidelity
- - The Next.js client must render pixel-identical to the reference HTML.
+ - **Superseded on public surfaces (§0):** the approved public editorial
+   redesign is the current reference for public pages — legacy pixel-fidelity,
+   Inter-only headings, all-Lumina public content, grey/white canvas and
+   orange-for-every-control no longer govern there. Preserve the shipped work.
+ - On any surface not yet on the editorial language, the Next.js client must
+   render pixel-identical to the reference HTML.
  - Every `className` string and every `style` object from the reference must be preserved verbatim.
  - The 5 design tokens (`T = { midnight, copper, jade, sand, charcoal }`) and the 14 raw hex colors must match exactly.
  - Fonts: **Inter**, self-hosted via `next/font` (`--font-sans`), platform-wide
@@ -78,8 +183,13 @@
    `docs/db-schema.md` §13, `docs/client-web-architecture.md` §6.1ap.
 
  ### 3.8 UI build system — Lumina, platform-wide (user-directed amendment 2026-09-19)
- - **Lumina Learning is the content design language for every page**: student
-   content, college content, public pages, admin/support panels, and future
+ - **Superseded for public surfaces (2026-10-15, §0.1):** public pages now use
+   the editorial kit + `ed.*` tokens and the `.public-content` scope. Lumina
+   governs authenticated consoles and non-public content; the rest of this
+   section applies to those surfaces and to any page not yet on the editorial
+   language.
+ - **Lumina Learning is the content design language for every console page**:
+   student content, college content, admin/support panels, and future console
    pages. Role shell chrome (sidebar, top bar, bottom dock, footer, role
    gradients) keeps `SHELL_THEMES`; Lumina governs content canvases, cards,
    stats, badges, forms, and states.
@@ -125,6 +235,9 @@
    canonical profile URLs use name-only slugs with numeric collision suffixes.
 
  ### 3.8a Portal visual system (user-directed deviation, 2026-09-25)
+ - **Superseded on public surfaces (§0.1):** public pages use the editorial
+   cream canvas (`#FBF8F1`) and the `ed.*` tokens; the grey/white canvas and
+   orange-for-every-control guidance below no longer govern there.
  - **One background — Option B:** every `SHELL_THEMES[theme].backdrop`,
    `.aur-shell-backdrop`, `body`, and `T.bg`/`T.sand` is the single neutral
    `#F7F9FC` (`CANVAS_BG`). Only the **sidebar** keeps the portal color. Content
@@ -148,6 +261,9 @@
    `danger` stays red as the destructive signal. Raw solid buttons
    (`search.tsx` search + view toggles, `ChatInput`) follow. Links, focus
    rings, verified badges and nav chrome still use `T.trust`.
+   **Superseded on public surfaces (§0.1):** the editorial language uses a
+   single-action orange `#FF6600` — orange is not applied to every control on
+   public pages.
  - **Widths (superseded 2026-10-04):** public pages `max-w-7xl` (1280px) →
    `max-w-[1536px]`; console shells `max-w-[1600px]` → `max-w-[1760px]`
    (`LuminaPageShell` + `PAGE_CONTAINER`/`SHELL_CONTAINER`).
@@ -575,6 +691,10 @@
  ### 4. Verification
  - **Server:** `go build ./...`, `go vet ./...`, `go test ./...`.
  - **Client:** `npx tsc --noEmit`, `npm run lint`, `npm run build`.
+ - **Web UI changes:** read the affected files first, test the changed rule
+   concretely with targeted Vitest, and verify interactions at desktop/phone
+   sizes with temporary browser scripts under `/tmp/browser/`. Never claim an
+   unavailable API/auth flow was tested.
  - **No automated browser suite:** the Playwright/E2E specs are retired and must
    not be reintroduced. UI behavior is verified by the checks above plus a manual
    walkthrough against the seeded local dev stack.
@@ -592,3 +712,9 @@
    (`shared-panels.tsx` — Tickets/Reviews, consumed by admin + support).
  - A role module imports only its own folder + `lib/` + `components/ui/` +
    exported hooks of other features — never cross-feature internals (§6.4).
+ - `client/updatedwebui/` is the **editorial reference prototype** (TanStack
+   Start + Vite) whose public design was ported into `client/web`. Its
+   `src/views/**` + `src/routes/**` layout, `@/compat/next-*` shims and
+   `legacy-next-server/` archived handlers are **prototype-only** — never
+   imported by, or copied verbatim into, the shipped client (§0, §0.1). The
+   prototype stays connected to Lovable: never rewrite its pushed history.
