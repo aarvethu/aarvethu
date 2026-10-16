@@ -42,6 +42,12 @@ import { StudentCard } from '@/components/ui/student-card';
 import { StudentInlineError } from '@/components/ui/student-feedback';
 import { useToast } from '@/lib/toast-context';
 import { emailError, isEmailShape } from '@/lib/email';
+import {
+  isInstitutionalEmail,
+  INSTITUTIONAL_EMAIL_MESSAGE,
+  INSTITUTIONAL_EMAIL_SHORT_MESSAGE,
+  INSTITUTIONAL_EMAIL_CODE,
+} from '@/lib/college-email';
 
 // `mode` gates the partner sub-view; the partner sub-tabs map 1:1 to the two
 // partner roles. `activeRole` is the single value the OTP calls receive.
@@ -72,6 +78,13 @@ function requestError(error: unknown, fallback: string): string {
   }
   const msg = (error as { body?: { error?: string } })?.body?.error;
   if (msg === 'not_registered') return 'This mail was not registered.';
+  // Institutional-email policy (2026-10-16): map the machine-readable code (the
+  // server also sends the full copy as the message) so a direct API 403 renders
+  // the policy sentence instead of a generic failure.
+  const code = (error as { body?: { code?: string } })?.body?.code;
+  if (code === INSTITUTIONAL_EMAIL_CODE || msg === INSTITUTIONAL_EMAIL_MESSAGE) {
+    return INSTITUTIONAL_EMAIL_MESSAGE;
+  }
   // Surface the incident reference (§3.11) when the server minted one, so a
   // user-quoted error joins to the exact request. The api-client already weaves
   // it into 5xx copy; this covers any error class that reaches here directly.
@@ -102,6 +115,18 @@ export default function LoginPage() {
   // must not flash red, so the error appears only after the field is blurred.
   const [emailTouched, setEmailTouched] = useState(false);
   const emailShapeError = emailTouched ? emailError(email) : '';
+  // Institutional-email policy (user-directed 2026-10-16): the College Partner
+  // tab rejects a free-mail domain inline. A policy message discloses policy,
+  // never account existence, so it is safe to show on blur.
+  const emailPolicyError =
+    emailTouched &&
+    mode === 'partner' &&
+    partnerTab === 'college' &&
+    isEmailShape(email) &&
+    !isInstitutionalEmail(email)
+      ? INSTITUTIONAL_EMAIL_SHORT_MESSAGE
+      : '';
+  const emailFieldError = emailShapeError || emailPolicyError;
 
   useEffect(() => {
     if (!loading && user) {
@@ -180,6 +205,23 @@ export default function LoginPage() {
     return false;
   };
 
+  // Institutional-email policy for the College Partner tab (user-directed
+  // 2026-10-16). A new Gmail "college" is stopped here BEFORE any SMTP send; an
+  // EXISTING free-mail college is grandfathered (the probe says registered) so
+  // the fix never becomes a lockout. The probe result feeds this one policy
+  // branch only — it is never surfaced as an existence signal, and unknown
+  // non-college emails still take the unchanged generic path below.
+  const blockedCollegeFreeMail = async (): Promise<boolean> => {
+    if (activeRole !== 'college' || isInstitutionalEmail(email)) return false;
+    const registered = await checkEmailRegistered(email, 'college').catch(() => null);
+    if (registered === false) {
+      setEmailTouched(true);
+      setError(INSTITUTIONAL_EMAIL_MESSAGE);
+      return true;
+    }
+    return false;
+  };
+
   const continueEmail = async () => {
     setError('');
     if (!isEmailShape(email)) {
@@ -189,6 +231,7 @@ export default function LoginPage() {
     }
     setBusy(true);
     try {
+      if (await blockedCollegeFreeMail()) return;
       // Anti-enumeration (OWASP): the existence probe is fired best-effort and
       // its result is deliberately IGNORED — it only feeds the admin
       // login-attempt record for unregistered guide/college emails. The UI
@@ -210,6 +253,7 @@ export default function LoginPage() {
     setError('');
     setBusy(true);
     try {
+      if (await blockedCollegeFreeMail()) return;
       await requestEmailOtp(email, activeRole);
       setResendIn(60);
     } catch (e) {
@@ -314,9 +358,9 @@ export default function LoginPage() {
                   autoComplete="email"
                 />
               </Field>
-              {emailShapeError && (
+              {emailFieldError && (
                 <p className="rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
-                  {emailShapeError}
+                  {emailFieldError}
                 </p>
               )}
 
@@ -385,15 +429,15 @@ export default function LoginPage() {
                       value={email}
                       onChange={(e) => { setEmail(e.target.value); setOtpSent(false); setResendIn(0); setError(''); }}
                       onBlur={() => setEmailTouched(true)}
-                      placeholder="you@example.com"
+                      placeholder={partnerTab === 'college' ? 'you@your-institution.edu.in' : 'you@example.com'}
                       type="email"
                       autoComplete="email"
                       disabled={otpSent}
                     />
                   </Field>
-                  {emailShapeError && !otpSent && (
+                  {emailFieldError && !otpSent && (
                     <p className="rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
-                      {emailShapeError}
+                      {emailFieldError}
                     </p>
                   )}
                   {otpSent && (

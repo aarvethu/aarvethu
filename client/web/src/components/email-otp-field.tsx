@@ -20,6 +20,10 @@ import { Field, TInput } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentBadge } from '@/components/ui/student-feedback';
 import { emailError } from '@/lib/email';
+import {
+  isInstitutionalEmail,
+  INSTITUTIONAL_EMAIL_SHORT_MESSAGE,
+} from '@/lib/college-email';
 import type { VerifyPurpose } from '@/lib/otp/purposes';
 import { INLINE_OTP_LENGTH, useInlineEmailOtp } from '@/hooks/use-inline-email-otp';
 import { C, T } from '@/lib/tokens';
@@ -39,6 +43,8 @@ export function EmailOtpField({
   hint,
   onVerified,
   compact = false,
+  institutional = false,
+  institutionalMessage = INSTITUTIONAL_EMAIL_SHORT_MESSAGE,
   className = '',
 }: {
   label?: string;
@@ -59,11 +65,25 @@ export function EmailOtpField({
   onVerified?: (token: string | null) => void;
   /** Denser layout for console cards (tighter OTP row, no helper sentence). */
   compact?: boolean;
+  /**
+   * When true, a well-shaped address on a free-mail provider (Gmail, Yahoo,
+   * Outlook, Zoho, …) is a policy error: the inline message shows and the OTP
+   * row never opens for it (user-directed 2026-10-16).
+   */
+  institutional?: boolean;
+  /** Overrides the inline policy copy (e.g. the organisation variant). */
+  institutionalMessage?: string;
   className?: string;
 }) {
   const [touched, setTouched] = useState(false);
   const shapeError = touched ? emailError(value, requireOtp) : '';
-  const valid = !emailError(value, requireOtp);
+  const shapeOk = !emailError(value, requireOtp);
+  const policyError =
+    touched && institutional && shapeOk && value.trim() !== '' && !isInstitutionalEmail(value)
+      ? institutionalMessage
+      : '';
+  const displayError = shapeError || policyError;
+  const valid = shapeOk && (!institutional || isInstitutionalEmail(value));
 
   const otp = useInlineEmailOtp({
     email: value,
@@ -107,20 +127,20 @@ export function EmailOtpField({
           disabled={disabled || otp.verified}
           placeholder={placeholder}
           autoComplete={autoComplete}
-          aria-invalid={shapeError ? true : undefined}
+          aria-invalid={displayError ? true : undefined}
           className={
             otp.verified ? 'border-green-300 bg-green-50/40' : undefined
           }
         />
       </Field>
 
-      {shapeError && (
+      {displayError && (
         <p className="mt-1 rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
-          {shapeError}
+          {displayError}
         </p>
       )}
 
-      {active && !shapeError && otp.verified && (
+      {active && !displayError && otp.verified && (
         <div className="mt-2 flex items-center gap-2">
           <StudentBadge variant="success">Verified ✓</StudentBadge>
           <span className="text-[11px]" style={{ color: C.body }}>
@@ -140,7 +160,7 @@ export function EmailOtpField({
         </div>
       )}
 
-      {active && !shapeError && !otp.verified && otp.status !== 'idle' && (
+      {active && !displayError && !otp.verified && otp.status !== 'idle' && (
         <div className={compact ? 'mt-1.5 space-y-1.5' : 'mt-2 space-y-2'}>
           <Field label="Verification code">
             <TInput
@@ -181,7 +201,7 @@ export function EmailOtpField({
         </div>
       )}
 
-      {active && !shapeError && otp.status === 'idle' && !autoRequest && (
+      {active && !displayError && otp.status === 'idle' && !autoRequest && (
         <button
           type="button"
           onClick={() => otp.request()}

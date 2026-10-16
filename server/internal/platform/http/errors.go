@@ -56,6 +56,19 @@ func NewRoleMismatch(actualRole string) *APIError {
 	}
 }
 
+// NewInstitutionalEmailRequired returns the 403 a college/partner identity must
+// present when its email is hosted on a free-mail provider (user-directed
+// 2026-10-16). It carries the machine-readable code the client maps to the
+// full policy copy. Post-credential only for the login mint (the mailbox is
+// already proven there); pre-send for registration/email-change paths.
+func NewInstitutionalEmailRequired(msg string) *APIError {
+	return &APIError{
+		Status:  http.StatusForbidden,
+		Message: msg,
+		Code:    "INSTITUTIONAL_EMAIL_REQUIRED",
+	}
+}
+
 // NewConflict returns a 409 error.
 func NewConflict(msg string) *APIError { return &APIError{Status: 409, Message: msg} }
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/aarvethu/server/internal/platform/collegeemail"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 )
 
@@ -57,6 +58,15 @@ func (s *Service) Capture(ctx context.Context, tx pgx.Tx, in CreateInput) (*Crea
 	}
 	if !emailRegex.MatchString(in.Email) {
 		return nil, phttp.NewBadRequest("a valid email is required")
+	}
+	// Institutional-email policy (user-directed 2026-10-16): the learning and
+	// career tracks represent an organisation, so their contact email must be on
+	// the organisation's own domain. The guide track is a person and stays
+	// free-mail friendly.
+	if in.Kind == string(KindLearning) || in.Kind == string(KindCareer) {
+		if !collegeemail.IsInstitutional(in.Email) {
+			return nil, phttp.NewBadRequest(collegeemail.OrganisationMessage)
+		}
 	}
 	if in.Phone != "" && !phoneRegex.MatchString(in.Phone) {
 		return nil, phttp.NewBadRequest("enter a valid 10-digit mobile number")

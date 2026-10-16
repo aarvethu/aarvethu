@@ -3654,3 +3654,76 @@ private routes disallowed) and `public/llms.txt` already shipped. The dynamic
 documented no-img-element warnings for the intentional intrinsic-size `<img>`
 artwork), `npm run build` (all 40 routes prerender), `node --test` for
 `search-policy.test.ts` (4 pass), and `grep -r 'compat/next' src/` empty.
+
+---
+
+### §6.1bi Institutional-email policy for organisation identities (user-directed, 2026-10-16)
+
+**What it closes.** The College Partner tab on `/login` accepted
+`vickymsstorage@gmail.com`, mailed an OTP, and only revealed "not registered"
+after a full OTP cycle — burning one Gmail SMTP send + one Valkey/DB row per
+well-shaped address. The only free-provider block in the repo lived in
+`server/internal/admin/service.go` (a 6-entry map) on the support-provisioned
+`CreateCollegeAccount` path, which a stranger never touches. Learned/guide/public
+OTP routes had no domain rule at all; `zoho.com`, `googlemail.com`, `live.com`
+etc. were blocked nowhere. `officialEmail` / `loginEmail` / `repEmail` had no
+differentiated policy.
+
+**One policy source.** `client/web/src/lib/college-email.ts` exports the exact,
+lower-cased host blocklist (`FREE_MAIL_DOMAINS`), `emailDomain`, `isFreeMailDomain`,
+`isInstitutionalEmail`, the full `INSTITUTIONAL_EMAIL_MESSAGE` (college) /
+`ORGANISATION_EMAIL_MESSAGE` (learning/career) copy, the short inline variants and
+`INSTITUTIONAL_EMAIL_CODE`. It imports `isEmailShape` from `lib/email.ts` (so a
+malformed address is never "institutional") and is unit-tested
+(`college-email.test.ts`, `node --test`). The Go mirror is
+`server/internal/platform/collegeemail` (same list, `Domain`/`IsFreeMail`/
+`IsInstitutional`, `Message`/`OrganisationMessage`); `client/mobile/src/lib/college-email.ts`
+mirrors it for the mobile app. It is a **policy**, never DNS/MX: a college hosted
+on Google Workspace / Zoho Mail (`user@sasc.edu.in`) stays allowed; only the
+provider's own domain (`…@gmail.com`, `…@zoho.com`) is banned. The comparison is
+the exact host after the final `@`, so `user@gmail.com.evil.com` is allowed.
+
+**Scope.** College: portal login email **and** official email are hard-blocked;
+the representative email stays free-mail friendly (it names a person, matching
+the admin path). Learning and career partner tracks (the `/partner` lightweight
+interest form) are hard-blocked too — they represent an organisation. Guide
+registration/login, students, staff, `verify:guide-register`/`landing`/
+`partner-request`/`staff-create`, and the mobile student flow are unchanged.
+
+**Web gates.** `/login` College tab validates inline on blur
+(`INSTITUTIONAL_EMAIL_SHORT_MESSAGE`), and `continueEmail`/`resend` stop before
+any SMTP send. Because an *existing* free-mail college must not be locked out,
+`lib/otp/college-guard.ts` `isRegisteredCollegeEmail` calls the existing Go
+`/auth/email/check` probe **only for a college free-mail address**: registered →
+grandfathered through to the OTP; known-unregistered → policy block; probe
+failure → fail-open (the Go mint remains authoritative). The
+`/api/auth/email/otp/{request,verify}` routes repeat the same gate (defence in
+depth), and `/api/auth/email/verify/{request,confirm}` hard-block the
+`verify:college-official`/`college-login`/`college-profile-edit` purposes
+(`verify:college-rep` exempt). `EmailOtpField` gains an `institutional` +
+`institutionalMessage` prop: a well-shaped free-mail address shows the policy
+error and never opens the OTP row. `PartnerRegistrationForm` applies it to the
+official + login email (not the rep); the `/partner` learning/career tracks
+apply the organisation variant via the `needsOrg` branch (guide stays open).
+
+**Server authority.** Go is the single source of truth (§3.4): `identity.Register`
+rejects a free-mail college login/official email unconditionally (never gated on
+`OTP_EMAIL_SECRET`); `MintEmailSession` refuses an unknown free-mail college with
+`403 {code: INSTITUTIONAL_EMAIL_REQUIRED}` and **grandfathers a registered one**
+(slog breadcrumb, no lockout); `admin.CreateCollegeAccount` uses the shared
+`collegeemail.IsFreeMail` (local map deleted); the college portal
+`requireEmailProof` rejects a *changed* official/schema email that is free-mail
+(institutional check is unconditional; the representative `email` field is
+exempt); `partnerreq.Capture` rejects a free-mail learning/career email.
+
+**Anti-enumeration.** The pre-OTP UI stays generic for every non-college address;
+the college free-mail policy message discloses the policy, not account existence,
+and the grandfather probe is used only for that one branch.
+
+**Verification.** `node --test` (`email`, `website-url`, `college-email`,
+`search-policy` — 26 pass), `npx tsc --noEmit` (0 errors), `npm run lint` (only
+the documented no-img-element warnings), `npm run build` (all routes prerender),
+`go test ./...` (all pass, including the new `collegeemail` and `partnerreq`/
+`catalog`/`identity`/`admin` packages), `go vet` clean. No DB migration (policy
+only); migrations stay manual (§3.10). Live SMTP/DB flows were **not** exercised
+here.

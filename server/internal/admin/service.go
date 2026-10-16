@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	"github.com/aarvethu/server/internal/domain/identity"
+	"github.com/aarvethu/server/internal/platform/collegeemail"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -27,7 +28,6 @@ import (
 )
 
 var adminEmailRegex = regexp.MustCompile(`^[^@]+@[^@]+\.[^@]+$`)
-var freeMailDomains = map[string]bool{"gmail.com": true, "yahoo.com": true, "outlook.com": true, "hotmail.com": true, "icloud.com": true, "rediffmail.com": true}
 
 type CreateCollegeAccountRequest struct {
 	Name            string   `json:"name"`
@@ -83,8 +83,7 @@ func (s *Service) CreateCollegeAccount(ctx context.Context, tx pgx.Tx, actorEmai
 	if !adminEmailRegex.MatchString(req.OfficialEmail) {
 		return nil, phttp.NewBadRequest("Enter a valid official email.")
 	}
-	domain := strings.SplitN(req.OfficialEmail, "@", 2)[1]
-	if freeMailDomains[domain] {
+	if collegeemail.IsFreeMail(req.OfficialEmail) {
 		return nil, phttp.NewBadRequest("Use the institution's official email domain.")
 	}
 	if req.RepName == "" {

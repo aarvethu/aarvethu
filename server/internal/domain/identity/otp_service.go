@@ -18,9 +18,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
+	"github.com/aarvethu/server/internal/platform/collegeemail"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -68,9 +70,17 @@ func (s *Service) MintEmailSession(ctx context.Context, tx pgx.Tx, email, role s
 		if !errors.Is(err, ErrNotFound) {
 			return nil, "", "", fmt.Errorf("get user: %w", err)
 		}
-		// Unknown email. Only a student is auto-provisioned; guide/college
-		// accounts are provisioned deliberately (registration / support) and
-		// staff accounts only by an existing superadmin.
+		// Unknown email. An unknown college address on a free-mail provider is
+		// refused EARLIER and more precisely than the generic not_registered:
+		// a new Gmail "college" can never mint a session (user-directed
+		// 2026-10-16). Existing free-mail colleges keep working via the
+		// grandfather branch below.
+		if role == "college" && collegeemail.IsFreeMail(email) {
+			return nil, "", "", phttp.NewInstitutionalEmailRequired(collegeemail.Message)
+		}
+		// Only a student is auto-provisioned; guide/college accounts are
+		// provisioned deliberately (registration / support) and staff accounts
+		// only by an existing superadmin.
 		if role != "student" {
 			return nil, "", "", phttp.NewNotFound("not_registered")
 		}
@@ -87,6 +97,14 @@ func (s *Service) MintEmailSession(ctx context.Context, tx pgx.Tx, email, role s
 		// former generic 404 + cross-staff-portal 403. Anonymous probing still
 		// learns nothing because /auth/email/check stays boolean-only.
 		return nil, "", "", phttp.NewRoleMismatch(user.Role)
+	} else if role == "college" && collegeemail.IsFreeMail(email) {
+		// Grandfathered legacy free-mail college (user-directed 2026-10-16):
+		// the account already exists, so the institution is real and must not be
+		// locked out. Allow the mint, but leave a support-visible breadcrumb so
+		// these accounts can be migrated to an institutional domain. New Gmail
+		// "colleges" are blocked above; this path only ever fires for an
+		// existing row.
+		slog.Warn("legacy freemail college login", "email_domain", collegeemail.Domain(email))
 	}
 
 	if user.Suspended {

@@ -1326,6 +1326,40 @@ drops the retired Clerk `clerk_id` column.
   is not dropped). Client surface: `EmailOtpField` +
   `hooks/use-inline-email-otp.ts` (see `docs/client-web-architecture.md` §6.1).
 
+#### 5.24b Institutional-email policy for college / organisation identities (user-directed 2026-10-16)
+
+- **One Go source.** `internal/platform/collegeemail` owns the exact, lower-cased
+  host blocklist (`gmail.com`, `googlemail.com`, `yahoo.*`, `outlook.*`,
+  `hotmail.com`, `live.*`, `msn.com`, `icloud.com`, `me.com`, `mac.com`,
+  `rediffmail.com`, `zoho.com`, `zohomail.com`, `protonmail.com`, `proton.me`,
+  `tutanota.*`, `yandex.*`, `aol.com`, `gmx.*`, `mail.com`, `inbox.com`,
+  `yeah.net`) plus `Domain`, `IsFreeMail`, `IsInstitutional`, `Message`
+  (college) and `OrganisationMessage`. It is a policy, never DNS/MX: a college on
+  Google Workspace / Zoho Mail (`user@sasc.edu.in`) stays allowed; only the
+  provider's own host is blocked (`user@gmail.com.evil.com` is allowed). Mirrors:
+  `client/web/src/lib/college-email.ts`, `client/mobile/src/lib/college-email.ts`.
+- **Where enforced.** `identity.Register` rejects a free-mail college login
+  email **and** official email with 400 (representative email exempt;
+  unconditional — never gated on `OTP_EMAIL_SECRET`).
+  `identity.MintEmailSession` refuses an **unknown** free-mail college with
+  `403 {code: INSTITUTIONAL_EMAIL_REQUIRED}` (before the generic
+  `not_registered`) but **grandfathers a registered one** (slog breadcrumb, no
+  lockout) — the login mint is the authoritative gate. `admin.CreateCollegeAccount`
+  now calls `collegeemail.IsFreeMail` (the local 6-entry map is deleted).
+  `catalog.PortalService.requireEmailProof` rejects a **changed** official /
+  schema email that is free-mail (the check runs even when the proof-token secret
+  is unset; the representative `email` field is exempt). `partnerreq.Capture`
+  rejects a free-mail contact for the learning/career tracks (guide is exempt).
+  The web-side pre-send gates are §6.1bi of the client doc.
+- **Support visibility.** A blocked/legacy event is logged PII-lightly
+  (`otp_request_college_freemail`, `otp_verify_college_freemail`, and the Go
+  `legacy freemail college login` warn with the domain only); unregistered
+  college probes still land in `platform.login_attempts` via
+  `/auth/email/check`. No new table and no migration (policy only).
+- **Preserved.** `ROLE_MISMATCH`, session cookies/bearer tokens, rate-limit
+  classes, `login_attempts` semantics, `CurrentVersions` payment snapshot, RLS
+  and the manual-migration cadence (§3.10) are untouched.
+
 ### 5.25 Inbound partner-request intake (`/api/partner-requests`) (user-directed 2026-10-13)
 
 The public `/partner` hub collects interest across four tracks. The **college**
@@ -1344,7 +1378,10 @@ three lightweight tracks (guide / learning / career) submit here.
 - **Domain.** `internal/domain/partnerreq` (model / repository / service /
   handler) — handler → service (validate) → repository → audit (§3.5). The
   service re-validates kind, name (≤120), email shape, optional 10-digit mobile,
-  org (≤160), website (≤300) and message (≤1000) before any write. The handler
+  org (≤160), website (≤300) and message (≤1000) before any write. The learning
+  and career tracks additionally require the contact email to be on a
+  non-free-mail domain (`collegeemail.IsInstitutional`, user-directed
+  2026-10-16); the guide track stays free-mail friendly. The handler
   additionally HMAC-verifies `emailVerificationToken` (`verify:partner-request`)
   when the honeypot is empty and `OTP_EMAIL_SECRET` is set — this is the only
   public capture with a real acted-on email, so mailbox proof is mandatory

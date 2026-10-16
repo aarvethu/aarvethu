@@ -16,6 +16,7 @@ import { getConfig } from '@/lib/otp/config';
 import { hashOTP, signVerificationToken } from '@/lib/otp/crypto';
 import { isEmail, isOtpCode, normalizeEmail } from '@/lib/otp/validator';
 import { isVerifyPurpose } from '@/lib/otp/purposes';
+import { isInstitutionalEmail, INSTITUTIONAL_EMAIL_MESSAGE, INSTITUTIONAL_EMAIL_CODE } from '@/lib/college-email';
 import { consumeOTP, otpStoreBackend } from '@/lib/otp/otp-store';
 import {
   limitAllShared,
@@ -34,6 +35,15 @@ export const dynamic = 'force-dynamic';
 // The verificationToken is valid for 15 minutes — long enough to finish the form
 // after verifying, short enough that a leaked token has limited value.
 const VERIFICATION_TOKEN_TTL_SECONDS = 900;
+
+// College identity purposes that must never be proven with a free-mail address
+// (user-directed 2026-10-16). The representative purpose is intentionally
+// absent — it names a person.
+const COLLEGE_INSTITUTIONAL_PURPOSES = new Set<string>([
+  'verify:college-login',
+  'verify:college-official',
+  'verify:college-profile-edit',
+]);
 
 const consumeMessages: Record<string, { status: number; error: string }> = {
   invalid: { status: 401, error: 'invalid OTP' },
@@ -62,6 +72,16 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
   const email = normalizeEmail(payload.email);
   const purpose = payload.purpose;
+
+  // Institutional-email policy: never mint a proof token for a free-mail
+  // address on a college identity purpose.
+  if (COLLEGE_INSTITUTIONAL_PURPOSES.has(purpose) && !isInstitutionalEmail(email)) {
+    console.warn(JSON.stringify({ event: 'otp_verify_confirm_college_freemail', purpose }));
+    return NextResponse.json(
+      { error: INSTITUTIONAL_EMAIL_MESSAGE, code: INSTITUTIONAL_EMAIL_CODE },
+      { status: 403 },
+    );
+  }
 
   const ip = clientIP(request.headers);
   const device = devicePrefix(request.headers.get('X-Device-Hash'));

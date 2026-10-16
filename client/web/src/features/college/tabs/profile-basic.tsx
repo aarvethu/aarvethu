@@ -206,6 +206,7 @@ export function BasicInfoPanel({ c, embedded = false }: { c: CollegeDetail; embe
                 onChange={(v) => basic.setValue({ ...basic.value, [key]: v })}
                 purpose="verify:college-profile-edit"
                 requireOtp={officialEmailChanged}
+                institutional={officialEmailChanged}
                 required
                 onVerified={setOfficialEmailToken}
                 compact

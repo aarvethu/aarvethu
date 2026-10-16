@@ -55,6 +55,7 @@ import (
 	"github.com/aarvethu/server/internal/domain/credits"
 	"github.com/aarvethu/server/internal/domain/trustscore"
 	"github.com/aarvethu/server/internal/integration/payment"
+	"github.com/aarvethu/server/internal/platform/collegeemail"
 	"github.com/aarvethu/server/internal/platform/emailverify"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 )
@@ -931,7 +932,7 @@ func (s *PortalService) UpdateBasicDetails(ctx context.Context, tx pgx.Tx, colle
 	// typist does not own the mailbox (Option A).
 	if enforceEmails {
 		if v, ok := fields["official_email"].(string); ok {
-			if err := s.requireEmailProof(ctx, tx, collegeID, "", "official_email", v, emailTokens["official_email"]); err != nil {
+			if err := s.requireEmailProof(ctx, tx, collegeID, "", "official_email", v, emailTokens["official_email"], true); err != nil {
 				return err
 			}
 		}
@@ -1295,7 +1296,12 @@ func (s *PortalService) UpdateSection(ctx context.Context, tx pgx.Tx, collegeID,
 				continue
 			}
 			sv, _ := v.(string)
-			if err := s.requireEmailProof(ctx, tx, collegeID, section, key, sv, emailTokens[key]); err != nil {
+			// Institutional-email policy (user-directed 2026-10-16): a changed
+			// official/contact email must be on the institution's own domain.
+			// The representative email is exempt — it names a person and real
+			// colleges use a personal mailbox for it.
+			institutional := !(section == "representative" && key == "email")
+			if err := s.requireEmailProof(ctx, tx, collegeID, section, key, sv, emailTokens[key], institutional); err != nil {
 				return err
 			}
 		}
@@ -1376,10 +1382,12 @@ func schemaEmailKeys(schema *configschema.Schema, section string) map[string]boo
 // a valid proof-only token (user-directed 2026-10-13, trust rule §3.4). An
 // unchanged value or an empty (cleared) value needs no proof. `section` is ""
 // for catalog.colleges columns (basic) or the 1:1 section table slug otherwise.
-func (s *PortalService) requireEmailProof(ctx context.Context, tx pgx.Tx, collegeID, section, key, value, token string) error {
-	if s.emailSecret == "" {
-		return nil
-	}
+//
+// When institutional is true the changed value must additionally be on a
+// non-free-mail domain (user-directed 2026-10-16). This check is unconditional
+// — it runs even when the OTP_EMAIL_SECRET is unset (local/dev), so it can
+// never be disabled by the proof-token toggle.
+func (s *PortalService) requireEmailProof(ctx context.Context, tx pgx.Tx, collegeID, section, key, value, token string, institutional bool) error {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {
 		return nil
@@ -1399,6 +1407,12 @@ func (s *PortalService) requireEmailProof(ctx context.Context, tx pgx.Tx, colleg
 		stored = v
 	}
 	if strings.EqualFold(trimmed, strings.TrimSpace(stored)) {
+		return nil
+	}
+	if institutional && !collegeemail.IsInstitutional(trimmed) {
+		return phttp.NewBadRequest(collegeemail.Message)
+	}
+	if s.emailSecret == "" {
 		return nil
 	}
 	if err := emailverify.Verify(s.emailSecret, token, trimmed, emailverify.PurposeCollegeProfileEdit); err != nil {

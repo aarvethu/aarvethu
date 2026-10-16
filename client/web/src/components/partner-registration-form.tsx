@@ -23,6 +23,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
 import { useCollegeCategories } from '@/hooks/use-college-categories';
 import { isEmailShape } from '@/lib/email';
+import { isInstitutionalEmail, INSTITUTIONAL_EMAIL_MESSAGE } from '@/lib/college-email';
 
 /** Button label shown while submitting. Defaults to 'Register institution'. */
 export function PartnerRegistrationForm({
@@ -82,12 +83,14 @@ export function PartnerRegistrationForm({
     if (!form.ownership) errors.push('Select an ownership type.');
     if (!form.name) errors.push('Institution name is required.');
     if (!isEmailShape(form.officialEmail)) errors.push('Enter a valid official email.');
+    else if (!isInstitutionalEmail(form.officialEmail)) errors.push(INSTITUTIONAL_EMAIL_MESSAGE);
     if (!officialEmailToken) errors.push('Please verify the official email.');
     if (!form.repName) errors.push('Official representative name is required.');
     if (form.repEmail && !isEmailShape(form.repEmail)) errors.push('Enter a valid representative email.');
     if (form.repEmail && !repEmailToken) errors.push('Please verify the representative email.');
     if (!form.state || !form.city) errors.push('State and city are required.');
     if (!isEmailShape(form.loginEmail)) errors.push('Enter a valid login email for the college portal.');
+    else if (!isInstitutionalEmail(form.loginEmail)) errors.push(INSTITUTIONAL_EMAIL_MESSAGE);
     if (!loginEmailToken) errors.push('Please verify the college portal login email.');
     if (errors.length) {
       notify(errors[0]);
@@ -184,6 +187,7 @@ export function PartnerRegistrationForm({
             value={form.officialEmail}
             onChange={set('officialEmail')}
             purpose="verify:college-official"
+            institutional
             onVerified={setOfficialEmailToken}
           />
           <Field label="Official phone">
@@ -273,6 +277,7 @@ export function PartnerRegistrationForm({
             value={form.loginEmail}
             onChange={set('loginEmail')}
             purpose="verify:college-login"
+            institutional
             onVerified={setLoginEmailToken}
           />
         </div>

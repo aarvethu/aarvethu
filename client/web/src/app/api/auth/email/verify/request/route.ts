@@ -17,6 +17,7 @@ import { getConfig } from '@/lib/otp/config';
 import { randomDigits, hashOTP } from '@/lib/otp/crypto';
 import { isEmail, normalizeEmail } from '@/lib/otp/validator';
 import { isVerifyPurpose } from '@/lib/otp/purposes';
+import { isInstitutionalEmail, INSTITUTIONAL_EMAIL_MESSAGE, INSTITUTIONAL_EMAIL_CODE } from '@/lib/college-email';
 import { storeOTP, otpStoreBackend } from '@/lib/otp/otp-store';
 import { sendOTP } from '@/lib/otp/mailer';
 import { otpEmailHtml, otpEmailText, VERIFY_SUBJECT } from '@/lib/otp/template';
@@ -31,6 +32,16 @@ import {
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+// College identity purposes that must never be proven with a free-mail address
+// (user-directed 2026-10-16). The representative purpose is intentionally
+// absent — it names a person. The guide/landing/partner/staff purposes stay
+// free-mail friendly.
+const COLLEGE_INSTITUTIONAL_PURPOSES = new Set<string>([
+  'verify:college-login',
+  'verify:college-official',
+  'verify:college-profile-edit',
+]);
 
 export async function POST(request: Request): Promise<NextResponse> {
   let payload: { email?: unknown; purpose?: unknown };
@@ -48,6 +59,16 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
   const email = normalizeEmail(payload.email);
   const purpose = payload.purpose;
+
+  // Institutional-email policy: no free-mail address may be proven for a
+  // college identity purpose. Blocks before store/send.
+  if (COLLEGE_INSTITUTIONAL_PURPOSES.has(purpose) && !isInstitutionalEmail(email)) {
+    console.warn(JSON.stringify({ event: 'otp_verify_request_college_freemail', purpose }));
+    return NextResponse.json(
+      { error: INSTITUTIONAL_EMAIL_MESSAGE, code: INSTITUTIONAL_EMAIL_CODE },
+      { status: 403 },
+    );
+  }
 
   const ip = clientIP(request.headers);
   const device = devicePrefix(request.headers.get('X-Device-Hash'));

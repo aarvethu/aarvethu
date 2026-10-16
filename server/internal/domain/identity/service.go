@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/aarvethu/server/internal/platform/collegeemail"
 	"github.com/aarvethu/server/internal/platform/config"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	"github.com/golang-jwt/jwt/v5"
@@ -116,6 +117,19 @@ func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest) 
 		}
 		if req.OfficialEmail == "" || !emailRegex.MatchString(req.OfficialEmail) {
 			return nil, phttp.NewBadRequest("Enter a valid official email.")
+		}
+		// Institutional-email policy (user-directed 2026-10-16): a college's
+		// portal login email AND official email must be on the institution's own
+		// domain. The representative email is intentionally NOT checked — it
+		// names a person and real colleges use a personal mailbox for it. The
+		// check is unconditional (never gated on OTP_EMAIL_SECRET), so a direct
+		// POST /auth/register cannot bypass it. Mirrors the web form gate and
+		// the support CreateCollegeAccount path.
+		if !collegeemail.IsInstitutional(req.Email) {
+			return nil, phttp.NewBadRequest("Use the institution's official email domain.")
+		}
+		if !collegeemail.IsInstitutional(req.OfficialEmail) {
+			return nil, phttp.NewBadRequest("Use the institution's official email domain.")
 		}
 		if req.RepName == "" {
 			return nil, phttp.NewBadRequest("Official representative name is required.")

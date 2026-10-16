@@ -32,6 +32,10 @@ func TestCaptureValidationRejectsBadInput(t *testing.T) {
 		{"missing name", CreateInput{Kind: "guide", Name: "  ", Email: "a@b.co"}},
 		{"long name", CreateInput{Kind: "guide", Name: strings.Repeat("x", 121), Email: "a@b.co"}},
 		{"bad email", CreateInput{Kind: "guide", Name: "Asha", Email: "not-an-email"}},
+		// Institutional-email policy (2026-10-16): the learning and career
+		// tracks represent an organisation, so a free-mail contact is rejected.
+		{"freemail learning", CreateInput{Kind: "learning", Name: "Asha", Email: "asha@gmail.com"}},
+		{"freemail career", CreateInput{Kind: "career", Name: "Asha", Email: "asha@yahoo.com"}},
 		{"bad phone", CreateInput{Kind: "guide", Name: "Asha", Email: "a@b.co", Phone: "12345"}},
 		{"long message", CreateInput{Kind: "guide", Name: "Asha", Email: "a@b.co", Message: strings.Repeat("x", 1001)}},
 	}

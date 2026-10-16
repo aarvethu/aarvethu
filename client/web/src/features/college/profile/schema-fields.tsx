@@ -285,6 +285,7 @@ export function SchemaFieldsPanel({ section, college }: { section: string; colle
                 onChange={(v) => draft.setValue({ ...draft.value, [field.key]: v })}
                 purpose="verify:college-profile-edit"
                 requireOtp={emailChanged(field)}
+                institutional={emailChanged(field) && !(section === 'representative' && field.key === 'email')}
                 required={field.required}
                 onVerified={(token) => setEmailTokens((prev) => ({ ...prev, [field.key]: token }))}
                 compact

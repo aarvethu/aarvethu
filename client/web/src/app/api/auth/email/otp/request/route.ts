@@ -15,6 +15,8 @@ import { NextResponse } from 'next/server';
 import { getConfig } from '@/lib/otp/config';
 import { randomDigits, hashOTP } from '@/lib/otp/crypto';
 import { isEmail, isRole, normalizeEmail } from '@/lib/otp/validator';
+import { isInstitutionalEmail, INSTITUTIONAL_EMAIL_MESSAGE, INSTITUTIONAL_EMAIL_CODE } from '@/lib/college-email';
+import { isRegisteredCollegeEmail } from '@/lib/otp/college-guard';
 import { storeOTP, otpStoreBackend } from '@/lib/otp/otp-store';
 import { sendOTP } from '@/lib/otp/mailer';
 import { otpEmailHtml, otpEmailText, OTP_SUBJECT } from '@/lib/otp/template';
@@ -73,6 +75,23 @@ export async function POST(request: Request): Promise<NextResponse> {
       { error: 'Too many requests — please wait a moment and try again.' },
       { status: 429, headers: rateLimitHeaders(limited, true) },
     );
+  }
+
+  // Institutional-email policy (user-directed 2026-10-16): a college identity
+  // may not use a free-mail provider. Existing free-mail colleges are
+  // grandfathered (the probe reports them registered); an unknown free-mail
+  // address is refused here, BEFORE any code is generated/stored/mailed.
+  if (role === 'college' && !isInstitutionalEmail(email)) {
+    const registered = await isRegisteredCollegeEmail(email);
+    if (registered === false) {
+      console.warn(
+        JSON.stringify({ event: 'otp_request_college_freemail', ip_class: ipClass(ip) }),
+      );
+      return NextResponse.json(
+        { error: INSTITUTIONAL_EMAIL_MESSAGE, code: INSTITUTIONAL_EMAIL_CODE },
+        { status: 403 },
+      );
+    }
   }
 
   const cfg = getConfig();

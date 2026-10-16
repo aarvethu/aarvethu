@@ -32,6 +32,11 @@ import { StudentCard } from "@/components/ui/student-card";
 import { StudentInlineError } from "@/components/ui/student-feedback";
 import { usePartnerRequest, type PartnerTrack } from "@/hooks/use-partner-request";
 import { isEmailShape } from "@/lib/email";
+import {
+  isInstitutionalEmail,
+  ORGANISATION_EMAIL_MESSAGE,
+  ORGANISATION_EMAIL_SHORT_MESSAGE,
+} from "@/lib/college-email";
 
 const TRACK_IDS: PartnerTrack[] = ["college", "guide", "learning", "career"];
 
@@ -286,6 +291,10 @@ function LightweightPartnerForm({
     setError("");
     if (!name.trim()) return setError("Please enter your name.");
     if (!isEmailShape(email)) return setError("Please enter a valid email.");
+    // Learning / career partners represent an organisation, so their contact
+    // email must be on the organisation's own domain (user-directed
+    // 2026-10-16). The guide track is a person and stays free-mail friendly.
+    if (needsOrg && !isInstitutionalEmail(email)) return setError(ORGANISATION_EMAIL_MESSAGE);
     if (!emailToken) return setError("Please verify your email before sending.");
     if (phone && !/^[6-9]\d{9}$/.test(phone))
       return setError("Enter a valid 10-digit mobile number.");
@@ -332,10 +341,12 @@ function LightweightPartnerForm({
               <TInput value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
             </Field>
             <EmailOtpField
-              label="Email"
+              label={needsOrg ? "Organisation email" : "Email"}
               value={email}
               onChange={setEmail}
               purpose="verify:partner-request"
+              institutional={needsOrg}
+              institutionalMessage={ORGANISATION_EMAIL_SHORT_MESSAGE}
               onVerified={setEmailToken}
               hint="We verify this so we can reach you"
             />

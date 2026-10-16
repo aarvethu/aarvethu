@@ -11,6 +11,8 @@ import { NextResponse } from 'next/server';
 import { getConfig } from '@/lib/otp/config';
 import { hashOTP } from '@/lib/otp/crypto';
 import { isEmail, isRole, isOtpCode, normalizeEmail } from '@/lib/otp/validator';
+import { isInstitutionalEmail, INSTITUTIONAL_EMAIL_MESSAGE, INSTITUTIONAL_EMAIL_CODE } from '@/lib/college-email';
+import { isRegisteredCollegeEmail } from '@/lib/otp/college-guard';
 import { consumeOTP, otpStoreBackend } from '@/lib/otp/otp-store';
 import { mintSession } from '@/lib/otp/bridge';
 import {
@@ -76,6 +78,23 @@ export async function POST(request: Request): Promise<NextResponse> {
       { error: 'Too many requests — please wait a moment and try again.' },
       { status: 429, headers: rateLimitHeaders(limited, true) },
     );
+  }
+
+  // Defence-in-depth institutional-email policy (user-directed 2026-10-16):
+  // an unknown free-mail college address is refused before the code is
+  // consumed, so it can never reach the mint. A registered free-mail college is
+  // grandfathered and continues to the mint.
+  if (role === 'college' && !isInstitutionalEmail(email)) {
+    const registered = await isRegisteredCollegeEmail(email);
+    if (registered === false) {
+      console.warn(
+        JSON.stringify({ event: 'otp_verify_college_freemail', ip_class: ipClass(ip) }),
+      );
+      return NextResponse.json(
+        { error: INSTITUTIONAL_EMAIL_MESSAGE, code: INSTITUTIONAL_EMAIL_CODE },
+        { status: 403 },
+      );
+    }
   }
 
   // Hashing the email keeps raw PII out of the shared Valkey strike keyspace.
