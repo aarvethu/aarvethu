@@ -29,7 +29,7 @@ export function SiteFooter() {
   const socials = [
     { icon: <I.Linkedin size={18} />, label: 'LinkedIn', href: 'https://www.linkedin.com/company/aarvethu' },
     { icon: <I.Twitter size={18} />, label: 'Twitter', href: 'https://twitter.com/aarvethu' },
-    { icon: <I.Instagram size={18} />, label: 'Instagram', href: 'https://www.instagram.com/aarvethu' },
+    { icon: <I.Instagram size={18} />, label: 'Instagram', href: 'https://www.instagram.com/aarvethu?mdxt=bWNwZzZnYm1yZmI1' },
     { icon: <I.Youtube size={18} />, label: 'YouTube', href: 'https://www.youtube.com/@aarvethu' },
   ];
 
