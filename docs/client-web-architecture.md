@@ -2278,13 +2278,15 @@ the Confusion band.
   gradient bordered by `hsl(var(--lumina-primary) / 0.18)`; icon tiles are
   `rounded-xl`, number badges `rounded-full`, CTAs through `Btn` (`rounded-xl`).
   Inner content cards are gone (the band is the only content surface).
-- **3D icons (shrunk):** CSS-composited depth tiles — an offset extruded slab
-  (`translate-x/y-1`, `bg-lumina-primary/25`) behind a `linear-gradient` blue face
-  with a `bg-white/25` gloss bar and a `h-5 w-5 text-[10px]` number badge. Tiles
-  are `h-10 w-10` (`lg:h-12 lg:w-12`), down from the former `h-14 w-14`. The final
-  step ("Admission Secured") gets the emphasised/solid treatment (stronger slab,
-  ring) and a check badge as the outcome. Built from the existing stroke icons;
-  no fabricated artwork.
+- **Flat icon tiles:** a single `rounded-xl` tint tile (`bg hsl(--lumina-primary /
+  0.16)` with the icon in `hsl(--lumina-primary)`) carrying the existing flat
+  stroke icon, plus a `h-5 w-5 text-[10px]` number badge. Tiles are `h-10 w-10`
+  (`lg:h-12 lg:w-12`), down from the former `h-14 w-14`. The final step
+  ("Admission Secured") gets the solid blue fill with white glyphs and a check
+  badge as the outcome. The former CSS-composited depth treatment (extruded
+  `translate-x/y-1` slab, `linear-gradient` face, `bg-white/25` gloss bar, 3D
+  perspective tilt) was **flattened 2026-10-17** — depth must not be faked with
+  CSS (AGENTS §0.1). Hover is a plain `y: -4` lift; no fabricated artwork.
 - **Animation — framer-motion first use (user-directed deviation):**
   `framer-motion@^11` is added as a dependency (React 18 / Next 14 compatible)
   and imported only from this `'use client'` file. Header fades up; step nodes
@@ -3598,8 +3600,8 @@ shipped; the directory is a reference prototype only.
 canvas, ink `#0F1B3D`, blue `#0052CC`, single-action orange `#FF6600`,
 mint/butter/peach/sky tiles) and `fontFamily.display`; `tokens.ts` `T.bg`/`T.sand`
 and `CANVAS_BG` flip `#F7F9FC → #FBF8F1`; `globals.css` appends (never replaces)
-the `.ed-*` card/motion/prose utilities, the `--pi-*` public-icon tokens and the
-`.public-content` / `.public-profile` scopes. **Fonts stay self-hosted via
+the `.ed-*` card/motion/prose utilities and the `.public-content` /
+`.public-profile` scopes. **Fonts stay self-hosted via
 `next/font`** (Inter `--font-sans`, Bricolage Grotesque `--font-display`) — the
 prototype's Google `<link>` is intentionally not ported (AGENTS §3.3); the
 `font-display` stack and the `.ed-prose`/`.public-profile` heading rules reference
@@ -3607,14 +3609,15 @@ prototype's Google `<link>` is intentionally not ported (AGENTS §3.3); the
 
 **Shared kit + icons.** `components/editorial/kit.tsx` (EdPage/EdHeading/EdHero/
 EdSection/EdFeatureGrid/EdTrustSlab/EdCta/EdButton/Eyebrow/EdDefinitions/
-EdClosing) is the single public marketing framework; `icon-context.tsx` +
-`illustrative-icon.tsx` provide the dimensional SVG objects, gated by
-`PublicIconContext`. `app-shell.tsx` wraps the signed-out public tree (and the
-bare `/login`, `/guide-register`, `/verify-mobile` entry routes) in
-`PublicIconContext.Provider value={!user}` + `.public-icon-scope`, so
-**authenticated consoles keep their original flat glyphs** and provider/social
-brand marks stay unchanged; `ui/icons.tsx` and `lib/category-icons.tsx` read the
-context. `lib/utils.ts` adds a dependency-free `cn()` (no clsx/tailwind-merge —
+EdClosing) is the single public marketing framework. **Icons are flat React
+glyphs on every surface** — public pages and authenticated consoles alike:
+`ui/icons.tsx` stroke SVGs (`I.*`) and `lib/category-icons.tsx` `react-icons` FA5
+glyphs. The dimensional layer that shipped with this port (`icon-context.tsx`,
+`illustrative-icon.tsx`, `PublicIconContext`, the `app-shell.tsx` provider +
+`.public-icon-scope` wrapper, and the `--pi-*` tokens) was **removed 2026-10-17**;
+provider/social brand marks are unchanged and icon dimensions are stable. Do not
+reintroduce a 3D/icon-style layer (AGENTS §0.1). `lib/utils.ts` adds a
+dependency-free `cn()` (no clsx/tailwind-merge —
 the web client ships **zero new runtime deps**).
 
 **Pages.** `/` (landing hero rebuilt as a cream split layout), `/about`,

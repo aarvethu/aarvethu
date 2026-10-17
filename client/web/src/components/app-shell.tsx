@@ -37,7 +37,6 @@ import { I } from '@/components/ui/icons';
 import { FullScreenLoader } from '@/components/ui/full-screen-loader';
 import { STUDENT_SHELL, ROLE_SHELLS } from '@/components/nav-config';
 import { CollegeScoreBadge } from '@/features/college/score-badge';
-import { PublicIconContext } from '@/components/editorial/icon-context';
 
 // Student-domain routes that render inside the student shell (when the user is
 // a student). Guide/College/Admin/Support have their own shells (separate areas).
@@ -79,12 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // portals (/superadmin, /supportadmin).
   const BARE_ROUTES = ['/login', '/guide-register', '/verify-mobile', '/superadmin', '/supportadmin'];
   if (BARE_ROUTES.includes(pathname)) {
-    const publicEntry = ['/login', '/guide-register', '/verify-mobile'].includes(pathname);
-    return (
-      <PublicIconContext.Provider value={publicEntry}>
-        <div className={publicEntry ? 'public-icon-scope' : undefined}>{children}</div>
-      </PublicIconContext.Provider>
-    );
+    return <>{children}</>;
   }
 
   const isStudent = user?.role === 'student';
@@ -194,29 +188,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         ];
 
   return (
-    <PublicIconContext.Provider value={!user}>
-      <div className={!user ? 'public-icon-scope' : undefined}>
-        <UIContext.Provider
-          value={{
-            openLogin: () => router.push('/login'),
-            openRegister: () => router.push('/login'),
-          }}
-        >
-          <TopBar
-            session={user}
-            onLogin={() => router.push('/login')}
-            onOpenMobileNav={() => setMobileNavOpen(true)}
-          />
-          <main className={pathname === '/' ? undefined : 'pt-28'}>{children}</main>
-          {showFooter && <SiteFooter />}
-          <MobileNav
-            open={mobileNavOpen}
-            onClose={() => setMobileNavOpen(false)}
-            brand="AARVETHU"
-            links={mobileLinks}
-          />
-        </UIContext.Provider>
-      </div>
-    </PublicIconContext.Provider>
+    <UIContext.Provider
+      value={{
+        openLogin: () => router.push('/login'),
+        openRegister: () => router.push('/login'),
+      }}
+    >
+      <TopBar
+        session={user}
+        onLogin={() => router.push('/login')}
+        onOpenMobileNav={() => setMobileNavOpen(true)}
+      />
+      <main className={pathname === '/' ? undefined : 'pt-28'}>{children}</main>
+      {showFooter && <SiteFooter />}
+      <MobileNav
+        open={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
+        brand="AARVETHU"
+        links={mobileLinks}
+      />
+    </UIContext.Provider>
   );
 }

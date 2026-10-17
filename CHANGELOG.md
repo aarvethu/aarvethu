@@ -6,6 +6,74 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-17 — All 3D / dimensional icons reverted to flat React glyphs
+
+**Request.** Every icon made 3D on 2026-10-15 goes back to normal React icons
+across the whole web UI, and the AGENTS.md statements that mandated the
+dimensional system are corrected. Scope confirmed as the **shipped
+`client/web` only**; the `client/updatedwebui` reference prototype (Lovable-
+connected, untracked) stays frozen, and the mobile app and Go server are
+untouched. CSS-faked depth on icon tiles (the How-it-works extruded slabs) is in
+scope as well, since it reads as 3D.
+
+**Files.** `client/web/src/components/ui/icons.tsx`,
+`client/web/src/lib/category-icons.tsx`, `client/web/src/components/app-shell.tsx`,
+`client/web/src/components/how-it-works.tsx`,
+`client/web/src/styles/globals.css`, `AGENTS.md` §0.1,
+`docs/client-web-architecture.md` (§6.1bh design-tokens + shared-kit paragraphs,
+§2281 icon-tile paragraph).
+
+**What.** `ui/icons.tsx` now always renders the flat `24×24` / `strokeWidth=2` /
+`currentColor` SVG — the `PublicIconContext` branch, the internal
+`IconNameContext` name-passing and the `Object.fromEntries` wrapper are gone, so
+`export const I = BaseIcons` and every `<I.X size={…}/>` call site (~40 files) is
+byte-identical. `lib/category-icons.tsx` returns the raw `react-icons/fa` FA5
+glyph directly (`PUBLIC_NAMES`, the `publicGlyphs` cache and `withPublicStyle()`
+are gone; `FaGavel`/`FaMicroscope` were only referenced by the removed name map),
+so `categoryVisual()`'s `{ Icon, color }` contract, the admin taxonomy
+precedence (migration 074) and the exact-count tiles are unchanged.
+`app-shell.tsx` drops both `PublicIconContext.Provider`s and both
+`.public-icon-scope` divs. `editorial/icon-context.tsx` and
+`editorial/illustrative-icon.tsx` (~11.5 KB of layered motifs) are **deleted**;
+`editorial/kit.tsx` has no icon logic and is untouched. `globals.css` loses the
+whole `--pi-*` token block, `.public-icon`/`.pi-*`/`.pi-stop-*`/`.pi-tool-depth`
+classes, the `.public-icon-scope` drop-shadow + 36px sizing rules and the two
+`.public-content .public-icon-object` lines; the `.ed-*` utilities and the
+`.public-content`/`.public-profile` scopes are kept. The how-it-works `IconTile`
+drops the `[perspective:800px]` wrapper, the `translate-x/y-1` slab, the
+`linear-gradient` face, the `bg-white/25` gloss bar and the 3D `rotateX/rotateY`
+tilt in favour of one `rounded-xl` flat tint tile (`hsl(--lumina-primary / 0.16)`
+fill, blue glyphs, solid blue for the final step) with a plain `y: -4` hover
+lift and the existing `h-5 w-5` number badge. AGENTS.md §0.1 now states the flat
+rule and explicitly forbids a dimensional layer or CSS-faked depth.
+
+**Why.** The dimensional layer added a per-motif SVG framework and a public-only
+context switch for a single style decision, split one icon system across two
+files, added a `--pi-*` full-color token family that broke the
+"HSL-channels-only token format" rule, and contradicted §0.1's "extend the shared
+kit instead of inventing another marketing framework". The mandate in AGENTS.md
+would otherwise have caused the next task to re-add it. Deleting the source files
+rather than stubbing them is deliberate: a stub invites re-use.
+
+**Preserved.** Every icon's path/viewBox/size, a11y attributes and the brand
+marks (`Linkedin`/`Twitter`/`Instagram`/`Youtube`) rendering as before — those were
+already exempt from the dimensional branch. All payloads, validation, consent,
+session gates, permissions and redirects are untouched (no page logic changed);
+`app-shell.tsx` only lost two wrapper elements. No new dependency (`lucide-react`
+stays prototype-only, `react-icons@^5.7.0` unchanged). `react-icons` FA5 glyphs
+stay the category tiles on both public and console surfaces, so landing,
+`search-filters` and the admin categories panel keep their server-driven
+icon/color precedence. No automated browser suite was re-added; the retired E2E
+suites stay retired.
+
+**Roadmap blockers.** None. `client/updatedwebui` still carries the
+dimensional prototype (`icon-context.tsx`, `illustrative-icon.tsx`, `--pi-*` in
+`styles.css`, `UI_CONTRIBUTING.md` §3.6); that divergence is intentional per
+AGENTS.md §0 — the prototype is a reference only and its pushed history is never
+rewritten — but a reviewer must not "re-port" the 3D layer back into `client/web`.
+
+---
+
 ## 2026-10-17 — Public headers land at landing parity: titles open cold, kickers gone
 
 **Request.** The editorial pages drifted from the landing page's header

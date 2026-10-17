@@ -77,10 +77,9 @@ const STAGES: { key: string; title: string; description: string; icon: ReactNode
 
 const REVEAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-// IconTile — the CSS-composited "3D" tile: an offset extruded slab behind a
-// gradient face with a gloss highlight, plus the stage number badge (the final
-// stage shows a check as the outcome). Tilt-on-hover is skipped entirely under
-// reduced motion.
+// IconTile — the flat stage tile: one rounded-xl blue tint tile with the flat
+// stroke icon, plus the stage number badge (the final stage shows a check as the
+// outcome). Hover lift/tap scale are skipped entirely under reduced motion.
 function IconTile({
   index,
   total,
@@ -94,31 +93,18 @@ function IconTile({
 }) {
   const last = index === total - 1;
   return (
-    <div className="relative [perspective:800px]">
+    <div className="relative">
       <motion.div
-        className="relative h-10 w-10 lg:h-12 lg:w-12"
-        whileHover={reduced ? undefined : { rotateX: -8, rotateY: 10, y: -4 }}
+        className="grid h-10 w-10 place-items-center rounded-xl text-white lg:h-12 lg:w-12"
+        whileHover={reduced ? undefined : { y: -4 }}
         whileTap={reduced ? undefined : { scale: 0.96 }}
         transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+        style={{
+          backgroundColor: `hsl(var(--lumina-primary) / ${last ? 1 : 0.16})`,
+          color: last ? undefined : 'hsl(var(--lumina-primary))',
+        }}
       >
-        <span
-          aria-hidden
-          className={`absolute inset-0 translate-x-1 translate-y-1 rounded-xl ${
-            last ? 'bg-lumina-primary/40' : 'bg-lumina-primary/25'
-          }`}
-        />
-        <span
-          className={`relative grid h-10 w-10 place-items-center rounded-xl text-white shadow-lg lg:h-12 lg:w-12 ${
-            last ? 'ring-2 ring-lumina-primary ring-offset-2 ring-offset-lumina-background' : ''
-          }`}
-          style={{
-            background:
-              'linear-gradient(145deg, hsl(var(--lumina-primary)), hsl(var(--lumina-primary) / 0.72))',
-          }}
-        >
-          <span aria-hidden className="absolute inset-x-1 top-1 h-2.5 rounded-full bg-white/25" />
-          {children}
-        </span>
+        {children}
       </motion.div>
       <span className="absolute -right-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-white text-[10px] font-bold text-lumina-primary shadow ring-1 ring-lumina-primary/30">
         {last ? <I.Check size={11} /> : index + 1}

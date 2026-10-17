@@ -429,43 +429,6 @@ body {
 .ed-prose p, .ed-prose li { color: #4a5470; line-height: 1.75; font-size: 0.975rem; }
 .ed-prose a { color: #0052cc; text-decoration: underline; text-underline-offset: 3px; }
 
-/* Public SVG illustration tokens: blue objects, mint verification, butter detail. */
-:root {
-  --pi-blue: #0052CC;
-  --pi-deep: #0A2A6B;
-  --pi-sky: #DDE8FF;
-  --pi-paper: #FFFFFF;
-  --pi-mint: #D3F1E3;
-  --pi-green: #0F7A52;
-  --pi-gold: #FFEDB0;
-  --pi-gold-deep: #CDA84E;
-  --pi-tool-shadow: rgba(15, 27, 61, 0.18);
-}
-.public-icon { flex-shrink: 0; overflow: visible; vertical-align: middle; }
-.pi-edge { fill: var(--pi-deep); }
-.pi-blue { fill: var(--pi-blue); }
-.pi-paper { fill: var(--pi-paper); }
-.pi-green { fill: var(--pi-green); }
-.pi-gold { fill: var(--pi-gold); }
-.pi-gold-deep { fill: var(--pi-gold-deep); }
-.pi-blue-stroke { stroke: var(--pi-blue); stroke-width: 3; }
-.pi-edge-stroke { stroke: var(--pi-deep); stroke-width: 3; }
-.pi-green-stroke { stroke: var(--pi-green); stroke-width: 3; }
-.pi-paper-stroke { stroke: var(--pi-paper); stroke-width: 2.5; }
-.pi-gold-stroke { stroke: var(--pi-gold); stroke-width: 3; }
-.pi-shine { fill: none; stroke: var(--pi-paper); stroke-width: 2.5; opacity: 0.75; }
-.pi-stop-blue { stop-color: var(--pi-blue); }
-.pi-stop-deep { stop-color: var(--pi-deep); }
-.pi-stop-sky { stop-color: var(--pi-sky); }
-.pi-stop-paper { stop-color: var(--pi-paper); }
-.pi-stop-mint { stop-color: var(--pi-mint); }
-.pi-stop-green { stop-color: var(--pi-green); }
-.pi-tool-depth { opacity: 0.18; }
-.public-icon-scope svg.lucide { filter: drop-shadow(1px 2px 0 var(--pi-tool-shadow)); }
-/* Decorative objects get room to read; controls keep their original dimensions. */
-.public-icon-scope .ed-card .public-icon-object:not(button *, a *),
-.public-icon-scope article .public-icon-object:not(button *, a *) { width: 36px; height: 36px; }
-
 /* Opt-in public content compositions; never inherited by landing/legal or role shells. */
 :root {
   --ed-cta-shadow: 0 10px 24px -12px color-mix(in srgb, #FF6600 70%, transparent);
@@ -479,10 +442,8 @@ body {
 .public-content h1, .public-content h2, .public-content h3 { letter-spacing: 0; }
 .public-content button:not([role="tab"]) { white-space: normal; }
 .public-profile [role="tab"] { flex-shrink: 0; white-space: nowrap; }
-.public-content .public-icon-object { max-width: 36px; max-height: 36px; }
 .public-content .aur-input { border-color: var(--ed-content-line); color: var(--ed-content-ink); }
 .public-content .aur-input:focus { border-color: var(--ed-content-blue); }
-.public-content .public-icon-object { flex-shrink: 0; }
 .public-profile .aur-card { border-radius: 8px; box-shadow: none; }
 .public-profile .lumina-page-shell { padding: 0; }
 .public-profile { --lumina-foreground: 224 61% 15%; --lumina-muted-foreground: 224 20% 36%; --lumina-border: 40 33% 86%; --lumina-info: 216 100% 40%; }

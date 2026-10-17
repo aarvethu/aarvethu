@@ -56,11 +56,15 @@ Next.js + Go + React Native (see below).
 - Public headings use `font-display`, body uses the existing sans stack; fonts
   load **self-hosted through `next/font`** (`--font-display` / `--font-sans`),
   never the prototype's Google `<link>` (§3.3).
-- Shared icons read `PublicIconContext` for the dimensional SVG objects on
-  signed-out public/entry pages; role shells retain the original flat glyphs and
-  provider/social brand marks stay unchanged. Extend `illustrative-icon.tsx` and
-  the central `--pi-*` tokens; stable icon dimensions preserve interaction
-  meaning.
+- Shared icons are **flat React glyphs on every surface** — public pages and
+  authenticated consoles alike: the hand-drawn stroke SVGs in
+  `components/ui/icons.tsx` (`I.*`, 24×24, `strokeWidth=2`, `currentColor`) and
+  the `react-icons/fa` FA5 glyphs in `lib/category-icons.tsx`. No dimensional/3D
+  icon layer: there is no `PublicIconContext`, `illustrative-icon.tsx`,
+  `public-icon-scope` wrapper, or `--pi-*` token family (all removed 2026-10-17).
+  Provider/social brand marks stay unchanged, and stable icon dimensions
+  preserve interaction meaning. Depth must not be faked with CSS either — no
+  extruded slabs, gradient faces or gloss bars on icon tiles.
 - Decorative art uses ES module imports from `src/assets/` with intrinsic sizes
   (eager hero, lazy supporting) so there is no layout shift.
 - See `docs/client-web-architecture.md` §6.1bh for the full port record.

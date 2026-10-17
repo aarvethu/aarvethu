@@ -1,12 +1,9 @@
  'use client';
  // icons.tsx — ported from reference lines 24–70.
  // Each icon is a function component preserving exact stroke, viewBox, and path data.
- import React from 'react';
- import { PublicIconContext } from '@/components/editorial/icon-context';
- import { IllustrativeIcon } from '@/components/editorial/illustrative-icon';
- const IconNameContext = React.createContext('');
- 
-  type IconProps = {
+import React from 'react';
+
+   type IconProps = {
     size?: number;
     color?: string;
     fill?: string;
@@ -16,10 +13,6 @@
   };
 
   const Icon: React.FC<IconProps & { path: React.ReactNode }> = ({ path, size = 16, color = 'currentColor', fill = 'none', stroke, ...rest }) => {
-    const publicStyle = React.useContext(PublicIconContext);
-    const name = React.useContext(IconNameContext);
-    const brandMark = ['Linkedin', 'Twitter', 'Instagram', 'Youtube'].includes(name);
-    if (publicStyle && !brandMark) return <IllustrativeIcon name={name} size={size} fallback={path} color={color} {...rest} />;
     return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke={stroke !== undefined ? stroke : color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...rest}>
       {path}
@@ -121,7 +114,4 @@
     Youtube: (p: IconProps) => <Icon {...p} fill="currentColor" stroke="none" path={<path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.55 12 3.55 12 3.55s-7.5 0-9.38.5A3.02 3.02 0 0 0 .5 6.19C0 8.07 0 12 0 12s0 3.93.5 5.81a3.02 3.02 0 0 0 2.12 2.14c1.88.5 9.38.5 9.38.5s7.5 0 9.38-.5a3.02 3.02 0 0 0 2.12-2.14C24 15.93 24 12 24 12s0-3.93-.5-5.81ZM9.55 15.57V8.43L15.82 12l-6.27 3.57Z" />} />,
   };
 
- export const I = Object.fromEntries(Object.entries(BaseIcons).map(([name, Component]) => [
-   name,
-   (props: IconProps) => <IconNameContext.Provider value={name}><Component {...props} /></IconNameContext.Provider>,
- ])) as typeof BaseIcons;
+export const I = BaseIcons;
