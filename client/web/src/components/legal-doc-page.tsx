@@ -22,7 +22,7 @@ import { StudentSkeleton } from '@/components/ui/student-feedback';
 import { useLegalDoc, type LegalDocType } from '@/hooks/use-legal-doc';
 import { ApiError } from '@/lib/api-client';
 import { RichText } from '@/components/rich-text';
-import { EdPage, EdContainer, Eyebrow } from '@/components/editorial/kit';
+import { EdPage, EdContainer } from '@/components/editorial/kit';
 import legalArt from '@/assets/illustrations/legal.jpg';
 
 interface DocMeta {
@@ -128,8 +128,7 @@ export const LegalDocPage: React.FC<{ docKey: LegalDocType }> = ({ docKey }) => 
         <div className="ed-grain pointer-events-none absolute inset-0 opacity-60" />
         <EdContainer className="relative grid items-center gap-10 lg:grid-cols-[1.4fr_1fr]">
           <div className="ed-rise">
-            <Eyebrow>Legal &amp; policies</Eyebrow>
-            <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.05] tracking-tight md:text-5xl">{meta.title}</h1>
+            <h1 className="font-display text-4xl font-extrabold leading-[1.05] tracking-tight md:text-5xl">{meta.title}</h1>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-ed-body md:text-lg">{meta.lead}</p>
             {data && (
               <div className="mt-6 flex flex-wrap gap-2 text-xs font-semibold">

@@ -94,6 +94,31 @@ headless Chrome against `next dev` at 1440×1000 and 390×844 over `/about`,
 residual `mt-5` gap, no layout shift, and the `founding100` campaign pills still
 render. Screenshots in `/tmp/browser/` (throwaway, per AGENTS §0.2).
 
+### Follow-up — the legal/document reader too
+
+The first pass deliberately left `client/web/src/components/legal-doc-page.tsx`
+alone ("not doing: touching legal/doc/footer kickers"). On review that exclusion
+was wrong: "Legal & policies" is the same title kicker, above the same kind of
+h1, and was the last one on any public surface.
+
+- `client/web/src/components/legal-doc-page.tsx` — the `<Eyebrow>Legal &
+  policies</Eyebrow>` above the document h1 is removed (with the `h1`'s now-
+  orphaned `mt-5`), and `Eyebrow` is dropped from the kit import. This is the
+  shared reader behind **all six** legal documents (`/terms`, `/privacy`,
+  `/fees`, `/refund-policy`, `/support-sla` and the `/contact`-linked legal
+  rows), so one edit changed all of them.
+
+Not touched, and deliberately: the reader's `Documents` sidebar head, its
+`Related` list head and the `college-profile` "College at a glance" aside head —
+those are navigation and panel labels, not lines competing above a title, the
+same reason the `Topics` and `/contact` card heads were kept. Document
+metadata, versioning, the slug-id deep links and the sanitizer/section
+rendering are untouched.
+
+Verified: `npx tsc --noEmit`, `npm run lint` (pre-existing warnings only),
+`npm run build` (40/40 pages), plus a headless-Chrome capture of `/terms` at
+1440×900 and 390×844 in `/tmp/browser/`.
+
 ---
 
 ## 2026-10-16 — Fix `?tab=courses` 500s: apply 086 to Neon, stop the retry storm, render the failure
