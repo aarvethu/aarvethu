@@ -133,7 +133,6 @@ export default function HowItWorksPage() {
     <EdPage>
       <div className="public-content">
         <EdHeading
-          label="The admissions journey"
           title="How AARVETHU works."
           lead="Six connected stages, from exploring colleges to accepting an offer. Move at your pace; review the details before each commitment."
         >
@@ -159,8 +158,7 @@ export default function HowItWorksPage() {
         <EdContainer>
           <div className="grid items-center gap-8 border-b border-ed-line py-8 md:grid-cols-[1fr_1.2fr]">
             <div>
-              <p className="text-xs font-semibold uppercase text-ed-blue">Before you commit</p>
-              <h2 className="mt-4 font-display text-3xl font-bold">Start with the facts.</h2>
+              <h2 className="font-display text-3xl font-bold">Start with the facts.</h2>
               <p className="mt-4 max-w-md text-sm leading-relaxed text-ed-body">
                 Review course requirements, fees and seat verification. College-published
                 information is a starting point, not an admission guarantee.

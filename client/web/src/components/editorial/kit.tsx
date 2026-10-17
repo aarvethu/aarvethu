@@ -87,14 +87,18 @@ export function EdButton({
   );
 }
 
-/** Content-led structures are opt-in; existing landing/legal compositions remain intact. */
+/**
+ * Page headings open cold on the title, matching the landing hero pattern: the
+ * `label` kicker is optional and omitted on public pages so nothing competes
+ * above the h1. Supply it only where a kicker is genuinely wanted.
+ */
 export function EdHeading({
   label,
   title,
   lead,
   children,
 }: {
-  label: string;
+  label?: string;
   title: string;
   lead?: ReactNode;
   children?: ReactNode;
@@ -102,11 +106,17 @@ export function EdHeading({
   return (
     <header className="border-b border-ed-line py-10 md:py-14">
       <EdContainer>
-        <p className="flex items-center gap-2 text-xs font-semibold uppercase text-ed-blue">
-          <span className="h-1.5 w-1.5 rounded-full bg-ed-blue" />
-          {label}
-        </p>
-        <h1 className="mt-5 max-w-5xl font-display text-4xl font-bold leading-[1.08] tracking-normal text-ed-ink sm:text-5xl lg:text-6xl">
+        {label && (
+          <p className="flex items-center gap-2 text-xs font-semibold uppercase text-ed-blue">
+            <span className="h-1.5 w-1.5 rounded-full bg-ed-blue" />
+            {label}
+          </p>
+        )}
+        <h1
+          className={`max-w-5xl font-display text-4xl font-bold leading-[1.08] tracking-normal text-ed-ink sm:text-5xl lg:text-6xl ${
+            label ? "mt-5" : ""
+          }`}
+        >
           {title}
         </h1>
         {lead && (
@@ -180,7 +190,8 @@ export function EdHero({
   meta,
   tone = "sky",
 }: {
-  eyebrow: string;
+  /** Optional kicker pill; omitted on public heroes so the h1 leads cold. */
+  eyebrow?: string;
   title: string;
   /** Trailing words rendered with the butter highlighter. */
   highlight?: string;
@@ -197,8 +208,12 @@ export function EdHero({
       <div className="ed-grain pointer-events-none absolute inset-0 opacity-60" />
       <EdContainer className="relative grid items-center gap-10 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
         <div className="ed-rise">
-          <Eyebrow>{eyebrow}</Eyebrow>
-          <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.04] tracking-tight text-ed-ink sm:text-5xl lg:text-[3.6rem]">
+          {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+          <h1
+            className={`font-display text-4xl font-extrabold leading-[1.04] tracking-tight text-ed-ink sm:text-5xl lg:text-[3.6rem] ${
+              eyebrow ? "mt-5" : ""
+            }`}
+          >
             {title}
             {highlight && (
               <>

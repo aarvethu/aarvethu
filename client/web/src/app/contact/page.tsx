@@ -108,7 +108,6 @@ export default function ContactPage() {
   return (
     <EdPage>
       <EdHero
-        eyebrow="Contact & grievances"
         title="Real people, real answers —"
         highlight="on a timeline."
         lead={`${tradingName} is operated by ${legalName}. Reach support for anything day-to-day, or our Grievance Officer if we got something wrong.`}
@@ -132,7 +131,7 @@ export default function ContactPage() {
         }
       />
 
-      <EdSection band eyebrow="Two routes" title="Pick the door that fits your question.">
+      <EdSection band title="Pick the door that fits your question.">
         <div className="grid gap-5 lg:grid-cols-2">
           <div className="ed-card divide-y divide-ed-line overflow-hidden">
             <div className="bg-ed-sky/60 p-6 md:p-8">
@@ -174,7 +173,7 @@ export default function ContactPage() {
         </div>
       </EdSection>
 
-      <EdSection eyebrow="In writing" title="What we commit to is versioned and dated.">
+      <EdSection title="What we commit to is versioned and dated.">
         <div className="grid gap-4 md:grid-cols-3">
           {[
             { href: '/support-sla', t: 'Service levels & timelines', d: 'Review, support, refund and appeal timelines.' },

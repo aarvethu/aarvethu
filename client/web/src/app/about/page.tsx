@@ -160,7 +160,6 @@ export default function AboutPage() {
     <EdPage>
       <div className="public-content">
         <EdHeading
-          label="About the platform"
           title="AARVETHU. Admissions, connected."
           lead="College discovery, applications and admissions management in one place. Clear information for students. A connected workflow for colleges."
         >
@@ -176,10 +175,7 @@ export default function AboutPage() {
         <EdContainer>
           <div className="grid border-b border-ed-line md:grid-cols-[1fr_1.2fr]">
             <div className="flex flex-col justify-center py-8 md:pr-12">
-              <p className="text-xs font-semibold uppercase text-ed-blue">
-                From information to a decision
-              </p>
-              <h2 className="mt-4 font-display text-3xl font-bold leading-tight">
+              <h2 className="font-display text-3xl font-bold leading-tight">
                 A clearer view of your next step.
               </h2>
               <p className="mt-4 max-w-md text-sm leading-relaxed text-ed-body">
@@ -216,10 +212,7 @@ export default function AboutPage() {
         <EdSection>
           <div className="grid gap-10 lg:grid-cols-[0.65fr_1.35fr] lg:gap-20">
             <div>
-              <p className="text-xs font-semibold uppercase text-ed-blue">
-                Two sides. One platform.
-              </p>
-              <h2 className="mt-4 font-display text-3xl font-bold leading-tight">
+              <h2 className="font-display text-3xl font-bold leading-tight">
                 {audience === "students" ? "Your college journey." : "Your admissions desk."}
               </h2>
               <div className="mt-6 flex flex-wrap gap-2">
@@ -273,10 +266,7 @@ export default function AboutPage() {
         <EdSection>
           <div className="grid gap-10 lg:grid-cols-[0.65fr_1.35fr] lg:gap-20">
             <div>
-              <p className="text-xs font-semibold uppercase text-ed-blue">
-                Transparency in practice
-              </p>
-              <h2 className="mt-4 font-display text-3xl font-bold">Know what you’re looking at.</h2>
+              <h2 className="font-display text-3xl font-bold">Know what you’re looking at.</h2>
               <p className="mt-4 text-sm leading-relaxed text-ed-body">
                 Visibility, verification and privacy are different things. Here is how they are
                 presented.

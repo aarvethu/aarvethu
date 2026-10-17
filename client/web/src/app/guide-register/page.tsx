@@ -100,7 +100,6 @@ export default function GuideRegisterPage() {
             <I.ArrowL size={16} />
             Back to login
           </EdButton>
-          <p className="mb-3 text-xs font-semibold uppercase text-ed-blue">Admissions guidance</p>
           <h1 className="font-display text-4xl font-bold leading-tight text-ed-ink">
             Become a guide
           </h1>

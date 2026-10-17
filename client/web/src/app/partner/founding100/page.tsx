@@ -100,8 +100,7 @@ src={foundingArt.src}
         <EdSection>
           <div className="grid gap-10 lg:grid-cols-[0.7fr_1.3fr]">
             <div>
-              <p className="text-xs font-semibold uppercase text-ed-blue">The program brief</p>
-              <h2 className="mt-4 font-display text-3xl font-bold">
+              <h2 className="font-display text-3xl font-bold">
                 Registration is the start.
                 <br />
                 Founding status is separate.
@@ -132,7 +131,7 @@ src={foundingArt.src}
             />
           </div>
         </EdSection>
-        <EdSection eyebrow="The path to partnership" title="An early start. A clear process.">
+        <EdSection title="An early start. A clear process.">
           <div className="grid gap-8 md:grid-cols-3 md:gap-10">
             {STEPS.map(({ number, title, description, icon: Icon, tone }) => (
               <article key={number} className="border-t border-ed-line pt-6">

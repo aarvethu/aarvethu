@@ -6,6 +6,96 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-17 — Public headers land at landing parity: titles open cold, kickers gone
+
+**Request.** The editorial pages drifted from the landing page's header
+language. Landing opens cold on the title in every band — the hero H1, the
+How-it-works band, Why-Aarvethu, the confusion band and the `SectionHeader`
+rails all carry **no** eyebrow (the single exception is the campaign-scoped
+"Founding 100+ Partners" banner kicker). The editorial pages had drifted to a
+different system: `EdHeading label` (blue dot + 12px uppercase), `EdSection` /
+`EdHero` `eyebrow` (11px pill) and ~20 hand-rolled `<p className="text-xs …
+uppercase text-ed-blue">` kickers — roughly 25 kickers against landing's 1, so
+every section title had a smaller line competing above it. Approved Option L:
+bring the editorial pages back to landing parity by making the kicker
+**optional** in the shared kit and dropping it at the call sites, rather than
+bumping it to `text-sm` (which would have entrenched the competition) or
+restyling landing (frozen ditto §6.1c).
+
+### Files
+
+- `client/web/src/components/editorial/kit.tsx` — `EdHeading.label` and
+  `EdHero.eyebrow` are now optional (`label?: string`, `eyebrow?: string`).
+  Each renders its kicker conditionally and applies `mt-5` to the `h1` **only
+  when a kicker is present**, so an omitted kicker leaves no stray top margin.
+  `Eyebrow`, `EdSection`, `EdContainer`, and every other primitive are
+  unchanged; the kit stays the single source (§0.1).
+- `client/web/src/app/about/page.tsx` — `label="About the platform"` plus the
+  three kickers "From information to a decision", "Two sides. One platform."
+  and "Transparency in practice" removed.
+- `client/web/src/app/how-it-works/page.tsx` — `label="The admissions journey"`
+  and the "Before you commit" kicker removed.
+- `client/web/src/app/partner/page.tsx` — `label="Education partnerships"` plus
+  the "Partnership routes" and "A connected education platform" kickers removed.
+- `client/web/src/app/faqs/page.tsx` — `label="Platform questions"` removed.
+- `client/web/src/features/student/guides-public.tsx` — `label="Admissions
+  guidance"` plus the "A practical conversation" and "Before you ask" kickers
+  removed.
+- `client/web/src/app/contact/page.tsx` — `EdHero eyebrow="Contact &
+  grievances"` plus `EdSection eyebrow="Two routes"` / `eyebrow="In writing"`
+  removed.
+- `client/web/src/app/partner/founding100/page.tsx` — `EdSection eyebrow="The
+  path to partnership"` and the "The program brief" kicker removed.
+- `client/web/src/app/guide-register/page.tsx` — the "Admissions guidance"
+  kicker above the H1 removed.
+
+### What changed and why
+
+Titles are now the first line on every public surface, exactly as on landing.
+Two supporting details: where a hand-rolled kicker sat directly above a
+section `h2`, the `h2`'s now-orphaned `mt-4` was dropped so the title sits on
+the band's top padding rather than floating 16px down; and every retained
+uppercase micro-label was checked and **kept where it is not a kicker** — the
+`how-it-works` comparison table heads ("Your next step", "On AARVETHU"), the
+`faqs` "Topics" sidebar head, the `/contact` card heads ("Everyday help",
+"Formal complaint"), the `how-it-works` stage nav, and both `founding100`
+campaign `<Eyebrow>` pills (the landing-parity Founding banner kicker). The
+`not-found` page's `eyebrow="404"` is a status pill, not a kicker, and stays.
+
+### Deliberately preserved
+
+Presentation only. No copy in a title, lead, button, `alt`, definition,
+`metadata` export, `label`/`aria-label`, or `id`/`href` anchor was changed; no
+API call, payload, validation rule, consent microline, honeypot, institutional
+email gate, rate limit, session gate or redirect moved. `/guide-register` still
+submits the same registration; `/partner` still routes the same four tracks;
+`/contact` keeps every address, phone, mailbox, `mailto:`/`tel:` link and
+acknowledgement target; `/faqs` search and topic filtering are untouched.
+Single-H1-per-page and the section-heading hierarchy are unchanged (a `<p>`
+kicker is not a heading), so SEO and a11y are unaffected. No new tokens, no raw
+colors, no raw hex in page code, and the frozen landing composition was not
+touched.
+
+### Accepted trade-off
+
+Section scent words ("Two sides. One platform.", "Before you ask") are no
+longer on the page as standalone kickers; the h2 next to them already carries
+the same idea. If a section later needs that framing restored it should go into
+the lead line at 16px, not back into a 12px uppercase kicker.
+
+### Verification
+
+`npx tsc --noEmit` clean, `npm run lint` reports only the pre-existing
+`@next/next/no-img-element` warnings, `npm run build` succeeds. No Vitest suite
+references the editorial kit, so none needed changing. Screenshot walk with
+headless Chrome against `next dev` at 1440×1000 and 390×844 over `/about`,
+`/how-it-works`, `/partner`, `/faqs`, `/guides`, `/contact`,
+`/partner/founding100` and `/guide-register`: every heading opens cold, no
+residual `mt-5` gap, no layout shift, and the `founding100` campaign pills still
+render. Screenshots in `/tmp/browser/` (throwaway, per AGENTS §0.2).
+
+---
+
 ## 2026-10-16 — Fix `?tab=courses` 500s: apply 086 to Neon, stop the retry storm, render the failure
 
 **Request.** `GET /api/admin/course-definitions` returned 500 eight times when

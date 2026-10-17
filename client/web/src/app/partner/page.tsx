@@ -100,7 +100,6 @@ function PartnerHubBody() {
     <>
       <div className="public-content">
         <EdHeading
-          label="Education partnerships"
           title="Partner with AARVETHU."
           lead="Colleges, guides, learning organisations and career partners. Choose the path that fits your work with students."
         >
@@ -116,8 +115,7 @@ function PartnerHubBody() {
         <EdSection>
           <div className="grid gap-10 lg:grid-cols-[0.65fr_1.35fr] lg:gap-16">
             <div>
-              <p className="text-xs font-semibold uppercase text-ed-blue">Partnership routes</p>
-              <h2 className="mt-4 font-display text-3xl font-bold">Where do you fit?</h2>
+              <h2 className="font-display text-3xl font-bold">Where do you fit?</h2>
               <div className="mt-6 flex flex-col items-stretch gap-2">
                 {TRACKS.map((t) => (
                   <EdButton
@@ -199,10 +197,7 @@ function PartnerHubBody() {
         <EdContainer>
           <div className="grid items-center gap-8 border-y border-ed-line py-7 md:grid-cols-[1fr_1fr]">
             <div>
-              <p className="text-xs font-semibold uppercase text-ed-blue">
-                A connected education platform
-              </p>
-              <h2 className="mt-4 font-display text-2xl font-bold">
+              <h2 className="font-display text-2xl font-bold">
                 Different roles. A shared student journey.
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-ed-body">

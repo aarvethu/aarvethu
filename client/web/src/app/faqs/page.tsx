@@ -164,7 +164,6 @@ export default function FaqsPage() {
     <EdPage>
       <div className="public-content">
         <EdHeading
-          label="Platform questions"
           title="AARVETHU FAQs."
           lead="Accounts, college information and applications. Find the answer you need before taking your next step."
         >

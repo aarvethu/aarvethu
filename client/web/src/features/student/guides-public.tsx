@@ -36,7 +36,6 @@ export function GuidesPublic() {
     <EdPage>
       <div className="public-content">
         <EdHeading
-          label="Admissions guidance"
           title="Talk to an AARVETHU Guide."
           lead="Discuss your scores, budget and college options with a consultant. A guide helps you review the choices—not decide for you."
         >
@@ -50,10 +49,7 @@ export function GuidesPublic() {
         <EdSection>
           <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
             <div>
-              <p className="text-xs font-semibold uppercase text-ed-blue">
-                A practical conversation
-              </p>
-              <h2 className="mt-4 font-display text-3xl font-bold">
+              <h2 className="font-display text-3xl font-bold">
                 Bring your questions.
                 <br />
                 Start with what matters.
@@ -127,8 +123,7 @@ export function GuidesPublic() {
         <EdSection>
           <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
             <div>
-              <p className="text-xs font-semibold uppercase text-ed-blue">Before you ask</p>
-              <h2 className="mt-4 font-display text-3xl font-bold">Clear expectations.</h2>
+              <h2 className="font-display text-3xl font-bold">Clear expectations.</h2>
               <p className="mt-4 text-sm leading-relaxed text-ed-body">
                 Guidance does not guarantee admission. College decisions and published requirements
                 still apply.
