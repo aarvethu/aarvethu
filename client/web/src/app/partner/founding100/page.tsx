@@ -6,7 +6,6 @@ import {
   EdContainer,
   EdSection,
   EdButton,
-  Eyebrow,
   EdDefinitions,
 } from "@/components/editorial/kit";
 import { PartnerRegistrationForm } from "@/components/partner-registration-form";
@@ -60,7 +59,6 @@ export default function Founding100Page() {
           />
           <EdContainer className="relative pt-8 lg:py-20">
             <div className="ed-rise max-w-xl lg:max-w-[48%]">
-              <Eyebrow tone="orange">For college partners · limited-time program</Eyebrow>
               <h1 className="mt-6 font-display text-5xl font-extrabold leading-[1.05] tracking-normal text-ed-ink sm:text-6xl">
                 Founding <span className="text-ed-blue">100+</span>
                 <br />
@@ -167,7 +165,6 @@ src={foundingArt.src}
         <section id="founding-registration" className="scroll-mt-24 py-16 md:py-24">
           <EdContainer className="grid items-start gap-10 lg:grid-cols-[0.8fr_1.4fr] lg:gap-16">
             <div className="lg:sticky lg:top-28">
-              <Eyebrow tone="mint">College registration</Eyebrow>
               <h2 className="mt-5 font-display text-3xl font-bold leading-tight sm:text-4xl">
                 Make your first
                 <br className="hidden lg:block" /> move.

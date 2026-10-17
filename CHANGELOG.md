@@ -6,6 +6,37 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-17 — Founding 100+ eyebrows removed
+
+**Request.** Remove the "For college partners · limited-time program" and
+"College registration" lines from the UI.
+
+**Files.** `client/web/src/app/partner/founding100/page.tsx`,
+`client/updatedwebui/src/views/partner/founding100/page.tsx`.
+
+**What.** Both `<Eyebrow>` instances are gone — the orange hero eyebrow above
+"Founding 100+ Partners." and the mint eyebrow above "Make your first move." in
+the `#founding-registration` section. The now-unused `Eyebrow` import is removed
+from both files; the `Eyebrow` primitive stays in the shared editorial kit
+(`components/editorial/kit.tsx`) for other pages. The prototype view is kept in
+sync with the shipped page so the two do not drift.
+
+**Why.** Eyebrows here duplicated claims the page already states in body copy —
+the hero's "limited-time program" is restated in the "What founding placement
+means" section, and "College registration" is restated by the section's own
+"Tell us about your institution…" paragraph.
+
+**Preserved.** No copy, layout, CTA, anchor, payload, validation or metadata
+changed: `goToRegistration`, the "Join as a founding partner" / "All partner
+options" buttons, the "Standard college registration. No separate sign-up."
+assurance line, the readiness list and `PartnerRegistrationForm` all stay
+exactly as they were. `mt-6` / `mt-5` heading spacing is kept so the headings do
+not jump; no new color, token or raw visual value was introduced (§0.1).
+
+**Roadmap blockers.** None.
+
+---
+
 ## 2026-10-17 — All 3D / dimensional icons reverted to flat React glyphs
 
 **Request.** Every icon made 3D on 2026-10-15 goes back to normal React icons
