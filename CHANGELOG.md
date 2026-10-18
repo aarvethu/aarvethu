@@ -6,6 +6,61 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-18 — P0: new-account registration/login 500s fixed via SECURITY DEFINER identity writes
+
+**Request.** Production (release `6af2a2b`) showed `POST /auth/register` and
+`POST /auth/google/mint` returning 500 `error: create user: ERROR: new row
+violates row-level security policy for table "users" (42501)` on every new
+account, while existing-account logins worked. Fix the new-student/guide/college
+registration + auto-provision failure and the companion pre-session update
+failures without relaxing RLS.
+
+**Files.** `server/migrations/088_identity_user_writes.sql` (new),
+`server/internal/domain/identity/repository.go`,
+`server/internal/domain/identity/repository_test.go` (new),
+`server/internal/platform/db/schema.go`, `server/cmd/migrate/main.go`,
+`server/cmd/rls_test/main.go`, `docs/db-schema.md`, `docs/server-architecture.md`,
+`docs/DEPLOYMENT.md`.
+
+**What.** Registration and both session-mint bridges insert/update
+`platform.users` before any session exists. `platform.users` is ENABLE-not-FORCE
+RLS with SELECT-only policies (`users_auth_lookup`/`users_self`/
+`users_refresh_lookup`) plus `users_admin` (admin/support) and deliberately no
+guest policy (013), so as the non-owner runtime role `aarvethu_app` the direct
+`INSERT` was denied (42501) and the direct `UPDATE`s silently affected 0 rows.
+Migration 088 adds the narrowly-scoped SECURITY DEFINER writers
+`platform.fn_create_user`, `fn_stamp_email_verified`,
+`fn_stamp_mobile_verified` and `fn_link_google_sub` (owned by `neondb_owner`,
+execute granted to `aarvethu_app`) and re-asserts `NO FORCE` on the table. The
+repository now routes `CreateUser`, `SetEmailVerified`, `SetGoogleSub` and
+`SetMobileVerified` through them; `fn_link_google_sub` returns an explicit
+outcome so a 0-row update can no longer be misreported as `ErrGoogleLinked`
+(a phantom 403). The four functions are registered in `db.schema` and 088 is
+routed through the owner pool (`needsSuperuser`). `cmd/rls_test` gains a
+check proving a direct anonymous INSERT is still denied while `fn_create_user`
+succeeds.
+
+**Why.** The original design assumed the runtime connection was the table owner,
+which bypasses ENABLE-not-FORCE RLS; production runs the dedicated non-owner
+`aarvethu_app` role, so every unauthenticated user write must use the same
+privileged pattern the codebase already uses for `fn_create_student_profile`
+(019), `fn_create_college` (020) and `fn_create_guide_profile` (075).
+
+**Preserved.** Auto-provisioning (student +500 credits, profile stub, landing
+claim), guide/college/staff never auto-provisioned, `ROLE_MISMATCH`
+(`actualRole`) and `not_registered` contracts, the institutional-email policy
+plus free-mail college grandfathering, proof-only inline OTP verification,
+anti-enumeration (`/auth/email/check` boolean-only), and the exact `Register` /
+`MintEmailSession` / `MintGoogleSession` behavior are unchanged. No RLS policy
+was relaxed and no guest write was opened. The Vercel bridge already forwards
+`code`/`actualRole`, so no client change was needed.
+
+**Roadmap blockers.** 088 must be applied manually before the API binary that
+uses it (migrations are manual, AGENTS §3.10); until then the boot guard logs the
+missing functions.
+
+---
+
 ## 2026-10-17 — Founding 100+ eyebrows removed
 
 **Request.** Remove the "For college partners · limited-time program" and

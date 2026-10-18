@@ -19,6 +19,23 @@ var ErrNotFound = errors.New("identity: not found")
 // account and cannot be relinked (the identity service maps it to a 403).
 var ErrGoogleLinked = errors.New("identity: google account already linked")
 
+// platform.fn_link_google_sub outcomes (migration 088).
+const (
+	googleLinkLinked       = 0 // linked to this account now
+	googleLinkAlreadySame  = 1 // already linked to this same Google account
+	googleLinkAlreadyOther = 2 // already linked to a different Google account
+)
+
+// googleLinkError maps a fn_link_google_sub outcome to the repository error
+// contract. Outcomes 0 and 1 are success; 2 is ErrGoogleLinked. It is a pure
+// function so the mapping is unit-tested without a database.
+func googleLinkError(code int) error {
+	if code == googleLinkAlreadyOther {
+		return ErrGoogleLinked
+	}
+	return nil
+}
+
 // Repository handles all SQL for the identity domain.
 type Repository struct{}
 
@@ -173,22 +190,22 @@ func (r *Repository) GetUserByGoogleSub(ctx context.Context, tx pgx.Tx, googleSu
 	return scanUser(tx.QueryRow(ctx, getUserByGoogleSubQuery, googleSub))
 }
 
-// SetGoogleSub links a Google account id to a platform user. It refuses to
-// re-link a user that already carries a different Google account
-// (ErrGoogleLinked); a unique-violation (SQLSTATE 23505 — uq_users_google_sub)
-// means that Google account is already linked to a different platform user. The
-// caller maps both to a 403.
+// SetGoogleSub links a Google account id to a platform user. It runs through the
+// SECURITY DEFINER platform.fn_link_google_sub (migration 088) because the
+// session-mint bridge is pre-session: platform.users is ENABLE-not-FORCE RLS with
+// no guest UPDATE policy, so a direct UPDATE as the non-owner runtime role would
+// silently affect 0 rows. The function returns an explicit outcome;
+// googleLinkError maps the "already a different sub" case to ErrGoogleLinked. A
+// unique-violation (SQLSTATE 23505 — uq_users_google_sub) means that Google
+// account is already linked to a different platform user. The caller maps both
+// to a 403.
 func (r *Repository) SetGoogleSub(ctx context.Context, tx pgx.Tx, userID, googleSub string) error {
-	tag, err := tx.Exec(ctx,
-		`UPDATE platform.users SET google_sub = $1, updated_at = now()
-		 WHERE id = $2 AND (google_sub IS NULL OR google_sub = $1)`, googleSub, userID)
-	if err != nil {
+	var code int
+	if err := tx.QueryRow(ctx,
+		`SELECT platform.fn_link_google_sub($1, $2)`, userID, googleSub).Scan(&code); err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
-		return ErrGoogleLinked
-	}
-	return nil
+	return googleLinkError(code)
 }
 
 // GetUserByID looks up a user by UUID.
@@ -202,14 +219,19 @@ func (r *Repository) GetUserByID(ctx context.Context, tx pgx.Tx, id string) (*Us
 	return scanUser(row)
 }
 
-// CreateUser inserts a new user and returns the generated UUID.
+// CreateUser inserts a new user and returns the generated UUID. Registration and
+// both auto-provision paths are unauthenticated (no session context), and
+// platform.users has no guest INSERT policy (013_rls_force.sql), so the insert
+// runs through the SECURITY DEFINER platform.fn_create_user (migration 088) —
+// the same pattern as fn_create_student_profile (019). The function always writes
+// the unusable password marker '!' (every role authenticates by email OTP or
+// Google, never a password) and re-validates the role/email/college shape
+// server-side.
 func (r *Repository) CreateUser(ctx context.Context, tx pgx.Tx, u *User) error {
 	var createdAt time.Time
 	err := tx.QueryRow(ctx,
-		`INSERT INTO platform.users (email, password_hash, role, name, mobile, student_id, college_id)
- 		 VALUES ($1, $2, $3, $4, $5, $6, $7)
- 		 RETURNING id, created_at`,
-		u.Email, u.PasswordHash, u.Role, u.Name, nullIfEmpty(u.Mobile),
+		`SELECT id, created_at FROM platform.fn_create_user($1, $2, $3, $4, $5, $6)`,
+		u.Email, u.Role, u.Name, nullIfEmpty(u.Mobile),
 		nullIfEmpty(u.StudentID), nullIfEmpty(u.CollegeID),
 	).Scan(&u.ID, &createdAt)
 	if err != nil {
@@ -347,19 +369,21 @@ func (r *Repository) RecordLoginAttempt(ctx context.Context, tx pgx.Tx, email, r
 	return err
 }
 
-// SetEmailVerified stamps email_verified_at on the first successful OTP.
+// SetEmailVerified stamps email_verified_at on the first successful OTP. It runs
+// through the SECURITY DEFINER platform.fn_stamp_email_verified (migration 088)
+// because the mint bridge is pre-session and a direct UPDATE as the non-owner
+// runtime role would silently affect 0 rows (the stamp would never land).
 func (r *Repository) SetEmailVerified(ctx context.Context, tx pgx.Tx, userID string) error {
-	_, err := tx.Exec(ctx,
-		`UPDATE platform.users SET email_verified_at = now(), updated_at = now()
-		 WHERE id = $1 AND email_verified_at IS NULL`, userID)
+	_, err := tx.Exec(ctx, `SELECT platform.fn_stamp_email_verified($1)`, userID)
 	return err
 }
 
-// SetMobileVerified stores the verified mobile and stamps mobile_verified_at.
+// SetMobileVerified stores the verified mobile and stamps mobile_verified_at
+// through the SECURITY DEFINER platform.fn_stamp_mobile_verified (migration 088);
+// platform.users has no user UPDATE policy (users_self is SELECT-only), so a
+// direct UPDATE would silently no-op and loop the 428 mobile gate.
 func (r *Repository) SetMobileVerified(ctx context.Context, tx pgx.Tx, userID, mobile string) error {
-	_, err := tx.Exec(ctx,
-		`UPDATE platform.users SET mobile = $1, mobile_verified_at = now(), updated_at = now()
-		 WHERE id = $2`, mobile, userID)
+	_, err := tx.Exec(ctx, `SELECT platform.fn_stamp_mobile_verified($1, $2)`, userID, mobile)
 	return err
 }
 

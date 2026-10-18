@@ -586,6 +586,22 @@ owner DSN, and are unchanged.
 > (the google mint bridge) and Vercel (the GIS Student tab +
 > `/api/auth/google/mint`) together.
 >
+> **Identity pre-session writes 2026-10-18 (migration 088, P0).** Apply
+> `088_identity_user_writes.sql`
+> (`go run ./cmd/migrate/ --only=088_identity_user_writes.sql --confirm-host=<host>`,
+> then `--verify`). It creates the SECURITY DEFINER writers
+> `platform.fn_create_user` / `fn_stamp_email_verified` /
+> `fn_stamp_mobile_verified` / `fn_link_google_sub` (owned by `neondb_owner`) and
+> re-asserts `NO FORCE` on `platform.users`. Without it, every new
+> student/guide/college registration and every auto-provisioned student returns a
+> 500 (`new row violates row-level security policy for table "users"`, SQLSTATE
+> 42501) because the non-owner runtime role has no guest INSERT policy, and the
+> post-mint email/mobile verification stamps silently fail. Apply 088 **before**
+> deploying the API binary that routes `CreateUser`/stamps through these
+> functions; the binary ahead of the schema logs the missing-function drift at
+> boot. No client deploy is required (the Vercel bridge already forwards
+> `code`/`actualRole`).
+>
 > **Staff OTP-only 2026-10-12 (migration 077).** Apply
 > `077_staff_email_otp.sql`
 > (`go run ./cmd/migrate/ --only=077_staff_email_otp.sql --confirm-host=<host>`,

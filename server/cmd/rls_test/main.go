@@ -148,6 +148,37 @@ func main() {
 		map[string]string{"app.auth_mobile": studentMobile})
 	pass = check(pass, n == 1, fmt.Sprintf("auth mobile lookup matches %d row (want 1)", n))
 
+	// 9. Pre-session identity writes (migration 088): with NO session context,
+	//    a direct INSERT into platform.users must be denied (no guest policy),
+	//    while the SECURITY DEFINER platform.fn_create_user must succeed. Both
+	//    run in a rolled-back transaction, so no probe row is ever committed.
+	//    This proves the least-privilege fix: anonymous writes have a privileged
+	//    path, but the runtime role still cannot write the table directly.
+	directDenied := func() bool {
+		tx, err := conn.Begin(ctx)
+		if err != nil {
+			return false
+		}
+		defer tx.Rollback(ctx) //nolint:errcheck
+		_, err = tx.Exec(ctx, `INSERT INTO platform.users (email, password_hash, role, name, student_id)
+			VALUES ('rls-probe-088@example.test', '!', 'student', 'Probe', 'ARV-STU-PROBE088')`)
+		return err != nil
+	}()
+	pass = check(pass, directDenied, "direct anon INSERT into platform.users denied (no guest policy)")
+
+	definerOK := func() bool {
+		tx, err := conn.Begin(ctx)
+		if err != nil {
+			return false
+		}
+		defer tx.Rollback(ctx) //nolint:errcheck
+		var id string
+		err = tx.QueryRow(ctx, `SELECT id FROM platform.fn_create_user(
+			'rls-probe-088@example.test', 'student', 'Probe', NULL, 'ARV-STU-PROBE088', NULL)`).Scan(&id)
+		return err == nil && id != ""
+	}()
+	pass = check(pass, definerOK, "fn_create_user (SECURITY DEFINER) creates a pre-session user")
+
 	fmt.Println()
 	if pass {
 		fmt.Println("RLS GATE: PASS")

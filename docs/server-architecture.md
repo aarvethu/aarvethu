@@ -1278,10 +1278,28 @@ drops the retired Clerk `clerk_id` column.
 - **Vercel env.** `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
   `SMTP_SENDER`, `OTP_EMAIL_SECRET`, `OTP_STORE_DSN`, `API_INTERNAL_URL` (see
   `client/web/.env`). `OTP_EMAIL_SECRET` must match the value on Render.
-- **Guard.** 075 routes through the owner pool (`needsSuperuser`); schema relations/
-  columns/functions registered in `db.schema`; `fn_create_guide_profile` added to
-  `requiredFunctions`. 077 (staff OTP role widening) also routes through the owner
-  pool and is tracked in `db/data_repairs.go` so `--verify`/`--apply-pending` see it.
+ - **Guard.** 075 routes through the owner pool (`needsSuperuser`); schema relations/
+   columns/functions registered in `db.schema`; `fn_create_guide_profile` added to
+   `requiredFunctions`. 077 (staff OTP role widening) also routes through the owner
+   pool and is tracked in `db/data_repairs.go` so `--verify`/`--apply-pending` see it.
+- **Pre-session `platform.users` writes (migration 088, P0 fix 2026-10-18).**
+   Registration and both mint bridges write `platform.users` before a session
+   exists. `platform.users` is ENABLE-not-FORCE RLS with SELECT-only
+   (`users_auth_lookup`/`users_self`/`users_refresh_lookup`) + admin
+   (`users_admin`) policies and no guest policy (013), so as the non-owner runtime
+   role (`aarvethu_app`) the direct `INSERT` (CreateUser) was denied 42501 and the
+   direct `UPDATE`s (SetEmailVerified/SetGoogleSub/SetMobileVerified) silently
+   affected 0 rows. Those writes now run through the narrowly-scoped SECURITY
+   DEFINER functions `platform.fn_create_user` / `fn_stamp_email_verified` /
+   `fn_stamp_mobile_verified` / `fn_link_google_sub` (owned by `neondb_owner`,
+   execute to `aarvethu_app`), the same pattern as 019/020/075; `fn_link_google_sub`
+   returns an explicit outcome so a denied update can no longer masquerade as
+   `ErrGoogleLinked`. 088 re-asserts `NO FORCE` on the table, routes through the
+   owner pool, and registers the four functions in `db.schema`. Service/handler
+   contracts (Register, both mints, `ROLE_MISMATCH`, `not_registered`) are
+   unchanged; institutional-email policy, grandfathering and anti-enumeration are
+   untouched.
+
 
 #### 5.24a Proof-only email verification + Valkey OTP store (user-directed 2026-10-13)
 

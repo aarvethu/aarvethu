@@ -624,7 +624,11 @@ func needsSuperuser(base string) bool {
 		base == "086_course_taxonomy.sql" ||
 		// 087 is column DDL (SET NOT NULL) on the owner-written catalog.courses
 		// table, so it must run through the owner pool like 062/076/078.
-		base == "087_course_strict_cutover.sql"
+		base == "087_course_strict_cutover.sql" ||
+		// 088 defines the SECURITY DEFINER pre-session identity writers
+		// reassigned to neondb_owner and re-asserts NO FORCE RLS on the
+		// owner-owned platform.users table.
+		base == "088_identity_user_writes.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters
