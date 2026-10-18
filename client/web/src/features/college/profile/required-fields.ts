@@ -19,6 +19,11 @@ export const REQUIRED_FIELDS: Record<string, readonly string[]> = {
   representative: ['name', 'designation', 'email', 'mobile', 'department'],
   location: ['state', 'district', 'city', 'locality', 'pin', 'address'],
   bank: ['account_name', 'account_number', 'ifsc'],
+  // Placement rides a bespoke form (recruiters array + training checkboxes),
+  // so it keeps its own gate. Mirrors system.profile_fields: percentage and
+  // avg_package are required (placement completion is a separate custom rule,
+  // so a card can read "Complete" and still need these to save).
+  placement: ['percentage', 'avg_package'],
 };
 
 export const REQUIRED_MESSAGE = 'Required';
@@ -97,6 +102,25 @@ export function fieldError(
       return Number.isInteger(days) && days >= 0 && days <= FEE_LIMITS.admission_cancellation_days
         ? undefined
         : `Admission cancellation window must be between 0 and ${FEE_LIMITS.admission_cancellation_days} days.`;
+    }
+    // Placement bounds mirror system.profile_fields (percentage 0–100; the
+    // package/students figures are non-negative) so a bad value is caught here
+    // instead of surfacing as a server 400 after "Save changes".
+    case 'percentage': {
+      const pct = Number(text);
+      return Number.isFinite(pct) && pct >= 0 && pct <= 100
+        ? undefined
+        : 'Placement % must be between 0 and 100.';
+    }
+    case 'avg_package':
+    case 'median_package':
+    case 'highest_package':
+    case 'lowest_package':
+    case 'students_placed': {
+      const amount = Number(text);
+      return Number.isFinite(amount) && amount >= 0
+        ? undefined
+        : 'Enter a non-negative number.';
     }
     default:
       return undefined;

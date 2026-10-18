@@ -6,6 +6,44 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-18 — My Profile Placement card: gate Save on the server's required fields
+
+**Request.** My Profile card-by-card audit of the college portal write path —
+make the client's Save gate match the server's validation so a card cannot offer
+a save the server will reject.
+
+**Files.** `client/web/src/features/college/profile/required-fields.ts`,
+`client/web/src/features/college/tabs/placement.tsx`.
+
+**What.** The Placement card (`/college/dashboard?tab=profile` → `s?=placement`)
+is a bespoke panel (a `recruiters` array + five training checkboxes), so it kept
+its own required set and did not compute an `invalid` state: Save stayed enabled
+with `percentage`/`avg_package` blank, and out-of-range figures were accepted
+client-side, so the write came back as a server `400`. `required-fields.ts` now
+carries the `placement` required pair (`percentage`, `avg_package`) and the
+placement numeric bounds (`percentage` 0–100; `avg_package`/`median_package`/
+`highest_package`/`lowest_package`/`students_placed` ≥ 0) — mirroring
+`system.profile_fields`. `PlacementTab` derives `invalid` from those rules, marks
+the fields required/inline-errors, and passes `invalid` + `invalidMessage` to the
+one per-card `Save changes`.
+
+**Why.** The server's authoritative required set for `placement` comes from the
+admin-authored schema (`schemaSectionRules` → `validateRequiredFieldsWith`), and
+its completion rule (`avg_package > 0`) is separate — so a card could read
+"Complete" while the save still needed `percentage`. Gating the button and
+showing the reason keeps the client and server in agreement (plan family 4:
+required/save-gate drift) instead of surfacing a late `400`.
+
+**Preserved.** The payload is unchanged (`PATCH /college/placement` with the same
+keys; the server still coerces and range-checks numeric strings), the
+single-card `Save changes` mechanism is unchanged, and no server/route/schema
+code was touched — this only mirrors rules the server already enforces.
+
+**Roadmap blocker.** Verified read-only against the server contract (no seeded
+dev stack here), so the gated save was not exercised end-to-end.
+
+---
+
 ## 2026-10-18 — College-portal PUT/POST hardening: CSRF on PUT, scope-aware media refresh, double-submit guards
 
 **Request.** Audit the college-portal write path (`?tab=` pages + onboarding) for

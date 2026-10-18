@@ -3,6 +3,7 @@
 import { Card, Field, TInput } from '@/components/ui';
 import { useUpdateSection } from '@/features/college/hooks';
 import { SectionSaveFooter, useSectionDraft, useSectionSaveAction } from '../profile/section-save';
+import { fieldError, isRequired, missingRequired } from '../profile/required-fields';
 import { T } from '@/lib/tokens';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
 
@@ -17,8 +18,14 @@ export function PlacementTab({ c }: { c: CollegeDetail }) {
     await updateSection.mutateAsync({ section: 'placement', data: p.value });
     p.markSaved();
   }
-  const { inCard } = useSectionSaveAction('placement', { dirty: p.dirty, pending: updateSection.isPending, error, save });
-  const REQUIRED = new Set(['percentage', 'avg_package']);
+  // The server gates this section on its schema-required fields (percentage,
+  // avg_package) and numeric bounds. Placement completion is a separate custom
+  // rule, so a card can read "Complete" while Save still needs these — gate the
+  // button and show the reason here instead of surfacing a server 400.
+  const missing = missingRequired('placement', p.value);
+  const hasError = Object.keys(p.value).some((k) => fieldError('placement', k, p.value, true));
+  const invalid = missing.length > 0 || hasError;
+  const { inCard } = useSectionSaveAction('placement', { dirty: p.dirty, pending: updateSection.isPending, error, invalid, save });
   const stats = [
     ['percentage', 'Placement %'], ['avg_package', 'Average package (₹)'], ['median_package', 'Median package (₹)'],
     ['highest_package', 'Highest package (₹)'], ['lowest_package', 'Lowest package (₹)'],
@@ -35,8 +42,8 @@ export function PlacementTab({ c }: { c: CollegeDetail }) {
     <Card className="p-4 space-y-3">
       <div className="grid md:grid-cols-3 gap-3">
         {stats.map(([k, l]) => (
-          <Field key={k} label={l} required={REQUIRED.has(k)}>
-            <TInput required={REQUIRED.has(k)} inputMode={k === 'year' ? 'numeric' : 'decimal'} value={p.value[k] == null ? '' : String(p.value[k])} onChange={(e) => p.setValue({ ...p.value, [k]: e.target.value })} />
+          <Field key={k} label={l} required={isRequired('placement', k)} error={fieldError('placement', k, p.value, p.dirty)}>
+            <TInput required={isRequired('placement', k)} inputMode={k === 'year' ? 'numeric' : 'decimal'} value={p.value[k] == null ? '' : String(p.value[k])} onChange={(e) => p.setValue({ ...p.value, [k]: e.target.value })} />
           </Field>
         ))}
       </div>
@@ -54,7 +61,7 @@ export function PlacementTab({ c }: { c: CollegeDetail }) {
           </label>
         ))}
       </div>
-      {!inCard && <SectionSaveFooter dirty={p.dirty} pending={updateSection.isPending} error={error} onSave={save} />}
+      {!inCard && <SectionSaveFooter dirty={p.dirty} pending={updateSection.isPending} error={error} invalid={invalid} invalidMessage="Fill every required field (marked *) before saving." onSave={save} />}
     </Card>
   );
 }
