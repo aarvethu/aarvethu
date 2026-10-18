@@ -74,9 +74,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   // Bare routes render no TopBar, nav, modals, or footer: the public login
-  // page, guide registration, mobile verification, and the isolated staff
-  // portals (/superadmin, /supportadmin).
-  const BARE_ROUTES = ['/login', '/guide-register', '/verify-mobile', '/superadmin', '/supportadmin'];
+  // page, mobile verification, and the isolated staff portals (/superadmin,
+  // /supportadmin). The former /guide-register route was folded into the public
+  // /partner hub, which keeps the normal public chrome.
+  const BARE_ROUTES = ['/login', '/verify-mobile', '/superadmin', '/supportadmin'];
   if (BARE_ROUTES.includes(pathname)) {
     return <>{children}</>;
   }

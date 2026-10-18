@@ -6,6 +6,105 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-18 — College-portal PUT/POST hardening: CSRF on PUT, scope-aware media refresh, double-submit guards
+
+**Request.** Audit the college-portal write path (`?tab=` pages + onboarding) for
+"GET works, save fails" causes and fix what the code proves: the double-submit
+pair must cover every mutation verb, a write must refresh every view it changes
+(in both self and admin-scoped edit modes), and a button must not fire twice.
+
+**Files.** `server/internal/platform/middleware/csrf.go`,
+`server/internal/platform/middleware/csrf_test.go`, `client/web/src/lib/api-client.ts`,
+`client/web/src/features/college/profile/media-upload-dialog.tsx`,
+`client/web/src/features/admissions/hooks.ts`,
+`client/web/src/features/college/tabs/reviews.tsx`,
+`client/web/src/features/college/tabs/seats.tsx`,
+`client/web/src/features/college/tabs/courses.tsx`,
+`client/web/src/features/college/tabs/questions.tsx`,
+`client/web/src/components/ui/index.tsx`, `docs/server-architecture.md`.
+
+**What.**
+1. **CSRF now covers PUT at both layers.** `middleware.isMutationMethod` adds
+   `http.MethodPut` and `api-client.buildHeaders` adds `PUT` to its mutation set,
+   so `PUT /college/categories` and `PUT /college/food-menu/{day}` now send and
+   require the `aarvethu_csrf` header==cookie pair. `csrf_test.go` asserts a
+   tokenless PUT is 403 and a matching pair is 200.
+2. **Media uploads refresh the right key.** `MediaUploadDialog` now derives its
+   invalidation key from `useCollegeEditScope()` — `['college-portal']` in self
+   mode, `['admin-college-profile', id]` when an admin/support edits a college —
+   instead of hardcoding `['college-portal']` (which left the admin-scoped editor
+   stale after an upload).
+3. **Cross-view invalidation fixed.** `useChangeApplicationStatus` invalidates
+   `['college-portal']` (analytics totals move on a status change);
+   `useRevealCollegeContact` invalidates `['college-sponsor']` (100 credits leave
+   the same wallet); `useSaveDraft` invalidates `['drafts']` as well as `['draft']`
+   (the keys never prefix-matched, so the resume list went stale).
+4. **Double-submit guards.** Reviews reply, seats save, course add/edit/delete/
+   restore and the chat composer (`ChatInput` gains a `disabled` prop, passed
+   `send.isPending` from the Questions tab) disable/relabel while their mutation
+   is in flight.
+
+**Why.** A missing PUT pair is a latent CSRF hole and a future 403; a hardcoded
+query key is a silent stale editor; and unguarded buttons produce duplicate
+replies, seats writes and course rows under a slow network.
+
+**Preserved.** Every payload, path, method, validation, consent and redirect is
+unchanged. Seats still route on the course UUID, courses still send
+`course_definition_id` (086 strict identity), review reply is still
+`POST /college/reviews/{id}/reply {response}`, and the `emailVerificationTokens`
+map shape is untouched. CSRF exemptions (`IsIdentitySelfAuthPath`) are unchanged.
+
+**Roadmap blockers.** None. The 429/timeout/session-expiry paths were not
+reproduced (no seeded dev stack here) — the fixes above are read-verified, not
+load-tested.
+
+## 2026-10-18 — Guide registration consolidated into /partner; /guide-register retired
+
+**Request.** Fold the standalone "Become a guide" page into the `/partner` hub's
+guide tab, make a `?type=`/`?loginEmail=` deep link open that tab and reveal the
+form, and remove the orphan route without breaking bookmarks or the login CTA.
+
+**Files.** `client/web/next.config.js`,
+`client/web/src/components/guide-registration-form.tsx` (new),
+`client/web/src/lib/partner-track.ts` + `partner-track.test.ts` (new),
+`client/web/src/app/partner/page.tsx`, `client/web/src/app/login/page.tsx`,
+`client/web/src/components/app-shell.tsx`,
+`client/web/src/hooks/use-partner-request.ts`,
+`client/web/src/features/support/guides-panel.tsx`, `client/web/src/lib/email.ts`,
+`client/web/src/app/api/auth/email/verify/request/route.ts`,
+`client/web/src/app/guide-register/{page,layout}.tsx` (deleted),
+`docs/client-web-architecture.md`.
+
+**What.** `next.config.js` `redirects()` sends `/guide-register` and
+`/guide-register/:path*` to `/partner?type=guide` (307, so a bad cache cannot pin
+the old URL) — verified live that the incoming `?loginEmail=` query survives. The
+form itself moved verbatim into `components/guide-registration-form.tsx`
+(name/email + inline proof `verify:guide-register`, consent gate,
+`register({role:'guide'})`, post-success `/login?email=…&tab=guide`), rendered by
+the guide tab. The hub now syncs the active track on every `?type=` change (fixes
+back/forward) and scrolls `#partner-form` into view for a `?type=`/`?loginEmail=`
+deep link via the pure, unit-tested `lib/partner-track.ts`; the form heading
+takes focus. Learning/career keep the lightweight interest form (now typed to
+those two tracks only). The login "not registered" guide CTA points at
+`/partner?type=guide&loginEmail=`; `/guide-register` is dropped from
+`BARE_ROUTES`; the route directory is deleted.
+
+**Why.** One canonical guide-onboarding surface removes a stray page that nothing
+linked to as a destination, fixes the dead `router.push('/guide-register')`
+escape hatch, and gives a deep link the form it asked for instead of the hero.
+
+**Preserved.** Guide account creation is still a real account with the same
+payload, email proof, consent, no-session-mint and OTP sign-in redirect. The
+`verify:guide-register` purpose and Go's `identity.Register` enforcement are
+untouched. College registration on `/partner` is unchanged (`PartnerRegistrationForm`,
+same login-email handoff). Sitemap/robots unchanged.
+
+**Roadmap blockers.** None. The OTP mail round-trip was not exercised (no seeded
+stack); the redirect + query preservation was verified against a local
+`next start`.
+
+---
+
 ## 2026-10-18 — P0: new-account registration/login 500s fixed via SECURITY DEFINER identity writes
 
 **Request.** Production (release `6af2a2b`) showed `POST /auth/register` and

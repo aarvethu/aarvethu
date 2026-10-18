@@ -3,16 +3,20 @@
 //
 // The page explains what AARVETHU is and why partners join, then offers four
 // partner tracks through one deep-linkable tabbed section (?type=):
-//   · college  — the real PartnerRegistrationForm (POST /auth/register role=college)
-//   · guide / learning / career — a lightweight interest form that POSTs to the
-//     new public /api/partner-requests intake (migration 080), triaged by the
+//   · college — the real PartnerRegistrationForm (POST /auth/register role=college)
+//   · guide   — the real GuideRegistrationForm (POST /auth/register role=guide),
+//     folded in from the retired /guide-register page (2026-10-18)
+//   · learning / career — a lightweight interest form that POSTs to the
+//     public /api/partner-requests intake (migration 080), triaged by the
 //     Super Admin in the Partner Requests tab.
 //
-// The college track keeps the real onboarding path (single mutation path §3.5);
-// the three lightweight tracks collect demand without creating accounts. All
-// composition is the shared public block library (§6.1ar) + Lumina primitives.
+// The college and guide tracks create real accounts (single mutation path §3.5);
+// the two lightweight tracks collect demand without creating accounts. A ?type=
+// or ?loginEmail= deep link syncs the active tab and scrolls #partner-form into
+// view (lib/partner-track.ts). All composition is the shared public block
+// library (§6.1ar) + Lumina primitives.
 
-import { Suspense, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Btn, Field, TInput } from "@/components/ui";
 import { I } from "@/components/ui/icons";
@@ -27,18 +31,21 @@ import {
 import partnerArt from "@/assets/illustrations/partner.jpg";
 
 import { PartnerRegistrationForm } from "@/components/partner-registration-form";
+import { GuideRegistrationForm } from "@/components/guide-registration-form";
 import { EmailOtpField } from "@/components/email-otp-field";
 import { StudentCard } from "@/components/ui/student-card";
 import { StudentInlineError } from "@/components/ui/student-feedback";
 import { usePartnerRequest, type PartnerTrack } from "@/hooks/use-partner-request";
+import {
+  resolvePartnerTrack,
+  shouldAutoScrollToPartnerForm,
+} from "@/lib/partner-track";
 import { isEmailShape } from "@/lib/email";
 import {
   isInstitutionalEmail,
   ORGANISATION_EMAIL_MESSAGE,
   ORGANISATION_EMAIL_SHORT_MESSAGE,
 } from "@/lib/college-email";
-
-const TRACK_IDS: PartnerTrack[] = ["college", "guide", "learning", "career"];
 
 const TRACKS: { id: PartnerTrack; label: string; blurb: string; icon: React.ReactNode }[] = [
   {
@@ -82,18 +89,44 @@ function PartnerHubBody() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const raw = searchParams.get("type");
-  const initial = TRACK_IDS.includes(raw as PartnerTrack) ? (raw as PartnerTrack) : "college";
-  const [track, setTrack] = useState<PartnerTrack>(initial);
+  const loginEmail = searchParams.get("loginEmail") ?? "";
+  const [track, setTrack] = useState<PartnerTrack>(() => resolvePartnerTrack(raw));
+
+  // Sync the active track whenever the URL param changes — a back/forward
+  // navigation or a server redirect from the retired /guide-register must not
+  // leave the previously-selected track active (useState's initial value only
+  // runs once, which was the old deep-link bug).
+  useEffect(() => {
+    setTrack(resolvePartnerTrack(raw));
+  }, [raw]);
+
+  const scrollToForm = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const el = document.getElementById("partner-form");
+    if (!el) return;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    // Move focus to the form heading so keyboard/screen-reader users land with
+    // the form, not mid-page. preventScroll keeps the smooth scroll above.
+    document.getElementById("partner-form-heading")?.focus({ preventScroll: true });
+  }, []);
+
+  // A deep link (?type=…) or a post-registration handoff (?loginEmail=) intends
+  // the form; scroll it into view after paint instead of stranding the visitor
+  // at the hero.
+  useEffect(() => {
+    if (!shouldAutoScrollToPartnerForm(raw, loginEmail)) return;
+    const raf = requestAnimationFrame(() => scrollToForm());
+    return () => cancelAnimationFrame(raf);
+    // Intentionally mount-only: later param changes are the user's own tab
+    // clicks, which call scrollToForm directly.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const goToTrack = (t: PartnerTrack) => {
     setTrack(t);
     router.replace(`/partner?type=${t}`, { scroll: false });
-    document
-      .getElementById("partner-form")
-      ?.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-        block: "start",
-      });
+    scrollToForm();
   };
 
   return (
@@ -174,13 +207,15 @@ function PartnerHubBody() {
                         {
                           title: "The next step",
                           description:
-                            "Submit your interest with a verified contact email. This request does not create an account.",
+                            track === "guide"
+                              ? "Verify your email and create your guide account right here — no separate page."
+                              : "Submit your interest with a verified contact email. This request does not create an account.",
                         },
                         {
                           title: "Guide account",
                           description:
                             track === "guide"
-                              ? "You can also create a guide account through the separate registration page."
+                              ? "Sign in with a one-time code, then add your expertise and service details in your console."
                               : "Describe your organisation and the opportunities you would like to offer.",
                         },
                       ]
@@ -189,7 +224,9 @@ function PartnerHubBody() {
               <p className="mt-5 text-xs leading-relaxed text-ed-body">
                 {track === "college"
                   ? "Paid sponsored placements remain labelled and do not change the AARVETHU Score."
-                  : "Interest is submitted for review; it does not guarantee a listing or partnership."}
+                  : track === "guide"
+                    ? "Creating a guide account is free. Your profile and listing are reviewed separately."
+                    : "Interest is submitted for review; it does not guarantee a listing or partnership."}
               </p>
             </div>
           </div>
@@ -218,9 +255,12 @@ function PartnerHubBody() {
         <section id="partner-form" className="scroll-mt-28 py-16 md:py-24">
           <EdContainer>
             <div className="mx-auto max-w-3xl text-center">
-              <h2 className="font-display text-3xl font-bold md:text-4xl">Tell us about you</h2>
+              <h2 id="partner-form-heading" tabIndex={-1} className="font-display text-3xl font-bold outline-none md:text-4xl">
+                Tell us about you
+              </h2>
               <p className="mt-3 text-ed-body">
-                College registration creates an account. Other tracks submit interest for review.
+                College and guide registration create an account. Learning and career tracks submit
+                interest for review.
               </p>
               <div className="mt-6 inline-flex flex-wrap justify-center gap-1 rounded-full border border-ed-line bg-ed-paper p-1">
                 {TRACKS.map((t) => (
@@ -241,11 +281,10 @@ function PartnerHubBody() {
             <div className="mt-10">
               {track === "college" ? (
                 <PartnerRegistrationForm />
+              ) : track === "guide" ? (
+                <GuideRegistrationForm initialEmail={loginEmail} />
               ) : (
-                <LightweightPartnerForm
-                  kind={track}
-                  onSeeFullGuide={() => router.push("/guide-register")}
-                />
+                <LightweightPartnerForm kind={track} />
               )}
             </div>
           </EdContainer>
@@ -255,13 +294,10 @@ function PartnerHubBody() {
   );
 }
 
-function LightweightPartnerForm({
-  kind,
-  onSeeFullGuide,
-}: {
-  kind: Exclude<PartnerTrack, "college">;
-  onSeeFullGuide: () => void;
-}) {
+// LightweightPartnerForm collects organisation interest for the learning and
+// career tracks only — those submit an inbound request and create no account
+// (the guide track now owns a real account form, GuideRegistrationForm).
+function LightweightPartnerForm({ kind }: { kind: "learning" | "career" }) {
   const request = usePartnerRequest();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -274,26 +310,19 @@ function LightweightPartnerForm({
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
 
-  const needsOrg = kind === "learning" || kind === "career";
-  const heading =
-    kind === "guide"
-      ? "Register interest as a Student Guide"
-      : needsOrg
-        ? "Register your interest"
-        : "Tell us about you";
+  const heading = "Register your interest";
 
   const submit = () => {
     setError("");
     if (!name.trim()) return setError("Please enter your name.");
     if (!isEmailShape(email)) return setError("Please enter a valid email.");
     // Learning / career partners represent an organisation, so their contact
-    // email must be on the organisation's own domain (user-directed
-    // 2026-10-16). The guide track is a person and stays free-mail friendly.
-    if (needsOrg && !isInstitutionalEmail(email)) return setError(ORGANISATION_EMAIL_MESSAGE);
+    // email must be on the organisation's own domain (user-directed 2026-10-16).
+    if (!isInstitutionalEmail(email)) return setError(ORGANISATION_EMAIL_MESSAGE);
     if (!emailToken) return setError("Please verify your email before sending.");
     if (phone && !/^[6-9]\d{9}$/.test(phone))
       return setError("Enter a valid 10-digit mobile number.");
-    if (needsOrg && !org.trim()) return setError("Please enter your organisation name.");
+    if (!org.trim()) return setError("Please enter your organisation name.");
     request.mutate(
       {
         kind,
@@ -322,7 +351,6 @@ function LightweightPartnerForm({
             We&apos;ve received your interest. Our partnerships team will reach out to you at{" "}
             <span className="font-medium text-lumina-foreground">{email}</span> shortly.
           </p>
-          {kind === "guide" && <Btn onClick={onSeeFullGuide}>Create your guide account</Btn>}
         </div>
       ) : (
         <div className="space-y-4">
@@ -332,15 +360,15 @@ function LightweightPartnerForm({
           </p>
           {error && <StudentInlineError>{error}</StudentInlineError>}
           <div className="grid gap-3 md:grid-cols-2">
-            <Field label={needsOrg ? "Contact name" : "Your name"} required>
+            <Field label="Contact name" required>
               <TInput value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
             </Field>
             <EmailOtpField
-              label={needsOrg ? "Organisation email" : "Email"}
+              label="Organisation email"
               value={email}
               onChange={setEmail}
               purpose="verify:partner-request"
-              institutional={needsOrg}
+              institutional
               institutionalMessage={ORGANISATION_EMAIL_SHORT_MESSAGE}
               onVerified={setEmailToken}
               hint="We verify this so we can reach you"
@@ -354,23 +382,16 @@ function LightweightPartnerForm({
                 autoComplete="tel"
               />
             </Field>
-            {needsOrg && (
-              <Field
-                label={kind === "learning" ? "Organisation / institute" : "Organisation"}
-                required
-              >
-                <TInput value={org} onChange={(e) => setOrg(e.target.value)} />
-              </Field>
-            )}
-            {needsOrg && (
-              <Field label="Website">
-                <TInput
-                  value={website}
-                  onChange={(e) => setWebsite(e.target.value)}
-                  placeholder="https://"
-                />
-              </Field>
-            )}
+            <Field label={kind === "learning" ? "Organisation / institute" : "Organisation"} required>
+              <TInput value={org} onChange={(e) => setOrg(e.target.value)} />
+            </Field>
+            <Field label="Website">
+              <TInput
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                placeholder="https://"
+              />
+            </Field>
             <div className="md:col-span-2">
               <Field label="Message">
                 <textarea
@@ -399,14 +420,6 @@ function LightweightPartnerForm({
           <Btn full onClick={submit} disabled={request.isPending || !emailToken}>
             {request.isPending ? "Sending…" : "Send request"}
           </Btn>
-          {kind === "guide" && (
-            <button
-              onClick={onSeeFullGuide}
-              className="w-full text-center text-sm font-medium text-lumina-primary underline-offset-2 hover:underline"
-            >
-              Prefer to start now? Create your guide account →
-            </button>
-          )}
         </div>
       )}
     </StudentCard>

@@ -179,7 +179,10 @@ function getCsrfToken(): string | undefined {
 
 function buildHeaders(options?: RequestInit): Record<string, string> {
   const method = (options?.method || 'GET').toUpperCase();
-  const isMutation = ['POST', 'PATCH', 'DELETE'].includes(method);
+  // PUT is a mutation too (PUT /college/categories, PUT /college/food-menu/{day})
+  // and carries the same double-submit pair the server now requires — omitting it
+  // here would 403 every PUT.
+  const isMutation = ['POST', 'PATCH', 'PUT', 'DELETE'].includes(method);
   // For multipart/form-data (FormData), the browser must set the Content-Type
   // with its own boundary — forcing application/json would break the upload.
   const isFormData = typeof FormData !== 'undefined' && options?.body instanceof FormData;

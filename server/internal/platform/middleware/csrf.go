@@ -11,7 +11,7 @@ import (
 )
  
 // CSRF implements the double-submit token pattern (server-architecture.md §5.1,
-// auth endpoints). Applies to POST, PATCH, DELETE only. GET/HEAD/OPTIONS pass
+// auth endpoints). Applies to POST, PATCH, PUT, DELETE. GET/HEAD/OPTIONS pass
 // through.
 //
 // On login/register/otp-verify, the auth service calls IssueCSRFToken to set the
@@ -99,7 +99,7 @@ func isCSRFExempt(path string) bool {
 }
  
  func isMutationMethod(method string) bool {
- 	return method == http.MethodPost || method == http.MethodPatch || method == http.MethodDelete
+ 	return method == http.MethodPost || method == http.MethodPatch || method == http.MethodPut || method == http.MethodDelete
  }
  
  func readCSRFCookie(r *http.Request) string {

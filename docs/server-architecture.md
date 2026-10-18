@@ -128,7 +128,7 @@
   > **Public email OTP now lives in the web client (user-directed 2026-10-11b).** `POST /api/auth/email/otp/{request,verify}` are App Router handlers in `client/web` on Vercel (Nodemailer + `platform.fn_email_otp_*`), not Go routes — they take precedence over the `/api/:path*` rewrite. The Go server keeps only `/auth/email/otp/mint` (§5.24). The retired `/auth/otp/*` mobile+`OTP_DEV_CODE` login is gone; the public `/auth/login` email+password route is **also retired (user-directed 2026-10-12)** — every role signs in through email OTP (student additionally by Google) and registration mints no session, so no password bypass survives. Student *registration* still carries the `OTP_DEV_CODE` dev-mock check gated by `OTP_MOCK_ENABLED` (AGENTS.md §3.2), and **admin/support are OTP-only** (migration 077 writes them the unusable `!` marker).
 
   > **CSRF double-submit — exemptions (`platform/middleware/csrf.go`, `isCSRFExempt`).**
-  > All POST/PATCH/DELETE require `aarvethu_csrf` cookie == `X-CSRF-Token` header,
+  > All POST/PATCH/**PUT**/DELETE require `aarvethu_csrf` cookie == `X-CSRF-Token` header,
   > except the pre-session / session-recovery / internal routes that must not
   > require the pair: **login, register, email/check** (session
   > bootstrap — the response *is* the csrf issuer; email/check is a pre-credential

@@ -296,7 +296,7 @@ export default function LoginPage() {
   const registerHref =
     partnerTab === 'college'
       ? `/partner?loginEmail=${encodeURIComponent(email)}`
-      : `/guide-register?loginEmail=${encodeURIComponent(email)}`;
+      : `/partner?type=guide&loginEmail=${encodeURIComponent(email)}`;
 
   return (
     <div className="student-page-canvas min-h-screen flex relative">

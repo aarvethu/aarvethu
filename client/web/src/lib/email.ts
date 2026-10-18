@@ -2,7 +2,7 @@
 // handlers (user-directed 2026-10-13).
 //
 // Before this file there were six copy-pasted `/^[^@]+@[^@]+\.[^@]+$/` checks
-// scattered across the login, guide-register, partner-registration, ask-a-guide
+// scattered across the login, guide-registration, partner-registration, ask-a-guide
 // and staff-login surfaces. That regex accepts `a@.com`, `a@b.c`, `test@gmail`
 // and trailing dots. This is the one place the shape is defined: a strict
 // `local@domain.tld` check (local ≤ 64, total ≤ 254, no leading/trailing

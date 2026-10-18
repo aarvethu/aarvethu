@@ -212,7 +212,7 @@ export function CoursesTab({ c, notify }: { c: CollegeDetail; notify: (m: string
               </div>
               <OperationalFields form={editForm} onChange={setEditForm} />
               <div className="flex gap-2">
-                <Btn className="!text-xs" onClick={() => saveEdit(co)}>Save</Btn>
+                <Btn className="!text-xs" disabled={actions.update.isPending} onClick={() => saveEdit(co)}>{actions.update.isPending ? 'Saving…' : 'Save'}</Btn>
                 <Btn variant="ghost" className="!text-xs" onClick={() => setEditingId(null)}>Cancel</Btn>
               </div>
             </div>
@@ -231,9 +231,9 @@ export function CoursesTab({ c, notify }: { c: CollegeDetail; notify: (m: string
               <div className="flex items-center gap-2 shrink-0">
                 <Btn variant="ghost" className="!text-xs" onClick={() => startEdit(co)}>Edit</Btn>
                 {co.archived ? (
-                  <button onClick={() => restoreCourse(co)} className="text-xs underline font-medium" style={{ color: T.growth }}>Restore</button>
+                  <button disabled={actions.restore.isPending} onClick={() => restoreCourse(co)} className="text-xs underline font-medium disabled:opacity-50" style={{ color: T.growth }}>Restore</button>
                 ) : (
-                  <button onClick={() => removeCourse(co)} className="text-xs underline font-medium" style={{ color: '#E11D48' }}>Delete</button>
+                  <button disabled={actions.remove.isPending} onClick={() => removeCourse(co)} className="text-xs underline font-medium disabled:opacity-50" style={{ color: '#E11D48' }}>Delete</button>
                 )}
               </div>
             </div>
@@ -281,8 +281,8 @@ export function CoursesTab({ c, notify }: { c: CollegeDetail; notify: (m: string
         <div className="mt-3">
           <OperationalFields form={newForm} onChange={setNewForm} seatsLabel="Sanctioned intake" />
         </div>
-        <Btn className="mt-3 w-full sm:w-auto" onClick={addCourse} disabled={!selectedDefinition}>
-          Add course
+        <Btn className="mt-3 w-full sm:w-auto" onClick={addCourse} disabled={!selectedDefinition || actions.add.isPending}>
+          {actions.add.isPending ? 'Adding…' : 'Add course'}
         </Btn>
       </Card>
     </div>

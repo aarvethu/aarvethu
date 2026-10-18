@@ -30,7 +30,7 @@ export function QuestionsTab() {
                   </p>
                 ))}
               </div>
-              <ChatInput onSend={(text) => send.mutate({ chatId: ch.id, text })} />
+              <ChatInput disabled={send.isPending} onSend={(text) => send.mutate({ chatId: ch.id, text })} />
             </>
           ) : (
             <Btn variant="outline" tone="trust" size="sm" className="w-full sm:w-auto" onClick={() => setOpenId(ch.id)}>Open conversation</Btn>

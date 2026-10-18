@@ -9,8 +9,11 @@
 'use client';
 import { useMutation } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
+import type { PartnerTrack } from '@/lib/partner-track';
 
-export type PartnerTrack = 'guide' | 'college' | 'learning' | 'career';
+// The track vocabulary is owned by the pure lib (lib/partner-track.ts) so the
+// hub's deep-link resolution and this intake payload can never drift.
+export type { PartnerTrack };
 
 export interface PartnerRequestInput {
   kind: PartnerTrack;

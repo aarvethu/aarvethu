@@ -26,7 +26,7 @@ export function ReviewsTab({ c, notify }: { c: CollegeDetail; notify: (m: string
           {!r.college_response && (
             <div className="flex flex-col sm:flex-row gap-2 mt-2 items-stretch sm:items-center">
               <TInput value={texts[r.id] || ''} onChange={(e) => setTexts({ ...texts, [r.id]: e.target.value })} placeholder="Respond to this review…" className="!text-xs sm:flex-1" />
-              <Btn className="w-full shrink-0 !text-xs sm:w-auto" onClick={() => { const t = (texts[r.id] || '').trim(); if (t) reply.mutate({ id: r.id, response: t }, { onSuccess: () => { notify('Reply posted.'); setTexts({ ...texts, [r.id]: '' }); } }); }}>Reply</Btn>
+              <Btn className="w-full shrink-0 !text-xs sm:w-auto" disabled={reply.isPending} onClick={() => { const t = (texts[r.id] || '').trim(); if (t) reply.mutate({ id: r.id, response: t }, { onSuccess: () => { notify('Reply posted.'); setTexts({ ...texts, [r.id]: '' }); } }); }}>{reply.isPending ? 'Posting…' : 'Reply'}</Btn>
             </div>
           )}
         </Card>

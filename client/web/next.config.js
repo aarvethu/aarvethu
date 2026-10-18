@@ -39,6 +39,25 @@ const nextConfig = {
   // take precedence over the /api/:path* rewrite above, so those Vercel-owned
   // handlers are NOT proxied to the Go API. Do not add a rewrite that would
   // capture them.
+  // The standalone guide onboarding page was consolidated into the /partner
+  // hub's guide tab (2026-10-18). Redirects (not just an in-app link) so
+  // bookmarks, the login "not registered" CTA, external links and non-JS
+  // clients all land on the live form. Temporary (307) so a bad cache can never
+  // pin users to the old URL during rollout; `:path*` preserves ?loginEmail=.
+  async redirects() {
+    return [
+      {
+        source: '/guide-register',
+        destination: '/partner?type=guide',
+        permanent: false,
+      },
+      {
+        source: '/guide-register/:path*',
+        destination: '/partner?type=guide',
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     const noIndex = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }];
     return [

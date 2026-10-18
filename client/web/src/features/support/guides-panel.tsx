@@ -1,7 +1,7 @@
 // features/support/guides-panel.tsx — support console guide (consultant)
 // management (user-directed 2026-10-11): list, create, verify, suspend,
-// delete. Guide accounts are provisioned here or via public /guide-register;
-// the credentials are ordinary staff credentials (email + password).
+// delete. Guide accounts are provisioned here or via the public /partner hub's
+// guide tab; the credentials are ordinary staff credentials (email + password).
 'use client';
 import { useState } from 'react';
 import { Card, Btn, Modal, TInput, Field } from '@/components/ui';

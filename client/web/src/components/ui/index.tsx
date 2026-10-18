@@ -517,10 +517,13 @@ export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = 
    );
  };
  
- // ChatInput — message composer (reference line 937).
- export const ChatInput: React.FC<{ onSend: (text: string) => void }> = ({ onSend }) => {
+ // ChatInput — message composer (reference line 937). `disabled` blocks a second
+ // send while the mutation is in flight (double-submit guard) so rapid Enter
+ // cannot fire repeated POSTs.
+ export const ChatInput: React.FC<{ onSend: (text: string) => void; disabled?: boolean }> = ({ onSend, disabled = false }) => {
    const [v, setV] = useState('');
    function send() {
+     if (disabled) return;
      if (v.trim()) {
        onSend(v);
        setV('');
@@ -533,14 +536,16 @@ export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = 
          onChange={(e) => setV(e.target.value)}
          placeholder="Type a message…"
          className="flex-1 !py-2 !text-xs"
+         disabled={disabled}
          onKeyDown={(e) => {
            if (e.key === 'Enter' && v.trim()) send();
          }}
        />
        <button
          onClick={send}
-          className="rounded-xl px-3"
-          style={{ background: T.action }}
+         disabled={disabled}
+         className="rounded-xl px-3 disabled:opacity-50"
+         style={{ background: T.action }}
        >
          <I.Send size={14} color="#fff" />
        </button>

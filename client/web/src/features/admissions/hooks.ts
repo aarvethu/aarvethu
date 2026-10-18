@@ -166,6 +166,9 @@ export function useChangeApplicationStatus() {
      onSuccess: () => {
        qc.invalidateQueries({ queryKey: ['college-applications'] });
        qc.invalidateQueries({ queryKey: ['applications'] });
+       // A status transition moves analytics.total_applications /
+       // confirmed_applications, so refresh the portal payload that renders them.
+       qc.invalidateQueries({ queryKey: ['college-portal'] });
      },
    });
  }
@@ -181,6 +184,8 @@ export function useRevealCollegeContact() {
        qc.invalidateQueries({ queryKey: ['college-applications'] });
        qc.invalidateQueries({ queryKey: ['college-applicant-profile', id] });
        qc.invalidateQueries({ queryKey: ['college-billing'] });
+       // Reveal spends 100 credits from the same wallet the sponsor tab shows.
+       qc.invalidateQueries({ queryKey: ['college-sponsor'] });
      },
    });
  }
@@ -258,11 +263,15 @@ export function useDrafts(enabled = true) {
    return useMutation({
      mutationFn: (body: { college_id: string; course_id: string; step: number; data: Record<string, unknown> }) =>
        api<ApplicationDraft>(`/applications/draft`, { method: 'POST', body: JSON.stringify(body) }),
-     onSuccess: () => {
-       qc.invalidateQueries({ queryKey: ['draft'] });
-     },
-   });
- }
+      onSuccess: () => {
+        // useDraft reads ['draft', collegeId, courseId]; useDrafts reads the
+        // separate ['drafts'] list. Both must refresh, or the "resume" banner
+        // shows a stale list after a save.
+        qc.invalidateQueries({ queryKey: ['draft'] });
+        qc.invalidateQueries({ queryKey: ['drafts'] });
+      },
+    });
+  }
  
  export function usePay() {
    const qc = useQueryClient();

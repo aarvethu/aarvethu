@@ -9,6 +9,7 @@ import { I } from '@/components/ui/icons';
 import { StudentBadge, StudentProgress } from '@/components/ui/student-feedback';
 import { apiUpload } from '@/lib/api-client';
 import { useToast } from '@/lib/toast-context';
+import { useCollegeEditScope } from '../edit-scope';
 
 export type MediaUploadKind = 'logo' | 'cover' | 'gallery';
 
@@ -93,6 +94,12 @@ export function MediaUploadDialog({ kind, open, onClose, existingCount = 0 }: {
   const [running, setRunning] = useState(false);
   const queryClient = useQueryClient();
   const { notify } = useToast();
+  // Media rides apiUpload() (no hook), so it must invalidate the same key the
+  // profile read uses — ['college-portal'] in self mode, or the per-college
+  // ['admin-college-profile', id] key when an admin/support edits a college.
+  // (A hardcoded ['college-portal'] left the admin-scoped editor stale.)
+  const editCollegeId = useCollegeEditScope();
+  const portalKey = editCollegeId ? ['admin-college-profile', editCollegeId] : ['college-portal'];
   const remaining = kind === 'gallery' ? Math.max(0, config.maxFiles - existingCount) : 1;
   const validRows = rows.filter((row) => row.status !== 'invalid');
 
@@ -142,7 +149,7 @@ export function MediaUploadDialog({ kind, open, onClose, existingCount = 0 }: {
       if (await uploadRow(row)) successes++;
       else failures++;
     }
-    if (successes > 0) await queryClient.invalidateQueries({ queryKey: ['college-portal'] });
+    if (successes > 0) await queryClient.invalidateQueries({ queryKey: portalKey });
     setRunning(false);
     if (failures === 0 && successes > 0) {
       notify(`${successes} ${successes === 1 ? 'file' : 'files'} uploaded.`);
@@ -157,7 +164,7 @@ export function MediaUploadDialog({ kind, open, onClose, existingCount = 0 }: {
     setRunning(true);
     const success = await uploadRow(row);
     if (success) {
-      await queryClient.invalidateQueries({ queryKey: ['college-portal'] });
+      await queryClient.invalidateQueries({ queryKey: portalKey });
       notify(`${row.file.name} uploaded.`);
     }
     setRunning(false);

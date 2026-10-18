@@ -1,11 +1,12 @@
 // POST /api/auth/email/verify/request
 //
 // Proof-only email verification for forms that must show mailbox ownership
-// WITHOUT minting a session (guide-register, college registration, the anonymous
-// "Ask a Guide" landing capture). The login OTP routes (/api/auth/email/otp/*)
-// are untouched: they still mint a session and are keyed by role. Here the code
-// is keyed by one of VERIFY_PURPOSES, so a code mailed for one form can never be
-// replayed against another (user-directed 2026-10-13).
+// WITHOUT minting a session (guide registration on /partner, college
+// registration, the anonymous "Ask a Guide" landing capture). The login OTP
+// routes (/api/auth/email/otp/*) are untouched: they still mint a session and
+// are keyed by role. Here the code is keyed by one of VERIFY_PURPOSES, so a code
+// mailed for one form can never be replayed against another (user-directed
+// 2026-10-13).
 //
 // Lifecycle: generate → store (Valkey or DB) → mail. Never reveals whether an
 // address exists — it always attempts delivery.

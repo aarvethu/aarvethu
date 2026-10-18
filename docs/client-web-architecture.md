@@ -3013,12 +3013,21 @@ Five user-directed landing changes plus one shared primitive, no server change.
   email → **Continue** (server email-existence probe via `checkEmailRegistered`)
   → OTP field → **Verify & Continue**. Demo/staff credential chips are removed.
   Post-login routing uses the internal pending-redirect store, never a URL param.
-  Unknown `college` → `/partner?loginEmail=`; unknown `guide` → `/guide-register?loginEmail=`.
+  Unknown `college` → `/partner?loginEmail=`; unknown `guide` → `/partner?type=guide&loginEmail=`.
   A partner deep-link (`?tab=guide|college`) opens the partner sub-view directly;
   `?tab=student` opens the student view.
-- **`/guide-register`** — minimal public guide onboarding (name/email),
-  prefilled from the login email; calls `register({role:'guide'})` (no password —
-  registration mints no session and the guide signs in by emailed one-time code).
+- **`/guide-register` (retired 2026-10-18)** — the standalone minimal public guide
+  onboarding page was folded into the guide tab of the `/partner` hub. A
+  `next.config.js` `redirects()` entry sends `/guide-register` and
+  `/guide-register/:path*` to `/partner?type=guide` (307, so a bad cache cannot
+  pin the old URL; the incoming `?loginEmail=` query is forwarded). `register`
+  still lives in the shared `components/guide-registration-form.tsx` rendered by
+  the guide tab of `app/partner/page.tsx`: name/email + inline proof
+  (`verify:guide-register`), consent gate, `register({role:'guide'})` (no session —
+  the guide signs in by emailed one-time code). The `/partner` hub now resolves
+  `?type=` on every param change (back/forward + redirect landings) and scrolls
+  its `#partner-form` into view for a `?type=`/`?loginEmail=` deep link
+  (`lib/partner-track.ts`, pure + unit-tested).
 - **`/verify-mobile`** — student mobile gate. `useRoleGate` (need-login.tsx)
   redirects any student with `needs_mobile_verification` from every console route;
   `api()` broadcasts `aarvethu:mobile-required` (MOBILE_REQUIRED_EVENT) on a 428 and
@@ -3129,7 +3138,8 @@ Five user-directed landing changes plus one shared primitive, no server change.
 - **OTP input length.** The login OTP field slices to `NEXT_PUBLIC_OTP_LENGTH`
   (default 6), mirroring the server `OTP_LENGTH`, so the former 7–8 digit
   mismatch cannot occur.
-- **Registration notice.** `/guide-register` and the college partner form show a
+- **Registration notice.** The guide registration form on `/partner` and the
+  college partner form show a
   one-line notice that login is by emailed one-time code.
   Registration mints **no session and no password** — the account is created with
   the unusable `!` marker and the user completes the OTP sign-in (user-directed
@@ -3223,7 +3233,7 @@ Five user-directed landing changes plus one shared primitive, no server change.
   always shows "If an account exists for this role, we've emailed a code. It
   expires in 10 minutes." The not-registered state + registration CTA is
   revealed only **after** the mailbox is proven at verify (`404 not_registered`
-  from the Go mint). `app/guide-register/page.tsx` now links real
+  from the Go mint). `components/guide-registration-form.tsx` now links real
   Terms & Conditions + Refund Policy (was "Privacy Policy", a route that does
   not exist); `app/login/layout.tsx` describes Google/OTP and sets `noindex`.
 - **Incident references.** `login/page.tsx` `requestError()` and
@@ -3283,7 +3293,7 @@ Five user-directed landing changes plus one shared primitive, no server change.
   `/landing/guide-request` (`internal/platform/emailverify`; see
   `docs/server-architecture.md` §5.24a). The existing login routes
   (`/api/auth/email/otp/*`) are untouched.
-- **Wired forms.** guide-register email (`verify:guide-register`); partner
+- **Wired forms.** guide registration email on `/partner` (`verify:guide-register`); partner
   registration official (`verify:college-official`) + login
   (`verify:college-login`) + representative (`verify:college-rep`) email; Ask a
   Guide email (`verify:landing`); the lightweight `/partner` guide/learning/career
@@ -3320,9 +3330,10 @@ and scroll to `#partner-form`.
 - **Guide / Learning / Career tabs** render a lightweight interest form
   (`name`, `email`, `mobile`, optional `org`/`website`, `message`, hidden
   honeypot) that POSTs to the new public `POST /api/partner-requests`
-  (`hooks/use-partner-request.ts`). The guide tab also links to the full
-  `/guide-register` onboarding. Email is `isEmailShape` blur-validated
-  (`lib/email.ts`), **not** OTP-proven — these tracks create no account.
+  (`hooks/use-partner-request.ts`). The guide tab renders the full guide
+  registration form (`components/guide-registration-form.tsx`) inline; the
+  retired `/guide-register` URL redirects there. Email is `isEmailShape` blur-validated
+  (`lib/email.ts`), **not** OTP-proven for the learning/career tracks — they create no account.
 - **College track does not write a `partner_requests` row** (recommendation
   accepted): it uses the real registration + the Colleges tab. The `college`
   kind remains valid in the enum for future/manual intake.
@@ -3624,7 +3635,7 @@ the web client ships **zero new runtime deps**).
 `/how-it-works`, `/faqs`, `/partner`, `/partner/founding100`, `/contact`, the
 `legal-doc-page.tsx` reader (thin `/terms`, `/privacy`, `/refund-policy`,
 `/fees`, `/support-sla` wrappers unchanged), `features/student/guides-public.tsx`,
-`/guide-register`, `components/college-profile/public-profile.tsx` (signed-out
+`components/college-profile/public-profile.tsx` (signed-out
 branch of `/colleges/[id]`), plus the `/login` + `/verify-mobile` illustration
 swap. Consoles (`/dashboard`, `/applications`, `/college/*`, `/guide/*`,
 `/admin/*`, `/support/*`, `/superadmin`, `/supportadmin`) are **parity-checked

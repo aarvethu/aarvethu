@@ -86,9 +86,10 @@ func TestCSRFGetAlwaysPasses(t *testing.T) {
 	}
 }
 
-func TestCSRFPatchAndDelete(t *testing.T) {
-	// PATCH and DELETE are mutations too and must be enforced.
-	for _, method := range []string{http.MethodPatch, http.MethodDelete} {
+func TestCSRFPatchPutAndDelete(t *testing.T) {
+	// PATCH, PUT and DELETE are mutations too and must be enforced (PUT covers
+	// PUT /college/categories + PUT /college/food-menu/{day}).
+	for _, method := range []string{http.MethodPatch, http.MethodPut, http.MethodDelete} {
 		rejected := doRequest(method, "/api/student/profile", "", "")
 		if rejected.Code != http.StatusForbidden {
 			t.Errorf("%s without pair: got %d, want 403", method, rejected.Code)

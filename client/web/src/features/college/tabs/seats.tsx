@@ -35,13 +35,13 @@ export function SeatsTab({ c, health, readOnly = false }: { c: CollegeDetail; he
         </Card>
       )}
       {c.courses.map((co) => (
-        <SeatsRow key={co.id} co={co} readOnly={readOnly} onSave={(data) => actions.seats.mutate({ id: co.id, data }, { onSuccess: () => notify(`Seats for ${co.name} updated.`) })} />
+        <SeatsRow key={co.id} co={co} readOnly={readOnly} pending={actions.seats.isPending} onSave={(data) => actions.seats.mutate({ id: co.id, data }, { onSuccess: () => notify(`Seats for ${co.name} updated.`) })} />
       ))}
     </div>
   );
 }
 
-function SeatsRow({ co, onSave, readOnly = false }: { co: CourseDetail; onSave: (data: Record<string, unknown>) => void; readOnly?: boolean }) {
+function SeatsRow({ co, onSave, readOnly = false, pending = false }: { co: CourseDetail; onSave: (data: Record<string, unknown>) => void; readOnly?: boolean; pending?: boolean }) {
   const [total, setTotal] = useState(String(co.seats_total));
   const [remaining, setRemaining] = useState(String(co.seats_remaining));
   const [status, setStatus] = useState(co.seat_status);
@@ -58,8 +58,8 @@ function SeatsRow({ co, onSave, readOnly = false }: { co: CourseDetail; onSave: 
             <option value="information_only">Information only</option>
           </TSelect>
         </Field>
-        <Btn className="w-full !text-xs" disabled={readOnly} onClick={() => onSave({ seats_total: +total || 0, seats_remaining: +remaining || 0, seat_status: status })}>
-          Save
+        <Btn className="w-full !text-xs" disabled={readOnly || pending} onClick={() => onSave({ seats_total: +total || 0, seats_remaining: +remaining || 0, seat_status: status })}>
+          {pending ? 'Saving…' : 'Save'}
         </Btn>
       </div>
     </Card>
