@@ -6,6 +6,52 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-19 — Super-Admin Course Catalog: free-typable Degree + Branch (409 root-cause fix)
+
+**Request.** `POST /api/admin/course-definitions` returned 409 even when the
+owner was trying to add a genuinely new branch. Root-cause the console trap and
+make the vocabulary owner free-typable without weakening the identity rules.
+
+**Files.** `client/web/src/features/admin/course-catalog-panel.tsx`,
+`client/web/src/features/admin/course-definition-identity.ts`,
+`client/web/src/features/admin/course-definition-identity.test.ts`.
+
+**What.** Degree and Branch / course are now always typable `TInput`s with
+`datalist` suggestions; the conditional branch dropdown is gone and changing the
+degree no longer wipes the typed branch. Degree suggestions collapse
+089-equivalent variants, and branch suggestions match by `degreeFingerprint`, so
+typing `BTech` still offers the branches filed under `B.Tech` instead of hiding
+them. A memoized live pre-flight (`courseDefinitionConflictMatch`) renders the
+server-exact conflict wording plus the colliding row (degree, branch, shortform,
+Active/Retired, offering count) and an **Edit existing instead** action above the
+footer. Save still blocks with the same toast and keeps the modal open on a real
+server 409.
+
+**Why.** The old ternary locked Branch whenever the degree string matched a known
+family, so the only way to add a new branch was to mistype the degree; the client
+pre-flight then missed the variant (or the list was stale) and the 089 functional
+unique indexes answered with an opaque 409. The console *is* the vocabulary
+owner, so it must accept new values; suggestions — not a lock — are the typo
+mitigation, backed by the live conflict card and the server wall. College
+pickers, search filters and the apply wizard stay on constrained selects.
+
+**Preserved.** The strict `degree + branch + shortform` identity, the closed
+four-value Level select, uppercase shortform rule, `course_code`, derived
+`name`/`degree`/`duration` mirrors, `offering_count`, retire-not-delete,
+single mutation path, audit log, invalidation keys, payloads, routes, RLS and
+rate limits are unchanged. No server code, migration, env file, npm dependency
+or E2E suite was touched. The delete-in-use 409 is unchanged and still explained
+by the disabled Delete + retire tooltip.
+
+**Verified.** `npx tsc --noEmit`, `npm run lint`, `npm run build`, `node --test
+src/features/admin/course-definition-identity.test.ts` (10 passing), and
+`go build ./... && go vet ./... && go test ./...` (no server drift).
+
+**Roadmap blocker.** None; no migration. 089 still needs its normal manual
+application per the entry below.
+
+---
+
 ## 2026-10-19 — Super-Admin Course Catalog: case/punctuation-insensitive identity
 
 **Request.** Super Admin → `/admin/dashboard?tab=courses` → Add course could show

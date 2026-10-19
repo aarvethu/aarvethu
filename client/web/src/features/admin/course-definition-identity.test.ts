@@ -7,7 +7,9 @@ import {
   COURSE_SHORTFORM_CONFLICT,
   COURSE_TRIPLE_CONFLICT,
   courseDefinitionConflict,
+  courseDefinitionConflictMatch,
   degreeFingerprint,
+  suggestedBranchesForDegree,
 } from './course-definition-identity.ts';
 
 test('degreeFingerprint collapses punctuation and case variants', () => {
@@ -53,4 +55,54 @@ test('editing a definition does not conflict with itself', () => {
 test('a genuinely new definition is allowed', () => {
   const existing = [{ id: 'a', degree: 'B.Tech', branch: 'Computer Science', shortform: 'CSE' }];
   assert.equal(courseDefinitionConflict({ degree: 'B.Sc', branch: 'Physics', shortform: 'PHY' }, existing), null);
+});
+
+test('the conflict match returns the colliding row for "Edit existing instead"', () => {
+  const existing = [
+    { id: 'a', degree: 'B.Tech', branch: 'Computer Science', shortform: 'CSE' },
+    { id: 'b', degree: 'B.Tech', branch: 'Information Technology', shortform: 'IT' },
+  ];
+  const match = courseDefinitionConflictMatch(
+    { degree: 'b.tech', branch: 'Computer Science', shortform: 'cse' },
+    existing,
+  );
+  assert.equal(match?.message, COURSE_TRIPLE_CONFLICT);
+  assert.equal(match?.definition.id, 'a');
+});
+
+test('branch suggestions follow the degree fingerprint, not an exact string', () => {
+  const existing = [
+    { id: 'a', degree: 'B.Tech', branch: 'Computer Science', shortform: 'CSE' },
+    { id: 'b', degree: 'B.Tech', branch: 'Information Technology', shortform: 'IT' },
+    { id: 'c', degree: 'B.Sc', branch: 'Physics', shortform: 'PHY' },
+  ];
+  for (const variant of ['B.Tech', 'BTech', 'b tech', ' B.Tech ']) {
+    assert.deepEqual(
+      suggestedBranchesForDegree(variant, existing),
+      ['Computer Science', 'Information Technology'],
+      variant,
+    );
+  }
+});
+
+test('an empty degree suggests the whole deduped vocabulary', () => {
+  const existing = [
+    { degree: 'B.Tech', branch: 'Computer Science', shortform: 'CSE' },
+    { degree: 'B.Tech', branch: 'computer science', shortform: 'CS2' },
+    { degree: 'B.Sc', branch: 'Physics', shortform: 'PHY' },
+    { degree: 'B.Tech', branch: 'Information Technology', shortform: 'IT' },
+  ];
+  assert.deepEqual(
+    suggestedBranchesForDegree('', existing),
+    ['Computer Science', 'Information Technology', 'Physics'],
+  );
+});
+
+test('a degree with no branch family yields no suggestions, and the input stays typable', () => {
+  const existing = [
+    { degree: 'B.Tech', branch: 'Computer Science', shortform: 'CSE' },
+  ];
+  assert.deepEqual(suggestedBranchesForDegree('M.Tech', existing), []);
+  // The helper is a suggestion source; it never claims the typed value is invalid.
+  assert.deepEqual(suggestedBranchesForDegree('M.Tech', []), []);
 });

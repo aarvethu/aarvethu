@@ -24,7 +24,9 @@ import {
   useAdminCourseDefinitions, useCreateCourseDefinition,
   useUpdateCourseDefinition, useDeleteCourseDefinition,
 } from './hooks';
-import { courseDefinitionConflict } from './course-definition-identity';
+import {
+  courseDefinitionConflictMatch, degreeFingerprint, suggestedBranchesForDegree,
+} from './course-definition-identity';
 
 // FALLBACK_LEVELS is LABELS ONLY. It is never a source of rows: an empty table
 // rendered from a failed read would claim "No courses in the catalogue yet",
@@ -94,18 +96,18 @@ export function CourseCatalogPanel({ enabled = true }: { enabled?: boolean }) {
   const levelOrder = data?.level_order ?? FALLBACK_LEVEL_ORDER;
   const errorView = courseCatalogErrorView(error);
 
-  // Degrees with their branches, so the modal offers only legal pairs: a branch
-  // is meaningless outside its own degree, which is the whole point of the
-  // degree + branch identity.
-  const degreeBranches = useMemo(() => {
-    const map = new Map<string, Set<string>>();
+  // Degree suggestions collapse 089-equivalent variants (B.Tech/BTech/B Tech),
+  // so the owner sees one hint per real degree. They are hints only: both
+  // identity fields below stay free-typable.
+  const degrees = useMemo(() => {
+    const seen = new Map<string, string>();
     for (const d of definitions) {
-      if (!map.has(d.degree)) map.set(d.degree, new Set());
-      map.get(d.degree)!.add(d.branch);
+      const key = degreeFingerprint(d.degree);
+      if (!key || seen.has(key)) continue;
+      seen.set(key, d.degree.trim());
     }
-    return map;
+    return [...seen.values()].sort((a, b) => a.localeCompare(b));
   }, [definitions]);
-  const degrees = useMemo(() => [...degreeBranches.keys()].sort((a, b) => a.localeCompare(b)), [degreeBranches]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -151,12 +153,12 @@ export function CourseCatalogPanel({ enabled = true }: { enabled?: boolean }) {
     // already hold and refuse a look-alike with the server's own wording, so an
     // admin fixes the duplicate instead of creating one. Stale data can only
     // miss this check, never wrongly block a save: the server still decides.
-    const conflict = courseDefinitionConflict(
+    const conflict = courseDefinitionConflictMatch(
       { id: editing?.id, degree: payload.degree, branch: payload.branch, shortform: payload.shortform },
       definitions,
     );
     if (conflict) {
-      notify(conflict);
+      notify(conflict.message);
       return;
     }
     // apiErrorMessage keeps the server's named reason — a 409 "colleges still
@@ -184,9 +186,22 @@ export function CourseCatalogPanel({ enabled = true }: { enabled?: boolean }) {
     });
   };
 
-  const branchOptions = form.degree
-    ? [...(degreeBranches.get(form.degree) ?? [])].sort((a, b) => a.localeCompare(b))
-    : [];
+  // Fingerprint-aware suggestions: typing "BTech" still offers the branches
+  // filed under "B.Tech". The branch input itself never locks.
+  const suggestedBranches = useMemo(
+    () => suggestedBranchesForDegree(form.degree, definitions),
+    [form.degree, definitions],
+  );
+  // Live pre-flight: surface the collision (and the row) before the round-trip.
+  // Empty fields are skipped because the save button is disabled until all three
+  // identity values are present.
+  const identityConflict = useMemo(() => {
+    if (!form.degree.trim() || !form.branch.trim() || !form.shortform.trim()) return null;
+    return courseDefinitionConflictMatch(
+      { id: editing?.id, degree: form.degree, branch: form.branch, shortform: form.shortform },
+      definitions,
+    );
+  }, [editing?.id, form.degree, form.branch, form.shortform, definitions]);
   // Preview of what students will actually see, using the same derivation the
   // server applies — no second formula to drift.
   const previewName = [form.degree.trim(), form.shortform.trim().toUpperCase()]
@@ -334,17 +349,16 @@ export function CourseCatalogPanel({ enabled = true }: { enabled?: boolean }) {
 
       <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'Edit course' : 'New course'}>
         <div className="flex flex-col gap-3">
-          <Field label="Degree" required hint="Controlled value, e.g. B.Tech">
+          <Field
+            label="Degree"
+            required
+            hint="Type any degree, e.g. B.Tech — suggestions are shortcuts, not limits"
+          >
             <TInput
               value={form.degree}
               list="aarvethu-known-degrees"
               maxLength={40}
-              onChange={(e) => {
-                const degree = e.target.value;
-                // Reset the branch when the degree changes: a branch only means
-                // something under its own degree.
-                setForm((f) => ({ ...f, degree, branch: '' }));
-              }}
+              onChange={(e) => setForm((f) => ({ ...f, degree: e.target.value }))}
               placeholder="B.Tech"
             />
             <datalist id="aarvethu-known-degrees">
@@ -352,22 +366,21 @@ export function CourseCatalogPanel({ enabled = true }: { enabled?: boolean }) {
             </datalist>
           </Field>
 
-          <Field label="Branch / course" required hint="The subject, e.g. Computer Science">
-            {branchOptions.length > 0 ? (
-              <SelectMenu
-                value={form.branch}
-                onChange={(v) => setForm((f) => ({ ...f, branch: v }))}
-                options={branchOptions.map((b) => ({ value: b, label: b }))}
-                ariaLabel="Branch"
-              />
-            ) : (
-              <TInput
-                value={form.branch}
-                maxLength={80}
-                onChange={(e) => setForm((f) => ({ ...f, branch: e.target.value }))}
-                placeholder="Computer Science"
-              />
-            )}
+          <Field
+            label="Branch / course"
+            required
+            hint="Type any subject, e.g. Computer Science — suggestions are shortcuts, not limits"
+          >
+            <TInput
+              value={form.branch}
+              list="aarvethu-known-branches"
+              maxLength={80}
+              onChange={(e) => setForm((f) => ({ ...f, branch: e.target.value }))}
+              placeholder="Computer Science"
+            />
+            <datalist id="aarvethu-known-branches">
+              {suggestedBranches.map((b) => <option key={b} value={b} />)}
+            </datalist>
           </Field>
 
           <div className="grid grid-cols-2 gap-3">
@@ -432,6 +445,31 @@ export function CourseCatalogPanel({ enabled = true }: { enabled?: boolean }) {
               offer this course. Retiring it hides it from the picker; their existing listings
               keep showing it.
             </p>
+          )}
+
+          {identityConflict && (
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              <p className="font-semibold">{identityConflict.message}</p>
+              <p className="mt-1">
+                Already in the catalogue:{' '}
+                <b>{identityConflict.definition.degree} {identityConflict.definition.branch}</b>{' '}
+                ({identityConflict.definition.shortform}) —{' '}
+                {identityConflict.definition.active ? 'Active' : 'Retired'}
+                {identityConflict.definition.offering_count > 0
+                  ? `, offered by ${identityConflict.definition.offering_count} college${identityConflict.definition.offering_count === 1 ? '' : 's'}`
+                  : ', not offered by any college yet'}.
+              </p>
+              <div className="mt-2">
+                <Btn
+                  size="sm"
+                  tone="trust"
+                  variant="outline"
+                  onClick={() => openEdit(identityConflict.definition)}
+                >
+                  Edit existing instead
+                </Btn>
+              </div>
+            </div>
           )}
 
           <div className="flex justify-end gap-2 pt-1">
