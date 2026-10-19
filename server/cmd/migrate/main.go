@@ -628,7 +628,11 @@ func needsSuperuser(base string) bool {
 		// 088 defines the SECURITY DEFINER pre-session identity writers
 		// reassigned to neondb_owner and re-asserts NO FORCE RLS on the
 		// owner-owned platform.users table.
-		base == "088_identity_user_writes.sql"
+		base == "088_identity_user_writes.sql" ||
+		// 089 builds functional unique indexes on the owner-created
+		// catalog.course_definitions table; only the table owner may create an
+		// index on it, so it must run through the owner pool like 062/086/087.
+		base == "089_course_definition_case_insensitive_unique.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

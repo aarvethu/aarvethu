@@ -6,6 +6,66 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-19 — Super-Admin Course Catalog: case/punctuation-insensitive identity
+
+**Request.** Super Admin → `/admin/dashboard?tab=courses` → Add course could show
+2+ rows that look identical in the table, backed by
+`GET /admin/course-definitions`. Root-cause it and close the duplicate path at
+the client, the API and the storage layer.
+
+**Files.** `server/migrations/089_course_definition_case_insensitive_unique.sql`
+(new), `server/internal/domain/catalog/course_definitions.go`,
+`server/internal/domain/catalog/course_definitions_test.go`,
+`server/internal/platform/db/schema.go`, `server/internal/platform/db/schema_test.go`,
+`server/cmd/migrate/main.go`, `server/cmd/migrate/main_test.go`,
+`client/web/src/features/admin/course-catalog-panel.tsx`,
+`client/web/src/features/admin/course-definition-identity.ts` (new),
+`client/web/src/features/admin/course-definition-identity.test.ts` (new).
+
+**What.** 086's `UNIQUE (degree, branch, shortform)` / `UNIQUE (degree,
+shortform)` were byte-wise, so `B.Tech`/`B.TECH`/`B.Tech ` inserted cleanly while
+the console's `toLowerCase().includes()` filter rendered them as one row (the
+086 §4b backfill can even mint `B.tech` via `initcap`). Three layers now agree:
+(1) migration 089 adds fail-loud functional unique indexes
+`uq_course_definitions_triple_ci` and `uq_course_definitions_shortform_ci` — the
+degree is fingerprinted (`regexp_replace(lower(btrim(degree)),'[^a-z0-9]','','g')`)
+so `B.Tech`/`BTech`/`B Tech` collapse, the branch is `lower(btrim())`, the
+shortform is `upper(btrim())`; if colliding rows already exist the migration
+raises listing every group and refuses, so the admin merges them in the console
+(retire, never delete) — 087's fail-loud precedent, never an auto-merge;
+(2) `CourseDefinitionConflict` maps both the old `uk_*` and new `uq_*_ci` index
+names to the same two messages, and one shared
+`normalizeCourseDefinition` is now used by validation and the write path
+(degree/branch display case deliberately preserved); (3) the console guards
+`save()` against re-entrant double-submit (`disabled` only applies next render)
+and pre-flights the same identity against the loaded list, refusing a look-alike
+with the server's exact wording while keeping the modal open on a real 409.
+Because an index-only migration is invisible to `VerifySchema`, a new
+`requiredIndexes` registry (with `to_regclass` check + object→migration map)
+makes 089 visible to `--verify`/`--apply-pending`; 089 routes through the owner
+pool (`needsSuperuser`).
+
+**Why.** `AGENTS.md` §0.2/§3.4: the server is authoritative and the client alone
+cannot close a bypass. Byte-wise uniqueness made "same to the eye" not "same to
+the DB", and the console's own case-insensitive filter made the resulting rows
+indistinguishable. The fingerprint is applied to the controlled degree only; the
+free-text branch keeps punctuation.
+
+**Preserved.** No route, payload, RLS policy or response shape changed. The
+086 case-sensitive `uk_*` constraints are left in place (a strict subset, so
+harmless) — dropping them is a later release. Display values are not rewritten,
+so colleges still see `B.Tech`. `catalog.courses` (FK, derived mirrors,
+`ON DELETE RESTRICT`) and the seed/backfill are untouched. Verified against the
+live `server/.env` (Neon) target: 66 seed rows, zero existing duplicates, so 089
+applies cleanly.
+
+**Roadmap blocker.** 089 is a manual migration (`--only=` / `--apply-pending`,
+§3.10); until it is applied the case-insensitive wall is server-message only.
+Consider a follow-up migration to drop the now-redundant `uk_course_definitions_triple`
+/ `uk_course_definitions_shortform` once production is confirmed variant-free.
+
+---
+
 ## 2026-10-19 — College portal hostel/food (and placement) TEXT[] 500 fix
 
 **Request.** `PATCH /api/college/hostel` and `PATCH /api/college/food` returned

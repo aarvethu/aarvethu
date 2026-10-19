@@ -8,11 +8,11 @@
 //
 // Why the identity must be exactly degree + branch + shortform (nothing else):
 //
-//   degree    "B.Tech"      — controlled, so "B.Tech"/"BTech"/"b.tech" stop being
-//                              three different things that a regex must guess at.
-//   branch    "Computer Science" — the human-readable subject, one per degree.
-//   shortform "CSE"         — what is typed inline ("B.Tech CSE") and matched
-//                              exactly by a consultant's specialties.
+//	degree    "B.Tech"      — controlled, so "B.Tech"/"BTech"/"b.tech" stop being
+//	                           three different things that a regex must guess at.
+//	branch    "Computer Science" — the human-readable subject, one per degree.
+//	shortform "CSE"         — what is typed inline ("B.Tech CSE") and matched
+//	                           exactly by a consultant's specialties.
 //
 // Nothing else belongs in identity. duration, eligibility, exam, admission route,
 // seats and fees are per-course OPERATIONAL facts a college genuinely owns and
@@ -40,10 +40,10 @@ var CourseLevels = []string{"ug", "pg", "diploma", "phd"}
 // presentation, but the admin console renders a raw value otherwise and
 // "diploma" in a Super-Admin table reads like a defect.
 var CourseLevelLabels = map[string]string{
-	"ug":       "Undergraduate",
-	"pg":       "Postgraduate",
-	"diploma":  "Diploma",
-	"phd":      "Doctorate",
+	"ug":      "Undergraduate",
+	"pg":      "Postgraduate",
+	"diploma": "Diploma",
+	"phd":     "Doctorate",
 }
 
 // CourseDefinition is one row of catalog.course_definitions.
@@ -81,15 +81,29 @@ func (d CourseDefinition) DisplayName() string {
 // instead of a raw 23514; the CHECK stays the outer wall.
 var courseShortformRe = regexp.MustCompile(`^[A-Z0-9&.+-]{1,12}$`)
 
+// normalizeCourseDefinition canonicalizes the identity values plus duration in
+// ONE place, shared by validation and the write path, so the value that passes
+// validation is exactly the value persisted.
+//
+// Degree and branch keep their display case on purpose: a college recognises
+// "B.Tech" and forcing Title case would show "B.tech" on every public profile.
+// Only surrounding whitespace is removed and the shortform is upper-cased.
+// Case/punctuation equivalence itself is enforced at the storage layer by the
+// 089 functional unique indexes, never by rewriting the display value.
+func normalizeCourseDefinition(d CourseDefinition) CourseDefinition {
+	d.Degree = strings.TrimSpace(d.Degree)
+	d.Branch = strings.TrimSpace(d.Branch)
+	d.Shortform = strings.ToUpper(strings.TrimSpace(d.Shortform))
+	d.Duration = strings.TrimSpace(d.Duration)
+	return d
+}
+
 // ValidateCourseDefinition enforces migration 086's CHECKs and normalizes the
 // three identity values (trimmed; shortform upper-cased). Normalizing here
 // rather than in the UI is what makes "btech " and "B.Tech" the same degree for
 // every consumer, including a hand-written curl call.
 func ValidateCourseDefinition(d CourseDefinition) error {
-	d.Degree = strings.TrimSpace(d.Degree)
-	d.Branch = strings.TrimSpace(d.Branch)
-	d.Shortform = strings.ToUpper(strings.TrimSpace(d.Shortform))
-	d.Duration = strings.TrimSpace(d.Duration)
+	d = normalizeCourseDefinition(d)
 
 	if len(d.Degree) < 1 || len(d.Degree) > 40 {
 		return phttp.NewBadRequest("Degree must be 1–40 characters (e.g. B.Tech).")
@@ -188,14 +202,13 @@ func (r *Repository) GetActiveCourseDefinition(ctx context.Context, tx pgx.Tx, i
 
 // CreateCourseDefinition inserts a definition and returns the stored row.
 func (r *Repository) CreateCourseDefinition(ctx context.Context, tx pgx.Tx, d CourseDefinition) (*CourseDefinition, error) {
+	d = normalizeCourseDefinition(d)
 	var id string
 	err := tx.QueryRow(ctx, `
 		INSERT INTO catalog.course_definitions (degree, branch, shortform, level, duration, active, sort_order)
 		VALUES ($1,$2,$3,$4,$5,$6,$7)
 		RETURNING id::text`,
-		strings.TrimSpace(d.Degree), strings.TrimSpace(d.Branch),
-		strings.ToUpper(strings.TrimSpace(d.Shortform)), d.Level,
-		strings.TrimSpace(d.Duration), d.Active, d.SortOrder).Scan(&id)
+		d.Degree, d.Branch, d.Shortform, d.Level, d.Duration, d.Active, d.SortOrder).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
@@ -209,14 +222,14 @@ func (r *Repository) CreateCourseDefinition(ctx context.Context, tx pgx.Tx, d Co
 // never show the old label beside the new one. That is the whole reason the
 // mirrors are derived rather than typed.
 func (r *Repository) UpdateCourseDefinition(ctx context.Context, tx pgx.Tx, d CourseDefinition) error {
+	d = normalizeCourseDefinition(d)
 	tag, err := tx.Exec(ctx, `
 		UPDATE catalog.course_definitions
 		SET degree=$2, branch=$3, shortform=$4, level=$5, duration=$6, active=$7,
 		    sort_order=$8, updated_at=now()
 		WHERE id=$1::uuid`,
-		d.ID, strings.TrimSpace(d.Degree), strings.TrimSpace(d.Branch),
-		strings.ToUpper(strings.TrimSpace(d.Shortform)), d.Level,
-		strings.TrimSpace(d.Duration), d.Active, d.SortOrder)
+		d.ID, d.Degree, d.Branch, d.Shortform, d.Level,
+		d.Duration, d.Active, d.SortOrder)
 	if err != nil {
 		return err
 	}
@@ -267,19 +280,24 @@ func (r *Repository) IsCourseDefinitionInUse(ctx context.Context, tx pgx.Tx, id 
 	return n > 0, err
 }
 
-// CourseDefinitionConflict maps the two unique indexes onto a message naming the
+// CourseDefinitionConflict maps the unique indexes onto a message naming the
 // exact constraint that was hit, because "B.Tech + CSE already exists" and
 // "B.Tech + Computer Science + CSE already exists" are different mistakes an
 // admin can make and neither is helped by a generic 409.
+//
+// Each pair is listed because 086's original case-sensitive constraints
+// (uk_*) and 089's case/punctuation-insensitive functional indexes (uq_*_ci)
+// can each raise the violation depending on the database's migration state; the
+// operator-facing message must be identical either way.
 func CourseDefinitionConflict(err error) (message string, ok bool) {
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
 		return "", false
 	}
 	switch pgErr.ConstraintName {
-	case "uk_course_definitions_shortform":
+	case "uk_course_definitions_shortform", "uq_course_definitions_shortform_ci":
 		return "That shortform is already used under this degree. Pick a different one.", true
-	case "uk_course_definitions_triple":
+	case "uk_course_definitions_triple", "uq_course_definitions_triple_ci":
 		return "That degree, branch and shortform combination already exists.", true
 	default:
 		return "A course definition with that identity already exists.", true

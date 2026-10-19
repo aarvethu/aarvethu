@@ -29,6 +29,7 @@ func TestSchemaRegistryWellFormed(t *testing.T) {
 	}
 	check("relation", requiredRelations)
 	check("function", requiredFunctions)
+	check("index", requiredIndexes)
 
 	for rel, cols := range requiredColumns {
 		if parts := strings.Split(rel, "."); len(parts) != 2 || parts[0] == "" || parts[1] == "" {
@@ -87,6 +88,9 @@ func TestEveryRequiredObjectMapsToAMigration(t *testing.T) {
 	}
 	for _, name := range requiredFunctions {
 		expected["function "+name] = true
+	}
+	for _, name := range requiredIndexes {
+		expected["index "+name] = true
 	}
 	for rel, cols := range requiredColumns {
 		for _, col := range cols {

@@ -231,6 +231,21 @@ var requiredFunctions = []string{
 	"system.fn_split_incident_default",
 }
 
+// requiredIndexes is every migration-created index the server's correctness
+// depends on. Indexes are relations in pg_class, so a present name proves the
+// migration applied; a missing one is invisible to the relation/function/
+// column/enum checks because a unique index is not itself read by any query.
+//
+// This registry exists because an index-only migration has no other object the
+// guard can see — the same blind spot 065_recreate_missing_indexes.sql
+// documented. 089's functional unique indexes are the enforcement behind the
+// Course Catalog's case-insensitive identity; without this entry a binary that
+// assumes they exist would keep accepting look-alike duplicates silently.
+var requiredIndexes = []string{
+	"catalog.uq_course_definitions_triple_ci",    // 089
+	"catalog.uq_course_definitions_shortform_ci", // 089
+}
+
 // requiredObjectMigrations maps every object VerifySchema checks to the
 // migration file that creates it. The guard error reports missing objects by
 // their VerifySchema string ("relation x", "function x", "enum name.label",
@@ -395,6 +410,12 @@ var requiredObjectMigrations = map[string]string{
 	"function system.fn_prune_audit_log":             "071_audit_log_retention.sql",
 	"function system.fn_prune_incidents":             "068_incident_log.sql",
 	"function system.fn_split_incident_default":      "068_incident_log.sql",
+
+	// Indexes — created by index-only migrations (see requiredIndexes). An
+	// index has no relation/function/enum object of its own, so this mapping is
+	// the only thing that makes it visible to --apply-pending.
+	"index catalog.uq_course_definitions_triple_ci":    "089_course_definition_case_insensitive_unique.sql",
+	"index catalog.uq_course_definitions_shortform_ci": "089_course_definition_case_insensitive_unique.sql",
 
 	// Enum labels (split into their own files when added after the enum's
 	// creation because PostgreSQL cannot use a label in the transaction that
@@ -571,6 +592,29 @@ func MissingSchemaObjects(ctx context.Context, pool *pgxpool.Pool) ([]string, er
 		if err := columnRows.Err(); err != nil {
 			return nil, fmt.Errorf("check columns: %w", err)
 		}
+	}
+
+	// Indexes: to_regclass resolves an index (a pg_class relation) by name, so
+	// the same NULL test the relation check uses proves an index-only migration
+	// applied. Run before the enum loop so the missing list stays sorted at the
+	// end regardless of category.
+	indexRows, err := pool.Query(ctx, `
+		SELECT q FROM unnest($1::text[]) AS q
+		WHERE to_regclass(q) IS NULL`, requiredIndexes)
+	if err != nil {
+		return nil, fmt.Errorf("check indexes: %w", err)
+	}
+	for indexRows.Next() {
+		var name string
+		if err := indexRows.Scan(&name); err != nil {
+			indexRows.Close()
+			return nil, fmt.Errorf("scan index: %w", err)
+		}
+		missing = append(missing, "index "+name)
+	}
+	indexRows.Close()
+	if err := indexRows.Err(); err != nil {
+		return nil, fmt.Errorf("check indexes: %w", err)
 	}
 
 	enumNames := make([]string, 0, len(requiredEnumValues))

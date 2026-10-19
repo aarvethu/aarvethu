@@ -24,6 +24,7 @@ import {
   useAdminCourseDefinitions, useCreateCourseDefinition,
   useUpdateCourseDefinition, useDeleteCourseDefinition,
 } from './hooks';
+import { courseDefinitionConflict } from './course-definition-identity';
 
 // FALLBACK_LEVELS is LABELS ONLY. It is never a source of rows: an empty table
 // rendered from a failed read would claim "No courses in the catalogue yet",
@@ -131,7 +132,14 @@ export function CourseCatalogPanel({ enabled = true }: { enabled?: boolean }) {
     setOpen(true);
   };
 
+  const saving = create.isPending || update.isPending;
+
   const save = () => {
+    // Re-entrancy guard. `disabled={saving}` only takes effect on the next
+    // render, so a fast double-click, Enter+click, or a re-click while a slow
+    // request is in flight would otherwise fire two POSTs. This closes that
+    // window; the server's 089 unique indexes remain the authoritative wall.
+    if (saving) return;
     const payload = {
       ...form,
       degree: form.degree.trim(),
@@ -139,8 +147,22 @@ export function CourseCatalogPanel({ enabled = true }: { enabled?: boolean }) {
       shortform: form.shortform.trim().toUpperCase(),
       duration: form.duration.trim(),
     };
+    // Pre-flight the case/punctuation-insensitive identity against the list we
+    // already hold and refuse a look-alike with the server's own wording, so an
+    // admin fixes the duplicate instead of creating one. Stale data can only
+    // miss this check, never wrongly block a save: the server still decides.
+    const conflict = courseDefinitionConflict(
+      { id: editing?.id, degree: payload.degree, branch: payload.branch, shortform: payload.shortform },
+      definitions,
+    );
+    if (conflict) {
+      notify(conflict);
+      return;
+    }
     // apiErrorMessage keeps the server's named reason — a 409 "colleges still
-    // offer this" must not collapse into a generic toast.
+    // offer this" must not collapse into a generic toast. On a real 409 the
+    // modal stays open (onSuccess is the only path that closes it), so the
+    // admin can correct the value rather than re-add.
     const onError = (err: unknown) =>
       notify(apiErrorMessage(err, 'Could not save the course.'));
     const onSuccess = () => {
@@ -162,7 +184,6 @@ export function CourseCatalogPanel({ enabled = true }: { enabled?: boolean }) {
     });
   };
 
-  const saving = create.isPending || update.isPending;
   const branchOptions = form.degree
     ? [...(degreeBranches.get(form.degree) ?? [])].sort((a, b) => a.localeCompare(b))
     : [];

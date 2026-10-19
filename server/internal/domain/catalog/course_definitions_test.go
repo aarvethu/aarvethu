@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	phttp "github.com/aarvethu/server/internal/platform/http"
 )
 
@@ -116,6 +118,68 @@ func TestCourseLevelsCoverSearchVocabulary(t *testing.T) {
 	}
 	if validCourseLevel("UG") || validCourseLevel("") || validCourseLevel("btech") {
 		t.Error("validCourseLevel accepted a value outside the closed vocabulary")
+	}
+}
+
+// TestNormalizeCourseDefinitionKeepsDisplayCase pins the deliberate asymmetry
+// that caused the duplicate-course bug: validation and the write path share one
+// normalizer, it trims whitespace and upper-cases the shortform, but it must NOT
+// change the case of degree or branch. Case-insensitive uniqueness is enforced
+// by the 089 functional indexes, not by rewriting what a college sees.
+func TestNormalizeCourseDefinitionKeepsDisplayCase(t *testing.T) {
+	got := normalizeCourseDefinition(CourseDefinition{
+		Degree: " b.tech ", Branch: " Computer Science ", Shortform: " cse ", Duration: " 4 years ",
+	})
+	if got.Degree != "b.tech" {
+		t.Errorf("Degree = %q, want %q (display case preserved, whitespace trimmed)", got.Degree, "b.tech")
+	}
+	if got.Branch != "Computer Science" {
+		t.Errorf("Branch = %q, want %q (display case preserved)", got.Branch, "Computer Science")
+	}
+	if got.Shortform != "CSE" {
+		t.Errorf("Shortform = %q, want %q (upper-cased)", got.Shortform, "CSE")
+	}
+	if got.Duration != "4 years" {
+		t.Errorf("Duration = %q, want %q", got.Duration, "4 years")
+	}
+}
+
+// TestCourseDefinitionConflictMapsCaseInsensitiveIndexes proves both the 086
+// case-sensitive constraints AND the 089 functional indexes resolve to the same
+// operator-facing message. The console must not degrade to a generic 409 just
+// because the database that raised the violation is on the newer index.
+func TestCourseDefinitionConflictMapsCaseInsensitiveIndexes(t *testing.T) {
+	const (
+		tripleMsg    = "That degree, branch and shortform combination already exists."
+		shortformMsg = "That shortform is already used under this degree. Pick a different one."
+	)
+	cases := []struct {
+		constraint string
+		want       string
+	}{
+		{"uk_course_definitions_triple", tripleMsg},
+		{"uq_course_definitions_triple_ci", tripleMsg},
+		{"uk_course_definitions_shortform", shortformMsg},
+		{"uq_course_definitions_shortform_ci", shortformMsg},
+		{"some_unknown_unique", "A course definition with that identity already exists."},
+	}
+	for _, tc := range cases {
+		got, ok := CourseDefinitionConflict(&pgconn.PgError{Code: "23505", ConstraintName: tc.constraint})
+		if !ok {
+			t.Errorf("%s: expected a conflict, got ok=false", tc.constraint)
+			continue
+		}
+		if got != tc.want {
+			t.Errorf("%s: message = %q, want %q", tc.constraint, got, tc.want)
+		}
+	}
+
+	// A non-23505 error is never reported as a conflict.
+	if _, ok := CourseDefinitionConflict(errors.New("connection reset")); ok {
+		t.Error("a non-pg error was reported as a course-definition conflict")
+	}
+	if _, ok := CourseDefinitionConflict(&pgconn.PgError{Code: "23503"}); ok {
+		t.Error("an FK violation (23503) was reported as a uniqueness conflict")
 	}
 }
 
