@@ -6,6 +6,44 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-19 — College portal hostel/food (and placement) TEXT[] 500 fix
+
+**Request.** `PATCH /api/college/hostel` and `PATCH /api/college/food` returned
+500 (`failed to encode args ... cannot find encode plan`, OID 0); audit every
+college-portal section for the same bug class (user confirmed hostel + food +
+placement scope, plus a full-section sweep).
+
+**Files.** `server/internal/domain/catalog/college_portal_repository.go`,
+`server/internal/domain/catalog/college_portal_service.go`,
+`server/internal/domain/catalog/college_portal_arrays_test.go`.
+
+**What.** `UpsertSection` now coerces the five TEXT[] columns
+(`college_placement.recruiters`, `college_hostel.boys_room_types`,
+`college_hostel.girls_room_types`, `college_hostel.amenities`,
+`college_food.options`) from JSON-decoded `[]interface{}` to `[]string` via
+`toStringSlice` and binds them as `$n::text[]`. `isEmptyFieldValue` also treats
+an empty `[]string` as blank. New regression tests lock the coercion and the
+column registry.
+
+**Why.** The server runs pgx in `QueryExecModeExec`, which sends parameters
+with no type OIDs; a JSON array decodes to `[]interface{}` (OID 0) and pgx has
+no encode plan for it, so `[]{}`, `["Vegetarian"]`, or any checkbox list 500'd
+the write. The explicit `::text[]` cast plus typed `[]string` arg gives pgx a
+known type. Same root cause as the earlier numeric-string/date 500s fixed by
+`normalizeSectionFields`.
+
+**Preserved.** Single mutation path unchanged (component → hook → `PATCH
+/college/{section}` → `UpdateSection` → `UpsertSection`); completion/visibility
+rules, mandatory gates, numeric/date coercion, JSONB flag paths
+(startup/career), custom-fields merge, and the food-menu PUT path are
+untouched. Empty selections still write `'{}'` (columns stay `NOT NULL
+DEFAULT '{}'`).
+
+**Roadmap blocker.** None — deploy API only (migrations are manual per §3.10;
+no schema change here).
+
+---
+
 ## 2026-10-18 — My Profile Placement card: gate Save on the server's required fields
 
 **Request.** My Profile card-by-card audit of the college portal write path —

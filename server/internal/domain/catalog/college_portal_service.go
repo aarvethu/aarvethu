@@ -1690,6 +1690,8 @@ func isEmptyFieldValue(v interface{}) bool {
 		return strings.TrimSpace(t) == ""
 	case []interface{}:
 		return len(t) == 0
+	case []string:
+		return len(t) == 0
 	case map[string]interface{}:
 		return len(t) == 0
 	default:

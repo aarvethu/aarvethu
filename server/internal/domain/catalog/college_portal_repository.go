@@ -258,6 +258,51 @@ func (r *Repository) MergeCustomFields(ctx context.Context, tx pgx.Tx, collegeID
 	return err
 }
 
+// textArrayColumns lists the TEXT[] columns written through UpsertSection.
+// pgx in QueryExecModeExec has no OID for a JSON-decoded []interface{}, so an
+// uncast array arg fails with "cannot find encode plan" (OID 0). These columns
+// are coerced to []string and bound as $n::text[].
+var textArrayColumns = map[string]bool{
+	"college_placement.recruiters":    true,
+	"college_hostel.boys_room_types":  true,
+	"college_hostel.girls_room_types": true,
+	"college_hostel.amenities":        true,
+	"college_food.options":            true,
+}
+
+// toStringSlice coerces a JSON-decoded array value to []string for a TEXT[]
+// column. Non-string elements are stringified via fmt.Sprint so a numeric
+// checkbox value can never 500 the write; nil stays an empty array (the
+// columns are NOT NULL DEFAULT '{}').
+func toStringSlice(v interface{}) []string {
+	switch t := v.(type) {
+	case nil:
+		return []string{}
+	case []string:
+		if t == nil {
+			return []string{}
+		}
+		return t
+	case []interface{}:
+		out := make([]string, 0, len(t))
+		for _, e := range t {
+			if s, ok := e.(string); ok {
+				out = append(out, s)
+			} else if e != nil {
+				out = append(out, fmt.Sprint(e))
+			}
+		}
+		return out
+	case string:
+		if strings.TrimSpace(t) == "" {
+			return []string{}
+		}
+		return []string{t}
+	default:
+		return []string{fmt.Sprint(v)}
+	}
+}
+
 // UpsertSection INSERT ... ON CONFLICT (college_id) DO UPDATE for a 1:1
 // extension table, restricted to the whitelisted columns.
 func (r *Repository) UpsertSection(ctx context.Context, tx pgx.Tx, collegeID, section string, fields map[string]interface{}) error {
@@ -272,10 +317,17 @@ func (r *Repository) UpsertSection(ctx context.Context, tx pgx.Tx, collegeID, se
 		if !present {
 			continue
 		}
+		if textArrayColumns[cfg.table+"."+col] {
+			val = toStringSlice(val)
+		}
 		args = append(args, val)
 		n := len(args)
 		colList = append(colList, col)
-		valList = append(valList, fmt.Sprintf("$%d", n))
+		if textArrayColumns[cfg.table+"."+col] {
+			valList = append(valList, fmt.Sprintf("$%d::text[]", n))
+		} else {
+			valList = append(valList, fmt.Sprintf("$%d", n))
+		}
 		updateList = append(updateList, fmt.Sprintf("%s = EXCLUDED.%s", col, col))
 	}
 	if len(colList) == 0 {
