@@ -403,6 +403,20 @@ the REST endpoints above remain the fetch/fallback/mutation path.
   > `ListCollegeCompletionDetails` via `CollegeCompletionSummaries`) rather
   > than one full portal graph per college, so it stays well under the client's
   > 10s request timeout.
+  >
+  > **Super-Admin now owns the full college lifecycle (user-directed
+  > 2026-10-19).** `POST /admin/colleges`, `reset-password`, `DELETE` and the
+  > `/admin/colleges/{id}` editor were already Admin/Support (`requireAdmin`
+  > admits both roles; `catalog.requireCollege` admits `admin`, `support` and
+  > `college`), so no server route, table, RLS or migration changed — only the
+  > Super-Admin UI stopped hiding them. A created login is usable immediately at
+  > `/login → College Partner`: the emailed-OTP mint resolves the account by
+  > email and never consults `password_hash`, so the generated password is a
+  > fallback only. The institutional-email rule is enforced here
+  > (`collegeemail.IsFreeMail` → 400 on create) and again at the mint
+  > (unknown free-mail college → `403 INSTITUTIONAL_EMAIL_REQUIRED`; registered
+  > free-mail colleges stay grandfathered). Super Admin owns the bank reveal
+  > (`bankReadOnly=false`); Support still gets 403 on bank writes.
 
   ### 5.10 Legal (`/api/legal`)
  

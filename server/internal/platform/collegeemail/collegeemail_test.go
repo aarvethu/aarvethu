@@ -90,3 +90,27 @@ func TestDomain(t *testing.T) {
 		}
 	}
 }
+
+func TestExemptCollegeEmailBypassesFreeMailBlock(t *testing.T) {
+	for _, addr := range []string{"ae989724@gmail.com", "  AE989724@Gmail.COM "} {
+		if !IsExemptCollegeEmail(addr) {
+			t.Errorf("IsExemptCollegeEmail(%q) = false, want true", addr)
+		}
+		if IsFreeMail(addr) {
+			t.Errorf("IsFreeMail(%q) = true, want false (exempt)", addr)
+		}
+		if !IsInstitutional(addr) {
+			t.Errorf("IsInstitutional(%q) = false, want true (exempt)", addr)
+		}
+	}
+	// Every other Gmail address stays blocked — the exemption is per-address.
+	if IsExemptCollegeEmail("someone-else@gmail.com") {
+		t.Errorf("IsExemptCollegeEmail(%q) = true, want false", "someone-else@gmail.com")
+	}
+	if !IsFreeMail("someone-else@gmail.com") {
+		t.Errorf("IsFreeMail(%q) = false, want true", "someone-else@gmail.com")
+	}
+	if IsInstitutional("someone-else@gmail.com") {
+		t.Errorf("IsInstitutional(%q) = true, want false", "someone-else@gmail.com")
+	}
+}

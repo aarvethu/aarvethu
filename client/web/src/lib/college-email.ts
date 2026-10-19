@@ -8,11 +8,17 @@
 // the Go mirror is server/internal/platform/collegeemail. It is a POLICY check,
 // never DNS/MX — a college hosted on Google Workspace / Zoho Mail (e.g.
 // user@sasc.edu.in) must stay allowed; only the provider's own domain
-// (…@gmail.com, …@zoho.com) is banned.
+// (...@gmail.com, ...@zoho.com) is banned.
 //
 // It is shape-aware: a malformed address is rejected by lib/email.ts first, and
 // isInstitutionalEmail returns false for it so a caller never treats garbage as
 // "institutional".
+//
+// EXEMPT_COLLEGE_EMAILS is a deliberately narrow, user-directed per-address
+// allowlist (2026-10-19): an exact address listed there bypasses the host block
+// so a specific known account can use its provider mailbox. Prefer the domain
+// rule; keep this set in lockstep with client/mobile/src/lib/college-email.ts
+// and server/internal/platform/collegeemail.
 
 import { isEmailShape } from './email.ts';
 
@@ -55,6 +61,22 @@ export const FREE_MAIL_DOMAINS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * EXEMPT_COLLEGE_EMAILS is the explicit per-address allowlist for the
+ * institutional-email policy (user-directed exception, 2026-10-19). Exact
+ * lower-cased full addresses listed here bypass the free-mail host block so a
+ * specific known account can sign in with its provider address. Deliberately
+ * narrow and auditable — prefer the domain policy where possible.
+ */
+export const EXEMPT_COLLEGE_EMAILS: ReadonlySet<string> = new Set([
+  'ae989724@gmail.com',
+]);
+
+/** isExemptCollegeEmail reports whether the full address is explicitly allowed. */
+export function isExemptCollegeEmail(value: unknown): boolean {
+  return typeof value === 'string' && EXEMPT_COLLEGE_EMAILS.has(value.trim().toLowerCase());
+}
+
+/**
  * INSTITUTIONAL_EMAIL_MESSAGE is the full policy copy for the college login /
  * registration surface (one string, used by the login page and the OTP routes).
  */
@@ -87,8 +109,13 @@ export function emailDomain(value: unknown): string {
   return value.slice(at + 1).trim().toLowerCase();
 }
 
-/** isFreeMailDomain reports whether `value` is hosted on a blocked provider. */
+/**
+ * isFreeMailDomain reports whether `value` is hosted on a blocked provider.
+ * An explicitly exempted full address (EXEMPT_COLLEGE_EMAILS) is never treated
+ * as free-mail, so every caller inherits the exception.
+ */
 export function isFreeMailDomain(value: unknown): boolean {
+  if (isExemptCollegeEmail(value)) return false;
   return FREE_MAIL_DOMAINS.has(emailDomain(value));
 }
 

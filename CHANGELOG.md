@@ -6,6 +6,56 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-19 — Super-Admin College Management: create/edit parity with Support
+
+**Request.** Let a Super Admin add a college (draft + login email) from
+`/admin/dashboard?tab=colleges`, edit its profile inline, reset credentials,
+verify/correct/suspend/restore and delete — the same lifecycle Support already
+had — and use the created login immediately at `/login → College Partner` OTP.
+
+**Files.** `client/web/src/features/admin/college-management-panel.tsx` (new),
+`client/web/src/features/admin/admin-area.tsx`, `docs/client-web-architecture.md`
+(§6.1bk), `docs/server-architecture.md` (§5.9 note), `CHANGELOG.md`.
+
+**What.** Added the admin-owned `CollegeManagementPanel` — the sibling of the
+Support panel, adapted not imported because §5 forbids cross-role internal
+imports. It renders the shared `CollegesTable` with the full action set (View
+details, Edit profile, Reset password, Approve, Request correction, Suspend,
+Restore, Delete), a header **Add college** CTA, the one-time-credentials modal
+(Copy + `I've saved` gate) and the typed-name + reason delete modal. The Add form
+is the minimal draft set and gates the official/login email through
+`isEmailShape` + `isInstitutionalEmail`. `?tab=colleges&college=<uuid>` renders
+`CollegeEditScopeProvider` + `CollegeProfileEditorPage` inline with Back to
+colleges, **without** `bankReadOnly` (Super Admin owns the bank reveal). The
+existing `CollegeDetailModal` (bank Reveal) stays in `admin-area.tsx` as the
+`onViewDetails` target; `useVerifyCollege` was removed from `admin-area`.
+
+**Why.** The API already accepted Admin/Support on `POST /admin/colleges`,
+`reset-password`, `DELETE` and the `/admin/colleges/{id}` editor
+(`requireAdmin` admits both; `catalog.requireCollege` admits admin/support/
+college); only the Super-Admin UI hid them. The shortcut is the correct
+architecture: create a draft + login email, the college signs in by OTP and
+completes its own profile — no `/partner` form needed.
+
+**Preserved.** Payloads, validation, consent, session gates, permissions and
+redirects are unchanged. The institutional-email rule, grandfathering and
+`INSTITUTIONAL_EMAIL_REQUIRED` are untouched; login email defaults to the
+official email (one inbox, one code path). No server code, route, table, RLS,
+migration, env file or dependency was added — the Go mint resolves by email and
+never reads `password_hash`, so the generated password is a fallback. The shared
+`CollegesTable` and the Support console are untouched; the ~150-line duplication
+is an intentional phase-2 extraction candidate.
+
+**Verified.** `npx tsc --noEmit`, `next lint` on both changed files, `node --test
+src/lib/college-email.test.ts` (7/7), `go build ./...` + `go vet
+./internal/admin/...` (no server drift). The authenticated console was **not**
+clicked through in a browser here — no local seeded admin session — so Add/Edit/
+login-shortcut are type-checked and policy-verified but not visually confirmed.
+
+**Roadmap blocker.** None; no migration.
+
+---
+
 ## 2026-10-19 — Super-Admin Course Catalog: free-typable Degree + Branch (409 root-cause fix)
 
 **Request.** `POST /api/admin/course-definitions` returned 409 even when the
@@ -147,6 +197,46 @@ DEFAULT '{}'`).
 
 **Roadmap blocker.** None — deploy API only (migrations are manual per §3.10;
 no schema change here).
+
+---
+
+## 2026-10-19 — Institutional-email policy: explicit per-address exemption (ae989724@gmail.com)
+
+**Request.** A specific test college account (`ae989724@gmail.com`) must be able
+to sign in on the `/login` College Partner tab without the free-mail policy
+blocking it; the user directed an explicit carve-out for this one address.
+
+**Files.** `client/web/src/lib/college-email.ts`,
+`client/web/src/lib/college-email.test.ts`,
+`client/mobile/src/lib/college-email.ts`,
+`server/internal/platform/collegeemail/collegeemail.go`,
+`server/internal/platform/collegeemail/collegeemail_test.go`.
+
+**What.** Each of the three policy mirrors gains an `EXEMPT_COLLEGE_EMAILS` set
+(`exemptCollegeEmails` in Go) holding the exact, lower-cased address
+`ae989724@gmail.com`. `isFreeMailDomain`/`IsFreeMail` now return false for an
+exempt address before consulting the provider blocklist, so every caller —
+`isInstitutionalEmail`/`IsInstitutional`, the login page's blur check and the
+OTP `request`/`verify` routes, `Register`, the support college-create path and
+the mint bridge — inherits the exception uniformly. The exemption is
+per-address: every other Gmail stays blocked, and the `gmail.com` host remains
+in `FREE_MAIL_DOMAINS`. Unit tests cover the exempt address, its
+case/whitespace normalization, and that a different Gmail is still rejected.
+
+**Why.** The policy is otherwise exact-domain only; the account already logged
+in via the server's grandfather branch for registered free-mail colleges, but
+the login page's inline blur check flagged it red because it consulted the
+domain rule alone. A narrow, auditable allowlist makes the client and server
+agree for this account (user-directed override of the "never a whitelist"
+convention).
+
+**Preserved.** The domain blocklist is unchanged, the anti-enumeration behavior
+is unchanged (the exemption reveals nothing about account existence), no OTP
+route/server route was rewritten, and no env file was added.
+
+**Roadmap blocker.** This is a deliberate, user-directed per-address exception
+to the exact-domain rule; rotate/remove the entry when the test account is no
+longer needed.
 
 ---
 

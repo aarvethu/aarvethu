@@ -52,6 +52,16 @@ var freeMailDomains = map[string]struct{}{
 	"yeah.net":       {},
 }
 
+// exemptCollegeEmails is the explicit per-address allowlist for the
+// institutional-email policy (user-directed exception, 2026-10-19). An exact,
+// lower-cased full address listed here is never treated as free-mail, so a
+// specific known account can sign in with its provider mailbox. Deliberately
+// narrow and auditable; keep in lockstep with the web/mobile mirrors
+// (client/web/src/lib/college-email.ts, client/mobile/src/lib/college-email.ts).
+var exemptCollegeEmails = map[string]struct{}{
+	"ae989724@gmail.com": {},
+}
+
 // Domain returns the lower-cased host after the final "@", or "" when the
 // address has no host part.
 func Domain(email string) string {
@@ -62,8 +72,20 @@ func Domain(email string) string {
 	return strings.ToLower(strings.TrimSpace(email[at+1:]))
 }
 
-// IsFreeMail reports whether the address is hosted on a blocked provider.
+// IsExemptCollegeEmail reports whether the full address is explicitly allowed by
+// the policy regardless of its provider domain.
+func IsExemptCollegeEmail(email string) bool {
+	_, ok := exemptCollegeEmails[strings.ToLower(strings.TrimSpace(email))]
+	return ok
+}
+
+// IsFreeMail reports whether the address is hosted on a blocked provider. An
+// explicitly exempted address (IsExemptCollegeEmail) is never treated as
+// free-mail, so every caller inherits the exception.
 func IsFreeMail(email string) bool {
+	if IsExemptCollegeEmail(email) {
+		return false
+	}
 	_, ok := freeMailDomains[Domain(email)]
 	return ok
 }

@@ -3823,3 +3823,61 @@ re-run, 087's refusal path). The authenticated console screens were **not**
 clicked through in a browser here — no local stack with a seeded admin session
 was available — so the Course Catalog form, the college course picker and the
 new filters are type-checked and SQL-verified but not visually confirmed.
+
+### §6.1bk Super-Admin College Management — create/edit parity with Support (user-directed 2026-10-19)
+
+**What it closes.** The Super-Admin `?tab=colleges` surface could only list,
+view details and run the verification lifecycle; a Super Admin had to switch to
+the Support console to provision a college. The backend already accepted
+Admin/Support on `POST /admin/colleges`, `reset-password`, `DELETE` and the
+`/admin/colleges/{id}` editor — only the UI was missing.
+
+**What changed.** New `features/admin/college-management-panel.tsx` (the
+admin-owned sibling of `features/support/college-management.tsx`, adapted rather
+than imported because §5 forbids cross-role internal imports). It renders the
+same shared `CollegesTable` card language with the full action set — View
+details, Edit profile, Reset password, Approve, Request correction, Suspend,
+Restore, Delete — a header **Add college** CTA, the one-time-credentials modal
+(`Save password now` + Copy + `I've saved` gate, never reshown) and the
+typed-name + reason delete modal. `admin-area.tsx` mounts it in the colleges tab
+and keeps its existing `CollegeDetailModal` (bank Reveal) as the
+`onViewDetails` target; `useVerifyCollege` was dropped from `admin-area` since
+the panel owns verify now.
+
+**Deep-link edit.** `?tab=colleges&college=<uuid>` renders
+`CollegeEditScopeProvider` + `CollegeProfileEditorPage` inline with **Back to
+colleges**, exactly as Support does; `useCollegePortal` switches its base to
+`/admin/colleges/{id}/profile` from the scope. One deliberate difference:
+Super Admin renders **without** `bankReadOnly`, because Super Admin owns the
+bank reveal. Support still passes `bankReadOnly` and the server still rejects
+Support bank writes with 403 independently.
+
+**Add modal + institutional gate.** Draft fields only (name, category,
+ownership, state/city, official/login email, representative name/designation/
+email/mobile). The official email runs the shared `isEmailShape` +
+`isInstitutionalEmail` gate (free providers blocked pre-send; representative
+email stays free-mail friendly), mirroring the Go `collegeemail.IsFreeMail` wall
+and the PartnerRegistrationForm policy (§6.1bi). Login email defaults to the
+official email for v1 — one inbox, one code path; a separate `login_email` is a
+named v2 if a different portal contact is ever needed.
+
+**Login shortcut — no code change.** A created login works at `/login →
+Continue as partner → College Partner → OTP`; the Go mint resolves by email and
+ignores `password_hash`, so the generated password is a fallback. Grandfathering
+and `INSTITUTIONAL_EMAIL_REQUIRED` are unchanged (§6.1bi); no password login was
+added to `/login`, and the staff-only `/superadmin` `/supportadmin` portals are
+untouched.
+
+**Preserved.** Payloads, validation, consent, session gates, permissions and
+redirects are unchanged. No server code, route, table, RLS, migration, env file
+or dependency was added. The shared `CollegesTable` and Support console are
+untouched; the ~150-line duplication is intentional pending a phase-2 extract to
+`features/shared` once both callers stabilize.
+
+**Verification.** `npx tsc --noEmit` and `next lint` on both changed files pass;
+`node --test src/lib/college-email.test.ts` → 7/7 (the institutional block:
+`sasc.edu.in` allowed, `gmail.com` blocked, `gmail.com.evil.com` allowed);
+`go build ./...` + `go vet ./internal/admin/...` pass with no server drift. The
+authenticated console was **not** clicked through in a browser here — no local
+seeded admin session — so Add/Edit/login-shortcut are type-checked and
+policy-verified but not visually confirmed.

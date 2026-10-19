@@ -5,8 +5,10 @@ import assert from 'node:assert/strict';
 import {
   isFreeMailDomain,
   isInstitutionalEmail,
+  isExemptCollegeEmail,
   emailDomain,
   FREE_MAIL_DOMAINS,
+  EXEMPT_COLLEGE_EMAILS,
 } from './college-email.ts';
 
 test('blocks the known free-mail providers (exact host)', () => {
@@ -88,4 +90,18 @@ test('the blocklist is not accidentally a suffix set', () => {
   assert.ok(FREE_MAIL_DOMAINS.has('gmail.com'));
   assert.ok(!FREE_MAIL_DOMAINS.has('gmail.com.evil.com'));
   assert.ok(!FREE_MAIL_DOMAINS.has('notgmail.com'));
+});
+
+test('an explicitly exempt address bypasses the free-mail block', () => {
+  assert.ok(EXEMPT_COLLEGE_EMAILS.has('ae989724@gmail.com'));
+  assert.equal(isExemptCollegeEmail('ae989724@gmail.com'), true);
+  assert.equal(isExemptCollegeEmail('  AE989724@Gmail.COM '), true);
+  assert.equal(isFreeMailDomain('ae989724@gmail.com'), false);
+  assert.equal(isInstitutionalEmail('ae989724@gmail.com'), true);
+  // Every other Gmail address stays blocked — the exemption is per-address.
+  assert.equal(isExemptCollegeEmail('someone-else@gmail.com'), false);
+  assert.equal(isFreeMailDomain('someone-else@gmail.com'), true);
+  assert.equal(isInstitutionalEmail('someone-else@gmail.com'), false);
+  // The provider domain itself is still a blocked domain.
+  assert.ok(FREE_MAIL_DOMAINS.has('gmail.com'));
 });

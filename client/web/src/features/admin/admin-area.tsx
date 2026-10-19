@@ -12,8 +12,8 @@ import { useTabParam } from '@/lib/use-tab-param';
  import {
    useAdminOverview, useAdminFunnel, useAdminRecentApps, useAdminColleges,
    useAdminStudents, useAdminApplications, useAdminPayments, useAdminRefunds,
-   useAdminCollegeDetail, useAdminReviews,
-   useVerifyCollege, useCorrectCollege, useSuspendCollege, useSuspendStudent,
+    useAdminCollegeDetail, useAdminReviews,
+    useCorrectCollege, useSuspendCollege, useSuspendStudent,
    useRaiseQuestion, useDecideRefund, AdminAppRow, AdminPaymentRow, AdminRefundRow, AdminCollegeDetail,
  } from './hooks';
  import { TicketsPanel, ReviewModerationPanel } from '@/features/shared/shared-panels';
@@ -29,7 +29,7 @@ import { CourseCatalogPanel } from './course-catalog-panel';
  import { UsersPanel } from './users-panel';
  import { LoginAttemptsPanel } from './login-attempts-panel';
  import { SitePagesPanel } from './site-pages/site-pages-panel';
- import { CollegesTable } from '@/features/shared/colleges-table';
+ import { CollegeManagementPanel } from './college-management-panel';
  import { useSupportTickets } from '../support/hooks';
 import { Card, Btn, Modal, TInput, InfoButton } from '@/components/ui';
 import { I } from '@/components/ui/icons';
@@ -76,7 +76,6 @@ export function AdminArea() {
    const { data: supportTickets } = useSupportTickets(queryEnabled);
    const { data: reviews } = useAdminReviews(queryEnabled);
  
-   const verifyCollege = useVerifyCollege();
    const correctCollege = useCorrectCollege();
    const suspendCollege = useSuspendCollege();
    const suspendStudent = useSuspendStudent();
@@ -226,14 +225,14 @@ export function AdminArea() {
              <span className="text-xs font-medium" style={{ color: C.body }}>Partner status</span>
              <InfoButton entry={ADMIN_HELP['admin.colleges-status']} />
            </div>
-           <CollegesTable
-             colleges={collegeRows}
-            onViewDetails={(college) => { setDetailTarget(college.id); setShowBank(false); }}
-            onVerify={(college) => verifyCollege.mutate(college.id)}
-            onCorrect={(college) => { setCorrectionTarget(college); setCorrectionNote(''); }}
-            onSuspend={(college) => setSuspendTarget({ type: 'college', id: college.id })}
-            onRestore={(college) => suspendCollege.mutate({ id: college.id, reason: '' })}
-          />
+           {/* Super-Admin owns the same create/edit lifecycle as Support
+               (user-directed 2026-10-19): draft provisioning, one-time
+               credentials, profile editor and the OTP login shortcut. The
+               shared CollegesTable keeps one card language; the detail modal
+               below keeps the bank reveal. */}
+           <CollegeManagementPanel
+             onViewDetails={(college) => { setDetailTarget(college.id); setShowBank(false); }}
+           />
          </div>
        )}
  
