@@ -211,11 +211,20 @@ export interface CollegeCredentials {
 
 export interface CreateCollegeInput {
   name: string;
+  short_name?: string;
+  established_year?: number | string;
+  website?: string;
   category_ids: string[];
   ownership: string;
   state: string;
+  district?: string;
   city: string;
+  locality?: string;
+  pin?: string;
+  address?: string;
   official_email: string;
+  official_phone?: string;
+  alt_phone?: string;
   rep_name: string;
   rep_designation?: string;
   rep_email?: string;

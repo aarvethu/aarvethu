@@ -417,6 +417,15 @@ the REST endpoints above remain the fetch/fallback/mutation path.
   > (unknown free-mail college → `403 INSTITUTIONAL_EMAIL_REQUIRED`; registered
   > free-mail colleges stay grandfathered). Super Admin owns the bank reveal
   > (`bankReadOnly=false`); Support still gets 403 on bank writes.
+  >
+  > **Full-profile create is a client composition (user-directed 2026-10-20).**
+  > `POST /admin/colleges` still provisions the draft + login in one call; the
+  > Super-Admin wizard then routes to the existing `/admin/colleges/{id}/*`
+  > editor for the remaining 14 profile cards, media, taxonomy courses and food
+  > menu. No server route, payload, transaction, audit rule, RLS policy or
+  > migration changed. `CreateCollegeAccountRequest` already carried the extra
+  > identity/location/representative fields used by the new wizard; login email
+  > remains the official email in v1.
 
   ### 5.10 Legal (`/api/legal`)
  

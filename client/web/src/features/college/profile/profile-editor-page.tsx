@@ -232,16 +232,21 @@ function CategoriesEditor({ current }: { current: string[] }) {
   );
 }
 
-export function CollegeProfileEditorPage({ college, completion, arv, categories = [], verificationAction, bankReadOnly = false }: {
+export function CollegeProfileEditorPage({ college, completion, arv, categories = [], verificationAction, bankReadOnly = false, tabId = 'profile', title = 'My Profile', subtitle = 'Your editable profile mirrors what students see publicly.' }: {
   college: CollegeDetail;
   completion: CollegeCompletion;
   arv: ARVResult;
   categories?: CollegeCategoryRef[];
   verificationAction?: React.ReactNode;
   bankReadOnly?: boolean;
+  // The console tab that owns this editor. Admin/Support host it under
+  // 'colleges'; the college console keeps the default 'profile' (§6.1ai).
+  tabId?: string;
+  title?: string;
+  subtitle?: string;
 }) {
   const { notify } = useToast();
-  const { activeSection, editing, setSection, setEditing } = useSectionParam(PROFILE_SECTION_IDS, 'hero');
+  const { activeSection, editing, setSection, setEditing } = useSectionParam(PROFILE_SECTION_IDS, 'hero', tabId);
   const missingList = completion.missing_sections || [];
   const missing = new Set(missingList);
   const isEditing = (id: SectionId) => activeSection === id && editing;
@@ -272,10 +277,10 @@ export function CollegeProfileEditorPage({ college, completion, arv, categories 
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="type-h1 text-lumina-foreground">My Profile</h1>
+              <h1 className="type-h1 text-lumina-foreground">{title}</h1>
               <StudentBadge variant="info" appearance="solid">ARV {arv.level.name} · {arv.score}</StudentBadge>
             </div>
-            <p className="mt-1 text-sm text-lumina-muted-foreground">Your editable profile mirrors what students see publicly.</p>
+            <p className="mt-1 text-sm text-lumina-muted-foreground">{subtitle}</p>
             {completion.percent < 100 && (
               <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                 Complete your profile to 100% — currently your college won&apos;t show for students.

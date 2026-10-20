@@ -9,6 +9,14 @@
 // Super Admin owns the bank reveal, so the scoped editor renders without
 // bankReadOnly (Support passes bankReadOnly). Server-side enforcement is
 // unchanged — Support bank writes are still rejected independently.
+//
+// Two create paths (user-directed 2026-10-20):
+//   • "Add college" keeps the fast 10-field modal (credentials shown inline).
+//   • "Add full profile" opens CollegeCreateWizard at ?create=1, provisions the
+//     same draft, then routes to ?college=<id>&create=1 where the full
+//     CollegeProfileEditorPage renders every edit card. Composition only: all
+//     writes still ride /admin/colleges/{id}/*, with the existing validation,
+//     audit, auth and completion rules.
 
 import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -31,30 +39,63 @@ import {
   useSuspendCollege,
   useVerifyCollege,
 } from './hooks';
+import { CollegeCreateWizard, EMPTY_CREATE_FORM, officialEmailIssue } from './college-create-wizard';
 import { PARTNER_OWNERSHIP_TYPES } from '@/lib/india';
 import { useCollegeCategories } from '@/hooks/use-college-categories';
 import { emailError, isEmailShape } from '@/lib/email';
-import { INSTITUTIONAL_EMAIL_MESSAGE, isInstitutionalEmail } from '@/lib/college-email';
 
-const EMPTY_FORM: CreateCollegeInput = { name: '', category_ids: [], ownership: '', state: '', city: '', official_email: '', rep_name: '', rep_designation: '', rep_email: '', rep_mobile: '' };
-
-// officialEmailIssue mirrors the Go collegeemail.IsFreeMail check pre-send,
-// shape first. Staff-typed addresses remain blur-shape-only (Option A,
-// user-directed 2026-10-13); the institutional policy still blocks an unknown
-// free-mail college because the server refuses it authoritatively.
-function officialEmailIssue(value: string): string {
-  if (!value.trim()) return 'Please enter a valid official email.';
-  if (!isEmailShape(value)) return emailError(value) ?? 'Please enter a valid official email.';
-  if (!isInstitutionalEmail(value)) return INSTITUTIONAL_EMAIL_MESSAGE;
-  return '';
-}
-
-function ScopedCollegeEditor() {
+function ScopedCollegeEditor({ createMode, onShowCredentials, hasCredentials }: { createMode: boolean; onShowCredentials?: () => void; hasCredentials: boolean }) {
   const portal = useCollegePortal();
   if (portal.isLoading) return <div className="space-y-4"><StudentSkeleton className="h-40 rounded-[32px]" /><StudentSkeleton className="h-72 rounded-[32px]" /></div>;
   if (portal.error) return <StudentCard className="p-5"><StudentInlineError>{portal.error instanceof Error ? portal.error.message : 'Unable to load the college profile.'}</StudentInlineError></StudentCard>;
   if (!portal.data) return null;
-  return <CollegeProfileEditorPage college={portal.data.college} completion={portal.data.completion} arv={portal.data.arv} categories={portal.data.categories} />;
+  return (
+    <div className="space-y-4">
+      {createMode ? (
+        <StudentCard className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-semibold text-lumina-foreground">New college setup</h2>
+              <p className="mt-1 text-sm text-lumina-muted-foreground">
+                The draft account exists. Open each card below, fill it, and press its one <b>Save changes</b> — the same profile every college edits. Completion updates as you save.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {hasCredentials && onShowCredentials ? <Btn variant="outline" onClick={onShowCredentials}>Show credentials</Btn> : null}
+            </div>
+          </div>
+        </StudentCard>
+      ) : null}
+      <CollegeProfileEditorPage
+        college={portal.data.college}
+        completion={portal.data.completion}
+        arv={portal.data.arv}
+        categories={portal.data.categories}
+        tabId="colleges"
+        title={createMode ? 'Complete college profile' : 'College profile'}
+        subtitle={createMode ? 'Fill every card to publish the profile. Login uses the official email + emailed OTP.' : 'Edit the profile exactly as the college sees it.'}
+      />
+    </div>
+  );
+}
+
+function CredentialsDialog({ credentials, open, saved, onSavedChange, onClose }: {
+  credentials: CollegeCredentials | null;
+  open: boolean;
+  saved: boolean;
+  onSavedChange: (value: boolean) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Modal open={open && credentials !== null} onClose={() => { if (saved) onClose(); }} title="One-time credentials">
+      {credentials ? <div className="space-y-4">
+        <StudentInlineError>Save this password now. It will not be shown again. Login uses emailed OTP — this password is a fallback.</StudentInlineError>
+        {[['Email', credentials.email], ['Password', credentials.password]].map(([label, value]) => <div key={label} className="rounded-2xl bg-lumina-muted/60 p-4"><p className="text-[10px] font-bold uppercase tracking-wide text-lumina-muted-foreground">{label}</p><div className="mt-2 flex items-center justify-between gap-3"><code className="break-all text-sm font-semibold">{value}</code><Btn variant="outline" className="!text-xs" onClick={() => navigator.clipboard.writeText(value)}>Copy</Btn></div></div>)}
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={saved} onChange={(event) => onSavedChange(event.target.checked)} /> I&apos;ve saved the password</label>
+        <Btn disabled={!saved} onClick={onClose}>Done</Btn>
+      </div> : null}
+    </Modal>
+  );
 }
 
 export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (college: CollegeRow) => void }) {
@@ -62,6 +103,7 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const selectedId = searchParams.get('college');
+  const createMode = searchParams.get('create') === '1';
   const colleges = useAdminColleges();
   const create = useCreateCollegeAccount();
   const reset = useResetCollegePassword();
@@ -72,8 +114,9 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
   const { data: categoryData } = useCollegeCategories();
   const categories = categoryData ?? [];
   const [showCreate, setShowCreate] = useState(false);
-  const [form, setForm] = useState<CreateCollegeInput>(EMPTY_FORM);
+  const [form, setForm] = useState<CreateCollegeInput>(EMPTY_CREATE_FORM);
   const [credentials, setCredentials] = useState<CollegeCredentials | null>(null);
+  const [credentialsOpen, setCredentialsOpen] = useState(false);
   const [savedCredentials, setSavedCredentials] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<CollegeRow | null>(null);
   const [deleteName, setDeleteName] = useState('');
@@ -82,30 +125,58 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
   const [repEmailTouched, setRepEmailTouched] = useState(false);
   const [formError, setFormError] = useState('');
 
-  const openCollege = (college: CollegeRow | null) => {
+  const pushCollege = (collegeId: string | null, withCreate = false) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set('tab', 'colleges');
-    if (college) params.set('college', college.id); else params.delete('college');
+    if (collegeId) params.set('college', collegeId); else params.delete('college');
+    if (withCreate) params.set('create', '1'); else params.delete('create');
     router.push(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+
+  const openCollege = (college: CollegeRow | null) => pushCollege(college?.id ?? null, false);
+
+  const openWizard = () => {
+    setShowCreate(false);
+    pushCollege(null, true);
   };
 
   const showCredentials = (value: CollegeCredentials) => {
     setCredentials(value);
+    setCredentialsOpen(true);
     setSavedCredentials(false);
+  };
+
+  const startFullProfile = (value: CollegeCredentials) => {
+    showCredentials(value);
+    pushCollege(value.college_id, true);
   };
 
   if (selectedId) return (
     <div className="space-y-4">
       <Btn variant="outline" onClick={() => openCollege(null)}>← Back to colleges</Btn>
-      <CollegeEditScopeProvider collegeId={selectedId}><ScopedCollegeEditor /></CollegeEditScopeProvider>
+      <CollegeEditScopeProvider collegeId={selectedId}>
+        <ScopedCollegeEditor
+          createMode={createMode}
+          hasCredentials={credentials !== null}
+          onShowCredentials={() => { setSavedCredentials(false); setCredentialsOpen(true); }}
+        />
+      </CollegeEditScopeProvider>
+      <CredentialsDialog credentials={credentials} open={credentialsOpen} saved={savedCredentials} onSavedChange={setSavedCredentials} onClose={() => setCredentialsOpen(false)} />
     </div>
+  );
+
+  if (createMode) return (
+    <CollegeCreateWizard onCreated={startFullProfile} onCancel={() => pushCollege(null, false)} />
   );
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-2xl font-semibold text-lumina-foreground">College Management</h2><p className="mt-1 text-sm text-lumina-muted-foreground">Provision draft accounts and maintain college profiles.</p></div>
-        <Btn tone="trust" onClick={() => setShowCreate(true)}>Add college</Btn>
+        <div className="flex flex-wrap gap-2">
+          <Btn variant="outline" onClick={() => setShowCreate(true)}>Add college</Btn>
+          <Btn tone="trust" onClick={openWizard}>Add full profile →</Btn>
+        </div>
       </div>
       {colleges.error ? <StudentCard className="p-5"><StudentInlineError>{colleges.error instanceof Error ? colleges.error.message : 'Unable to load colleges.'}</StudentInlineError></StudentCard> : null}
       <CollegesTable
@@ -136,11 +207,11 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
             return;
           }
           setFormError('');
-          create.mutate(form, { onSuccess: (value) => { setShowCreate(false); setForm(EMPTY_FORM); showCredentials(value); } });
+          create.mutate(form, { onSuccess: (value) => { setShowCreate(false); setForm(EMPTY_CREATE_FORM); showCredentials(value); } });
         }}>
           {formError ? <StudentInlineError>{formError}</StudentInlineError> : null}
           {create.error ? <StudentInlineError>{create.error instanceof Error ? create.error.message : 'Unable to create the account.'}</StudentInlineError> : null}
-          <p className="text-xs text-lumina-muted-foreground">Creates a draft profile and a login email. The college signs in at <b>/login → College Partner</b> with an emailed OTP and completes its own profile.</p>
+          <p className="text-xs text-lumina-muted-foreground">Creates a draft profile and a login email. The college signs in at <b>/login → College Partner</b> with an emailed OTP and completes its own profile. Use <b>Add full profile</b> to fill the whole profile now.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Institution name"><TInput required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
             <Field label="Official / login email"><TInput required type="email" value={form.official_email} onChange={(event) => setForm({ ...form, official_email: event.target.value })} onBlur={() => setOfficialEmailTouched(true)} />{officialEmailTouched && officialEmailIssue(form.official_email) ? <p className="mt-1 rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">{officialEmailIssue(form.official_email)}</p> : null}</Field>
@@ -157,14 +228,7 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
         </form>
       </Modal>
 
-      <Modal open={credentials !== null} onClose={() => { if (savedCredentials) setCredentials(null); }} title="One-time credentials">
-        {credentials ? <div className="space-y-4">
-          <StudentInlineError>Save this password now. It will not be shown again. Login uses emailed OTP — this password is a fallback.</StudentInlineError>
-          {[['Email', credentials.email], ['Password', credentials.password]].map(([label, value]) => <div key={label} className="rounded-2xl bg-lumina-muted/60 p-4"><p className="text-[10px] font-bold uppercase tracking-wide text-lumina-muted-foreground">{label}</p><div className="mt-2 flex items-center justify-between gap-3"><code className="break-all text-sm font-semibold">{value}</code><Btn variant="outline" className="!text-xs" onClick={() => navigator.clipboard.writeText(value)}>Copy</Btn></div></div>)}
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={savedCredentials} onChange={(event) => setSavedCredentials(event.target.checked)} /> I&apos;ve saved the password</label>
-          <Btn disabled={!savedCredentials} onClick={() => setCredentials(null)}>Done</Btn>
-        </div> : null}
-      </Modal>
+      <CredentialsDialog credentials={credentials} open={credentialsOpen} saved={savedCredentials} onSavedChange={setSavedCredentials} onClose={() => setCredentialsOpen(false)} />
 
       <Modal open={deleteTarget !== null} onClose={() => setDeleteTarget(null)} title="Delete college account">
         {deleteTarget ? <div className="space-y-4"><StudentInlineError>This disables the college login and removes the profile from active lists. History is retained.</StudentInlineError><p className="text-sm">Type <strong>{deleteTarget.name}</strong> to confirm.</p><TInput value={deleteName} onChange={(event) => setDeleteName(event.target.value)} /><Field label="Reason"><TInput value={deleteReason} onChange={(event) => setDeleteReason(event.target.value)} /></Field><Btn tone="danger" disabled={deleteName !== deleteTarget.name || !deleteReason || remove.isPending} onClick={() => remove.mutate({ id: deleteTarget.id, reason: deleteReason }, { onSuccess: () => setDeleteTarget(null) })}>Delete college</Btn></div> : null}

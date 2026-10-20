@@ -32,7 +32,7 @@ function ScopedCollegeEditor() {
   if (portal.isLoading) return <div className="space-y-4"><StudentSkeleton className="h-40 rounded-[32px]" /><StudentSkeleton className="h-72 rounded-[32px]" /></div>;
   if (portal.error) return <StudentCard className="p-5"><StudentInlineError>{portal.error instanceof Error ? portal.error.message : 'Unable to load the college profile.'}</StudentInlineError></StudentCard>;
   if (!portal.data) return null;
-  return <CollegeProfileEditorPage college={portal.data.college} completion={portal.data.completion} arv={portal.data.arv} categories={portal.data.categories} bankReadOnly />;
+  return <CollegeProfileEditorPage college={portal.data.college} completion={portal.data.completion} arv={portal.data.arv} categories={portal.data.categories} bankReadOnly tabId="colleges" title="College profile" subtitle="Edit the profile exactly as the college sees it." />;
 }
 
 export function CollegeManagement() {

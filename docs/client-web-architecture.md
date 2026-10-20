@@ -3881,3 +3881,42 @@ untouched; the ~150-line duplication is intentional pending a phase-2 extract to
 authenticated console was **not** clicked through in a browser here — no local
 seeded admin session — so Add/Edit/login-shortcut are type-checked and
 policy-verified but not visually confirmed.
+
+### §6.1bl Super-Admin "Add full profile" — two-phase full college creation (user-directed 2026-10-20)
+
+**What it closes.** The §6.1bk Super-Admin create modal provisioned only ~10
+identity fields while the edit surface exposed the full 14-section profile
+(≈80 fields, media, taxonomy courses and the weekly food menu). Creating a
+college and then re-opening it to fill everything was a dead end for an admin
+who wanted to hand over a ready profile.
+
+**Two phases, composition only.** New
+`features/admin/college-create-wizard.tsx` renders phase 1 (identity + login:
+name, short name, established year, website, category chips 1–8, ownership,
+state/district/city/locality/PIN/address, official + alternate phone,
+representative fields) and calls the existing `POST /admin/colleges`. On success
+it stores the one-time credentials and routes to
+`?tab=colleges&college=<id>&create=1`. Phase 2 reuses
+`CollegeEditScopeProvider` + `CollegeProfileEditorPage` unchanged, so all 14
+cards (hero/gallery, basic, categories, legal, representative, location, bank,
+courses, admission, placement, startup & career, infrastructure, hostel & food,
+scholarships) and their media/course/food/manual saves ride the existing
+`/admin/colleges/{id}/*` endpoints. No new tables, RLS, migrations, endpoints,
+tokens or env vars.
+
+**Credentials + review.** The create-mode banner keeps the one-time credentials
+reachable after the initial modal closes, and the editor's own completion
+percentage/missing-section buttons are the review step. The fast **Add college**
+modal is retained as-is for admins who only want to provision a draft.
+
+**Tab ownership fix.** `useSectionParam` now takes an optional `tabId`
+(default `profile`). The Admin and Support scoped editors pass `colleges`, so
+clicking a card's Edit/Complete button stays inside
+`/admin/dashboard?tab=colleges&college=<id>` instead of jumping to a
+non-existent admin `profile` tab. The college console keeps the default.
+
+**Preserved.** Payloads, `requiredSectionFields`, FEE_LIMITS, institutional-
+email policy (official email institutional; representative free-mail friendly),
+staff blur-shape-only emails, OTP login, permissions, audit rows, rate limits,
+completion semantics, `bankReadOnly` for Support, and the Lumina console visual
+system are unchanged. Login email is still the official email (single-email v1).

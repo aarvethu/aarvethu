@@ -6,6 +6,67 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-20 — Super-Admin "Add full profile": full 14-section college creation
+
+**Request.** Make the Super-Admin create flow cover every field the edit flow
+covers (≈80 fields + media + courses + food menu), not just the 10-field draft
+modal, from `/admin/dashboard?tab=colleges`.
+
+**Files.** `client/web/src/features/admin/college-create-wizard.tsx` (new),
+`client/web/src/features/admin/college-management-panel.tsx`,
+`client/web/src/features/admin/hooks.ts`,
+`client/web/src/features/college/profile/profile-editor-page.tsx`,
+`client/web/src/features/support/college-management.tsx`,
+`client/web/src/lib/use-section-param.ts`,
+`client/web/src/components/ui/index.tsx`, `docs/client-web-architecture.md`
+(§6.1bl), `docs/server-architecture.md` (§5.9 note), `CHANGELOG.md`.
+
+**What.** Added **Add full profile →** beside the fast **Add college** modal.
+The new `CollegeCreateWizard` is phase 1: identity + login (name, short name,
+established year, website, category chips 1–8, ownership, state/district/city/
+locality/PIN/address, official + alternate phone, representative fields). Its
+official email keeps the shared `isEmailShape` + `isInstitutionalEmail` gate;
+the representative email stays free-mail friendly. Create still calls the
+existing `POST /admin/colleges`, then routes to
+`?tab=colleges&college=<id>&create=1`, where **phase 2** renders the full
+`CollegeProfileEditorPage` (hero/gallery, basic, categories, legal,
+representative, location, bank, courses, admission, placement, startup &
+career, infrastructure, hostel & food, scholarships) through the existing
+`CollegeEditScopeProvider` → `/admin/colleges/{id}/*` endpoints. A create-mode
+banner explains the setup and keeps **Show credentials** available; the
+one-time credentials modal still gates on `I've saved`.
+
+**Why.** Two-phase creation reuses every shipped write path, validation rule
+(`requiredSectionFields`, numeric bounds), audit row, auth gate, rate limit,
+media upload and completion computation. One fat create POST would need a new
+migration, a giant transaction, and still could not upload media or pick
+taxonomy courses before the college id exists.
+
+**Fixed in passing.** `useSectionParam` hard-coded `?tab=profile`, so an Edit
+click inside the Admin/Support scoped editor navigated to an unknown tab and
+dropped the editor. It now takes the owning `tabId`; the admin and support
+editors pass `colleges`, the college console keeps `profile`.
+
+**Preserved.** Payloads, validation, consent, session gates, permissions and
+redirects are unchanged. Login email remains the official email (single-email
+v1); staff-typed addresses stay blur-shape-only and proof still happens at the
+holder's first OTP login. The fast Add modal, `CollegesTable`, delete/reset/
+verify/correct/suspend flows, Support `bankReadOnly`, institutional-email
+grandfathering, pricing/credits and the Lumina console design language are
+untouched. No server code, route, table, RLS, migration, env file or dependency
+was added.
+
+**Verified.** `npx tsc --noEmit`, `npm run lint`, `npm run build`,
+`node --test src/lib/college-email.test.ts src/lib/email.test.ts` (12/12) and
+`go build ./...` + `go vet ./internal/admin/...` pass. The authenticated
+console was **not** clicked through against a seeded local stack here, so the
+wizard's media/courses/food interactions are type-checked and composition-
+verified but not visually confirmed.
+
+**Roadmap blocker.** None; no migration.
+
+---
+
 ## 2026-10-19 — Super-Admin College Management: create/edit parity with Support
 
 **Request.** Let a Super Admin add a college (draft + login email) from
