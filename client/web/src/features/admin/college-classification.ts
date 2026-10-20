@@ -11,6 +11,17 @@ export function toggleCategoryId(selected: string[], id: string, max = MAX_COLLE
   return [...selected, id];
 }
 
+// setPrimaryCategoryId makes `id` the primary category (index 0). The server
+// derives institution_type from the first category (migration 074), so the
+// partner-style "Institution type" dropdown uses this and the chips pick the
+// remaining categories. Never exceeds `max`.
+export function setPrimaryCategoryId(selected: string[], id: string, max = MAX_COLLEGE_CATEGORIES): string[] {
+  if (!id) return selected;
+  const rest = selected.filter((value) => value !== id);
+  if (rest.length >= max) rest.length = max - 1;
+  return [id, ...rest];
+}
+
 export function classificationInvalid(selected: string[], ownership: string): boolean {
   return selected.length === 0 || selected.length > MAX_COLLEGE_CATEGORIES || ownership.trim() === '';
 }

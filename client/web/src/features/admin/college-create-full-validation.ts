@@ -429,6 +429,10 @@ export function validateFullForm(form: CreateFullInput): FullValidation {
   // Ownership is part of the create identity (POST /admin/colleges) but not of
   // the profile card's REQUIRED_FIELDS table, so it is checked here explicitly.
   requireField('basic', 'ownership', form.ownership);
+  // Institution type is the primary category — the server derives the
+  // institution_type mirror from category_ids[0] (migration 074). The Categories
+  // chips below only add optional extras.
+  requireField('basic', 'institution_type', form.category_ids[0] ?? '');
   // max_length comes from system.profile_fields (064), so a longer value would
   // otherwise fail only on the profile flush after the account already exists.
   addError('basic', 'name', maxLengthIssue(form.name, 'Institution name', 200));
@@ -451,8 +455,7 @@ export function validateFullForm(form: CreateFullInput): FullValidation {
     addError('basic', 'description', 'Description must be 500 characters or fewer.');
   }
 
-  // ── Categories ────────────────────────────────────────────────────────────
-  if (form.category_ids.length < 1) addMissing('categories', 'category_ids');
+  // ── Categories (the primary/type is required above; extras must still fit 8)
   if (form.category_ids.length > 8) addError('categories', 'category_ids', 'Pick between 1 and 8 categories.');
 
   // ── Legal (all 8) ─────────────────────────────────────────────────────────

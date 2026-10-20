@@ -6,6 +6,48 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-20g — Add college: partner-style Institution type dropdown
+
+**Request.** The one-page **Add college** form had Ownership, State/District and
+Courses pickers but no **Institution type** control, unlike the `/partner`
+registration form. Add the partner-style dropdown, keeping the existing 1–8
+category chips for extra categories.
+
+**Files.**
+`client/web/src/features/admin/college-create-full-form.tsx`,
+`client/web/src/features/admin/college-create-full-validation.ts`,
+`client/web/src/features/admin/college-classification.ts`,
+`client/web/src/features/admin/college-classification.test.ts`,
+`CHANGELOG.md`.
+
+**What.**
+- Basic Information now renders a required **Institution type** `TSelect` beside
+  Ownership, sourced from `useCollegeCategories()` exactly like `/partner`. Its
+  value is `category_ids[0]`, the server's primary-category → `institution_type`
+  mirror (migration 074); changing it reorders/dedupes the list so the chosen
+  type is first. `setPrimaryCategoryId` caps the list at 8.
+- The categories section becomes **optional extras** ("Pick additional
+  categories (up to 8 total)") and no longer carries the required flag; the
+  requirement moved to `basic.institution_type` so the error and jump-to-field
+  point at the dropdown. The >8 guard is unchanged.
+- No server, endpoint, table or migration change: `POST /admin/colleges` and
+  `PUT /admin/colleges/{id}/categories` still receive the same ordered
+  `category_ids` array the old chips produced.
+
+**Why.** Admins expect the create surface to match the partner registration
+field order and language (Institution type then Ownership). The server already
+derives `institution_type` from the first category, so a dropdown is the honest
+control for the primary choice while the chips keep multi-category support.
+
+**Preserved.** `category_ids[0]`-is-primary semantics, the 1–8 limit, ownership
+labels, State/District and Degree→Course pickers, every create-flush payload and
+endpoint, server validation, completion/public-visibility rules and Lumina
+styling. `npx tsc --noEmit`, `npm run lint`, `npm run build` and the updated
+node test pass (only the existing `<img>` warnings). No browser walkthrough or
+unavailable auth flow is claimed.
+
+---
+
 ## 2026-10-20f — Super-Admin edit: Institution type + Ownership unlocked
 
 **Request.** In the Super-Admin college editor, Institution type and Ownership

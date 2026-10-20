@@ -41,6 +41,7 @@ import {
   validateFullForm,
 } from './college-create-full-validation';
 import { useCreateCollegeFull } from './use-create-college-full';
+import { setPrimaryCategoryId } from './college-classification';
 
 const SECTION_IDS = [
   'basic', 'categories', 'legal', 'representative', 'location', 'bank', 'courses',
@@ -257,6 +258,13 @@ export function CollegeCreateFullForm({
     }
   }
 
+  // Institution type is the primary category; the Categories chips pick the
+  // remaining 1–8. The server derives institution_type from category_ids[0].
+  function setInstitutionType(id: string) {
+    set('category_ids', setPrimaryCategoryId(form.category_ids, id));
+    mark('basic.institution_type');
+  }
+
   function toggleArray(section: 'hostel', key: 'amenities' | 'boys_room_types' | 'girls_room_types', value: string) {
     const list = form.hostel[key];
     setSection('hostel', key, list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
@@ -408,6 +416,20 @@ export function CollegeCreateFullForm({
           </div>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Field label="Institution type" required error={err('basic', 'institution_type')}>
+            <TSelect
+              required
+              value={form.category_ids[0] ?? ''}
+              disabled={categoriesLoading || categories.length === 0}
+              onChange={(event) => setInstitutionType(event.target.value)}
+            >
+              <option value="">{categoriesLoading ? 'Loading…' : categories.length === 0 ? 'No categories available' : 'Select type'}</option>
+              {categories.map((category) => {
+                const id = category.id ?? category.slug ?? category.category;
+                return <option key={id} value={id}>{category.category}</option>;
+              })}
+            </TSelect>
+          </Field>
           <Field label="Ownership" required error={err('basic', 'ownership')}>
             <TSelect required value={form.ownership} onChange={(event) => { set('ownership', event.target.value); mark(path('basic', 'ownership')); }}>
               <option value="">Select ownership</option>
@@ -417,7 +439,7 @@ export function CollegeCreateFullForm({
         </div>
       </Section>
 
-      <Section id="categories" title="Categories" description="Pick 1–8 platform categories students filter by." open={open.categories} onToggle={() => setOpen((prev) => ({ ...prev, categories: !prev.categories }))} missingCount={missingCount('categories')}>
+      <Section id="categories" title="Categories" description="Pick additional categories (up to 8 total). The Institution type above is the primary one." open={open.categories} onToggle={() => setOpen((prev) => ({ ...prev, categories: !prev.categories }))} missingCount={missingCount('categories')}>
         {categoriesLoading ? <p className="text-sm text-lumina-muted-foreground">Loading categories…</p> : (
           <div className="flex flex-wrap gap-2">
             {categories.map((category) => {

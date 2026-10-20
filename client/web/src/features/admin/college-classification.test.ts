@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   MAX_COLLEGE_CATEGORIES,
   classificationInvalid,
+  setPrimaryCategoryId,
   toggleCategoryId,
 } from './college-classification.ts';
 import { PARTNER_OWNERSHIP_TYPES } from '../../lib/india.ts';
@@ -25,6 +26,21 @@ test('selection never exceeds the server 1–8 limit', () => {
   const eight = Array.from({ length: MAX_COLLEGE_CATEGORIES }, (_, index) => `c${index}`);
   assert.equal(toggleCategoryId(eight, 'ninth'), eight);
   assert.equal(toggleCategoryId(eight.slice(0, 7), 'eighth').length, MAX_COLLEGE_CATEGORIES);
+});
+
+test('setting the primary moves it to the front and dedupes', () => {
+  assert.deepEqual(setPrimaryCategoryId(['a', 'b', 'c'], 'c'), ['c', 'a', 'b']);
+  assert.deepEqual(setPrimaryCategoryId(['a', 'b'], 'a'), ['a', 'b']);
+  assert.deepEqual(setPrimaryCategoryId([], 'x'), ['x']);
+  assert.deepEqual(setPrimaryCategoryId(['a'], ''), ['a']);
+});
+
+test('setting the primary when full keeps the primary plus seven extras', () => {
+  const eight = Array.from({ length: MAX_COLLEGE_CATEGORIES }, (_, index) => `c${index}`);
+  const next = setPrimaryCategoryId(eight, 'new');
+  assert.equal(next.length, MAX_COLLEGE_CATEGORIES);
+  assert.equal(next[0], 'new');
+  assert.equal(next.filter((id) => id === 'new').length, 1);
 });
 
 test('the card is invalid with no category, over eight, or no ownership', () => {
