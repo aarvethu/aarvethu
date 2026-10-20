@@ -154,7 +154,7 @@ export function CollegeCreateWizard({
         <div>
           <h2 className="text-2xl font-semibold text-lumina-foreground">Add college — full profile</h2>
           <p className="mt-1 text-sm text-lumina-muted-foreground">
-            Step 1 of 2 · identity + login. The next step opens all 14 profile cards — including the description, students count and social links in <b>Basic information</b> — each with its own one <b>Save changes</b>.
+            Step 1 of 2 · identity + login. The next step opens all 14 profile cards — including the description, students count and social links in <b>Basic information</b> — each with its own one <b>Save changes</b>. Logo, cover and gallery upload in <b>Hero &amp; gallery</b> once the draft account exists.
           </p>
         </div>
         <Btn variant="outline" onClick={onCancel}>← Back to colleges</Btn>

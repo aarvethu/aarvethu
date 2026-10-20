@@ -3963,9 +3963,15 @@ after every save — including media, category, course and food-menu writes.
 
 **Phase 1 helper copy.** The wizard stays lean by design (identity + login only);
 its header now names the fields that arrive in phase 2 (description, students
-count, social links) so the split is explicit rather than surprising. Header CTAs
-are relabelled **Add college (quick draft)** and **Add full profile (all 14
-sections)** with a one-line explanation of each.
+count, social links) and that logo, cover and gallery upload in **Hero &
+gallery** once the draft exists. Header CTAs are **Add college** and **Add full
+profile →** with a one-line explanation of each.
+
+**Landing on the gallery.** `startFullProfile` routes phase 2 to
+`?tab=colleges&college=<id>&create=1&s=hero&edit=1`, so the Hero & gallery card
+opens in edit mode right after the credentials dialog. Gallery uploads need the
+college_id, so they stay in phase 2 by necessity; opening the card makes them
+the first available controls instead of hiding them behind a collapsed card.
 
 **Preserved.** No server code, route, table, RLS, migration, endpoint, env var or
 dependency changed; validation (`requiredSectionFields`, FEE_LIMITS), audit rows,

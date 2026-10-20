@@ -6,6 +6,34 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-20c — Create flow lands on Hero & gallery; simpler header CTAs
+
+**Request.** After creating the draft in **Add full profile**, the admin could
+not see the gallery (it lives in the collapsed Hero card) and the header CTAs
+carried parenthetical labels the user did not want.
+
+**Files.** `client/web/src/features/admin/college-management-panel.tsx`,
+`client/web/src/features/admin/college-create-wizard.tsx`, `CHANGELOG.md`.
+
+**What.** `startFullProfile` now navigates to
+`?tab=colleges&college=<id>&create=1&s=hero&edit=1`, so the Hero & gallery card
+opens in edit mode immediately and logo, cover and gallery upload are the first
+controls after the credentials dialog. The wizard header states that those
+uploads happen in step 2. Header buttons are back to **Add college** and **Add
+full profile →** (the one-line explanation stays).
+
+**Why.** Gallery uploads require the college_id, so they cannot exist in step 1;
+opening the Hero card after creation makes the full-profile create visibly
+include them without inventing a pre-id upload path.
+
+**Preserved.** No server change, payload, validation, audit or permission change.
+The setup checklist, detail-modal bridge, one-save-per-card and Lumina language
+are unchanged. Type-checked with `npx tsc --noEmit`.
+
+**Roadmap blocker.** None.
+
+---
+
 ## 2026-10-20b — Full-profile create UX completion: setup checklist + View details bridge
 
 **Request.** Make the shipped two-phase Super-Admin college creation read as one

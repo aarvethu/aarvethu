@@ -230,7 +230,16 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
 
   const startFullProfile = (value: CollegeCredentials) => {
     showCredentials(value);
-    pushCollege(value.college_id, true);
+    // Land on the Hero & gallery card in edit mode so logo, cover and gallery
+    // uploads are the first thing available after the draft exists (gallery
+    // cannot be created before the college_id does).
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('tab', 'colleges');
+    params.set('college', value.college_id);
+    params.set('create', '1');
+    params.set('s', 'hero');
+    params.set('edit', '1');
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
   if (selectedId) return (
@@ -260,8 +269,8 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
           <p className="mt-1 text-xs text-lumina-muted-foreground"><b>Add college</b> creates a quick draft the college completes itself; <b>Add full profile</b> creates a draft and opens all 14 profile cards for you to fill now.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Btn variant="outline" onClick={() => setShowCreate(true)}>Add college (quick draft)</Btn>
-          <Btn tone="trust" onClick={openWizard}>Add full profile (all 14 sections) →</Btn>
+          <Btn variant="outline" onClick={() => setShowCreate(true)}>Add college</Btn>
+          <Btn tone="trust" onClick={openWizard}>Add full profile →</Btn>
         </div>
       </div>
       {colleges.error ? <StudentCard className="p-5"><StudentInlineError>{colleges.error instanceof Error ? colleges.error.message : 'Unable to load colleges.'}</StudentInlineError></StudentCard> : null}
