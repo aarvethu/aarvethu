@@ -442,6 +442,18 @@ the REST endpoints above remain the fetch/fallback/mutation path.
   > media, taxonomy courses and the weekly food menu still ride the existing
   > `/admin/colleges/{id}/*` routes. No server route, request type, transaction,
   > validator, audit row, RLS policy, migration, dependency or env var changed.
+  >
+  > **One-page create, still no server change (user-directed 2026-10-20e).**
+  > This supersedes the two-phase client flow above. The single
+  > `CollegeCreateFullForm` collects every section before submit; the client
+  > still calls `POST /admin/colleges` first (the profile/media/course rows need
+  > a college_id), then flushes the same values through the existing
+  > `/admin/colleges/{id}/*` routes. A failed flush keeps the draft for a
+  > one-click retry; Cancel uses the existing typed-reason `DELETE` (a soft
+  > delete, so auto-rollback would burn the uniquely constrained login email).
+  > No server route, request type, transaction, validator, audit row, RLS
+  > policy, migration, dependency or env var changed. See
+  > `docs/client-web-architecture.md` §6.1bn.
 
   ### 5.10 Legal (`/api/legal`)
  

@@ -3988,3 +3988,55 @@ the first available controls instead of hiding them behind a collapsed card.
 dependency changed; validation (`requiredSectionFields`, FEE_LIMITS), audit rows,
 auth gates, rate limits, institutional-email policy, `bankReadOnly`, the
 one-save-per-card mechanism and the Lumina console language are untouched.
+
+### §6.1bn One-page college create — all sections, one Create (user-directed 2026-10-20e)
+
+**What it closes.** §6.1bl/§6.1bm still made the admin create a draft, then walk
+14 cards one at a time. That is the same profile entered twice in spirit: the
+identity stage could accept a college whose profile was never filled, and the
+operator had to re-open every card after the one-time credentials appeared.
+
+**One page.** `features/admin/college-create-full-form.tsx` replaces both
+`college-create-wizard.tsx` and the create-mode `ScopedCollegeEditor`. It renders
+all 14 sections (basic, categories, legal, representative, location, bank,
+courses, admission, placement, startup & career, infrastructure, hostel & food,
+scholarships, hero & gallery) on one canvas with a section-level missing count,
+jump chips, inline required/format errors and one **Create college** button that
+is disabled until `validateFullForm()` passes. Courses and media are optional;
+a zero-course college shows a warning instead of blocking.
+
+**One submit, existing writes.** `use-create-college-full.ts` keeps the
+college_id dependency inside the mutation: `POST /admin/colleges` provisions the
+account and login, then the same values are flushed through the shipped
+admin-scoped writes (profile, categories, every section, courses, food-menu days
+and media). Each write is still server-validated with audit/RLS/rate limits; no
+endpoint, table, migration or token was added. A flush failure keeps the draft
+for a one-click retry (see below), and the error is tagged with the section the
+form should open. On success the existing one-time credentials dialog is shown
+and the list is refreshed.
+
+**Validation parity.** `college-create-full-validation.ts` mirrors the server's
+`REQUIRED_FIELDS`/`FEE_LIMITS`, the 064 schema-required section keys (fees min 1,
+placement percentage, campus area, etc.), the institutional-email policy, PIN/
+IFSC/account/URL/date bounds and the media extension/size caps. Server errors
+still win: the section writer's `missing required field: <section>.<key>` is
+parsed back onto the matching card, and a login-email collision maps to
+**Basic information → Official / login email**.
+
+**Preserved.** Every `/admin/colleges/{id}/*` payload and validator, the
+official-email login + emailed-OTP path, staff blur-shape-only emails,
+`bankReadOnly` for Support, one-save-per-card semantics on the edit surface,
+credentials reset/delete, completion/public-visibility rules and the Lumina
+console language. The old two-phase wizard file is deleted. No migration, env
+file or dependency changed.
+
+**Retry, not rollback.** A failed flush keeps the draft and remembers which
+steps already succeeded; pressing Create again finishes the same college
+instead of provisioning a second login, and changing the official email is
+refused until the draft is cancelled. This is deliberate: `DELETE` is a soft
+delete that keeps the `platform.users` login row, whose email has an
+unconditional uniqueness constraint, so auto-rolling back would permanently burn
+the official email the admin just entered. Cancel (not Back) is the explicit
+discard action and calls the existing typed-reason delete. Sections, food-menu
+days and logo/cover are upserts and re-run on retry so late edits are saved;
+course rows and gallery photos are appends and are keyed/skipped once written.

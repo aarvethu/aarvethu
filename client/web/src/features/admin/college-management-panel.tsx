@@ -10,24 +10,22 @@
 // bankReadOnly (Support passes bankReadOnly). Server-side enforcement is
 // unchanged — Support bank writes are still rejected independently.
 //
-// One create path (user-directed 2026-10-20d): "Add college" opens
-// CollegeCreateWizard at ?create=1, provisions the draft, then routes to
-// ?college=<id>&create=1 where the full CollegeProfileEditorPage renders every
-// edit card. The former fast 10-field modal was removed. Composition only: all
-// writes still ride /admin/colleges/{id}/*, with the existing validation,
-// audit, auth and completion rules.
+// One create path (user-directed 2026-10-20e): "Add college" opens the full
+// CollegeCreateFullForm at ?create=1, collects every profile section on one page
+// and provisions the account in a single submit. The former two-step wizard and
+// the draft-then-edit detour are gone. Composition only: every write still rides
+// /admin/colleges/{id}/*, with the existing validation, audit, auth and
+// completion rules.
 
 import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Btn, Field, Modal, TInput } from '@/components/ui';
 import { StudentCard } from '@/components/ui/student-card';
-import { StudentBadge, StudentInlineError, StudentProgress, StudentSkeleton } from '@/components/ui/student-feedback';
+import { StudentInlineError, StudentSkeleton } from '@/components/ui/student-feedback';
 import { CollegesTable } from '@/features/shared/colleges-table';
 import { CollegeEditScopeProvider } from '@/features/college/edit-scope';
-import { CollegeProfileEditorPage, COMPLETION_SECTION, PROFILE_SECTION_IDS } from '@/features/college/profile/profile-editor-page';
+import { CollegeProfileEditorPage } from '@/features/college/profile/profile-editor-page';
 import { useCollegePortal } from '@/features/college/hooks';
-import { progressTone } from '@/lib/progress-status';
-import { I } from '@/components/ui/icons';
 import {
   CollegeCredentials,
   CollegeRow,
@@ -38,131 +36,25 @@ import {
   useSuspendCollege,
   useVerifyCollege,
 } from './hooks';
-import { CollegeCreateWizard } from './college-create-wizard';
+import { CollegeCreateFullForm } from './college-create-full-form';
 
-const SETUP_SECTION_TITLES: Record<string, string> = {
-  hero: 'Hero & gallery',
-  basic: 'Basic information',
-  categories: 'Categories',
-  legal: 'Legal & recognition',
-  representative: 'Official representative',
-  location: 'Contact & location',
-  bank: 'Bank details',
-  courses: 'Courses',
-  admission: 'Admission process',
-  placement: 'Placement',
-  startup: 'Startup & career support',
-  infrastructure: 'Infrastructure',
-  hostel: 'Hostel & food',
-  scholarships: 'Scholarships',
-};
-
-function ScopedCollegeEditor({ createMode, onShowCredentials, hasCredentials }: { createMode: boolean; onShowCredentials?: () => void; hasCredentials: boolean }) {
+function ScopedCollegeEditor() {
   const portal = useCollegePortal();
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
 
   if (portal.isLoading) return <div className="space-y-4"><StudentSkeleton className="h-40 rounded-[32px]" /><StudentSkeleton className="h-72 rounded-[32px]" /></div>;
   if (portal.error) return <StudentCard className="p-5"><StudentInlineError>{portal.error instanceof Error ? portal.error.message : 'Unable to load the college profile.'}</StudentInlineError></StudentCard>;
   if (!portal.data) return null;
 
-  const { college, completion } = portal.data;
-  const categories = portal.data.categories ?? [];
-  const missing = new Set(completion.missing_sections || []);
-
-  // Every edit card is reachable from the setup checklist, so "all fields in
-  // create" is provable card-by-card. Completion labels come from the shared
-  // COMPLETION_SECTION map; the three cards without a completion label are
-  // derived from the portal payload exactly as the editor header does.
-  function sectionComplete(id: string): boolean {
-    if (id === 'categories') return categories.length > 0;
-    if (id === 'bank') return !!college.bank_details?.account_name;
-    if (id === 'scholarships') return !!college.scholarships;
-    const labels = Object.entries(COMPLETION_SECTION)
-      .filter(([, section]) => section === id)
-      .map(([label]) => label);
-    return labels.length > 0 && labels.every((label) => !missing.has(label));
-  }
-
-  function openSection(id: string) {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set('tab', 'colleges');
-    params.set('s', id);
-    params.set('edit', '1');
-    router.push(`${pathname}?${params.toString()}`, { scroll: false });
-  }
-
-  function finishCreate() {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set('tab', 'colleges');
-    params.delete('college');
-    params.delete('create');
-    params.delete('s');
-    params.delete('edit');
-    router.push(`${pathname}?${params.toString()}`, { scroll: false });
-  }
-
   return (
-    <div className="space-y-4">
-      {createMode ? (
-        <StudentCard className="p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-2xl font-semibold text-lumina-foreground">New college setup</h2>
-              <p className="mt-1 text-sm text-lumina-muted-foreground">
-                The draft account exists. Open each card below, fill it, and press its one <b>Save changes</b> — the same profile every college edits. Logo, cover photo and gallery live in <b>Hero &amp; gallery</b>: hover the image (or press Edit) to upload.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {hasCredentials && onShowCredentials ? <Btn variant="outline" onClick={onShowCredentials}>Show credentials</Btn> : null}
-              <Btn variant="outline" onClick={finishCreate}>Done — back to colleges</Btn>
-            </div>
-          </div>
-
-          <div className="mt-4 flex items-center gap-3">
-            <StudentProgress value={completion.percent} tone={progressTone(completion.percent).tone} label="Profile completion" className="max-w-sm flex-1" />
-            <span className="text-sm font-bold">{completion.percent}%</span>
-          </div>
-
-          <div className="mt-4">
-            <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-lumina-foreground">Setup checklist</h3>
-            <p className="mb-3 text-xs text-lumina-muted-foreground">All 14 profile cards. Open any card to fill its fields and save.</p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {PROFILE_SECTION_IDS.map((id) => {
-                const complete = sectionComplete(id);
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => openSection(id)}
-                    className="flex min-h-[44px] items-center justify-between gap-3 rounded-xl border border-lumina-border bg-white px-3 py-2 text-left text-sm font-semibold text-lumina-foreground transition-colors hover:bg-lumina-muted/50"
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <I.Check size={14} className={complete ? 'text-emerald-600' : 'text-lumina-muted-foreground'} />
-                      <span className="truncate">{SETUP_SECTION_TITLES[id] ?? id}</span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      <StudentBadge variant={complete ? 'success' : 'warning'}>{complete ? 'Complete' : 'Incomplete'}</StudentBadge>
-                      <I.ArrowR size={14} />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </StudentCard>
-      ) : null}
-      <CollegeProfileEditorPage
-        college={portal.data.college}
-        completion={portal.data.completion}
-        arv={portal.data.arv}
-        categories={portal.data.categories}
-        tabId="colleges"
-        title={createMode ? 'Complete college profile' : 'College profile'}
-        subtitle={createMode ? 'Fill every card — the draft is public only after the profile is complete and the college is approved.' : 'Edit the profile exactly as the college sees it.'}
-      />
-    </div>
+    <CollegeProfileEditorPage
+      college={portal.data.college}
+      completion={portal.data.completion}
+      arv={portal.data.arv}
+      categories={portal.data.categories}
+      tabId="colleges"
+      title="College profile"
+      subtitle="Edit the profile exactly as the college sees it."
+    />
   );
 }
 
@@ -214,7 +106,7 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
 
   const openCollege = (college: CollegeRow | null) => pushCollege(college?.id ?? null, false);
 
-  const openWizard = () => {
+  const openCreate = () => {
     pushCollege(null, true);
   };
 
@@ -224,18 +116,17 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
     setSavedCredentials(false);
   };
 
-  const startFullProfile = (value: CollegeCredentials) => {
+  // The account, every section and the media are already written when this
+  // fires. Show the one-time credentials and return to the list — replace() so
+  // Back does not land on a blank create form.
+  const finishCreate = (value: CollegeCredentials) => {
     showCredentials(value);
-    // Land on the Hero & gallery card in edit mode so logo, cover and gallery
-    // uploads are the first thing available after the draft exists (gallery
-    // cannot be created before the college_id does). replace() so Back returns
-    // to the college list, not the identity stage.
     const params = new URLSearchParams(searchParams.toString());
     params.set('tab', 'colleges');
-    params.set('college', value.college_id);
-    params.set('create', '1');
-    params.set('s', 'hero');
-    params.set('edit', '1');
+    params.delete('college');
+    params.delete('create');
+    params.delete('s');
+    params.delete('edit');
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
@@ -243,18 +134,14 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
     <div className="space-y-4">
       <Btn variant="outline" onClick={() => openCollege(null)}>← Back to colleges</Btn>
       <CollegeEditScopeProvider collegeId={selectedId}>
-        <ScopedCollegeEditor
-          createMode={createMode}
-          hasCredentials={credentials !== null}
-          onShowCredentials={() => { setSavedCredentials(false); setCredentialsOpen(true); }}
-        />
+        <ScopedCollegeEditor />
       </CollegeEditScopeProvider>
       <CredentialsDialog credentials={credentials} open={credentialsOpen} saved={savedCredentials} onSavedChange={setSavedCredentials} onClose={() => setCredentialsOpen(false)} />
     </div>
   );
 
   if (createMode) return (
-    <CollegeCreateWizard onCreated={startFullProfile} onCancel={() => pushCollege(null, false)} />
+    <CollegeCreateFullForm onCreated={finishCreate} onCancel={() => pushCollege(null, false)} />
   );
 
   return (
@@ -262,11 +149,11 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-semibold text-lumina-foreground">College Management</h2>
-          <p className="mt-1 text-sm text-lumina-muted-foreground">Provision draft accounts and maintain college profiles.</p>
-          <p className="mt-1 text-xs text-lumina-muted-foreground"><b>Add college</b> creates a draft and then opens every profile card for you to fill. Login uses the official email + emailed OTP.</p>
+          <p className="mt-1 text-sm text-lumina-muted-foreground">Provision college accounts and maintain their profiles.</p>
+          <p className="mt-1 text-xs text-lumina-muted-foreground"><b>Add college</b> opens every profile section on one page — fill it once and press <b>Create college</b>. Login uses the official email + emailed OTP.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Btn tone="trust" onClick={openWizard}>Add college</Btn>
+          <Btn tone="trust" onClick={openCreate}>Add college</Btn>
         </div>
       </div>
       {colleges.error ? <StudentCard className="p-5"><StudentInlineError>{colleges.error instanceof Error ? colleges.error.message : 'Unable to load colleges.'}</StudentInlineError></StudentCard> : null}

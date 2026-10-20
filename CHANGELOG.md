@@ -6,6 +6,77 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-20e — One-page college create; every section before Create
+
+**Request.** Stop making an admin create a draft in one form and then walk 14
+cards in a second pass. **Add college** should open one page that covers the
+whole profile (identity, categories, legal, representative, location, bank,
+courses, admission, placement, startup/career, infrastructure, hostel/food,
+scholarships, hero/gallery), validate required fields inline, and stay disabled
+until the college can actually be created.
+
+**Files.**
+`client/web/src/features/admin/college-create-full-form.tsx` (new),
+`client/web/src/features/admin/college-create-full-validation.ts` (new),
+`client/web/src/features/admin/use-create-college-full.ts` (new),
+`client/web/src/features/admin/college-management-panel.tsx`,
+`client/web/src/features/admin/college-create-wizard.tsx` (deleted),
+`docs/client-web-architecture.md` (§6.1bn),
+`docs/server-architecture.md` (§5.9 note), `CHANGELOG.md`.
+
+**What.**
+- New `CollegeCreateFullForm` renders all profile sections on one canvas with
+  jump chips, per-section missing counts, inline required/format errors and one
+  **Create college** button disabled by `validateFullForm()`. Courses and media
+  are optional; a zero-course college warns instead of blocking.
+- `useCreateCollegeFull` keeps the college_id dependency inside one mutation:
+  `POST /admin/colleges` provisions the draft + login, then the same values are
+  flushed through the existing admin-scoped profile/categories/section/course/
+  food-menu/media writes. No endpoint, table, migration, env var or dependency
+  was added.
+- A failed flush **keeps** the draft and records completed append steps, so
+  pressing Create again finishes the same college instead of provisioning a
+  second login. Sections, food-menu days and logo/cover re-run (upserts) to save
+  late edits; course rows and gallery photos are keyed and skipped once written.
+  Changing the official email after a draft exists is refused until Cancel
+  discards it. Cancel calls the
+  existing typed-reason `DELETE /admin/colleges/{id}`; Back leaves the draft in
+  the list.
+- Why not auto-rollback on failure: `DELETE` is a soft delete that retains the
+  `platform.users` login row, and its email is uniquely constrained forever, so
+  a rollback would permanently burn the email the admin just typed.
+- Validation mirrors server rules: `REQUIRED_FIELDS`/`FEE_LIMITS` (fees min 1,
+  matching migration 064), placement percentage, campus area, institutional
+  email policy, PIN/IFSC/account/URL/date checks and media extension/size caps.
+  Server `missing required field: <section>.<key>` errors map back onto the
+  matching card; a login-email collision maps to **Basic information → Official /
+  login email**. The hook also corrects the old fee minimum from 0 to 1.
+- `college-management-panel.tsx` now renders `CollegeCreateFullForm` in create
+  mode; the create-mode setup checklist/`StudentProgress` and the deleted
+  `college-create-wizard.tsx` are gone. `ScopedCollegeEditor` is edit-only.
+  Success reuses the one-time credentials dialog and refreshes the list.
+- Category chips use Lumina tokens (no inline palette); section missing counts
+  use `StudentBadge variant="warning"`.
+
+**Why.** Two stages meant the identity form could accept a college whose profile
+was never filled, and the operator had to re-open every card after the
+credentials appeared. One page makes the required set visible up front while the
+server remains the only validator and writer.
+
+**Preserved.** Every `/admin/colleges/{id}/*` payload/validator, audit rows, RLS,
+rate limits, the official-email login + emailed-OTP path, staff blur-only emails,
+`bankReadOnly` for Support, one-save-per-card semantics on the edit surface,
+credentials reset/delete, completion/public-visibility rules and the Lumina
+console language. `npx tsc --noEmit` and `npm run lint` pass (only the existing
+`<img>` warnings). No server change was made or claimed tested.
+
+**Roadmap blocker.** Retry lives in the open form; after navigating away the kept
+draft is finished through the normal editor, not a dedicated resume screen. An
+append already written before a failure is not re-patched if its row is edited
+between attempts.
+
+---
+
 ## 2026-10-20d — One "Add college" entry; fast identity modal removed
 
 **Request.** Collapse the Super-Admin college create experience to one entry:
