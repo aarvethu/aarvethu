@@ -45,7 +45,11 @@ taxonomy courses before the college id exists.
 **Fixed in passing.** `useSectionParam` hard-coded `?tab=profile`, so an Edit
 click inside the Admin/Support scoped editor navigated to an unknown tab and
 dropped the editor. It now takes the owning `tabId`; the admin and support
-editors pass `colleges`, the college console keeps `profile`.
+editors pass `colleges`, the college console keeps `profile`. `MediaUploadDialog`
+also hard-coded `/college/media/*` while only switching its query key, so
+Admin/Support logo, cover and gallery uploads targeted the caller's own college
+endpoint; the upload path now follows `useCollegeEditScope()` to
+`/admin/colleges/{id}/media/*`.
 
 **Preserved.** Payloads, validation, consent, session gates, permissions and
 redirects are unchanged. Login email remains the official email (single-email

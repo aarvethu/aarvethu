@@ -100,6 +100,13 @@ export function MediaUploadDialog({ kind, open, onClose, existingCount = 0 }: {
   // (A hardcoded ['college-portal'] left the admin-scoped editor stale.)
   const editCollegeId = useCollegeEditScope();
   const portalKey = editCollegeId ? ['admin-college-profile', editCollegeId] : ['college-portal'];
+  // apiUpload() takes an explicit path, so the scoped editor must swap the
+  // college route for the admin one too — invalidation alone is not enough.
+  // Hard-coding '/college/media/*' made every Admin/Support upload hit the
+  // caller's own college endpoint (or fail) instead of the edited college.
+  const uploadPath = editCollegeId
+    ? `/admin/colleges/${editCollegeId}${config.path.slice('/college'.length)}`
+    : config.path;
   const remaining = kind === 'gallery' ? Math.max(0, config.maxFiles - existingCount) : 1;
   const validRows = rows.filter((row) => row.status !== 'invalid');
 
@@ -132,7 +139,7 @@ export function MediaUploadDialog({ kind, open, onClose, existingCount = 0 }: {
   async function uploadRow(row: UploadRow): Promise<boolean> {
     dispatch({ type: 'status', id: row.id, status: 'uploading' });
     try {
-      await apiUpload(config.path, row.file, (progress) => dispatch({ type: 'progress', id: row.id, ...progress }));
+      await apiUpload(uploadPath, row.file, (progress) => dispatch({ type: 'progress', id: row.id, ...progress }));
       dispatch({ type: 'status', id: row.id, status: 'done' });
       return true;
     } catch (error) {

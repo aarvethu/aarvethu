@@ -3915,6 +3915,14 @@ clicking a card's Edit/Complete button stays inside
 `/admin/dashboard?tab=colleges&college=<id>` instead of jumping to a
 non-existent admin `profile` tab. The college console keeps the default.
 
+**Media path fix.** `MediaUploadDialog` previously switched only its invalidation
+key when scoped, while `apiUpload()` kept posting to `/college/media/*`; an
+Admin/Support logo, cover or gallery upload therefore targeted the caller's own
+college endpoint. It now derives the upload path from `useCollegeEditScope()` and
+posts to `/admin/colleges/{id}/media/*`. Upload controls stay the existing
+overlay buttons in the **Hero & gallery** card (hover on desktop, always visible
+on touch) and the **Add photos** tile inside that card's Edit state.
+
 **Preserved.** Payloads, `requiredSectionFields`, FEE_LIMITS, institutional-
 email policy (official email institutional; representative free-mail friendly),
 staff blur-shape-only emails, OTP login, permissions, audit rows, rate limits,

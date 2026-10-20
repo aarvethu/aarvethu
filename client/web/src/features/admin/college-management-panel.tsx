@@ -57,7 +57,7 @@ function ScopedCollegeEditor({ createMode, onShowCredentials, hasCredentials }: 
             <div>
               <h2 className="text-2xl font-semibold text-lumina-foreground">New college setup</h2>
               <p className="mt-1 text-sm text-lumina-muted-foreground">
-                The draft account exists. Open each card below, fill it, and press its one <b>Save changes</b> — the same profile every college edits. Completion updates as you save.
+                The draft account exists. Open each card below, fill it, and press its one <b>Save changes</b> — the same profile every college edits. Logo, cover photo and gallery live in <b>Hero &amp; gallery</b>: hover the image (or press Edit) to upload.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
