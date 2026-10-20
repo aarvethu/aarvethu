@@ -426,6 +426,12 @@ the REST endpoints above remain the fetch/fallback/mutation path.
   > migration changed. `CreateCollegeAccountRequest` already carried the extra
   > identity/location/representative fields used by the new wizard; login email
   > remains the official email in v1.
+  >
+  > **UX completion, still no server change (user-directed 2026-10-20b).** The
+  > create-mode setup checklist, the View details → Edit full profile bridge and
+  > the widened query invalidation are client-only. `POST /admin/colleges` and
+  > the `/admin/colleges/{id}/*` routes, payloads, validators, audit rows and
+  > completion computation are unchanged.
 
   ### 5.10 Legal (`/api/legal`)
  

@@ -7,6 +7,7 @@
   // Reviews/questions reuse shared panels — single source, no duplication (§6.3a).
  'use client';
 import { useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useRoleGate } from '@/components/need-login';
 import { useTabParam } from '@/lib/use-tab-param';
  import {
@@ -447,8 +448,23 @@ export function AdminArea() {
  function CollegeDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
    const { data } = useAdminCollegeDetail(id);
    const [showBank, setShowBank] = useState(false);
+   const router = useRouter();
+   const pathname = usePathname();
+   const searchParams = useSearchParams();
    const c: AdminCollegeDetail['college'] | undefined = data?.college;
  
+   // The modal stays a read-only summary; every input lives in the scoped
+   // editor one click away (user-directed 2026-10-20). This bridge opens the
+   // college's full profile without a second, diverging form.
+   function openFullProfile() {
+     const params = new URLSearchParams(searchParams.toString());
+     params.set('tab', 'colleges');
+     params.set('college', id);
+     params.delete('create');
+     onClose();
+     router.push(`${pathname}?${params.toString()}`, { scroll: false });
+   }
+
    return (
      <Modal open onClose={onClose} title={c?.name || ''} wide>
        {data && c && (
@@ -486,6 +502,9 @@ export function AdminArea() {
              ) : (
                <p className="text-xs mt-1" style={{ color: C.faint }}>••••••••••• (hidden)</p>
              )}
+           </div>
+           <div className="flex justify-end border-t pt-3" style={{ borderColor: C.border }}>
+             <Btn tone="trust" onClick={openFullProfile}>Edit full profile →</Btn>
            </div>
          </div>
        )}

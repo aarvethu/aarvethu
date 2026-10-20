@@ -6,6 +6,59 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-20b — Full-profile create UX completion: setup checklist + View details bridge
+
+**Request.** Make the shipped two-phase Super-Admin college creation read as one
+guided create that provably covers every field the edit flow covers, and let
+**View details** lead into the full editor instead of dead-ending.
+
+**Files.** `client/web/src/features/admin/college-management-panel.tsx`,
+`client/web/src/features/admin/college-create-wizard.tsx`,
+`client/web/src/features/admin/admin-area.tsx`,
+`client/web/src/features/college/hooks.ts`,
+`client/web/src/features/college/profile/profile-editor-page.tsx`,
+`docs/client-web-architecture.md` (§6.1bm), `docs/server-architecture.md`
+(§5.9 note), `CHANGELOG.md`.
+
+**What.**
+- Create mode now renders a live completion bar plus a **Setup checklist** of
+  all 14 `PROFILE_SECTION_IDS` cards, each with a Complete/Incomplete badge and a
+  44px button that deep-links to `?tab=colleges&college=<id>&s=<section>&edit=1`.
+  Completeness reuses the now-exported `COMPLETION_SECTION` map and derives
+  `categories`, `bank` and `scholarships` from the portal payload.
+- `CollegeDetailModal` keeps its read-only summary and gains a footer **Edit
+  full profile →** that navigates to `?tab=colleges&college=<id>`, closing the
+  modal. No inputs were added to the modal.
+- College mutations now invalidate `admin-colleges` and
+  `admin-college-detail` in addition to the scoped portal key, so cards, the
+  detail modal and the checklist refresh after every save (profile, section,
+  categories, media, courses, food menu, scholarships).
+- Header CTAs are relabelled **Add college (quick draft)** / **Add full profile
+  (all 14 sections) →** with a one-line explanation; the Phase-1 wizard header
+  names the fields that arrive in Phase 2.
+
+**Why.** Two-phase creation is the correct architecture (no fat create POST, no
+new migration, media/courses/food need the college id), but the second phase
+needed to make full coverage obvious instead of looking like an ordinary edit
+page. Reusing the portal payload and the existing editor keeps validation,
+audit, permission and completion semantics server-owned.
+
+**Preserved.** No server code, route, table, RLS, migration, endpoint, env file
+or dependency changed. Payloads, `requiredSectionFields`, FEE_LIMITS,
+institutional-email policy, staff blur-shape-only emails, OTP login,
+permissions, `bankReadOnly` for Support, one-save-per-card and the Lumina
+console language are untouched. The fast Add modal and all
+verify/correct/suspend/restore/reset/delete actions are unchanged.
+
+**Verified.** `npx tsc --noEmit`, `npm run lint`, `npm run build` and the Go
+`build/vet/test` suites pass. The authenticated console was not clicked through
+against a seeded local stack here, so the checklist/save/upload interactions are
+type-checked and composition-verified but not visually confirmed.
+
+**Roadmap blocker.** None; no migration.
+
+---
+
 ## 2026-10-20 — Super-Admin "Add full profile": full 14-section college creation
 
 **Request.** Make the Super-Admin create flow cover every field the edit flow

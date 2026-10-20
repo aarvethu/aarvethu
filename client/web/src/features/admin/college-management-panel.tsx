@@ -22,11 +22,13 @@ import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Btn, Field, Modal, TInput, TSelect } from '@/components/ui';
 import { StudentCard } from '@/components/ui/student-card';
-import { StudentInlineError, StudentSkeleton } from '@/components/ui/student-feedback';
+import { StudentBadge, StudentInlineError, StudentProgress, StudentSkeleton } from '@/components/ui/student-feedback';
 import { CollegesTable } from '@/features/shared/colleges-table';
 import { CollegeEditScopeProvider } from '@/features/college/edit-scope';
-import { CollegeProfileEditorPage } from '@/features/college/profile/profile-editor-page';
+import { CollegeProfileEditorPage, COMPLETION_SECTION, PROFILE_SECTION_IDS } from '@/features/college/profile/profile-editor-page';
 import { useCollegePortal } from '@/features/college/hooks';
+import { progressTone } from '@/lib/progress-status';
+import { I } from '@/components/ui/icons';
 import {
   CollegeCredentials,
   CollegeRow,
@@ -44,11 +46,59 @@ import { PARTNER_OWNERSHIP_TYPES } from '@/lib/india';
 import { useCollegeCategories } from '@/hooks/use-college-categories';
 import { emailError, isEmailShape } from '@/lib/email';
 
+const SETUP_SECTION_TITLES: Record<string, string> = {
+  hero: 'Hero & gallery',
+  basic: 'Basic information',
+  categories: 'Categories',
+  legal: 'Legal & recognition',
+  representative: 'Official representative',
+  location: 'Contact & location',
+  bank: 'Bank details',
+  courses: 'Courses',
+  admission: 'Admission process',
+  placement: 'Placement',
+  startup: 'Startup & career support',
+  infrastructure: 'Infrastructure',
+  hostel: 'Hostel & food',
+  scholarships: 'Scholarships',
+};
+
 function ScopedCollegeEditor({ createMode, onShowCredentials, hasCredentials }: { createMode: boolean; onShowCredentials?: () => void; hasCredentials: boolean }) {
   const portal = useCollegePortal();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
   if (portal.isLoading) return <div className="space-y-4"><StudentSkeleton className="h-40 rounded-[32px]" /><StudentSkeleton className="h-72 rounded-[32px]" /></div>;
   if (portal.error) return <StudentCard className="p-5"><StudentInlineError>{portal.error instanceof Error ? portal.error.message : 'Unable to load the college profile.'}</StudentInlineError></StudentCard>;
   if (!portal.data) return null;
+
+  const { college, completion } = portal.data;
+  const categories = portal.data.categories ?? [];
+  const missing = new Set(completion.missing_sections || []);
+
+  // Every edit card is reachable from the setup checklist, so "all fields in
+  // create" is provable card-by-card. Completion labels come from the shared
+  // COMPLETION_SECTION map; the three cards without a completion label are
+  // derived from the portal payload exactly as the editor header does.
+  function sectionComplete(id: string): boolean {
+    if (id === 'categories') return categories.length > 0;
+    if (id === 'bank') return !!college.bank_details?.account_name;
+    if (id === 'scholarships') return !!college.scholarships;
+    const labels = Object.entries(COMPLETION_SECTION)
+      .filter(([, section]) => section === id)
+      .map(([label]) => label);
+    return labels.length > 0 && labels.every((label) => !missing.has(label));
+  }
+
+  function openSection(id: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('tab', 'colleges');
+    params.set('s', id);
+    params.set('edit', '1');
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
+  }
+
   return (
     <div className="space-y-4">
       {createMode ? (
@@ -62,6 +112,38 @@ function ScopedCollegeEditor({ createMode, onShowCredentials, hasCredentials }: 
             </div>
             <div className="flex flex-wrap gap-2">
               {hasCredentials && onShowCredentials ? <Btn variant="outline" onClick={onShowCredentials}>Show credentials</Btn> : null}
+            </div>
+          </div>
+
+          <div className="mt-4 flex items-center gap-3">
+            <StudentProgress value={completion.percent} tone={progressTone(completion.percent).tone} label="Profile completion" className="max-w-sm flex-1" />
+            <span className="text-sm font-bold">{completion.percent}%</span>
+          </div>
+
+          <div className="mt-4">
+            <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-lumina-foreground">Setup checklist</h3>
+            <p className="mb-3 text-xs text-lumina-muted-foreground">All 14 profile cards. Open any card to fill its fields and save.</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {PROFILE_SECTION_IDS.map((id) => {
+                const complete = sectionComplete(id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => openSection(id)}
+                    className="flex min-h-[44px] items-center justify-between gap-3 rounded-xl border border-lumina-border bg-white px-3 py-2 text-left text-sm font-semibold text-lumina-foreground transition-colors hover:bg-lumina-muted/50"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <I.Check size={14} className={complete ? 'text-emerald-600' : 'text-lumina-muted-foreground'} />
+                      <span className="truncate">{SETUP_SECTION_TITLES[id] ?? id}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <StudentBadge variant={complete ? 'success' : 'warning'}>{complete ? 'Complete' : 'Incomplete'}</StudentBadge>
+                      <I.ArrowR size={14} />
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </StudentCard>
@@ -172,10 +254,14 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="text-2xl font-semibold text-lumina-foreground">College Management</h2><p className="mt-1 text-sm text-lumina-muted-foreground">Provision draft accounts and maintain college profiles.</p></div>
+        <div>
+          <h2 className="text-2xl font-semibold text-lumina-foreground">College Management</h2>
+          <p className="mt-1 text-sm text-lumina-muted-foreground">Provision draft accounts and maintain college profiles.</p>
+          <p className="mt-1 text-xs text-lumina-muted-foreground"><b>Add college</b> creates a quick draft the college completes itself; <b>Add full profile</b> creates a draft and opens all 14 profile cards for you to fill now.</p>
+        </div>
         <div className="flex flex-wrap gap-2">
-          <Btn variant="outline" onClick={() => setShowCreate(true)}>Add college</Btn>
-          <Btn tone="trust" onClick={openWizard}>Add full profile →</Btn>
+          <Btn variant="outline" onClick={() => setShowCreate(true)}>Add college (quick draft)</Btn>
+          <Btn tone="trust" onClick={openWizard}>Add full profile (all 14 sections) →</Btn>
         </div>
       </div>
       {colleges.error ? <StudentCard className="p-5"><StudentInlineError>{colleges.error instanceof Error ? colleges.error.message : 'Unable to load colleges.'}</StudentInlineError></StudentCard> : null}

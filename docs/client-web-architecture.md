@@ -3928,3 +3928,46 @@ email policy (official email institutional; representative free-mail friendly),
 staff blur-shape-only emails, OTP login, permissions, audit rows, rate limits,
 completion semantics, `bankReadOnly` for Support, and the Lumina console visual
 system are unchanged. Login email is still the official email (single-email v1).
+
+### §6.1bm Full-profile create UX completion — setup checklist + detail bridge (user-directed 2026-10-20b)
+
+**What it closes.** §6.1bl created the two-phase flow, but phase 2 read as a
+plain edit page: an admin could not tell, at a glance, whether the "create"
+covered every field the edit surface covers, and the read-only **View details**
+modal dead-ended with no way into the editor it summarized.
+
+**Setup checklist.** The `ScopedCollegeEditor` create-mode banner now renders a
+live `StudentProgress` bar plus the **Setup checklist** — all 14
+`PROFILE_SECTION_IDS` cards with a Complete/Incomplete badge. Each row is a
+44px button that deep-links to `?tab=colleges&college=<id>&s=<section>&edit=1`,
+so the editor opens that card directly. Completeness reuses the shared
+`COMPLETION_SECTION` map (now exported from `profile-editor-page.tsx`) for the
+completion-labelled cards; `categories`, `bank` and `scholarships` are derived
+from the portal payload (`categories.length`, `bank_details.account_name`,
+`scholarships`). This is a view over the same portal data the editor header
+uses — no new endpoint, no duplicated validation.
+
+**View details → edit bridge.** `CollegeDetailModal` in `admin-area.tsx` stays a
+read-only summary (status/ARV/completion, type·ownership, location,
+representative, contact, legal, course count, Super-Admin bank Reveal); its new
+footer **Edit full profile →** navigates to
+`?tab=colleges&college=<id>` (no `create=1`), closing the modal. Inputs live in
+one editor, never a second diverging form.
+
+**Freshness after a save.** `useCollegeEditTarget` now also exposes the scoped
+`collegeId`, and a shared `invalidateCollegeTarget` helper refreshes
+`admin-college-profile` plus `admin-colleges` and `admin-college-detail` when an
+operator is editing under `/admin/colleges/{id}`. The card list, the detail
+modal and the checklist therefore clear stale completion/missing-section data
+after every save — including media, category, course and food-menu writes.
+
+**Phase 1 helper copy.** The wizard stays lean by design (identity + login only);
+its header now names the fields that arrive in phase 2 (description, students
+count, social links) so the split is explicit rather than surprising. Header CTAs
+are relabelled **Add college (quick draft)** and **Add full profile (all 14
+sections)** with a one-line explanation of each.
+
+**Preserved.** No server code, route, table, RLS, migration, endpoint, env var or
+dependency changed; validation (`requiredSectionFields`, FEE_LIMITS), audit rows,
+auth gates, rate limits, institutional-email policy, `bankReadOnly`, the
+one-save-per-card mechanism and the Lumina console language are untouched.

@@ -44,7 +44,7 @@ export const PROFILE_SECTION_IDS = [
 
 type SectionId = (typeof PROFILE_SECTION_IDS)[number];
 
-const COMPLETION_SECTION: Record<string, SectionId> = {
+export const COMPLETION_SECTION: Record<string, SectionId> = {
 	'Hero & gallery': 'hero',
   'Basic details': 'basic',
   'Legal & recognition': 'legal',
