@@ -2,6 +2,10 @@
 // 2026-10-13). The mobile app has no bundler alias into client/web, so the rule
 // is mirrored here; keep it in lockstep with client/web/src/lib/email.ts.
 
+/** The one inline error copy for a malformed address — mirrors web's
+ * INVALID_EMAIL_MESSAGE so the two clients never render different copy. */
+export const INVALID_EMAIL_MESSAGE = 'Please enter a valid email';
+
 const LOCAL_CHARS_RE = /^[A-Za-z0-9._%+-]+$/;
 const DOMAIN_LABEL_RE = /^[A-Za-z0-9-]+$/;
 const TLD_RE = /^[A-Za-z]{2,}$/;
@@ -32,4 +36,18 @@ export function isEmailShape(value: unknown): value is string {
   }
 
   return TLD_RE.test(labels[labels.length - 1]);
+}
+
+/** emailError returns '' when the value is empty (unless `required`), '' when it
+ * is a valid shape, and the shared inline message otherwise. Export parity with
+ * client/web/src/lib/email.ts. Callers render the returned string inline on blur. */
+export function emailError(value: string, required = false): string {
+  const email = (value ?? '').trim();
+  if (!email) return required ? INVALID_EMAIL_MESSAGE : '';
+  return isEmailShape(email) ? '' : INVALID_EMAIL_MESSAGE;
+}
+
+/** normalizeEmail lower-cases and trims an address for storage/comparison. */
+export function normalizeEmail(value: string): string {
+  return value.trim().toLowerCase();
 }

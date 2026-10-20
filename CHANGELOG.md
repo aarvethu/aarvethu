@@ -6,7 +6,72 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
-## 2026-10-20g — Add college: partner-style Institution type dropdown
+## 2026-10-20h — Mobile login: email→OTP only + controllable branding
+
+**Request.** From the approved *Mobile Parity Plan*, start implementation in
+mobile with the student login. Specific direction: the phone login is **email
+input box → OTP only — no "Continue with Google"** — and the logo/positioning
+must be controllable from one place. (This supersedes the recorded "Google is
+web-only / Option A" preference for the student surface only: mobile stays the
+only email-OTP public path for students, while web keeps Google-first.)
+
+**Files.**
+`client/mobile/src/assets/logo.png` (new, transparency copy of
+`client/web/src/assets/logo.webp`),
+`client/mobile/src/components/ui/Brand.tsx` (new),
+`client/mobile/src/lib/auth-form.ts` (new),
+`client/mobile/src/lib/email.ts`,
+`client/mobile/src/features/student/auth-screens.tsx`,
+`client/mobile/__tests__/auth-form.test.ts` (new),
+`client/mobile/__tests__/email.test.ts` (new),
+`CHANGELOG.md`.
+
+**What.**
+- **Email→OTP only.** `LoginScreen` has two explicit steps: **Email** field →
+  *Continue* (blur-validated `emailError`, shared `Please enter a valid email`)
+  then **Verification code** → *Verify & continue*. No Google button, no partner
+  sub-tabs, no staff chips — one student credential path, proven by mailbox,
+  exactly as requested.
+- **Controllable branding.** New `Brand.tsx` is the single source for the logo
+  (`BRAND_LOGO`) with presets + props (`size`/`align`/`style`); the auth surface
+  exposes one `AUTH_BRAND` config (`logoHeight`/`logoAlign`/`logoTop`/
+  `logoBottom`) so re-positioning is a one-line change.
+- **OTP step hardening:** 6-digit `number-pad` + `one-time-code` input
+  (`sanitizeDigits` strips non-digits, caps length), "Resend code in Ns"
+  countdown (60s, mirroring the web's server-side cooldown), "Use a different
+  email", the "never share this code / staff will never call" line, the
+  auto-provision copy ("A student account is created automatically when you
+  verify") and the consent microline (Terms, Refund, privacy pointer) now
+  rendered as plain native Text (RN does not decode HTML entities).
+- **Verify-mobile hardening:** 10-digit `phone-pad` sanitise against
+  `MOBILE_RE`, blur inline error, resend countdown, and the same friendly error
+  mapping as login.
+- **Friendly error copy** centralised in `auth-form.ts#authErrorMessage`
+  (503/429/5xx/AbortError → the same transport and rate-limit sentences the web
+  login shows; 4xx field messages surfaced verbatim).
+- **`lib/email.ts` parity:** `emailError` + `INVALID_EMAIL_MESSAGE` +
+  `normalizeEmail` added to match `client/web/src/lib/email.ts` so both clients
+  render identical address copy.
+
+**Why.** The user rejected the Google-first parity for mobile (the app promises
+one student credential, email-OTP) and wants the branding/positioning owned in
+one editable spot instead of scattered styles.
+
+**Preserved.** `useAuth` contract (`requestEmailOtp`/`loginWithEmailOtp`),
+`RootNavigator` auth-gate (`LoginScreen`/`VerifyMobileScreen` exports
+unchanged), the `/auth/email/otp/*` Vercel routing in `gatewayTransport`, the
+428→mobile-gate flow, anti-enumeration (no account-existence branching pre-OTP —
+a student is auto-provisioned by Go at verify), 44px touch targets, Lumina
+tokens (no page-local hex colors; only the shared `L.destructive` tint for
+errors). `npx tsc --noEmit`, `npm run lint` (0 errors, pre-existing style
+warnings only), `npx jest --runInBand` (5 suites / 31 tests pass) and the
+bundle-budget report (2173 KB vs 2159 KB baseline) are green; no device
+walkthrough or unavailable API/auth flow is claimed.
+
+**Roadmap blocker.** Gateway mode (`AARVETHU_TRANSPORT=gateway`) still hard-
+requires real Android `<pin-set>` / iOS `NSPinnedDomains` and the prod
+`AARVETHU_GATEWAY_URL`/`AARVETHU_WEB_URL` from the plan's Phase 4/5 — the login
+rework itself is transport-agnostic and works on the mock (OTP `123456`).
 
 **Request.** The one-page **Add college** form had Ownership, State/District and
 Courses pickers but no **Institution type** control, unlike the `/partner`
