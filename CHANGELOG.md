@@ -6,6 +6,64 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-20f — Super-Admin edit: Institution type + Ownership unlocked
+
+**Request.** In the Super-Admin college editor, Institution type and Ownership
+were read-only for everyone, including Super Admin, forcing corrections through
+the database. Unlock both for Super Admin only; colleges and Support must keep
+the verification-time values locked.
+
+**Files.**
+`client/web/src/features/admin/college-classification-editor.tsx` (new),
+`client/web/src/features/admin/college-classification.ts` (new),
+`client/web/src/features/admin/college-classification.test.ts` (new),
+`client/web/src/features/admin/college-management-panel.tsx`,
+`client/web/src/features/college/profile/profile-editor-page.tsx`,
+`client/web/src/features/college/tabs/profile-basic.tsx`,
+`server/internal/domain/catalog/college_portal_handler.go`,
+`server/internal/domain/catalog/college_portal_service.go`,
+`server/internal/domain/catalog/college_portal_repository.go`,
+`server/internal/domain/catalog/college_portal_ownership_test.go` (new),
+`CHANGELOG.md`.
+
+**What.**
+- The admin wrapper passes a new `classificationEditor` slot into the shared
+  editor's Basic card. It renders the 1–8 category chips (the source of the
+  server-derived `institution_type` mirror) and an Ownership `TSelect` from
+  `PARTNER_OWNERSHIP_TYPES`. It registers one save with the card footer, reusing
+  `useUpdateCollegeCategories` (`PUT /admin/colleges/{id}/categories`) and
+  `useUpdateProfile` (`PATCH /admin/colleges/{id}/profile`); no new endpoint,
+  table, migration or dependency.
+- `UpdateBasicDetails` takes `allowOwnership`, true only when the caller role is
+  `admin` (Support stays false). Ownership is whitelisted and validated against
+  the `public.ownership_type` labels; the repository casts the text parameter to
+  the enum explicitly. Colleges/Support keep the old whitelist, so a sent key is
+  dropped server-side rather than merely hidden in the UI.
+- The shared `BasicInfoPanel` hides its “set by AARVETHU” lock note only when the
+  admin wrapper supplies the editor (`classificationEditable`), so the college
+  and Support Basic cards are unchanged.
+- Category chips keep selected inactive rows visible for removal and show a real
+  loading/error state instead of a false “no categories” message. Client-side
+  validation mirrors the server’s 1–8 and required-ownership rules; the server
+  remains authoritative.
+
+**Why.** Institution type is a mirror of category membership, not free text, and
+ownership is verified identity data. Letting colleges or Support rewrite either
+would break the §12 trust boundary and the audit expectation that verification
+owns classification. Gating the unlock in the admin wrapper preserves the shared
+editor for college/Support without a divergent copy.
+
+**Preserved.** The college and Support edit paths, read-only tiles and lock copy;
+`PUT /college/categories` and `PATCH /college/profile` payloads/validation for
+non-admin roles; the `institution_type` derivation trigger; ownership enum
+labels and DB CHECK/enum wall; completion/public-visibility rules; courses, State
+and District pickers (already present in Create and Edit); Lumina console styles.
+`go build ./...`, `go vet ./...`, targeted Go tests, `npx tsc --noEmit`,
+`npm run lint`, `npm run build` and the new node test pass (only the existing
+`<img>` warnings). No browser walkthrough or unavailable auth flow is claimed.
+
+---
+
 ## 2026-10-20e — One-page college create; every section before Create
 
 **Request.** Stop making an admin create a draft in one form and then walk 14

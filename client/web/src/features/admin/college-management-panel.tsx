@@ -37,6 +37,7 @@ import {
   useVerifyCollege,
 } from './hooks';
 import { CollegeCreateFullForm } from './college-create-full-form';
+import { CollegeClassificationEditor } from './college-classification-editor';
 
 function ScopedCollegeEditor() {
   const portal = useCollegePortal();
@@ -51,6 +52,12 @@ function ScopedCollegeEditor() {
       completion={portal.data.completion}
       arv={portal.data.arv}
       categories={portal.data.categories}
+      classificationEditor={
+        <CollegeClassificationEditor
+          ownership={portal.data.college.ownership}
+          categories={portal.data.categories ?? []}
+        />
+      }
       tabId="colleges"
       title="College profile"
       subtitle="Edit the profile exactly as the college sees it."

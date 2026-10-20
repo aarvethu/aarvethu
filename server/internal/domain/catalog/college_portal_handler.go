@@ -338,8 +338,12 @@ func (h *PortalHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	tokens := extractEmailTokens(fields)
 	// Only the college's own role proves mailbox ownership; staff edits are
 	// blur-shape-only by design (Option A).
-	enforce := pmw.GetRole(r.Context()) == "college"
-	if err := h.svc.UpdateBasicDetails(r.Context(), tx, collegeID, fields, tokens, enforce); err != nil {
+	role := pmw.GetRole(r.Context())
+	enforce := role == "college"
+	// Ownership is verified identity data: only Super Admin may correct it.
+	// Colleges and Support keep the read-only path even if they send the key.
+	allowOwnership := role == "admin"
+	if err := h.svc.UpdateBasicDetails(r.Context(), tx, collegeID, fields, tokens, enforce, allowOwnership); err != nil {
 		phttp.WriteError(w, err)
 		return
 	}

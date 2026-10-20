@@ -54,7 +54,7 @@ function InfoTile({
   );
 }
 
-export function BasicInfoPanel({ c, embedded = false }: { c: CollegeDetail; embedded?: boolean }) {
+export function BasicInfoPanel({ c, embedded = false, classificationEditable = false }: { c: CollegeDetail; embedded?: boolean; classificationEditable?: boolean }) {
   const updateProfile = useUpdateProfile();
   // Proof-only OTP token for a changed official email (user-directed 2026-10-13).
   // Changing the official contact without proving the new mailbox lets a
@@ -275,9 +275,9 @@ export function BasicInfoPanel({ c, embedded = false }: { c: CollegeDetail; embe
           </p>
         </div>
       </div>
-      <p className="text-[11px]" style={{ color: C.muted }}>
+      {!classificationEditable && <p className="text-[11px]" style={{ color: C.muted }}>
         Institution type and Ownership are set by AARVETHU at verification, so they are not editable here.
-      </p>
+      </p>}
       {!inCard && editing && (
         <SectionSaveFooter
           dirty={dirty}

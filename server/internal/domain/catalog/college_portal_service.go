@@ -139,8 +139,8 @@ type PortalAnalytics struct {
 type AddCourseRequest struct {
 	// CourseDefinitionID is the chosen catalog.course_definitions row. Required
 	// going forward; the only way to add a course.
-	CourseDefinitionID string `json:"course_definition_id"`
-	CourseCode         string `json:"course_code"` // optional; auto-generated when empty
+	CourseDefinitionID string  `json:"course_definition_id"`
+	CourseCode         string  `json:"course_code"` // optional; auto-generated when empty
 	SeatsTotal         int     `json:"seats_total"`
 	Tuition            float64 `json:"tuition"`
 	Eligibility        string  `json:"eligibility"`
@@ -899,13 +899,27 @@ func submitCompletionError(pct int) error {
 	return nil
 }
 
+// validOwnershipTypes mirrors the public.ownership_type enum (migration 002)
+// and the client's PARTNER_OWNERSHIP_TYPES. Ownership is a verified identity
+// attribute, so only a Super Admin may correct it (user-directed 2026-10-20f).
+var validOwnershipTypes = map[string]bool{
+	"Government": true, "Government Aided": true, "Private": true,
+	"Deemed": true, "Autonomous": true, "Public": true, "Other": true,
+}
+
 // UpdateBasicDetails patches the college's own basic fields (profile editor,
 // reference CollegeProfileEditor L1270–1277).
 //
 // emailTokens carries the per-field proof-only OTP tokens; enforceEmails is true
 // only for the college's own role (staff-typed edits are blur-only by design,
 // Option A) — a changed official_email then requires a valid token.
-func (s *PortalService) UpdateBasicDetails(ctx context.Context, tx pgx.Tx, collegeID string, fields map[string]interface{}, emailTokens map[string]string, enforceEmails bool) error {
+//
+// allowOwnership is true only for the Super-Admin scoped editor: ownership is a
+// verified identity attribute, so colleges and Support keep the read-only path
+// (the key is dropped from the whitelist for them, never merely hidden in the
+// UI). Institution type stays a server-derived mirror of the category
+// membership, so it is changed by PUT /college/categories rather than here.
+func (s *PortalService) UpdateBasicDetails(ctx context.Context, tx pgx.Tx, collegeID string, fields map[string]interface{}, emailTokens map[string]string, enforceEmails, allowOwnership bool) error {
 	allowed := map[string]bool{
 		"name": true, "short_name": true, "established_year": true,
 		"website": true, "official_email": true, "official_phone": true, "alt_phone": true,
@@ -915,11 +929,22 @@ func (s *PortalService) UpdateBasicDetails(ctx context.Context, tx pgx.Tx, colle
 		"linkedin_url": true, "twitter_url": true, "instagram_url": true,
 		"youtube_url": true, "facebook_url": true,
 	}
+	if allowOwnership {
+		allowed["ownership"] = true
+	}
 	// Server-side trust rules (§3.4), mirroring the UI counters: description ≤
 	// 500, students_count ≥ 0, social URLs must be empty or http(s). The DB
 	// CHECK constraints enforce the same limits as defense-in-depth.
 	for k, v := range fields {
 		switch k {
+		case "ownership":
+			if !allowOwnership {
+				continue
+			}
+			s, ok := v.(string)
+			if !ok || !validOwnershipTypes[s] {
+				return phttp.NewBadRequest("Select a valid ownership type.")
+			}
 		case "description":
 			s, ok := v.(string)
 			if !ok {

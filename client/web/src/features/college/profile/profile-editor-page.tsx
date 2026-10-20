@@ -232,13 +232,17 @@ function CategoriesEditor({ current }: { current: string[] }) {
   );
 }
 
-export function CollegeProfileEditorPage({ college, completion, arv, categories = [], verificationAction, bankReadOnly = false, tabId = 'profile', title = 'My Profile', subtitle = 'Your editable profile mirrors what students see publicly.' }: {
+export function CollegeProfileEditorPage({ college, completion, arv, categories = [], verificationAction, bankReadOnly = false, classificationEditor, tabId = 'profile', title = 'My Profile', subtitle = 'Your editable profile mirrors what students see publicly.' }: {
   college: CollegeDetail;
   completion: CollegeCompletion;
   arv: ARVResult;
   categories?: CollegeCategoryRef[];
   verificationAction?: React.ReactNode;
   bankReadOnly?: boolean;
+  // Super-Admin-only identity controls (institution type + ownership). The
+  // admin wrapper supplies them; the shared college/Support editor never does,
+  // so verified classification stays read-only outside Super Admin (§3.4).
+  classificationEditor?: React.ReactNode;
   // The console tab that owns this editor. Admin/Support host it under
   // 'colleges'; the college console keeps the default 'profile' (§6.1ai).
   tabId?: string;
@@ -312,7 +316,12 @@ export function CollegeProfileEditorPage({ college, completion, arv, categories 
       </SectionCard>
 
       <SectionCard id="basic" title="Basic information" complete={complete('Basic details')} editing={isEditing('basic')} onEdit={() => toggle('basic')} onSaved={closeEditor}>
-        {isEditing('basic') ? <BasicInfoPanel c={college} embedded /> : <div className="space-y-5"><TileGrid rows={[["Name", college.name], ["Short name", college.short_name], ["Established", college.established_year], ["Website", college.website], ["Official email", college.official_email], ["Official phone", college.official_phone], ["Students", college.students_count]]} /><div><h3 className="text-sm font-bold uppercase tracking-wide">About</h3><p className="mt-2 whitespace-pre-line text-sm leading-7 text-lumina-muted-foreground">{college.description || 'Not provided yet.'}</p></div></div>}
+        {isEditing('basic') ? (
+          <div className="space-y-5">
+            {classificationEditor}
+            <BasicInfoPanel c={college} embedded classificationEditable={Boolean(classificationEditor)} />
+          </div>
+        ) : <div className="space-y-5"><TileGrid rows={[["Name", college.name], ["Short name", college.short_name], ["Established", college.established_year], ["Website", college.website], ["Official email", college.official_email], ["Official phone", college.official_phone], ["Students", college.students_count]]} /><div><h3 className="text-sm font-bold uppercase tracking-wide">About</h3><p className="mt-2 whitespace-pre-line text-sm leading-7 text-lumina-muted-foreground">{college.description || 'Not provided yet.'}</p></div></div>}
       </SectionCard>
 
       <SectionCard id="categories" title="Categories" complete={categories.length > 0} editing={isEditing('categories')} onEdit={() => toggle('categories')} onSaved={closeEditor}>

@@ -57,6 +57,12 @@ func (r *Repository) UpdateCollegeFields(ctx context.Context, tx pgx.Tx, college
 			continue
 		}
 		args = append(args, val)
+		if col == "ownership" {
+			// Explicit enum cast: pgx does not know public.ownership_type at
+			// prepare time, and the Super-Admin correction path passes text.
+			sets = append(sets, fmt.Sprintf("ownership = $%d::public.ownership_type", len(args)))
+			continue
+		}
 		sets = append(sets, fmt.Sprintf("%s = $%d", col, len(args)))
 	}
 	if len(sets) == 0 {
