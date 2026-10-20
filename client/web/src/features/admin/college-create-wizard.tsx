@@ -1,13 +1,13 @@
 'use client';
 
-// features/admin/college-create-wizard.tsx — the full-profile "Add college"
-// entry point for the Super-Admin console (user-directed 2026-10-20).
+// features/admin/college-create-wizard.tsx — the single "Add college" entry
+// point for the Super-Admin console (user-directed 2026-10-20d).
 //
 // Two phases, no new migration and no new RLS:
 //   1. Identity + login: POST /admin/colleges (the existing provisioning path)
 //      creates the draft college + linked platform.users row and returns the
 //      one-time credentials.
-//   2. Full profile: the wizard routes to ?tab=colleges&college=<id>&create=1,
+//   2. Profile: the wizard routes to ?tab=colleges&college=<id>&create=1,
 //      where the already-shipped CollegeProfileEditorPage renders every edit
 //      card (hero/basic/categories/legal/representative/location/bank/courses/
 //      admission/placement/startup/infrastructure/hostel/scholarships) through
@@ -152,9 +152,9 @@ export function CollegeCreateWizard({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-semibold text-lumina-foreground">Add college — full profile</h2>
+          <h2 className="text-2xl font-semibold text-lumina-foreground">Add college</h2>
           <p className="mt-1 text-sm text-lumina-muted-foreground">
-            Step 1 of 2 · identity + login. The next step opens all 14 profile cards — including the description, students count and social links in <b>Basic information</b> — each with its own one <b>Save changes</b>. Logo, cover and gallery upload in <b>Hero &amp; gallery</b> once the draft account exists.
+            Step 1 of 2 · identity + login. Creating the draft opens all 14 profile cards — including the description, students count and social links in <b>Basic information</b> — each with its own one <b>Save changes</b>. Logo, cover and gallery upload in <b>Hero &amp; gallery</b> once the draft account exists.
           </p>
         </div>
         <Btn variant="outline" onClick={onCancel}>← Back to colleges</Btn>

@@ -10,17 +10,16 @@
 // bankReadOnly (Support passes bankReadOnly). Server-side enforcement is
 // unchanged — Support bank writes are still rejected independently.
 //
-// Two create paths (user-directed 2026-10-20):
-//   • "Add college" keeps the fast 10-field modal (credentials shown inline).
-//   • "Add full profile" opens CollegeCreateWizard at ?create=1, provisions the
-//     same draft, then routes to ?college=<id>&create=1 where the full
-//     CollegeProfileEditorPage renders every edit card. Composition only: all
-//     writes still ride /admin/colleges/{id}/*, with the existing validation,
-//     audit, auth and completion rules.
+// One create path (user-directed 2026-10-20d): "Add college" opens
+// CollegeCreateWizard at ?create=1, provisions the draft, then routes to
+// ?college=<id>&create=1 where the full CollegeProfileEditorPage renders every
+// edit card. The former fast 10-field modal was removed. Composition only: all
+// writes still ride /admin/colleges/{id}/*, with the existing validation,
+// audit, auth and completion rules.
 
 import { useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Btn, Field, Modal, TInput, TSelect } from '@/components/ui';
+import { Btn, Field, Modal, TInput } from '@/components/ui';
 import { StudentCard } from '@/components/ui/student-card';
 import { StudentBadge, StudentInlineError, StudentProgress, StudentSkeleton } from '@/components/ui/student-feedback';
 import { CollegesTable } from '@/features/shared/colleges-table';
@@ -32,19 +31,14 @@ import { I } from '@/components/ui/icons';
 import {
   CollegeCredentials,
   CollegeRow,
-  CreateCollegeInput,
   useAdminColleges,
   useCorrectCollege,
-  useCreateCollegeAccount,
   useDeleteCollege,
   useResetCollegePassword,
   useSuspendCollege,
   useVerifyCollege,
 } from './hooks';
-import { CollegeCreateWizard, EMPTY_CREATE_FORM, officialEmailIssue } from './college-create-wizard';
-import { PARTNER_OWNERSHIP_TYPES } from '@/lib/india';
-import { useCollegeCategories } from '@/hooks/use-college-categories';
-import { emailError, isEmailShape } from '@/lib/email';
+import { CollegeCreateWizard } from './college-create-wizard';
 
 const SETUP_SECTION_TITLES: Record<string, string> = {
   hero: 'Hero & gallery',
@@ -99,6 +93,16 @@ function ScopedCollegeEditor({ createMode, onShowCredentials, hasCredentials }: 
     router.push(`${pathname}?${params.toString()}`, { scroll: false });
   }
 
+  function finishCreate() {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('tab', 'colleges');
+    params.delete('college');
+    params.delete('create');
+    params.delete('s');
+    params.delete('edit');
+    router.push(`${pathname}?${params.toString()}`, { scroll: false });
+  }
+
   return (
     <div className="space-y-4">
       {createMode ? (
@@ -112,6 +116,7 @@ function ScopedCollegeEditor({ createMode, onShowCredentials, hasCredentials }: 
             </div>
             <div className="flex flex-wrap gap-2">
               {hasCredentials && onShowCredentials ? <Btn variant="outline" onClick={onShowCredentials}>Show credentials</Btn> : null}
+              <Btn variant="outline" onClick={finishCreate}>Done — back to colleges</Btn>
             </div>
           </div>
 
@@ -155,7 +160,7 @@ function ScopedCollegeEditor({ createMode, onShowCredentials, hasCredentials }: 
         categories={portal.data.categories}
         tabId="colleges"
         title={createMode ? 'Complete college profile' : 'College profile'}
-        subtitle={createMode ? 'Fill every card to publish the profile. Login uses the official email + emailed OTP.' : 'Edit the profile exactly as the college sees it.'}
+        subtitle={createMode ? 'Fill every card — the draft is public only after the profile is complete and the college is approved.' : 'Edit the profile exactly as the college sees it.'}
       />
     </div>
   );
@@ -187,25 +192,17 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
   const selectedId = searchParams.get('college');
   const createMode = searchParams.get('create') === '1';
   const colleges = useAdminColleges();
-  const create = useCreateCollegeAccount();
   const reset = useResetCollegePassword();
   const remove = useDeleteCollege();
   const verify = useVerifyCollege();
   const correct = useCorrectCollege();
   const suspend = useSuspendCollege();
-  const { data: categoryData } = useCollegeCategories();
-  const categories = categoryData ?? [];
-  const [showCreate, setShowCreate] = useState(false);
-  const [form, setForm] = useState<CreateCollegeInput>(EMPTY_CREATE_FORM);
   const [credentials, setCredentials] = useState<CollegeCredentials | null>(null);
   const [credentialsOpen, setCredentialsOpen] = useState(false);
   const [savedCredentials, setSavedCredentials] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<CollegeRow | null>(null);
   const [deleteName, setDeleteName] = useState('');
   const [deleteReason, setDeleteReason] = useState('');
-  const [officialEmailTouched, setOfficialEmailTouched] = useState(false);
-  const [repEmailTouched, setRepEmailTouched] = useState(false);
-  const [formError, setFormError] = useState('');
 
   const pushCollege = (collegeId: string | null, withCreate = false) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -218,7 +215,6 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
   const openCollege = (college: CollegeRow | null) => pushCollege(college?.id ?? null, false);
 
   const openWizard = () => {
-    setShowCreate(false);
     pushCollege(null, true);
   };
 
@@ -232,14 +228,15 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
     showCredentials(value);
     // Land on the Hero & gallery card in edit mode so logo, cover and gallery
     // uploads are the first thing available after the draft exists (gallery
-    // cannot be created before the college_id does).
+    // cannot be created before the college_id does). replace() so Back returns
+    // to the college list, not the identity stage.
     const params = new URLSearchParams(searchParams.toString());
     params.set('tab', 'colleges');
     params.set('college', value.college_id);
     params.set('create', '1');
     params.set('s', 'hero');
     params.set('edit', '1');
-    router.push(`${pathname}?${params.toString()}`, { scroll: false });
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
   if (selectedId) return (
@@ -266,11 +263,10 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
         <div>
           <h2 className="text-2xl font-semibold text-lumina-foreground">College Management</h2>
           <p className="mt-1 text-sm text-lumina-muted-foreground">Provision draft accounts and maintain college profiles.</p>
-          <p className="mt-1 text-xs text-lumina-muted-foreground"><b>Add college</b> creates a quick draft the college completes itself; <b>Add full profile</b> creates a draft and opens all 14 profile cards for you to fill now.</p>
+          <p className="mt-1 text-xs text-lumina-muted-foreground"><b>Add college</b> creates a draft and then opens every profile card for you to fill. Login uses the official email + emailed OTP.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Btn variant="outline" onClick={() => setShowCreate(true)}>Add college</Btn>
-          <Btn tone="trust" onClick={openWizard}>Add full profile →</Btn>
+          <Btn tone="trust" onClick={openWizard}>Add college</Btn>
         </div>
       </div>
       {colleges.error ? <StudentCard className="p-5"><StudentInlineError>{colleges.error instanceof Error ? colleges.error.message : 'Unable to load colleges.'}</StudentInlineError></StudentCard> : null}
@@ -286,42 +282,6 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
         onSuspend={(college) => { const reason = window.prompt('Suspend reason'); if (reason) suspend.mutate({ id: college.id, reason }); }}
         onRestore={(college) => suspend.mutate({ id: college.id, reason: '' })}
       />
-
-      <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Add college account">
-        <form className="space-y-4" onSubmit={(event) => {
-          event.preventDefault();
-          setOfficialEmailTouched(true);
-          setRepEmailTouched(true);
-          const issue = officialEmailIssue(form.official_email);
-          if (issue) {
-            setFormError(issue);
-            return;
-          }
-          if (form.rep_email && !isEmailShape(form.rep_email)) {
-            setFormError('Please enter a valid representative email.');
-            return;
-          }
-          setFormError('');
-          create.mutate(form, { onSuccess: (value) => { setShowCreate(false); setForm(EMPTY_CREATE_FORM); showCredentials(value); } });
-        }}>
-          {formError ? <StudentInlineError>{formError}</StudentInlineError> : null}
-          {create.error ? <StudentInlineError>{create.error instanceof Error ? create.error.message : 'Unable to create the account.'}</StudentInlineError> : null}
-          <p className="text-xs text-lumina-muted-foreground">Creates a draft profile and a login email. The college signs in at <b>/login → College Partner</b> with an emailed OTP and completes its own profile. Use <b>Add full profile</b> to fill the whole profile now.</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Institution name"><TInput required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
-            <Field label="Official / login email"><TInput required type="email" value={form.official_email} onChange={(event) => setForm({ ...form, official_email: event.target.value })} onBlur={() => setOfficialEmailTouched(true)} />{officialEmailTouched && officialEmailIssue(form.official_email) ? <p className="mt-1 rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">{officialEmailIssue(form.official_email)}</p> : null}</Field>
-            <Field label="Institution type"><TSelect required value={form.category_ids[0] ?? ''} disabled={categories.length === 0} onChange={(event) => setForm({ ...form, category_ids: event.target.value ? [event.target.value] : [] })}><option value="">{categories.length === 0 ? 'Loading…' : 'Select type'}</option>{categories.map((c) => { const id = c.id ?? c.slug ?? c.category; return <option key={id} value={id}>{c.category}</option>; })}</TSelect></Field>
-            <Field label="Ownership"><TSelect required value={form.ownership} onChange={(event) => setForm({ ...form, ownership: event.target.value })}><option value="">Select ownership</option>{PARTNER_OWNERSHIP_TYPES.map((value) => <option key={value} value={value}>{value}</option>)}</TSelect></Field>
-            <Field label="State"><TInput required value={form.state} onChange={(event) => setForm({ ...form, state: event.target.value })} /></Field>
-            <Field label="City"><TInput required value={form.city} onChange={(event) => setForm({ ...form, city: event.target.value })} /></Field>
-            <Field label="Representative name"><TInput required value={form.rep_name} onChange={(event) => setForm({ ...form, rep_name: event.target.value })} /></Field>
-            <Field label="Representative designation"><TInput value={form.rep_designation} onChange={(event) => setForm({ ...form, rep_designation: event.target.value })} /></Field>
-            <Field label="Representative email"><TInput type="email" value={form.rep_email} onChange={(event) => setForm({ ...form, rep_email: event.target.value })} onBlur={() => setRepEmailTouched(true)} />{repEmailTouched && emailError(form.rep_email ?? '') ? <p className="mt-1 rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">{emailError(form.rep_email ?? '')}</p> : null}</Field>
-            <Field label="Representative mobile"><TInput inputMode="tel" value={form.rep_mobile} onChange={(event) => setForm({ ...form, rep_mobile: event.target.value })} /></Field>
-          </div>
-          <button type="submit" disabled={create.isPending || form.category_ids.length === 0} className="min-h-[44px] rounded-xl bg-lumina-primary px-4 py-2 text-sm font-semibold text-lumina-primary-foreground disabled:opacity-50">{create.isPending ? 'Creating…' : 'Create account'}</button>
-        </form>
-      </Modal>
 
       <CredentialsDialog credentials={credentials} open={credentialsOpen} saved={savedCredentials} onSavedChange={setSavedCredentials} onClose={() => setCredentialsOpen(false)} />
 

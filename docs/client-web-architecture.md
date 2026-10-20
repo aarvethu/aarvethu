@@ -3882,7 +3882,7 @@ authenticated console was **not** clicked through in a browser here — no local
 seeded admin session — so Add/Edit/login-shortcut are type-checked and
 policy-verified but not visually confirmed.
 
-### §6.1bl Super-Admin "Add full profile" — two-phase full college creation (user-directed 2026-10-20)
+### §6.1bl Super-Admin college creation — two-phase full profile (user-directed 2026-10-20; single entry 2026-10-20d)
 
 **What it closes.** The §6.1bk Super-Admin create modal provisioned only ~10
 identity fields while the edit surface exposed the full 14-section profile
@@ -3905,9 +3905,11 @@ scholarships) and their media/course/food/manual saves ride the existing
 tokens or env vars.
 
 **Credentials + review.** The create-mode banner keeps the one-time credentials
-reachable after the initial modal closes, and the editor's own completion
-percentage/missing-section buttons are the review step. The fast **Add college**
-modal is retained as-is for admins who only want to provision a draft.
+reachable after the initial dialog closes, and the editor's own completion
+percentage/setup checklist are the review step. The former fast **Add college**
+modal was removed (2026-10-20d): **Add college** is now the single create CTA
+and always runs this two-phase flow, so there is no second identity form to
+drift from the editor.
 
 **Tab ownership fix.** `useSectionParam` now takes an optional `tabId`
 (default `profile`). The Admin and Support scoped editors pass `colleges`, so
@@ -3962,10 +3964,19 @@ modal and the checklist therefore clear stale completion/missing-section data
 after every save — including media, category, course and food-menu writes.
 
 **Phase 1 helper copy.** The wizard stays lean by design (identity + login only);
-its header now names the fields that arrive in phase 2 (description, students
-count, social links) and that logo, cover and gallery upload in **Hero &
-gallery** once the draft exists. Header CTAs are **Add college** and **Add full
-profile →** with a one-line explanation of each.
+its header names the fields that arrive in phase 2 (description, students count,
+social links) and that logo, cover and gallery upload in **Hero & gallery** once
+the draft exists. The only header CTA is **Add college** (user-directed
+2026-10-20d); the former **Add full profile →** button and the fast identity
+modal are gone.
+
+**One page, two stages.** Creating from phase 1 now uses `router.replace` (not
+`push`) to reach `?tab=colleges&college=<id>&create=1&s=hero&edit=1`, so the
+browser Back button returns to the college list rather than the identity stage.
+The create-mode banner gains **Done — back to colleges**, which clears
+`college`, `create`, `s` and `edit` and returns to the list. Its subtitle no
+longer claims the card saves publish the college: a draft becomes public only
+after the profile is complete and the college is approved.
 
 **Landing on the gallery.** `startFullProfile` routes phase 2 to
 `?tab=colleges&college=<id>&create=1&s=hero&edit=1`, so the Hero & gallery card

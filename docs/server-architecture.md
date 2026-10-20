@@ -432,6 +432,16 @@ the REST endpoints above remain the fetch/fallback/mutation path.
   > the widened query invalidation are client-only. `POST /admin/colleges` and
   > the `/admin/colleges/{id}/*` routes, payloads, validators, audit rows and
   > completion computation are unchanged.
+  >
+  > **Single create entry, still no server change (user-directed 2026-10-20d).**
+  > Removing the fast identity modal and collapsing the header to one **Add
+  > college** CTA keeps the same two-phase client flow. `POST /admin/colleges`
+  > still provisions the draft + login from the existing identity payload, and
+  > every later field (basic, legal, representative, bank, admission,
+  > placement, startup/career, infrastructure, hostel & food, scholarships),
+  > media, taxonomy courses and the weekly food menu still ride the existing
+  > `/admin/colleges/{id}/*` routes. No server route, request type, transaction,
+  > validator, audit row, RLS policy, migration, dependency or env var changed.
 
   ### 5.10 Legal (`/api/legal`)
  

@@ -6,6 +6,60 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-20d — One "Add college" entry; fast identity modal removed
+
+**Request.** Collapse the Super-Admin college create experience to one entry:
+remove the fast 10-field **Add college** modal, keep a single **Add college**
+button, and let the same page become the full 14-card setup after the draft is
+created.
+
+**Files.** `client/web/src/features/admin/college-management-panel.tsx`,
+`client/web/src/features/admin/college-create-wizard.tsx`,
+`docs/client-web-architecture.md` (§6.1bl/§6.1bm),
+`docs/server-architecture.md` (§5.9 note), `CHANGELOG.md`.
+
+**What.**
+- Removed the fast "Add college account" modal and its state, validation and
+  imports (`showCreate`, the local `form`, `officialEmailTouched`,
+  `repEmailTouched`, `formError`, `useCreateCollegeAccount`,
+  `useCollegeCategories`, `CreateCollegeInput`, `EMPTY_CREATE_FORM`,
+  `officialEmailIssue`, `emailError`, `isEmailShape`, `TSelect`,
+  `PARTNER_OWNERSHIP_TYPES`).
+- The college header now shows exactly one **Add college** CTA, which opens the
+  existing identity + login stage (`?tab=colleges&create=1`). The header copy
+  explains that the action creates a draft and opens every profile card, and
+  that login uses the official email + emailed OTP.
+- Renamed the wizard heading to **Add college** and removed the old
+  "full profile" wording.
+- `startFullProfile` now uses `router.replace` instead of `push`, so browser
+  Back from the 14-card setup returns to the college list rather than the
+  identity stage.
+- The create-mode setup banner gains **Done — back to colleges**, which clears
+  `college`, `create`, `s` and `edit`. Its subtitle no longer says the cards
+  "publish" the profile; a draft becomes public only when the profile is
+  complete and the college is approved.
+
+**Why.** Two create entry points meant two identity forms with the same
+validation and two mental models for one outcome. The row cannot exist before
+it is created, so media, gallery, taxonomy courses and the weekly food menu can
+only be written after stage 1; reusing the shipped 14-card editor is the honest
+single path. No server/migration change is needed.
+
+**Preserved.** `POST /admin/colleges` and every `/admin/colleges/{id}/*` route,
+payload, validator, audit row, RLS policy, rate limit and completion rule are
+unchanged. The setup checklist, the read-only **View details** summary (including
+the bank Reveal and **Edit full profile →** bridge), one-save-per-card semantics,
+`bankReadOnly` for Support, credentials/reset/delete flows and the Lumina
+console language are untouched. Validation still comes from
+`required-fields.ts`, `SchemaFieldsPanel`, the course taxonomy and per-day food
+PUTs. No env file, migration or dependency was added.
+
+**Roadmap blocker.** Unsaved card edits are still lost on navigation; the
+per-card **Save changes** remains the contract. A future unsaved-changes warning
+is not part of this change.
+
+---
+
 ## 2026-10-20c — Create flow lands on Hero & gallery; simpler header CTAs
 
 **Request.** After creating the draft in **Add full profile**, the admin could
