@@ -21,12 +21,33 @@ describe('mobile mock transport', () => {
     expect(result.colleges.map(college => college.id)).toEqual(['college-1']);
   });
 
-  it('holds guide credits and refunds the hold on cancellation', async () => {
+  it('filters by exact degree and branch and serves the web facets/categories shapes', async () => {
+    const degree = await mockTransport<{count: number; colleges: Array<{id: string}>}>('/colleges?degree=B.Tech&branch=Computer%20Science');
+    expect(degree.colleges.map(college => college.id)).toEqual(['college-1']);
+    expect(degree.count).toBe(1);
+    const facets = await mockTransport<{facets: {degree: Array<{value: string; count: number}>}}>('/colleges/facets');
+    expect(facets.facets.degree).toEqual([{value: 'B.Tech', count: 2}]);
+    const categories = await mockTransport<{categories: Array<{category: string; count: number}>}>('/colleges/categories');
+    expect(categories.categories.length).toBeGreaterThan(0);
+    const taxonomy = await mockTransport<{definitions: Array<{degree: string}>; level_order: string[]}>('/course-definitions');
+    expect(taxonomy.definitions.length).toBeGreaterThan(0);
+    expect(taxonomy.level_order).toContain('ug');
+  });
+
+  it('holds 100 credits for a broadcast guidance request and refunds on cancellation', async () => {
     const before = state.wallet.balance;
-    const created = await mockTransport<{id: string}>('/guides/guide-1/requests', {method: 'POST', body: JSON.stringify({note: 'Help me decide'})});
-    expect(state.wallet.balance).toBe(before - 200);
+    const created = await mockTransport<{id: string; fee_credits: number}>('/student/guide-requests', {method: 'POST', body: JSON.stringify({college_id: 'college-1', student_note: 'Help me choose'})});
+    expect(created.fee_credits).toBe(100);
+    expect(state.wallet.balance).toBe(before - 100);
+    expect(state.wallet.holds[state.wallet.holds.length - 1].status).toBe('held');
     await mockTransport(`/student/guide/requests/${created.id}/cancel`, {method: 'POST'});
     expect(state.wallet.balance).toBe(before);
+  });
+
+  it('rejects a broadcast request without 100 credits', async () => {
+    state.wallet.balance = 50;
+    await expect(mockTransport('/student/guide-requests', {method: 'POST', body: JSON.stringify({college_id: 'college-1'})})).rejects.toMatchObject({status: 422});
+    state.wallet.balance = 500;
   });
 
   it('appends an application timeline for lifecycle transitions', async () => {

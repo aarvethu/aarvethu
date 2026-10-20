@@ -10,8 +10,9 @@ import {request} from '@mobile/lib/request';
 import {FilterSheet} from './FilterSheet';
 import {type SearchFilters, useColleges, useStudentProfile, useToggleCompare, useToggleSave} from './hooks';
 
-export function SearchScreen({navigation}: any) {
-  const [filters, setFilters] = useState<SearchFilters>({query: '', limit: 100});
+export function SearchScreen({route, navigation}: any) {
+  const initial = route.params || {};
+  const [filters, setFilters] = useState<SearchFilters>({query: initial.query || '', limit: 100, state: initial.state || undefined, category: initial.category || undefined, degree: initial.degree || undefined, branch: initial.branch || undefined});
   const [filterOpen, setFilterOpen] = useState(false);
   const {data, isLoading, error} = useColleges(filters);
   const {data: profile} = useStudentProfile();

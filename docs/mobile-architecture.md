@@ -41,6 +41,19 @@ Profile, Guidelines, Notifications, and Chats. Their data hooks all call the
 single request seam. The mock route table follows the registered Go routes;
 unknown routes return 404 so missing wiring is visible.
 
+**Functional parity with the web student portal is the contract.** The frozen
+matrix in `../docs/mobile-parity.md` (doc: `client/web/src/components/nav-config.ts`,
+`client/mobile/src/app/{linking.ts,RootNavigator.tsx}`) records which surfaces
+MATCH, which are INTENTIONAL divergences (Google web-only login, native Maps
+autofill, local notifications, RN `Share` in place of the web PDF), and the
+remaining drift ledger. Anyone changing either client must re-check the relevant
+row and not flip a decision without user direction. Key aligned surfaces since
+2026-10-20i: 086 course taxonomy (degree+branch cascade, retired
+`STREAM_DEGREE_COURSE`), facet-counted search filters, management-OTP constants
+(`lib/admissions-constants.ts`), the broadcast-lead guide flow (100-credit
+escrow, no top-up), the 428 native gate broadcast, and the 15-min pending-auth
+deep-link redirect.
+
 Run `npm run typecheck`, `npm run lint`, and `npm test -- --runInBand` in
 `client/mobile`. Report the Release JS bundle with
 `node scripts/bundle-budget.js` (baseline 2159 KB; set

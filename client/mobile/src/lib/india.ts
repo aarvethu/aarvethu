@@ -1,7 +1,10 @@
- // india.ts — shared reference constants for location/preference cascades.
+ // india.ts — shared reference constants for location cascades.
  // Ported from reference/aarvethu-app-v8.html (INDIA_STATES, DISTRICTS_BY_STATE,
- // STREAM_DEGREE_COURSE, OWNERSHIP_TYPES). Used by profile cascades, GeoLocateButton,
- // and the search filters.
+ // OWNERSHIP_TYPES). Used by profile cascades, GeoLocateButton, and the search
+ // filters. STREAM_DEGREE_COURSE was RETIRED (migration 086, 2026-10-16): the
+ // course vocabulary is platform-owned and served by GET /course-definitions —
+ // read it through hooks.ts' useCourseDefinitions(). Do not reintroduce it as a
+ // data source. Mirror of client/web/src/lib/india.ts.
 
  export const INDIA_STATES = [
    'Andhra Pradesh',
@@ -45,25 +48,13 @@ export const DISTRICTS_BY_STATE: Record<string, string[]> = {
    Kerala: ['Thiruvananthapuram', 'Kochi', 'Kozhikode', 'Thrissur', 'Kollam'],
  };
 
- // STREAM_DEGREE_COURSE — stream -> degrees -> courses cascade.
- export const STREAM_DEGREE_COURSE: Record<string, { degrees: string[]; courses: string[] }> = {
-   Engineering: {
-     degrees: ['B.E.', 'B.Tech', 'M.Tech', 'Diploma'],
-     courses: ['Computer Science', 'Electronics', 'Mechanical', 'Civil', 'Electrical', 'Information Technology'],
-   },
-   Science: {
-     degrees: ['B.Sc', 'M.Sc', 'B.S.', 'Integrated MSc'],
-     courses: ['Physics', 'Chemistry', 'Mathematics', 'Biology', 'Statistics', 'Computer Science'],
-   },
-   Commerce: {
-     degrees: ['B.Com', 'M.Com', 'BBA', 'CA Foundation'],
-     courses: ['Accounting', 'Finance', 'Business Administration', 'Economics', 'Marketing'],
-   },
-   Arts: {
-     degrees: ['B.A.', 'M.A.', 'BA Hons'],
-     courses: ['English', 'History', 'Economics', 'Political Science', 'Sociology', 'Psychology'],
-   },
- };
+// STREAM_DEGREE_COURSE — RETIRED 2026-10-16 (migration 086).
+ // The degree/branch vocabulary is now platform-owned and served by
+ // GET /course-definitions through features/student/hooks.ts' useCourseDefinitions().
+ // Do not reintroduce a static stream→degree→course map: the regex-classified
+ // free text it fed is the root cause of the search filter/count conflict. The
+ // web copy of this map was deleted the same day; the mobile copy followed via
+ // the mobile parity port (client/mobile/src/lib/course-taxonomy.ts).
 
  // OWNERSHIP_TYPES — search filter options.
  export const OWNERSHIP_TYPES = ['Government', 'Private', 'Deemed University', 'Autonomous'];

@@ -10,26 +10,37 @@ import {useApplications, useColleges, useDrafts, useImportantDates, useStudentPr
 
 function Stat({label, value}: {label: string; value: string}) {return <View style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>;}
 function Action({label, onPress, secondary = false}: {label: string; onPress: () => void; secondary?: boolean}) {return <Pressable style={[styles.action, secondary && styles.secondary]} onPress={onPress}><Text style={[styles.actionText, secondary && styles.secondaryText]}>{label}</Text></Pressable>;}
+// Journey checklist mirrors the web dashboard's 5-step "get started" ring: each
+// row deep-links to the profile tab that completes it, and checkmarks resolve
+// against the SAME 5 checks as the Profile completeness stat (profile-completion).
+const JOURNEY = [
+  {label: 'Add your date of birth and address', to: {tab: 'Profile', params: {tab: 'personal'}}, check: (p: any) => !!(p?.personal?.dob && p?.personal?.address)},
+  {label: 'Add your Class 10 result', to: {tab: 'Profile', params: {tab: 'academic'}}, check: (p: any) => !!p?.academic?.tenth},
+  {label: 'Add your Class 12 result', to: {tab: 'Profile', params: {tab: 'academic'}}, check: (p: any) => !!p?.academic?.twelfth},
+  {label: 'Tell us your preferred course', to: {tab: 'Profile', params: {tab: 'preferences'}}, check: (p: any) => !!p?.preferences?.course},
+  {label: 'Explore colleges and apply', to: {tab: 'Search', params: {}}, check: () => false},
+];
 export function DashboardScreen({navigation}: any) {
   const {user} = useAuth();
   const {data: profile, isLoading} = useStudentProfile();
   const {data: applications} = useApplications();
   const {data: drafts} = useDrafts();
-  const {data: colleges} = useColleges({limit: 4});
+  const {data: colleges} = useColleges({limit: 3, sort: 'rating'});
   const {data: dates} = useImportantDates();
   const save = useToggleSave();
   const compare = useToggleCompare();
   if (isLoading) {return <LuminaLoading/>;}
   const apps = applications?.applications || [];
-  const active = apps.filter((app: any) => !['withdrawn', 'cancelled', 'rejected', 'confirmed'].includes(app.status));
-  const offers = apps.filter((app: any) => app.status === 'offer');
+  const active = apps.filter((app: any) => app.status !== 'confirmed' && app.status !== 'rejected');
+  const offers = apps.filter((app: any) => app.status === 'offer' || app.status === 'confirmed');
   const completion = profileCompletion(profile?.profile);
   return <LuminaScreen><LuminaCard style={styles.hero}><Text style={styles.eyebrow}>YOUR STUDENT PORTAL</Text><Text style={styles.welcome}>Welcome back, {user?.name?.split(' ')[0] || 'student'}</Text><Text style={styles.heroCopy}>Your next college decision starts here.</Text><View style={styles.heroActions}><Action label="Explore colleges" onPress={() => navigation.navigate('Search')}/><Action label="Applications" secondary onPress={() => navigation.navigate('Applications')}/></View></LuminaCard>
     <SectionTitle>YOUR JOURNEY</SectionTitle><View style={styles.stats}><Stat label="Active apps" value={String(active.length)}/><Stat label="Saved" value={String(profile?.saved_colleges?.length || 0)}/><Stat label="Offers" value={String(offers.length)}/><Stat label="Profile" value={`${completion}%`}/></View>
+    <LuminaCard><SectionTitle>GET STARTED</SectionTitle>{JOURNEY.map((step, index) => {const done = step.check(profile?.profile); return <Pressable key={step.label} style={styles.row} onPress={() => navigation.navigate(step.to.tab as any, step.to.params)}><Text style={styles.check}>{done ? '✓' : String(index + 1)}</Text><View style={styles.stepCopy}><Text style={styles.rowTitle}>{step.label}</Text>{!done && <Text style={styles.rowMeta}>Tap to complete →</Text>}</View></Pressable>;})}</LuminaCard>
     {drafts?.drafts?.length ? <LuminaCard><SectionTitle>CONTINUE APPLICATION</SectionTitle>{drafts.drafts.map((draft: any) => <Pressable key={draft.id} style={styles.row} onPress={() => navigation.navigate('Apply', {collegeId: draft.college_id, courseId: draft.course_id})}><Text style={styles.rowTitle}>Resume {draft.college_name || 'your application'}</Text><Text style={styles.rowMeta}>Step {Number(draft.step) + 1} of 5 →</Text></Pressable>)}</LuminaCard> : null}
     <SectionTitle>APPLICATION STATUS</SectionTitle>{apps.length ? apps.slice(0, 3).map((app: any) => <Pressable key={app.id} onPress={() => navigation.navigate('Applications', {focus: app.id})}><LuminaCard><Text style={styles.rowTitle}>{app.college_name || app.app_number}</Text><Text style={styles.rowMeta}>{app.course_name || app.course_id}</Text><LuminaBadge label={app.status.replaceAll('_', ' ')}/></LuminaCard></Pressable>) : <LuminaCard><Text style={styles.rowMeta}>Your applications will appear here.</Text></LuminaCard>}
     <SectionTitle>RECOMMENDED COLLEGES</SectionTitle><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>{colleges?.colleges?.map((college: any) => <View key={college.id} style={styles.railCard}><CollegePhotoCard college={college} onOpen={() => navigation.navigate('CollegeProfile', {id: college.id})} onSave={() => save.mutate(college.id)} onCompare={() => compare.mutate(college.id)} saved={profile?.saved_colleges?.includes(college.id)} compared={profile?.compare_list?.includes(college.id)}/></View>)}</ScrollView>
     <SectionTitle>IMPORTANT DATES</SectionTitle>{dates?.important_dates?.length ? dates.important_dates.map((date: any) => <LuminaCard key={date.id}><Text style={styles.rowTitle}>{date.title}</Text><Text style={styles.rowMeta}>{date.category} · {date.due_date}</Text></LuminaCard>) : <LuminaCard><Text style={styles.rowMeta}>No important dates published yet.</Text></LuminaCard>}
   </LuminaScreen>;
 }
-const styles = StyleSheet.create({hero: {backgroundColor: T.trust}, eyebrow: {fontSize: 10, fontWeight: '800', letterSpacing: 1.3, color: T.surface}, welcome: {fontSize: 27, fontWeight: '700', color: T.surface, marginTop: 10}, heroCopy: {fontSize: 14, color: T.surface, marginTop: 8}, heroActions: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 18}, action: {height: 44, paddingHorizontal: 13, backgroundColor: T.action, borderRadius: 14, alignItems: 'center', justifyContent: 'center'}, secondary: {backgroundColor: T.surface}, actionText: {color: T.surface, fontWeight: '700', fontSize: 12}, secondaryText: {color: T.trust}, stats: {flexDirection: 'row', flexWrap: 'wrap', gap: 10}, stat: {width: '48%', backgroundColor: L.card, borderRadius: 20, padding: 16, minHeight: 90}, statValue: {fontSize: 27, fontWeight: '700', color: L.foreground}, statLabel: {fontSize: 11, color: L.mutedForeground, marginTop: 5}, row: {paddingTop: 12}, rowTitle: {fontSize: 16, fontWeight: '700', color: L.foreground}, rowMeta: {fontSize: 13, color: L.mutedForeground, marginTop: 5}, rail: {gap: 14}, railCard: {width: 280}});
+const styles = StyleSheet.create({hero: {backgroundColor: T.trust}, eyebrow: {fontSize: 10, fontWeight: '800', letterSpacing: 1.3, color: T.surface}, welcome: {fontSize: 27, fontWeight: '700', color: T.surface, marginTop: 10}, heroCopy: {fontSize: 14, color: T.surface, marginTop: 8}, heroActions: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 18}, action: {height: 44, paddingHorizontal: 13, backgroundColor: T.action, borderRadius: 14, alignItems: 'center', justifyContent: 'center'}, secondary: {backgroundColor: T.surface}, actionText: {color: T.surface, fontWeight: '700', fontSize: 12}, secondaryText: {color: T.trust}, stats: {flexDirection: 'row', flexWrap: 'wrap', gap: 10}, stat: {width: '48%', backgroundColor: L.card, borderRadius: 20, padding: 16, minHeight: 90}, statValue: {fontSize: 27, fontWeight: '700', color: L.foreground}, statLabel: {fontSize: 11, color: L.mutedForeground, marginTop: 5}, row: {paddingTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12}, stepCopy: {flex: 1}, check: {width: 26, height: 26, borderRadius: 13, backgroundColor: L.muted, color: L.mutedForeground, textAlign: 'center', lineHeight: 26, fontWeight: '800', fontSize: 13}, rowTitle: {fontSize: 16, fontWeight: '700', color: L.foreground, flexShrink: 1}, rowMeta: {fontSize: 13, color: L.mutedForeground, marginTop: 5}, rail: {gap: 14}, railCard: {width: 280}});

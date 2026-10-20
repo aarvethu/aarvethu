@@ -6,6 +6,7 @@ import {CollegePhotoCard} from '@mobile/components/ui/CollegePhotoCard';
 import {LuminaBadge, LuminaCard, LuminaEmpty, LuminaLoading, LuminaScreen, SectionTitle} from '@mobile/components/ui/Lumina';
 import {L, T} from '@mobile/components/ui/tokens';
 import {useChatMessages, useChats, useColleges, useLegalDoc, useMarkNotificationsRead, useNotifications, useSendChatMessage, useStudentProfile, useToggleCompare, useToggleSave} from './hooks';
+import {STATUS_FLOW, STATUS_LABEL} from '@mobile/lib/admissions-constants';
 
 export function SavedCollegesScreen({navigation}: any) {
   const {data: profile, isLoading} = useStudentProfile();
@@ -37,10 +38,21 @@ export function ChatScreen({route}: any) {
   const messages = [...(data?.messages || [])].reverse();
   return <SafeAreaView edges={['bottom']} style={styles.screen}><FlatList inverted data={messages} keyExtractor={item => item.id} contentContainerStyle={styles.list} renderItem={({item}) => <View style={[styles.bubble, item.sender === 'student' && styles.mine]}><Text style={styles.copy}>{item.text}</Text><Text style={styles.meta}>{String(item.created_at).slice(11, 16)}</Text></View>} ListEmptyComponent={<LuminaEmpty title="Start the conversation" body="Ask the college a question below."/>}/><View style={styles.composer}><TextInput style={styles.input} value={message} onChangeText={setMessage} placeholder="Write a message"/><Action label="Send" onPress={submit}/></View></SafeAreaView>;
 }
+// All five published legal documents, matching web /guidelines (AGENTS §6.1bf):
+// each doc has its own URL and version.
 export function GuidelinesScreen() {
-  const {data, isLoading} = useLegalDoc('terms');
-  if (isLoading) {return <LuminaLoading/>;}
-  return <LuminaScreen><LuminaCard><Text style={styles.title}>{data?.title || 'Support Guidelines'}</Text><Text style={styles.copy}>{data?.content || 'Guidelines are unavailable right now.'}</Text><Text style={styles.meta}>Updated {data?.updated_at?.slice(0, 10) || '—'}</Text></LuminaCard></LuminaScreen>;
+  // Five legal docs, one explicit hook call each (rules-of-hooks).
+  const terms = useLegalDoc('terms');
+  const fees = useLegalDoc('fee_schedule');
+  const sla = useLegalDoc('service_levels');
+  const refund = useLegalDoc('refund_policy');
+  const privacy = useLegalDoc('privacy');
+  const docs: Array<[string, string, any]> = [['terms', 'Terms & Conditions', terms], ['fee_schedule', 'Fee Schedule', fees], ['service_levels', 'Service Levels', sla], ['refund_policy', 'Refund Policy', refund], ['privacy', 'Privacy Notice', privacy]];
+  if (docs.some(doc => doc[2].isLoading)) {return <LuminaLoading/>;}
+  return <LuminaScreen>
+    <LuminaCard><SectionTitle>APPLICATION LIFECYCLE</SectionTitle>{STATUS_FLOW.map((status, index) => <View key={status} style={styles.stage}><Text style={styles.stageIndex}>{index + 1}</Text><Text style={styles.stageLabel}>{STATUS_LABEL[status] || status.replaceAll('_', ' ')}</Text></View>)}<Text style={styles.copy}>Your application moves through these stages; you can deep-link each one from the Applications screen.</Text></LuminaCard>
+    {docs.map(([type, title, doc]) => <LuminaCard key={type}><Text style={styles.title}>{title}</Text>{doc?.data?.version ? <Text style={styles.meta}>Version {doc.data.version} · Updated {String(doc.data.updated_at || '').slice(0, 10)}</Text> : null}<Text style={styles.copy}>{doc?.data?.content || 'Document unavailable right now.'}</Text></LuminaCard>)}
+  </LuminaScreen>;
 }
 function Action({label, onPress}: {label: string; onPress: () => void}) {return <Pressable style={styles.action} onPress={onPress}><Text style={styles.actionText}>{label}</Text></Pressable>;}
-const styles = StyleSheet.create({screen: {flex: 1, backgroundColor: L.background}, list: {padding: 16, gap: 12, flexGrow: 1}, title: {fontSize: 22, color: L.foreground, fontWeight: '600'}, copy: {fontSize: 14, lineHeight: 21, color: L.mutedForeground, marginTop: 10}, meta: {fontSize: 11, color: L.mutedForeground, marginTop: 7}, action: {minHeight: 44, alignSelf: 'flex-start', borderRadius: 14, backgroundColor: T.trust, paddingHorizontal: 14, justifyContent: 'center', marginTop: 10}, actionText: {color: T.surface, fontWeight: '700'}, bubble: {backgroundColor: L.card, maxWidth: '80%', borderRadius: 20, padding: 12}, mine: {alignSelf: 'flex-end', backgroundColor: 'rgba(0,82,204,0.08)'}, composer: {flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, backgroundColor: L.card}, input: {flex: 1, height: 48, borderWidth: 1, borderColor: L.border, borderRadius: 24, paddingHorizontal: 14, color: L.foreground}});
+const styles = StyleSheet.create({screen: {flex: 1, backgroundColor: L.background}, list: {padding: 16, gap: 12, flexGrow: 1}, title: {fontSize: 22, color: L.foreground, fontWeight: '600'}, copy: {fontSize: 14, lineHeight: 21, color: L.mutedForeground, marginTop: 10}, meta: {fontSize: 11, color: L.mutedForeground, marginTop: 7}, action: {minHeight: 44, alignSelf: 'flex-start', borderRadius: 14, backgroundColor: T.trust, paddingHorizontal: 14, justifyContent: 'center', marginTop: 10}, actionText: {color: T.surface, fontWeight: '700'}, bubble: {backgroundColor: L.card, maxWidth: '80%', borderRadius: 20, padding: 12}, mine: {alignSelf: 'flex-end', backgroundColor: 'rgba(0,82,204,0.08)'}, composer: {flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, backgroundColor: L.card}, input: {flex: 1, height: 48, borderWidth: 1, borderColor: L.border, borderRadius: 24, paddingHorizontal: 14, color: L.foreground}, stage: {flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderTopWidth: 1, borderColor: L.border}, stageIndex: {width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(0,82,204,0.08)', color: T.trust, textAlign: 'center', lineHeight: 24, fontWeight: '800', fontSize: 12}, stageLabel: {fontSize: 14, color: L.foreground, fontWeight: '600'}});

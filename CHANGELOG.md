@@ -6,6 +6,114 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-20i — Mobile ↔ web functional parity (Phases 0–8 of the approved plan)
+
+**Request.** Implement the approved *Mobile Parity Plan* end-to-end, client-only:
+make the native student portal functionally ditto to the web student portal
+(`client/web`) — same routes, same queries, same mutations, same guards — while
+keeping the visual language Lumina-native and honouring each reported
+constraint (single mutation path component→hook→`request()`, `features/student`
++ `lib/` + `components/ui` only, no new npm runtime dependency, migrations
+manual = none needed). Push after exploration.
+
+**Files.** `docs/mobile-parity.md` (new — the frozen contract matrix);
+`client/mobile/src/lib/course-taxonomy.ts` (new), `lib/admissions-constants.ts`
+(new), `lib/auth-redirect.ts` (new), `lib/profile-completion.ts`,
+`lib/india.ts`, `lib/request.ts`, `lib/realtime.ts`,
+`lib/transports/mockTransport.ts`, `scripts/configure.js` (now exports
+`validateGateway`); `src/data/taxonomy.fixtures.ts` (new + wired into
+`data/index.ts`), `src/data/colleges.fixtures.ts` (degree/branch),
+`src/data/guides.fixtures.ts`; `src/features/student/hooks.ts`,
+`FilterSheet.tsx`, `SearchScreen.tsx`, `ProfileScreen.tsx`,
+`DashboardScreen.tsx`, `ApplicationsScreen.tsx`, `ApplyWizardScreen.tsx`,
+`CompareScreen.tsx`, `ComparePicker.tsx`, `CollegeProfileScreen.tsx`,
+`CutoffPredictorScreen.tsx`, `GuidesScreen.tsx`, `screens.tsx`,
+`auth-screens.tsx` (comment only); `src/app/RootNavigator.tsx`, `src/app/linking.ts`;
+`src/components/ui/Header.tsx`; new `__tests__/{course-taxonomy,
+admissions-constants, profile-completion, auth-redirect, gateway-transport,
+configure}.test.(ts|js)`; updated `__tests__/mock-transport.test.ts`.
+
+**What.**
+- Feeze-the-contract: new `docs/mobile-parity.md` matrix (web route → web hook →
+  Go route → mobile screen → mobile hook → MATCH/INTENTIONAL + decision per
+  drift, plus an explicit "do not fix" list and a drift ledger).
+- Taxonomy (086): `STREAM_DEGREE_COURSE` retired from `lib/india.ts`;
+  `lib/course-taxonomy.ts` ported verbatim from web (degreesIn /
+  branchesForDegree / courseDisplayName / isTaxonomyValue) and re-exported by
+  the new `useCourseDefinitions()` hook (`GET /course-definitions`,
+  active-only, 5-min stale). Profile preferences now cascade degree →
+  branch→`interest_course` (drop `stream` write) + preferred college → course.
+  `FilterSheet` rewritten from free-text inputs to facet-counted chip selects
+  (states, fee range, ownership via `ownershipDbValue`, course level, degree →
+  branch, popular streams via `/colleges/categories`, sort, toggles).
+  `SearchScreen` deep-links `?degree=&branch=&category=&state=&query=`.
+- Profile completion aligned to web `profileCompletionPct` (5 checks, 20% each).
+- Dashboard: web stat definitions (active = !confirmed/rejected, offers =
+  offer|confirmed), recommended `{limit:3, sort:'rating'}`, and a 5-step
+  "GET STARTED" journey checklist deep-linking each profile/search step.
+- Applications: `lib/admissions-constants.ts` (STATUS_FLOW/STATUS_GROUP/
+  APP_TABS/stageState/ownershipDbValue/validPct/fmtMoney…) ported; tabs use
+  real `STATUS_GROUP` counts; latest/oldest/A–Z sort; `?focus=` scroll +
+  ring-highlight; `?pay=1` auto-runs the application-fee mock-gateway step once.
+- Apply wizard: fee model = web `clamp(application_fee, 0..750) + ₹250 platform`
+  (was the retired `tuition*0.005+300` formula), prefill from live profile,
+  terms/refund version snapshot carried in the create payload.
+- Compare: per-id `['college', id]` detail fetch via `useQueries` (web parity),
+  12 web-identical rows (score bar ≥90 green else blue, NAAC, placement %,
+  packages, hostel), per-column "View profile"/"Remove", export via RN `Share`.
+  Picker: search-first (`useDeferredValue`) + Saved / Like-your-first-choice /
+  Popular sections, deduped.
+- College profile: **Sponsored** badge, AARVETHU Score bar + factors preview,
+  new fees/placements/hostel tabs, keeps "Open in Maps" (intentional native).
+- Cutoff predictor: web `parseThreshold`/`isScoreBased` ported verbatim; rank
+  text → `unclear` (never invented); `merit_criteria` + prefilled score shown.
+- Guidelines: all five legal docs with versions + the application
+  STATUS_FLOW lifecycle card.
+- Guides: direct-guide pick replaced with the **broadcast-lead** flow —
+  `POST /student/guide-requests` `{college_id, student_note}` escrows
+  `REQUEST_FEE = 100`; statuses requested/acquired/completed/cancelled with web
+  status labels; cancel + refund; completed review; wallet copy "500 free
+  credits, no top-up" and `guidance_fee_default` pricing removed from the UI;
+  `?collegeId=` preselects the college picker.
+- Engagement: unread badge polls `realtimeHealthy() ? false : 15_000`
+  (web parity), `notif:`→notifications(+unread) and `chats:`→chats realtime
+  invalidation kept.
+- Auth/gate: mid-session **428 broadcast** in `request.ts`
+  (`onNeedsMobileVerification`) routes to the VerifyMobile gate;
+  `lib/auth-redirect.ts` parses/whitelists/stores a 15-min pending redirect and
+  `RootNavigator` re-hydrates post-login (deep link lands where the student was
+  headed); linking parses `Search` + `pay` + Guides `collegeId`.
+- Phase 2 readiness: `configure.js` exports `validateGateway` and gates
+  transport/config generation cleanly; gateway refusal (non-HTTPS URL, missing
+  Android `<pin-set>`/iOS `NSPinnedDomains`) now unit-tested; new
+  gateway-transport tests (OTP URL routing, single 401 refresh + replay, no
+  auth-route refresh, offline fail-fast, HIGH_VALUE attestation refusal).
+
+**Why.** The mock surfaced a re-introduction of the very divergence AGENTS §086
+(and the 2026-09-30b dark-catalog incident) was written for: regex-classified
+stream free-text in profile/filter made the filter badges disagree with results,
+and the Guides screen contradicted the authoritative credit/escrow policy.
+Freezing the contract (parity matrix + unchanged decisions) stops intentional
+divergences being reintroduced as "bugs", and the taxonomy/guide/engagement
+alignment keeps a future gateway cutover honest.
+
+**Preserved.** Mock transport remains the default (`transport:"mock"`, OTP
+123456, `MOCK_TXN`, 450/900ms delay, in-memory fixtures); no behaviour of the
+sandbox requires a network. Google student login stays web-only (Option A);
+mobile remains email+OTP student-only. Lumina visual language on consoles
+untouched; icons/text glyphs, colours and shells unchanged. Compare cap 5 and
+the withdraw/cancel-admission/accept-offer actions preserved. Guide auto-acquire
+remains a Go/consultant-side flow not exercised in the mock. No new runtime npm
+dependency, no migrations, no server changes.
+
+**Roadmap blocker.** Nothing in this change enables real traffic: reads/writes
+still hit `mockTransport` until a human runs the documented gateway cutover
+(`AARVETHU_TRANSPORT=gateway` + HTTPS URLs + real pins + signed release). The
+legacy `/auth/otp/*` mock routes and the mobile OTP fixtures are removable only
+together with the rest of `src/data/` at that cutover.
+
+---
+
 ## 2026-10-20h — Mobile login: email→OTP only + controllable branding
 
 **Request.** From the approved *Mobile Parity Plan*, start implementation in

@@ -3,10 +3,13 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {T} from './tokens';
 import {useQuery} from '@tanstack/react-query';
 import {request} from '@mobile/lib/request';
+import {realtimeHealthy} from '@mobile/lib/realtime';
 
 /** Shared student shell header. Navigation ownership remains with RootNavigator. */
 export function Header({onMenu, onNotifications}: {onMenu: () => void; onNotifications: () => void}) {
-  const {data} = useQuery({queryKey: ['notifications-unread'], queryFn: () => request<{unread: number}>('/notifications/unread'), refetchInterval: 30_000});
+  // Poll fallback mirrors the web useUnread(): live WS invalidations drive the
+  // count when connected, and the 15s poll covers a down gateway.
+  const {data} = useQuery({queryKey: ['notifications-unread'], queryFn: () => request<{unread: number}>('/notifications/unread'), refetchInterval: () => realtimeHealthy() ? false : 15_000});
   const unread = data?.unread || 0;
   return <View style={styles.root}><Pressable accessibilityRole="button" accessibilityLabel="Open navigation" onPress={onMenu} style={styles.menu}><Text style={styles.menuText}>☰</Text></Pressable><Text style={styles.brand}>AARVETHU</Text><Pressable accessibilityRole="button" accessibilityLabel="Open notifications" onPress={onNotifications} style={styles.bell}><Text style={styles.menuText}>◉</Text>{unread ? <View style={styles.dot}><Text style={styles.dotText}>{unread > 9 ? '9+' : unread}</Text></View> : null}</Pressable></View>;
 }

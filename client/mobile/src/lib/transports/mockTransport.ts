@@ -1,4 +1,5 @@
 import {state} from '@mobile/data';
+import {courseDisplayName} from '@mobile/lib/course-taxonomy';
 import type {RequestOptions, Transport} from '../request';
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const body = (options?: RequestOptions): Record<string, unknown> => options?.body ? JSON.parse(options.body) as Record<string, unknown> : {};
@@ -26,7 +27,11 @@ export const mockTransport: Transport = async <T>(path: string, options?: Reques
     if (text('state')) {colleges = colleges.filter(c => c.state.toLowerCase() === text('state'));}
     if (text('ownership')) {colleges = colleges.filter(c => c.ownership.toLowerCase() === text('ownership'));}
     if (text('institutionType')) {colleges = colleges.filter(c => c.institution_type.toLowerCase() === text('institutionType'));}
+    if (text('category')) {colleges = colleges.filter(c => c.institution_type.toLowerCase() === text('category'));}
     if (text('courseLevel')) {colleges = colleges.filter(c => c.course_level.toLowerCase() === text('courseLevel'));}
+    // Exact degree/branch (migration 086): the taxonomy identity, never free text.
+    if (text('degree')) {colleges = colleges.filter(c => c.degree.toLowerCase() === text('degree'));}
+    if (text('branch')) {colleges = colleges.filter(c => c.branch.toLowerCase() === text('branch'));}
     if (number('minFee')) {colleges = colleges.filter(c => c.min_tuition >= number('minFee'));}
     if (number('maxFee')) {colleges = colleges.filter(c => c.min_tuition <= number('maxFee'));}
     if (bool('hostel')) {colleges = colleges.filter(c => c.has_hostel);}
@@ -34,15 +39,28 @@ export const mockTransport: Transport = async <T>(path: string, options?: Reques
     if (bool('availOnly')) {colleges = colleges.filter(c => c.seats_available);}
     if (text('sort') === 'fee') {colleges.sort((a, b) => a.min_tuition - b.min_tuition);}
     if (text('sort') === 'rating') {colleges.sort((a, b) => b.rating - a.rating);}
+    if (text('sort') === 'score') {colleges.sort((a, b) => b.score - a.score);}
     const count = colleges.length;
     const limit = number('limit');
     if (limit > 0) {colleges = colleges.slice(0, limit);}
     return {colleges, count} as T;
   }
   if (p === '/colleges/cutoffs') {return {cutoffs: state.colleges.map(c => ({college_id: c.id, name: c.name, city: c.city, state: c.state, entrance_exam: 'KCET', cutoff: 'Published cutoff information is being verified.'})), count: state.colleges.length} as T;}
-  if (p === '/colleges/facets') {return {states: [...new Set(state.colleges.map(c => c.state))], ownership: [...new Set(state.colleges.map(c => c.ownership))], institution_types: [...new Set(state.colleges.map(c => c.institution_type))]} as T;}
-  if (p === '/colleges/categories') {return {categories: ['Engineering', 'Management', 'Arts and Science']} as T;}
-  if (p.startsWith('/colleges/')) {const college = state.colleges.find(c => c.id === p.split('/')[2]); if (!college) {throw Object.assign(new Error('College not found'), {status: 404});} return {college: {...college, description: 'A student-first institution with verified admissions information.', admission: {eligibility: 'Pass Class 12 with the published course requirements.', entrance_exam: 'KCET', cutoff: 'See published cutoff information.'}, courses: [{id: 'course-general', name: 'Bachelor of Technology', degree: 'B.Tech', duration: '4 years', seats_remaining: 42, admission_open: true, fees: {tuition: college.min_tuition}}], reviews: [{id: 'review-1', rating_value: 4.5, text: 'Good campus experience and transparent admissions information.', date: '2026-09-01'}]}} as T;}
+  if (p === '/colleges/facets') {
+    const counts = (key: string) => {const map = new Map<string, number>(); for (const item of state.colleges) {const value = String((item as any)[key]); map.set(value, (map.get(value) || 0) + 1);} return [...map.entries()].map(([value, count]) => ({value, count})).sort((a, b) => a.value.localeCompare(b.value));};
+    const levelCounts = new Map<string, number>();
+    for (const item of state.colleges) {levelCounts.set(item.course_level.toLowerCase(), (levelCounts.get(item.course_level.toLowerCase()) || 0) + 1);}
+    const degreeCounts = new Map<string, number>();
+    for (const item of state.colleges) {degreeCounts.set(item.degree, (degreeCounts.get(item.degree) || 0) + 1);}
+    const branchCounts = new Map<string, number>();
+    for (const item of state.colleges) {branchCounts.set(item.branch, (branchCounts.get(item.branch) || 0) + 1);}
+    const asCounts = (map: Map<string, number>) => [...map.entries()].map(([value, count]) => ({value, count})).sort((a, b) => a.value.localeCompare(b.value));
+    return {facets: {ownership: counts('ownership'), course_level: asCounts(levelCounts), degree: asCounts(degreeCounts), branch: asCounts(branchCounts), states: counts('state')}} as T;
+  }
+  if (p === '/colleges/categories') {return {categories: [...new Set(state.colleges.map(c => c.institution_type))].map(category => ({category, count: state.colleges.filter(c => c.institution_type === category).length}))} as T;}
+  if (p === '/course-definitions') {return {definitions: state.courseDefinitions, levels: state.courseLevels, level_order: state.courseLevelOrder} as T;}
+  if (/^\/colleges\/(facets|categories|cutoffs)/.test(p)) {throw Object.assign(new Error(`No mock route for ${method} ${p}`), {status: 404});}
+  if (p.startsWith('/colleges/')) {const college = state.colleges.find(c => c.id === p.split('/')[2]); if (!college) {throw Object.assign(new Error('College not found'), {status: 404});} const definition = state.courseDefinitions.find(d => d.active && d.degree === college.degree && d.branch === college.branch) || state.courseDefinitions.find(d => d.active && d.degree === college.degree); return {college: {...college, description: 'A student-first institution with verified admissions information.', legal: {naac: college.naac}, placement: {percentage: college.id === 'college-1' ? 92 : 78, avg_package: college.id === 'college-1' ? '₹6.5 LPA' : '₹4.2 LPA', highest_package: college.id === 'college-1' ? '₹28 LPA' : '₹18 LPA'}, infra: {hostel_boys: college.has_hostel, hostel_girls: college.has_hostel}, established_year: college.id === 'college-1' ? 2008 : 2012, admission: {eligibility: 'Pass Class 12 with the published course requirements.', entrance_exam: 'KCET', cutoff: 'See published cutoff information.', application_fee: 200}, courses: definition ? [{id: definition.id, name: courseDisplayName(definition), degree: definition.degree, branch: definition.branch, shortform: definition.shortform, duration: definition.duration, seats_remaining: 42, admission_open: true, fees: {tuition: college.min_tuition}}] : [{id: 'course-general', name: 'Bachelor of Technology', degree: 'B.Tech', duration: '4 years', seats_remaining: 42, admission_open: true, fees: {tuition: college.min_tuition}}], reviews: [{id: 'review-1', rating_value: 4.5, text: 'Good campus experience and transparent admissions information.', date: '2026-09-01'}]}} as T;}
   if (p === '/student/saved-colleges' && method === 'POST') {const id = String(body(options).college_id); if (!state.profile.saved_colleges.includes(id)) {state.profile.saved_colleges.push(id);} return {status: 'saved'} as T;}
   if (p.startsWith('/student/saved-colleges/') && method === 'DELETE') {state.profile.saved_colleges = state.profile.saved_colleges.filter(id => id !== p.split('/').pop()); return undefined as T;}
   if (p === '/student/compare-list' && method === 'POST') {const id = String(body(options).college_id); if (!state.profile.compare_list.includes(id) && state.profile.compare_list.length < 5) {state.profile.compare_list.push(id);} return {status: 'added'} as T;}
@@ -67,10 +85,25 @@ export const mockTransport: Transport = async <T>(path: string, options?: Reques
   if (/^\/chats\/[^/]+\/messages$/.test(p) && method === 'GET') {const chat = state.chats.find(x => x.id === p.split('/')[2]); if (!chat) {throw Object.assign(new Error('Chat not found'), {status: 404});} return {chat_id: chat.id, messages: chat.messages, count: chat.messages.length} as T;}
   if (/^\/chats\/[^/]+\/messages$/.test(p) && method === 'POST') {const chat = state.chats.find(x => x.id === p.split('/')[2]); if (!chat) {throw Object.assign(new Error('Chat not found'), {status: 404});} const input = body(options); if (!String(input.text || '').trim()) {throw Object.assign(new Error('Message required'), {status: 400});} const message = {id: `message-${Date.now()}`, chat_id: chat.id, text: String(input.text), sender: 'student', created_at: new Date().toISOString()}; chat.messages.push(message); return message as T;}
   if (p === '/student/important-dates') {return {important_dates: state.importantDates, count: state.importantDates.length} as T;}
-  if (p.startsWith('/legal/')) {const type = p.split('/')[2]; return {type, title: type === 'privacy' ? 'Privacy Policy' : 'Terms and Guidelines', content: 'This document is served from the current legal-document endpoint. Please read it before using AARVETHU services.', updated_at: '2026-09-23T00:00:00Z'} as T;}
+  if (p.startsWith('/legal/')) {const type = p.split('/')[2]; const versions: Record<string, string> = {terms: 'v1', refund_policy: 'v1', privacy: 'v1', fee_schedule: 'v1', service_levels: 'v1'}; return {type, title: type === 'privacy' ? 'Privacy Policy' : type === 'refund_policy' ? 'Refund Policy' : type === 'fee_schedule' ? 'Fee Schedule' : type === 'service_levels' ? 'Service Levels' : 'Terms and Guidelines', version: versions[type] || 'v1', content: 'This document is served from the current legal-document endpoint. Please read it before using AARVETHU services.', updated_at: '2026-09-23T00:00:00Z'} as T;}
   if (p === '/guides') {return {guides: state.guides, count: state.guides.length} as T;}
   if (/^\/guides\/[^/]+$/.test(p)) {const guide = state.guides.find(x => x.user_id === p.split('/')[2]); if (!guide) {throw Object.assign(new Error('Guide not found'), {status: 404});} return {guide} as T;}
-  if (/^\/guides\/[^/]+\/requests$/.test(p) && method === 'POST') {const guideId = p.split('/')[2]; const guide = state.guides.find(x => x.user_id === guideId); if (!guide) {throw Object.assign(new Error('Guide not found'), {status: 404});} const fee = Number(guide.guidance_fee_default || 0); if (state.wallet.balance < fee) {throw Object.assign(new Error('Insufficient AARVETHU Credits'), {status: 422});} state.wallet.balance -= fee; state.wallet.txns.push({id: `txn-${Date.now()}`, kind: 'guidance_hold', amount: -fee, balance_after: state.wallet.balance, created_at: new Date().toISOString()}); const request = {...body(options), id: `guide-request-${Date.now()}`, guide_id: guideId, guide_name: guide.display_name, fee_credits: fee, status: 'requested'}; state.guideRequests.push(request); state.wallet.holds.push({id: `hold-${Date.now()}`, guide_id: guideId, request_id: request.id, amount: fee, status: 'held'}); return request as T;}
+  if (p === '/student/guide-requests' && method === 'POST') {
+    // Broadcasting lead (user-directed 2026-09-24): one guide-agnostic request,
+    // 100 credits escrow-held. The first consultant to acquire it is assigned;
+    // cancel refunds the hold. Mirrors web features/guide/hooks.ts's
+    // useCreateGuidanceRequest (REQUEST_FEE = 100).
+    const fee = 100;
+    if (state.wallet.balance < fee) {throw Object.assign(new Error('Insufficient AARVETHU Credits'), {status: 422});}
+    const input = body(options);
+    const college = input.college_id ? state.colleges.find(item => item.id === input.college_id) : undefined;
+    state.wallet.balance -= fee;
+    state.wallet.txns.push({id: `txn-${Date.now()}`, kind: 'guidance_hold', amount: -fee, balance_after: state.wallet.balance, created_at: new Date().toISOString()});
+    const request = {id: `guide-request-${Date.now()}`, student_note: String(input.student_note || ''), college_id: input.college_id || '', college_name: college?.name || '', fee_credits: fee, status: 'requested', created_at: new Date().toISOString()};
+    state.guideRequests.unshift(request);
+    state.wallet.holds.push({id: `hold-${Date.now()}`, request_id: request.id, amount: fee, status: 'held'});
+    return request as T;
+  }
   if (p === '/student/guide-requests') {return {requests: state.guideRequests, count: state.guideRequests.length} as T;}
   if (p === '/student/guide') {return {enrollment: null, requests: state.guideRequests} as T;}
   if (/^\/student\/guide\/requests\/[^/]+\/cancel$/.test(p) && method === 'POST') {const id = p.split('/')[4]; const guideRequest = state.guideRequests.find(x => x.id === id); if (!guideRequest) {throw Object.assign(new Error('Guide request not found'), {status: 404});} if (guideRequest.status === 'requested') {guideRequest.status = 'cancelled'; state.wallet.balance += Number(guideRequest.fee_credits || 0); state.wallet.txns.push({id: `txn-${Date.now()}`, kind: 'guidance_refund', amount: Number(guideRequest.fee_credits || 0), balance_after: state.wallet.balance, created_at: new Date().toISOString()}); const hold = state.wallet.holds.find(item => item.request_id === id); if (hold) {hold.status = 'refunded';}} return {status: guideRequest.status, refunded: guideRequest.fee_credits} as T;}

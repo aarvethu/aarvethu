@@ -1,13 +1,16 @@
 /** Student-only shell: nav-config.ts STUDENT_SHELL and STUDENT_BOTTOM_TABS. */
-import React, {useEffect} from 'react';
-import {ActivityIndicator, StyleSheet, Text, View} from 'react-native';
-import {NavigationContainer} from '@react-navigation/native';
+import React, {useEffect, useRef, useState} from 'react';
+import {ActivityIndicator, Linking, StyleSheet, Text, View} from 'react-native';
+import {createNavigationContainerRef, NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {createDrawerNavigator, DrawerContentScrollView, DrawerItem} from '@react-navigation/drawer';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useAuth} from '@mobile/lib/auth';
 import {connectRealtime, disconnectRealtime} from '@mobile/lib/realtime';
+import {onNeedsMobileVerification} from '@mobile/lib/request';
+import {stashPendingRedirect, takePendingRedirect} from '@mobile/lib/auth-redirect';
+import type {RedirectTarget} from '@mobile/lib/auth-redirect';
 import {linking} from './linking';
 import {SHELL_BLUE, T} from '@mobile/components/ui/tokens';
 import {Header} from '@mobile/components/ui/Header';
@@ -26,8 +29,11 @@ import {LoginScreen, VerifyMobileScreen} from '@mobile/features/student/auth-scr
 const Stack = createNativeStackNavigator();
 const Tabs = createBottomTabNavigator();
 const Drawer = createDrawerNavigator();
+const navigationRef = createNavigationContainerRef<any>();
 const primary = [['Home', 'Dashboard', '⌂'], ['Search', 'Search', '⌕'], ['Compare', 'Compare', '▤'], ['Applications', 'Applications', '▣'], ['Profile', 'Profile', '◉']] as const;
 const secondary = [['CutoffPredictor', 'Cutoff Predictor', '↗'], ['SavedColleges', 'Saved Colleges', '♡'], ['Guides', 'Student Guide', '♧'], ['Guidelines', 'Support Guidelines', 'ⓘ']] as const;
+const TAB_STACK: Record<string, string> = {dashboard: 'Home', search: 'Search', compare: 'Compare', applications: 'Applications', profile: 'Profile'};
+const DRAWER_SCREEN: Record<string, string> = {saved: 'SavedColleges', cutoff: 'CutoffPredictor', guides: 'Guides', guidelines: 'Guidelines'};
 
 function StudentTabs() {
   const insets = useSafeAreaInsets();
@@ -57,7 +63,53 @@ function StudentDrawer() {
 function StudentStack() {return <Stack.Navigator><Stack.Screen name="Portal" component={StudentDrawer} options={{headerShown: false}}/><Stack.Screen name="CollegeProfile" component={CollegeProfileScreen} options={{title: 'College profile'}}/><Stack.Screen name="Apply" component={ApplyScreen} options={{title: 'Apply'}}/><Stack.Screen name="Chat" component={ChatScreen} options={({route}: any) => ({title: route.params.title})}/></Stack.Navigator>;}
 function AuthStack() {return <Stack.Navigator screenOptions={{headerShown: false}}><Stack.Screen name="Login" component={LoginScreen}/></Stack.Navigator>;}
 // A logged-in student whose mobile is not yet verified is held at the gate —
-// mirrors the web /verify-mobile route (428 gate).
+// mirrors the web /verify-mobile route (428 gate). A mid-session 428 response
+// (request.ts broadcast) also lands here instead of leaving the user with a
+// silently unverified session.
 function VerifyMobileStack() {return <Stack.Navigator screenOptions={{headerShown: false}}><Stack.Screen name="VerifyMobile" component={VerifyMobileScreen}/></Stack.Navigator>;}
-export function RootNavigator() {const {user, loading} = useAuth(); useEffect(() => {if (user && !user.needs_mobile_verification) {connectRealtime();} else {disconnectRealtime();} return disconnectRealtime;}, [user]); if (loading) {return <View style={styles.loading}><ActivityIndicator color={T.trust}/></View>;} const view = !user ? <AuthStack/> : user.needs_mobile_verification ? <VerifyMobileStack/> : <StudentStack/>; return <NavigationContainer linking={linking}>{view}</NavigationContainer>;}
+function navigateToTarget(target: RedirectTarget) {
+  if (!navigationRef.isReady()) return;
+  const name = TAB_STACK[target.path];
+  const params = {...target.params};
+  if (name) {
+    navigationRef.navigate('Portal', {screen: 'StudentPortal', params: {screen: name, params}});
+    return;
+  }
+  const drawer = DRAWER_SCREEN[target.path === 'saved-colleges' ? 'saved' : target.path === 'cutoff-predictor' ? 'cutoff' : target.path];
+  if (drawer) {
+    navigationRef.navigate('Portal', {screen: drawer, params});
+  }
+}
+export function RootNavigator() {
+  const {user, loading} = useAuth();
+  const [gateTriggered, setGateTriggered] = useState(false);
+  const userRef = useRef(user);
+  useEffect(() => onNeedsMobileVerification(() => setGateTriggered(true)), []);
+  // A deep link that arrives outside a verified session (logged out, loading,
+  // or held at the mobile gate) is stashed so the post-login transition lands
+  // where the student was headed. A verified session lets React Navigation's
+  // own linking handle the URL.
+  useEffect(() => {
+    const capture = (url: string | null) => {
+      if (userRef.current && !userRef.current.needs_mobile_verification) {return;}
+      void stashPendingRedirect(url || '');
+    };
+    void Linking.getInitialURL().then(url => capture(url));
+    const subscription = Linking.addEventListener('url', event => capture(event.url));
+    return () => subscription.remove();
+  }, []);
+  useEffect(() => {
+    const becameVerified = !!user && !user.needs_mobile_verification && (!userRef.current || !!(userRef.current as any)?.needs_mobile_verification);
+    userRef.current = user;
+    if (user && !user.needs_mobile_verification && gateTriggered) {setGateTriggered(false);}
+    if (becameVerified) {
+      void takePendingRedirect().then(target => {if (target) {navigateToTarget(target);}});
+    }
+  }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {if (user && !user.needs_mobile_verification && !gateTriggered) {connectRealtime();} else {disconnectRealtime();} return disconnectRealtime;}, [user, gateTriggered]);
+  if (loading) {return <View style={styles.loading}><ActivityIndicator color={T.trust}/></View>;}
+  const gated = !!user && (user.needs_mobile_verification || gateTriggered);
+  const view = !user ? <AuthStack/> : gated ? <VerifyMobileStack/> : <StudentStack/>;
+  return <NavigationContainer ref={navigationRef} linking={linking}>{view}</NavigationContainer>;
+}
 const styles = StyleSheet.create({loading: {flex: 1, justifyContent: 'center'}, tabIcon: {minWidth: 34, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center'}, activeTab: {backgroundColor: SHELL_BLUE.soft}, tabGlyph: {fontSize: 21, color: T.muted}, activeGlyph: {color: T.trust}, drawer: {flexGrow: 1, backgroundColor: SHELL_BLUE.backdrop, paddingTop: 18}, drawerBrand: {fontSize: 18, color: T.trust, fontWeight: '800', letterSpacing: 1.2, marginHorizontal: 22}, drawerRole: {fontSize: 12, color: T.body, marginHorizontal: 22, marginTop: 4, marginBottom: 16}, drawerLabel: {fontSize: 14, fontWeight: '600', color: T.ink}});

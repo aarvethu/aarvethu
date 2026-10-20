@@ -2,10 +2,14 @@
  * (user-directed OTP rework, 2026-10-11). The OTP lifecycle is owned by the web
  * (Vercel) handlers reached via the transport's /auth/email/otp/* routing.
  *
- * Login is email→OTP ONLY on mobile (user-directed 2026-10-20): there is no
- * Google button — the app promises one student credential path, proven by
- * mailbox. Branding (logo + position) is centralised in components/ui/Brand.tsx
- * and the AUTH_BRAND config below so re-positioning is a one-line change. */
+ * Login is email→OTP ONLY on mobile (user-directed 2026-10-12 "Option A"): there
+ * is no Google button — the web /login Student tab is Google-first (GIS), but
+ * the app promises one student credential path proven by mailbox. This is
+ * intentionally NOT a ditto; do NOT add Google GIS to RN (the OAuth redirect
+ * would need a custom-tabs path that is out of scope per AGENTS.md §0.2).
+ * Keeping the deep-link redirect intent: see lib/auth-redirect.ts. Branding
+ * (logo + position) is centralised in components/ui/Brand.tsx and the AUTH_BRAND
+ * config below so re-positioning is a one-line change. */
 import React, {useEffect, useState} from 'react';
 import {KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
