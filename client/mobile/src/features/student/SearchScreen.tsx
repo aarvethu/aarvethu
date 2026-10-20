@@ -12,7 +12,11 @@ import {type SearchFilters, useColleges, useStudentProfile, useToggleCompare, us
 
 export function SearchScreen({route, navigation}: any) {
   const initial = route.params || {};
-  const [filters, setFilters] = useState<SearchFilters>({query: initial.query || '', limit: 100, state: initial.state || undefined, category: initial.category || undefined, degree: initial.degree || undefined, branch: initial.branch || undefined});
+  // Seed from the full deep-link filter set (linking.ts) — parity with web
+  // search.tsx, which reads query/state/category/institutionType/degree/branch
+  // from the URL and keeps the rest in sidebar state. A shared link keeps every
+  // filter; unknown/absent params degrade to an unfiltered default, never crash.
+  const [filters, setFilters] = useState<SearchFilters>({query: initial.query || '', limit: 100, state: initial.state || undefined, ownership: initial.ownership || undefined, category: initial.category || undefined, institutionType: initial.institutionType || undefined, degree: initial.degree || undefined, branch: initial.branch || undefined, courseLevel: initial.courseLevel || undefined, sort: initial.sort || undefined, minFee: Number.isFinite(Number(initial.minFee)) && Number(initial.minFee) > 0 ? Number(initial.minFee) : undefined, maxFee: Number.isFinite(Number(initial.maxFee)) && Number(initial.maxFee) > 0 ? Number(initial.maxFee) : undefined, hostel: initial.hostel === '1' || initial.hostel === 'true' ? true : undefined, openOnly: initial.openOnly === '1' || initial.openOnly === 'true' ? true : undefined, availOnly: initial.availOnly === '1' || initial.availOnly === 'true' ? true : undefined});
   const [filterOpen, setFilterOpen] = useState(false);
   const {data, isLoading, error} = useColleges(filters);
   const {data: profile} = useStudentProfile();

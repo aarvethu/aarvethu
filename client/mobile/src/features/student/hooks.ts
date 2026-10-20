@@ -18,6 +18,7 @@ export function useCourseDefinitions() {return useQuery({queryKey: ['course-defi
 export const useApplications = () => useQuery({queryKey: ['applications'], queryFn: () => request<any>('/applications')});
 export const useTimeline = (id: string) => useQuery({queryKey: ['timeline', id], queryFn: () => request<any>(`/applications/${id}/timeline`), enabled: !!id});
 export const usePayments = (id: string) => useQuery({queryKey: ['payments', id], queryFn: () => request<any>(`/applications/${id}/payments`), enabled: !!id});
+export const useRefunds = () => useQuery({queryKey: ['refunds'], queryFn: () => request<any>('/refunds')});
 export const useDrafts = () => useQuery({queryKey: ['drafts'], queryFn: () => request<any>('/applications/drafts')});
 export function useApplicationAction() {const qc = useQueryClient(); return useMutation({mutationFn: ({id, action}: {id: string; action: 'accept-offer' | 'withdraw' | 'cancel-admission'}) => request(`/applications/${id}/${action}`, {method: 'POST'}), onSuccess: (_data, variables) => {qc.invalidateQueries({queryKey: ['applications']}); qc.invalidateQueries({queryKey: ['timeline', variables.id]}); qc.invalidateQueries({queryKey: ['refunds']});}});}
 export const useNotifications = () => useQuery({queryKey: ['notifications'], queryFn: () => request<any>('/notifications')});
@@ -33,7 +34,12 @@ export const useCollegeDetail = (id: string) => useQuery({queryKey: ['college', 
 export const useLegalDoc = (type: string) => useQuery({queryKey: ['legal', type], queryFn: () => request<any>(`/legal/${type}`)});
 export const useGuides = () => useQuery({queryKey: ['guides'], queryFn: () => request<any>('/guides')});
 export const useWallet = () => useQuery({queryKey: ['student-guide-wallet'], queryFn: () => request<any>('/student/guide/wallet')});
-export function useTopUpWallet() {const qc = useQueryClient(); return useMutation({mutationFn: (credits: number) => request('/student/guide/wallet/topup', {method: 'POST', body: JSON.stringify({credits})}), onSuccess: () => qc.invalidateQueries({queryKey: ['student-guide-wallet']})});}
+// Sponsored click billing (AGENTS §3.8c) — mirrors web features/guide/hooks.ts
+// useFireLead. THE server charges a sponsored college's first student view of
+// the day inside this same transaction (catalog.fn_record_college_card_click);
+// the client only announces the open. Fire-and-forget: never block navigation,
+// failure is swallowed exactly like the web card.
+export function useFireLead() {return useMutation({mutationFn: ({collegeId, courseId = '', source = 'college_card'}: {collegeId: string; courseId?: string; source?: string}) => request('/guide/leads/events', {method: 'POST', body: JSON.stringify({college_id: collegeId, course_id: courseId, source})})});}
 export const useGuideRequests = () => useQuery({queryKey: ['student-guide-requests'], queryFn: () => request<any>('/student/guide-requests')});
 export const useStudentGuide = () => useQuery({queryKey: ['student-guide'], queryFn: () => request<any>('/student/guide')});
 export function useCreateGuidanceRequest() {const qc = useQueryClient(); return useMutation({mutationFn: ({collegeId, note}: {collegeId?: string; note?: string}) => request('/student/guide-requests', {method: 'POST', body: JSON.stringify({college_id: collegeId || '', student_note: note || ''})}), onSuccess: () => {qc.invalidateQueries({queryKey: ['student-guide-requests']}); qc.invalidateQueries({queryKey: ['student-guide']}); qc.invalidateQueries({queryKey: ['student-guide-wallet']});}});}

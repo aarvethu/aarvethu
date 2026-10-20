@@ -55,15 +55,18 @@
      if (!checked || !exam) return [];
      const numeric = parseFloat(score);
      const list = cutoffs.filter((c) => c.entrance_exam === exam);
-     return list.map((c) => {
-       const threshold = parseThreshold(c.cutoff);
-       const scoreBased = isScoreBased(c.cutoff);
-       let verdict: 'above' | 'below' | 'unclear' = 'unclear';
-       if (numeric && Number.isFinite(numeric) && threshold !== null) {
-         verdict = numeric >= threshold ? 'above' : 'below';
-       }
-       return { c, threshold, scoreBased, verdict };
-     });
+    return list.map((c) => {
+        const threshold = parseThreshold(c.cutoff);
+        const scoreBased = isScoreBased(c.cutoff);
+        let verdict: 'above' | 'below' | 'unclear' = 'unclear';
+        // One verdict rule on both clients (mobile-parity Phase 7): a verdict is
+        // only ever derived from a score-scale threshold. A rank ("KCET rank 1200")
+        // is not a score and never gets an invented verdict.
+        if (numeric && Number.isFinite(numeric) && threshold !== null && scoreBased) {
+          verdict = numeric >= threshold ? 'above' : 'below';
+        }
+        return { c, threshold, scoreBased, verdict };
+      });
    }, [cutoffs, exam, score, checked]);
  
    return (

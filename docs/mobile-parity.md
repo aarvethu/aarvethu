@@ -21,6 +21,7 @@ autofill, local notifications) is never "fixed" back into a bug.
 | Web | Mobile | Verdict |
 |---|---|---|
 | `STUDENT_BOTTOM_TABS` (Home/Search/Compare/Applications/Profile) + drawer (Cutoff/Saved/Guidelines/Logout) | `StudentTabs` (same 5) + `StudentDrawer` (CutoffPredictor/SavedColleges/Guides/Guidelines/Notifications/Chats) + `linking.ts` | **MATCH** — intentional mirror |
+| Reachability | every route is a shell/sidebar entry or a page deep link | Header bell → `Notifications`; `Chats` in the drawer; `CollegeProfile`/`Apply`/`Chat` are stack screens reached from card CTAs — no orphan screens | **MATCH** |
 | Profile tab default route `target: '/profile?tab=personal'` | `Profile` tab reads `route.params.tab` (default `personal`) | **MATCH** |
 | `/verify-mobile` 428 gate | `VerifyMobileStack` on `user.needs_mobile_verification`; mid-session 428 broadcast → gate (request.ts) | **MATCH** |
 
@@ -49,8 +50,9 @@ autofill, local notifications) is never "fixed" back into a bug.
 | Contract | Web | Mobile | Verdict |
 |---|---|---|---|
 | Query params | `query`, `state`, `ownership`, `institutionType`, `category`, `sort`, `maxFee`, `minFee`, `courseLevel`, `degree`, `branch`, `hostel`/`openOnly`/`availOnly`=1, `limit` | `useColleges` builds the same keys (mock mirrors them) | **MATCH** |
+| Deep-link seeding | reads query/state/category/institutionType/degree/branch from the URL | `linking.ts` parses every filter (query/state/ownership/institutionType/category/sort/minFee/maxFee/courseLevel/degree/branch/hostel/openOnly/availOnly) and `SearchScreen` seeds `useState` from all of them | **MATCH** |
 | Facets | `GET /api/colleges/facets` → `{facets:{ownership,course_level,degree,branch,states}}` | `useSearchFacets` same shape; mock serves it | **MATCH** |
-| Popular streams | `useCollegeCategories` (category + slug + count) | `useCollegeCategories` same shape; mock serves it | **MATCH** |
+| Popular streams | `useCollegeCategories` (category + slug + count), full list | `useCollegeCategories` full list rendered without a 4-count cap | **MATCH** |
 | Ownership DB mapping | `ownershipDbValue` (Deemed University→Deemed, Autonomous→Autonomous College) | Same in `lib/admissions-constants.ts` | **MATCH** |
 | Sort values | `relevance|rating|fees_low|fees_high|placement|score` | `FilterSheet` chip set same values | **MATCH** |
 
@@ -60,6 +62,7 @@ autofill, local notifications) is never "fixed" back into a bug.
 |---|---|---|---|
 | Completion stat | `profileCompletionPct` (5 checks: dob, address, tenth, twelfth, preferred course · 20% each) | `lib/profile-completion.ts` identical | **MATCH** |
 | Sections save | `PATCH /api/student/profile/{personal|academic|preferences}` | `useSaveProfile(section)` same routes | **MATCH** |
+| Preferences payload | `budget`, `hostel`, `study_mode`, `career_interests`, degree/course cascade | same keys — `placement` is **not sent** (Go's `PreferenceInfo` has no such field and would drop it) | **MATCH** |
 | Preferred college course | stored value = derived course name | `college_id` + `course` selects read college detail courses | **MATCH** |
 
 ## 6. Post-login core loop (dashboard / applications / apply)
@@ -68,14 +71,20 @@ autofill, local notifications) is never "fixed" back into a bug.
 |---|---|---|---|
 | Dashboard stats | active = !confirmed/rejected; offers = offer\|confirmed; savedCount; completion% | `DashboardScreen` same definitions | **MATCH** |
 | Recommended | `{limit:3, sort:'rating'}` | same | **MATCH** |
-| Journey checklist | 5-step profile-completion ring with deep links | `GET STARTED` checklist with the 5 same checks + deep links | **MATCH** |
+| Journey checklist | 5-step ring, exact checks: profile exists / tenth+twelfth / saved>0 / apps>0 / any past-submitted | `GET STARTED` same 5 checks + deep links | **MATCH** |
+| Important dates | `GET /student/important-dates`, server caps at 8 (due_date asc, sort_order) | same; rows pressable → open `link` or alert the record | **MATCH** |
 | Application tabs/counts | `APP_TABS` + `STATUS_GROUP`, real counts, `?tab=` deep link | `lib/admissions-constants.ts` + tab counts + `?tab=` | **MATCH** |
 | Sorting | `latest|oldest|az` | same | **MATCH** |
 | `?focus=` | scroll-into-view + ring highlight | scrollToIndex + highlight | **MATCH** |
-| `?pay=1` auto-pay | auto-open application-fee step | auto-run mock-gateway application fee once | **MATCH** (fee step is one action on mobile) |
+| `?pay=1` auto-pay | auto-open the application-fee consent step | auto-open the mobile consent panel (never auto-pays silently) | **MATCH** |
 | Apply fee model | `clamp(application_fee, 0..750) + ₹250 platform` | `ApplyWizardScreen` same model | **MATCH** |
-| Apply consent | terms + refund version snapshot | recorded in the create payload (`terms_version`/`refund_version`) | **MATCH** |
+| Apply consent | two switches + terms/refund version snapshot | recorded in the create payload (`terms_version`/`refund_version`) + consent panels on both apply and the applications card | **MATCH** |
 | Apply prefill | from `useStudentProfile` (tenth/twelfth) | same | **MATCH** |
+| Admission fee leg | card derives `college.admission.admission_fee`, disables the CTA when 0 | card derives the same, consent panel, disabled + copy when unpublished | **MATCH** |
+| Refunds + receipts | `useRefunds` per app, PDF receipt/admission letter | `useRefunds` per app, native Share receipt/admission letter (no jsPDF) | **MATCH + INTENTIONAL** (transport) |
+| Cancel window | GET eligibility probe gates the CTA | same probe, same gate | **MATCH** |
+| Correction banner | amber card + latest `correction_required` note | amber card + latest note | **MATCH** |
+| Per-app chat | Contact College footer chip → thread | Contact College action → `Chat` screen | **MATCH** |
 
 ## 7. Compare / College profile
 
@@ -83,15 +92,15 @@ autofill, local notifications) is never "fixed" back into a bug.
 |---|---|---|---|
 | Compare source | per-id `['college', id]` detail fetch (useQueries) | same | **MATCH** |
 | Compare rows | 12 rows incl. score bar (≥90 green else blue), NAAC, placement %, packages, hostel | `DISPLAY_ROWS` same 12 | **MATCH** |
-| Export | `downloadPDF` | `Share.share` text report (native equivalent — no PDF dep) | **INTENTIONAL** |
+| Export | `downloadPDF` (screen drops *Startup support*/*Career support* but the PDF keeps them) | `Share.share` text report — same source rows, including the same two export-only rows | **MATCH + INTENTIONAL** (RN Share transport instead of jsPDF) |
 | Picker | search-first + Saved / like-first-choice / Popular | search-first + same sections | **MATCH** |
-| College profile | many tabs + **Sponsored** label + score factors + UUID media | tabs incl. fees/placements/hostel + Sponsored badge + score bar + Open in Maps | **MATCH + INTENTIONAL** (Maps autofill is a native advantage) |
+| College profile | many tabs + **Sponsored** label + score factors + UUID media | tabs incl. fees/placements/hostel + **Sponsored**/Trending/Top Choice badge + courses/reviews counts + real `admission_fee` + Open in Maps | **MATCH + INTENTIONAL** (Maps autofill is a native advantage) |
 
 ## 8. Cutoff predictor
 
 | Contract | Web | Mobile | Verdict |
 |---|---|---|---|
-| Parsing | `parseThreshold` + `isScoreBased` | Ported verbatim; rank text → `unclear`, never invented | **MATCH** |
+| Parsing | `parseThreshold` + `isScoreBased` (verdict only when a cutoff is a score threshold, never a rank) | Ported verbatim; rank text → `unclear`, never invented | **MATCH** (single shared rule — the web verdict gate was aligned to mobile's guard) |
 | Prefill | from `academic.marks` | same | **MATCH** |
 | Labels | every verdict "indicative" | same | **MATCH** |
 | `merit_criteria` | shown alongside published text | shown | **MATCH** |
@@ -100,7 +109,7 @@ autofill, local notifications) is never "fixed" back into a bug.
 
 | Contract | Web | Mobile | Verdict |
 |---|---|---|---|
-| Docs | 5 published docs (`/privacy`, `/fees`, `/support-sla`, `/terms`, `/refund-policy`) + versions | GuidelinesScreen renders all 5 + version | **MATCH** |
+| Docs | 5 published docs (`/privacy`, `/fees`, `/support-sla`, `/terms`, `/refund-policy`) + versions | GuidelinesScreen renders all 5 + version; tap opens the full text in an alert | **MATCH** |
 | Lifecycle | STATUS_FLOW/STAGES | same constants + lifecycle card | **MATCH** |
 
 ## 10. Guides — credit/escrow policy
@@ -113,6 +122,7 @@ autofill, local notifications) is never "fixed" back into a bug.
 | Reviewer | star-rating + comment when completed | same | **MATCH** |
 | Guide pricing | `guidance_fee_default` **not shown** (broadcast price is fixed) | removed from UI | **MATCH** |
 | College picker | `?collegeId=` preselect via `useCollegeDetail` | same deep-link param → preselect | **MATCH** |
+| Sponsored placement billing (§3.8c) | `CollegePhotoCard.goView` fires `useFireLead` → `POST /guide/leads/events`; the server bills the college's first daily view in the same tx (never affects the AARVETHU Score) | `CollegePhotoCard.go()` fires the same announce on card opens; `CollegeProfileScreen` fires it once per direct open (`source=profile_view`); card always renders the **Sponsored** label | **MATCH** |
 
 ## 11. Engagement
 
@@ -126,21 +136,26 @@ autofill, local notifications) is never "fixed" back into a bug.
 
 1. **Google-only web login** — mobile is email+OTP student-only (Option A).
 2. **Credential storage** — HTTP-only cookies (web) vs native secure-store bearer.
-3. **Compare export** — web PDF (jsPDF) vs RN `Share` (no new dependency per §3.12).
-4. **Open in Maps / GeoLocate / local notifications** — native OS capabilities.
-5. **Popular-streams labels** — mobile uses the same `/colleges/categories` data;
+3. **Compare export** — web PDF (jsPDF) vs RN `Share` (no new dependency per §3.12);
+   the two export-only data rows (Startup/Career support) are present in both.
+4. **Receipts / admission letter** — web jspdf view/download vs RN `Share` with the
+   same text lines (no new dependency per §3.12).
+5. **Open in Maps / GeoLocate / local notifications** — native OS capabilities.
+6. **Popular-streams labels** — mobile uses the same `/colleges/categories` data;
    ordering/count come from the server on both.
-6. **Mobile retains `transport:"mock"` as its default** until the Phase 2 gateway
+7. **Mobile retains `transport:"mock"` as its default** until the Phase 2 gateway
    cutover (configure.js refusal rules: HTTPS URLs + Android `<pin-set>` + iOS
    `NSPinnedDomains` + bearer grant + attestation).
+8. **Applies the same workflow to the guidelines "tap full text"** — a native alert
+   replaces the web route navigation for in-app convenience (content identical).
 
 ## 13. Drift ledger (remaining, tracked)
 
 | Item | Where | Status | Action |
 |---|---|---|---|
-| Mock `student_preferences.placement` write is dropped by Go (no such field) | `ProfileScreen` preferences payload | **KNOWN** — server-side DTO authoritative | Leave; harmless tolerated key |
 | Guide auto-acquire not exercised in mock (request stays `requested`) | `mockTransport /student/guide-requests` | **KNOWN** sandbox limit | Acquire is a Go consultant flow |
-| Legacy `/auth/otp/*` mock routes | `mockTransport` lines 11–12 | **LEGACY** | Nothing calls them; removable when mock is deleted at cutover |
+| Legacy `/auth/otp/*` mock routes | `mockTransport` | **LEGACY** | Nothing calls them; removable when mock is deleted at cutover |
+| `POST /student/guide/wallet/topup` mock route + the retired student hook | `mockTransport`, `features/student/hooks.ts` | **LEGACY** | Students can never top up (500 free only); the dead `useTopUpWallet` export was removed; the mock route remains until mock deletion at cutover |
 
 Every change to either client must re-check the relevant row above and keep the
 decision from flipping without a recorded user direction.

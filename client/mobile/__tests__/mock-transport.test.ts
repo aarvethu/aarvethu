@@ -12,6 +12,15 @@ describe('mobile mock transport', () => {
     expect(state.profile.compare_list).toEqual(['college-1']);
   });
 
+  it('serves the cancel-admission window probe and lead-event announce', async () => {
+    const app = await mockTransport<{id: string}>('/applications', {method: 'POST', body: JSON.stringify({college_id: 'college-1', course_id: 'course-general'})});
+    const probe = await mockTransport<{eligible: boolean}>(`/applications/${app.id}/cancel-admission`);
+    expect(probe.eligible).toBe(false);
+    await expect(mockTransport(`/applications/${app.id}/cancel-admission`, {method: 'GET'})).resolves.toBeDefined();
+    const lead = await mockTransport<{status?: string}>('/guide/leads/events', {method: 'POST', body: JSON.stringify({college_id: 'college-1', source: 'college_card'})});
+    expect(lead).toBeDefined();
+  });
+
   it('accepts only the documented development OTP', async () => {
     await expect(mockTransport('/auth/email/otp/verify', {method: 'POST', body: JSON.stringify({email: 'student@aarvethu.local', otp: '123456'})})).resolves.toMatchObject({user: {role: 'student'}});
   });

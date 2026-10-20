@@ -1,6 +1,6 @@
 /** Remaining student surfaces: saved colleges, engagement, and legal content. */
 import React, {useState} from 'react';
-import {FlatList, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {CollegePhotoCard} from '@mobile/components/ui/CollegePhotoCard';
 import {LuminaBadge, LuminaCard, LuminaEmpty, LuminaLoading, LuminaScreen, SectionTitle} from '@mobile/components/ui/Lumina';
@@ -51,7 +51,7 @@ export function GuidelinesScreen() {
   if (docs.some(doc => doc[2].isLoading)) {return <LuminaLoading/>;}
   return <LuminaScreen>
     <LuminaCard><SectionTitle>APPLICATION LIFECYCLE</SectionTitle>{STATUS_FLOW.map((status, index) => <View key={status} style={styles.stage}><Text style={styles.stageIndex}>{index + 1}</Text><Text style={styles.stageLabel}>{STATUS_LABEL[status] || status.replaceAll('_', ' ')}</Text></View>)}<Text style={styles.copy}>Your application moves through these stages; you can deep-link each one from the Applications screen.</Text></LuminaCard>
-    {docs.map(([type, title, doc]) => <LuminaCard key={type}><Text style={styles.title}>{title}</Text>{doc?.data?.version ? <Text style={styles.meta}>Version {doc.data.version} · Updated {String(doc.data.updated_at || '').slice(0, 10)}</Text> : null}<Text style={styles.copy}>{doc?.data?.content || 'Document unavailable right now.'}</Text></LuminaCard>)}
+    {docs.map(([type, title, doc]) => <Pressable key={type} onPress={() => Alert.alert(title, `${doc?.data?.version ? `Version ${doc.data.version} · ${String(doc.data.updated_at || '').slice(0, 10)}\n\n` : ''}${doc?.data?.content || 'Document unavailable right now.'}`)}><LuminaCard><Text style={styles.title}>{title}</Text>{doc?.data?.version ? <Text style={styles.meta}>Version {doc.data.version} · Updated {String(doc.data.updated_at || '').slice(0, 10)}</Text> : null}<Text style={styles.copy} numberOfLines={4}>{doc?.data?.content || 'Document unavailable right now.'}</Text><Text style={styles.meta}>Tap for the full text</Text></LuminaCard></Pressable>)}
   </LuminaScreen>;
 }
 function Action({label, onPress}: {label: string; onPress: () => void}) {return <Pressable style={styles.action} onPress={onPress}><Text style={styles.actionText}>{label}</Text></Pressable>;}

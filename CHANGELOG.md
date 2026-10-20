@@ -6,6 +6,73 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-20j — Close the honest-gap items in the mobile parity plan (Phases 1–9)
+
+**Request.** Continue the approved *Mobile Parity Plan* and close the concrete
+gaps the honest verdict flagged: sponsored click billing, the applications
+admissions-fee/consent/refunds/cancel/chat parity, college-profile fee honesty,
+search deep-link + full-streams parity, dashboard journey parity, compare-export
+row parity, one shared cutoff-verdict rule, and removal of the dead student
+top-up surface.
+
+**Files.** `client/mobile/src/features/student/hooks.ts` (new `useFireLead`,
+`useRefunds`; removed dead `useTopUpWallet`); `components/ui/CollegePhotoCard.tsx`
+(Sponsored label + fire-and-forget lead announce on open);
+`features/student/CollegeProfileScreen.tsx` (once-per-mount `profile_view` lead,
+real `admission_fee` row, courses/reviews counts, Trending/Top Choice badge);
+`features/student/ApplicationsScreen.tsx` (admission-fee leg, two-consent payment
+panel with terms/refund versions, refund badges, receipts + admission letter via
+native Share, `GET /applications/{id}/cancel-admission` eligibility gate,
+correction-banner latest note, per-app Contact College → Chat); the admission-fee
+leg reads the wrapped `{college}` detail payload (`college.college.admission.*`) —
+the nesting mobile's `useCollegeDetail` actually returns — so a published fee
+renders and an unpublished one disables the CTA exactly as on web;
+`features/student/DashboardScreen.tsx` (web-exact 5 journey checks, pressable
+Important Dates rows honouring the server `limit` field);
+`features/student/CompareScreen.tsx` (export-only Startup/Career support rows);
+`features/student/FilterSheet.tsx` (full Popular-streams list, no 4-cap);
+`features/student/SearchScreen.tsx` + `app/linking.ts` (parse/seed every search
+filter, incl. numbers + flags); `features/student/ProfileScreen.tsx` (drop the
+Go-dropped `placement` preference key); `features/student/screens.tsx`
+(guidelines tap-for-full-text alert); `features/student/CutoffPredictorScreen.tsx`
+(unchanged — now the single verdict rule); `client/web/src/app/cutoff-predictor/page.tsx`
+(verdict gated on the same `isScoreBased` guard as mobile);
+`client/mobile/src/lib/transports/mockTransport.ts` (mock `POST /guide/leads/events`
+announce + mock `GET /applications/{id}/cancel-admission` window probe);
+`client/mobile/src/lib/transports/gatewayTransport.ts` (dropped the retired top-up
+HIGH_VALUE entry); `docs/mobile-parity.md` (rows + drift ledger closed);
+`__tests__/mock-transport.test.ts` (new coverage).
+
+**What / why.** Every item was a real divergence verified in code (never
+assumed). Sponsored colleges were not billed from the app and the card lacked
+the mandatory label (§3.8c); applications could not pay an admission fee when one
+is published and hardcoded `consent:true`; no refunds/receipts/admission-letter
+or cancel-window probe; `admission_fee` showed a placeholder sentence instead of
+the real number; shared search URLs lost filters and streams were capped at 4;
+the journey ring used different checks than web so the % could never agree;
+the compare export dropped Startup/Career support; web issued verdicts for rank
+cutoffs the mobile correctly left `unclear`; and a dead `useTopUpWallet` hook +
+gateway entry suggested students can buy credits (policy says they cannot). The
+outcome is that both clients now share routes, mutations, guards and derived
+values; the single verdict rule is the mobile guard ported to web.
+
+**Preserved behavior.** The **mock transport stays the mobile default** — the real
+gateway cutover (Phase 0) still requires live creds, the approved bearer grant
+shape, Android `<pin-set>` + iOS `NSPinnedDomains`, and is deliberately NOT
+performed here; `src/data/*.fixtures.ts` and `mockTransport` deletion remain
+gated on cutover (Phase 9). Intentional divergences recorded in
+`docs/mobile-parity.md` §12 (Google-only web login, cookies vs bearer, jsPDF vs
+RN Share, native Maps/location/notifications) are untouched. Payments, credits,
+guides, legal versions, admission-fee policy and the external-server-owned
+business rules are never invented client-side; `Sponsored | Trending | Top Choice`
+are derived from real card fields exactly as web does. No migration (numeric-guard
+is policy) and no new npm dependency.
+
+**Roadmap blocker.** Real sponsored-click billing on the live gateway can only be
+verified post-cutover (`npm run start` with `AARVETHU_TRANSPORT=gateway`), then
+checking `catalog.college_card_clicks` and the wallet debit. Until then the mock
+announce records nothing, by design.
+
 ## 2026-10-20i — Mobile ↔ web functional parity (Phases 0–8 of the approved plan)
 
 **Request.** Implement the approved *Mobile Parity Plan* end-to-end, client-only:

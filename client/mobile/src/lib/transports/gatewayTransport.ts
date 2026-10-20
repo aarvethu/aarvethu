@@ -6,7 +6,7 @@ import type {RequestOptions, Transport} from '../request';
 
 const TIMEOUT = 10_000;
 const RETRIES = [250, 750];
-const HIGH_VALUE = new Set(['/applications', '/payments', '/student/guide/wallet/topup']);
+const HIGH_VALUE = new Set(['/applications', '/payments']);
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 let refreshFlight: Promise<boolean> | null = null;
 

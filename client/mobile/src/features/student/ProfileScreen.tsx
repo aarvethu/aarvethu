@@ -17,7 +17,10 @@ const fields: Record<Exclude<Section, 'account'>, Array<[string, string]>> = {
   personal: [['dob', 'Date of birth'], ['gender', 'Gender'], ['address', 'Address'], ['pin', 'PIN code']],
   academic: [['tenth', 'Class 10 result'], ['tenth_year', 'Class 10 year'], ['twelfth', 'Class 12 result'], ['twelfth_year', 'Class 12 year'], ['diploma', 'Diploma'], ['degree', 'Degree'], ['entrance_exam', 'Entrance exam'], ['marks', 'Exam marks']],
   // stream/degree/course cascade is rendered separately below (platform taxonomy).
-  preferences: [['budget', 'Budget'], ['hostel', 'Hostel preference'], ['placement', 'Placement preference'], ['study_mode', 'Study mode'], ['career_interests', 'Career interests']],
+  // placement is deliberately NOT a field: Go's PreferenceInfo has no such key
+  // (student/model.go) and would silently drop it — a tolerated junk key fixed by
+  // omitting it (mobile-parity drift ledger #141).
+  preferences: [['budget', 'Budget'], ['hostel', 'Hostel preference'], ['study_mode', 'Study mode'], ['career_interests', 'Career interests']],
 };
 
 function Select({label, options, value, onChange}: {label: string; options: readonly string[]; value: string; onChange: (value: string) => void}) {

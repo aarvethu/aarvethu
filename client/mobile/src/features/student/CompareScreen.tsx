@@ -31,6 +31,17 @@ function feeText(college: any): string {
 }
 function scoreColor(score: number): string {return score >= 90 ? T.growth : T.trust;}
 
+// Export-only rows (web compare.tsx PDF_ROWS): Startup support + Career support
+// are dropped from the on-screen table (image fidelity) but kept in the export
+// so no data is lost when the comparison is shared. Same source the web PDF
+// reads (college.startup_flags / career_flags), same "Information not available
+// yet." fallback.
+const EXPORT_ROWS: Array<[string, (college: any) => string]> = [
+  ...DISPLAY_ROWS,
+  ['Startup support', college => (college.startup_flags?.available as string) === 'available' ? 'Available' : (college.startup_flags?.available as string) === 'not_available' ? 'Not available' : 'Information not available yet.'],
+  ['Career support', college => (college.career_flags && Object.values(college.career_flags).some(Boolean)) ? 'Available' : 'Information not available yet.'],
+];
+
 export function CompareScreen({navigation}: any) {
   const {data: profile, isLoading} = useStudentProfile();
   const toggle = useToggleCompare();
@@ -51,7 +62,7 @@ export function CompareScreen({navigation}: any) {
     details.forEach(college => {
       lines.push('');
       lines.push(`• ${college.name} (${college.city}, ${college.state})`);
-      DISPLAY_ROWS.forEach(([name, read]) => lines.push(`${name}: ${read(college)}`));
+      EXPORT_ROWS.forEach(([name, read]) => lines.push(`${name}: ${read(college)}`));
     });
     try {await Share.share({message: lines.join('\n')});} catch { /* Share dismissal is not an error. */ }
   }
