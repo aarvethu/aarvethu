@@ -6,6 +6,53 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-21 — Go bearer-grant session cutover: app refresh + mobile-verify + CSRF
+
+**Request.** Make the app's "GCP-lifetime but much secure" session actually work
+against the live gateway: the upon reader confirmed prod Go is live
+(`/healthz` 200, postgres/valkey ok, catalog 6 verified/4 public) and the 30-day
+sliding session model already exists server-side (access 15m, refresh 30d
+rolling + rotation; `TestSessionTTLInvariant`) — but two integration gaps made it
+unreachable from the native app.
+
+**Files.** `server/internal/platform/middleware/auth.go` (new exported
+`BearerToken(r)` — the single cookie-vs-bearer split rule);
+`server/internal/platform/middleware/csrf.go` (skip the double-submit pair when
+an `Authorization: Bearer` header is present — no ambient cookies exist to
+protect and a cross-site request cannot forge the header; `Auth` remains the
+gate); `server/internal/domain/identity/handler.go` (`POST /auth/refresh` and
+`POST /auth/student/mobile/verify` now accept the token from a Bearer header and
+return the rotated grant in the JSON body via the existing `MintResponse`,
+skipping cookie churn; the browser cookie responses are byte-identical);
+`server/internal/domain/identity/dto.go` (MintResponse doc); CSRF/auth tests +
+`docs/mobile-parity.md` (§4 session row + §13 drift ledger).
+
+**What / why.** The mobile client authenticates with a bearer grant in the OS
+secure-store and calls `POST /auth/refresh` with `Authorization: Bearer`, but
+Go read the refresh token **only** from the `aarvethu_rt` cookie and returned
+tokens only as cookies — so on the live gateway the app's refresh 401'd and the
+session died after the 15-minute access TTL instead of rolling. The bearer
+`/auth/student/mobile/verify` returned only `{user}` (tokens → cookies the app
+cannot read), so the 428 mobile gate could not clear. And the CSRF middleware
+rejected every bearer mutation by design (native apps hold no HttpOnly cookie
+pair to double-submit). All three are now served for a cookie-less bearer
+caller; the browser paths never trigger the bearer branch (web sends no
+Authorization header — verified by grep) and are unchanged.
+
+**Preserved behavior.** Browser login/refresh/mobile-verify responses are
+byte-identical (same cookies, same `AuthResponse{user}` body). CSRF still fully
+protects every cookie-authenticated browser mutation; the skip is scoped to
+`Authorization: Bearer` exactly (Basic/bare headers still require the pair —
+tested). Session policy unchanged: 15m access / 30d sliding refresh / rotation.
+Nothing about `OTP_EMAIL_SECRET`, Vercel OTP routes, goals or credits changed.
+
+**Roadmap blocker.** The app's `transport:"mock"` default + empty
+`AARVETHU_GATEWAY_URL`/`AARVETHU_WEB_URL` + missing `<pin-set>`/`NSPinnedDomains`
+still gate the Phase 0 cutover (`configure.js` refuses); once flipped, the new
+bearer branches are exercised by a real device session. Mobile logout clears
+the device store but does not revoke the server session row yet (app does not
+send the refresh token on logout) — tracked in `docs/mobile-parity.md` §13.
+
 ## 2026-10-20j — Close the honest-gap items in the mobile parity plan (Phases 1–9)
 
 **Request.** Continue the approved *Mobile Parity Plan* and close the concrete

@@ -117,3 +117,33 @@ func TestAuthProtectedRoutePassesWithoutCookie(t *testing.T) {
 		t.Fatalf("GET /api/student/profile with no cookie: got %d, want 200", rr.Code)
 	}
 }
+
+func TestBearerToken(t *testing.T) {
+	// The shared cookie-vs-bearer split: only an Authorization: Bearer header
+	// yields the raw token (case-insensitive scheme, trimmed). Basic/absent
+	// headers yield "" so the CSRF/Auth gates stay as strict as before.
+	cases := []struct {
+		name string
+		head string
+		want string
+	}{
+		{"absent", "", ""},
+		{"upper bearer", "Bearer token123", "token123"},
+		{"lower bearer", "bearer abc", "abc"},
+		{"mixed case", "bEaReR xyz", "xyz"},
+		{"trailing space", "Bearer  spaced-token ", "spaced-token"},
+		{"basic not bearer", "Basic dXNlcjpwYXNz", ""},
+		{"bare word", "token123", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/api/auth/me", nil)
+			if tc.head != "" {
+				req.Header.Set("Authorization", tc.head)
+			}
+			if got := BearerToken(req); got != tc.want {
+				t.Errorf("BearerToken(%q) = %q, want %q", tc.head, got, tc.want)
+			}
+		})
+	}
+}

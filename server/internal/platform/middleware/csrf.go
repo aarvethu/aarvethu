@@ -33,10 +33,18 @@ import (
 //   - logout — logout-CSRF is a nuisance-class attack (it only ever signs a user
 //     out); blocking it would strand users with dead sessions. Clearing the
 //     session requires no CSRF pair.
+//
+// Native mobile clients never require the double-submit pair. They authenticate
+// with an Authorization: Bearer grant held in the OS secure store — there are no
+// ambient cookies to protect, and a cross-site request cannot forge an unknown
+// bearer header (CSRF exists only to defend browsers whose credentials ride
+// along in cookies). So when a Bearer header is present, the pair is skipped and
+// Auth (next in the chain) is the gate. This is the mobile cutover path, not a
+// weakening of the browser defense.
 func CSRF(client valkey.Client) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if isMutationMethod(r.Method) && !isCSRFExempt(r.URL.Path) {
+			if isMutationMethod(r.Method) && !isCSRFExempt(r.URL.Path) && BearerToken(r) == "" {
  				cookieValue := readCSRFCookie(r)
  				headerValue := r.Header.Get("X-CSRF-Token")
  				if cookieValue == "" || headerValue == "" || cookieValue != headerValue {

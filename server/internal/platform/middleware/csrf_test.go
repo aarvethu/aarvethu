@@ -86,6 +86,47 @@ func TestCSRFGetAlwaysPasses(t *testing.T) {
 	}
 }
 
+func TestCSRFNonExemptPostBearerClientPasses(t *testing.T) {
+	// Native mobile clients authenticate with an Authorization: Bearer grant
+	// held in the OS secure store — there are no ambient cookies to protect and
+	// a cross-site request cannot forge the header. The mobile cutover requires
+	// the double-submit pair to be skipped for these callers; Auth (next in the
+	// chain) remains the gate on the token itself.
+	req := httptest.NewRequest(http.MethodPost, "/api/student/profile", nil)
+	req.Header.Set("Authorization", "Bearer some-grant-token")
+	rr := httptest.NewRecorder()
+	CSRF(nil)(testHandler()).ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("bearer POST without CSRF pair: got %d, want 200", rr.Code)
+	}
+}
+
+func TestCSRFNonExemptPostBearerSkippedForAllMutationVerbs(t *testing.T) {
+	// The bearer skip must cover PATCH/PUT/DELETE too — the mobile app mutates
+	// profile, saved/compare, applications and payments through all of them.
+	for _, method := range []string{http.MethodPost, http.MethodPatch, http.MethodPut, http.MethodDelete} {
+		req := httptest.NewRequest(method, "/api/student/profile", nil)
+		req.Header.Set("Authorization", "Bearer token-abcd")
+		rr := httptest.NewRecorder()
+		CSRF(nil)(testHandler()).ServeHTTP(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Errorf("%s bearer without CSRF pair: got %d, want 200", method, rr.Code)
+		}
+	}
+}
+
+func TestCSRFNonExemptPostNonBearerAuthHeaderRejected(t *testing.T) {
+	// An Authorization header that is NOT a bearer grant must not unlock the
+	// mutation — the skip is narrowly scoped to the mobile bearer path.
+	req := httptest.NewRequest(http.MethodPost, "/api/student/profile", nil)
+	req.Header.Set("Authorization", "Basic dXNlcjpwYXNz")
+	rr := httptest.NewRecorder()
+	CSRF(nil)(testHandler()).ServeHTTP(rr, req)
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("non-bearer Authorization POST without CSRF pair: got %d, want 403", rr.Code)
+	}
+}
+
 func TestCSRFPatchPutAndDelete(t *testing.T) {
 	// PATCH, PUT and DELETE are mutations too and must be enforced (PUT covers
 	// PUT /college/categories + PUT /college/food-menu/{day}).

@@ -116,6 +116,9 @@ type GoogleMintRequest struct {
 // MintResponse is the bridge's reply: the user plus the freshly issued tokens.
 // The browser session consumes them as httpOnly cookies (also set on this
 // response); the mobile app consumes the JSON body tokens as a bearer grant.
+// It is reused by the mobile bearer branches of /auth/refresh and
+// /auth/student/mobile/verify, which return token-bearing JSON to a cookie-less
+// native client instead of setting cookies (user-directed cutover, 2026-10-21).
 type MintResponse struct {
 	User         User   `json:"user"`
 	AccessToken  string `json:"access_token"`

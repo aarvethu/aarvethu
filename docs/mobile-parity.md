@@ -31,7 +31,7 @@ autofill, local notifications) is never "fixed" back into a bug.
 |---|---|---|---|
 | Student login | Google GIS (Continue with Google, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`) | Email → OTP (login/OTP lifecycle on Vercel, HMAC mint on Go) | **INTENTIONAL** (Option A, user-directed 2026-10-12) — do **not** add GIS to RN. See `client/mobile/src/features/student/auth-screens.tsx` header comment. |
 | Guide/College login | Email → OTP (same routes) | n/a — app is student-only | **INTENTIONAL** |
-| Session | Cookie `aarvethu_at/rt/csrf` + `POST /auth/refresh` single-flight | Bearer `access_token`/`refresh_token` in native secure store + `gatewayTransport.refreshOnce()` | **INTENTIONAL** (different credential store) |
+| Session | Cookie `aarvethu_at/rt/csrf` + `POST /auth/refresh` single-flight | Bearer `access_token`/`refresh_token` in native secure store + `gatewayTransport.refreshOnce()` | **INTENTIONAL** (different credential store) — server now serves the bearer branch: `POST /auth/refresh` and `POST /auth/student/mobile/verify` accept an `Authorization: Bearer` grant and return the rotated tokens in the JSON body (`MintResponse`), skipping cookies; CSRF skips the double-submit pair for bearer callers (2026-10-21). Browser cookie responses are byte-identical. |
 | Blur-validate email | `lib/email.ts` `isEmailShape/emailError` | Shared `lib/email.ts` (mirrored, same copy) on LoginScreen | **MATCH** |
 | Pending redirect | `lib/auth-redirect.ts` sanitize + 15-min expiry | `lib/auth-redirect.ts` (new, mirrored) + post-login navigation | **MATCH** |
 | Email shape policy | free-mail blocks for college/organisation identities | `lib/college-email.ts` mirrored | **MATCH** (app is student-only; policy applies to college surfaces only) |
@@ -156,6 +156,7 @@ autofill, local notifications) is never "fixed" back into a bug.
 | Guide auto-acquire not exercised in mock (request stays `requested`) | `mockTransport /student/guide-requests` | **KNOWN** sandbox limit | Acquire is a Go consultant flow |
 | Legacy `/auth/otp/*` mock routes | `mockTransport` | **LEGACY** | Nothing calls them; removable when mock is deleted at cutover |
 | `POST /student/guide/wallet/topup` mock route + the retired student hook | `mockTransport`, `features/student/hooks.ts` | **LEGACY** | Students can never top up (500 free only); the dead `useTopUpWallet` export was removed; the mock route remains until mock deletion at cutover |
+| Mobile logout clears the device store but does not revoke the Go session row | `client/mobile/src/lib/auth.tsx` logout, `server/internal/domain/identity/handler.go` Logout | **KNOWN** follow-up (2026-10-21) | The app does not send the refresh token on logout; the orphaned session expires with the 30-day rolling TTL. Revoking on logout = app sends `refresh_token` to `POST /auth/logout` (add a bearer branch to the handler, same pattern as refresh) at a later cutover change |
 
 Every change to either client must re-check the relevant row above and keep the
 decision from flipping without a recorded user direction.

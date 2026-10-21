@@ -108,6 +108,12 @@ func (h *Handler) verifyProofTokens(req RegisterRequest) error {
 // removed with the email-OTP rework (user-directed, 2026-10-11).
 
 // Refresh handles POST /auth/refresh.
+//
+// The refresh token arrives in the aarvethu_rt httpOnly cookie for the browser.
+// The native mobile app presents it as Authorization: Bearer (it has no cookie
+// jar) and needs the rotated tokens back in the JSON body, exactly like
+// MintResponse, so the secure-store grant stays in sync. The browser cookie
+// response is byte-identical to before.
 func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 	tx := pmw.GetTx(r.Context())
 	if tx == nil {
@@ -115,9 +121,14 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Read refresh token from cookie
-	cookie, err := r.Cookie("aarvethu_rt")
-	if err != nil || cookie.Value == "" {
+	bearer := pmw.BearerToken(r)
+	refreshToken := ""
+	if bearer != "" {
+		refreshToken = bearer
+	} else if cookie, err := r.Cookie("aarvethu_rt"); err == nil && cookie.Value != "" {
+		refreshToken = cookie.Value
+	}
+	if refreshToken == "" {
 		phttp.Error(w, http.StatusUnauthorized, "no refresh token")
 		return
 	}
@@ -125,16 +136,25 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 	ip := pmw.ClientIP(r, h.rateCfg)
 	ua := r.UserAgent()
 
-	user, access, refresh, err := h.svc.Refresh(r.Context(), tx, cookie.Value, ip, ua)
+	user, access, refresh, err := h.svc.Refresh(r.Context(), tx, refreshToken, ip, ua)
 	if err != nil {
 		var apiErr *phttp.APIError
 		if errors.As(err, &apiErr) && apiErr.Status == http.StatusUnauthorized {
 			// A rotated, expired, or revoked refresh token cannot recover this
-			// browser session. Remove both cookies so the client does not retry a
-			// dead session forever.
-			ClearAuthCookies(w, h.isProduction)
+			// browser session. Clear the cookies so the browser does not retry a
+			// dead session forever (a bearer client clears its own store on the
+			// 401 and stops).
+			if bearer == "" {
+				ClearAuthCookies(w, h.isProduction)
+			}
 		}
 		phttp.WriteError(w, err)
+		return
+	}
+
+	// Bearer client: hand back the rotated grant in the body, no cookie churn.
+	if bearer != "" {
+		phttp.JSON(w, http.StatusOK, MintResponse{User: *user, AccessToken: access, RefreshToken: refresh})
 		return
 	}
 
@@ -339,7 +359,9 @@ func (h *Handler) StudentMobileRequest(w http.ResponseWriter, r *http.Request) {
 }
 
 // StudentMobileVerify handles POST /auth/student/mobile/verify — authenticated
-// student only; records the mobile and rolls the tokens so the gate clears.
+// student only; records the mobile and rolls the tokens so the gate clears. A
+// native bearer caller gets the rolled grant in the JSON body (MintResponse);
+// the browser keeps the cookie response.
 func (h *Handler) StudentMobileVerify(w http.ResponseWriter, r *http.Request) {
 	tx := pmw.GetTx(r.Context())
 	if tx == nil {
@@ -359,6 +381,10 @@ func (h *Handler) StudentMobileVerify(w http.ResponseWriter, r *http.Request) {
 		pmw.ClientIP(r, h.rateCfg), r.UserAgent())
 	if err != nil {
 		phttp.WriteError(w, err)
+		return
+	}
+	if pmw.BearerToken(r) != "" {
+		phttp.JSON(w, http.StatusOK, MintResponse{User: *user, AccessToken: access, RefreshToken: refresh})
 		return
 	}
 	pmw.IssueCSRFToken(w, h.isProduction, ttl)

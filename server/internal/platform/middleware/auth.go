@@ -53,17 +53,26 @@
  	}
  }
  
- func extractToken(r *http.Request) string {
- 	// 1. Cookie (browser client)
- 	if cookie, err := r.Cookie("aarvethu_at"); err == nil && cookie.Value != "" {
- 		return cookie.Value
- 	}
- 	// 2. Authorization header (non-browser client)
- 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
- 		return strings.TrimPrefix(h, "Bearer ")
- 	}
- 	return ""
- }
+func extractToken(r *http.Request) string {
+	// 1. Cookie (browser client)
+	if cookie, err := r.Cookie("aarvethu_at"); err == nil && cookie.Value != "" {
+		return cookie.Value
+	}
+	// 2. Authorization header (non-browser client)
+	return BearerToken(r)
+}
+
+// BearerToken returns the raw token from an Authorization: Bearer header, or ""
+// when absent. Exported for the CSRF middleware and the identity handlers so the
+// whole stack branches the SAME cookie-vs-bearer split Auth performs, instead of
+// each layer re-implementing its own prefix check (server-architecture.md §4.1).
+func BearerToken(r *http.Request) string {
+	h := r.Header.Get("Authorization")
+	if len(h) > len("Bearer ") && strings.EqualFold(h[:len("Bearer ")], "Bearer ") {
+		return strings.TrimSpace(h[len("Bearer "):])
+	}
+	return ""
+}
  
 type jwtClaims struct {
 	UserID    string `json:"user_id"`
