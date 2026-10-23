@@ -6,6 +6,40 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-23c — Landing hero stats: one continuous card, four real counts
+
+**Request.** Match the landing hero reference: the stats must be a single
+combined continuous card (not six separate tiles), use the platform's
+`ed.*` colours, and show the right exact current numbers from a real public GET
+endpoint — no invented figures or mocks.
+
+**Files.** `client/web/src/components/landing/hero-stat-band.tsx` (rewritten:
+one `ed-card` surface with a `gap-px bg-ed-line` inner grid, four cells —
+Colleges & Institutions / Courses / Students Supported / Applications Tracked —
+2-up below `md` and 4-up at `md+`, compact labels and icon boxes, skeleton
+mirrors the card, `—` on failure); `client/web/src/app/landing-view.tsx` (moved
+`<HeroStatBand />` inside the hero `<section>` in a shared `PAGE_CONTAINER`
+wrapper, removed the separate post-hero band, updated the region comment);
+`docs/client-web-architecture.md` §6.1c row + §6.1bo; this entry.
+
+**What / why.** The old six-tile strip read as six independent cards and was
+placed outside the hero. It is now one continuous paper card inside the cream
+hero, with the shared hairline as internal dividers and every value taken from
+the existing public `GET /api/colleges/stats`
+(`platform.fn_public_platform_stats()`, migration 028): verified colleges,
+courses, students and applications. The three fixed trust claims were removed
+because the request asked for exact current numbers only; nothing was invented.
+
+**Preserved behavior.** Same public endpoint, same ISR seeding
+(`usePlatformStats(initialStats, 5min)`, `revalidate = 60`), same `—` failure
+fallback and skeleton-before-data behaviour, same `ed.*` tokens and
+`PAGE_CONTAINER`. No server, route, migration, env or dependency change. Other
+landing regions (search, trending chips, partner rails, college tabs, hero
+image) are untouched.
+
+**Roadmap blocker.** None. Any additional counter would need a new server
+aggregate; the card intentionally stays within the four fields the API returns.
+
 ## 2026-10-23b — Landing hero stat band: blue band treatment
 
 **Request.** The six-tile stat band is its own section below the hero; make its

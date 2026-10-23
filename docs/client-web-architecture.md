@@ -351,7 +351,7 @@ the hero file; flip to a baked-in script if the hero is re-exported with it.
 | H1 "Find the Right College for a **Brighter You.**" | left-aligned; trailing words amber (`#FFB347`) | static copy |
 | White search pill | input + location (**shared Lumina `SelectMenu`**, full 28 states + UTs from `lib/india.ts`; superseded the invisible native `<select>` + `useSearchFacets` on 2026-10-11, §6.1ax) + orange `Search →` | real `/search?query=/?state=`; static list, no per-view facets fetch |
 | Trending chips ×6 | static labels → `/search?query=<chip>` (honest zero-results possible) | real links |
-| Hero stat band ×6 | `components/landing/hero-stat-band.tsx` (2026-10-23, §6.1bo): three **real** aggregate tiles (colleges / courses / students) + three fixed trust claims (Verified Information / No Paid Rankings / Trusted by Students & Institutions) that render **no invented number**; `StudentSkeleton` while loading, `—` on a failed read | `usePlatformStats()` (`/colleges/stats`, migration 028) for the three counts; static copy for the claims |
+| Hero stats card ×4 | `components/landing/hero-stat-band.tsx` (2026-10-23c, §6.1bo): **one continuous card inside the hero** (not separate tiles), hairline `gap-px` dividers, all four **real** aggregates (colleges / courses / students / applications); `StudentSkeleton` while loading, `—` on a failed read | `usePlatformStats()` (`/colleges/stats`, migration 028) |
 | "Trusted by N students" | CSS-initials avatars (no fake photos) + **real** students count | `usePlatformStats()` |
 | Quick actions ×6 | Find→`/search` · Compare→`/compare` · Courses→`/search` · Fees→`/search?sort=fees_low` · Trends→`/cutoff-predictor` · Verify→`/about` | real routes |
 | Popular Colleges | **tabbed card** (user-directed deviation 2026-10-10, §6.1as): title **"Popular Colleges"** `text-2xl font-bold` + blue **"View all colleges →"** → `/search`; segmented `LandingCollegeTabs` strip (`components/landing-college-tabs.tsx`) — leading **All** + one tab per verified category (`categoryDisplayName()` of `GET /api/colleges/categories`) — sits on top of one `StudentCard` (`-mt-4`, active tab = solid action-orange `rounded-t-xl` segment that tucks behind the card face — no tail, no orange on white; inactive = `C.bubble` pills, `.aur-hide-scrollbar` horizontal scroll); picking a tab filters in place via `useColleges({limit:8, sort:'rating', category})` with `placeholderData` on the public limiter class, the **All** query key byte-identical to the ISR-seeded key; rail cards are strict `w-[270px] shrink-0` (count/viewport-independent, §3.8); **floating white circular arrows** now inside the card; skeleton/empty/error live inside the card; card = `h-40` photo + white **badge pill overlaid top-left ON the photo** (colored icon + label), bold name, blue-pin location, ownership pill + **real NAAC pill**, two-column **stat grid** (Courses + Reviews), **orange** outline `View Details →` → `/colleges/:id` | real `GET /api/colleges` (+ `GET /api/colleges/categories` for the tabs) |
@@ -4041,27 +4041,34 @@ discard action and calls the existing typed-reason delete. Sections, food-menu
 days and logo/cover are upserts and re-run on retry so late edits are saved;
 course rows and gallery photos are appends and are keyed/skipped once written.
 
-### §6.1bo Landing hero stat band — real counts, honest claims (2026-10-23)
-The retired 2026-09-11 `Stat row ×4` is replaced by a six-tile band directly
-between the hero section and `LuminaPageShell`
-(`components/landing/hero-stat-band.tsx`). It is the landing reference's trust band, but only the
-three values the platform actually owns are numbers:
+### §6.1bo Landing hero stats card — one continuous card, four real counts (2026-10-23c)
+The 2026-10-23 six-tile band and its 2026-10-23b blue treatment are superseded
+(user-directed 2026-10-23c): the landing hero now owns **one continuous stats
+card** rendered inside the hero section itself, below the H1/search/chips and
+hero-image columns (`components/landing/hero-stat-band.tsx`). It is no longer a
+separate full-width band between the hero and `LuminaPageShell`.
 
-| Tile | Value | Source |
+Every displayed value is a real aggregate from the existing public
+`GET /colleges/stats` (`platform.fn_public_platform_stats()`, migration 028):
+
+| Cell | Value | Source |
 |---|---|---|
-| Colleges & Institutions | `verified_colleges` | `GET /colleges/stats` (migration 028) |
+| Colleges & Institutions | `verified_colleges` | `GET /colleges/stats` |
 | Courses | `courses` (non-archived courses of verified colleges) | same |
 | Students Supported | `students` (non-suspended student accounts) | same |
-| Verified Information | **no number** | fixed platform claim |
-| No Paid Rankings | **no number** | fixed platform claim |
-| Trusted by Students & Institutions | **no number** | fixed platform claim |
+| Applications Tracked | `applications` (total tracked applications) | same |
+
+The card is one `ed-card` surface (`bg-ed-paper` / `border-ed-line`) whose inner
+grid uses `gap-px bg-ed-line`, so the hairline dividers are the card's own
+platform line colour — there are no per-tile borders, gaps or second card
+surface. Cells are 2-up below `md` (a 2×2 block) and 4-up at `md+`, with compact
+`text-[10px]`/`sm:text-[11px]` labels and a 40/44px `bg-ed-sky text-ed-blue`
+icon box so long labels stay readable down to 320px. Values are
+`font-display text-ed-blue`, labels `text-ed-body`; only `ed.*` tokens are used.
 
 `usePlatformStats(initialStats, 5min)` reuses the page's ISR seed, so a view adds
-no upstream read; without a seed the band lays out six `StudentSkeleton` tiles
-shaped like the real ones, and a failed read renders `—` instead of a fabricated
-count. It is a full-width `bg-ed-blue` band (user-directed 2026-10-23b) with
-translucent `bg-white/10` tiles, `border-white/20`, white values and
-`text-white/80` labels, so the strip reads royal blue against the cream hero and
-the shell below. It still uses only existing `ed.*` tokens, the shared
-`PAGE_CONTAINER` and the `rounded-2xl` scale, and is not used in consoles. No
-server, route, migration, env or dependency changed, and no new mock was added.
+no upstream read; without a seed the card lays out four `StudentSkeleton` cells
+shaped like the real ones, and a failed read renders `—` in each value instead of
+a fabricated count. The three former fixed trust claims are gone because the
+request was for exact current numbers only. No server, route, migration, env or
+dependency changed, and no new mock was added.

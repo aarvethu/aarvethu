@@ -14,10 +14,10 @@
 //   Search pill    → input + location (shared Lumina `SelectMenu`, full India
 //                    states + UTs from lib/india.ts) + orange Search →
 //   Trending chips → static labels → /search?query=<chip>
-//   Hero stat band → six-tile trust band (2026-10-23): real aggregates for
-//                    colleges / courses / students (GET /colleges/stats,
-//                    migration 028) + three fixed platform claims, no invented
-//                    numbers (components/landing/hero-stat-band.tsx)
+//   Hero stats     → one continuous card inside the hero (2026-10-23c): the
+//                    four real aggregates the public GET /colleges/stats owns
+//                    — colleges / courses / students / applications
+//                    (migration 028, components/landing/hero-stat-band.tsx)
 //   Trusted-by     → CSS-initials avatars (no fake photos) + real students count
 //   Popular        → tabbed card (2026-10-10, §6.1c/§6.1as): a segmented strip
 //                    (All + categoryDisplayName() of GET /api/colleges/categories)
@@ -60,7 +60,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { T, C } from '@/lib/tokens';
+import { T, C, PAGE_CONTAINER } from '@/lib/tokens';
 import { CardRail, EmptyState, SectionHeader, SelectMenu } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { useColleges } from '@/hooks/use-colleges';
@@ -352,10 +352,12 @@ export default function LandingView({
             </div>
           </div>
         </div>
-      </section>
 
-      {/* ═══ Hero stat band — real platform aggregates + fixed trust claims ═══ */}
-      <HeroStatBand initialStats={initialStats} />
+        {/* ═══ Stats card — four real platform aggregates, one continuous card ═══ */}
+        <div className={`relative ${PAGE_CONTAINER}`}>
+          <HeroStatBand initialStats={initialStats} />
+        </div>
+      </section>
 
       <LuminaPageShell maxWidth="page" dock={false} className="!p-0">
 
