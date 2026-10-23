@@ -4059,7 +4059,9 @@ three values the platform actually owns are numbers:
 `usePlatformStats(initialStats, 5min)` reuses the page's ISR seed, so a view adds
 no upstream read; without a seed the band lays out six `StudentSkeleton` tiles
 shaped like the real ones, and a failed read renders `—` instead of a fabricated
-count. The component is editorial-token only (`bg-ed-paper` tiles,
-`border-ed-line`, `text-ed-ink`/`text-ed-body`, `bg-ed-sky`/`text-ed-blue` icon
-boxes, `rounded-2xl`, shared `PAGE_CONTAINER`) and is not used in consoles. No
+count. It is a full-width `bg-ed-blue` band (user-directed 2026-10-23b) with
+translucent `bg-white/10` tiles, `border-white/20`, white values and
+`text-white/80` labels, so the strip reads royal blue against the cream hero and
+the shell below. It still uses only existing `ed.*` tokens, the shared
+`PAGE_CONTAINER` and the `rounded-2xl` scale, and is not used in consoles. No
 server, route, migration, env or dependency changed, and no new mock was added.

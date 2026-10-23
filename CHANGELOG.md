@@ -6,6 +6,28 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-23b — Landing hero stat band: blue band treatment
+
+**Request.** The six-tile stat band is its own section below the hero; make its
+cream/white background blue.
+
+**Files.** `client/web/src/components/landing/hero-stat-band.tsx` (band
+background `bg-ed-cream` → `bg-ed-blue`; tiles from opaque `bg-ed-paper` /
+`border-ed-line` / ink text to translucent `bg-white/10` / `border-white/20` /
+white text; icon boxes to `bg-white/15 text-white`); `docs/client-web-architecture.md`
+§6.1bo; this entry.
+
+**What / why.** The strip now reads as a deliberate royal-blue trust band between
+the cream hero and the page shell, matching the existing solid-blue landing
+language (Why AARVETHU), while white values and `text-white/80` labels keep the
+counts and claims legible. The loading skeleton branch uses the same blue band so
+there is no cream→blue flash before the ISR/client data paints.
+
+**Preserved behavior.** Same six tiles, same real `GET /colleges/stats`
+aggregates, same ISR seeding, same `—` failure fallback and no invented numbers.
+No `ed.*` token, server, route, migration, env or dependency changed; the hero,
+search, partner rails and every other landing region are untouched.
+
 ## 2026-10-23 — Landing hero stat band: real counts, honest claims
 
 **Request.** Replace the retired/commented four-tile landing stat row with the

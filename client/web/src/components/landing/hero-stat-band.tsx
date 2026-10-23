@@ -1,4 +1,8 @@
-// hero-stat-band.tsx — landing-page trust band (six tiles).
+// hero-stat-band.tsx — landing-page blue trust band (six tiles).
+//
+// A full-width `bg-ed-blue` band directly below the cream hero (user-directed
+// 2026-10-23b), with translucent white tiles so the whole strip reads royal blue
+// and still keeps white text legible.
 //
 // Three tiles are real platform aggregates from usePlatformStats()
 // (GET /colleges/stats, migration 028): verified colleges, courses and students.
@@ -39,7 +43,7 @@ export function HeroStatBand({ initialStats }: HeroStatBandProps) {
   // tiles instead of pulsing forever.
   if (!stats && !isError) {
     return (
-      <section aria-label="Platform at a glance" className="border-y border-ed-line bg-ed-cream">
+      <section aria-label="Platform at a glance" className="bg-ed-blue">
         <div className={`${PAGE_CONTAINER} py-6 md:py-8`}>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -63,28 +67,28 @@ export function HeroStatBand({ initialStats }: HeroStatBandProps) {
   ];
 
   return (
-    <section aria-label="Platform at a glance" className="border-y border-ed-line bg-ed-cream">
+    <section aria-label="Platform at a glance" className="bg-ed-blue">
       <div className={`${PAGE_CONTAINER} py-6 md:py-8`}>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
           {tiles.map((tile) => (
             <li
               key={tile.label}
-              className="flex h-full min-h-[92px] items-center gap-3 rounded-2xl border border-ed-line bg-ed-paper p-4"
+              className="flex h-full min-h-[92px] items-center gap-3 rounded-2xl border border-white/20 bg-white/10 p-4"
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ed-sky text-ed-blue">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
                 {tile.icon}
               </span>
               <span className="min-w-0">
                 {tile.value && (
-                  <span className="block text-2xl font-bold leading-none tracking-tight text-ed-ink">
+                  <span className="block text-2xl font-bold leading-none tracking-tight text-white">
                     {tile.value}
                   </span>
                 )}
                 <span
                   className={
                     tile.value
-                      ? 'mt-1.5 block text-xs font-medium leading-snug text-ed-body'
-                      : 'block text-sm font-semibold leading-snug text-ed-ink'
+                      ? 'mt-1.5 block text-xs font-medium leading-snug text-white/80'
+                      : 'block text-sm font-semibold leading-snug text-white'
                   }
                 >
                   {tile.label}
