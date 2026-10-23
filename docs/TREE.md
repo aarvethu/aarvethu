@@ -132,6 +132,8 @@ client/web/
     │   ├── how-it-works.tsx       # Landing 6-step journey band (vertical mobile / horizontal desktop), royal blue, framer-motion, 2-line type-h1 header (§6.1am, §6.1ax)
     │   ├── why-aarvethu.tsx       # Landing "Why AARVETHU?" four-card solid-royal-blue value grid (no hover/click), left icon tiles (§6.1aq, §6.1ax)
     │   ├── landing-confusion-band.tsx # Landing orange-tint reassurance band, full-bleed uncropped illustration (§6.1ao)
+    │   ├── landing/               # Landing-only blocks
+    │   │   └── hero-stat-band.tsx # Six-tile hero trust band: real aggregates + fixed claims (§6.1bo)
     │   └── ui/
     │       ├── index.tsx          # Barrel: Card, Btn, Pill, Modal, Field, TInput, TSelect, SelectMenu, SearchSelect, SectionHeader…
     │       ├── dual-range.tsx     # DualRange — accessible min/max slider (search Fee, §6.1f)

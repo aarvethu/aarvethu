@@ -6,6 +6,38 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-23 — Landing hero stat band: real counts, honest claims
+
+**Request.** Replace the retired/commented four-tile landing stat row with the
+approved six-tile trust band: Colleges & Institutions, Courses, Students
+Supported, Verified Information, No Paid Rankings, and Trusted by Students &
+Institutions.
+
+**Files.** New `client/web/src/components/landing/hero-stat-band.tsx`;
+`client/web/src/app/landing-view.tsx` (import + placement below the hero and
+above `LuminaPageShell`; removed the dead commented four-tile row, the now-unused
+`usePlatformStats()` call and `fmtCount`); `docs/client-web-architecture.md`
+§6.1c row + new §6.1bo; this entry.
+
+**What / why.** Three tiles render real aggregates from the existing public
+`GET /api/colleges/stats` (`platform.fn_public_platform_stats()`, migration 028)
+through the existing `usePlatformStats()` hook, seeded by the page's ISR payload
+so a view adds no upstream call. The other three are fixed platform claims and
+deliberately render **no number** — nothing is fabricated. Without an ISR seed
+the band shows six `StudentSkeleton` tiles shaped like the real ones; a failed
+read renders `—` on the count tiles. Tiles use only `ed.*` editorial tokens and
+the shared `PAGE_CONTAINER`/`rounded-2xl` scale.
+
+**Preserved behavior.** No server, route, migration, env or dependency change;
+`GET /colleges/stats` remains a public-cached, public-rate-limited read and the
+ISR/`initialData` pipeline is unchanged. The hero, search, trending chips,
+partner rails, college tabs and every other landing region are untouched. No new
+mock: the only numbers on the band are real aggregates.
+
+**Roadmap blocker.** None. A "courses completed" or per-institution count would
+need a new server aggregate; the band intentionally stays within the four fields
+the API already returns.
+
 ## 2026-10-21 — Go bearer-grant session cutover: app refresh + mobile-verify + CSRF
 
 **Request.** Make the app's "GCP-lifetime but much secure" session actually work

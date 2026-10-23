@@ -14,7 +14,10 @@
 //   Search pill    → input + location (shared Lumina `SelectMenu`, full India
 //                    states + UTs from lib/india.ts) + orange Search →
 //   Trending chips → static labels → /search?query=<chip>
-//   Stat row ×4    → real counts from usePlatformStats() (migration 028)
+//   Hero stat band → six-tile trust band (2026-10-23): real aggregates for
+//                    colleges / courses / students (GET /colleges/stats,
+//                    migration 028) + three fixed platform claims, no invented
+//                    numbers (components/landing/hero-stat-band.tsx)
 //   Trusted-by     → CSS-initials avatars (no fake photos) + real students count
 //   Popular        → tabbed card (2026-10-10, §6.1c/§6.1as): a segmented strip
 //                    (All + categoryDisplayName() of GET /api/colleges/categories)
@@ -62,7 +65,6 @@ import { CardRail, EmptyState, SectionHeader, SelectMenu } from '@/components/ui
 import { I } from '@/components/ui/icons';
 import { useColleges } from '@/hooks/use-colleges';
 import type { CollegeCard } from '@/hooks/use-colleges';
-import { usePlatformStats } from '@/hooks/use-platform-stats';
 import type { PlatformStats } from '@/hooks/use-platform-stats';
 import { useCollegeCategories } from '@/hooks/use-college-categories';
 import type { CategoryCount } from '@/hooks/use-college-categories';
@@ -81,6 +83,7 @@ import heroArt from '@/assets/illustrations/hero-student.jpg';
 import { HowItWorks } from '@/components/how-it-works';
 import { WhyAarvethu } from '@/components/why-aarvethu';
 import { LandingConfusionBand } from '@/components/landing-confusion-band';
+import { HeroStatBand } from '@/components/landing/hero-stat-band';
 import '@/components/marquee.css';
 import { LuminaPageShell } from '@/components/ui/student-page-shell';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
@@ -126,10 +129,6 @@ const TRENDING = ['Engineering', 'Medicine', 'Management', 'Arts & Science', 'La
 // §6.1c campus photo pool + deterministic pick now live in @/lib/campus-photo.ts
 // (shared with the student dashboard "Recommended" grid, §6.1e).
 
-function fmtCount(n: number): string {
-  return n.toLocaleString('en-IN');
-}
-
 export default function LandingView({
   initialColleges,
   initialStats,
@@ -146,8 +145,8 @@ export default function LandingView({
   // authoritative for the tab's lifetime, so a repaired backend kept rendering
   // "No verified colleges" until a hard reload. Seed a hook only with a
   // non-empty payload; otherwise leave initialData undefined so it fetches.
-  // usePlatformStats keeps `?? undefined` — an all-zero stats object is still
-  // real data.
+  // HeroStatBand keeps `?? undefined` for stats — an all-zero stats object is
+  // still real data.
   const serverColleges = initialColleges?.length ? initialColleges : undefined;
 
   // Popular Colleges is now a tabbed card (user-directed deviation 2026-10-10,
@@ -181,7 +180,6 @@ export default function LandingView({
   // This replaced the invisible native <select> fed by useSearchFacets, so the
   // landing page no longer issues the facets ISR read (§3.9 payload discipline).
 
-  const { data: stats } = usePlatformStats(initialStats ?? undefined, FIVE_MINUTES);
   const { data: categories } = useCollegeCategories(initialCategories?.length ? initialCategories : undefined, FIVE_MINUTES);
 
   // Tab labels reuse the category payload already warmed by ISR and consumed by
@@ -262,16 +260,6 @@ export default function LandingView({
   const scroll = (ref: React.RefObject<HTMLDivElement | null>, dir: number) => {
     ref.current?.scrollBy({ left: dir * 300, behavior: 'smooth' });
   };
-
-  // Stat row — real counts. COMMENTED OUT 2026-09-11 (user request) — kept for
-  // future re-use. Values: Verified Colleges / Students Reached / Verified Data /
-  // Applications Tracked, from usePlatformStats() (migration 028).
-  // const statRow = [
-  //   { icon: <I.Building size={22} />, value: stats ? fmtCount(stats.verified_colleges) : '—', label: 'Verified Colleges' },
-  //   { icon: <I.Users size={22} />, value: stats ? fmtCount(stats.students) : '—', label: 'Students Reached' },
-  //   { icon: <I.ShieldCheck size={22} />, value: '100%', label: 'Verified Data' },
-  //   { icon: <I.File size={22} />, value: stats ? fmtCount(stats.applications) : '—', label: 'Applications Tracked' },
-  // ];
 
   return (
     <>
@@ -365,6 +353,9 @@ export default function LandingView({
           </div>
         </div>
       </section>
+
+      {/* ═══ Hero stat band — real platform aggregates + fixed trust claims ═══ */}
+      <HeroStatBand initialStats={initialStats} />
 
       <LuminaPageShell maxWidth="page" dock={false} className="!p-0">
 

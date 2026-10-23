@@ -351,7 +351,7 @@ the hero file; flip to a baked-in script if the hero is re-exported with it.
 | H1 "Find the Right College for a **Brighter You.**" | left-aligned; trailing words amber (`#FFB347`) | static copy |
 | White search pill | input + location (**shared Lumina `SelectMenu`**, full 28 states + UTs from `lib/india.ts`; superseded the invisible native `<select>` + `useSearchFacets` on 2026-10-11, §6.1ax) + orange `Search →` | real `/search?query=/?state=`; static list, no per-view facets fetch |
 | Trending chips ×6 | static labels → `/search?query=<chip>` (honest zero-results possible) | real links |
-| Stat row ×4 | icons + **real** counts | `usePlatformStats()` (`/colleges/stats`, migration 028) |
+| Hero stat band ×6 | `components/landing/hero-stat-band.tsx` (2026-10-23, §6.1bo): three **real** aggregate tiles (colleges / courses / students) + three fixed trust claims (Verified Information / No Paid Rankings / Trusted by Students & Institutions) that render **no invented number**; `StudentSkeleton` while loading, `—` on a failed read | `usePlatformStats()` (`/colleges/stats`, migration 028) for the three counts; static copy for the claims |
 | "Trusted by N students" | CSS-initials avatars (no fake photos) + **real** students count | `usePlatformStats()` |
 | Quick actions ×6 | Find→`/search` · Compare→`/compare` · Courses→`/search` · Fees→`/search?sort=fees_low` · Trends→`/cutoff-predictor` · Verify→`/about` | real routes |
 | Popular Colleges | **tabbed card** (user-directed deviation 2026-10-10, §6.1as): title **"Popular Colleges"** `text-2xl font-bold` + blue **"View all colleges →"** → `/search`; segmented `LandingCollegeTabs` strip (`components/landing-college-tabs.tsx`) — leading **All** + one tab per verified category (`categoryDisplayName()` of `GET /api/colleges/categories`) — sits on top of one `StudentCard` (`-mt-4`, active tab = solid action-orange `rounded-t-xl` segment that tucks behind the card face — no tail, no orange on white; inactive = `C.bubble` pills, `.aur-hide-scrollbar` horizontal scroll); picking a tab filters in place via `useColleges({limit:8, sort:'rating', category})` with `placeholderData` on the public limiter class, the **All** query key byte-identical to the ISR-seeded key; rail cards are strict `w-[270px] shrink-0` (count/viewport-independent, §3.8); **floating white circular arrows** now inside the card; skeleton/empty/error live inside the card; card = `h-40` photo + white **badge pill overlaid top-left ON the photo** (colored icon + label), bold name, blue-pin location, ownership pill + **real NAAC pill**, two-column **stat grid** (Courses + Reviews), **orange** outline `View Details →` → `/colleges/:id` | real `GET /api/colleges` (+ `GET /api/colleges/categories` for the tabs) |
@@ -4040,3 +4040,26 @@ the official email the admin just entered. Cancel (not Back) is the explicit
 discard action and calls the existing typed-reason delete. Sections, food-menu
 days and logo/cover are upserts and re-run on retry so late edits are saved;
 course rows and gallery photos are appends and are keyed/skipped once written.
+
+### §6.1bo Landing hero stat band — real counts, honest claims (2026-10-23)
+The retired 2026-09-11 `Stat row ×4` is replaced by a six-tile band directly
+between the hero section and `LuminaPageShell`
+(`components/landing/hero-stat-band.tsx`). It is the landing reference's trust band, but only the
+three values the platform actually owns are numbers:
+
+| Tile | Value | Source |
+|---|---|---|
+| Colleges & Institutions | `verified_colleges` | `GET /colleges/stats` (migration 028) |
+| Courses | `courses` (non-archived courses of verified colleges) | same |
+| Students Supported | `students` (non-suspended student accounts) | same |
+| Verified Information | **no number** | fixed platform claim |
+| No Paid Rankings | **no number** | fixed platform claim |
+| Trusted by Students & Institutions | **no number** | fixed platform claim |
+
+`usePlatformStats(initialStats, 5min)` reuses the page's ISR seed, so a view adds
+no upstream read; without a seed the band lays out six `StudentSkeleton` tiles
+shaped like the real ones, and a failed read renders `—` instead of a fabricated
+count. The component is editorial-token only (`bg-ed-paper` tiles,
+`border-ed-line`, `text-ed-ink`/`text-ed-body`, `bg-ed-sky`/`text-ed-blue` icon
+boxes, `rounded-2xl`, shared `PAGE_CONTAINER`) and is not used in consoles. No
+server, route, migration, env or dependency changed, and no new mock was added.
