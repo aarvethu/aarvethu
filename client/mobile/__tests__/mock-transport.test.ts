@@ -25,6 +25,17 @@ describe('mobile mock transport', () => {
     await expect(mockTransport('/auth/email/otp/verify', {method: 'POST', body: JSON.stringify({email: 'student@aarvethu.local', otp: '123456'})})).resolves.toMatchObject({user: {role: 'student'}});
   });
 
+  it('mints a mock student grant for Google sign-in and rejects a missing credential', async () => {
+    const grant = await mockTransport<{user: {role: string}; access_token: string; refresh_token: string}>(
+      '/auth/google/mint',
+      {method: 'POST', body: JSON.stringify({idToken: 'mock-google-id-token'})},
+    );
+    expect(grant.user.role).toBe('student');
+    expect(grant.access_token).toBe('mock-access-token');
+    expect(grant.refresh_token).toBe('mock-refresh-token');
+    await expect(mockTransport('/auth/google/mint', {method: 'POST', body: '{}'})).rejects.toMatchObject({status: 400});
+  });
+
   it('filters catalog results by the same query parameters used by search', async () => {
     const result = await mockTransport<{colleges: Array<{id: string}>}>('/colleges?openOnly=1&state=Karnataka');
     expect(result.colleges.map(college => college.id)).toEqual(['college-1']);

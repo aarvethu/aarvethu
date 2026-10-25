@@ -13,8 +13,8 @@ claim requires the Phase 2 gateway cutover.
 Read before changing either client. `client/web/src/components/nav-config.ts`
 owns the shell; `client/mobile/src/app/{linking.ts,RootNavigator.tsx}` owns the
 native shells. Where the two disagree, this matrix records the **decision**
-(ALIGN vs INTENTIONAL) so an intentional divergence (Google login, native Maps
-autofill, local notifications) is never "fixed" back into a bug.
+(ALIGN vs INTENTIONAL) so an intentional divergence (native Maps autofill,
+local notifications) is never "fixed" back into a bug.
 
 ## 1. Shell & navigation
 
@@ -29,10 +29,10 @@ autofill, local notifications) is never "fixed" back into a bug.
 
 | Contract | Web | Mobile | Verdict |
 |---|---|---|---|
-| Student login | Google GIS (Continue with Google, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`) | Email → OTP (login/OTP lifecycle on Vercel, HMAC mint on Go) | **INTENTIONAL** (Option A, user-directed 2026-10-12) — do **not** add GIS to RN. See `client/mobile/src/features/student/auth-screens.tsx` header comment. |
+| Student login | Google GIS (Continue with Google, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`) | Native Google sign-in (Android Credential Manager / iOS Google Sign-In SDK) posts the ID token to the same Vercel `/api/auth/google/mint` bridge; mock transport returns a deterministic credential | **ALIGN** (user-directed 2026-10-25, supersedes the 2026-10-12 "Option A" email-OTP-only divergence). The 428 mobile gate is unchanged. |
 | Guide/College login | Email → OTP (same routes) | n/a — app is student-only | **INTENTIONAL** |
 | Session | Cookie `aarvethu_at/rt/csrf` + `POST /auth/refresh` single-flight | Bearer `access_token`/`refresh_token` in native secure store + `gatewayTransport.refreshOnce()` | **INTENTIONAL** (different credential store) — server now serves the bearer branch: `POST /auth/refresh` and `POST /auth/student/mobile/verify` accept an `Authorization: Bearer` grant and return the rotated tokens in the JSON body (`MintResponse`), skipping cookies; CSRF skips the double-submit pair for bearer callers (2026-10-21). Browser cookie responses are byte-identical. |
-| Blur-validate email | `lib/email.ts` `isEmailShape/emailError` | Shared `lib/email.ts` (mirrored, same copy) on LoginScreen | **MATCH** |
+| Blur-validate email | `lib/email.ts` `isEmailShape/emailError` | Shared `lib/email.ts` (mirrored, same copy); not rendered on the Google-first LoginScreen | **MATCH** (rule shared; no email entry on mobile login) |
 | Pending redirect | `lib/auth-redirect.ts` sanitize + 15-min expiry | `lib/auth-redirect.ts` (new, mirrored) + post-login navigation | **MATCH** |
 | Email shape policy | free-mail blocks for college/organisation identities | `lib/college-email.ts` mirrored | **MATCH** (app is student-only; policy applies to college surfaces only) |
 
@@ -134,19 +134,18 @@ autofill, local notifications) is never "fixed" back into a bug.
 
 ## 12. Intentional divergences (do not "fix")
 
-1. **Google-only web login** — mobile is email+OTP student-only (Option A).
-2. **Credential storage** — HTTP-only cookies (web) vs native secure-store bearer.
-3. **Compare export** — web PDF (jsPDF) vs RN `Share` (no new dependency per §3.12);
+1. **Credential storage** — HTTP-only cookies (web) vs native secure-store bearer.
+2. **Compare export** — web PDF (jsPDF) vs RN `Share` (no new dependency per §3.12);
    the two export-only data rows (Startup/Career support) are present in both.
-4. **Receipts / admission letter** — web jspdf view/download vs RN `Share` with the
+3. **Receipts / admission letter** — web jspdf view/download vs RN `Share` with the
    same text lines (no new dependency per §3.12).
-5. **Open in Maps / GeoLocate / local notifications** — native OS capabilities.
-6. **Popular-streams labels** — mobile uses the same `/colleges/categories` data;
+4. **Open in Maps / GeoLocate / local notifications** — native OS capabilities.
+5. **Popular-streams labels** — mobile uses the same `/colleges/categories` data;
    ordering/count come from the server on both.
-7. **Mobile retains `transport:"mock"` as its default** until the Phase 2 gateway
+6. **Mobile retains `transport:"mock"` as its default** until the Phase 2 gateway
    cutover (configure.js refusal rules: HTTPS URLs + Android `<pin-set>` + iOS
    `NSPinnedDomains` + bearer grant + attestation).
-8. **Applies the same workflow to the guidelines "tap full text"** — a native alert
+7. **Applies the same workflow to the guidelines "tap full text"** — a native alert
    replaces the web route navigation for in-app convenience (content identical).
 
 ## 13. Drift ledger (remaining, tracked)

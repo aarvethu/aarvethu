@@ -18,6 +18,7 @@ class AarvethuCapabilitiesPackage : ReactPackage {
       PermissionsModule(context),
       NetworkModule(context),
       DeviceModule(context),
+      GoogleAuthModule(context),
     )
 
   override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()

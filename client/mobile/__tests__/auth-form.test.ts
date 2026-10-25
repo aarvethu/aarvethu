@@ -39,6 +39,14 @@ describe('auth-form helpers', () => {
     it('surfaces a validated 4xx message verbatim', () => {
       expect(authErrorMessage(new GatewayError(401, 'Invalid OTP'))).toBe('Invalid OTP');
     });
+    it('names the actual role for a ROLE_MISMATCH and sends the user to the web', () => {
+      expect(authErrorMessage(new GatewayError(403, 'wrong role', 'ROLE_MISMATCH', 'guide'))).toBe(
+        'This Google account is registered as a guide. Use the guide portal on the web.',
+      );
+      expect(authErrorMessage(new GatewayError(403, 'wrong role', 'ROLE_MISMATCH', 'college'))).toBe(
+        'This Google account is registered as a college partner. Use the college partner portal on the web.',
+      );
+    });
     it('maps an aborted request to timeout copy', () => {
       expect(authErrorMessage(Object.assign(new Error('aborted'), {name: 'AbortError'}))).toBe('The service took too long to respond. Please try again.');
     });

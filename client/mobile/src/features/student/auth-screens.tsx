@@ -1,15 +1,21 @@
-/** Student email+OTP entry + mobile gate: mirrors client/web /login and /verify-mobile
- * (user-directed OTP rework, 2026-10-11). The OTP lifecycle is owned by the web
- * (Vercel) handlers reached via the transport's /auth/email/otp/* routing.
+/** Student Google sign-in + mobile gate: mirrors client/web /login and /verify-mobile
+ * (user-directed OTP rework, 2026-10-11). The email-OTP lifecycle stays owned by
+ * the web (Vercel) handlers reached via the transport's /auth/email/otp/* routing;
+ * Google sign-in posts the native ID token to the same /auth/google/mint mint
+ * bridge that the web Student tab uses.
  *
- * Login is email→OTP ONLY on mobile (user-directed 2026-10-12 "Option A"): there
- * is no Google button — the web /login Student tab is Google-first (GIS), but
- * the app promises one student credential path proven by mailbox. This is
- * intentionally NOT a ditto; do NOT add Google GIS to RN (the OAuth redirect
- * would need a custom-tabs path that is out of scope per AGENTS.md §0.2).
- * Keeping the deep-link redirect intent: see lib/auth-redirect.ts. Branding
- * (logo + position) is centralised in components/ui/Brand.tsx and the AUTH_BRAND
- * config below so re-positioning is a one-line change. */
+ * Login is Google-first on mobile (user-directed, supersedes the 2026-10-12
+ * "Option A" email-OTP-only decision): the native Android Credential Manager /
+ * iOS Google Sign-In SDK returns a Google ID-token JWT, which loginWithGoogle()
+ * posts to /auth/google/mint. Go mints the AARVETHU bearer session exactly as on
+ * the web — including auto-provisioning a new student (500 credits) and the
+ * student-only ROLE_MISMATCH guard for accounts registered under another role.
+ *
+ * Post-login the existing 428 mobile gate (VerifyMobileScreen, Firebase phone)
+ * is unchanged: a student whose mobile is not yet verified lands there before
+ * reaching the console. Keeping the deep-link redirect intent: see
+ * lib/auth-redirect.ts. Branding (logo + position) is centralised in
+ * components/ui/Brand.tsx and the AUTH_BRAND config below. */
 import React, {useEffect, useState} from 'react';
 import {KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -17,7 +23,7 @@ import {LuminaCard} from '@mobile/components/ui/Lumina';
 import {BrandLogo, type LogoAlign} from '@mobile/components/ui/Brand';
 import {T, L} from '@mobile/components/ui/tokens';
 import {useAuth} from '@mobile/lib/auth';
-import {emailError} from '@mobile/lib/email';
+import {googleAuth, googleAuthConfigured} from '@mobile/native/google-auth';
 import {authErrorMessage, mobileError, OTP_LENGTH, sanitizeDigits} from '@mobile/lib/auth-form';
 
 /** Single place to control the auth branding: logo height + horizontal
@@ -73,85 +79,51 @@ function AuthScaffold({children}: {children: React.ReactNode}) {
 /** Consent microline — mirrors the web login card footer. Links are not
  * navigable in native, so the policy URLs are named in plain text. */
 function AuthConsent() {
-  return <View style={styles.consentBox}><Text style={styles.consent}>By continuing you agree to our Terms & Conditions and Refund Policy. We use your email, OTP verification and basic device info only to verify you and prevent misuse. How we protect your data → aarvethu.in/privacy</Text></View>;
+  return <View style={styles.consentBox}><Text style={styles.consent}>By continuing you agree to our Terms & Conditions and Refund Policy. We use your Google account email, mobile verification and basic device info only to verify you and prevent misuse. How we protect your data → aarvethu.in/privacy</Text></View>;
+}
+
+function GoogleButton({onPress, busy}: {onPress: () => void; busy: boolean}) {
+  return <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Continue with Google"
+      disabled={busy}
+      onPress={onPress}
+      style={[styles.google, busy && styles.disabled]}>
+    <View style={styles.googleGlyph}><Text style={styles.googleGlyphText}>G</Text></View>
+    <Text style={styles.googleText}>{busy ? 'Signing in…' : 'Continue with Google'}</Text>
+  </Pressable>;
 }
 
 export function LoginScreen() {
-  const [email, setEmail] = useState('');
-  const [otp, setOtp] = useState('');
-  const [step, setStep] = useState<'email' | 'otp'>('email');
   const [error, setError] = useState('');
-  const [emailTouched, setEmailTouched] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [resendIn, setResendIn] = useState(0);
-  const {requestEmailOtp, loginWithEmailOtp} = useAuth();
+  const {loginWithGoogle} = useAuth();
+  const configured = googleAuthConfigured();
 
-  useEffect(() => {
-    if (resendIn <= 0) return;
-    const timer = setTimeout(() => setResendIn(s => s - 1), 1000);
-    return () => {clearTimeout(timer);};
-  }, [resendIn]);
-  const startResend = () => setResendIn(RESEND_SECONDS);
-
-  function onEmailChange(value: string) {
-    setEmail(value);
-    setEmailTouched(false);
-    if (step === 'otp') {setStep('email'); setOtp(''); setResendIn(0);}
+  async function continueWithGoogle() {
     setError('');
-  }
-
-  async function continueEmail() {
-    setError('');
-    const shapeError = emailError(email, true);
-    if (shapeError) {setEmailTouched(true); setError(shapeError); return;}
     setBusy(true);
     try {
-      await requestEmailOtp(email, 'student');
-      setStep('otp');
-      startResend();
-    } catch (e) {setError(authErrorMessage(e, 'Could not continue'));}
-    finally {setBusy(false);}
+      const credential = await googleAuth.signInWithGoogle();
+      if (!credential) {
+        setError('Google sign-in is being set up. Please try again later.');
+        return;
+      }
+      await loginWithGoogle(credential.idToken);
+    } catch (e) {
+      setError(authErrorMessage(e, 'Login failed'));
+    } finally {
+      setBusy(false);
+    }
   }
-
-  async function resend() {
-    if (resendIn > 0 || busy) return;
-    setError('');
-    setBusy(true);
-    try {await requestEmailOtp(email, 'student'); startResend();}
-    catch (e) {setError(authErrorMessage(e, 'Could not resend the code'));}
-    finally {setBusy(false);}
-  }
-
-  async function verify() {
-    setError('');
-    if (!otp) {setError('Enter the code sent to your email.'); return;}
-    setBusy(true);
-    try {await loginWithEmailOtp(email, 'student', otp);}
-    catch (e) {setError(authErrorMessage(e, 'Login failed')); setBusy(false);}
-  }
-
-  const emailShapeError = emailTouched ? emailError(email) : '';
 
   return <AuthScaffold>
     <AuthTitle>Welcome back</AuthTitle>
-    {step === 'email' ? <AuthCopy>Sign in with your email — we'll send a one-time code.</AuthCopy> : <AuthCopy>We've emailed a code to <Text style={styles.em}>{email}</Text>. New here? A student account is created automatically when you verify.</AuthCopy>}
+    <AuthCopy>Sign in with Google to continue. New here? A student account is created automatically when you verify.</AuthCopy>
     <AuthError message={error}/>
-    {step === 'email' ? (
-      <>
-        <Field label="Email" value={email} onChangeText={onEmailChange} onBlur={() => {setEmailTouched(true);}} placeholder="you@example.com" keyboardType="email-address" autoComplete="email" error={emailShapeError || undefined}/>
-        <AuthButton label="Continue" onPress={() => {void continueEmail();}} disabled={busy} busy={busy}/>
-      </>
-    ) : (
-      <>
-        <Field label="Verification code" value={otp} onChangeText={value => {setOtp(sanitizeDigits(value, OTP_LENGTH)); setError('');}} placeholder={`Enter the ${OTP_LENGTH}-digit code`} keyboardType="number-pad" autoComplete="one-time-code"/>
-        <AuthCopy>Never share this code. AARVETHU staff will never call to ask for it.</AuthCopy>
-        <AuthButton label="Verify & continue" onPress={() => {void verify();}} disabled={busy} busy={busy}/>
-        <View style={styles.linkRow}>
-          <AuthLink label={resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'} onPress={() => {void resend();}} disabled={resendIn > 0}/>
-          <AuthLink label="Use a different email" onPress={() => {setStep('email'); setOtp(''); setResendIn(0); setError('');}}/>
-        </View>
-      </>
-    )}
+    {configured
+      ? <GoogleButton busy={busy} onPress={() => {void continueWithGoogle();}}/>
+      : <View style={styles.noticeBox}><Text style={styles.noticeText}>Google sign-in is being set up. Please check back soon.</Text></View>}
     <AuthConsent/>
   </AuthScaffold>;
 }
@@ -234,6 +206,12 @@ const styles = StyleSheet.create({
   fieldError: {fontSize: 12, color: L.destructive, marginTop: 6},
   action: {height: 48, borderRadius: 14, backgroundColor: T.action, alignItems: 'center', justifyContent: 'center', marginTop: 18},
   actionText: {color: T.surface, fontWeight: '700'},
+  google: {height: 48, borderRadius: 14, backgroundColor: T.action, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 18, gap: 10},
+  googleGlyph: {width: 24, height: 24, borderRadius: 12, backgroundColor: T.surface, alignItems: 'center', justifyContent: 'center'},
+  googleGlyphText: {color: T.action, fontWeight: '800', fontSize: 15},
+  googleText: {color: T.surface, fontWeight: '700'},
+  noticeBox: {borderRadius: 12, borderWidth: 1, borderColor: T.border, backgroundColor: T.surface, paddingHorizontal: 12, paddingVertical: 14, marginTop: 18},
+  noticeText: {fontSize: 13, color: T.body, textAlign: 'center'},
   disabled: {opacity: 0.5},
   linkRow: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 16, gap: 12},
   linkHit: {paddingVertical: 6},

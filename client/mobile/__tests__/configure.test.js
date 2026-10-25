@@ -1,5 +1,7 @@
 // Gateway cutover readiness (Phase 2): the refusal rules that configure.js
 // enforces before a build can claim production parity.
+const fs = require('fs');
+const path = require('path');
 const {validateGateway} = require('../scripts/configure');
 
 describe('configure.js gateway refusal', () => {
@@ -26,5 +28,15 @@ describe('configure.js gateway refusal', () => {
 
   it('refuses an unknown transport value', () => {
     expect(validateGateway({mode: 'other', url: '', webUrl: '', androidXml: '', iosPlist: ''})).toBe('AARVETHU_TRANSPORT must be mock or gateway');
+  });
+});
+
+describe('configure.js generated mobile config', () => {
+  it('emits the Google sign-in client-id block (disabled by default)', () => {
+    const contents = fs.readFileSync(path.join(__dirname, '../src/lib/config.ts'), 'utf8');
+    expect(contents).toContain('GoogleAuthConfig');
+    expect(contents).toContain("'device' | 'googleAuth'");
+    expect(contents).toContain('serverClientId');
+    expect(contents).toContain('googleAuth:');
   });
 });

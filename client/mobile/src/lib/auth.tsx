@@ -19,6 +19,10 @@ type AuthValue = {
   // handlers, reached through the transport for /auth/email/otp/*).
   requestEmailOtp: (email: string, role: 'student') => Promise<void>;
   loginWithEmailOtp: (email: string, role: 'student', otp: string) => Promise<void>;
+  // Student Google sign-in: the native layer returns a Google ID token JWT;
+  // this posts it to the Vercel /auth/google/mint handler (JWKS verify +
+  // HMAC bridge to Go), which mints the AARVETHU bearer session.
+  loginWithGoogle: (idToken: string) => Promise<void>;
   // Post-login mobile-verification gate (student only).
   requestStudentMobile: (mobile: string) => Promise<void>;
   verifyStudentMobile: (mobile: string, otp: string) => Promise<void>;
@@ -51,6 +55,18 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
     // exists here; the Go mint ignores the field and uses the full rolling
     // RefreshTTL (30d) for every role. Rotation persists the new refresh_token.
     const result = await request<Grant>('/auth/email/otp/verify', {method: 'POST', body: JSON.stringify({email, role, otp})});
+    await keepGrant(result);
+    setUser(result.user);
+  }, []);
+
+  const loginWithGoogle = useCallback(async (idToken: string) => {
+    // /auth/google/mint is owned by the web client (Vercel) — it verifies the
+    // Google ID token then HMAC-bridges to Go, so route it to otpUrl like the
+    // email-OTP lifecycle (see gatewayTransport).
+    const result = await request<Grant>('/auth/google/mint', {
+      method: 'POST',
+      body: JSON.stringify({idToken}),
+    });
     await keepGrant(result);
     setUser(result.user);
   }, []);
@@ -89,6 +105,6 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
       setUser(null);
     }
   }, []);
-  return <Context.Provider value={{user, loading, requestEmailOtp, loginWithEmailOtp, requestStudentMobile, verifyStudentMobile, register, logout}}>{children}</Context.Provider>;
+  return <Context.Provider value={{user, loading, requestEmailOtp, loginWithEmailOtp, loginWithGoogle, requestStudentMobile, verifyStudentMobile, register, logout}}>{children}</Context.Provider>;
 }
 export function useAuth() {const value = useContext(Context); if (!value) {throw new Error('useAuth must be inside AuthProvider');} return value;}

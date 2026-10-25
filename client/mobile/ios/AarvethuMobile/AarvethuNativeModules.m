@@ -39,3 +39,7 @@ RCT_EXTERN_METHOD(getStatus:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromise
 @interface RCT_EXTERN_MODULE(Device, NSObject)
 RCT_EXTERN_METHOD(getInfo:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject)
 @end
+
+@interface RCT_EXTERN_MODULE(GoogleAuth, NSObject)
+RCT_EXTERN_METHOD(signInWithGoogle:(NSString *)serverClientId iosClientId:(NSString *)iosClientId resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject)
+@end

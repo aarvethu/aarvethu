@@ -23,6 +23,9 @@ target 'AarvethuMobile' do
     :app_path => "#{Pod::Config.instance.installation_root}/.."
   )
 
+  # Native Google sign-in (iOS Google Sign-In SDK).
+  pod 'GoogleSignIn', '~> 7.0'
+
   target 'AarvethuMobileTests' do
     inherit! :complete
     # Pods for testing

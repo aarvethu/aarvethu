@@ -7,9 +7,15 @@
 // Go remains the single session authority (cookies/JWT/session row/audit) and
 // never sees the raw Google JWT — only the HMAC-signed {google_sub, email}.
 //
+// The route accepts Google ID tokens from the web (GIS) and from the native
+// mobile app (Android Credential Manager / iOS Google Sign-In SDK). Each
+// platform uses its own Google OAuth client id, so audiences are matched
+// against NEXT_PUBLIC_GOOGLE_CLIENT_IDS (comma-separated; falls back to the
+// single NEXT_PUBLIC_GOOGLE_CLIENT_ID for web-only setups).
+//
 // Verification (Google's documented contract — never trust the browser):
 //   • RS256 signature against https://www.googleapis.com/oauth2/v3/certs (JWKS)
-//   • aud === NEXT_PUBLIC_GOOGLE_CLIENT_ID (exact; fail closed when unset)
+//   • aud matches one of NEXT_PUBLIC_GOOGLE_CLIENT_IDS (exact; fail closed when unset)
 //   • iss ∈ {"accounts.google.com", "https://accounts.google.com"}
 //   • exp not expired (jose validates with clock tolerance)
 //   • email_verified === true
@@ -39,6 +45,18 @@ export const dynamic = 'force-dynamic';
 
 const ISSUERS = ['https://accounts.google.com', 'accounts.google.com'];
 const MAX_BODY_BYTES = 4096;
+
+// audienceIds resolves the Google OAuth client ids the mint route accepts.
+// NEXT_PUBLIC_GOOGLE_CLIENT_IDS is comma-separated (web, Android, iOS);
+// NEXT_PUBLIC_GOOGLE_CLIENT_ID is kept as a single-client fallback so existing
+// web-only deployments keep working without a config change.
+function audienceIds(): string[] {
+  const list = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_IDS || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
+  return list
+    .split(',')
+    .map(id => id.trim())
+    .filter(Boolean);
+}
 const JWKS = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
 
 // verifyFailureBooleans extracts present/absent flags from the unverified
@@ -61,8 +79,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   // time, but a warm serverless module would otherwise freeze a stale empty
   // value even after the var is added. Fail closed with a machine-readable code
   // so the UI/triage can tell this 503 apart from the Go bridge 503.
-  const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
-  if (!CLIENT_ID) {
+  const CLIENT_IDS = audienceIds();
+  if (CLIENT_IDS.length === 0) {
     return NextResponse.json(
       { error: 'Student sign-in is not configured yet.', code: 'GOOGLE_CLIENT_ID_MISSING' },
       { status: 503 },
@@ -109,19 +127,33 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   let sub = '';
   let email = '';
+  let lastErr: unknown = null;
   try {
-    const { payload } = await jwtVerify(idToken, JWKS, {
-      issuer: ISSUERS,
-      audience: CLIENT_ID,
-    });
-    if (payload.email_verified !== true) throw new Error('email not verified');
-    // Intentionally optional (B2): a future GIS params-flow token may omit the
-    // top-level nonce claim; aud/iss/exp/email_verified/sub still verify it.
-    if (nonce && payload.nonce !== nonce) throw new Error('nonce mismatch');
-    if (typeof payload.sub !== 'string' || !payload.sub) throw new Error('missing sub');
-    if (typeof payload.email !== 'string' || !payload.email) throw new Error('missing email');
-    sub = payload.sub;
-    email = payload.email;
+    // Try each configured audience — web, Android, and iOS clients each use
+    // their own Google OAuth client id. The first one whose RS256 signature
+    // validates wins; aud is checked per-audience inside jwtVerify.
+    for (const aud of CLIENT_IDS) {
+      try {
+        const { payload } = await jwtVerify(idToken, JWKS, {
+          issuer: ISSUERS,
+          audience: aud,
+        });
+        if (payload.email_verified !== true) throw new Error('email not verified');
+        // Intentionally optional (B2): a future GIS params-flow token may omit the
+        // top-level nonce claim; aud/iss/exp/email_verified/sub still verify it.
+        if (nonce && payload.nonce !== nonce) throw new Error('nonce mismatch');
+        if (typeof payload.sub !== 'string' || !payload.sub) throw new Error('missing sub');
+        if (typeof payload.email !== 'string' || !payload.email) throw new Error('missing email');
+        sub = payload.sub;
+        email = payload.email;
+        lastErr = null;
+        break;
+      } catch (err) {
+        lastErr = err;
+        continue;
+      }
+    }
+    if (lastErr !== null) throw lastErr;
   } catch {
     // Never log the token or any claim value. Booleans distinguish a Google
     // JWKS/outage failure from a user-token problem without PII (§5.19).

@@ -26,6 +26,17 @@ repository Variables. Register an Android app (`com.aarvethumobile`) and the iOS
 bundle in Firebase Console, enable Authentication → Phone, and add the Android
 SHA-1/SHA-256 fingerprints before testing on a device.
 
+Google sign-in reads `AARVETHU_GOOGLE_AUTH_ENABLED`,
+`AARVETHU_GOOGLE_SERVER_CLIENT_ID` (the web OAuth client, i.e. the ID-token
+audience), `AARVETHU_GOOGLE_ANDROID_CLIENT_ID` and
+`AARVETHU_GOOGLE_IOS_CLIENT_ID` from the same `.env`/shell and writes
+`mobileConfig.googleAuth`. The app posts the native ID token to the web client's
+`/api/auth/google/mint` bridge, so the Vercel `NEXT_PUBLIC_GOOGLE_CLIENT_IDS`
+list must include the Android and iOS client IDs too. Mock transport ignores the client IDs and returns a deterministic credential.
+On iOS, register the reversed iOS client ID as a URL scheme in `Info.plist` (and
+`GIDClientID` for the fallback) so `GIDSignIn` can complete its redirect; Android
+Credential Manager needs no manifest entry beyond the Play Services auth artifact.
+
 ## Build an APK
 
 State the intent first — development and production APKs are mutually exclusive
@@ -76,6 +87,7 @@ to mock/no-op in the sandbox or when a module is not linked:
 - `permissions` — logical permission checks + open app settings
 - `network` — reachability (replaces netinfo; gateway/WS fail fast offline)
 - `device` — app version/build + root/jailbreak signal
+- `googleAuth` — native Google sign-in (Credential Manager / Google Sign-In SDK)
 
 `scripts/configure.js` writes `mobileConfig.capabilities` (all on by default).
 Drop one with `AARVETHU_DISABLE_CAPABILITIES=location,network`. No new npm

@@ -28,6 +28,25 @@ describe('gateway transport', () => {
     expect(global.fetch).toHaveBeenLastCalledWith('https://gw.test/api/student/profile', expect.anything());
   });
 
+  it('routes /auth/google/mint to the Vercel web origin (JWKS + HMAC bridge)', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ok: true, status: 200, json: json({user: {role: 'student'}})}) as any;
+    await gatewayTransport('/auth/google/mint', {method: 'POST', body: JSON.stringify({idToken: 'token'})});
+    expect(global.fetch).toHaveBeenCalledWith('https://otp.test/api/auth/google/mint', expect.objectContaining({method: 'POST'}));
+  });
+
+  it('carries the server code and actualRole for a ROLE_MISMATCH', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: json({error: 'wrong role', code: 'ROLE_MISMATCH', actualRole: 'guide'}),
+    }) as any;
+    await expect(gatewayTransport('/auth/google/mint', {method: 'POST', body: '{}'})).rejects.toMatchObject({
+      status: 403,
+      code: 'ROLE_MISMATCH',
+      actualRole: 'guide',
+    });
+  });
+
   it('refreshes once on a 401 and replays a non-auth route', async () => {
     await secureStore.set('access_token', 'old-access');
     await secureStore.set('refresh_token', 'old-refresh');

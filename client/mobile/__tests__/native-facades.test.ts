@@ -3,6 +3,8 @@ import {detectLocation} from '@mobile/native/location';
 import {permissions} from '@mobile/native/permissions';
 import {network} from '@mobile/native/network';
 import {deviceInfo} from '@mobile/native/device';
+import {googleAuth, googleAuthConfigured} from '@mobile/native/google-auth';
+import {mobileConfig} from '@mobile/lib/config';
 
 /**
  * The deletable mock prototype must keep working: with no native module linked
@@ -33,5 +35,24 @@ describe('native capability facades in mock transport', () => {
 
   it('returns the documented Coimbatore fixture for location', async () => {
     await expect(detectLocation()).resolves.toEqual({state: 'Tamil Nadu', district: 'Coimbatore', city: 'Coimbatore', latitude: 11.0168, longitude: 76.9558});
+  });
+
+  it('returns a deterministic mock Google credential so the sandbox loops end-to-end', async () => {
+    expect(googleAuthConfigured()).toBe(true);
+    await expect(googleAuth.signInWithGoogle()).resolves.toEqual({
+      idToken: 'mock-google-id-token',
+      email: 'student@aarvethu.local',
+    });
+  });
+
+  it('disables Google sign-in when the googleAuth capability is off', async () => {
+    const previous = mobileConfig.capabilities.googleAuth;
+    mobileConfig.capabilities.googleAuth = false;
+    try {
+      expect(googleAuthConfigured()).toBe(false);
+      await expect(googleAuth.signInWithGoogle()).resolves.toBeNull();
+    } finally {
+      mobileConfig.capabilities.googleAuth = previous;
+    }
   });
 });

@@ -1,5 +1,6 @@
 #import "AppDelegate.h"
 
+#import <GoogleSignIn/GoogleSignIn.h>
 #import <React/RCTBundleURLProvider.h>
 
 @implementation AppDelegate
@@ -12,6 +13,14 @@
   self.initialProps = @{};
 
   return [super application:application didFinishLaunchingWithOptions:launchOptions];
+}
+
+// Google Sign-In completes through an ASWebAuthenticationSession redirect; hand
+// the callback URL back to the SDK (requires the reversed client id URL scheme
+// in Info.plist — see client/mobile/README.md).
+- (BOOL)application:(UIApplication *)app openURL:(NSURL *)url options:(NSDictionary<UIApplicationOpenURLOptionsKey,id> *)options
+{
+  return [GIDSignIn.sharedInstance handleURL:url];
 }
 
 - (NSURL *)sourceURLForBridge:(RCTBridge *)bridge

@@ -11,7 +11,14 @@ const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 let refreshFlight: Promise<boolean> | null = null;
 
 export class GatewayError extends Error {
-  constructor(public status: number, message: string) {super(message); this.name = 'GatewayError';}
+  constructor(
+    public status: number,
+    message: string,
+    /** Machine-readable server code (e.g. ROLE_MISMATCH), when provided. */
+    public code?: string,
+    /** Post-credential role hint returned with ROLE_MISMATCH. */
+    public actualRole?: string,
+  ) {super(message); this.name = 'GatewayError';}
 }
 
 async function fetchTimed(path: string, options: RequestInit): Promise<Response> {
@@ -20,7 +27,12 @@ async function fetchTimed(path: string, options: RequestInit): Promise<Response>
   // The email-OTP lifecycle lives in the web client (Vercel), so those routes
   // are sent to the web origin instead of the Go gateway (user-directed
   // 2026-10-11, AGENTS.md §3.2). Everything else uses the gateway.
-  const base = path.startsWith('/auth/email/otp/') ? mobileConfig.otpUrl : mobileConfig.gatewayUrl;
+  // The email-OTP lifecycle and the Google mint handler live in the web client
+  // (Vercel); they are sent to the web origin instead of the Go gateway
+  // (user-directed 2026-10-11, AGENTS.md §3.2). Everything else uses the gateway.
+  const base = (path.startsWith('/auth/email/otp/') || path === '/auth/google/mint')
+    ? mobileConfig.otpUrl
+    : mobileConfig.gatewayUrl;
   if (!base) {throw new GatewayError(503, 'API URL is not configured');}
   try {
     return await fetch(`${base}/api${path}`, {...options, signal: controller.signal});
@@ -67,8 +79,15 @@ export const gatewayTransport: Transport = async <T>(path: string, options?: Req
     try {
       const response = await run(path, options);
       if (!response.ok) {
-        const payload = await response.json().catch(() => ({})) as {error?: string; message?: string};
-        throw new GatewayError(response.status, payload.error || payload.message || 'Request failed');
+        const payload = await response.json().catch(() => ({})) as {
+          error?: string; message?: string; code?: string; actualRole?: string;
+        };
+        throw new GatewayError(
+          response.status,
+          payload.error || payload.message || 'Request failed',
+          typeof payload.code === 'string' ? payload.code : undefined,
+          typeof payload.actualRole === 'string' ? payload.actualRole : undefined,
+        );
       }
       if (response.status === 204) {return undefined as T;}
       return await response.json() as T;
