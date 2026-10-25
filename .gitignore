@@ -10,6 +10,11 @@ client/web/build/
 client/web/.env
 client/web/.env.local
 client/web/.env.*.local
+
+# ---- React Native / mobile ----
+client/mobile/.env
+client/mobile/.env.local
+client/mobile/.env.*.local
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

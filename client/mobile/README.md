@@ -18,6 +18,14 @@ npm run android
 
 Set `MOBILE_BUNDLE_BUDGET_KB` to make the bundle step fail on a regression.
 
+Firebase Phone Auth reads `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`,
+`FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`
+and `FIREBASE_APP_ID` from `client/mobile/.env` (gitignored) or the shell. These
+are public Web-app identifiers, never secrets. CI reads the same names from
+repository Variables. Register an Android app (`com.aarvethumobile`) and the iOS
+bundle in Firebase Console, enable Authentication → Phone, and add the Android
+SHA-1/SHA-256 fingerprints before testing on a device.
+
 ## Build an APK
 
 State the intent first — development and production APKs are mutually exclusive

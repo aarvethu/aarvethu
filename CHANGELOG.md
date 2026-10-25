@@ -6,6 +6,38 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-25b — Firebase credentials wiring for web, server and native builds
+
+**Request.** Fill the required Firebase env values from the supplied Web-app
+config and make the native mobile build consume them.
+
+**Files.** `client/web/.env` + `server/.env` (gitignored, values set locally);
+`client/mobile/.env` (new, gitignored); `client/mobile/scripts/configure.js`
+(dependency-free `.env` loader, shell values win); `.gitignore`;
+`.github/workflows/mobile-ci.yml` (repository Variables → `FIREBASE_*`);
+`client/mobile/README.md`; this entry.
+
+**What / why.** The web build needs the six `NEXT_PUBLIC_FIREBASE_*` values and
+Go needs `FIREBASE_PROJECT_ID`; both are now set locally. The native build had
+no env file at all, so `configure.js` now reads `client/mobile/.env` (or the
+shell) for the six public `FIREBASE_*` identifiers and writes them into
+`mobileConfig.firebase`. CI maps repository Variables to the same names so an
+APK build is not silently unconfigured. `databaseURL` is derived when omitted
+because `@react-native-firebase/app` requires a non-empty value.
+
+**Preserved behavior.** The generated `src/lib/config.ts` stays at its empty
+committed defaults (configure rewrites it on every build). No secret is added to
+git: all six identifiers are public client configuration, and the new env files
+are gitignored. The mock transport still ignores Firebase locally.
+
+**Roadmap blocker.** Add the same six values to Vercel and as GitHub repository
+Variables; set `FIREBASE_PROJECT_ID` on Render. Register an Android app
+(`com.aarvethumobile`) and the iOS bundle in Firebase Console and add the
+SHA-1/SHA-256 fingerprints before device testing — the supplied values are the
+Web app's.
+
+---
+
 ## 2026-10-25 — Student mobile gate: Firebase Phone Auth replaces the Go OTP mock
 
 **Request.** Replace only the student mobile-number OTP verification gate with

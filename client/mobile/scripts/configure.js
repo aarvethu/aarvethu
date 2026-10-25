@@ -3,6 +3,21 @@ const path = require('path');
 
 const root = path.resolve(__dirname, '..');
 
+// Minimal dependency-free .env loader for local native builds. Values already
+// present in the shell win, so CI can override without editing the file.
+function loadEnvFile(file) {
+  if (!fs.existsSync(file)) return;
+  for (const raw of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const match = raw.match(/^\s*([A-Za-z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (!match) continue;
+    let value = match[2];
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1);
+    }
+    if (process.env[match[1]] === undefined) process.env[match[1]] = value;
+  }
+}
+
 // Pure validation, exported so tests can assert the gateway refusal rules
 // (Phase 2 mobile-parity) without writing the generated config files.
 function validateGateway({mode, url, webUrl, androidXml, iosPlist}) {
@@ -18,6 +33,7 @@ function validateGateway({mode, url, webUrl, androidXml, iosPlist}) {
 
 // Safe to import from tests: the write path runs only when executed directly.
 if (require.main === module) {
+  loadEnvFile(path.join(root, '.env'));
   const mode = process.env.AARVETHU_TRANSPORT || 'mock';
   // The web (Vercel) origin hosts the email-OTP route handlers. Mobile calls it
   // directly for /auth/email/otp/* because the OTP lifecycle lives in the web
