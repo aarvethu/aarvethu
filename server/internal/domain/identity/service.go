@@ -42,9 +42,9 @@ type Service struct {
 	otpDevCode     string
 	otpMockEnabled bool
 	isProduction   bool
-	// mobileOTPMock makes the student mobile-verification gate accept any
-	// 6-digit code (MOBILE_OTP_MOCK) until SMS delivery ships.
-	mobileOTPMock bool
+	// firebase verifies the ID token produced by Firebase Phone Auth for the
+	// student mobile-verification gate.
+	firebase *FirebaseVerifier
 	// claimer binds anonymous landing guidance requests to a newly identified
 	// user by mobile. Optional (nil in tests/other callers); implemented by the
 	// guide domain so identity never imports crm.
@@ -58,13 +58,13 @@ type Claimer interface {
 	ClaimLandingRequests(ctx context.Context, tx pgx.Tx, userID, mobile string) error
 }
 
-func NewService(repo *Repository, cfg config.JWTConfig, otpDevCode string, otpMockEnabled bool, mobileOTPMock bool, isProduction bool) *Service {
+func NewService(repo *Repository, cfg config.JWTConfig, otpDevCode string, otpMockEnabled bool, firebase *FirebaseVerifier, isProduction bool) *Service {
 	return &Service{
 		repo:           repo,
 		cfg:            cfg,
 		otpDevCode:     otpDevCode,
 		otpMockEnabled: otpMockEnabled,
-		mobileOTPMock:  mobileOTPMock,
+		firebase:       firebase,
 		isProduction:   isProduction,
 	}
 }

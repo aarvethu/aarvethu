@@ -624,13 +624,21 @@ owner DSN, and are unchanged.
 > `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (the GCP Web OAuth client id for the Student
 > Google GIS tab — no secret; add every `/login` origin, including the Vercel
 > preview domains and `http://localhost:3000`, to its Authorized JavaScript
-> origins). The Gmail App Password and `OTP_EMAIL_SECRET` are secrets — never
-> commit `client/web/.env(.local)`.
+> origins), and the six `NEXT_PUBLIC_FIREBASE_*` public Web-app settings
+> (`API_KEY`, `AUTH_DOMAIN`, `PROJECT_ID`, `STORAGE_BUCKET`,
+> `MESSAGING_SENDER_ID`, `APP_ID`) for the Firebase Phone Auth mobile gate. The
+> Gmail App Password, `OTP_EMAIL_SECRET`, and any Firebase secret are secrets —
+> never commit `client/web/.env(.local)`.
 >
 > **Render env:** set `OTP_EMAIL_SECRET` to the *same* value; the server exposes
 > only the `/auth/email/otp/mint` bridge. Remove the now-unused `SMTP_*` /
 > `EMAIL_OTP_*` vars from the Render dashboard (`render.yaml` no longer declares
-> the policy knobs). `MOBILE_OTP_MOCK` still governs the student mobile gate.
+> the policy knobs). Set `FIREBASE_PROJECT_ID` for the student mobile gate
+> (ID-token verification uses Google's public JWKS, so **no service-account
+> key is required**); empty → the verify endpoint returns 503. `MOBILE_OTP_MOCK`
+> is removed. Firebase Console prerequisites: enable Authentication → Phone,
+> authorize every `/login` origin for reCAPTCHA, register the Android
+> SHA-1/SHA-256 fingerprints, and configure APNs for iOS.
 >
 > **Local Go env:** `server/.env` must also carry the *same* `OTP_EMAIL_SECRET`
 > as `client/web/.env` — the local Go process disables both mint bridges

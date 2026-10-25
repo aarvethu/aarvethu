@@ -1,8 +1,14 @@
-import React, {createContext, useCallback, useContext, useEffect, useState} from 'react';
+import React, {createContext, useCallback, useContext, useEffect, useRef, useState} from 'react';
 import {request} from './request';
 import {mobileConfig} from './config';
 import {secureStore} from '@mobile/native/secure-store';
 import {queryClient} from './queryClient';
+import {
+  confirmFirebasePhoneCode,
+  FirebasePhoneError,
+  requestFirebasePhoneCode,
+  type MobilePhoneSession,
+} from './firebase';
 
 export type AuthUser = {id: string; name: string; mobile: string; email: string; role: 'student'; suspended: boolean; created_at: string; needs_mobile_verification?: boolean};
 type Grant = {user: AuthUser; access_token?: string; refresh_token?: string};
@@ -33,6 +39,7 @@ async function keepGrant(grant: Grant) {
 export function AuthProvider({children}: {children: React.ReactNode}) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const phoneSessionRef = useRef<MobilePhoneSession | null>(null);
   useEffect(() => {
     request<{user: AuthUser}>('/auth/me').then(result => setUser(result.user)).catch(() => undefined).finally(() => setLoading(false));
   }, []);
@@ -49,9 +56,23 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
   }, []);
   const requestStudentMobile = useCallback(async (mobile: string) => {
     await request<{status: string}>('/auth/student/mobile/request', {method: 'POST', body: JSON.stringify({mobile})});
+    if (mobileConfig.transport === 'mock') return;
+    phoneSessionRef.current = await requestFirebasePhoneCode(mobile);
   }, []);
   const verifyStudentMobile = useCallback(async (mobile: string, otp: string) => {
-    const result = await request<Grant>('/auth/student/mobile/verify', {method: 'POST', body: JSON.stringify({mobile, otp})});
+    if (mobileConfig.transport === 'mock') {
+      const result = await request<Grant>('/auth/student/mobile/verify', {method: 'POST', body: JSON.stringify({mobile, otp})});
+      await keepGrant(result);
+      setUser(result.user);
+      return;
+    }
+    const session = phoneSessionRef.current;
+    if (!session) {
+      throw new FirebasePhoneError('Request a new code before verifying.');
+    }
+    const idToken = await confirmFirebasePhoneCode(session, otp);
+    phoneSessionRef.current = null;
+    const result = await request<Grant>('/auth/student/mobile/verify', {method: 'POST', body: JSON.stringify({idToken})});
     await keepGrant(result);
     setUser(result.user);
   }, []);
@@ -63,6 +84,7 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
   const logout = useCallback(async () => {
     try {await request('/auth/logout', {method: 'POST'});} finally {
       await Promise.all([secureStore.remove('access_token'), secureStore.remove('refresh_token')]);
+      phoneSessionRef.current = null;
       queryClient.clear();
       setUser(null);
     }

@@ -2,22 +2,24 @@
 //
 // The student email-OTP flow proves email ownership; the mobile gate then
 // requires the student to prove a mobile number before /dashboard and the
-// student APIs unlock. The OTP is mocked for now (MOBILE_OTP_MOCK accepts any
-// 6-digit code) — the flip is one env var once SMS delivery ships.
+// student APIs unlock. SMS delivery and OTP confirmation are owned by Firebase
+// Phone Auth on the client; this service verifies the resulting Firebase ID
+// token (Google JWKS) and stamps the proven number.
 package identity
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// RequestStudentMobile validates a mobile for verification. No SMS is
-// dispatched yet; the client shows the mock hint. Non-mock mode still returns
-// success so the UI is unchanged when SMS is wired later.
+// RequestStudentMobile validates a mobile before the client asks Firebase to
+// send the SMS. It deliberately dispatches nothing itself.
 func (s *Service) RequestStudentMobile(_ context.Context, mobile string) error {
 	if mobile == "" || !mobileRegex.MatchString(mobile) {
 		return phttp.NewBadRequest("a valid 10-digit mobile number is required")
@@ -25,19 +27,26 @@ func (s *Service) RequestStudentMobile(_ context.Context, mobile string) error {
 	return nil
 }
 
-// VerifyStudentMobile records the verified mobile and re-issues tokens whose
-// mobile-verified claim unlocks the student gate. Reuses the caller's session
-// path (new session row + audit) so the rolled access token is legitimate.
-func (s *Service) VerifyStudentMobile(ctx context.Context, tx pgx.Tx, userID, mobile, otp, ip, ua string) (*User, string, string, time.Duration, error) {
-	if mobile == "" || !mobileRegex.MatchString(mobile) {
-		return nil, "", "", 0, phttp.NewBadRequest("a valid 10-digit mobile number is required")
+// VerifyStudentMobile verifies the Firebase ID token, records the proven mobile
+// and re-issues tokens whose mobile-verified claim unlocks the student gate.
+// Reuses the caller's session path (new session row + audit) so the rolled
+// access token is legitimate.
+func (s *Service) VerifyStudentMobile(ctx context.Context, tx pgx.Tx, userID, idToken, ip, ua string) (*User, string, string, time.Duration, error) {
+	if s.firebase == nil || !s.firebase.IsConfigured() {
+		return nil, "", "", 0, &phttp.APIError{Status: 503, Message: ErrFirebaseNotConfigured.Error()}
 	}
-	if s.mobileOTPMock {
-		if len(otp) != 6 {
-			return nil, "", "", 0, phttp.NewUnauthorized("invalid OTP")
+	mobile, _, err := s.firebase.VerifyIDToken(ctx, idToken)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrFirebaseNotConfigured):
+			return nil, "", "", 0, &phttp.APIError{Status: 503, Message: ErrFirebaseNotConfigured.Error()}
+		case errors.Is(err, ErrFirebasePhoneNotIndian):
+			return nil, "", "", 0, phttp.NewBadRequest("a valid Indian mobile number is required")
+		case errors.Is(err, ErrFirebaseInvalidToken):
+			return nil, "", "", 0, phttp.NewUnauthorized("mobile verification failed")
+		default:
+			return nil, "", "", 0, fmt.Errorf("verify firebase id token: %w", err)
 		}
-	} else if otp == "" || otp != s.otpDevCode {
-		return nil, "", "", 0, phttp.NewUnauthorized("invalid OTP")
 	}
 
 	user, err := s.repo.GetUserByID(ctx, tx, userID)
@@ -52,6 +61,10 @@ func (s *Service) VerifyStudentMobile(ctx context.Context, tx pgx.Tx, userID, mo
 	}
 
 	if err := s.repo.SetMobileVerified(ctx, tx, user.ID, mobile); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return nil, "", "", 0, phttp.NewConflict("this mobile number is already linked to another account")
+		}
 		return nil, "", "", 0, fmt.Errorf("set mobile verified: %w", err)
 	}
 	user.Mobile = mobile

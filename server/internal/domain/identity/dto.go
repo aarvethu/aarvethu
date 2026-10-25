@@ -1,27 +1,27 @@
- package identity
- 
- // RegisterRequest is the body for POST /auth/register.
- type RegisterRequest struct {
- 	Email      string `json:"email"`
- 	Mobile     string `json:"mobile"`
- 	Role       string `json:"role"`
- 	Name       string `json:"name"`
- 	DOB        string `json:"dob,omitempty"`
- 	State      string `json:"state,omitempty"`
- 	City       string `json:"city,omitempty"`
-	Course     string `json:"preferredCourse,omitempty"`
-	Consent    bool   `json:"consent"`
+package identity
+
+// RegisterRequest is the body for POST /auth/register.
+type RegisterRequest struct {
+	Email   string `json:"email"`
+	Mobile  string `json:"mobile"`
+	Role    string `json:"role"`
+	Name    string `json:"name"`
+	DOB     string `json:"dob,omitempty"`
+	State   string `json:"state,omitempty"`
+	City    string `json:"city,omitempty"`
+	Course  string `json:"preferredCourse,omitempty"`
+	Consent bool   `json:"consent"`
 
 	// Dev-mock identity verification (student role only): the OTP must match
 	// the configured OTP_DEV_CODE. Aadhaar is removed (user-directed deviation,
 	// 2026-09-15) — mobile is the student identity. AGENTS.md §3.2 /
 	// docs/client-web-architecture.md §6.1 deviation record.
 	// Aadhaar string `json:"aadhaar,omitempty"`
-	OTP     string `json:"otp,omitempty"`
- 
- 	// Partner registration fields (role=college). Mirrors the reference
- 	// PartnerWithUs form (aarvethu-app-v8.html:1162-1224) and the
- 	// catalog.colleges + college_representative columns (db-schema.md §5.1/§5.3).
+	OTP string `json:"otp,omitempty"`
+
+	// Partner registration fields (role=college). Mirrors the reference
+	// PartnerWithUs form (aarvethu-app-v8.html:1162-1224) and the
+	// catalog.colleges + college_representative columns (db-schema.md §5.1/§5.3).
 	// CategoryIds are the admin-authored category UUIDs the college belongs to
 	// (migration 074, ≥1 required). Supersedes the legacy single-value
 	// InstitutionType, which is now a server-derived mirror of the primary
@@ -29,20 +29,20 @@
 	CategoryIds     []string `json:"categoryIds,omitempty"`
 	InstitutionType string   `json:"institutionType,omitempty"`
 	Ownership       string   `json:"ownership,omitempty"`
- 	ShortName       string `json:"shortName,omitempty"`
- 	EstablishedYear *int   `json:"establishedYear,omitempty"`
- 	Website         string `json:"website,omitempty"`
- 	OfficialEmail   string `json:"officialEmail,omitempty"`
- 	OfficialPhone   string `json:"officialPhone,omitempty"`
- 	AltPhone        string `json:"altPhone,omitempty"`
- 	Locality        string `json:"locality,omitempty"`
- 	District        string `json:"district,omitempty"`
- 	Pin             string `json:"pin,omitempty"`
- 	Address         string `json:"address,omitempty"`
-RepName         string `json:"repName,omitempty"`
-	RepDesignation  string `json:"repDesignation,omitempty"`
-	RepEmail        string `json:"repEmail,omitempty"`
-	RepMobile       string `json:"repMobile,omitempty"`
+	ShortName       string   `json:"shortName,omitempty"`
+	EstablishedYear *int     `json:"establishedYear,omitempty"`
+	Website         string   `json:"website,omitempty"`
+	OfficialEmail   string   `json:"officialEmail,omitempty"`
+	OfficialPhone   string   `json:"officialPhone,omitempty"`
+	AltPhone        string   `json:"altPhone,omitempty"`
+	Locality        string   `json:"locality,omitempty"`
+	District        string   `json:"district,omitempty"`
+	Pin             string   `json:"pin,omitempty"`
+	Address         string   `json:"address,omitempty"`
+	RepName         string   `json:"repName,omitempty"`
+	RepDesignation  string   `json:"repDesignation,omitempty"`
+	RepEmail        string   `json:"repEmail,omitempty"`
+	RepMobile       string   `json:"repMobile,omitempty"`
 
 	// Proof-of-ownership tokens (user-directed 2026-10-13). The web client
 	// verifies the mailbox via /api/auth/email/verify/* and presents the
@@ -57,11 +57,11 @@ RepName         string `json:"repName,omitempty"`
 	// verified only when RepEmail is provided (user-directed 2026-10-13).
 	RepEmailVerificationToken string `json:"repEmailVerificationToken,omitempty"`
 }
- 
- // AuthResponse is returned by register and login (without tokens — tokens go in cookies).
- type AuthResponse struct {
- 	User User `json:"user"`
- }
+
+// AuthResponse is returned by register and login (without tokens — tokens go in cookies).
+type AuthResponse struct {
+	User User `json:"user"`
+}
 
 // EmailCheckRequest is the body for POST /auth/email/check — the pre-login
 // email existence probe used by the /login partner flow to branch between
@@ -125,8 +125,14 @@ type MintResponse struct {
 	RefreshToken string `json:"refresh_token"`
 }
 
-// StudentMobileVerifyRequest is the body for POST /auth/student/mobile/{request,verify}.
-type StudentMobileVerifyRequest struct {
+// StudentMobileRequestInput is the body for POST /auth/student/mobile/request.
+type StudentMobileRequestInput struct {
 	Mobile string `json:"mobile"`
-	OTP    string `json:"otp"`
+}
+
+// StudentMobileVerifyRequest is the body for POST /auth/student/mobile/verify.
+// The client completes Firebase Phone Auth, then presents the resulting ID
+// token; no OTP is sent to this server.
+type StudentMobileVerifyRequest struct {
+	IDToken string `json:"idToken"`
 }

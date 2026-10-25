@@ -35,23 +35,21 @@ type Config struct {
 	// the read-side push channel replacing the doc'd long-poll (server-architecture
 	// §5.6a); all values are env-tunable via WS_*.
 	WS WSConfig
-	// OTPDevCode is the accepted OTP (dev mock) for BOTH student registration
-	// and student OTP login. See AGENTS.md §3.2 — the mobile+OTP check rides
-	// the documented dev-mock surface.
+	// OTPDevCode is the accepted OTP for the student REGISTRATION dev mock
+	// (AGENTS.md §3.2). The post-login mobile gate no longer uses it: that path
+	// is verified by Firebase Phone Auth.
 	OTPDevCode string
-	// OTPMockEnabled toggles the student mobile+OTP dev-mock REGARDLESS of
+	// OTPMockEnabled toggles the student registration dev-mock REGARDLESS of
 	// environment. User-directed deviation (2026-09-15): the mock OTP stays
 	// active in production for now, decoupled from isProduction (which still
 	// governs cookie Secure/CSRF). Defaults on; set OTP_MOCK_ENABLED=false to
 	// disable.
 	OTPMockEnabled bool
-	// MobileOTPMock makes POST /auth/student/mobile/verify accept any 6-digit
-	// code (MOBILE_OTP_MOCK). Temporary: flip to false once SMS delivery ships.
-	// This is the only remaining OTP knob on the server — email OTP now lives
-	// entirely in the web client (Vercel + Nodemailer, migration-free reuse of
-	// platform.fn_email_otp_*), and the server exposes only the internal
-	// session-mint bridge (user-directed, 2026-10-11).
-	MobileOTPMock bool
+	// Firebase verifies student mobile numbers: the client completes Firebase
+	// Phone Auth and the server validates the resulting ID token against
+	// Google's JWKS. Only the project id is needed (no service-account key).
+	// Empty disables the mobile gate with a 503.
+	Firebase FirebaseConfig
 	// OTPEmailSecret is the shared HMAC secret authenticating the Vercel OTP
 	// verify → Go session-mint bridge (OTP_EMAIL_SECRET). The same value is set
 	// in the Vercel environment; requests to /auth/email/otp/mint carry an
@@ -69,6 +67,13 @@ type Config struct {
 	// older than the retention window (user-directed §12.8 narrowing,
 	// migration 071). It runs at a fixed wall-clock time in IST.
 	AuditLog AuditLogConfig
+}
+
+// FirebaseConfig holds the Firebase project used to verify student phone
+// sign-ins. ID-token verification uses Google's public JWKS, so no service
+// account credential is required.
+type FirebaseConfig struct {
+	ProjectID string
 }
 
 // AuditLogConfig tunes the nightly audit_log retention prune.
@@ -321,7 +326,9 @@ func Load() (*Config, error) {
 		},
 		OTPDevCode:     getEnv("OTP_DEV_CODE", "123456"),
 		OTPMockEnabled: getEnvBool("OTP_MOCK_ENABLED", true),
-		MobileOTPMock:  getEnvBool("MOBILE_OTP_MOCK", true),
+		Firebase: FirebaseConfig{
+			ProjectID: getEnv("FIREBASE_PROJECT_ID", ""),
+		},
 		OTPEmailSecret: getEnv("OTP_EMAIL_SECRET", ""),
 		LogLevel:       getEnv("LOG_LEVEL", ""),
 		Incidents: IncidentConfig{

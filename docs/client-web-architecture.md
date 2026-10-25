@@ -3032,6 +3032,11 @@ Five user-directed landing changes plus one shared primitive, no server change.
   redirects any student with `needs_mobile_verification` from every console route;
   `api()` broadcasts `aarvethu:mobile-required` (MOBILE_REQUIRED_EVENT) on a 428 and
   the auth provider flips the derived flag. Server enforces the same gate (428).
+  The OTP is Firebase Phone Auth (user-directed 2026-10-25): `lib/firebase.ts`
+  sends/confirms the SMS in the browser (invisible reCAPTCHA) and
+  `verifyStudentMobile` posts only the resulting `{idToken}` to Go. The page UI
+  and the Go request-format/rate-limit step are unchanged; a missing
+  `NEXT_PUBLIC_FIREBASE_*` config surfaces a clear "not configured" message.
 - **`/superadmin` + `/supportadmin`** — isolated, unlinked, noindex staff portals
   (bare in `app-shell.tsx` BARE_ROUTES; disallowed in `robots.ts`). Shared
   `StaffLogin` component is email → Continue → OTP → Verify with `expectedRole`

@@ -11,7 +11,7 @@ npm install
 npm run typecheck
 npm run lint
 npm test -- --runInBand
-node scripts/bundle-budget.js   # report the Release JS bundle (baseline 2159 KB)
+node scripts/bundle-budget.js   # report the Release JS bundle (baseline 2319 KB)
 npm run android
 # or: npm run ios
 ```

@@ -1300,7 +1300,12 @@ drops the retired Clerk `clerk_id` column.
     returns `{user, access_token, refresh_token}`. Mobile keeps the email-OTP flow
     (Option A).
   - `POST /auth/student/mobile/request {mobile}` / `POST /auth/student/mobile/verify
-    {mobile, otp}` — authenticated; verify re-issues tokens with `mv=true`.
+    {idToken}` — authenticated; request validates the 10-digit Indian shape (the
+    client sends the SMS through Firebase), verify proves the Firebase ID token
+    against Google's public JWKS (`securetoken@system.gserviceaccount.com`,
+    `sign_in_provider='phone'`), normalizes E.164 to 10 digits and re-issues
+    tokens with `mv=true`. `FIREBASE_PROJECT_ID` is the only credential; empty →
+    503, invalid token → 401, duplicate live mobile → 409.
   - **Staff (admin/support) are OTP-only** (user-directed 2026-10-12): the
     isolated `/superadmin` | `/supportadmin` portals call the same
     `/api/auth/email/otp/{request,verify}` Vercel routes with `role` = the portal,
@@ -1325,7 +1330,9 @@ drops the retired Clerk `clerk_id` column.
 - **Removed from Go.** `identity.OTPMailer`/`SMTPMailer`/`devLogMailer`,
   `config.EmailConfig`, `RequestEmailOTP`/`VerifyEmailOTP`, the legacy
   `/auth/otp/{request,verify}` mobile login, and the `EMAIL_OTP_*`/`SMTP_*`
-  server knobs. The mobile gate's `MOBILE_OTP_MOCK` remains.
+  server knobs. The mobile gate is Firebase Phone Auth: `MOBILE_OTP_MOCK` and
+  `mobileOTPMock` are removed; `OTP_DEV_CODE`/`OTP_MOCK_ENABLED` now govern only
+  `/auth/register`.
 - **Vercel env.** `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
   `SMTP_SENDER`, `OTP_EMAIL_SECRET`, `OTP_STORE_DSN`, `API_INTERNAL_URL` (see
   `client/web/.env`). `OTP_EMAIL_SECRET` must match the value on Render.

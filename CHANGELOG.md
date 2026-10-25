@@ -6,6 +6,55 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-25 — Student mobile gate: Firebase Phone Auth replaces the Go OTP mock
+
+**Request.** Replace only the student mobile-number OTP verification gate with
+Firebase Phone Auth. Email OTP login, `/auth/register`'s `OTP_DEV_CODE` mock,
+Google GIS, the Razorpay mock and the R2 dev fallback stay exactly as they are.
+
+**Files.** `server/internal/domain/identity/firebase.go` (new: JWKS-cached
+Firebase ID-token verifier), `firebase_test.go` (new), `mobile_service.go`,
+`service.go`, `dto.go`, `handler.go`; `server/internal/platform/config/config.go`;
+`server/internal/router/router.go`; `client/web/src/lib/firebase.ts` (new),
+`client/web/src/lib/auth-context.tsx`; `client/mobile/src/lib/firebase.ts` (new),
+`client/mobile/src/lib/auth.tsx`, `client/mobile/scripts/configure.js`,
+`client/mobile/src/lib/config.ts`, `client/mobile/package.json`;
+`client/web/package.json`; `AGENTS.md`; `docs/server-architecture.md` §5.24;
+`docs/client-web-architecture.md` §6.1; `docs/DEPLOYMENT.md` §3; this entry.
+
+**What / why.** The old gate accepted any 6-digit code (`MOBILE_OTP_MOCK`) or
+`OTP_DEV_CODE` and never sent an SMS. SMS delivery and OTP confirmation now run
+in Firebase: the web uses the Firebase JS SDK with an invisible reCAPTCHA
+verifier, and mobile uses native `@react-native-firebase/auth` initialised from
+`mobileConfig.firebase` (written by `scripts/configure.js`). Go's
+`POST /auth/student/mobile/verify` now takes `{idToken}`, verifies the RS256
+token against Google's public JWKS (`securetoken@system.gserviceaccount.com`,
+exact `iss`/`aud`, `sign_in_provider='phone'`), normalizes E.164 to the 10-digit
+Indian form `platform.fn_stamp_mobile_verified` accepts, then stamps
+`mobile_verified_at` and re-issues the session. Only `FIREBASE_PROJECT_ID` is
+needed on the server — no service-account key — so the plan's Admin-SDK / Go
+1.25 dependency was avoided. `MOBILE_OTP_MOCK`/`mobileOTPMock` are removed;
+`OTP_DEV_CODE`/`OTP_MOCK_ENABLED` remain for `/auth/register` only.
+
+**Preserved behavior.** Same `/verify-mobile` and `VerifyMobileScreen` UI and
+page states, same 428 gate and `MOBILE_REQUIRED_EVENT`, same Go
+`/auth/student/mobile/request` format validation and rate limiting, same
+cookie/bearer dual response, same session rolling/audit path, same landing
+request claim after verification. The mobile mock transport keeps its local
+`123456` prototype path; gateway mode uses Firebase. Empty
+`FIREBASE_PROJECT_ID` → 503, invalid token → 401, duplicate live mobile → 409.
+No migration, table or RLS change.
+
+**Roadmap blocker.** External Firebase setup is required before production:
+enable Authentication → Phone, add the six `NEXT_PUBLIC_FIREBASE_*` Vercel vars
+and `FIREBASE_PROJECT_ID` on Render, authorize every web origin for reCAPTCHA,
+register Android SHA-1/SHA-256 fingerprints, and configure APNs for iOS. The
+native dependency needs an Android/iOS rebuild; no `google-services.json` /
+`GoogleService-Info.plist` is checked in because the app is initialised with
+public options from generated config.
+
+---
+
 ## 2026-10-23c — Landing hero stats: one continuous card, four real counts
 
 **Request.** Match the landing hero reference: the stats must be a single

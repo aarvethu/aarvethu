@@ -346,7 +346,7 @@ func (h *Handler) verifyBridgeSignature(w http.ResponseWriter, r *http.Request) 
 
 // StudentMobileRequest handles POST /auth/student/mobile/request.
 func (h *Handler) StudentMobileRequest(w http.ResponseWriter, r *http.Request) {
-	var req StudentMobileVerifyRequest
+	var req StudentMobileRequestInput
 	if err := phttp.Decode(r, &req); err != nil {
 		phttp.Error(w, http.StatusBadRequest, "invalid request body")
 		return
@@ -377,7 +377,7 @@ func (h *Handler) StudentMobileVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, access, refresh, ttl, err := h.svc.VerifyStudentMobile(
-		r.Context(), tx, pmw.GetUserID(r.Context()), req.Mobile, req.OTP,
+		r.Context(), tx, pmw.GetUserID(r.Context()), req.IDToken,
 		pmw.ClientIP(r, h.rateCfg), r.UserAgent())
 	if err != nil {
 		phttp.WriteError(w, err)

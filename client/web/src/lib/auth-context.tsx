@@ -12,11 +12,19 @@ import React, {
    useCallback,
    useContext,
    useEffect,
+   useRef,
    useState,
 } from 'react';
 import { api, RateLimitError, MOBILE_REQUIRED_EVENT } from '@/lib/api-client';
 import { deviceHashHeaders } from '@/lib/device-hash';
 import { hasSessionCookie } from '@/lib/session-cookie';
+import {
+  clearFirebasePhoneSession,
+  confirmFirebasePhoneCode,
+  FirebasePhoneError,
+  requestFirebasePhoneCode,
+  type FirebasePhoneSession,
+} from '@/lib/firebase';
 import {
   apiConnectivity,
   type ApiConnectivity,
@@ -119,6 +127,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [connection, setConnection] = useState<ApiConnectivity>(apiConnectivity);
+  const phoneSessionRef = useRef<FirebasePhoneSession | null>(null);
 
   useEffect(() => subscribeApiConnectivity(setConnection), []);
 
@@ -216,21 +225,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       []
     );
 
+    // The Go request endpoint still validates format and applies the rate
+    // limit; Firebase owns the actual SMS delivery.
     const requestStudentMobile = useCallback(async (mobile: string) => {
       await api<{ status: string }>('/auth/student/mobile/request', {
         method: 'POST',
         body: JSON.stringify({ mobile }),
       });
+      clearFirebasePhoneSession(phoneSessionRef.current);
+      phoneSessionRef.current = null;
+      try {
+        phoneSessionRef.current = await requestFirebasePhoneCode(mobile);
+      } catch (error) {
+        phoneSessionRef.current = null;
+        throw error;
+      }
     }, []);
 
+    // Firebase confirms the OTP; Go verifies the resulting ID token and rolls
+    // the session so the mobile gate clears.
     const verifyStudentMobile = useCallback(async (mobile: string, otp: string) => {
+      const session = phoneSessionRef.current;
+      if (!session) {
+        throw new FirebasePhoneError('Request a new code before verifying.');
+      }
+      const idToken = await confirmFirebasePhoneCode(session, otp);
+      phoneSessionRef.current = null;
       const res = await api<AuthResponse>('/auth/student/mobile/verify', {
         method: 'POST',
-        body: JSON.stringify({ mobile, otp }),
+        body: JSON.stringify({ idToken }),
       });
       setUser(res.user);
       return res.user;
     }, []);
+
 
  
     // Registration creates the account + role profile stubs but mints NO
@@ -269,6 +297,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // state so a later One Tap/auto sign-in cannot resurrect a signed-out
         // user. Safe no-op when GIS is not loaded.
         window.google?.accounts?.id.disableAutoSelect();
+        clearFirebasePhoneSession(phoneSessionRef.current);
+        phoneSessionRef.current = null;
         setUser(null);
       }
     }, []);
