@@ -115,6 +115,9 @@ export default function LoginPage() {
   // must not flash red, so the error appears only after the field is blurred.
   const [emailTouched, setEmailTouched] = useState(false);
   const emailShapeError = emailTouched ? emailError(email) : '';
+  // Set by /register on success: the account exists, so the student only needs
+  // to continue with Google using the same email.
+  const [registeredNotice, setRegisteredNotice] = useState(false);
   // Institutional-email policy (user-directed 2026-10-16): the College Partner
   // tab rejects a free-mail domain inline. A policy message discloses policy,
   // never account existence, so it is safe to show on blur.
@@ -154,6 +157,7 @@ export default function LoginPage() {
     }
     const em = params.get('email');
     if (em) setEmail(em);
+    if (params.get('registered') === '1') setRegisteredNotice(true);
   }, []);
 
   if (!loading && user) return null;
@@ -334,6 +338,12 @@ export default function LoginPage() {
 
           {mode === 'student' ? (
             <div className="space-y-4">
+              {registeredNotice && (
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
+                  Account created. Continue with Google using{' '}
+                  <span className="font-medium">{email || 'the same email'}</span> to sign in.
+                </div>
+              )}
               {/* Official GIS button — always the primary Google path. Renders
                   the "being set up" notice in its place when unconfigured. */}
               <GoogleStudentAuth
@@ -376,9 +386,16 @@ export default function LoginPage() {
                 </Btn>
               )}
 
+              <p className="pt-4 text-center text-sm" style={{ color: C.body }}>
+                New student?{' '}
+                <Link href="/register" className="font-medium" style={{ color: T.trust }}>
+                  Create an account
+                </Link>
+              </p>
+
               <button
                 onClick={() => enterPartner('guide')}
-                className="text-sm font-medium block mx-auto pt-4"
+                className="text-sm font-medium block mx-auto"
                 style={{ color: T.trust }}
               >
                 Continue as partner →

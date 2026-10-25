@@ -637,8 +637,8 @@ owner DSN, and are unchanged.
 > (ID-token verification uses Google's public JWKS, so **no service-account
 > key is required**); empty → the verify endpoint returns 503. `MOBILE_OTP_MOCK`
 > is removed. Firebase Console prerequisites: enable Authentication → Phone,
-> authorize every `/login` origin for reCAPTCHA, register the Android
-> SHA-1/SHA-256 fingerprints, and configure APNs for iOS.
+> authorize every `/login` + `/register` origin for reCAPTCHA, register the
+> Android SHA-1/SHA-256 fingerprints, and configure APNs for iOS.
 >
 > **Local Go env:** `server/.env` must also carry the *same* `OTP_EMAIL_SECRET`
 > as `client/web/.env` — the local Go process disables both mint bridges

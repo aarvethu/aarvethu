@@ -19,6 +19,7 @@ import (
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/crypto/argon2"
 )
 
@@ -156,13 +157,24 @@ func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest) 
 		}
 	}
 
-	// Dev-mock mobile+OTP identity check (student only). The mobile must be
-	// valid and the OTP must match the configured OTP_DEV_CODE. Gated by
-	// otpMockEnabled, independent of environment (user-directed deviation
-	// 2026-09-15: active in production too). Aadhaar is removed.
-	if req.Role == "student" && s.otpMockEnabled {
-		if req.OTP == "" || req.OTP != s.otpDevCode {
-			return nil, phttp.NewBadRequest("invalid OTP")
+	// Student mobile proof. A Firebase ID token (web registration, user-directed
+	// 2026-10-25) proves ownership with a real SMS and is preferred over the
+	// dev-mock code. Without it the legacy OTP_DEV_CODE check is preserved for
+	// the mobile app / backward compatibility (gated by otpMockEnabled,
+	// independent of environment — user-directed deviation 2026-09-15).
+	studentMobileVerified := false
+	if req.Role == "student" {
+		if req.MobileFirebaseIDToken != "" {
+			mobile, err := s.verifyRegistrationMobile(ctx, req.Mobile, req.MobileFirebaseIDToken)
+			if err != nil {
+				return nil, err
+			}
+			req.Mobile = mobile
+			studentMobileVerified = true
+		} else if s.otpMockEnabled {
+			if req.OTP == "" || req.OTP != s.otpDevCode {
+				return nil, phttp.NewBadRequest("invalid OTP")
+			}
 		}
 	}
 	if !req.Consent {
@@ -240,7 +252,29 @@ func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest) 
 
 	// Insert user
 	if err := s.repo.CreateUser(ctx, tx, user); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			if pgErr.ConstraintName == "uq_users_active_mobile" {
+				return nil, phttp.NewConflict("this mobile number is already linked to another account")
+			}
+			return nil, phttp.NewConflict("email already registered")
+		}
 		return nil, fmt.Errorf("create user: %w", err)
+	}
+
+	// A Firebase-verified mobile is stamped now so the /verify-mobile gate is
+	// already cleared when the student first signs in (user-directed 2026-10-25).
+	if req.Role == "student" && studentMobileVerified {
+		if err := s.repo.SetMobileVerified(ctx, tx, user.ID, req.Mobile); err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+				return nil, phttp.NewConflict("this mobile number is already linked to another account")
+			}
+			return nil, fmt.Errorf("set mobile verified: %w", err)
+		}
+		now := time.Now().Format(time.RFC3339)
+		user.MobileVerifiedAt = &now
+		user.NeedsMobileVerification = false
 	}
 
 	// Create student profile if student
@@ -279,6 +313,35 @@ func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest) 
 	}
 
 	return user, nil
+}
+
+// verifyRegistrationMobile proves the mobile submitted at student registration
+// with a Firebase Phone Auth ID token. It mirrors VerifyStudentMobile's error
+// mapping (503 unconfigured, 400 non-Indian, 401 invalid) and rejects a token
+// whose proven number differs from the one the user typed, so registration can
+// never bind an unproven (or different) number. Returns the normalized 10-digit
+// mobile.
+func (s *Service) verifyRegistrationMobile(ctx context.Context, claimedMobile, idToken string) (string, error) {
+	if s.firebase == nil || !s.firebase.IsConfigured() {
+		return "", &phttp.APIError{Status: http.StatusServiceUnavailable, Message: ErrFirebaseNotConfigured.Error()}
+	}
+	mobile, _, err := s.firebase.VerifyIDToken(ctx, idToken)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrFirebaseNotConfigured):
+			return "", &phttp.APIError{Status: http.StatusServiceUnavailable, Message: ErrFirebaseNotConfigured.Error()}
+		case errors.Is(err, ErrFirebasePhoneNotIndian):
+			return "", phttp.NewBadRequest("a valid Indian mobile number is required")
+		case errors.Is(err, ErrFirebaseInvalidToken):
+			return "", phttp.NewUnauthorized("mobile verification failed")
+		default:
+			return "", fmt.Errorf("verify firebase id token: %w", err)
+		}
+	}
+	if claimedMobile != "" && claimedMobile != mobile {
+		return "", phttp.NewBadRequest("the verified mobile does not match the number you entered")
+	}
+	return mobile, nil
 }
 
 // CheckEmailRegistered reports whether any user account exists for email.

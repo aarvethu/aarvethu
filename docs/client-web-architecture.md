@@ -3028,6 +3028,18 @@ Five user-directed landing changes plus one shared primitive, no server change.
   `?type=` on every param change (back/forward + redirect landings) and scrolls
   its `#partner-form` into view for a `?type=`/`?loginEmail=` deep link
   (`lib/partner-track.ts`, pure + unit-tested).
+- **`/register`** — public student account creation (user-directed 2026-10-25,
+  bare/noindex like `/login`). Name + Google-account email + 10-digit mobile +
+  consent; `lib/firebase.ts` sends/confirms a REAL SMS OTP (invisible reCAPTCHA)
+  before `register({role:'student', mobileFirebaseIdToken})` posts the single
+  mutation. The server verifies the token, stamps `mobile_verified_at`, and mints
+  NO session — on success the page routes to
+  `/login?email=…&tab=student&registered=1`, where the existing Google student
+  button signs in with the same email and the login page shows a success notice.
+  `/register` is added to `app-shell.tsx` BARE_ROUTES, `search-policy.ts`
+  (noindex) and `robots.ts`; a missing `NEXT_PUBLIC_FIREBASE_*` config disables
+  the send button with a clear notice. The student `/login` view links to it via
+  "New student? Create an account".
 - **`/verify-mobile`** — student mobile gate. `useRoleGate` (need-login.tsx)
   redirects any student with `needs_mobile_verification` from every console route;
   `api()` broadcasts `aarvethu:mobile-required` (MOBILE_REQUIRED_EVENT) on a 428 and

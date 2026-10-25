@@ -6,6 +6,51 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-25d — Real mobile OTP during web student account creation
+
+**Request.** Make mobile OTP work properly when a student creates an account on
+the web (Option A): a dedicated `/register` flow that proves the mobile with a
+real Firebase SMS at creation time instead of the hardcoded `123456` mock and
+the disjointed post-login `/verify-mobile` gate.
+
+**Files.** `server/internal/domain/identity/dto.go`,
+`server/internal/domain/identity/service.go`,
+`server/internal/domain/identity/register_mobile_test.go` (new);
+`client/web/src/lib/auth-context.tsx`;
+`client/web/src/app/register/page.tsx` + `layout.tsx` (new);
+`client/web/src/app/login/page.tsx`; `client/web/src/components/app-shell.tsx`;
+`client/web/src/lib/search-policy.ts`; `client/web/src/app/robots.ts`;
+`AGENTS.md`; `docs/server-architecture.md`;
+`docs/client-web-architecture.md`; this entry.
+
+**What / why.** `POST /auth/register` now accepts `mobileFirebaseIdToken`
+(student only). The service verifies it with the existing Firebase JWKS path
+(`FIREBASE_PROJECT_ID`), requires the proven 10-digit number to match the
+submitted `mobile`, skips the mock `OTP_DEV_CODE`, and stamps
+`platform.fn_stamp_mobile_verified` inside the registration transaction, so the
+response already has `mobile_verified_at` and clears the 428 gate. The new
+public `/register` page collects name, Google-account email, mobile and consent,
+runs the real Firebase send/confirm flow via `lib/firebase.ts`, then calls the
+single `register()` mutation and redirects to
+`/login?email=…&tab=student&registered=1` (Google sign-in with the same email).
+The student login view links to `/register` and shows a success notice for the
+`registered=1` handoff. Duplicate mobile/email unique violations now map to 409
+instead of 500.
+
+**Preserved behavior.** Registration still mints no session; the account is
+created with the unusable `!` password marker and the student signs in with
+Google. The legacy mock `123456` path remains for the mobile app / backward
+compatibility, and `/verify-mobile` is unchanged for accounts that arrive
+without a verified mobile. No new env file or secret is introduced; `/register`
+is bare/noindex (BARE_ROUTES, search-policy, robots).
+
+**Roadmap blocker.** Real SMS still requires Firebase Authentication → Phone,
+authorized reCAPTCHA domains for every `/login` + `/register` origin, and
+`NEXT_PUBLIC_FIREBASE_*` on Vercel plus `FIREBASE_PROJECT_ID` on the server;
+without them the page disables sending and the API returns 503.
+
+---
+
 ## 2026-10-25c — Continue with Google on the mobile student app
 
 **Request.** Make the mobile student login "Continue with Google" (native),

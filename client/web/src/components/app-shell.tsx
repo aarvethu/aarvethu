@@ -77,7 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // page, mobile verification, and the isolated staff portals (/superadmin,
   // /supportadmin). The former /guide-register route was folded into the public
   // /partner hub, which keeps the normal public chrome.
-  const BARE_ROUTES = ['/login', '/verify-mobile', '/superadmin', '/supportadmin'];
+  const BARE_ROUTES = ['/login', '/register', '/verify-mobile', '/superadmin', '/supportadmin'];
   if (BARE_ROUTES.includes(pathname)) {
     return <>{children}</>;
   }

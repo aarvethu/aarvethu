@@ -19,6 +19,14 @@ type RegisterRequest struct {
 	// Aadhaar string `json:"aadhaar,omitempty"`
 	OTP string `json:"otp,omitempty"`
 
+	// MobileFirebaseIDToken proves mobile ownership at student registration
+	// (user-directed 2026-10-25). The client completes Firebase Phone Auth and
+	// presents the resulting ID token; the service verifies it (same path as
+	// /auth/student/mobile/verify) and stamps mobile_verified_at on the new
+	// account. When present it replaces the dev-mock OTP check. The proven
+	// number must match the submitted Mobile.
+	MobileFirebaseIDToken string `json:"mobileFirebaseIdToken,omitempty"`
+
 	// Partner registration fields (role=college). Mirrors the reference
 	// PartnerWithUs form (aarvethu-app-v8.html:1162-1224) and the
 	// catalog.colleges + college_representative columns (db-schema.md §5.1/§5.3).

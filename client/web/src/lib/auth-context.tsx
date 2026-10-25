@@ -71,6 +71,11 @@ import {
      // removed (user-directed deviation, 2026-09-15). Inert in production.
      // aadhaar?: string;
      otp?: string;
+     // Firebase Phone Auth ID token proving mobile ownership at registration
+     // (user-directed 2026-10-25). When present the server skips the dev-mock
+     // OTP, verifies the token, and stamps mobile_verified_at on the new
+     // student account.
+     mobileFirebaseIdToken?: string;
    // College partner fields (role='college'). Mirrors server identity
    // RegisterRequest (dto.go) — reference PartnerWithUs form.
    role?: 'student' | 'college' | 'guide';

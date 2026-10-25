@@ -1304,8 +1304,19 @@ drops the retired Clerk `clerk_id` column.
     client sends the SMS through Firebase), verify proves the Firebase ID token
     against Google's public JWKS (`securetoken@system.gserviceaccount.com`,
     `sign_in_provider='phone'`), normalizes E.164 to 10 digits and re-issues
-    tokens with `mv=true`. `FIREBASE_PROJECT_ID` is the only credential; empty →
-    503, invalid token → 401, duplicate live mobile → 409.
+     tokens with `mv=true`. `FIREBASE_PROJECT_ID` is the only credential; empty →
+     503, invalid token → 401, duplicate live mobile → 409.
+  - **Mobile proof at student registration** (user-directed 2026-10-25):
+    `POST /auth/register` accepts `mobileFirebaseIdToken` for `role=student`. When
+    present, `Service.Register` verifies it with the SAME Firebase verifier/JWKS
+    path as `/auth/student/mobile/verify`, requires the proven 10-digit number to
+    equal the submitted `mobile`, skips the `OTP_DEV_CODE` check, and calls
+    `fn_stamp_mobile_verified` on the new row inside the registration
+    transaction. The account response already carries
+    `mobile_verified_at`/`needs_mobile_verification=false`, so the web `/register`
+    student never hits the post-login 428 gate. Without the token the existing
+    mock-OTP path is unchanged for the mobile app; duplicate mobile/email unique
+    violations map to 409 instead of 500.
   - **Staff (admin/support) are OTP-only** (user-directed 2026-10-12): the
     isolated `/superadmin` | `/supportadmin` portals call the same
     `/api/auth/email/otp/{request,verify}` Vercel routes with `role` = the portal,
