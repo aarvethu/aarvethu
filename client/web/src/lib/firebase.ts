@@ -24,6 +24,23 @@ const config = {
 
 const RECAPTCHA_CONTAINER_ID = 'aarvethu-firebase-recaptcha';
 
+// Every request renders into its own hidden container. reCAPTCHA refuses to
+// render a second widget into an element that already holds one — and the
+// invisible verifier's clear() deliberately leaves that widget in the DOM — so
+// reusing one container is what produced "reCAPTCHA has already been rendered
+// in this element" on a resend / rapid second click.
+let recaptchaSequence = 0;
+
+// Sends are serialized: two overlapping requests would otherwise both tear
+// down and rebuild the widget, and the loser's container could be removed
+// while Firebase is still using it.
+let recaptchaQueue: Promise<unknown> = Promise.resolve();
+
+// The verifier most recently handed to a caller. A new request disposes it
+// first so an abandoned/superseded attempt (double click, edited mobile) can
+// never leave a rendered widget behind.
+let activeSession: FirebasePhoneSession | null = null;
+
 export class FirebasePhoneError extends Error {
   body: { error: string };
 
@@ -38,6 +55,7 @@ export interface FirebasePhoneSession {
   auth: Auth;
   confirmation: ConfirmationResult;
   verifier: RecaptchaVerifier;
+  containerId: string;
 }
 
 export function firebaseConfigured(): boolean {
@@ -49,17 +67,42 @@ function firebaseApp(): FirebaseApp | null {
   return getApps()[0] || initializeApp(config);
 }
 
-function recaptchaContainer(): string {
+function removeRecaptchaContainer(containerId: string): void {
+  if (typeof document === 'undefined') return;
+  const el = document.getElementById(containerId);
+  if (el?.parentNode) el.parentNode.removeChild(el);
+}
+
+function createRecaptchaContainer(): string {
   if (typeof document === 'undefined') return RECAPTCHA_CONTAINER_ID;
-  if (!document.getElementById(RECAPTCHA_CONTAINER_ID)) {
-    const el = document.createElement('div');
-    el.id = RECAPTCHA_CONTAINER_ID;
-    el.style.position = 'fixed';
-    el.style.bottom = '0';
-    el.style.left = '-9999px';
-    document.body.appendChild(el);
+  const containerId = `${RECAPTCHA_CONTAINER_ID}-${++recaptchaSequence}`;
+  const el = document.createElement('div');
+  el.id = containerId;
+  el.style.position = 'fixed';
+  el.style.bottom = '0';
+  el.style.left = '-9999px';
+  document.body.appendChild(el);
+  return containerId;
+}
+
+function disposeSession(session: FirebasePhoneSession | null): void {
+  if (!session) return;
+  if (activeSession === session) activeSession = null;
+  try {
+    session.verifier.clear();
+  } catch {
+    // Verifier may already be cleared/destroyed.
   }
-  return RECAPTCHA_CONTAINER_ID;
+  removeRecaptchaContainer(session.containerId);
+}
+
+function enqueueRecaptcha<T>(task: () => Promise<T>): Promise<T> {
+  const run = recaptchaQueue.then(task, task);
+  recaptchaQueue = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
 }
 
 function toE164(mobile: string): string {
@@ -84,25 +127,44 @@ export function firebasePhoneMessage(error: unknown, fallback: string): string {
       return 'Mobile verification is not available on this domain.';
     case 'auth/network-request-failed':
       return 'Network error. Check your connection and try again.';
-    default:
-      return (error as { message?: string })?.message || fallback;
+    default: {
+      const message = (error as { message?: string })?.message || '';
+      if (/reCAPTCHA has already been rendered/i.test(message)) {
+        return 'The verification challenge got stuck. Reload the page and try again.';
+      }
+      return message || fallback;
+    }
   }
 }
 
-export async function requestFirebasePhoneCode(mobile: string): Promise<FirebasePhoneSession> {
-  const app = firebaseApp();
-  if (!app) {
-    throw new FirebasePhoneError('Mobile verification is not configured yet.');
-  }
-  const auth = getAuth(app);
-  const verifier = new RecaptchaVerifier(auth, recaptchaContainer(), { size: 'invisible' });
-  try {
-    const confirmation = await signInWithPhoneNumber(auth, toE164(mobile), verifier);
-    return { auth, confirmation, verifier };
-  } catch (error) {
-    verifier.clear();
-    throw new FirebasePhoneError(firebasePhoneMessage(error, 'Could not send the code.'));
-  }
+export function requestFirebasePhoneCode(mobile: string): Promise<FirebasePhoneSession> {
+  return enqueueRecaptcha(async () => {
+    const app = firebaseApp();
+    if (!app) {
+      throw new FirebasePhoneError('Mobile verification is not configured yet.');
+    }
+    disposeSession(activeSession);
+    const auth = getAuth(app);
+    const containerId = createRecaptchaContainer();
+    let verifier: RecaptchaVerifier | null = null;
+    try {
+      verifier = new RecaptchaVerifier(auth, containerId, { size: 'invisible' });
+      const confirmation = await signInWithPhoneNumber(auth, toE164(mobile), verifier);
+      const session: FirebasePhoneSession = { auth, confirmation, verifier, containerId };
+      activeSession = session;
+      return session;
+    } catch (error) {
+      if (verifier) {
+        try {
+          verifier.clear();
+        } catch {
+          // Verifier never finished rendering.
+        }
+      }
+      removeRecaptchaContainer(containerId);
+      throw new FirebasePhoneError(firebasePhoneMessage(error, 'Could not send the code.'));
+    }
+  });
 }
 
 export async function confirmFirebasePhoneCode(session: FirebasePhoneSession, otp: string): Promise<string> {
@@ -110,17 +172,16 @@ export async function confirmFirebasePhoneCode(session: FirebasePhoneSession, ot
     const credential = await session.confirmation.confirm(otp);
     const idToken = await credential.user.getIdToken();
     await signOut(session.auth).catch(() => undefined);
-    session.verifier.clear();
     return idToken;
   } catch (error) {
     throw new FirebasePhoneError(firebasePhoneMessage(error, 'Verification failed.'));
+  } finally {
+    // ConfirmationResult stays valid without the verifier, so tearing the
+    // widget down here is safe even when the code was wrong and will be retried.
+    disposeSession(session);
   }
 }
 
 export function clearFirebasePhoneSession(session: FirebasePhoneSession | null): void {
-  try {
-    session?.verifier.clear();
-  } catch {
-    // Verifier may already be cleared.
-  }
+  disposeSession(session);
 }

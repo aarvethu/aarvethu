@@ -6,6 +6,43 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-26a — Fix "reCAPTCHA has already been rendered" on Firebase phone send
+
+**Request.** The Firebase mobile-OTP flow had "reCAPTCHA has already been
+rendered in this element" — every send re-used one hidden container
+(`aarvethu-firebase-recaptcha`), and the invisible verifier's `clear()`
+deliberately leaves the rendered widget in the DOM, so a resend or a rapid
+second click tried to re-render into an element that already held a widget.
+The failed Firebase send then surfaced as the Go `/auth/student/mobile/request`
+400, breaking both `/register` and `/verify-mobile`.
+
+**Files.** `client/web/src/lib/firebase.ts`; `docs/client-web-architecture.md`;
+this entry.
+
+**What / why.** Each send now builds a brand-new, uniquely-id'd hidden container
+(`aarvethu-firebase-recaptcha-N`) so reCAPTCHA always renders into an empty
+element, and disposes the previous verifier + container first. Sends are
+serialized through a module-level queue so two overlapping clicks cannot tear
+down each other's widget mid-flight, and the active session is tracked so an
+abandoned/superseded attempt (edited mobile, double click) is cleaned up on the
+next request. `confirmFirebasePhoneCode` disposes the widget in `finally`
+(the `ConfirmationResult` stays valid without the verifier, so a wrong-code
+retry still works), and `clearFirebasePhoneSession` removes the container. The
+`firebasePhoneMessage` fallback also maps the "already been rendered" message to
+friendly copy as a last resort for a stale widget left by an older page.
+
+**Preserved behavior.** No server change: the Go request-format validation, the
+rate limit, and the Firebase ID-token verification are untouched. The caller
+contracts (`requestFirebasePhoneCode` → `FirebasePhoneSession`,
+`confirmFirebasePhoneCode`, `clearFirebasePhoneSession`) and the session-holder
+patterns in `auth-context.tsx` and `/register` are unchanged.
+
+**Roadmap blocker.** None new. Real SMS still needs the external Firebase
+Authentication → Phone + authorized reCAPTCHA origins setup already noted in the
+2026-10-25d entry.
+
+---
+
 ## 2026-10-25d — Real mobile OTP during web student account creation
 
 **Request.** Make mobile OTP work properly when a student creates an account on

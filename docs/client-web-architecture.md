@@ -3030,7 +3030,9 @@ Five user-directed landing changes plus one shared primitive, no server change.
   (`lib/partner-track.ts`, pure + unit-tested).
 - **`/register`** — public student account creation (user-directed 2026-10-25,
   bare/noindex like `/login`). Name + Google-account email + 10-digit mobile +
-  consent; `lib/firebase.ts` sends/confirms a REAL SMS OTP (invisible reCAPTCHA)
+  consent; `lib/firebase.ts` sends/confirms a REAL SMS OTP (invisible reCAPTCHA,
+  per-attempt hidden container so a resend/rapid second click never trips
+  "reCAPTCHA has already been rendered in this element")
   before `register({role:'student', mobileFirebaseIdToken})` posts the single
   mutation. The server verifies the token, stamps `mobile_verified_at`, and mints
   NO session — on success the page routes to
@@ -3046,9 +3048,14 @@ Five user-directed landing changes plus one shared primitive, no server change.
   the auth provider flips the derived flag. Server enforces the same gate (428).
   The OTP is Firebase Phone Auth (user-directed 2026-10-25): `lib/firebase.ts`
   sends/confirms the SMS in the browser (invisible reCAPTCHA) and
-  `verifyStudentMobile` posts only the resulting `{idToken}` to Go. The page UI
-  and the Go request-format/rate-limit step are unchanged; a missing
-  `NEXT_PUBLIC_FIREBASE_*` config surfaces a clear "not configured" message.
+  `verifyStudentMobile` posts only the resulting `{idToken}` to Go. Each send
+  renders the invisible reCAPTCHA into a fresh hidden container (reCAPTCHA
+  refuses to render a second widget into an element that already holds one),
+  sends are serialized, and the old widget/container is disposed on success,
+  error or cancel — fixing the "reCAPTCHA has already been rendered in this
+  element" failure on resend / rapid second click. The page UI and the Go
+  request-format/rate-limit step are unchanged; a missing `NEXT_PUBLIC_FIREBASE_*`
+  config surfaces a clear "not configured" message.
 - **`/superadmin` + `/supportadmin`** — isolated, unlinked, noindex staff portals
   (bare in `app-shell.tsx` BARE_ROUTES; disallowed in `robots.ts`). Shared
   `StaffLogin` component is email → Continue → OTP → Verify with `expectedRole`
