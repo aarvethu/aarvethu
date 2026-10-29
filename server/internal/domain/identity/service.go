@@ -37,10 +37,11 @@ const signupCreditGrant = 500
 type Service struct {
 	repo *Repository
 	cfg  config.JWTConfig
-	// otpDevCode + otpMockEnabled are retained for config/back-compat but are no
-	// longer enforced: the mandatory student-registration OTP check was removed
-	// (user-directed 2026-10-29). isProduction still governs cookie Secure/CSRF
-	// independently.
+	// otpDevCode + otpMockEnabled drive the dev-mock branch of the student
+	// mobile gate (VerifyStudentMobile.resolveVerifiedMobile): when mock is
+	// enabled (default) a supplied OTP must equal otpDevCode. The mandatory
+	// student-registration OTP check was removed (user-directed 2026-10-29).
+	// isProduction still governs cookie Secure/CSRF independently.
 	otpDevCode     string
 	otpMockEnabled bool
 	isProduction   bool

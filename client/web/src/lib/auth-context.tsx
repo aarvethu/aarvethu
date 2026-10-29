@@ -25,6 +25,7 @@ import {
   requestFirebasePhoneCode,
   type FirebasePhoneSession,
 } from '@/lib/firebase';
+import { OTP_MOCK_ENABLED } from '@/lib/otp-mock';
 import {
   apiConnectivity,
   type ApiConnectivity,
@@ -233,7 +234,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     );
 
     // The Go request endpoint still validates format and applies the rate
-    // limit; Firebase owns the actual SMS delivery.
+    // limit. In dev-mock mode (OTP_MOCK_ENABLED) there is no real SMS to send,
+    // so Firebase is skipped; otherwise Firebase owns the SMS delivery.
     const requestStudentMobile = useCallback(async (mobile: string) => {
       await api<{ status: string }>('/auth/student/mobile/request', {
         method: 'POST',
@@ -241,6 +243,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       clearFirebasePhoneSession(phoneSessionRef.current);
       phoneSessionRef.current = null;
+      if (OTP_MOCK_ENABLED) return;
       try {
         phoneSessionRef.current = await requestFirebasePhoneCode(mobile);
       } catch (error) {
@@ -249,9 +252,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }, []);
 
-    // Firebase confirms the OTP; Go verifies the resulting ID token and rolls
-    // the session so the mobile gate clears.
+    // Dev-mock: Go validates OTP_DEV_CODE against the supplied mobile and rolls
+    // the session. Otherwise Firebase confirms the OTP and Go verifies the
+    // resulting ID token. Either way the mobile gate clears.
     const verifyStudentMobile = useCallback(async (mobile: string, otp: string) => {
+      if (OTP_MOCK_ENABLED) {
+        const res = await api<AuthResponse>('/auth/student/mobile/verify', {
+          method: 'POST',
+          body: JSON.stringify({ mobile, otp }),
+        });
+        setUser(res.user);
+        return res.user;
+      }
       const session = phoneSessionRef.current;
       if (!session) {
         throw new FirebasePhoneError('Request a new code before verifying.');

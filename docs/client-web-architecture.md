@@ -203,16 +203,18 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   guard, and `CollegeScoreBadge`/`CollegeArea` gate `GET /college/portal` on the
   same heuristic. A fresh anonymous `/login` load therefore emits zero
   `ws/ticket`, `auth/refresh`, or `college/portal` requests.
-- **Student Mobile + OTP entry (2026-09-15, user-directed deviation §6.1):**
-  the student `RegisterModal` requires a valid 10-digit Indian mobile and an OTP
-  (Aadhaar removed). The
-  server (identity `RequestOTP`/`VerifyOTP`, and `Register` student path) accepts
-  the mobile when the OTP matches the configured `OTP_DEV_CODE`; `OTP_MOCK_ENABLED`
-  defaults to true and this user-directed mock is active in every environment,
-  including production. The former document-verification integration is fully removed;
-  only the historical `document_verification` enum value remains for append-only
-  timeline rows. **Razorpay is disabled** (mock-only payments). Same time-boxed
-  dev-mock surface (AGENTS.md §3.2). Other roles are
+- **Student Mobile + OTP entry (2026-09-15, user-directed deviation §6.1; mobile
+  gate dev mock restored 2026-10-29):** the student registration requires a valid
+  10-digit Indian mobile (Aadhaar removed) but **no OTP** (the mandatory
+  registration OTP was removed 2026-10-29). The post-login `/verify-mobile` gate
+  is primarily Firebase Phone Auth; when `OTP_MOCK_ENABLED` is true (default,
+  every environment including production — user-directed) it also accepts the
+  configured `OTP_DEV_CODE` (default `123456`). The web mirrors the flag via
+  `NEXT_PUBLIC_OTP_MOCK_ENABLED`/`NEXT_PUBLIC_OTP_DEV_CODE` (`lib/otp-mock.ts`,
+  because the browser cannot read server env). The former document-verification
+  integration is fully removed; only the historical `document_verification` enum
+  value remains for append-only timeline rows. **Razorpay is disabled** (mock-only
+  payments). Same time-boxed dev-mock surface (AGENTS.md §3.2). Other roles are
   unaffected — staff sign in with an emailed OTP (no password; migration 077).
 - The `/login` right panel is static brand copy (same non-functional precedent as
   the landing marketing copy — no data, no state).
@@ -3046,16 +3048,20 @@ Five user-directed landing changes plus one shared primitive, no server change.
   redirects any student with `needs_mobile_verification` from every console route;
   `api()` broadcasts `aarvethu:mobile-required` (MOBILE_REQUIRED_EVENT) on a 428 and
   the auth provider flips the derived flag. Server enforces the same gate (428).
-  The OTP is Firebase Phone Auth (user-directed 2026-10-25): `lib/firebase.ts`
-  sends/confirms the SMS in the browser (invisible reCAPTCHA) and
-  `verifyStudentMobile` posts only the resulting `{idToken}` to Go. Each send
-  renders the invisible reCAPTCHA into a fresh hidden container (reCAPTCHA
-  refuses to render a second widget into an element that already holds one),
-  sends are serialized, and the old widget/container is disposed on success,
-  error or cancel — fixing the "reCAPTCHA has already been rendered in this
-  element" failure on resend / rapid second click. The page UI and the Go
-  request-format/rate-limit step are unchanged; a missing `NEXT_PUBLIC_FIREBASE_*`
-  config surfaces a clear "not configured" message.
+  The OTP is Firebase Phone Auth (user-directed 2026-10-25), with a dev-mock
+  branch (user-directed 2026-10-29): when `NEXT_PUBLIC_OTP_MOCK_ENABLED` is true
+  (default, mirroring the server), `requestStudentMobile` skips Firebase and
+  `verifyStudentMobile` posts `{mobile, otp}` directly, which Go accepts when the
+  OTP equals `OTP_DEV_CODE`; otherwise `lib/firebase.ts` sends/confirms the SMS in
+  the browser (invisible reCAPTCHA) and `verifyStudentMobile` posts only the
+  resulting `{idToken}` to Go. Each Firebase send renders the invisible reCAPTCHA
+  into a fresh hidden container (reCAPTCHA refuses to render a second widget into
+  an element that already holds one), sends are serialized, and the old
+  widget/container is disposed on success, error or cancel — fixing the
+  "reCAPTCHA has already been rendered in this element" failure on resend / rapid
+  second click. The page UI and the Go request-format/rate-limit step are
+  unchanged (a sandbox hint shows the dev code when the mock is on); a missing
+  `NEXT_PUBLIC_FIREBASE_*` config surfaces a clear "not configured" message.
 - **`/superadmin` + `/supportadmin`** — isolated, unlinked, noindex staff portals
   (bare in `app-shell.tsx` BARE_ROUTES; disallowed in `robots.ts`). Shared
   `StaffLogin` component is email → Continue → OTP → Verify with `expectedRole`
@@ -3294,7 +3300,9 @@ Five user-directed landing changes plus one shared primitive, no server change.
 - **Recorded, not changed.** `OTP_MOCK_ENABLED`/`OTP_DEV_CODE` stay as
   documented in AGENTS.md §3.2 (user-directed production mock); the plan's
   "rotate to inert-in-prod" note is tracked as an open hardening item, not
-  silently applied here.
+  silently applied here. As of 2026-10-29 the same pair also drives the
+  `/verify-mobile` dev mock (server `resolveVerifiedMobile`; web
+  `NEXT_PUBLIC_OTP_MOCK_ENABLED`/`NEXT_PUBLIC_OTP_DEV_CODE`).
 
 ### §6.1ba Blur-validated emails + proof-only inline OTP + Valkey store (user-directed 2026-10-13)
 

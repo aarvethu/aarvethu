@@ -139,8 +139,12 @@ type StudentMobileRequestInput struct {
 }
 
 // StudentMobileVerifyRequest is the body for POST /auth/student/mobile/verify.
-// The client completes Firebase Phone Auth, then presents the resulting ID
-// token; no OTP is sent to this server.
+// The primary path completes Firebase Phone Auth, then presents the resulting
+// ID token. The dev-mock path (user-directed 2026-10-29) instead sends the
+// Mobile + OTP; the service accepts it only when OTP_MOCK_ENABLED is true and
+// OTP equals OTP_DEV_CODE.
 type StudentMobileVerifyRequest struct {
 	IDToken string `json:"idToken"`
+	Mobile  string `json:"mobile,omitempty"`
+	OTP     string `json:"otp,omitempty"`
 }

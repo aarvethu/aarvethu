@@ -10,6 +10,7 @@ import Image from 'next/image';
 import { T, C } from '@/lib/tokens';
 import { Btn, Field, TInput } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
+import { OTP_MOCK_ENABLED, OTP_DEV_CODE } from '@/lib/otp-mock';
 import { ApiTransportError, RateLimitError } from '@/lib/api-client';
 import logoUrl from '@/assets/logo.webp';
 import loginImageUrl from '@/assets/login-illustration.jpg';
@@ -117,8 +118,13 @@ export default function VerifyMobilePage() {
               </Btn>
             ) : (
               <Btn full className="min-h-[44px]" onClick={verify} disabled={busy}>
-                {busy ? 'Verifying…' : 'Verify mobile'}
+                {busy ? 'Verifying...' : 'Verify mobile'}
               </Btn>
+            )}
+            {OTP_MOCK_ENABLED && otpSent && (
+              <p className="type-caption text-center text-lumina-muted-foreground">
+                Sandbox mode — enter {OTP_DEV_CODE} to verify.
+              </p>
             )}
           </div>
 

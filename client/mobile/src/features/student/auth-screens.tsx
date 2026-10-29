@@ -23,6 +23,7 @@ import {LuminaCard} from '@mobile/components/ui/Lumina';
 import {BrandLogo, type LogoAlign} from '@mobile/components/ui/Brand';
 import {T, L} from '@mobile/components/ui/tokens';
 import {useAuth} from '@mobile/lib/auth';
+import {mobileConfig} from '@mobile/lib/config';
 import {googleAuth, googleAuthConfigured} from '@mobile/native/google-auth';
 import {authErrorMessage, mobileError, OTP_LENGTH, sanitizeDigits} from '@mobile/lib/auth-form';
 
@@ -175,6 +176,7 @@ export function VerifyMobileScreen() {
   return <AuthScaffold>
     <AuthTitle>Verify your mobile</AuthTitle>
     <AuthCopy>We need a verified mobile number (10-digit, starting 6–9) before you can use the platform.</AuthCopy>
+    {mobileConfig.otpMock?.enabled && <AuthCopy>Sandbox mode — enter {mobileConfig.otpMock.devCode} to verify.</AuthCopy>}
     <AuthError message={error}/>
     <Field label="Mobile number" value={mobile} onChangeText={onMobileChange} onBlur={() => {setMobileTouched(true);}} placeholder="10-digit mobile" keyboardType="phone-pad" autoComplete="tel" editable={!sent} error={mobileShapeError || undefined}/>
     {sent ? (

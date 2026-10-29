@@ -39,4 +39,11 @@ describe('configure.js generated mobile config', () => {
     expect(contents).toContain('serverClientId');
     expect(contents).toContain('googleAuth:');
   });
+
+  it('emits the dev-mock OTP block for the student mobile gate', () => {
+    const contents = fs.readFileSync(path.join(__dirname, '../src/lib/config.ts'), 'utf8');
+    expect(contents).toContain('OtpMockConfig');
+    expect(contents).toContain('otpMock:');
+    expect(contents).toContain('devCode');
+  });
 });

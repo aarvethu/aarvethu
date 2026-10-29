@@ -61,7 +61,7 @@ Vercel (client)  ──rewrite──▶  Render (Go API, :8080)
 | `R2_ACCOUNT_ID` / `R2_ACCESS_KEY` / `R2_SECRET_KEY` | Cloudflare R2 → Manage R2 API Tokens (Object R/W, scoped to bucket) | `server/.env` + Render dashboard |
 | `JWT_SECRET` | `openssl rand -base64 32` | Render dashboard (secret) |
 | `BANK_ENCRYPTION_KEY` | `openssl rand -base64 32` | Render dashboard (secret) |
-| `OTP_DEV_CODE` | dev mock — keep `123456`; accepted OTP for BOTH student registration and student OTP login, active in ALL environments incl. production (`OTP_MOCK_ENABLED`, default `true` — user-directed deviation 2026-09-15) | `server/.env` |
+| `OTP_DEV_CODE` | dev mock — keep `123456`; accepted OTP for the student mobile gate (`/auth/student/mobile/verify`, 2026-10-29), active in ALL environments incl. production (`OTP_MOCK_ENABLED`, default `true` — user-directed deviation). Student registration no longer requires an OTP. | `server/.env` |
 
 ---
 
@@ -635,8 +635,11 @@ owner DSN, and are unchanged.
 > `EMAIL_OTP_*` vars from the Render dashboard (`render.yaml` no longer declares
 > the policy knobs). Set `FIREBASE_PROJECT_ID` for the student mobile gate
 > (ID-token verification uses Google's public JWKS, so **no service-account
-> key is required**); empty → the verify endpoint returns 503. `MOBILE_OTP_MOCK`
-> is removed. Firebase Console prerequisites: enable Authentication → Phone,
+> key is required**); empty → the verify endpoint returns 503. `MOBILE_OTP_MOCK`/
+> `mobileOTPMock` remain removed; the dev mock is now `OTP_MOCK_ENABLED`/
+> `OTP_DEV_CODE` on `/auth/student/mobile/verify`, mirrored by the web
+> (`NEXT_PUBLIC_OTP_MOCK_ENABLED`/`NEXT_PUBLIC_OTP_DEV_CODE`) and mobile
+> (`AARVETHU_OTP_MOCK_ENABLED`/`AARVETHU_OTP_DEV_CODE`) clients. Firebase Console prerequisites: enable Authentication → Phone,
 > authorize every `/login` + `/register` origin for reCAPTCHA, register the
 > Android SHA-1/SHA-256 fingerprints, and configure APNs for iOS.
 >

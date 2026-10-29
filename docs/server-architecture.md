@@ -125,7 +125,7 @@
 
  > **Token delivery — httpOnly cookies, not response-body strings.** The email-OTP/Google mint and refresh responses set two httpOnly, Secure, SameSite=Lax cookies: `aarvethu_at` (access token, 15m) and `aarvethu_rt` (refresh token, 30d). The response body returns only the `user` object — the tokens never appear in JS-readable space. `POST /auth/register` mints no session and sets no cookie. The reference (line 692) kept `session` in `localStorage`; this is the deliberate security upgrade (removes the XSS token-leak vector). See `client-web-architecture.md` §5.5 for the client side and §4.1/§4.4 for the server middleware.
  
-  > **Public email OTP now lives in the web client (user-directed 2026-10-11b).** `POST /api/auth/email/otp/{request,verify}` are App Router handlers in `client/web` on Vercel (Nodemailer + `platform.fn_email_otp_*`), not Go routes — they take precedence over the `/api/:path*` rewrite. The Go server keeps only `/auth/email/otp/mint` (§5.24). The retired `/auth/otp/*` mobile+`OTP_DEV_CODE` login is gone; the public `/auth/login` email+password route is **also retired (user-directed 2026-10-12)** — every role signs in through email OTP (student additionally by Google) and registration mints no session, so no password bypass survives. Student *registration* still carries the `OTP_DEV_CODE` dev-mock check gated by `OTP_MOCK_ENABLED` (AGENTS.md §3.2), and **admin/support are OTP-only** (migration 077 writes them the unusable `!` marker).
+  > **Public email OTP now lives in the web client (user-directed 2026-10-11b).** `POST /api/auth/email/otp/{request,verify}` are App Router handlers in `client/web` on Vercel (Nodemailer + `platform.fn_email_otp_*`), not Go routes — they take precedence over the `/api/:path*` rewrite. The Go server keeps only `/auth/email/otp/mint` (§5.24). The retired `/auth/otp/*` mobile+`OTP_DEV_CODE` login is gone; the public `/auth/login` email+password route is **also retired (user-directed 2026-10-12)** — every role signs in through email OTP (student additionally by Google) and registration mints no session, so no password bypass survives. Student *registration* no longer requires an OTP (user-directed 2026-10-29); `OTP_DEV_CODE`/`OTP_MOCK_ENABLED` now govern the student mobile gate instead (AGENTS.md §3.2), and **admin/support are OTP-only** (migration 077 writes them the unusable `!` marker).
 
   > **CSRF double-submit — exemptions (`platform/middleware/csrf.go`, `isCSRFExempt`).**
   > All POST/PATCH/**PUT**/DELETE require `aarvethu_csrf` cookie == `X-CSRF-Token` header,
@@ -1300,12 +1300,17 @@ drops the retired Clerk `clerk_id` column.
     returns `{user, access_token, refresh_token}`. Mobile keeps the email-OTP flow
     (Option A).
   - `POST /auth/student/mobile/request {mobile}` / `POST /auth/student/mobile/verify
-    {idToken}` — authenticated; request validates the 10-digit Indian shape (the
-    client sends the SMS through Firebase), verify proves the Firebase ID token
+    {idToken | mobile+otp}` — authenticated. Request validates the 10-digit Indian
+    shape. Verify has two paths: the primary Firebase path proves the ID token
     against Google's public JWKS (`securetoken@system.gserviceaccount.com`,
-    `sign_in_provider='phone'`), normalizes E.164 to 10 digits and re-issues
-     tokens with `mv=true`. `FIREBASE_PROJECT_ID` is the only credential; empty →
-     503, invalid token → 401, duplicate live mobile → 409.
+    `sign_in_provider='phone'`) and normalizes E.164 to 10 digits; the dev-mock
+    path (user-directed 2026-10-29) accepts a `{mobile, otp}` body when
+    `OTP_MOCK_ENABLED=true` (default, all environments) and `otp` equals
+    `OTP_DEV_CODE` (default `123456`), stamping the shape-valid mobile directly.
+    Both paths then call `fn_stamp_mobile_verified` and re-issue tokens with
+    `mv=true`. `FIREBASE_PROJECT_ID` is the only credential; empty → 503 (Firebase
+    path only), invalid token/wrong dev OTP → 401, duplicate live mobile → 409.
+    `resolveVerifiedMobile` isolates the two paths for unit testing.
   - **Mobile proof at student registration** (user-directed 2026-10-25):
     `POST /auth/register` accepts `mobileFirebaseIdToken` for `role=student`. When
     present, `Service.Register` verifies it with the SAME Firebase verifier/JWKS
@@ -1341,9 +1346,11 @@ drops the retired Clerk `clerk_id` column.
 - **Removed from Go.** `identity.OTPMailer`/`SMTPMailer`/`devLogMailer`,
   `config.EmailConfig`, `RequestEmailOTP`/`VerifyEmailOTP`, the legacy
   `/auth/otp/{request,verify}` mobile login, and the `EMAIL_OTP_*`/`SMTP_*`
-  server knobs. The mobile gate is Firebase Phone Auth: `MOBILE_OTP_MOCK` and
-  `mobileOTPMock` are removed; `OTP_DEV_CODE`/`OTP_MOCK_ENABLED` now govern only
-  `/auth/register`.
+  server knobs. The mobile gate is primarily Firebase Phone Auth, with a
+  dev-mock branch: `MOBILE_OTP_MOCK`/`mobileOTPMock` remain removed, but
+  `OTP_DEV_CODE`/`OTP_MOCK_ENABLED` now govern the mobile-gate dev mock
+  (ACCEPTED `{mobile, otp}` on `/auth/student/mobile/verify`, 2026-10-29).
+  Student registration no longer requires an OTP.
 - **Vercel env.** `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
   `SMTP_SENDER`, `OTP_EMAIL_SECRET`, `OTP_STORE_DSN`, `API_INTERNAL_URL` (see
   `client/web/.env`). `OTP_EMAIL_SECRET` must match the value on Render.

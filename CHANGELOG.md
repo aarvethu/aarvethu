@@ -6,6 +6,63 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-29d — `/verify-mobile` accepts the dev-mock OTP (123456) when OTP_MOCK_ENABLED
+
+**Request.** Make the post-login `/verify-mobile` mobile gate accept the
+dev-mock OTP (`123456`) whenever `OTP_MOCK_ENABLED=true` (the default), in
+addition to the Firebase Phone Auth path — on the Go server and both clients —
+so the sandbox works without a real SMS. User-directed.
+
+**Files.** `server/internal/domain/identity/dto.go`,
+`server/internal/domain/identity/mobile_service.go`,
+`server/internal/domain/identity/handler.go`,
+`server/internal/domain/identity/service.go`,
+`server/internal/domain/identity/mobile_service_test.go` (new);
+`client/web/src/lib/otp-mock.ts` (new), `client/web/src/lib/auth-context.tsx`,
+`client/web/src/app/verify-mobile/page.tsx`, `client/web/.env`;
+`client/mobile/scripts/configure.js`, `client/mobile/src/lib/config.ts`,
+`client/mobile/src/lib/auth.tsx`,
+`client/mobile/src/features/student/auth-screens.tsx`,
+`client/mobile/__tests__/configure.test.js`,
+`client/mobile/__tests__/mock-transport.test.ts`, `client/mobile/.env`;
+`AGENTS.md`, `docs/server-architecture.md`, `docs/client-web-architecture.md`,
+`docs/DEPLOYMENT.md`, this entry.
+
+**What / why.**
+1. *Server split into a testable resolver.* `VerifyStudentMobile` now takes
+   `mobile, otp, idToken`; the new `resolveVerifiedMobile` returns the proven
+   10-digit mobile from EITHER the dev-mock path (`OTP_MOCK_ENABLED` true and
+   `otp == OTP_DEV_CODE`, mobile shape-validated) OR the Firebase path (ID token
+   via Google JWKS). The DTO gains optional `mobile`/`otp`. The mock branch never
+   needs Firebase, so it no longer 503s when `FIREBASE_PROJECT_ID` is absent.
+2. *Web mirrors the flag.* `lib/otp-mock.ts` reads
+   `NEXT_PUBLIC_OTP_MOCK_ENABLED` (default `true`) / `NEXT_PUBLIC_OTP_DEV_CODE`
+   (default `123456`); `auth-context` skips Firebase and posts `{mobile, otp}`
+   when enabled (otherwise Firebase), and `/verify-mobile` shows a sandbox hint.
+3. *Mobile mirrors the flag.* `configure.js` emits `mobileConfig.otpMock` from
+   `AARVETHU_OTP_MOCK_ENABLED`/`AARVETHU_OTP_DEV_CODE`; gateway-mode
+   `verifyStudentMobile` posts `{mobile, otp}` when enabled, and the screen shows
+   the sandbox hint. The mock transport's local `123456` path is unchanged.
+4. *Tests.* New `resolveVerifiedMobile` unit tests (mock accept / wrong code /
+   bad shape / disabled-fallthrough / Firebase); a mobile mock-transport
+   mobile-verify case; a `configure.js` assertion for the emitted `otpMock` block.
+
+**Preserved behavior.** The Firebase path, the Go 428 gate
+(`RequireMobileVerified`), `fn_stamp_mobile_verified`, the JWT `mv` claim,
+`/auth/student/mobile/request`, the registration flow, the session roll (new
+session row + `Mobile verified` audit), the duplicate-mobile 409, and the
+`MOBILE_REQUIRED_EVENT` reactive redirect are unchanged. A missing Firebase
+config still yields 503 on the Firebase path. `NEXT_PUBLIC_FIREBASE_*` and the
+committed `config.ts` placeholder are untouched.
+
+**Roadmap blocker (explicit).** `OTP_MOCK_ENABLED` defaults true and is honored
+in every environment (user-directed), so any authenticated student can clear the
+mobile gate with `123456` in production until the flag is set false in
+Render/Vercel or a non-production-only guard is added — a tracked hardening item,
+not silently applied here.
+
+---
+
 ## 2026-10-29c — Student registration mobile OTP removed; web reactive mobile gate restored
 
 **Request.** Complete the three-task batch reviewed against the current tree:

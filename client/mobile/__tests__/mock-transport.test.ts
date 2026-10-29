@@ -25,6 +25,19 @@ describe('mobile mock transport', () => {
     await expect(mockTransport('/auth/email/otp/verify', {method: 'POST', body: JSON.stringify({email: 'student@aarvethu.local', otp: '123456'})})).resolves.toMatchObject({user: {role: 'student'}});
   });
 
+  it('accepts the documented dev OTP for the student mobile gate and rejects others', async () => {
+    await mockTransport('/auth/email/otp/verify', {method: 'POST', body: JSON.stringify({email: 'student@aarvethu.local', otp: '123456'})});
+    const grant = await mockTransport<{user: {mobile: string; needs_mobile_verification: boolean}}>(
+      '/auth/student/mobile/verify',
+      {method: 'POST', body: JSON.stringify({mobile: '9876543210', otp: '123456'})},
+    );
+    expect(grant.user.mobile).toBe('9876543210');
+    expect(grant.user.needs_mobile_verification).toBe(false);
+    await expect(
+      mockTransport('/auth/student/mobile/verify', {method: 'POST', body: JSON.stringify({mobile: '9876543210', otp: '000000'})}),
+    ).rejects.toMatchObject({status: 401});
+  });
+
   it('mints a mock student grant for Google sign-in and rejects a missing credential', async () => {
     const grant = await mockTransport<{user: {role: string}; access_token: string; refresh_token: string}>(
       '/auth/google/mint',

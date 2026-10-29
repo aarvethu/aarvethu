@@ -377,7 +377,7 @@ func (h *Handler) StudentMobileVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, access, refresh, ttl, err := h.svc.VerifyStudentMobile(
-		r.Context(), tx, pmw.GetUserID(r.Context()), req.IDToken,
+		r.Context(), tx, pmw.GetUserID(r.Context()), req.Mobile, req.OTP, req.IDToken,
 		pmw.ClientIP(r, h.rateCfg), r.UserAgent())
 	if err != nil {
 		phttp.WriteError(w, err)

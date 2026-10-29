@@ -72,11 +72,17 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
   }, []);
   const requestStudentMobile = useCallback(async (mobile: string) => {
     await request<{status: string}>('/auth/student/mobile/request', {method: 'POST', body: JSON.stringify({mobile})});
+    // No real SMS in the mock transport or the dev-mock OTP mode; the gate
+    // accepts the configured dev code instead (user-directed 2026-10-29).
     if (mobileConfig.transport === 'mock') return;
+    if (mobileConfig.otpMock?.enabled) return;
     phoneSessionRef.current = await requestFirebasePhoneCode(mobile);
   }, []);
   const verifyStudentMobile = useCallback(async (mobile: string, otp: string) => {
-    if (mobileConfig.transport === 'mock') {
+    // Mock transport has its own 123456 sandbox; in gateway mode the dev-mock
+    // flag routes the raw {mobile, otp} to the server, which validates it
+    // against OTP_DEV_CODE when OTP_MOCK_ENABLED is true.
+    if (mobileConfig.transport === 'mock' || mobileConfig.otpMock?.enabled) {
       const result = await request<Grant>('/auth/student/mobile/verify', {method: 'POST', body: JSON.stringify({mobile, otp})});
       await keepGrant(result);
       setUser(result.user);
