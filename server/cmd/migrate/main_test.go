@@ -48,6 +48,9 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		// 092 ALTERs the document_type CHECK constraint on the table 091 created
 		// as the owner role; only the owner may ALTER it (same reason as 091).
 		"092_student_kyc_documents_simplified.sql",
+		// 093 broadens that same CHECK; only the table owner may ALTER it
+		// (same reason as 091/092).
+		"093_student_kyc_documents_expanded.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {

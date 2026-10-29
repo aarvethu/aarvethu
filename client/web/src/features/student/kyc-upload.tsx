@@ -32,11 +32,15 @@ export interface KYCStatus {
   has_current: boolean;
 }
 
-// Uploadable document types (user-directed 2026-10-29: Aadhaar card only). This
-// drives the upload dialog's selector; the server is the single source of truth
-// and rejects anything else (migration 092, kyc_model.go).
+// Uploadable document types (user-directed 2026-11-03: Aadhaar, passport and the
+// 10th/12th marksheets). This drives the upload dialog's selector; the server is
+// the single source of truth and rejects anything else (migration 093,
+// kyc_model.go).
 export const KYC_DOCUMENT_TYPES = [
   { value: 'aadhaar', label: 'Aadhaar card' },
+  { value: 'passport', label: 'Passport' },
+  { value: 'tenth_marksheet', label: '10th marksheet' },
+  { value: 'twelfth_marksheet', label: '12th marksheet' },
 ] as const;
 
 // Display labels include the retired types so a document uploaded before the
@@ -44,8 +48,10 @@ export const KYC_DOCUMENT_TYPES = [
 // preserved server-side for audit and can no longer be re-uploaded).
 const KYC_TYPE_LABEL: Record<string, string> = {
   aadhaar: 'Aadhaar card',
-  pan: 'PAN card',
   passport: 'Passport',
+  tenth_marksheet: '10th marksheet',
+  twelfth_marksheet: '12th marksheet',
+  pan: 'PAN card',
   voter_id: 'Voter ID',
   driving_license: 'Driving licence',
   other: 'Other government ID',
@@ -169,10 +175,11 @@ export function KycUploadDialog({
     <Modal open={open} onClose={close} title="Upload KYC document">
       <div className="space-y-5">
         <div className="rounded-2xl bg-lumina-muted/60 p-4 text-sm text-lumina-muted-foreground">
-          <p className="font-semibold text-lumina-foreground">Government-issued identity proof</p>
+          <p className="font-semibold text-lumina-foreground">Identity and academic documents</p>
           <p className="mt-1">
-            PDF, JPG, PNG or WEBP · max 10MB. Your document is stored securely and shared only with
-            the college for admission verification.
+            Upload a government-issued ID (Aadhaar, passport) or a 10th/12th marksheet. PDF, JPG, PNG
+            or WEBP · max 10MB. Your document is stored securely and shared only with the college for
+            admission verification.
           </p>
         </div>
 
@@ -255,8 +262,9 @@ export function KycDocumentsCard() {
         <div>
           <h2 className="text-2xl font-semibold text-lumina-foreground">KYC Documents</h2>
           <p className="mt-1 text-sm text-lumina-muted-foreground">
-            Upload a government-issued ID for admission verification. Optional now — required when you
-            accept an offer.
+            Upload an Aadhaar card, passport or 10th/12th marksheet for admission verification. One
+            document is current at a time — uploading a new one replaces it (the previous is kept for
+            audit). Optional now — required when you accept an offer.
           </p>
         </div>
         <Btn tone="trust" onClick={() => setDialogOpen(true)}>

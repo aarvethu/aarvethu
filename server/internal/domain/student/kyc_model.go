@@ -8,11 +8,15 @@ package student
 // types. A student picks one; the server rejects anything else. Mirrors the
 // CHECK constraint on student.student_kyc_documents.document_type.
 //
-// Narrowed to the Aadhaar card only (user-directed 2026-10-29, migration 092).
-// Historical rows with a previously-allowed type (pan/passport/…) are preserved
-// for audit but can no longer be uploaded.
+// Expanded (user-directed 2026-11-03, migration 093) to add the passport and
+// the 10th/12th marksheets alongside the Aadhaar card. Historical rows with a
+// previously-allowed type still outside this set (pan/voter_id/driving_license/
+// other) are preserved for audit but can no longer be uploaded.
 var allowedKYCDocumentTypes = map[string]bool{
-	"aadhaar": true,
+	"aadhaar":           true,
+	"passport":          true,
+	"tenth_marksheet":   true,
+	"twelfth_marksheet": true,
 }
 
 // allowedKYCExt maps an allowed document extension to its canonical content

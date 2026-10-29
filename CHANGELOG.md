@@ -6,6 +6,72 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-11-03 — Student KYC document types expanded (passport + 10th/12th marksheets)
+
+**Request.** Add a passport and the 10th/12th marksheets to the student KYC upload
+alongside the Aadhaar card, so the KYC page collects identity and academic
+documents. User-directed.
+
+**Files.** `server/migrations/093_student_kyc_documents_expanded.sql` (new);
+`server/internal/domain/student/kyc_model.go`, `kyc_service_test.go`;
+`server/cmd/migrate/main.go`, `main_test.go`;
+`client/web/src/features/student/kyc-upload.tsx`; this entry.
+
+**What / why.**
+1. *Schema (093).* Broadens the `document_type` CHECK constraint on
+   `student.student_kyc_documents` to `IN ('aadhaar', 'passport',
+   'tenth_marksheet', 'twelfth_marksheet')`. It drops every CHECK on the table
+   that mentions `document_type` (there is exactly one; the 092 pattern, so the
+   file is re-runnable) and re-adds the widened rule as **`NOT VALID`**. The
+   table is append-only audit history, so a row written before 092 may carry a
+   type outside even the widened set (pan/voter_id/driving_license/other) and
+   must never be validated-away; a `NOT VALID` CHECK still rejects every new
+   out-of-set insert/update while leaving existing rows untouched. Nothing is
+   dropped or backfilled.
+2. *Owner-pool routing.* 091 created the table as the owner role (its FKs
+   reference owner-owned `platform.users`), so only the owner may `ALTER` it.
+   093 is added to `needsSuperuser` (`cmd/migrate/main.go`) and the pinned owner
+   list (`main_test.go`), same as 091/092.
+3. *Server vocabulary.* `allowedKYCDocumentTypes` (`kyc_model.go`) gains
+   `passport`, `tenth_marksheet`, `twelfth_marksheet` on top of `aadhaar` — the
+   single source of truth the service rejects against (400 `choose a valid KYC
+   document type`) before any object write (§3.4). The prior reject test's
+   `passport` case (now accepted) is removed; pan/voter_id/driving_license/other
+   stay pinned as rejected, and a new `TestAllowedKYCDocumentTypes` pins the
+   accepted+rejected vocabulary directly.
+4. *Client.* `KYC_DOCUMENT_TYPES` (`kyc-upload.tsx`) lists all four types in the
+   upload dialog selector; `KYC_TYPE_LABEL` gains `tenth_marksheet`/
+   `twelfth_marksheet` (passport/aadhaar already present) and keeps the retired
+   labels for audit history. Dialog and profile-card copy now say "identity and
+   academic documents" instead of "government-issued identity proof".
+
+**Preserved behavior.** The upload transport (`POST /student/kyc?document_type=`,
+multipart → Go → R2), the 10MB/PDF-JPG-PNG-WEBP allowlist, the re-upload
+replace-and-preserve history model, the `is_verified` flow, RLS policies, the
+12MB path body cap, the optional-until-offer-acceptance soft gate and the
+`has_current` response are all unchanged. Existing non-Aadhaar rows and their R2
+objects remain for audit. The admissions 10th/12th **percentage** entry (profile
+academic section, `internal/domain/admissions`) is untouched and remains separate
+from KYC document upload.
+
+**Roadmap blocker / not implemented.** (a) 093 is manual per §3.10 and must be
+run on every environment (`go run ./cmd/migrate/
+--only=093_student_kyc_documents_expanded.sql --confirm-host=...`); until then a
+passport/marksheet upload is still rejected by the Go map even though the DB
+constraint remains the 092 Aadhaar-only rule. (b) **Single-current model.** The
+partial unique index `uq_student_kyc_current (user_id) WHERE is_current` is
+unchanged, so a student holds **one** current KYC document total: uploading a
+12th marksheet demotes the current Aadhaar to history. All four types cannot be
+current simultaneously; per-type coexistence would require changing that index to
+`(user_id, document_type)` (user chose to keep the single-current model,
+2026-11-03). (c) A `NOT VALID` constraint is intentionally left unvalidated
+because pre-existing non-Aadhaar rows are preserved. (d) No constraint-object
+entry exists in `db/schema.go` (the guard tracks relations/functions/enums/
+columns/indexes only), so `--apply-pending` will not auto-schedule 093 — run it
+by `--only`.
+
+---
+
 ## 2026-10-29e — Student KYC document type simplified to Aadhaar only
 
 **Request.** Restrict the student KYC system to a single government-ID type: the

@@ -33,9 +33,8 @@ func TestUploadKYCRejectsInvalidInputBeforeStorage(t *testing.T) {
 		wantStatus  int
 	}{
 		{"unknown document type", "nope", "id.pdf", "application/pdf", "x", 400},
-		{"removed type pan", "pan", "id.pdf", "application/pdf", "x", 400},
-		{"removed type passport", "passport", "id.pdf", "application/pdf", "x", 400},
-		{"removed type voter_id", "voter_id", "id.pdf", "application/pdf", "x", 400},
+		{"still-removed type pan", "pan", "id.pdf", "application/pdf", "x", 400},
+		{"still-removed type voter_id", "voter_id", "id.pdf", "application/pdf", "x", 400},
 		{"removed type driving_license", "driving_license", "id.pdf", "application/pdf", "x", 400},
 		{"removed type other", "other", "id.pdf", "application/pdf", "x", 400},
 		{"unsupported extension", "aadhaar", "id.gif", "image/gif", "x", 400},
@@ -60,6 +59,28 @@ func TestUploadKYCRejectsInvalidInputBeforeStorage(t *testing.T) {
 				t.Fatalf("storage Put called %d time(s) on invalid input", store.puts)
 			}
 		})
+	}
+}
+
+// TestAllowedKYCDocumentTypes pins the platform vocabulary after the 2026-11-03
+// expansion (migration 093): the Aadhaar card, passport and the 10th/12th
+// marksheets are accepted; every prior government-ID type outside that set
+// stays rejected. The validation path is exercised end-to-end through
+// allowedKYCDocumentTypes by TestUploadKYCRejectsInvalidInputBeforeStorage (for
+// rejected types); accepted types continue past validation to storage + the
+// repository write, so only the vocabulary itself is asserted here.
+func TestAllowedKYCDocumentTypes(t *testing.T) {
+	allowed := []string{"aadhaar", "passport", "tenth_marksheet", "twelfth_marksheet"}
+	for _, docType := range allowed {
+		if !allowedKYCDocumentTypes[docType] {
+			t.Errorf("allowedKYCDocumentTypes[%q] = false, want true", docType)
+		}
+	}
+	rejected := []string{"pan", "voter_id", "driving_license", "other", "", "nope", "marksheet"}
+	for _, docType := range rejected {
+		if allowedKYCDocumentTypes[docType] {
+			t.Errorf("allowedKYCDocumentTypes[%q] = true, want false", docType)
+		}
 	}
 }
 

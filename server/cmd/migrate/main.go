@@ -645,7 +645,10 @@ func needsSuperuser(base string) bool {
 		// 092 narrows the document_type CHECK constraint on that same table,
 		// which 091 created as the owner role; only the table owner may ALTER
 		// it (same reason as 091).
-		base == "092_student_kyc_documents_simplified.sql"
+		base == "092_student_kyc_documents_simplified.sql" ||
+		// 093 broadens the same document_type CHECK constraint; only the owner
+		// of the 091-created table may ALTER it (same reason as 091/092).
+		base == "093_student_kyc_documents_expanded.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters
