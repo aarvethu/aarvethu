@@ -109,7 +109,12 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 	r.Use(middleware.RateLimit(vclient, cfg.RateLimit, cfg.JWT.Secret, cfg.IsProduction()))
 	r.Use(middleware.RLS(pool, cfg.DB.StatementTimeout))
 	r.Use(middleware.SecurityHeaders)
-	r.Use(middleware.BodyLimit(10 << 20)) // 10MB
+	// Global 10MB body cap; the KYC document upload gets a 12MB cap so a 10MB
+	// file plus its multipart envelope fits (the service still enforces 10MB on
+	// the file bytes themselves).
+	r.Use(middleware.BodyLimitWithOverrides(10<<20, map[string]int64{
+		"/api/student/kyc": 12 << 20,
+	}))
 
 	// Health check (no auth required) includes live dependency latency so region
 	// or cold-start regressions are visible without log archaeology.
@@ -187,7 +192,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 
 		// Student domain — /api/student (profile, saved, compare) for students.
 		studentRepo := student.NewRepository()
-		studentSvc := student.NewService(studentRepo)
+		studentSvc := student.NewService(studentRepo, r2Svc)
 		studentHandler := student.NewHandler(studentSvc)
 		studentHandler.Routes(r)
 

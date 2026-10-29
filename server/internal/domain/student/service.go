@@ -12,14 +12,18 @@
  	"github.com/jackc/pgx/v5"
  )
  
- // Service holds the business logic for the student domain.
- type Service struct {
- 	repo *Repository
- }
- 
- func NewService(repo *Repository) *Service {
- 	return &Service{repo: repo}
- }
+// Service holds the business logic for the student domain.
+type Service struct {
+	repo *Repository
+	// kyc is the object-storage surface for KYC documents. May be nil in a
+	// deployment without configured storage; KYC upload then returns a clear
+	// 400 rather than panicking (mirrors the college media service).
+	kyc KYCStore
+}
+
+func NewService(repo *Repository, kyc KYCStore) *Service {
+	return &Service{repo: repo, kyc: kyc}
+}
  
  // GetProfile returns the current user's full profile plus their saved and compare lists.
 func (s *Service) GetProfile(ctx context.Context, tx pgx.Tx, userID string) (*StudentProfile, []string, []string, error) {

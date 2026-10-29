@@ -77,6 +77,7 @@ var requiredRelations = []string{
 	"student.compare_list",
 	"student.saved_colleges",
 	"student.student_academic",
+	"student.student_kyc_documents",
 	"student.student_personal",
 	"student.student_preferences",
 	"student.student_profiles",
@@ -244,6 +245,7 @@ var requiredFunctions = []string{
 var requiredIndexes = []string{
 	"catalog.uq_course_definitions_triple_ci",    // 089
 	"catalog.uq_course_definitions_shortform_ci", // 089
+	"student.uq_student_kyc_current",              // 091
 }
 
 // requiredObjectMigrations maps every object VerifySchema checks to the
@@ -310,6 +312,7 @@ var requiredObjectMigrations = map[string]string{
 	"relation student.compare_list":            "006_student.sql",
 	"relation student.saved_colleges":          "006_student.sql",
 	"relation student.student_academic":        "006_student.sql",
+	"relation student.student_kyc_documents":   "091_student_kyc_documents.sql",
 	"relation student.student_personal":        "006_student.sql",
 	"relation student.student_preferences":     "006_student.sql",
 	"relation student.student_profiles":        "006_student.sql",
@@ -416,6 +419,7 @@ var requiredObjectMigrations = map[string]string{
 	// the only thing that makes it visible to --apply-pending.
 	"index catalog.uq_course_definitions_triple_ci":    "089_course_definition_case_insensitive_unique.sql",
 	"index catalog.uq_course_definitions_shortform_ci": "089_course_definition_case_insensitive_unique.sql",
+	"index student.uq_student_kyc_current":             "091_student_kyc_documents.sql",
 
 	// Enum labels (split into their own files when added after the enum's
 	// creation because PostgreSQL cannot use a label in the transaction that

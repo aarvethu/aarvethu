@@ -373,3 +373,10 @@ func (s *PaymentService) AcceptOffer(ctx context.Context, tx pgx.Tx, studentEmai
 	}
 	return s.repo.SetOfferAccepted(ctx, tx, applicationID, studentEmail)
 }
+
+// HasCurrentKYC reports whether the student has a current KYC document, for the
+// offer-acceptance soft gate. Informational only — acceptance is never blocked
+// by a missing document.
+func (s *PaymentService) HasCurrentKYC(ctx context.Context, tx pgx.Tx, userID string) (bool, error) {
+	return s.repo.HasCurrentKYCForUser(ctx, tx, userID)
+}

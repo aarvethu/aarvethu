@@ -51,6 +51,9 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 	app := []string{
 		"004_platform.sql",
 		"049_landing_partners.sql",
+		// 091 is a plain additive table + RLS migration; it must keep running as
+		// the app role so that role owns the table (no owner-pool grant needed).
+		"091_student_kyc_documents.sql",
 	}
 	for _, file := range app {
 		if needsSuperuser(file) {

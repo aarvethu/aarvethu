@@ -398,23 +398,29 @@ func (h *Handler) GetTimeline(w http.ResponseWriter, r *http.Request) {
  
  // AcceptOffer handles POST /applications/{id}/accept-offer.
  // Records offer acceptance metadata (reference L918 — no status change).
- func (h *Handler) AcceptOffer(w http.ResponseWriter, r *http.Request) {
- 	_, email, ok := h.requireStudent(w, r)
- 	if !ok {
- 		return
- 	}
- 	tx := pmw.GetTx(r.Context())
- 	id := chi.URLParam(r, "id")
- 	if !phttp.ValidUUID(id) {
- 		phttp.Error(w, http.StatusBadRequest, "invalid application id")
- 		return
- 	}
- 	if err := h.pay.AcceptOffer(r.Context(), tx, email, id); err != nil {
- 		phttp.WriteError(w, err)
- 		return
- 	}
- 	phttp.JSON(w, http.StatusOK, map[string]interface{}{"accepted": true})
- }
+func (h *Handler) AcceptOffer(w http.ResponseWriter, r *http.Request) {
+	userID, email, ok := h.requireStudent(w, r)
+	if !ok {
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+	id := chi.URLParam(r, "id")
+	if !phttp.ValidUUID(id) {
+		phttp.Error(w, http.StatusBadRequest, "invalid application id")
+		return
+	}
+	if err := h.pay.AcceptOffer(r.Context(), tx, email, id); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	// Soft gate: report whether the student still needs to upload KYC so the
+	// client can prompt. A failed check must never fail acceptance.
+	kycRequired := false
+	if hasKYC, kerr := h.pay.HasCurrentKYC(r.Context(), tx, userID); kerr == nil {
+		kycRequired = !hasKYC
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"accepted": true, "kyc_required": kycRequired})
+}
  
  // Pay handles POST /payments {application_id, type, method, outcome, consent}.
  func (h *Handler) Pay(w http.ResponseWriter, r *http.Request) {

@@ -30,6 +30,7 @@ import {
   type TimelineEntry,
 } from '@/features/admissions/hooks';
 import { useChats, useChatMessages, useOpenChat, useSendChat } from '@/features/engagement/hooks';
+import { useKYCDocuments, KycUploadDialog } from '@/features/student/kyc-upload';
 import { useCollegeDetail } from '@/hooks/use-college-detail';
 import { PaymentModal, PayMeta } from '@/components/payment-modal';
 import {
@@ -66,9 +67,16 @@ export const StudentApplicationCard: React.FC<{
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<'withdraw' | 'cancel' | null>(null);
+  // KYC gate (user-directed 2026-10-29): prompted when the student has no
+  // current KYC document at offer acceptance. Soft — they may continue without.
+  const [kycGateOpen, setKycGateOpen] = useState(false);
+  const [kycDialogOpen, setKycDialogOpen] = useState(false);
   const autoPayOpened = useRef(false);
 
   const { data: college } = useCollegeDetail(app.college_id);
+  // Only offer-stage cards need the KYC status.
+  const { data: kycStatus } = useKYCDocuments(app.status === 'offer' || app.status === 'fee_pending');
+  const hasCurrentKyc = !!kycStatus?.has_current;
   const terminal = ['withdrawn', 'rejected', 'offer_unavailable'].includes(app.status);
   const timelineNeeded =
     detailsOpen ||
@@ -232,7 +240,7 @@ export const StudentApplicationCard: React.FC<{
     });
   }
 
-  function handleAcceptOffer() {
+  function doAcceptOffer() {
     acceptOffer.mutate(app.id, {
       onSuccess: () => {
         setOfferModalOpen(false);
@@ -240,6 +248,16 @@ export const StudentApplicationCard: React.FC<{
       },
       onError: (err) => notify(err.message),
     });
+  }
+
+  function handleAcceptOffer() {
+    // Soft KYC gate: prompt when no current document exists, but never block.
+    if (!hasCurrentKyc) {
+      setOfferModalOpen(false);
+      setKycGateOpen(true);
+      return;
+    }
+    doAcceptOffer();
   }
 
   function handleSendChat(text: string) {
@@ -729,6 +747,13 @@ export const StudentApplicationCard: React.FC<{
               {refundDoc.content.split('\n\n')[1]}
             </p>
           )}
+          {!hasCurrentKyc && (
+            <p className="flex items-start gap-1.5 border-t border-lumina-border pt-2 text-xs text-amber-700">
+              <I.Alert size={13} className="mt-0.5 shrink-0" />
+              You haven&apos;t uploaded a KYC document yet. You can upload it next; the college needs
+              it to verify your admission.
+            </p>
+          )}
         </div>
         <div className="flex gap-2 mt-4">
           <Btn variant="ghost" onClick={() => setOfferModalOpen(false)}>
@@ -737,6 +762,54 @@ export const StudentApplicationCard: React.FC<{
           <Btn onClick={handleAcceptOffer}>Accept Offer & Continue</Btn>
         </div>
       </Modal>
+
+      {/* ─── KYC gate at offer acceptance (soft — user-directed 2026-10-29) ── */}
+      <Modal open={kycGateOpen} onClose={() => setKycGateOpen(false)} title="KYC document needed">
+        <div className="space-y-3 text-sm text-lumina-muted-foreground">
+          <p className="text-lumina-foreground">
+            The college needs a government-issued ID to verify your admission. Upload it now, or
+            continue and add it later from your profile.
+          </p>
+          <p className="text-xs">
+            Accepted without a document? You can still upload it any time from{' '}
+            <b>Profile → KYC Documents</b>.
+          </p>
+        </div>
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Btn variant="ghost" onClick={() => setKycGateOpen(false)}>
+            Go back
+          </Btn>
+          <Btn
+            tone="trust"
+            variant="outline"
+            onClick={() => {
+              setKycGateOpen(false);
+              setKycDialogOpen(true);
+            }}
+          >
+            Upload KYC document
+          </Btn>
+          <Btn
+            tone="trust"
+            disabled={acceptOffer.isPending}
+            onClick={() => {
+              setKycGateOpen(false);
+              doAcceptOffer();
+            }}
+          >
+            Continue anyway
+          </Btn>
+        </div>
+      </Modal>
+
+      <KycUploadDialog
+        open={kycDialogOpen}
+        onClose={() => setKycDialogOpen(false)}
+        onUploaded={() => {
+          setKycDialogOpen(false);
+          doAcceptOffer();
+        }}
+      />
     </StudentCard>
   );
 };

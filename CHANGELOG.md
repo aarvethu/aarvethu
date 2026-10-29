@@ -6,6 +6,75 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-29b — Student KYC document upload (optional, prompted at offer acceptance, re-upload preserves history)
+
+**Request.** Add a student KYC document upload feature: optional initially; a
+popup with an upload CTA when a student accepts an offer without a document; and
+re-upload that replaces the current document rather than deleting the old one.
+
+**Files.** `server/migrations/091_student_kyc_documents.sql`;
+`server/internal/platform/db/schema.go`; `server/cmd/migrate/main_test.go`;
+`server/internal/domain/student/kyc_model.go`,
+`kyc_repository.go`, `kyc_service.go`, `kyc_service_test.go`, `handler.go`,
+`service.go`; `server/internal/domain/admissions/repository.go`,
+`payment_service.go`, `handler.go`; `server/internal/router/router.go`;
+`server/internal/platform/middleware/body_limit.go`;
+`client/web/src/features/student/kyc-upload.tsx`, `profile.tsx`,
+`application-card.tsx`; this entry.
+
+**What / why.**
+1. *Schema (091).* New `student.student_kyc_documents` (document_type, R2
+   `object_key`, file metadata, `is_current`, `is_verified`), a partial unique
+   index `uq_student_kyc_current (user_id) WHERE is_current` as the authoritative
+   "one current document per student" invariant, ENABLE + FORCE RLS
+   (`kyc_self` scoped to `app.current_user_id`, `kyc_admin` read for
+   admin/support), and a grant to `aarvethu_app`. Registered in
+   `requiredRelations`/`requiredIndexes` + the remediation map; pinned as an
+   app-pool (non-owner) migration in `main_test.go`.
+2. *Upload transport change (user-approved).* The original plan specified a
+   presigned-URL direct-to-R2 PUT, but the repo has no `PresignPut` and every
+   existing upload (college media, partner logo, hero) is client → multipart
+   `POST` → Go validates → `r2.Put()`. KYC follows that convention so the server
+   remains the single validating write path: `POST /student/kyc?document_type=…`
+   (multipart `file`) validates extension, MIME agreement, non-empty and ≤10MB
+   **before** the signed `Put`, then stores the key. `GET /student/kyc` returns
+   the history with 15-minute presigned GET URLs (raw keys never leave the
+   server). Object keys: `kyc/{user_id}/{unix_millis}-{type}.{ext}`.
+3. *Re-upload = replace, preserve.* `ReplaceCurrentKYC` runs one transaction:
+   soft-set every existing current row to `is_current = false`, then insert the
+   new row as current. Nothing is deleted — old rows and their R2 objects are the
+   audit trail. A stray object is best-effort deleted only if the DB write fails.
+4. *Soft gate at offer acceptance.* `POST /applications/{id}/accept-offer` is
+   unchanged in effect but now returns `kyc_required` (informational; acceptance
+   never blocks). The card prompts on "Accept Offer & Continue" when no current
+   document exists, offering **Upload KYC document** or **Continue anyway**.
+5. *Profile section.* A new `KYC Documents` profile tab (`?tab=kyc`) shows the
+   current document (Verified / Pending) + previous uploads, with
+   Upload/Replace.
+6. *Body limit.* A path-scoped 12MB cap on `/api/student/kyc`
+   (`BodyLimitWithOverrides`) because a 10MB file plus its multipart envelope
+   cannot fit the global 10MB cap; the service still enforces 10MB on the file.
+
+**Preserved behavior.** Accept-offer still only stamps `offer_accepted_at` and
+opens the admission-fee payment (admission is issued on payment; the 500 credits
+are the signup grant — no credit/admission side-effect was invented). Existing
+byte-for-byte offering/payment/refund flows, the college media pipeline, the
+student mobile-verification 428 gate, and the global 10MB body cap for every
+other route are unchanged.
+
+**Roadmap blocker / not implemented.** (a) 091 is **not applied** — run it
+manually per §3.10:
+`cd server && go run ./cmd/migrate/ --only=091_student_kyc_documents.sql --confirm-host=<host>`;
+until then KYC endpoints 500 (the boot guard logs the missing relation,
+log-only). (b) No college-side verification flow yet — `is_verified` stays false
+and the `kyc_admin` policy is read-only groundwork. (c) No admin KYC console.
+(d) Mobile parity is not implemented. (e) The UI uses one current document for
+the account (uploading a PAN supersedes a current Aadhaar), matching the
+requested single `is_current` model. `data_repairs.go` is intentionally
+untouched: 091 creates schema objects, so the object guard already tracks it.
+
+---
+
 ## 2026-10-29a — Career Partners hero stat, uniform How-it-works icons, proactive mobile gate removed
 
 **Request.** Three user-directed changes: (1) replace the hero band's "Students

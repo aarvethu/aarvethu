@@ -1015,6 +1015,22 @@ func (r *Repository) SetOfferAccepted(ctx context.Context, tx pgx.Tx, applicatio
 	return err
 }
 
+// HasCurrentKYCForUser reports whether the student has a current KYC document
+// (migration 091). Read-only cross-schema check for the offer-acceptance soft
+// gate; the student's own row is visible through the kyc_self RLS policy.
+func (r *Repository) HasCurrentKYCForUser(ctx context.Context, tx pgx.Tx, userID string) (bool, error) {
+	var ok bool
+	err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM student.student_kyc_documents
+			WHERE user_id = $1 AND is_current
+		)`, userID).Scan(&ok)
+	if err != nil {
+		return false, err
+	}
+	return ok, nil
+}
+
 // StudentHasConfirmedElsewhere checks the one-active-admission invariant
 // (reference L836–839: any other application with status confirmed).
 func (r *Repository) StudentHasConfirmedElsewhere(ctx context.Context, tx pgx.Tx, studentEmail, excludeApplicationID string) (bool, error) {
