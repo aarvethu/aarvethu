@@ -1,28 +1,24 @@
-// /register — public student account creation with real mobile OTP
-// (user-directed 2026-10-25).
+// /register — public student account creation (user-directed 2026-10-29).
 //
-// The student proves mobile ownership with Firebase Phone Auth (real SMS)
-// before the account exists, so registration no longer relies on the dev-mock
-// OTP and the /verify-mobile gate is already cleared when the student first
-// signs in. Registration still mints NO session: the account is created through
-// the single mutation path (register() → POST /auth/register) and the student
-// continues with Google using the same email.
+// Mobile OTP is no longer mandatory for a fresh student. The student enters name
+// + the email they will sign in with + a 10-digit Indian mobile + consent; the
+// mobile is format-validated only and registration proceeds directly. The
+// Send/Verify code controls are retained inert for layout parity (user-directed
+// 2026-10-29) — they no longer dispatch an SMS or gate submission. Registration
+// still mints NO session: the account is created through the single mutation path
+// (register() → POST /auth/register) and the student continues with Google using
+// the same email. The Go server's mobile 428 gate is intentionally kept, so an
+// unverified student completes verification later through the reactive
+// /verify-mobile flow.
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { T, C } from '@/lib/tokens';
 import { Btn, Field, TInput } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
-import { ApiError, ApiTransportError, RateLimitError } from '@/lib/api-client';
-import {
-  clearFirebasePhoneSession,
-  confirmFirebasePhoneCode,
-  firebaseConfigured,
-  requestFirebasePhoneCode,
-  type FirebasePhoneSession,
-} from '@/lib/firebase';
+import { ApiTransportError, RateLimitError } from '@/lib/api-client';
 import { emailError, isEmailShape } from '@/lib/email';
 import { roleHome } from '@/lib/roles';
 import logoUrl from '@/assets/logo.webp';
@@ -50,7 +46,6 @@ function requestError(error: unknown, fallback: string): string {
 export default function RegisterPage() {
   const router = useRouter();
   const { user, loading, register } = useAuth();
-  const sessionRef = useRef<FirebasePhoneSession | null>(null);
 
   const [email, setEmail] = useState('');
   const [emailTouched, setEmailTouched] = useState(false);
@@ -64,9 +59,6 @@ export default function RegisterPage() {
   const [busy, setBusy] = useState(false);
 
   const emailShapeError = emailTouched ? emailError(email) : '';
-  const canUseFirebase = firebaseConfigured();
-
-  useEffect(() => () => clearFirebasePhoneSession(sessionRef.current), []);
 
   if (loading) return <InlineLoader />;
   if (user) {
@@ -87,48 +79,29 @@ export default function RegisterPage() {
   }
 
   const resetPhone = () => {
-    clearFirebasePhoneSession(sessionRef.current);
-    sessionRef.current = null;
     setOtpSent(false);
     setOtp('');
     setVerifiedToken(null);
     setError('');
   };
 
-  const sendOtp = async () => {
+  // Inert step: validates the mobile shape only. No SMS is sent and nothing
+  // gates submission (user-directed 2026-10-29).
+  const sendOtp = () => {
     setError('');
     if (!MOBILE_RE.test(mobile)) return setError('Enter a valid 10-digit Indian mobile number.');
-    if (!canUseFirebase) return setError('Mobile verification is not configured yet.');
-    setBusy(true);
-    try {
-      clearFirebasePhoneSession(sessionRef.current);
-      sessionRef.current = await requestFirebasePhoneCode(mobile);
-      setOtpSent(true);
-      setVerifiedToken(null);
-    } catch (e) {
-      sessionRef.current = null;
-      setError(requestError(e, 'Could not send the code'));
-    } finally {
-      setBusy(false);
-    }
+    setOtpSent(true);
+    setVerifiedToken(null);
   };
 
-  const confirmOtp = async () => {
+  // Inert step: acknowledges the entered code locally and collapses the step.
+  // No token is requested or verified — the server no longer requires one.
+  const confirmOtp = () => {
     setError('');
     if (!otp) return setError('Enter the code sent to your mobile.');
-    if (!sessionRef.current) return setError('Request a new code before verifying.');
-    setBusy(true);
-    try {
-      const idToken = await confirmFirebasePhoneCode(sessionRef.current, otp);
-      sessionRef.current = null;
-      setVerifiedToken(idToken);
-      setOtpSent(false);
-      setOtp('');
-    } catch (e) {
-      setError(requestError(e, 'Verification failed'));
-    } finally {
-      setBusy(false);
-    }
+    setVerifiedToken(otp);
+    setOtpSent(false);
+    setOtp('');
   };
 
   const submit = async () => {
@@ -136,7 +109,6 @@ export default function RegisterPage() {
     if (!isEmailShape(email)) return setError('Enter a valid email address.');
     if (!name.trim()) return setError('Enter your name.');
     if (!MOBILE_RE.test(mobile)) return setError('Enter a valid 10-digit Indian mobile number.');
-    if (!verifiedToken) return setError('Verify your mobile number before continuing.');
     if (!consent) return setError('Please accept the terms to continue.');
     setBusy(true);
     try {
@@ -146,15 +118,11 @@ export default function RegisterPage() {
         mobile,
         name: name.trim(),
         consent,
-        mobileFirebaseIdToken: verifiedToken,
       });
       // No session is minted by registration — continue with Google using the
       // same email. `registered=1` asks the login page for a success notice.
       router.replace(`/login?email=${encodeURIComponent(email)}&tab=student&registered=1`);
     } catch (e) {
-      // A 401 means the Firebase proof expired or was rejected; drop it so the
-      // student can re-verify instead of being stuck on a dead token.
-      if (e instanceof ApiError && e.status === 401) setVerifiedToken(null);
       setError(requestError(e, 'Registration failed'));
       setBusy(false);
     }
@@ -170,7 +138,7 @@ export default function RegisterPage() {
         <StudentCard className="lumina-page-shell w-full max-w-md p-6 sm:p-8">
           <h1 className="type-h1 text-center text-lumina-foreground">Create your student account</h1>
           <p className="type-body text-center mt-1 mb-6 text-lumina-muted-foreground">
-            Verify your mobile with a one-time SMS code. You&apos;ll sign in with Google
+            Enter your details to create your account. You&apos;ll sign in with Google
             using the same email afterwards.
           </p>
 
@@ -219,7 +187,7 @@ export default function RegisterPage() {
 
             {verifiedToken ? (
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
-                <p>Mobile verified. You can create your account now.</p>
+                <p>Mobile number added. You can create your account now.</p>
                 <button
                   onClick={() => { resetPhone(); setMobile(''); }}
                   className="mt-1 font-semibold underline underline-offset-2"
@@ -239,7 +207,7 @@ export default function RegisterPage() {
                   />
                 </Field>
                 <Btn full className="min-h-[44px]" onClick={confirmOtp} disabled={busy}>
-                  {busy ? 'Verifying…' : 'Verify mobile'}
+                  Verify mobile
                 </Btn>
                 <button
                   onClick={resetPhone}
@@ -254,16 +222,10 @@ export default function RegisterPage() {
                 full
                 className="min-h-[44px]"
                 onClick={sendOtp}
-                disabled={busy || !canUseFirebase}
+                disabled={busy}
               >
-                {busy ? 'Sending…' : 'Send verification code'}
+                Send verification code
               </Btn>
-            )}
-
-            {!canUseFirebase && (
-              <p className="text-center text-xs leading-relaxed" style={{ color: C.body }}>
-                Mobile verification is not configured on this deployment yet.
-              </p>
             )}
 
             <label className="flex items-start gap-2 text-sm cursor-pointer" style={{ color: C.body }}>
@@ -294,9 +256,9 @@ export default function RegisterPage() {
               full
               className="min-h-[44px]"
               onClick={submit}
-              disabled={busy || !verifiedToken || !consent}
+              disabled={busy || !consent}
             >
-              {busy ? 'Creating account…' : 'Create account'}
+              {busy ? 'Creating account...' : 'Create account'}
             </Btn>
           </div>
 

@@ -6,6 +6,74 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-29c — Student registration mobile OTP removed; web reactive mobile gate restored
+
+**Request.** Complete the three-task batch reviewed against the current tree:
+(1) hero shows "Career Partners" instead of "Students Supported"; (2) all "How
+it works" icons share one blue style; (3) remove the mandatory mobile OTP check
+for fresh students. Tasks 1 and 2 had already shipped in `2026-10-29a`; this
+entry records the Task 3 completion plus the bug found while verifying it.
+
+**Files.** `server/internal/domain/identity/service.go`;
+`client/web/src/app/register/page.tsx`; `client/web/src/components/app-shell.tsx`;
+`client/web/src/lib/auth-context.tsx`; this entry.
+
+**What / why.**
+1. *Server accepts a token-less/OTP-less student registration.* The mandatory
+   registration OTP check (`else if s.otpMockEnabled { … 400 invalid OTP }`) at
+   `identity/service.go:174` was retired (user-directed 2026-10-29, option
+   "accept without OTP, keep the 428 gate"). A fresh web student now registers
+   with a format-validated mobile and no proof. The Firebase ID-token branch is
+   unchanged: when a token IS supplied it is still verified and still stamps
+   `mobile_verified_at`. Without proof the student is deliberately **not** marked
+   mobile-verified — the server's 428 mobile gate is kept intact and
+   `/verify-mobile` (Firebase Phone Auth) completes verification later.
+   `otpDevCode`/`otpMockEnabled` remain on the struct for config/back-compat but
+   are no longer enforced.
+2. *Web `/register` rebuilt clean.* The previous in-tree edit was **broken and
+   uncommitted** — `sendOtp`'s `const` declaration was commented out while its
+   body and closing brace remained, and `resetPhone`/`confirmOtp` still
+   referenced the commented-out `sessionRef`/`clearFirebasePhoneSession` (the
+   file did not compile). Firebase imports, `sessionRef`, `canUseFirebase`, the
+   cleanup `useEffect`, the Firebase send/confirm calls and the
+   `mobileFirebaseIdToken` body field are all removed. The Send/Verify code
+   controls are retained **inert** for layout parity (user-directed 2026-10-29):
+   Send validates the 10-digit shape only, Verify acknowledges the code locally;
+   neither dispatches an SMS nor gates submission. The confirmation banner copy
+   was corrected to "Mobile number added." so the UI no longer claims a
+   verification that did not happen (AGENTS.md: never fake success).
+3. *Web reactive mobile gate restored (bug fix).* The 2026-10-29a change removed
+   the **proactive** `/verify-mobile` redirect but left the **reactive** path
+   dead: `auth-context` still set `needs_mobile_verification` on
+   `MOBILE_REQUIRED_EVENT` and its comment claimed `useRoleGate` routed on it,
+   yet that redirect was commented out, so a 428 left a web student stuck. With
+   registration no longer auto-verifying, this gap became reachable. `AppShell`
+   now listens for `MOBILE_REQUIRED_EVENT` and `router.replace('/verify-mobile')`
+   only after a **real 428** (never from the proactive `/auth/me` flag), clearing
+   the latch once `needs_mobile_verification` flips false — mirroring the mobile
+   `RootNavigator` `gateTriggered` design.
+
+**Preserved behavior.** The Go 428 gate, `RequireMobileVerified`, the
+`/auth/student/mobile/{request,verify}` Firebase JWKS verification,
+`fn_stamp_mobile_verified`, the Firebase ID-token registration path, the
+`/verify-mobile` page and the mobile `VerifyMobileScreen` are unchanged. `/register`
+still mints no session and still routes to Google sign-in. `roles`, consent and
+email-shape validation are untouched.
+
+**Mobile.** No change required: the mobile app has no self-service student
+registration form (it is Google-first auto-provision, `auth-screens.tsx`), and
+its reactive-only mobile gate was already shipped in `2026-10-29a`.
+
+**Roadmap blocker.** (a) `090_career_partners_stats.sql` (from `2026-10-29a`)
+still must be applied manually per §3.10 or `/api/colleges/stats` 5-column
+scans 500 and the hero shows `—`. (b) `AGENTS.md` §3.2 and
+`docs/client-web-architecture.md` §6.1 still describe the mobile OTP as
+mandatory at `/register`; the prose was not updated here. (c) A runtime smoke
+test of `/register` → Google sign-in against a live server was **not** run in
+this environment; only `tsc`, `next lint`, `go build/vet` and `go test` passed.
+
+---
+
 ## 2026-10-29b — Student KYC document upload (optional, prompted at offer acceptance, re-upload preserves history)
 
 **Request.** Add a student KYC document upload feature: optional initially; a

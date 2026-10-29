@@ -37,9 +37,10 @@ const signupCreditGrant = 500
 type Service struct {
 	repo *Repository
 	cfg  config.JWTConfig
-	// otpDevCode + otpMockEnabled gate the dev-mock mobile+OTP register check
-	// (AGENTS.md §3.2, user-directed deviation 2026-09-15: enabled in production
-	// too). isProduction still governs cookie Secure/CSRF independently.
+	// otpDevCode + otpMockEnabled are retained for config/back-compat but are no
+	// longer enforced: the mandatory student-registration OTP check was removed
+	// (user-directed 2026-10-29). isProduction still governs cookie Secure/CSRF
+	// independently.
 	otpDevCode     string
 	otpMockEnabled bool
 	isProduction   bool
@@ -157,25 +158,27 @@ func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest) 
 		}
 	}
 
-	// Student mobile proof. A Firebase ID token (web registration, user-directed
-	// 2026-10-25) proves ownership with a real SMS and is preferred over the
-	// dev-mock code. Without it the legacy OTP_DEV_CODE check is preserved for
-	// the mobile app / backward compatibility (gated by otpMockEnabled,
-	// independent of environment — user-directed deviation 2026-09-15).
+	// Student mobile proof. The mandatory registration OTP has been removed
+	// (user-directed 2026-10-29): a fresh student registers with a
+	// format-validated mobile and no proof, so a token-less/OTP-less request is
+	// accepted. When a Firebase ID token IS supplied (mobile app / legacy web) it
+	// is still verified and, on success, stamps mobile_verified_at below so the
+	// /verify-mobile gate is cleared immediately.
+	//
+	// The student is deliberately NOT marked mobile-verified without proof: the
+	// Go server's 428 mobile gate is kept intact and the reactive /verify-mobile
+	// flow (Firebase Phone Auth) completes verification later.
+	//
+	// The legacy OTP_DEV_CODE / otpMockEnabled registration check is retired
+	// here; the fields are retained on the struct for config/back-compat.
 	studentMobileVerified := false
-	if req.Role == "student" {
-		if req.MobileFirebaseIDToken != "" {
-			mobile, err := s.verifyRegistrationMobile(ctx, req.Mobile, req.MobileFirebaseIDToken)
-			if err != nil {
-				return nil, err
-			}
-			req.Mobile = mobile
-			studentMobileVerified = true
-		} else if s.otpMockEnabled {
-			if req.OTP == "" || req.OTP != s.otpDevCode {
-				return nil, phttp.NewBadRequest("invalid OTP")
-			}
+	if req.Role == "student" && req.MobileFirebaseIDToken != "" {
+		mobile, err := s.verifyRegistrationMobile(ctx, req.Mobile, req.MobileFirebaseIDToken)
+		if err != nil {
+			return nil, err
 		}
+		req.Mobile = mobile
+		studentMobileVerified = true
 	}
 	if !req.Consent {
 		return nil, phttp.NewBadRequest("consent is required")

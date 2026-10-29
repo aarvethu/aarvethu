@@ -23,9 +23,10 @@
 //                       correctly here (only its own layout.tsx metadata and its
 //                       sitemap entry).
 'use client';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import { MOBILE_REQUIRED_EVENT } from '@/lib/api-client';
 import { TopBar } from '@/components/top-bar';
 import { RoleShell } from '@/components/role-shell';
 import { HeaderSearch } from '@/components/header-search';
@@ -67,6 +68,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  // Reactive-only student mobile-verification gate (user-directed 2026-10-29).
+  // A fresh student is no longer proactively redirected to /verify-mobile; the
+  // gate is shown only when the server actually answers 428 on a gated route
+  // (api-client dispatches MOBILE_REQUIRED_EVENT), mirroring the mobile
+  // RootNavigator's `gateTriggered`. The latch clears once the mobile is
+  // verified so the student is released the moment the gate is satisfied.
+  const [mobileGateTripped, setMobileGateTripped] = useState(false);
+  useEffect(() => {
+    const onMobileRequired = () => setMobileGateTripped(true);
+    window.addEventListener(MOBILE_REQUIRED_EVENT, onMobileRequired);
+    return () => window.removeEventListener(MOBILE_REQUIRED_EVENT, onMobileRequired);
+  }, []);
+  useEffect(() => {
+    if (mobileGateTripped && user?.role === 'student' && pathname !== '/verify-mobile') {
+      router.replace('/verify-mobile');
+    }
+  }, [mobileGateTripped, user, pathname, router]);
+  useEffect(() => {
+    if (mobileGateTripped && user && !user.needs_mobile_verification) {
+      setMobileGateTripped(false);
+    }
+  }, [mobileGateTripped, user]);
 
   const handleLogout = async () => {
     await logout();

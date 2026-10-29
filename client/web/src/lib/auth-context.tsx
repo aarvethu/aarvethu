@@ -139,7 +139,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => subscribeAuthFailure(() => setUser(null)), []);
 
   // A 428 from any student API means the mobile-verification gate tripped;
-  // flip the derived flag so useRoleGate routes to /verify-mobile immediately.
+  // flip the derived flag. AppShell listens to the same event and performs the
+  // actual redirect to /verify-mobile (reactive-only, user-directed 2026-10-29),
+  // so this provider stays navigation-free.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onMobileRequired = () =>
