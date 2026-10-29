@@ -2,8 +2,9 @@
 //
 // One combined card (not six independent tiles; user-directed 2026-10-23c) that
 // sits inside the cream hero and reports the four aggregates the public
-// `GET /colleges/stats` endpoint owns (migration 028): verified colleges,
-// courses, students and applications. The inner grid uses `gap-px bg-ed-line`
+// `GET /colleges/stats` endpoint owns (migrations 028/063, extended by 090):
+// verified colleges, courses, career partners and applications. The inner grid
+// uses `gap-px bg-ed-line`
 // so the card's own border colour draws every divider — the row reads as one
 // continuous surface, and no per-tile border/gap is invented.
 //
@@ -67,7 +68,7 @@ export function HeroStatBand({ initialStats }: HeroStatBandProps) {
   const items: Stat[] = [
     { icon: <I.Building size={20} />, value: count(stats?.verified_colleges), label: 'Colleges & Institutions' },
     { icon: <I.BookOpen size={20} />, value: count(stats?.courses), label: 'Courses' },
-    { icon: <I.Users size={20} />, value: count(stats?.students), label: 'Students Supported' },
+    { icon: <I.Briefcase size={20} />, value: count(stats?.career_partners), label: 'Career Partners' },
     { icon: <I.File size={20} />, value: count(stats?.applications), label: 'Applications Tracked' },
   ];
 

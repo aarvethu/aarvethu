@@ -79,7 +79,10 @@ const REVEAL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 // IconTile — the flat stage tile: one rounded-xl blue tint tile with the flat
 // stroke icon, plus the stage number badge (the final stage shows a check as the
-// outcome). Hover lift/tap scale are skipped entirely under reduced motion.
+// outcome). All six stages share the exact same editorial-blue treatment
+// (`bg-ed-sky text-ed-blue`) so the row reads as one consistent set — the icon
+// colour is a single shared token, never a per-icon decision (AGENTS.md §0.1 /
+// §3.8). Hover lift/tap scale are skipped entirely under reduced motion.
 function IconTile({
   index,
   total,
@@ -95,14 +98,10 @@ function IconTile({
   return (
     <div className="relative">
       <motion.div
-        className="grid h-10 w-10 place-items-center rounded-xl text-white lg:h-12 lg:w-12"
+        className="grid h-10 w-10 place-items-center rounded-xl bg-ed-sky text-ed-blue lg:h-12 lg:w-12"
         whileHover={reduced ? undefined : { y: -4 }}
         whileTap={reduced ? undefined : { scale: 0.96 }}
         transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-        style={{
-          backgroundColor: `hsl(var(--lumina-primary) / ${last ? 1 : 0.16})`,
-          color: last ? undefined : 'hsl(var(--lumina-primary))',
-        }}
       >
         {children}
       </motion.div>

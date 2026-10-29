@@ -4,7 +4,6 @@
  // internal pending-redirect intent (auth-redirect.ts) and navigates to /login,
  // so the user returns exactly where they were headed after signing in.
   'use client';
-  import { useEffect } from 'react';
   import { useRouter, usePathname } from 'next/navigation';
  import { useAuth } from '@/lib/auth-context';
  import { Btn, Card } from '@/components/ui';
@@ -26,16 +25,20 @@ export function useRoleGate(role: RequiredRole = null) {
   const router = useRouter();
   const pathname = usePathname();
 
-  // Student mobile-verification gate: a student who has not verified a mobile
-  // is routed to /verify-mobile from every console route (server enforces the
-  // same gate with 428, so this is not bypassable by disabling JS).
-  const needsMobile =
-    !!user && user.role === 'student' && !!user.needs_mobile_verification;
-  useEffect(() => {
-    if (!loading && needsMobile && pathname !== '/verify-mobile') {
-      router.replace('/verify-mobile');
-    }
-  }, [loading, needsMobile, pathname, router]);
+  // Mandatory student mobile-verification gate (commented out, user-directed
+  // 2026-10-29): the client no longer proactively redirects a fresh student to
+  // /verify-mobile. The Go server still enforces the gate with 428 on gated
+  // routes, and the MOBILE_REQUIRED_EVENT listener in auth-context still flags
+  // a tripped gate — /verify-mobile stays reachable and functional, it is just
+  // no longer forced from every console route.
+  //
+  // const needsMobile =
+  //   !!user && user.role === 'student' && !!user.needs_mobile_verification;
+  // useEffect(() => {
+  //   if (!loading && needsMobile && pathname !== '/verify-mobile') {
+  //     router.replace('/verify-mobile');
+  //   }
+  // }, [loading, needsMobile, pathname, router]);
 
   if (loading) {
     return {
@@ -46,9 +49,10 @@ export function useRoleGate(role: RequiredRole = null) {
     };
   }
 
-  if (needsMobile && pathname !== '/verify-mobile') {
-    return { ready: false, checking: true, user, gateNode: <InlineLoader /> };
-  }
+  // Gate disabled (user-directed 2026-10-29) — see the commented block above.
+  // if (needsMobile && pathname !== '/verify-mobile') {
+  //   return { ready: false, checking: true, user, gateNode: <InlineLoader /> };
+  // }
 
   if (!user) {
     const goLogin = () => {

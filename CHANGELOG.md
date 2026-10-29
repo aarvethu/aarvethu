@@ -6,6 +6,63 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-29a — Career Partners hero stat, uniform How-it-works icons, proactive mobile gate removed
+
+**Request.** Three user-directed changes: (1) replace the hero band's "Students
+Supported" figure with a real "Career Partners" count sourced from the
+DB-managed landing partners; (2) make all "How it works" stage icons a
+consistent blue; (3) stop the clients proactively forcing a fresh student to the
+mobile-verification screen.
+
+**Files.** `server/migrations/090_career_partners_stats.sql`;
+`server/internal/domain/catalog/repository.go`;
+`server/cmd/migrate/main.go`; `server/cmd/migrate/main_test.go`;
+`client/web/src/hooks/use-platform-stats.ts`;
+`client/web/src/components/landing/hero-stat-band.tsx`;
+`client/web/src/components/how-it-works.tsx`;
+`client/web/src/components/need-login.tsx`;
+`client/mobile/src/app/RootNavigator.tsx`; this entry.
+
+**What / why.**
+1. *Career Partners stat.* `platform.fn_public_platform_stats()` gained a fifth
+   `career_partners` aggregate counting `system.landing_partners` where
+   `kind='career'` (049), so the hero figure and the Career Partners rail can
+   never disagree. The function's return row type changes, and PostgreSQL
+   refuses `CREATE OR REPLACE` on a changed return type, so 090 **drops then
+   re-creates** it — preserving 063's body verbatim and, critically, its
+   `SECURITY DEFINER` + owner reassignment (catalog/platform/admissions are
+   FORCE-RLS; dropping the definer would silently return zeros). 090 is routed
+   through the owner pool (`needsSuperuser`, pinned in `main_test.go`). The Go
+   `PlatformStats` DTO/scan, the `use-platform-stats` type and `hero-stat-band`
+   now carry `career_partners`; the tile shows `I.Briefcase` + "Career
+   Partners". The `students` aggregate is retained (additive change).
+2. *How-it-works icons.* All six `IconTile`s already shared one component, but
+   the colours were per-tile inline `hsl(var(--lumina-primary) / …)` with the
+   final stage inverted to white-on-solid. The tile now uses the single
+   editorial token pair `bg-ed-sky text-ed-blue` for every stage, removing the
+   inline palette (`AGENTS.md` §0.1) and making the row visually uniform. The
+   final-stage check badge is unchanged.
+3. *Proactive mobile gate removed.* `need-login.tsx` no longer derives
+   `needsMobile`/redirects to `/verify-mobile`; the mobile proactive gate lives
+   in `RootNavigator.tsx` (not `auth.tsx`, whose mock path was already
+   non-blocking) and now gates only on a real 428 (`gateTriggered`). Fresh
+   students reach the console immediately; `/verify-mobile` and the mobile
+   `VerifyMobileScreen` stay reachable and functional.
+
+**Preserved behavior.** The Go server still returns 428 on gated student routes
+and still verifies Firebase phone tokens; the OTP mock (`OTP_DEV_CODE=123456`)
+and the mobile mock transport are untouched. `system.landing_partners` RLS,
+the partner rails, and the `students` aggregate are unchanged. Backend
+requirement (manual per §3.10):
+`go run ./cmd/migrate/ --only=090_career_partners_stats.sql --confirm-host=<host>`.
+
+**Roadmap blocker.** Until 090 is applied, `/api/colleges/stats` returns a
+5-column scan error (SQLSTATE 42703) because the live function still returns
+four columns; the catalog stats endpoint should be re-checked after the manual
+migration.
+
+---
+
 ## 2026-10-26a — Fix "reCAPTCHA has already been rendered" on Firebase phone send
 
 **Request.** The Firebase mobile-OTP flow had "reCAPTCHA has already been

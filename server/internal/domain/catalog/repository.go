@@ -57,12 +57,15 @@ type SitemapEntry struct {
 }
 
 // PlatformStats mirrors platform.fn_public_platform_stats() — the landing page
-// trust-strip aggregates (migration 028). Aggregate counts only, never row data.
+// trust-strip aggregates (migrations 028/063, extended by 090). Aggregate counts
+// only, never row data. CareerPartners counts system.landing_partners rows with
+// kind='career' so the hero figure matches the Career Partners rail (049).
 type PlatformStats struct {
 	VerifiedColleges int `json:"verified_colleges"`
 	Students         int `json:"students"`
 	Courses          int `json:"courses"`
 	Applications     int `json:"applications"`
+	CareerPartners   int `json:"career_partners"`
 }
 
 // CategoryCount is one institution-type bucket for the landing page
@@ -381,16 +384,16 @@ func (r *Repository) ListSitemapEntries(ctx context.Context, tx pgx.Tx) ([]Sitem
 }
 
 // ListPlatformStats returns the landing-page trust aggregates (verified
-// colleges / students / courses / applications) from the SECURITY DEFINER
-// function platform.fn_public_platform_stats() (migration 028). The fn bypasses
-// FORCE-RLS to return aggregate counts only — never row data (db-schema.md
-// §11.2 / AGENTS.md §3.4).
+// colleges / students / courses / applications / career partners) from the
+// SECURITY DEFINER function platform.fn_public_platform_stats() (migrations
+// 028/063, extended by 090). The fn bypasses FORCE-RLS to return aggregate
+// counts only — never row data (db-schema.md §11.2 / AGENTS.md §3.4).
 func (r *Repository) ListPlatformStats(ctx context.Context, tx pgx.Tx) (PlatformStats, error) {
 	var s PlatformStats
 	err := tx.QueryRow(ctx, `
-		SELECT verified_colleges, students, courses, applications
+		SELECT verified_colleges, students, courses, applications, career_partners
 		FROM platform.fn_public_platform_stats()`).
-		Scan(&s.VerifiedColleges, &s.Students, &s.Courses, &s.Applications)
+		Scan(&s.VerifiedColleges, &s.Students, &s.Courses, &s.Applications, &s.CareerPartners)
 	return s, err
 }
 

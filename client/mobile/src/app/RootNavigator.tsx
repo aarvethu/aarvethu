@@ -62,10 +62,10 @@ function StudentDrawer() {
 }
 function StudentStack() {return <Stack.Navigator><Stack.Screen name="Portal" component={StudentDrawer} options={{headerShown: false}}/><Stack.Screen name="CollegeProfile" component={CollegeProfileScreen} options={{title: 'College profile'}}/><Stack.Screen name="Apply" component={ApplyScreen} options={{title: 'Apply'}}/><Stack.Screen name="Chat" component={ChatScreen} options={({route}: any) => ({title: route.params.title})}/></Stack.Navigator>;}
 function AuthStack() {return <Stack.Navigator screenOptions={{headerShown: false}}><Stack.Screen name="Login" component={LoginScreen}/></Stack.Navigator>;}
-// A logged-in student whose mobile is not yet verified is held at the gate —
-// mirrors the web /verify-mobile route (428 gate). A mid-session 428 response
-// (request.ts broadcast) also lands here instead of leaving the user with a
-// silently unverified session.
+// Reactive-only mobile gate (user-directed 2026-10-29): a fresh student is no
+// longer proactively held at VerifyMobile. The gate is shown only when the
+// server actually answers 428 (request.ts broadcast), mirroring the web client's
+// commented-out proactive redirect. The screen itself is unchanged.
 function VerifyMobileStack() {return <Stack.Navigator screenOptions={{headerShown: false}}><Stack.Screen name="VerifyMobile" component={VerifyMobileScreen}/></Stack.Navigator>;}
 function navigateToTarget(target: RedirectTarget) {
   if (!navigationRef.isReady()) return;
@@ -91,7 +91,7 @@ export function RootNavigator() {
   // own linking handle the URL.
   useEffect(() => {
     const capture = (url: string | null) => {
-      if (userRef.current && !userRef.current.needs_mobile_verification) {return;}
+      if (userRef.current) {return;}
       void stashPendingRedirect(url || '');
     };
     void Linking.getInitialURL().then(url => capture(url));
@@ -99,16 +99,16 @@ export function RootNavigator() {
     return () => subscription.remove();
   }, []);
   useEffect(() => {
-    const becameVerified = !!user && !user.needs_mobile_verification && (!userRef.current || !!(userRef.current as any)?.needs_mobile_verification);
+    const becameLoggedIn = !!user && !userRef.current;
     userRef.current = user;
     if (user && !user.needs_mobile_verification && gateTriggered) {setGateTriggered(false);}
-    if (becameVerified) {
+    if (becameLoggedIn) {
       void takePendingRedirect().then(target => {if (target) {navigateToTarget(target);}});
     }
   }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {if (user && !user.needs_mobile_verification && !gateTriggered) {connectRealtime();} else {disconnectRealtime();} return disconnectRealtime;}, [user, gateTriggered]);
+  useEffect(() => {if (user && !gateTriggered) {connectRealtime();} else {disconnectRealtime();} return disconnectRealtime;}, [user, gateTriggered]);
   if (loading) {return <View style={styles.loading}><ActivityIndicator color={T.trust}/></View>;}
-  const gated = !!user && (user.needs_mobile_verification || gateTriggered);
+  const gated = !!user && gateTriggered;
   const view = !user ? <AuthStack/> : gated ? <VerifyMobileStack/> : <StudentStack/>;
   return <NavigationContainer ref={navigationRef} linking={linking}>{view}</NavigationContainer>;
 }

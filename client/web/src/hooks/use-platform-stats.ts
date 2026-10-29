@@ -1,7 +1,8 @@
  // use-platform-stats.ts — TanStack Query hook for the landing trust aggregates.
  // GET /api/colleges/stats — real platform counts (verified colleges / students /
- // courses / applications) from platform.fn_public_platform_stats() (migration
- // 028). Mirrors the backend catalog.PlatformStats DTO.
+ // courses / applications / career partners) from
+ // platform.fn_public_platform_stats() (migrations 028/063, extended by 090).
+ // Mirrors the backend catalog.PlatformStats DTO.
  import { useQuery } from '@tanstack/react-query';
  import { api } from '@/lib/api-client';
 
@@ -10,6 +11,7 @@
    students: number;
    courses: number;
    applications: number;
+   career_partners: number;
  }
 
  interface StatsResponse {

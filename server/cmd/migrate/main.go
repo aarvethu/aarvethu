@@ -632,7 +632,11 @@ func needsSuperuser(base string) bool {
 		// 089 builds functional unique indexes on the owner-created
 		// catalog.course_definitions table; only the table owner may create an
 		// index on it, so it must run through the owner pool like 062/086/087.
-		base == "089_course_definition_case_insensitive_unique.sql"
+		base == "089_course_definition_case_insensitive_unique.sql" ||
+		// 090 drops and re-creates the owner-owned SECURITY DEFINER
+		// platform.fn_public_platform_stats() to add the career_partners
+		// aggregate; only the owner may drop/re-own it (same reason as 063).
+		base == "090_career_partners_stats.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters
