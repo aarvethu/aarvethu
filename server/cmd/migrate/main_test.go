@@ -42,6 +42,9 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		"085_remove_contact_legal_document.sql",
 		"089_course_definition_case_insensitive_unique.sql",
 		"090_career_partners_stats.sql",
+		// 091 adds FKs to the owner-owned platform.users table; the non-owner app
+		// role is refused REFERENCES, so it routes through the owner pool.
+		"091_student_kyc_documents.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {
@@ -51,9 +54,6 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 	app := []string{
 		"004_platform.sql",
 		"049_landing_partners.sql",
-		// 091 is a plain additive table + RLS migration; it must keep running as
-		// the app role so that role owns the table (no owner-pool grant needed).
-		"091_student_kyc_documents.sql",
 	}
 	for _, file := range app {
 		if needsSuperuser(file) {

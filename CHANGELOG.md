@@ -30,7 +30,10 @@ re-upload that replaces the current document rather than deleting the old one.
    (`kyc_self` scoped to `app.current_user_id`, `kyc_admin` read for
    admin/support), and a grant to `aarvethu_app`. Registered in
    `requiredRelations`/`requiredIndexes` + the remediation map; pinned as an
-   app-pool (non-owner) migration in `main_test.go`.
+   **owner-pool** migration in `main_test.go`/`needsSuperuser` because its
+   foreign keys reference the owner-owned `platform.users` table and the
+   non-owner app role is refused `REFERENCES` (SQLSTATE 42501) — the owner
+   creates the table, then the file grants the runtime `aarvethu_app` role.
 2. *Upload transport change (user-approved).* The original plan specified a
    presigned-URL direct-to-R2 PUT, but the repo has no `PresignPut` and every
    existing upload (college media, partner logo, hero) is client → multipart
@@ -62,11 +65,12 @@ byte-for-byte offering/payment/refund flows, the college media pipeline, the
 student mobile-verification 428 gate, and the global 10MB body cap for every
 other route are unchanged.
 
-**Roadmap blocker / not implemented.** (a) 091 is **not applied** — run it
-manually per §3.10:
-`cd server && go run ./cmd/migrate/ --only=091_student_kyc_documents.sql --confirm-host=<host>`;
-until then KYC endpoints 500 (the boot guard logs the missing relation,
-log-only). (b) No college-side verification flow yet — `is_verified` stays false
+**Roadmap blocker / not implemented.** (a) 091 was applied to the **development**
+Neon database on 2026-10-29 (`go run ./cmd/migrate/ --only=091_student_kyc_documents.sql
+--confirm-host=…`; `--verify` green, runtime role `aarvethu_app`). **Production
+still needs the same manual run per §3.10**; until then KYC endpoints 500 there
+(the boot guard logs the missing relation, log-only). (b) No college-side
+verification flow yet — `is_verified` stays false
 and the `kyc_admin` policy is read-only groundwork. (c) No admin KYC console.
 (d) Mobile parity is not implemented. (e) The UI uses one current document for
 the account (uploading a PAN supersedes a current Aadhaar), matching the

@@ -636,7 +636,12 @@ func needsSuperuser(base string) bool {
 		// 090 drops and re-creates the owner-owned SECURITY DEFINER
 		// platform.fn_public_platform_stats() to add the career_partners
 		// aggregate; only the owner may drop/re-own it (same reason as 063).
-		base == "090_career_partners_stats.sql"
+		base == "090_career_partners_stats.sql" ||
+		// 091 creates student.student_kyc_documents with foreign keys to the
+		// owner-owned platform.users table; the non-owner app role is refused
+		// REFERENCES on platform.users (SQLSTATE 42501), so it must run through
+		// the owner pool and then grant the runtime app role explicitly.
+		base == "091_student_kyc_documents.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters
