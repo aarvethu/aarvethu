@@ -641,7 +641,11 @@ func needsSuperuser(base string) bool {
 		// owner-owned platform.users table; the non-owner app role is refused
 		// REFERENCES on platform.users (SQLSTATE 42501), so it must run through
 		// the owner pool and then grant the runtime app role explicitly.
-		base == "091_student_kyc_documents.sql"
+		base == "091_student_kyc_documents.sql" ||
+		// 092 narrows the document_type CHECK constraint on that same table,
+		// which 091 created as the owner role; only the table owner may ALTER
+		// it (same reason as 091).
+		base == "092_student_kyc_documents_simplified.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

@@ -6,6 +6,58 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-29e — Student KYC document type simplified to Aadhaar only
+
+**Request.** Restrict the student KYC system to a single government-ID type: the
+Aadhaar card. PAN/passport/voter_id/driving_license/other must no longer be
+accepted for new uploads. User-directed.
+
+**Files.** `server/migrations/092_student_kyc_documents_simplified.sql` (new);
+`server/internal/domain/student/kyc_model.go`, `kyc_service_test.go`;
+`server/cmd/migrate/main.go`, `main_test.go`;
+`client/web/src/features/student/kyc-upload.tsx`; this entry.
+
+**What / why.**
+1. *Schema (092).* Narrows the `document_type` CHECK constraint on
+   `student.student_kyc_documents` to `IN ('aadhaar')`. It drops the 091 inline
+   constraint (`student_kyc_documents_document_type_check`, `IF EXISTS` so the
+   file is re-runnable) and re-adds the narrowed rule as **`NOT VALID`**. The
+   table is append-only audit history, so a row uploaded before this change must
+   be preserved, never deleted or rewritten; a `NOT VALID` CHECK still rejects
+   every new non-Aadhaar insert/update while leaving existing rows untouched.
+2. *Owner-pool routing.* 091 created the table as the owner role (its FKs
+   reference owner-owned `platform.users`), so only the owner may `ALTER` it.
+   092 is added to `needsSuperuser` (`cmd/migrate/main.go`) and the pinned owner
+   list (`main_test.go`), same as 091.
+3. *Server vocabulary.* `allowedKYCDocumentTypes` (`kyc_model.go`) is reduced to
+   `{"aadhaar": true}` — the single source of truth the service rejects against
+   (400 `choose a valid KYC document type`) before any object write (§3.4). New
+   reject cases pin pan/passport/voter_id/driving_license/other in
+   `kyc_service_test.go`.
+4. *Client.* `KYC_DOCUMENT_TYPES` (`kyc-upload.tsx`) now lists only Aadhaar, so
+   the upload dialog selector offers one option. `KYC_TYPE_LABEL` keeps the
+   retired labels so a previously-uploaded document still shows its real name in
+   the history list (falling back to `Document` for anything unmapped).
+
+**Preserved behavior.** The upload transport (`POST /student/kyc?document_type=`,
+multipart → Go → R2), the 10MB/PDF-JPG-PNG-WEBP allowlist, the re-upload
+replace-and-preserve history model (`is_current` partial unique index), the
+`is_verified` flow, RLS policies, the 12MB path body cap, the optional-until-
+offer-acceptance soft gate and the `has_current` response are all unchanged.
+Existing non-Aadhaar rows and their R2 objects remain for audit.
+
+**Roadmap blocker / not implemented.** (a) 092 is manual per §3.10 and must be
+run on every environment (`go run ./cmd/migrate/ --only=092_student_kyc_documents_simplified.sql
+--confirm-host=...`); until then a non-Aadhaar upload is still rejected by the Go
+map even though the DB constraint remains the broader 091 one. (b) A `NOT VALID`
+constraint is intentionally left unvalidated because pre-existing non-Aadhaar
+rows are preserved; it fully enforces on new writes. (c) No constraint-object
+entry exists in `db/schema.go` (the guard tracks relations/functions/enums/
+columns/indexes only), so `--apply-pending` will not auto-schedule 092 — run it
+by `--only`.
+
+---
+
 ## 2026-10-29d — `/verify-mobile` accepts the dev-mock OTP (123456) when OTP_MOCK_ENABLED
 
 **Request.** Make the post-login `/verify-mobile` mobile gate accept the

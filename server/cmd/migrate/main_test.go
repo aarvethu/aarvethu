@@ -45,6 +45,9 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		// 091 adds FKs to the owner-owned platform.users table; the non-owner app
 		// role is refused REFERENCES, so it routes through the owner pool.
 		"091_student_kyc_documents.sql",
+		// 092 ALTERs the document_type CHECK constraint on the table 091 created
+		// as the owner role; only the owner may ALTER it (same reason as 091).
+		"092_student_kyc_documents_simplified.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {

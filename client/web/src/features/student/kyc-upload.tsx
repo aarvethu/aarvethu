@@ -32,18 +32,24 @@ export interface KYCStatus {
   has_current: boolean;
 }
 
+// Uploadable document types (user-directed 2026-10-29: Aadhaar card only). This
+// drives the upload dialog's selector; the server is the single source of truth
+// and rejects anything else (migration 092, kyc_model.go).
 export const KYC_DOCUMENT_TYPES = [
   { value: 'aadhaar', label: 'Aadhaar card' },
-  { value: 'pan', label: 'PAN card' },
-  { value: 'passport', label: 'Passport' },
-  { value: 'voter_id', label: 'Voter ID' },
-  { value: 'driving_license', label: 'Driving licence' },
-  { value: 'other', label: 'Other government ID' },
 ] as const;
 
-const KYC_TYPE_LABEL: Record<string, string> = Object.fromEntries(
-  KYC_DOCUMENT_TYPES.map((t) => [t.value, t.label]),
-);
+// Display labels include the retired types so a document uploaded before the
+// restriction still shows its real name in the history list (those rows are
+// preserved server-side for audit and can no longer be re-uploaded).
+const KYC_TYPE_LABEL: Record<string, string> = {
+  aadhaar: 'Aadhaar card',
+  pan: 'PAN card',
+  passport: 'Passport',
+  voter_id: 'Voter ID',
+  driving_license: 'Driving licence',
+  other: 'Other government ID',
+};
 
 export function kycTypeLabel(value: string): string {
   return KYC_TYPE_LABEL[value] || 'Document';

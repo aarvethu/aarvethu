@@ -7,13 +7,12 @@ package student
 // allowedKYCDocumentTypes is the platform-owned vocabulary of KYC document
 // types. A student picks one; the server rejects anything else. Mirrors the
 // CHECK constraint on student.student_kyc_documents.document_type.
+//
+// Narrowed to the Aadhaar card only (user-directed 2026-10-29, migration 092).
+// Historical rows with a previously-allowed type (pan/passport/…) are preserved
+// for audit but can no longer be uploaded.
 var allowedKYCDocumentTypes = map[string]bool{
-	"aadhaar":         true,
-	"pan":             true,
-	"passport":        true,
-	"voter_id":        true,
-	"driving_license": true,
-	"other":           true,
+	"aadhaar": true,
 }
 
 // allowedKYCExt maps an allowed document extension to its canonical content

@@ -33,6 +33,11 @@ func TestUploadKYCRejectsInvalidInputBeforeStorage(t *testing.T) {
 		wantStatus  int
 	}{
 		{"unknown document type", "nope", "id.pdf", "application/pdf", "x", 400},
+		{"removed type pan", "pan", "id.pdf", "application/pdf", "x", 400},
+		{"removed type passport", "passport", "id.pdf", "application/pdf", "x", 400},
+		{"removed type voter_id", "voter_id", "id.pdf", "application/pdf", "x", 400},
+		{"removed type driving_license", "driving_license", "id.pdf", "application/pdf", "x", 400},
+		{"removed type other", "other", "id.pdf", "application/pdf", "x", 400},
 		{"unsupported extension", "aadhaar", "id.gif", "image/gif", "x", 400},
 		{"svg rejected", "aadhaar", "id.svg", "image/svg+xml", "x", 400},
 		{"mime/extension mismatch", "aadhaar", "id.pdf", "image/png", "x", 400},
