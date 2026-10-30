@@ -56,7 +56,7 @@ deep-link redirect.
 
 Run `npm run typecheck`, `npm run lint`, and `npm test -- --runInBand` in
 `client/mobile`. Report the Release JS bundle with
-`node scripts/bundle-budget.js` (baseline 2159 KB; set
+`node scripts/bundle-budget.js` (baseline 2332 KB; set
 `MOBILE_BUNDLE_BUDGET_KB` to enforce). Android **APK and AAB artifacts are built
 and released only by GitHub Actions** (`.github/workflows/mobile-ci.yml`,
 `assembleRelease` + `bundleRelease`); local `gradlew` builds are prohibited
@@ -155,6 +155,20 @@ Release builds use R8/resource shrinking and per-ABI APKs (`universalApk false`)
 to keep the download small. A biometric gate before token access is not
 included.
 
+The Android application ID / namespace is **`com.aarvethu.student`**
+(`android/app/build.gradle`, the Kotlin sources under
+`android/app/src/main/java/com/aarvethu/student/`, and the codegen
+`javaPackageName` in `package.json`). Google Sign-in and Firebase Phone Auth
+register that exact package with the SHA-1/SHA-256 of each signing certificate
+(debug + release) in GCP OAuth / Firebase Console; `client/mobile/README.md`
+"Android signing key & Google OAuth fingerprints" is the generation + read
+runbook. The release keystore is gitignored (`*.keystore`, `*.jks`,
+`keystore.properties`) and never committed — only the scaffold
+`android/app/debug.keystore` is tracked. The per-environment Firebase Android
+descriptor `android/app/google-services.json` (and iOS
+`GoogleService-Info.plist`) is likewise gitignored and injected by CI; runtime
+Firebase config still loads from `.env` via `configure.js`.
+
 ### 7.1 Development APK (Metro) vs production APK (2026-10-02)
 
 An APK request is ambiguous until the intent is stated, so the build intent is
@@ -191,14 +205,16 @@ embeds the JS bundle produced by `configure.js`, keeps the `src/main`
 deny-all/pin network config (the debug cleartext override is never applied), and
 uses R8/resource shrinking and per-ABI splits.
 
-`mobile-ci.yml` runs `static` (typecheck/lint/tests/bundle budget) and `android`
+`mobile-ci.yml` runs `static` (typecheck/lint/tests/bundle budget), `android`
 (`assembleRelease` → artifact `aarvethu-student-release-apk`, `bundleRelease` →
-artifact `aarvethu-student-release-aab`). It triggers on push/PR under
-`client/mobile/**` and on manual `workflow_dispatch`; there is **no** debug or
-iOS job. **CI is the only build path** — a local `./gradlew` build is prohibited
-(user-directed 2026-10-30). The debug-APK job and the `workflow_dispatch`
-`android` input were removed in the same change; re-add a debug job if the
-Metro-based development flow in this section is needed.
+artifact `aarvethu-student-release-aab`), and `android-debug` (`assembleDebug` →
+artifact `aarvethu-student-debug-apk`). It triggers on push/PR under
+`client/mobile/**` and on manual `workflow_dispatch`; there is **no** iOS job.
+**CI is the only build path** — a local `./gradlew` build is prohibited
+(user-directed 2026-10-30). The `android-debug` job was re-added 2026-10-30 to
+restore the Metro-based development flow in this section; the retired
+`workflow_dispatch` `android` input (debug/release/both) is **not** restored, so a
+run always produces both the release and debug APKs.
 
 ## 8. Explicit tradeoff
 

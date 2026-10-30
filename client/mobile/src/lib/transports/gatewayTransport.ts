@@ -10,6 +10,10 @@ const HIGH_VALUE = new Set(['/applications', '/payments']);
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 let refreshFlight: Promise<boolean> | null = null;
 
+/** True for a multipart upload body (fetch must own the boundary). */
+const isFormData = (value: unknown): value is FormData =>
+  typeof FormData !== 'undefined' && value instanceof FormData;
+
 export class GatewayError extends Error {
   constructor(
     public status: number,
@@ -63,7 +67,14 @@ async function run(path: string, options?: RequestOptions, retried = false): Pro
   if (HIGH_VALUE.has(path) && !attestation) {throw new GatewayError(503, 'Device attestation is unavailable');}
   const response = await fetchTimed(path, {
     method: options?.method || 'GET', body: options?.body,
-    headers: {'Content-Type': 'application/json', ...(token ? {Authorization: `Bearer ${token}`} : {}), ...(attestation ? {'X-Device-Attestation': attestation} : {}), ...options?.headers},
+    headers: {
+      // A multipart body must let fetch set its own boundary; only JSON bodies
+      // declare the content type (KYC upload, AGENTS §3.12).
+      ...(isFormData(options?.body) ? {} : {'Content-Type': 'application/json'}),
+      ...(token ? {Authorization: `Bearer ${token}`} : {}),
+      ...(attestation ? {'X-Device-Attestation': attestation} : {}),
+      ...options?.headers,
+    },
   });
   if (response.status === 401 && !retried && !path.startsWith('/auth/') && await refreshOnce()) {return run(path, options, true);}
   return response;

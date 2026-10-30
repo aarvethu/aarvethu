@@ -472,8 +472,8 @@ client/mobile/src/native/capability.ts               # capability flag + module 
 client/mobile/src/native/{notifications,location,permissions,network,device}.ts  # logic-free facades
 client/mobile/scripts/configure.js                    # writes transport + capability flag matrix
 client/mobile/scripts/bundle-budget.js                # Release JS bundle size report/enforcement
-client/mobile/android/app/src/main/java/com/aarvethumobile/AarvethuCapabilitiesPackage.kt
-client/mobile/android/app/src/main/java/com/aarvethumobile/{Notifications,Location,Permissions,Network,Device}Module.kt
+client/mobile/android/app/src/main/java/com/aarvethu/student/AarvethuCapabilitiesPackage.kt
+client/mobile/android/app/src/main/java/com/aarvethu/student/{Notifications,Location,Permissions,Network,Device}Module.kt
 client/mobile/ios/AarvethuMobile/{SecureStore,DeviceIntegrity,Notifications,Location,Permissions,Network,Device}.swift
 client/mobile/ios/AarvethuMobile/AarvethuNativeModules.m        # RCT_EXTERN_MODULE shim for the Swift modules
 client/mobile/ios/AarvethuMobile/AarvethuMobile-Bridging-Header.h

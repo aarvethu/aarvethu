@@ -1,4 +1,4 @@
-package com.aarvethumobile
+package com.aarvethu.student
 
 import android.Manifest
 import android.content.Context

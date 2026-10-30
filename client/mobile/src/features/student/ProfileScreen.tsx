@@ -9,11 +9,12 @@ import {profileCompletion} from '@mobile/lib/profile-completion';
 import {useAuth} from '@mobile/lib/auth';
 import {detectLocation} from '@mobile/native/location';
 import {branchesForDegree, degreesIn, useCollegeDetail, useColleges, useCourseDefinitions, useSaveProfile, useStudentProfile} from './hooks';
+import {KycSection} from './KycSection';
 
-type Section = 'personal' | 'academic' | 'preferences' | 'account';
-const sections: Section[] = ['personal', 'academic', 'preferences', 'account'];
+type Section = 'personal' | 'academic' | 'preferences' | 'kyc' | 'account';
+const sections: Section[] = ['personal', 'academic', 'preferences', 'kyc', 'account'];
 type Form = Record<string, string>;
-const fields: Record<Exclude<Section, 'account'>, Array<[string, string]>> = {
+const fields: Record<Exclude<Section, 'account' | 'kyc'>, Array<[string, string]>> = {
   personal: [['dob', 'Date of birth'], ['gender', 'Gender'], ['address', 'Address'], ['pin', 'PIN code']],
   academic: [['tenth', 'Class 10 result'], ['tenth_year', 'Class 10 year'], ['twelfth', 'Class 12 result'], ['twelfth_year', 'Class 12 year'], ['diploma', 'Diploma'], ['degree', 'Degree'], ['entrance_exam', 'Entrance exam'], ['marks', 'Exam marks']],
   // stream/degree/course cascade is rendered separately below (platform taxonomy).
@@ -70,7 +71,7 @@ export function ProfileScreen({route}: any) {
   const collegeCourseOptions = (collegeDetail?.college?.courses || []).filter((course: any) => !course.archived).map((course: any) => course.name);
   return <LuminaScreen><LuminaCard><View style={styles.header}><View style={styles.headerCopy}><Text style={styles.title}>{user?.name || 'Your'} profile</Text><Text style={styles.copy}>Keep your details current for better recommendations.</Text></View><CompletionRing value={profileCompletion(profile)}/></View><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>{sections.map(item => <Pressable key={item} style={[styles.chip, section === item && styles.selected]} onPress={() => setSection(item)}><Text style={[styles.chipText, section === item && styles.selectedText]}>{item[0].toUpperCase() + item.slice(1)}</Text></Pressable>)}</ScrollView></LuminaCard>
     {isLoading ? <LuminaCard><Text style={styles.copy}>Loading profile…</Text></LuminaCard> : <LuminaCard><SectionTitle>{section.toUpperCase()}</SectionTitle>
-      {section === 'account' ? <><Text style={styles.copy}>Mobile: {user?.mobile || '—'}</Text><Text style={styles.copy}>Email: {user?.email || '—'}</Text><Text style={styles.copy}>Role: Student</Text><Text style={styles.copy}>ID: {user?.id || '—'}</Text><Text style={styles.copy}>Status: {user?.suspended ? 'Suspended' : 'Active'}</Text><Pressable style={styles.action} onPress={() => {void logout();}}><Text style={styles.actionText}>Log out</Text></Pressable></> : <>
+      {section === 'account' ? <><Text style={styles.copy}>Mobile: {user?.mobile || '—'}</Text><Text style={styles.copy}>Email: {user?.email || '—'}</Text><Text style={styles.copy}>Role: Student</Text><Text style={styles.copy}>ID: {user?.id || '—'}</Text><Text style={styles.copy}>Status: {user?.suspended ? 'Suspended' : 'Active'}</Text><Pressable style={styles.action} onPress={() => {void logout();}}><Text style={styles.actionText}>Log out</Text></Pressable></> : section === 'kyc' ? <KycSection/> : <>
         {section === 'personal' && <><Pressable style={[styles.action, styles.locate]} disabled={detecting} onPress={() => {void detect();}}><Text style={styles.locateText}>{detecting ? 'Detecting…' : 'Detect my location'}</Text></Pressable><Select label="State" value={form.state || ''} options={INDIA_STATES} onChange={value => setForm(previous => ({...previous, state: value, district: '', city: ''}))}/><Select label="District" value={form.district || ''} options={DISTRICTS_BY_STATE[form.state] || []} onChange={value => update('district', value)}/><Field label="City" value={form.city || ''} onChange={value => update('city', value)}/></>}
         {section === 'preferences' && <>
           <Select label="Preferred degree" value={degreeValue || ''} options={degrees} onChange={value => setForm(previous => ({...previous, degree: value, interest_course: ''}))}/>

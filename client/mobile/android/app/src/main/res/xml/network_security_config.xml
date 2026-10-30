@@ -1,7 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pin-set domain-config is added only with the final gateway host and backup pin. -->
+<!-- Production gateway pinning (user-directed 2026-11-03). Pins the Google Trust
+     Services chain for aarvethu.onrender.com: the WE1 intermediate (active) and
+     the GTS Root R4 trust anchor (backup). Pinning a CA survives Render's leaf
+     rotation; re-derive both if Google rotates WE1. -->
 <network-security-config>
   <base-config cleartextTrafficPermitted="false">
     <trust-anchors><certificates src="system" /></trust-anchors>
   </base-config>
+  <domain-config>
+    <domain includeSubdomains="true">aarvethu.onrender.com</domain>
+    <pin-set expiration="2027-12-31">
+      <pin digest="SHA-256">kIdp6NNEd8wsugYyyIYFsi1ylMCED3hZbSR8ZFsa/A4=</pin>
+      <pin digest="SHA-256">mEflZT5enoR1FuXLgYYGqnVEoZvmf9c2bVBpiOjYQ0c=</pin>
+    </pin-set>
+  </domain-config>
 </network-security-config>

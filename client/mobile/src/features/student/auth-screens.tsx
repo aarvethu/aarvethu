@@ -21,7 +21,7 @@ import {KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text,
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {LuminaCard} from '@mobile/components/ui/Lumina';
 import {BrandLogo, type LogoAlign} from '@mobile/components/ui/Brand';
-import {T, L} from '@mobile/components/ui/tokens';
+import {T, L, SHELL_BLUE} from '@mobile/components/ui/tokens';
 import {useAuth} from '@mobile/lib/auth';
 import {mobileConfig} from '@mobile/lib/config';
 import {googleAuth, googleAuthConfigured} from '@mobile/native/google-auth';
@@ -29,7 +29,7 @@ import {authErrorMessage, mobileError, OTP_LENGTH, sanitizeDigits} from '@mobile
 
 /** Single place to control the auth branding: logo height + horizontal
  * alignment, and the spacing above/below it. Edit here to reposition. */
-const AUTH_BRAND = {logoHeight: 84, logoAlign: 'center' as LogoAlign, logoTop: 30, logoBottom: 30};
+const AUTH_BRAND = {logoHeight: 28, logoAlign: 'left' as LogoAlign, logoTop: 10, logoBottom: 10};
 
 const RESEND_SECONDS = 60;
 
@@ -71,16 +71,42 @@ function Field({label, value, onChangeText, onBlur, placeholder, keyboardType, a
 /** Shared full-bleed auth layout: controllable brand zone on top, form card
  * below, centered vertically so short surfaces still sit comfortably. */
 function AuthScaffold({children}: {children: React.ReactNode}) {
-  return <SafeAreaView style={styles.screen} edges={['top', 'bottom']}><KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroller}>
-      <View style={{marginTop: AUTH_BRAND.logoTop, marginBottom: AUTH_BRAND.logoBottom}}><BrandLogo size={AUTH_BRAND.logoHeight} align={AUTH_BRAND.logoAlign}/></View>
-      <LuminaCard>{children}</LuminaCard>
-    </ScrollView></KeyboardAvoidingView></SafeAreaView>;
+  return <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
+    <View style={[styles.brandHeader, {paddingTop: AUTH_BRAND.logoTop, paddingBottom: AUTH_BRAND.logoBottom}]}>
+      <BrandLogo size={AUTH_BRAND.logoHeight} align={AUTH_BRAND.logoAlign}/>
+    </View>
+    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroller}>
+        <LuminaCard>{children}</LuminaCard>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  </SafeAreaView>;
 }
 
 /** Consent microline — mirrors the web login card footer. Links are not
- * navigable in native, so the policy URLs are named in plain text. */
+ * navigable in native, so the policy is named in plain text (the data-use /
+ * privacy sentence was removed per user direction 2026-10-30). */
 function AuthConsent() {
-  return <View style={styles.consentBox}><Text style={styles.consent}>By continuing you agree to our Terms & Conditions and Refund Policy. We use your Google account email, mobile verification and basic device info only to verify you and prevent misuse. How we protect your data → aarvethu.in/privacy</Text></View>;
+  return <View style={styles.consentBox}><Text style={styles.consent}>By continuing you agree to our Terms & Conditions and Refund Policy.</Text></View>;
+}
+
+/** First-impression value strip — truthful platform capabilities (no invented
+ * numbers or outcomes), shown above the primary action so a new student sees
+ * what AARVETHU is for before signing in. */
+const STUDENT_BENEFITS = ['Verified colleges', 'Cutoffs & eligibility', 'Apply & track'];
+
+function FirstImpression() {
+  return <View style={styles.impression}>
+    <Text style={styles.impressionHeadline}>Your college journey, in one place</Text>
+    <View style={styles.benefitRow}>
+      {STUDENT_BENEFITS.map(label => (
+        <View key={label} style={styles.benefit}>
+          <View style={styles.benefitBadge}><Text style={styles.benefitBadgeText}>✓</Text></View>
+          <Text style={styles.benefitLabel}>{label}</Text>
+        </View>
+      ))}
+    </View>
+  </View>;
 }
 
 function GoogleButton({onPress, busy}: {onPress: () => void; busy: boolean}) {
@@ -120,7 +146,8 @@ export function LoginScreen() {
 
   return <AuthScaffold>
     <AuthTitle>Welcome back</AuthTitle>
-    <AuthCopy>Sign in with Google to continue. New here? A student account is created automatically when you verify.</AuthCopy>
+    <AuthCopy>Sign in with Google to continue.</AuthCopy>
+    <FirstImpression/>
     <AuthError message={error}/>
     {configured
       ? <GoogleButton busy={busy} onPress={() => {void continueWithGoogle();}}/>
@@ -196,6 +223,14 @@ const styles = StyleSheet.create({
   screen: {flex: 1, backgroundColor: L.background},
   flex: {flex: 1},
   scroller: {flexGrow: 1, justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 28},
+  brandHeader: {paddingHorizontal: 20},
+  impression: {marginTop: 18, paddingTop: 16, borderTopWidth: 1, borderTopColor: T.border},
+  impressionHeadline: {fontSize: 15, fontWeight: '700', color: T.ink, textAlign: 'center', marginBottom: 14},
+  benefitRow: {flexDirection: 'row', gap: 8},
+  benefit: {flex: 1, alignItems: 'center', gap: 6},
+  benefitBadge: {width: 34, height: 34, borderRadius: 17, backgroundColor: SHELL_BLUE.soft, alignItems: 'center', justifyContent: 'center'},
+  benefitBadgeText: {color: T.trust, fontWeight: '800', fontSize: 15},
+  benefitLabel: {fontSize: 11, lineHeight: 15, color: T.body, textAlign: 'center'},
   title: {fontSize: 26, fontWeight: '700', color: T.ink, textAlign: 'center'},
   copy: {fontSize: 14, color: T.body, lineHeight: 21, textAlign: 'center', marginTop: 8, marginBottom: 4},
   em: {fontWeight: '600', color: T.ink},

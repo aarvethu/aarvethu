@@ -2,12 +2,17 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useEffect, useRef} from 'react';
 import {request} from '@mobile/lib/request';
 import {realtimeHealthy, subscribe} from '@mobile/lib/realtime';
+import type {PickedDocument} from '@mobile/native/document-picker';
 import {branchesForDegree, courseDisplayName, coursesByDegree, degreesIn, isTaxonomyValue} from '@mobile/lib/course-taxonomy';
 import type {CourseDefinition, CourseLevel} from '@mobile/lib/course-taxonomy';
 
 export {branchesForDegree, courseDisplayName, coursesByDegree, degreesIn, isTaxonomyValue};
 export type {CourseDefinition, CourseLevel};
 export const useStudentProfile = () => useQuery({queryKey: ['student-profile'], queryFn: () => request<any>('/student/profile')});
+// Student KYC (mirrors web features/student/kyc-upload.tsx): the server is the
+// single validating write path; the client rules are fast feedback only.
+export const useKYCDocuments = () => useQuery({queryKey: ['student-kyc'], queryFn: () => request<{documents: any[]; has_current: boolean}>('/student/kyc')});
+export function useUploadKYC() {const qc = useQueryClient(); return useMutation({mutationFn: ({file, documentType}: {file: PickedDocument; documentType: string}) => {const form = new FormData(); form.append('file', {uri: file.uri, name: file.name, type: file.type} as any); return request<{document: any; message: string}>(`/student/kyc?document_type=${encodeURIComponent(documentType)}`, {method: 'POST', body: form});}, onSuccess: () => qc.invalidateQueries({queryKey: ['student-kyc']})});}
 export type SearchFilters = {query?: string; state?: string; ownership?: string; institutionType?: string; category?: string; sort?: string; maxFee?: number; minFee?: number; courseLevel?: string; degree?: string; branch?: string; hostel?: boolean; openOnly?: boolean; availOnly?: boolean; limit?: number};
 export type SearchFacetCount = {value: string; count: number};
 export type SearchFacets = {ownership: SearchFacetCount[]; course_level: SearchFacetCount[]; degree: SearchFacetCount[]; branch: SearchFacetCount[]; states: SearchFacetCount[]};

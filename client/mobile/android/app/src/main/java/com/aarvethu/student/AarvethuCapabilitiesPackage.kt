@@ -1,4 +1,4 @@
-package com.aarvethumobile
+package com.aarvethu.student
 
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.NativeModule
@@ -19,6 +19,7 @@ class AarvethuCapabilitiesPackage : ReactPackage {
       NetworkModule(context),
       DeviceModule(context),
       GoogleAuthModule(context),
+      DocumentPickerModule(context),
     )
 
   override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()

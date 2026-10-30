@@ -2,7 +2,7 @@ import {state} from '@mobile/data';
 import {courseDisplayName} from '@mobile/lib/course-taxonomy';
 import type {RequestOptions, Transport} from '../request';
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-const body = (options?: RequestOptions): Record<string, unknown> => options?.body ? JSON.parse(options.body) as Record<string, unknown> : {};
+const body = (options?: RequestOptions): Record<string, unknown> => typeof options?.body === 'string' && options.body ? JSON.parse(options.body) as Record<string, unknown> : {};
 export const mockTransport: Transport = async <T>(path: string, options?: RequestOptions) => { await pause(path.includes('/payments') || path.includes('/topup') ? 900 : 450); const method = (options?.method || 'GET').toUpperCase(); const url = new URL(path, 'https://mock.local'); const p = url.pathname;
   if (state.expireOnce && !p.startsWith('/auth/')) {state.expireOnce = false; throw Object.assign(new Error('Session expired'), {status: 401});}
   if (p === '/auth/email/otp/request' && method === 'POST') {const input = body(options); if (!/^[^@]+@[^@]+\.[^@]+$/.test(String(input.email || ''))) {throw Object.assign(new Error('Enter a valid email address'), {status: 400});} return {status: 'sent'} as T;}
@@ -18,6 +18,15 @@ export const mockTransport: Transport = async <T>(path: string, options?: Reques
   if (p === '/auth/logout') {state.user = null; return undefined as T;}
   if (p === '/student/profile') {return state.profile as T;}
   if (p.startsWith('/student/profile/') && method === 'PATCH') {const section = p.split('/').pop()!; const profile = state.profile.profile as any; Object.assign(profile[section] || {}, body(options)); return {status: 'ok'} as T;}
+  if (p === '/student/kyc' && method === 'GET') {return {documents: state.kyc, has_current: state.kyc.some(d => d.is_current)} as T;}
+  if (p === '/student/kyc' && method === 'POST') {
+    const documentType = url.searchParams.get('document_type') || '';
+    if (!['aadhaar', 'passport', 'tenth_marksheet', 'twelfth_marksheet'].includes(documentType)) {throw Object.assign(new Error('choose a valid KYC document type'), {status: 400});}
+    state.kyc.forEach(d => {d.is_current = false;});
+    const document = {id: `kyc-${Date.now()}`, document_type: documentType, file_name: 'upload.pdf', content_type: 'application/pdf', file_size: 12345, is_current: true, is_verified: false, created_at: new Date().toISOString(), url: 'https://mock.local/doc.pdf'};
+    state.kyc.unshift(document);
+    return {document, message: 'KYC document saved.'} as T;
+  }
   if (p === '/colleges' && method === 'GET') {
     let colleges = [...state.colleges];
     const q = url.searchParams.get('query')?.toLowerCase();

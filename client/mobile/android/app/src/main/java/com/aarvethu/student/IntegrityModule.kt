@@ -1,4 +1,4 @@
-package com.aarvethumobile
+package com.aarvethu.student
 
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext

@@ -31,8 +31,19 @@ local.properties
 *.iml
 *.hprof
 .cxx/
+
+# Signing material — NEVER commit. The scaffold debug key is the only
+# keystore tracked in git; every real/release key stays local or in CI
+# secrets (see README "Android signing key & Google OAuth fingerprints").
 *.keystore
+*.jks
+keystore.properties
 !debug.keystore
+
+# Firebase Android app descriptor — per-environment, injected by CI from
+# secrets. See README "Firebase". runtime config comes from .env/configure.js.
+android/app/google-services.json
+GoogleService-Info.plist
 
 # node.js
 #

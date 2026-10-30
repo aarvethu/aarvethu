@@ -1,4 +1,4 @@
-package com.aarvethumobile
+package com.aarvethu.student
 
 import android.app.Application
 import com.facebook.react.PackageList

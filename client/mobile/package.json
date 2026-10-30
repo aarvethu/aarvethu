@@ -60,7 +60,7 @@
     "type": "modules",
     "jsSrcsDir": "src/native/specs",
     "android": {
-      "javaPackageName": "com.aarvethumobile"
+      "javaPackageName": "com.aarvethu.student"
     }
   }
 }

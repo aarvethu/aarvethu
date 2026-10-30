@@ -1,4 +1,4 @@
-package com.aarvethumobile
+package com.aarvethu.student
 
 import android.util.Base64
 import androidx.credentials.CredentialManager

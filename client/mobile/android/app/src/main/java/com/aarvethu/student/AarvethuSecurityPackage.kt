@@ -1,4 +1,4 @@
-package com.aarvethumobile
+package com.aarvethu.student
 
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.NativeModule

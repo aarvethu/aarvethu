@@ -1,4 +1,4 @@
-package com.aarvethumobile
+package com.aarvethu.student
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate

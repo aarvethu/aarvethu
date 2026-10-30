@@ -43,3 +43,7 @@ RCT_EXTERN_METHOD(getInfo:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRe
 @interface RCT_EXTERN_MODULE(GoogleAuth, NSObject)
 RCT_EXTERN_METHOD(signInWithGoogle:(NSString *)serverClientId iosClientId:(NSString *)iosClientId resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject)
 @end
+
+@interface RCT_EXTERN_MODULE(DocumentPicker, NSObject)
+RCT_EXTERN_METHOD(pickDocument:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject)
+@end

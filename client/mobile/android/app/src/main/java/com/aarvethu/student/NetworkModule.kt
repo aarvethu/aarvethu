@@ -1,4 +1,4 @@
-package com.aarvethumobile
+package com.aarvethu.student
 
 import android.content.Context
 import android.net.ConnectivityManager
