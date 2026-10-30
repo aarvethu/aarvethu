@@ -6,6 +6,181 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-30 — Mobile CI produces the production release APK only
+
+**Request.** Use GitHub CI to build and release only the production release APK
+for the AARVETHU student mobile app (user-directed; delivery as a CI artifact,
+no GitHub Release). Confirmed via the §3.13 intent gate: production (release)
+build, artifact-only delivery.
+
+**Files.** `.github/workflows/mobile-ci.yml`; this entry.
+
+**What / why.** The workflow no longer produces the debug APK or the iOS
+simulator build. The `android` job (renamed `Android release APK`) runs
+`assembleRelease` on `ubuntu-latest` — an Android build needs no macOS runner —
+and uploads `aarvethu-student-release-apk` from
+`android/app/build/outputs/apk/release/*.apk`. The `workflow_dispatch` `android`
+choice input and the per-job `if:` guards are removed since there is only one
+Android artifact now. The `static` job (typecheck, lint, jest, bundle-size
+budget) is kept as the quality gate. `scripts/configure.js`, the release signing
+config (real keystore via `AARVETHU_RELEASE_*`, scaffold-key fallback), the
+per-ABI splits, the `src/main` deny-all/pin network config, and the Firebase
+Variables wiring are unchanged.
+
+**Preserved.** The Firebase `vars.FIREBASE_*` env block and the release-time
+configure step; the release variant keeps R8/shrinkResources, per-ABI splits and
+`universalApk false`. No JS/native/source change.
+
+**Roadmap blocker.** CI still falls back to the scaffold debug keystore unless
+`AARVETHU_RELEASE_STORE_FILE`/`_PASSWORD`/`_KEY_ALIAS`/`_KEY_PASSWORD` are
+injected; wiring a base64 release keystore from repo secrets is deliberately
+deferred (would need explicit secret names).
+
+---
+
+## 2026-11-03 — Mobile student KYC section (native document picker + upload)
+
+**Request.** Port the web KYC (government ID / academic document upload) feature
+to the React Native student portal so the KYC section looks and behaves like
+`client/web/src/features/student/kyc-upload.tsx`. User-directed.
+
+**Files.** New `client/mobile/src/native/specs/NativeDocumentPicker.ts`,
+`client/mobile/src/native/document-picker.ts`,
+`client/mobile/android/app/src/main/java/com/aarvethu/student/DocumentPickerModule.kt`,
+`client/mobile/ios/AarvethuMobile/DocumentPicker.swift`,
+`client/mobile/src/features/student/KycSection.tsx`,
+`client/mobile/__tests__/kyc.test.ts`. Modified
+`client/mobile/android/app/src/main/java/com/aarvethu/student/AarvethuCapabilitiesPackage.kt`,
+`client/mobile/ios/AarvethuMobile/AarvethuNativeModules.m`,
+`client/mobile/scripts/configure.js` (regenerates `client/mobile/src/lib/config.ts`),
+`client/mobile/src/lib/request.ts`,
+`client/mobile/src/lib/transports/gatewayTransport.ts`,
+`client/mobile/src/lib/transports/mockTransport.ts`,
+`client/mobile/src/data/identity.fixtures.ts`,
+`client/mobile/src/features/student/hooks.ts`,
+`client/mobile/src/features/student/ProfileScreen.tsx`; this entry.
+
+**What / why.**
+1. *Native picker (OS only).* A `DocumentPicker` capability is added on the same
+   in-repo, no-new-dependency pattern as Location (§3.12): Android uses
+   `ACTION_OPEN_DOCUMENT` (PDF/JPEG/PNG/WEBP MIME filter) via a registered
+   `ActivityEventListener`, copying the chosen stream into the cache dir and
+   returning `{uri,name,type,size}` as a JSON string (or `""` on cancel); iOS
+   uses `UIDocumentPickerViewController(forOpeningContentTypes:)` and copies into
+   the temp dir. The TurboModule spec mirrors `NativeLocation.ts`; the
+   `document-picker.ts` facade resolves through `nativeModule('DocumentPicker',
+   'documentPicker', …)` and returns the documented `aadhaar.pdf` fixture under
+   the mock sandbox or when no module is linked. Native owns OS access only —
+   validation, pricing and eligibility stay on the server.
+2. *Capability flag.* `documentPicker` joins the `CAPABILITIES` array and the
+   generated `CapabilityName` union in `configure.js`, so the flag matrix and
+   `mobileConfig.capabilities` pick it up automatically (`configure.js` was run;
+   `config.ts` now shows `"documentPicker":true`).
+3. *Multipart transport.* `RequestOptions.body` widens to `string | FormData`;
+   `gatewayTransport` omits the `Content-Type: application/json` header for a
+   `FormData` body so fetch owns the multipart boundary; `mockTransport`'s `body()`
+   helper only `JSON.parse`s a string body.
+4. *Data + routes.* `state.kyc` seeds one current Aadhaar document;
+   `mockTransport` serves `GET /student/kyc` and a `POST /student/kyc?document_type=`
+   that validates the four accepted types (400 otherwise), demotes the previous
+   current row and pushes a new current one — the same single-current model as the
+   server.
+5. *Hooks + UI.* `useKYCDocuments` / `useUploadKYC` mirror the web hooks;
+   `KycSection` reproduces the web card (title/subtitle, current tile with a
+   Verified/Pending badge and a View link via `Linking.openURL`, "Previous uploads
+   (kept for audit)", and an in-card upload flow with a document-type chip row,
+   "Choose a file", selected-file name/size, inline error and busy state). It is
+   mounted as a new `kyc` tab in `ProfileScreen` (before `account`).
+
+**Preserved behavior.** The server upload contract (`POST /student/kyc?document_type=`,
+multipart field `file`, 10MB PDF/JPG/PNG/WEBP allowlist, replace-and-keep-history,
+`has_current`) is untouched; the client only mirrors server rules as fast feedback.
+Existing student routes, the `account`/`personal`/`academic`/`preferences` tabs,
+the `fields` map, and the mock/gateway transports (JSON bodies, auth refresh,
+certificate-pinning gate) are unchanged. No server, schema, or client-web change.
+
+**Roadmap blocker / not verified.** A native rebuild is required to link the new
+modules (Kotlin/Swift + the codegen spec change invalidate any installed APK);
+Android/iOS gradle/Xcode builds were **not** run here. A gateway APK remains
+blocked on the Google Android OAuth client id + real Android/iOS certificate pins
+(§3.13, `configure.js` refusal), and the dev-mock `aadhaar.pdf` fixture is what
+the sandbox exercises until then.
+
+---
+
+## 2026-10-30 — Firebase Android app descriptor (`google-services.json`) added
+
+**Request.** Add the Firebase Android app config for `com.aarvethu.student`
+(project `594221480102`) to the mobile app, gitignored, with docs. User-directed.
+
+**Files.** `client/mobile/android/app/google-services.json` (new, gitignored);
+`client/mobile/.gitignore`; `client/mobile/README.md`;
+`docs/mobile-architecture.md` §7; this entry.
+
+**What / why.**
+1. The Android Firebase descriptor (`project_info`, `mobilesdk_app_id`
+   `1:594221480102:android:efbc6e75739e19b2f99c67`, `package_name`
+   `com.aarvethu.student`, project API key) is saved at the conventional
+   `android/app/google-services.json` path.
+2. `.gitignore` now excludes `android/app/google-services.json` and
+   `GoogleService-Info.plist` (per-environment, CI-injected), alongside the
+   existing signing-material rules.
+3. README documents where to download it and that the tracked `applicationId`
+   must match its `package_name`; `docs/mobile-architecture.md` §7 records it as
+   a gitignored per-environment artifact.
+
+**Preserved behavior.** No build or runtime wiring changes: the `google-services`
+Gradle plugin is **not** applied and Firebase still initialises from JS via
+`scripts/configure.js` + `mobileConfig` (the `.env` values). The descriptor is
+inert for the current JS-init path and ready for a native-plugin build. No
+server, schema, or client-web change.
+
+## 2026-10-30 — Android application ID moved to `com.aarvethu.student` + release keystore
+
+**Request.** Change the Android package name from `com.aarvethumobile` to
+`com.aarvethu.student`, generate a release signing key, store it in the codebase
+under a proper `.gitignore`, document it, and surface the SHA-1 for the GCP OAuth
+Android client. User-directed.
+
+**Files.** `client/mobile/android/app/build.gradle`;
+`client/mobile/android/app/src/main/java/com/aarvethu/student/*.kt` (moved from
+`com/aarvethumobile/`, package lines updated); `client/mobile/package.json`
+(codegen `javaPackageName`); `client/mobile/.gitignore`;
+`client/mobile/README.md`; `docs/mobile-architecture.md` §7; this entry. New
+runtime file `client/mobile/android/app/release.keystore` (gitignored, not
+committed).
+
+**What / why.**
+1. *Package rename.* The Android `namespace` + `applicationId`
+   (`build.gradle`), every Kotlin `package` declaration, and the codegen
+   `javaPackageName` now read `com.aarvethu.student`. This is the identity Google
+   Sign-in (Credential Manager) and Firebase Phone Auth match against, so the GCP
+   OAuth client and the Firebase Android app must be re-registered with the new
+   id. The Kotlin sources were `git mv`-ed to
+   `android/app/src/main/java/com/aarvethu/student/` to keep history. No code
+   logic changed.
+2. *Release keystore.* A 2048-bit RSA key (alias `aarvethu`, 10,000-day
+   validity) was generated into `android/app/release.keystore`. It is ignored by
+   the widened `client/mobile/.gitignore` (`*.keystore`, `*.jks`,
+   `keystore.properties`); only the scaffold `debug.keystore` stays tracked. The
+   file's passwords live in CI secrets, not in the repo — the README records the
+   generation command and the SHA-1/SHA-256 read command.
+3. *Docs.* A new `client/mobile/README.md` section ("Android signing key &
+   Google OAuth fingerprints") and `docs/mobile-architecture.md` §7 name the
+   package, the debug vs release certificates, the gitignore of signing material,
+   and the GCP/Firebase registration step.
+
+**Preserved behavior.** Release signing still uses the single
+`AARVETHU_RELEASE_{STORE_FILE,STORE_PASSWORD,KEY_ALIAS,KEY_PASSWORD}` env
+contract and still falls back to the scaffold debug key when unset; R8/resource
+shrinking, per-ABI splits, cert pinning, and the mock/gateway transports are
+untouched. No server, schema, or client-web change.
+
+**Roadmap blocker.** The new package + both fingerprints must be added to the
+GCP OAuth Android client and the Firebase Android app before native Google
+sign-in works on a device; the release keystore file and passwords must be backed
+up and injected as CI secrets. Losing them blocks Play updates for this package.
+
 ## 2026-11-03 — Student KYC document types expanded (passport + 10th/12th marksheets)
 
 **Request.** Add a passport and the 10th/12th marksheets to the student KYC upload
