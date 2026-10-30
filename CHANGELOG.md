@@ -6,6 +6,41 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-30 — Drop CI-driven Vercel deploy; restore native Git integration
+
+**Request.** Remove `.github/workflows/web-ci.yml` and let Vercel deploy the
+default/normal way (native Git integration) now that the repository is public —
+the token-authenticated Actions deploy is no longer required (user-directed).
+
+**Files.** Deleted `.github/workflows/web-ci.yml`,
+`client/web/vercel.json`. Modified `docs/DEPLOYMENT.md` (§4 step 5 + §4.1);
+this entry.
+
+**What / why.** `web-ci.yml` existed solely to sidestep Vercel's Hobby-plan
+commit-author check: the native integration marks a non-owner teammate's commits
+`Blocked`, so deployment was moved into Actions via `vercel pull` → `vercel
+build --prod` → `vercel deploy --prebuilt --prod` with
+`VERCEL_TOKEN`/`VERCEL_ORG_ID`/`VERCEL_PROJECT_ID`, and
+`client/web/vercel.json` disabled native commit deploys. The repo is now
+**public**, so the original reason no longer applies and Actions minutes are
+free; the workflow was pure duplicate compute (it also ran `next build` twice —
+once in Actions, once billed to Vercel). Both files are removed and §4.1 now
+documents the default native Git integration. `mobile-ci.yml` is unchanged and
+still builds the Android release APK.
+
+**Preserved.** The web client code, `client/web/next.config.js` remote image
+allowlist, all `NEXT_PUBLIC_*` runtime env, and the `client/web` root directory.
+No application/source change. Vercel auto-deploys return to the platform default
+on push to the production branch.
+
+**Roadmap blocker.** Reconnecting Vercel's Git integration is a dashboard action
+(Vercel → Project → Settings → Git); if a non-owner contributor's commit is ever
+`Blocked` again, the superseded token-Actions deploy must be reintroduced (recorded
+in `docs/DEPLOYMENT.md` §4.1). The old `VERCEL_TOKEN`/`VERCEL_ORG_ID`/
+`VERCEL_PROJECT_ID` repo secrets should be deleted in GitHub settings.
+
+---
+
 ## 2026-10-30 — Mobile CI produces the production release APK only
 
 **Request.** Use GitHub CI to build and release only the production release APK
