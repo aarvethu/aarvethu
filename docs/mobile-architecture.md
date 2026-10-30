@@ -57,10 +57,10 @@ deep-link redirect.
 Run `npm run typecheck`, `npm run lint`, and `npm test -- --runInBand` in
 `client/mobile`. Report the Release JS bundle with
 `node scripts/bundle-budget.js` (baseline 2159 KB; set
-`MOBILE_BUNDLE_BUDGET_KB` to enforce). An Android **development** APK (Metro-fed)
-is built with `cd android && ./gradlew assembleDebug`, and an Android **release**
-APK with `cd android && ./gradlew assembleRelease`, where the SDK is installed
-(see §7.1). An iOS
+`MOBILE_BUNDLE_BUDGET_KB` to enforce). Android **APK and AAB artifacts are built
+and released only by GitHub Actions** (`.github/workflows/mobile-ci.yml`,
+`assembleRelease` + `bundleRelease`); local `gradlew` builds are prohibited
+(user-directed 2026-10-30, see §7.1). An iOS
 archive requires Xcode on macOS. Production cutover requires a reviewed mobile
 bearer-token grant, gateway origin, active plus backup SPKI pins for both
 platforms, gateway validation of Play Integrity/App Attest evidence, and
@@ -191,10 +191,14 @@ embeds the JS bundle produced by `configure.js`, keeps the `src/main`
 deny-all/pin network config (the debug cleartext override is never applied), and
 uses R8/resource shrinking and per-ABI splits.
 
-`mobile-ci.yml` runs `android-debug` (`assembleDebug` →
-`aarvethu-student-debug-apk`) and `android` (`assembleRelease` →
-`aarvethu-student-release-apk`); its `workflow_dispatch` takes an `android`
-input (`both`/`debug`/`release`).
+`mobile-ci.yml` runs `static` (typecheck/lint/tests/bundle budget) and `android`
+(`assembleRelease` → artifact `aarvethu-student-release-apk`, `bundleRelease` →
+artifact `aarvethu-student-release-aab`). It triggers on push/PR under
+`client/mobile/**` and on manual `workflow_dispatch`; there is **no** debug or
+iOS job. **CI is the only build path** — a local `./gradlew` build is prohibited
+(user-directed 2026-10-30). The debug-APK job and the `workflow_dispatch`
+`android` input were removed in the same change; re-add a debug job if the
+Metro-based development flow in this section is needed.
 
 ## 8. Explicit tradeoff
 

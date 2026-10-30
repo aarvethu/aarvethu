@@ -666,9 +666,10 @@ Next.js + Go + React Native (see below).
    release APK ignores Metro) and cleartext to Metro must be allowed.
    `android/app/src/debug/res/xml/network_security_config.xml` is the debug-only
    override (`cleartextTrafficPermitted="true"`); the debug source set wins for
-   debug builds, so the `src/main` deny-all/pin config is untouched. The
-   `android-debug` CI job (`assembleDebug` + `actions/upload-artifact` →
-   `aarvethu-student-debug-apk`) produces it. Local loop: install the APK, run
+   debug builds, so the `src/main` deny-all/pin config is untouched. The debug-APK
+   CI job was removed 2026-10-30 (builds are CI-only; see the last bullet); re-add
+   an `android-debug` job (`assembleDebug` → `aarvethu-student-debug-apk`) if this
+   development flow is needed. Local loop: install the CI-produced APK, run
    `npm run start` (its `prestart` → `scripts/configure.js` writes the Metro-bundled
    config), then `adb reverse tcp:8081 tcp:8081` (USB) or set the debug server host
    (Wi-Fi). Edit-and-save rides Fast Refresh. **Native changes** (Kotlin modules,
@@ -677,10 +678,15 @@ Next.js + Go + React Native (see below).
  - **Production APK → `assembleRelease`, no Metro, no cleartext.** A release build
    ignores Metro entirely and embeds the JS bundle from `configure.js`; it keeps the
    `src/main` deny-all/pin network config and R8/per-ABI splits. The `android` CI
-   job (`assembleRelease` + artifact `aarvethu-student-release-apk`) produces it.
-   Never add the debug cleartext override to a production build.
- - `mobile-ci.yml` `workflow_dispatch` takes an `android` input
-   (`both`/`debug`/`release`) so the correct artifact can be produced on demand.
+   job produces the release **APK** (`assembleRelease` → artifact
+   `aarvethu-student-release-apk`) and **AAB** (`bundleRelease` → artifact
+   `aarvethu-student-release-aab`). Never add the debug cleartext override to a
+   production build.
+ - **CI-only builds (user-directed, 2026-10-30).** Every APK/AAB is built and
+   released by GitHub Actions (`.github/workflows/mobile-ci.yml`); producing a
+   build by running `./gradlew` locally is prohibited. The workflow runs `static`
+   + `android` (release APK + AAB), triggers on push/PR under `client/mobile/**`
+   and on manual `workflow_dispatch`, and has no debug or iOS job.
 
  ### 3.14 Env files are asked for, never assumed (user-directed, 2026-10-12)
  - **One env file per app.** The web client uses the single gitignored

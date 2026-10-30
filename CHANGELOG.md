@@ -6,6 +6,51 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-30 — CI-only mobile builds; release APK + AAB; fix Kotlin/stdlib mismatch
+
+**Request.** Build/release the AARVETHU mobile app **only** through GitHub CI —
+release APK and AAB artifacts — and never from a local `./gradlew`; update the
+docs to say so; and release the APK now (user-directed).
+
+**Files.** `.github/workflows/mobile-ci.yml`, `client/mobile/android/build.gradle`,
+`docs/mobile-architecture.md` (§4, §7.1), `AGENTS.md` (§3.13); this entry.
+
+**What / why.**
+1. *Kotlin fix (unblocks the build).* `androidx.credentials:credentials:1.6.0`
+   (and `credentials-play-services-auth:1.6.0`) declare `kotlin-stdlib:2.1.20`
+   (class metadata 2.1.0), which the React Native 0.76 Kotlin **1.9.25** compiler
+   cannot read — `compileReleaseKotlin` failed with "actual metadata version is
+   2.1.0, but the compiler version 1.9.0". `android/build.gradle` now forces
+   `androidx.credentials:credentials:1.5.0` + `credentials-play-services-auth:1.5.0`
+   (kotlin-stdlib 1.9.24, same `CredentialManager`/`GetGoogleIdOption` API the
+   native Google sign-in module uses) via a root `subprojects` resolution
+   strategy, so the app module compiles without changing the RN/Kotlin toolchain
+   or the in-progress `app/build.gradle`.
+2. *CI builds APK **and** AAB.* The `android` job runs
+   `./gradlew assembleRelease bundleRelease` and uploads two artifacts:
+   `aarvethu-student-release-apk` (`apk/release/*.apk`) and
+   `aarvethu-student-release-aab` (`bundle/release/*.aab`). The job is renamed
+   `Android release APK + AAB`.
+3. *CI-only policy in docs.* `docs/mobile-architecture.md` §4/§7.1 and `AGENTS.md`
+   §3.13 now state that every APK/AAB is built and released by
+   `.github/workflows/mobile-ci.yml` and that local `./gradlew` builds are
+   prohibited; the removed debug-APK job and `workflow_dispatch` `android` input
+   are recorded.
+
+**Preserved.** `static` job (typecheck/lint/jest/bundle budget), the Firebase
+`vars.FIREBASE_*` env, `scripts/configure.js`, release signing (`AARVETHU_RELEASE_*`
+with scaffold-key fallback), R8/shrinkResources, per-ABI APK splits,
+`universalApk false`, and the `src/main` deny-all/pin network config. No
+JS/TS/RN/source change; `app/build.gradle` (with in-progress changes) untouched.
+
+**Roadmap blocker.** The release APK is still signed with the scaffold debug key
+unless `AARVETHU_RELEASE_STORE_FILE`/`_PASSWORD`/`_KEY_ALIAS`/`_KEY_PASSWORD`
+are provided; wiring a base64 keystore from repo secrets is deferred. The
+`credentials` pin must be revisited if the RN/Kotlin toolchain is later upgraded
+to Kotlin 2.1+.
+
+---
+
 ## 2026-10-30 — Drop CI-driven Vercel deploy; restore native Git integration
 
 **Request.** Remove `.github/workflows/web-ci.yml` and let Vercel deploy the
