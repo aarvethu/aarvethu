@@ -23,17 +23,19 @@ force-pushed; the `!debug.keystore` negation was dropped from `.gitignore`. CI
 now decodes the key from the Secret before `assembleRelease`/`assembleDebug`
 (the debug signingConfig requires the file), and reads the Google client ids
 from repository Variables, so a CI-built APK is no longer stuck on the mock
-credential.
+credential. The `workflow_dispatch` event now takes a `target` input
+(`all|debug|release`) so a debug-only APK can be built without the release jobs.
 
 **Preserved.** The signed fingerprint (SHA-1 `5E:8F:16:...`, now held in the
 Secret) is unchanged, so existing GCP/Firebase registrations stay valid; the
 debug↔Metro loop, the release fallback key, the native module contracts and
 every auth payload are untouched.
 
-**Roadmap blocker.** The Web OAuth client id (`AARVETHU_GOOGLE_SERVER_CLIENT_ID`)
-and the iOS `GIDClientID`/URL-scheme entries are still required before the real
-sign-in completes; `client/mobile/.env` must set `AARVETHU_GOOGLE_AUTH_ENABLED=true`
-for a local (Metro) debug run.
+**Roadmap blocker.** The iOS `GIDClientID`/reversed-client-id URL scheme entries
+are still required before iOS sign-in completes, and Vercel
+`NEXT_PUBLIC_GOOGLE_CLIENT_IDS` must include the Web client id
+(`5451833724-...`) so the Go `/auth/google/mint` bridge accepts the native token
+audience.
 
 ---
 

@@ -12,6 +12,15 @@ on:
       - 'client/mobile/**'
       - '.github/workflows/mobile-ci.yml'
   workflow_dispatch:
+    inputs:
+      target:
+        description: Which build to run
+        type: choice
+        default: all
+        options:
+          - all
+          - debug
+          - release
 
 permissions:
   contents: read
@@ -62,6 +71,7 @@ jobs:
 
   android:
     name: Android release APK + AAB
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'release' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -102,6 +112,7 @@ jobs:
 
   android-debug:
     name: Android debug APK (Metro)
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'debug' }}
     runs-on: ubuntu-latest
     defaults:
       run:
