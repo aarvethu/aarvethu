@@ -28,18 +28,24 @@ class SecureStoreModule(private val context: ReactApplicationContext) : ReactCon
   override fun getName() = NAME
 
   @ReactMethod
-  fun get(key: String, promise: Promise) = scope.launch {
-    try { promise.resolve(preferences.getString(key, null)) } catch (error: Exception) { promise.reject("SECURE_STORE_READ", error) }
+  fun get(key: String, promise: Promise) {
+    scope.launch {
+      try { promise.resolve(preferences.getString(key, null)) } catch (error: Exception) { promise.reject("SECURE_STORE_READ", error) }
+    }
   }
 
   @ReactMethod
-  fun set(key: String, value: String, promise: Promise) = scope.launch {
-    try { preferences.edit().putString(key, value).commit(); promise.resolve(null) } catch (error: Exception) { promise.reject("SECURE_STORE_WRITE", error) }
+  fun set(key: String, value: String, promise: Promise) {
+    scope.launch {
+      try { preferences.edit().putString(key, value).commit(); promise.resolve(null) } catch (error: Exception) { promise.reject("SECURE_STORE_WRITE", error) }
+    }
   }
 
   @ReactMethod
-  fun remove(key: String, promise: Promise) = scope.launch {
-    try { preferences.edit().remove(key).commit(); promise.resolve(null) } catch (error: Exception) { promise.reject("SECURE_STORE_REMOVE", error) }
+  fun remove(key: String, promise: Promise) {
+    scope.launch {
+      try { preferences.edit().remove(key).commit(); promise.resolve(null) } catch (error: Exception) { promise.reject("SECURE_STORE_REMOVE", error) }
+    }
   }
 
   companion object { const val NAME = "SecureStore" }

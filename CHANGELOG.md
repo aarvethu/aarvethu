@@ -6,6 +6,47 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-30 — Fix mobile SecureStore TurboModule crash blocking Google sign-in
+
+**Request.** On the installed dev APK, tapping **Continue with Google** threw
+`Exception in HostObject::get for prop 'SecureStore'` and never completed
+sign-in.
+
+**Files.** `client/mobile/android/app/src/main/java/com/aarvethu/student/SecureStoreModule.kt`;
+this entry.
+
+**Root cause.** `SecureStoreModule`'s `get`/`set`/`remove` were declared with
+**expression bodies** — `fun get(key: String, promise: Promise) = scope.launch {…}`
+— so Kotlin inferred a `Job` return type instead of `Unit`. The build runs the
+**New Architecture** (`newArchEnabled=true`), whose legacy-module interop
+enumerates each `@ReactMethod` and parses its JNI signature; `Job` is an
+unsupported return class, so resolving the `SecureStore` module threw
+`TurboModuleInteropUtils$ParsingException: … Detected unsupported return class`.
+The crash surfaced on the Google path because `loginWithGoogle` → `keepGrant`
+(`src/lib/auth.tsx`) is the first code to touch `secureStore`, after the earlier
+`url.pathname` bug (now fixed) had masked it. `IntegrityModule` already used a
+block body; the iOS `SecureStore.swift` uses the standard resolver/rejecter pair,
+so both were unaffected.
+
+**What / why.** The three methods now use block bodies (`fun get(…) { scope.launch { … } }`)
+so the `@ReactMethod`s return `Unit` and the promise carries the result — the
+interop signature parse succeeds and the mock `google → /auth/google/mint`
+session completes end-to-end on device.
+
+**Preserved.** No JS/contract change: `src/native/secure-store.ts`,
+`specs/NativeSecureStore.ts`, the `SecureStore` method names/signatures, the
+keychain/EncryptedSharedPreferences behaviour, the deterministic mock token path,
+the 428 mobile gate and every auth payload are unchanged. No new dependency.
+
+**Verification.** Kotlin-only change; CI (`mobile-ci.yml`) builds it — a local
+`./gradlew` is prohibited (§3.13). Confirmed the root cause from `adb logcat`
+(`TurboModuleInteropUtils$ParsingException`) and the JS call site
+(`keepGrant` → `secure-store.ts`). Requires a fresh APK to take effect.
+
+**Roadmap blocker.** None.
+
+---
+
 ## 2026-10-30 — Mobile branding: Aarvethu app name, square-logo icons (theme-aware) + splash
 
 **Request.** In the React Native app use the **square logo**
