@@ -6,6 +6,37 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-30 — Mobile keystore leaves git; debug APK signs from a Secret
+
+**Request.** Stop committing `debug.keystore`, purge it from history, inject it
+through CI, and make the native Google flow usable (not the mock) once the GCP
+OAuth client ids are wired.
+
+**Files.** `client/mobile/.gitignore`, `client/mobile/android/app/debug.keystore`
+(now untracked; stored as the `AARVETHU_DEBUG_KEYSTORE_BASE64` repo Secret),
+`.github/workflows/mobile-ci.yml`, `client/mobile/README.md`,
+`docs/mobile-architecture.md`, `AGENTS.md` §3.13; this entry.
+
+**What / why.** `git filter-repo --path client/mobile/android/app/debug.keystore
+--invert-paths` removed the keystore from every commit, then `main` was
+force-pushed; the `!debug.keystore` negation was dropped from `.gitignore`. CI
+now decodes the key from the Secret before `assembleRelease`/`assembleDebug`
+(the debug signingConfig requires the file), and reads the Google client ids
+from repository Variables, so a CI-built APK is no longer stuck on the mock
+credential.
+
+**Preserved.** The signed fingerprint (SHA-1 `5E:8F:16:...`, now held in the
+Secret) is unchanged, so existing GCP/Firebase registrations stay valid; the
+debug↔Metro loop, the release fallback key, the native module contracts and
+every auth payload are untouched.
+
+**Roadmap blocker.** The Web OAuth client id (`AARVETHU_GOOGLE_SERVER_CLIENT_ID`)
+and the iOS `GIDClientID`/URL-scheme entries are still required before the real
+sign-in completes; `client/mobile/.env` must set `AARVETHU_GOOGLE_AUTH_ENABLED=true`
+for a local (Metro) debug run.
+
+---
+
 ## 2026-10-30 — Fix mobile SecureStore TurboModule crash blocking Google sign-in
 
 **Request.** On the installed dev APK, tapping **Continue with Google** threw

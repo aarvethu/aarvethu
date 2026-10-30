@@ -162,10 +162,11 @@ The Android application ID / namespace is **`com.aarvethu.student`**
 register that exact package with the SHA-1/SHA-256 of each signing certificate
 (debug + release) in GCP OAuth / Firebase Console; `client/mobile/README.md`
 "Android signing key & Google OAuth fingerprints" is the generation + read
-runbook. The release keystore is gitignored (`*.keystore`, `*.jks`,
-`keystore.properties`) and never committed — only the scaffold
-`android/app/debug.keystore` is tracked. The per-environment Firebase Android
-descriptor `android/app/google-services.json` (and iOS
+runbook. Every keystore is gitignored (`*.keystore`, `*.jks`,
+`keystore.properties`) and never committed; CI decodes the debug key from the
+`AARVETHU_DEBUG_KEYSTORE_BASE64` repository Secret before building, so the
+signed fingerprint stays stable and matches GCP. The per-environment Firebase
+Android descriptor `android/app/google-services.json` (and iOS
 `GoogleService-Info.plist`) is likewise gitignored and injected by CI; runtime
 Firebase config still loads from `.env` via `configure.js`.
 

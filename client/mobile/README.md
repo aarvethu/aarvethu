@@ -38,12 +38,28 @@ a native build pick up the same project without code changes. The tracked
 `applicationId` must match the descriptor's `package_name`.
 
 Google sign-in reads `AARVETHU_GOOGLE_AUTH_ENABLED`,
-`AARVETHU_GOOGLE_SERVER_CLIENT_ID` (the web OAuth client, i.e. the ID-token
+`AARVETHU_GOOGLE_SERVER_CLIENT_ID` (the **Web** OAuth client, i.e. the ID-token
 audience), `AARVETHU_GOOGLE_ANDROID_CLIENT_ID` and
 `AARVETHU_GOOGLE_IOS_CLIENT_ID` from the same `.env`/shell and writes
-`mobileConfig.googleAuth`. The app posts the native ID token to the web client's
-`/api/auth/google/mint` bridge, so the Vercel `NEXT_PUBLIC_GOOGLE_CLIENT_IDS`
-list must include the Android and iOS client IDs too. Mock transport ignores the client IDs and returns a deterministic credential.
+`mobileConfig.googleAuth`. The app only reaches the real flow when
+`AARVETHU_GOOGLE_AUTH_ENABLED=true`; otherwise the mock sandbox returns a
+deterministic credential.
+
+**Where to get the client IDs.** GCP Console (`console.cloud.google.com`) → the
+project that owns the Firebase app (its number matches the Android client ID
+prefix / `messagingSenderId`) → **APIs & Services → Credentials → OAuth 2.0
+Client IDs**:
+
+- **Web application** client → its *Client ID* is `AARVETHU_GOOGLE_SERVER_CLIENT_ID`.
+  Create one (Create Credentials → OAuth client ID → Web application) if absent,
+  and add every `/login` origin under Authorized JavaScript origins.
+- **Android** client → package `com.aarvethu.student` + the signing SHA-1; its
+  *Client ID* is `AARVETHU_GOOGLE_ANDROID_CLIENT_ID`.
+
+The app posts the native ID token to the web client's `/api/auth/google/mint`
+bridge, so the Vercel `NEXT_PUBLIC_GOOGLE_CLIENT_IDS` list must include the
+Android and iOS client IDs too. CI reads the same names from repository
+Variables (`.github/workflows/mobile-ci.yml`).
 On iOS, register the reversed iOS client ID as a URL scheme in `Info.plist` (and
 `GIDClientID` for the fallback) so `GIDSignIn` can complete its redirect; Android
 Credential Manager needs no manifest entry beyond the Play Services auth artifact.
@@ -137,9 +153,11 @@ keytool -list -v -keystore <keystore> -alias <alias> -storepass <storepass> \
 
 Two certificates matter:
 
-- **Debug** — the tracked scaffold key `android/app/debug.keystore`
-  (alias `androiddebugkey`, password `android`). Register it so debug builds
-  sign in.
+- **Debug** — the scaffold key (alias `androiddebugkey`, password `android`).
+  It is **no longer tracked in git**: keep a copy at
+  `android/app/debug.keystore` locally, and store its base64 in the
+  `AARVETHU_DEBUG_KEYSTORE_BASE64` repository Secret so CI decodes it before
+  building. Register its SHA-1 so debug builds sign in.
 - **Release** — a real key that must never be committed. Generate it locally
   (it is gitignored) and keep the passwords in CI secrets:
 
@@ -153,7 +171,8 @@ Two certificates matter:
   ```
 
   The generated `release.keystore` is ignored by
-  `client/mobile/.gitignore` (`*.keystore`, `*.jks`, `keystore.properties`).
+  `client/mobile/.gitignore` (`*.keystore`, `*.jks`, `keystore.properties`);
+  every keystore is ignored now that the debug key is injected by CI.
   Back the file and its passwords up somewhere safe: losing them permanently
   blocks Play Store updates for this package.
 
