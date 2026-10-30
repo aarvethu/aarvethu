@@ -1,6 +1,6 @@
 /** Brand.tsx — single source for the AARVETHU logo on mobile. Swapping or
  * repositioning the logo everywhere = editing this one file / one require.
- * The PNG is a transparency copy of client/web/src/assets/logo.webp. */
+ * The PNG is the square logo (client/web/src/assets/logo_square.webp). */
 import React from 'react';
 import {Image, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type ViewStyle} from 'react-native';
 import {T} from './tokens';
@@ -8,8 +8,8 @@ import {T} from './tokens';
 /** The one logo asset reference. Replace this require to rebrand every surface. */
 export const BRAND_LOGO: ImageSourcePropType = require('@mobile/assets/logo.png');
 
-/** logo.png intrinsic ratio (w/h) — used to keep width proportional to height. */
-export const BRAND_LOGO_RATIO = 1093 / 300;
+/** logo.png is square (width == height) — the AARVETHU square mark. */
+export const BRAND_LOGO_RATIO = 1;
 
 export type LogoAlign = 'left' | 'center' | 'right';
 export type LogoSize = 'sm' | 'md' | 'lg' | 'hero';

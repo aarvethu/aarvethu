@@ -3,7 +3,18 @@ import {courseDisplayName} from '@mobile/lib/course-taxonomy';
 import type {RequestOptions, Transport} from '../request';
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const body = (options?: RequestOptions): Record<string, unknown> => typeof options?.body === 'string' && options.body ? JSON.parse(options.body) as Record<string, unknown> : {};
-export const mockTransport: Transport = async <T>(path: string, options?: RequestOptions) => { await pause(path.includes('/payments') || path.includes('/topup') ? 900 : 450); const method = (options?.method || 'GET').toUpperCase(); const url = new URL(path, 'https://mock.local'); const p = url.pathname;
+/** Minimal path/query parser. React Native's built-in `URL` does not implement
+ * `pathname`/`searchParams` (accessing them throws "not implemented"), so the
+ * sandbox parses the mock path itself instead of the global URL. */
+const parsePath = (path: string): {p: string; param: (key: string) => string | null} => {
+  const q = path.indexOf('?');
+  const p = q === -1 ? path : path.slice(0, q);
+  const query = q === -1 ? '' : path.slice(q + 1);
+  const map = new Map<string, string>();
+  if (query) {for (const pair of query.split('&')) {if (!pair) continue; const eq = pair.indexOf('='); const k = eq === -1 ? pair : pair.slice(0, eq); const v = eq === -1 ? '' : pair.slice(eq + 1); map.set(decodeURIComponent(k), decodeURIComponent(v));}}
+  return {p, param: (key: string) => (map.has(key) ? map.get(key) as string : null)};
+};
+export const mockTransport: Transport = async <T>(path: string, options?: RequestOptions) => { await pause(path.includes('/payments') || path.includes('/topup') ? 900 : 450); const method = (options?.method || 'GET').toUpperCase(); const {p, param} = parsePath(path);
   if (state.expireOnce && !p.startsWith('/auth/')) {state.expireOnce = false; throw Object.assign(new Error('Session expired'), {status: 401});}
   if (p === '/auth/email/otp/request' && method === 'POST') {const input = body(options); if (!/^[^@]+@[^@]+\.[^@]+$/.test(String(input.email || ''))) {throw Object.assign(new Error('Enter a valid email address'), {status: 400});} return {status: 'sent'} as T;}
   if (p === '/auth/email/otp/verify' && method === 'POST') {const input = body(options); if (input.otp !== '123456') {throw Object.assign(new Error('Invalid OTP'), {status: 401});} const email = String(input.email || 'student@aarvethu.local'); state.user = {id: state.user?.id || 'student-1', name: state.user?.name || 'Aarvethu Student', mobile: state.user?.mobile || '', email, role: 'student', suspended: false, created_at: new Date().toISOString(), needs_mobile_verification: !state.user?.mobile}; return {user: state.user, access_token: 'mock-access-token', refresh_token: 'mock-refresh-token'} as T;}
@@ -20,7 +31,7 @@ export const mockTransport: Transport = async <T>(path: string, options?: Reques
   if (p.startsWith('/student/profile/') && method === 'PATCH') {const section = p.split('/').pop()!; const profile = state.profile.profile as any; Object.assign(profile[section] || {}, body(options)); return {status: 'ok'} as T;}
   if (p === '/student/kyc' && method === 'GET') {return {documents: state.kyc, has_current: state.kyc.some(d => d.is_current)} as T;}
   if (p === '/student/kyc' && method === 'POST') {
-    const documentType = url.searchParams.get('document_type') || '';
+    const documentType = param('document_type') || '';
     if (!['aadhaar', 'passport', 'tenth_marksheet', 'twelfth_marksheet'].includes(documentType)) {throw Object.assign(new Error('choose a valid KYC document type'), {status: 400});}
     state.kyc.forEach(d => {d.is_current = false;});
     const document = {id: `kyc-${Date.now()}`, document_type: documentType, file_name: 'upload.pdf', content_type: 'application/pdf', file_size: 12345, is_current: true, is_verified: false, created_at: new Date().toISOString(), url: 'https://mock.local/doc.pdf'};
@@ -29,10 +40,10 @@ export const mockTransport: Transport = async <T>(path: string, options?: Reques
   }
   if (p === '/colleges' && method === 'GET') {
     let colleges = [...state.colleges];
-    const q = url.searchParams.get('query')?.toLowerCase();
-    const text = (key: string) => url.searchParams.get(key)?.toLowerCase();
-    const number = (key: string) => Number(url.searchParams.get(key) || 0);
-    const bool = (key: string) => ['1', 'true'].includes(url.searchParams.get(key) || '');
+    const q = param('query')?.toLowerCase();
+    const text = (key: string) => param(key)?.toLowerCase();
+    const number = (key: string) => Number(param(key) || 0);
+    const bool = (key: string) => ['1', 'true'].includes(param(key) || '');
     if (q) {colleges = colleges.filter(c => `${c.name} ${c.city} ${c.state}`.toLowerCase().includes(q));}
     if (text('state')) {colleges = colleges.filter(c => c.state.toLowerCase() === text('state'));}
     if (text('ownership')) {colleges = colleges.filter(c => c.ownership.toLowerCase() === text('ownership'));}
@@ -78,7 +89,7 @@ export const mockTransport: Transport = async <T>(path: string, options?: Reques
   if (p === '/applications' && method === 'POST') {const input = body(options); const college = state.colleges.find(item => item.id === input.college_id); if (!college) {throw Object.assign(new Error('College not found'), {status: 404});} const app = {id: `app-${Date.now()}`, app_number: `AAR-${Date.now()}`, college_id: input.college_id, college_name: college.name, course_id: input.course_id, course_name: 'Bachelor of Technology', status: 'submitted', created_at: new Date().toISOString()}; state.applications.unshift(app); state.timelines[app.id] = [{id: `timeline-${Date.now()}`, status: 'submitted', note: 'Application submitted', created_at: app.created_at}]; return app as T;}
   if (p === '/applications') {return {applications: state.applications, count: state.applications.length} as T;}
   if (p === '/applications/drafts') {return {drafts: state.drafts, count: state.drafts.length} as T;}
-  if (p === '/applications/draft' && method === 'GET') {const draft = state.drafts.find(item => item.college_id === url.searchParams.get('college_id') && item.course_id === url.searchParams.get('course_id')); if (!draft) {throw Object.assign(new Error('Draft not found'), {status: 404});} return draft as T;}
+  if (p === '/applications/draft' && method === 'GET') {const draft = state.drafts.find(item => item.college_id === param('college_id') && item.course_id === param('course_id')); if (!draft) {throw Object.assign(new Error('Draft not found'), {status: 404});} return draft as T;}
   if (p === '/applications/draft' && method === 'POST') {const input = body(options); const draft = {...input, id: `draft-${Date.now()}`, form_data: input.data, updated_at: new Date().toISOString()}; state.drafts = [draft]; return draft as T;}
   if (p === '/applications/draft' && method === 'DELETE') {state.drafts = []; return undefined as T;}
   if (p === '/applications/eligibility-check' && method === 'POST') {const input = body(options); if (!input.college_id || !input.course_id) {throw Object.assign(new Error('Choose a college and course'), {status: 400});} return {eligible: true, reasons: [], notes: ['Your profile meets the published requirement.']} as T;}

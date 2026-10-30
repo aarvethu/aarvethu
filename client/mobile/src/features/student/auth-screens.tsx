@@ -15,13 +15,16 @@
  * is unchanged: a student whose mobile is not yet verified lands there before
  * reaching the console. Keeping the deep-link redirect intent: see
  * lib/auth-redirect.ts. Branding (logo + position) is centralised in
- * components/ui/Brand.tsx and the AUTH_BRAND config below. */
+ * components/ui/Brand.tsx and the AUTH_BRAND config below; the login shows the
+ * web login's right-panel illustration (login-illustration.jpg) mid-page on the
+ * AUTH_CANVAS background matched to that image, with the official Google button
+ * pinned near the bottom (user-directed, 2026-10-30). */
 import React, {useEffect, useState} from 'react';
-import {KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
+import {Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {LuminaCard} from '@mobile/components/ui/Lumina';
 import {BrandLogo, type LogoAlign} from '@mobile/components/ui/Brand';
-import {T, L, SHELL_BLUE} from '@mobile/components/ui/tokens';
+import {T, L, AUTH_CANVAS, GOOGLE_BRAND} from '@mobile/components/ui/tokens';
 import {useAuth} from '@mobile/lib/auth';
 import {mobileConfig} from '@mobile/lib/config';
 import {googleAuth, googleAuthConfigured} from '@mobile/native/google-auth';
@@ -30,6 +33,13 @@ import {authErrorMessage, mobileError, OTP_LENGTH, sanitizeDigits} from '@mobile
 /** Single place to control the auth branding: logo height + horizontal
  * alignment, and the spacing above/below it. Edit here to reposition. */
 const AUTH_BRAND = {logoHeight: 28, logoAlign: 'left' as LogoAlign, logoTop: 10, logoBottom: 10};
+
+/** Same illustration as the web login's right panel (client/web
+ * src/assets/login-illustration.jpg), shown mid-page on mobile; portrait 896×1200. */
+const LOGIN_ILLUSTRATION = require('@mobile/assets/login-illustration.jpg');
+/** Official multicolour Google "G" (white-button style). In-repo asset — no new
+ * runtime dependency (§3.12). */
+const GOOGLE_G = require('@mobile/assets/google-g.png');
 
 const RESEND_SECONDS = 60;
 
@@ -90,25 +100,8 @@ function AuthConsent() {
   return <View style={styles.consentBox}><Text style={styles.consent}>By continuing you agree to our Terms & Conditions and Refund Policy.</Text></View>;
 }
 
-/** First-impression value strip — truthful platform capabilities (no invented
- * numbers or outcomes), shown above the primary action so a new student sees
- * what AARVETHU is for before signing in. */
-const STUDENT_BENEFITS = ['Verified colleges', 'Cutoffs & eligibility', 'Apply & track'];
-
-function FirstImpression() {
-  return <View style={styles.impression}>
-    <Text style={styles.impressionHeadline}>Your college journey, in one place</Text>
-    <View style={styles.benefitRow}>
-      {STUDENT_BENEFITS.map(label => (
-        <View key={label} style={styles.benefit}>
-          <View style={styles.benefitBadge}><Text style={styles.benefitBadgeText}>✓</Text></View>
-          <Text style={styles.benefitLabel}>{label}</Text>
-        </View>
-      ))}
-    </View>
-  </View>;
-}
-
+/** Official Google sign-in button — white surface, grey hairline, multicolour
+ * "G" mark (Google branding guidelines; provider marks are palette-exempt). */
 function GoogleButton({onPress, busy}: {onPress: () => void; busy: boolean}) {
   return <Pressable
       accessibilityRole="button"
@@ -116,7 +109,7 @@ function GoogleButton({onPress, busy}: {onPress: () => void; busy: boolean}) {
       disabled={busy}
       onPress={onPress}
       style={[styles.google, busy && styles.disabled]}>
-    <View style={styles.googleGlyph}><Text style={styles.googleGlyphText}>G</Text></View>
+    <Image source={GOOGLE_G} style={styles.googleLogo} resizeMode="contain"/>
     <Text style={styles.googleText}>{busy ? 'Signing in…' : 'Continue with Google'}</Text>
   </Pressable>;
 }
@@ -144,16 +137,27 @@ export function LoginScreen() {
     }
   }
 
-  return <AuthScaffold>
-    <AuthTitle>Welcome back</AuthTitle>
-    <AuthCopy>Sign in with Google to continue.</AuthCopy>
-    <FirstImpression/>
-    <AuthError message={error}/>
-    {configured
-      ? <GoogleButton busy={busy} onPress={() => {void continueWithGoogle();}}/>
-      : <View style={styles.noticeBox}><Text style={styles.noticeText}>Google sign-in is being set up. Please check back soon.</Text></View>}
-    <AuthConsent/>
-  </AuthScaffold>;
+  return <SafeAreaView style={[styles.screen, styles.loginScreen]} edges={['top', 'bottom']}>
+    <View style={[styles.brandHeader, {paddingTop: AUTH_BRAND.logoTop, paddingBottom: AUTH_BRAND.logoBottom}]}>
+      <BrandLogo size={AUTH_BRAND.logoHeight} align={AUTH_BRAND.logoAlign}/>
+    </View>
+    <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.loginScroller}>
+      <View style={styles.loginIntro}>
+        <AuthTitle>Welcome back</AuthTitle>
+        <AuthCopy>Sign in with Google to continue.</AuthCopy>
+      </View>
+      <View style={styles.illustrationWrap}>
+        <Image source={LOGIN_ILLUSTRATION} style={styles.illustration} resizeMode="contain" accessibilityLabel="AARVETHU — one trusted platform for your college journey"/>
+      </View>
+      <View style={styles.loginAction}>
+        <AuthError message={error}/>
+        {configured
+          ? <GoogleButton busy={busy} onPress={() => {void continueWithGoogle();}}/>
+          : <View style={styles.noticeBox}><Text style={styles.noticeText}>Google sign-in is being set up. Please check back soon.</Text></View>}
+        <AuthConsent/>
+      </View>
+    </ScrollView>
+  </SafeAreaView>;
 }
 
 export function VerifyMobileScreen() {
@@ -224,13 +228,14 @@ const styles = StyleSheet.create({
   flex: {flex: 1},
   scroller: {flexGrow: 1, justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 28},
   brandHeader: {paddingHorizontal: 20},
-  impression: {marginTop: 18, paddingTop: 16, borderTopWidth: 1, borderTopColor: T.border},
-  impressionHeadline: {fontSize: 15, fontWeight: '700', color: T.ink, textAlign: 'center', marginBottom: 14},
-  benefitRow: {flexDirection: 'row', gap: 8},
-  benefit: {flex: 1, alignItems: 'center', gap: 6},
-  benefitBadge: {width: 34, height: 34, borderRadius: 17, backgroundColor: SHELL_BLUE.soft, alignItems: 'center', justifyContent: 'center'},
-  benefitBadgeText: {color: T.trust, fontWeight: '800', fontSize: 15},
-  benefitLabel: {fontSize: 11, lineHeight: 15, color: T.body, textAlign: 'center'},
+  // Student login: canvas matched to the illustration's own background so it
+  // blends, content top → image middle (flex:1) → action pinned near the bottom.
+  loginScreen: {backgroundColor: AUTH_CANVAS},
+  loginScroller: {flexGrow: 1, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20},
+  loginIntro: {alignItems: 'center'},
+  illustrationWrap: {flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 16, minHeight: 180},
+  illustration: {width: '100%', height: '100%'},
+  loginAction: {gap: 4},
   title: {fontSize: 26, fontWeight: '700', color: T.ink, textAlign: 'center'},
   copy: {fontSize: 14, color: T.body, lineHeight: 21, textAlign: 'center', marginTop: 8, marginBottom: 4},
   em: {fontWeight: '600', color: T.ink},
@@ -243,10 +248,9 @@ const styles = StyleSheet.create({
   fieldError: {fontSize: 12, color: L.destructive, marginTop: 6},
   action: {height: 48, borderRadius: 14, backgroundColor: T.action, alignItems: 'center', justifyContent: 'center', marginTop: 18},
   actionText: {color: T.surface, fontWeight: '700'},
-  google: {height: 48, borderRadius: 14, backgroundColor: T.action, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 18, gap: 10},
-  googleGlyph: {width: 24, height: 24, borderRadius: 12, backgroundColor: T.surface, alignItems: 'center', justifyContent: 'center'},
-  googleGlyphText: {color: T.action, fontWeight: '800', fontSize: 15},
-  googleText: {color: T.surface, fontWeight: '700'},
+  google: {height: 50, borderRadius: 14, backgroundColor: T.surface, borderWidth: 1, borderColor: GOOGLE_BRAND.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 18, gap: 10},
+  googleLogo: {width: 20, height: 20},
+  googleText: {color: GOOGLE_BRAND.text, fontWeight: '600', fontSize: 15},
   noticeBox: {borderRadius: 12, borderWidth: 1, borderColor: T.border, backgroundColor: T.surface, paddingHorizontal: 12, paddingVertical: 14, marginTop: 18},
   noticeText: {fontSize: 13, color: T.body, textAlign: 'center'},
   disabled: {opacity: 0.5},

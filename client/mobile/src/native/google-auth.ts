@@ -51,8 +51,13 @@ export const googleAuth = {
         mobileConfig.googleAuth.iosClientId,
       );
       return JSON.parse(payload) as GoogleAuthResult;
-    } catch {
-      return null;
+    } catch (e) {
+      // Capability-off / module-unlinked still degrades to the "being set up"
+      // notice (the null path above). A real native rejection, however, is
+      // surfaced so the failure is actionable (SHA-1 not registered, no Google
+      // account, play-services missing, etc.) instead of a silent null.
+      console.warn('[google-auth] native sign-in failed', e);
+      throw e instanceof Error ? e : new Error('Google sign-in failed');
     }
   },
 };

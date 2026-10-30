@@ -6,6 +6,165 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-10-30 — Mobile branding: Aarvethu app name, square-logo icons (theme-aware) + splash
+
+**Request.** In the React Native app use the **square logo**
+(`client/web/src/assets/logo_square.webp`) as the **app icon** and on the
+**splash screen**; show the app as **"Aarvethu"** (not "AarvethuMobile"); and
+have the launcher icon adapt to the device theme — **white background in light
+mode, dark background in dark mode** — with the transparent logo as the
+foreground (user-directed).
+
+**Files.** `client/mobile/app.json`, `package.json`, `package-lock.json`;
+`src/assets/logo.png` (regenerated), `src/components/ui/Brand.tsx`;
+Android `.../values/strings.xml`, `.../values/styles.xml`,
+`.../values/colors.xml` + `.../values-night/colors.xml` (new),
+`.../drawable/launch_screen.xml` (new),
+`.../drawable-{mdpi..xxxhdpi}/ic_launcher_foreground.png`,
+`ic_launcher_monochrome.png`, `ic_splash_logo.png` (new),
+`.../mipmap-{mdpi..xxxhdpi}/ic_launcher(.round).png` (regenerated),
+`.../mipmap-anydpi-v26/ic_launcher(.round).xml` (new),
+`MainActivity.kt`; iOS `Info.plist`, `AppDelegate.mm`,
+`LaunchScreen.storyboard`, `Images.xcassets/AppIcon.appiconset/*` (icons
+generated, light + dark), `Images.xcassets/LaunchLogo.imageset/*` (new); this
+entry.
+
+**What / why.**
+1. *Name.* `app.json` `name`/`displayName`, Android `app_name`, iOS
+   `CFBundleDisplayName` and the npm package name are now **Aarvethu**. The RN
+   component name (`app.json` `name`) is kept in lockstep with the native
+   lookups `MainActivity.getMainComponentName()` and
+   `AppDelegate.moduleName` — all three changed together, so the JS root still
+   binds. The Android namespace/`applicationId` (`com.aarvethu.student`),
+   `codegenConfig.name`, iOS product/target names and `settings.gradle`
+   `rootProject.name` are untouched (they are internal, and changing the bundle
+   id would break Firebase/Google registration).
+2. *Square brand.* `src/assets/logo.png` is now the square mark rendered from
+   `logo_square.webp` (transparent, tight-cropped), and `BRAND_LOGO_RATIO` is
+   `1` so `BrandLogo` renders it square instead of the old 1093/300 wide
+   wordmark ratio.
+3. *Theme-aware launcher icon.* An adaptive icon
+   (`mipmap-anydpi-v26/ic_launcher(.round).xml`) layers the transparent logo
+   foreground over `@color/ic_launcher_background`, which is **white** in
+   `values/` and **#0B1220** in `values-night/` — so the launcher background
+   follows the device theme. A `<monochrome>` layer (white silhouette, from the
+   logo's alpha) feeds Android 13+ themed icons. Legacy
+   `mipmap-*/ic_launcher(.round).png` for API < 26 are regenerated (opaque
+   square; round keeps transparent corners).
+4. *Splash.* Android `AppTheme` gains
+   `android:windowBackground=@drawable/launch_screen` — a `layer-list` of the
+   theme `@color/splash_background` plus a centered `ic_splash_logo` bitmap,
+   shown by the system until the RN root view mounts. iOS
+   `LaunchScreen.storyboard` replaces the text labels with a centered
+   `LaunchLogo` image view on `systemBackgroundColor` (adapts light/dark).
+5. *iOS icons.* The previously **empty** `AppIcon.appiconset` (slots declared,
+   no files) now holds every declared size plus **dark-appearance** variants
+   (iOS 18 luminosity appearance), generated opaque (white/dark) since iOS app
+   icons cannot carry alpha.
+
+**Preserved.** Payloads, validation, consent, session gates, permissions and
+redirects are untouched; the Google-first login, the `parsePath` mock transport
+(no WHATWG `URL`), the 428 mobile Firebase gate and the illustration/Google
+button styling from the two entries below are unchanged. The in-app `BrandLogo`
+call sites (auth header) keep their props; only the asset + ratio changed.
+
+**Verification.** `npm run typecheck`, `npm run lint` (0 errors), `npm test`
+(75/75) all pass. All generated XML/plist/storyboard/asset-catalog files parse;
+every PNG is present at its declared size. Not run: an on-device build — per
+§3.13 the APK/AAB is built **CI-only** (`mobile-ci.yml`), so the icon/splash/name
+still need a CI release to appear in an installed build.
+
+**Roadmap blocker.** None for the code. Real (non-mock) Google sign-in still
+needs the external GCP/Play-console prerequisites (unchanged).
+
+---
+
+## 2026-10-30 — Mobile login follow-up: exact Google "G"; fix `url.pathname` crash on tap
+
+**Request.** The Google "G" on the mobile login looked broken/imperfect, and
+tapping **Continue with Google** on the dev APK errored with
+`url.pathname not implemented` (user-directed; reproduced via USB debugging).
+
+**Files.** `client/mobile/src/assets/google-g.png` (regenerated),
+`client/mobile/src/lib/transports/mockTransport.ts`,
+`client/mobile/src/native/google-auth.ts`; this entry.
+
+**What / why.**
+1. *Accurate G.* The earlier `google-g.png` was drawn by hand with Pillow arcs
+   and read as malformed. It is regenerated from the **official four-path Google
+   "G" SVG** (viewBox 0 0 48 48) rasterised with `sharp` (already present in
+   `client/web`, so no new dependency) at 144×144 — correct blue/green/yellow/red
+   segments and shape.
+2. *Root cause of the tap crash.* `mockTransport` did
+   `new URL(path,'https://mock.local')` then read `url.pathname` /
+   `url.searchParams`. React Native's built-in `URL` does **not** implement those
+   members — accessing them throws `url.pathname not implemented`. The dev APK
+   runs the **mock** transport, so the first request the user triggered (the
+   Google mint, and equally every other call) crashed. The transport now parses
+   the path/query itself via a small `parsePath` helper (no `URL`), so all mock
+   routes — including `?degree=`/`?branch=`/`?limit=` — work on-device. This
+   crash was invisible to Jest, which runs on Node where `URL` is complete.
+3. *Diagnosable native sign-in failure (hardening).*
+   `googleAuth.signInWithGoogle()` used to `catch {}` and return `null` on any
+   native rejection, collapsing real failures (unregistered Android SHA-1, no
+   Google account, Play services missing) into the generic "being set up"
+   notice. It now logs and **rethrows** the native error; the capability-off /
+   module-unlinked case still returns `null` and shows the notice unchanged.
+
+**Preserved.** The `configured` gate, the deterministic mock token path, the
+`/auth/google/mint` → Vercel → Go session mint, `keepGrant`, the 428 mobile
+gate, and the illustration/canvas/button styling from the previous entry. No new
+dependency.
+
+**Roadmap blocker.** None for the code. The real (non-mock) Google path still
+depends on external prerequisites (Android SHA-1/SHA-256 registration,
+`NEXT_PUBLIC_GOOGLE_CLIENT_IDS` including the Android client id) — unchanged.
+
+---
+
+## 2026-10-30 — Mobile login: web illustration mid-page, official Google button at bottom
+
+**Request.** On the AARVETHU mobile app login page, show the **same illustration
+as the web login's right (PC) panel** in the middle of the page; render
+**Continue with Google** in the **official Google (white + grey border + colour
+G)** style and **pin it near the bottom**; keep the page **light with the
+cream-white canvas** (user-directed).
+
+**Files.** `client/mobile/src/features/student/auth-screens.tsx`,
+`client/mobile/src/components/ui/tokens.ts`,
+`client/mobile/src/assets/login-illustration.jpg` (added),
+`client/mobile/src/assets/google-g.png` (added); this entry.
+
+**What / why.**
+1. *Illustration.* `client/web/src/assets/login-illustration.jpg` (896×1200,
+   same asset the web `/login` shows on the right at md+) is copied into the
+   mobile assets and rendered mid-page via a `flex:1` wrapper that centres it
+   between the intro (title + copy) and the pinned bottom action.
+2. *Official Google button.* `GoogleButton` is now a white surface with a
+   `#DADCE0` hairline and a multicolour **G** mark (`assets/google-g.png`,
+   generated in-repo with Pillow — no new npm runtime dependency, §3.12). Brand
+   colours live in the new `GOOGLE_BRAND` token (provider marks are
+   palette-exempt, §0.1). The button is anchored near the bottom of the screen,
+   above the consent microline.
+3. *Canvas = the illustration's own background.* The login screen paints the
+   exact flat background of `login-illustration.jpg` (sampled `#F9F5E9`, new
+   `AUTH_CANVAS` token) so the image blends into the page with no visible seam —
+   used only by the mobile login screen (not the mobile gate, which keeps
+   `L.background`).
+4. *Removed.* The "Your college journey, in one place" benefits strip
+   (`FirstImpression` + `STUDENT_BENEFITS`) — the illustration is now the central
+   visual (per user direction).
+
+**Preserved.** The Google-first sign-in path (`googleAuth.signInWithGoogle()` →
+`/auth/google/mint`), the `configured` "being set up" notice, the consent
+microline, error rendering, and `VerifyMobileScreen` (still on the shared
+`AuthScaffold`, unchanged). `client/web` login is untouched — the image is only
+copied to mobile. No new runtime dependency, no payload/consent/session change.
+
+**Roadmap blocker.** None.
+
+---
+
 ## 2026-10-30 — CI-only mobile builds; release APK + AAB; fix Kotlin/stdlib mismatch
 
 **Request.** Build/release the AARVETHU mobile app **only** through GitHub CI —
