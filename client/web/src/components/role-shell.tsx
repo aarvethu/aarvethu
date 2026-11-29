@@ -55,6 +55,7 @@ export function RoleShell({
   onLogout,
   bottomNav,
   headerExtra,
+  navBadges,
   headerMode = 'band',
   headerSearch,
   children,
@@ -74,6 +75,9 @@ export function RoleShell({
   // Optional node rendered in the sticky top row, left of the notification bell
   // (used by the college shell for the AARVETHU Score pill).
   headerExtra?: React.ReactNode;
+  // Optional per-nav-item counts, rendered as a pill on the matching row
+  // (the admin Partner Requests row uses this for its pending intake count).
+  navBadges?: Record<string, number>;
   // 'band' (default, student): the sticky top band renders on all sizes and, on
   // desktop, is filled by headerSearch (left) + the bell cluster (right).
   // 'floating' (consoles): the band renders on <md only; on ≥md it is replaced
@@ -219,6 +223,7 @@ export function RoleShell({
         <nav className="flex-1 overflow-y-auto py-3 px-2">
           {nav.map((n, i) => {
             const active = activeId === n.id;
+            const badgeCount = navBadges?.[n.id] ?? 0;
             const showGroup = !sidebarCollapsed && n.group && nav[i - 1]?.group !== n.group;
             return (
               <div key={n.id} className="mb-1">
@@ -229,8 +234,8 @@ export function RoleShell({
                 )}
                 <button
                   onClick={() => select(n)}
-                  title={sidebarCollapsed ? n.label : undefined}
-                  className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-semibold ${sidebarCollapsed ? 'justify-center' : ''}`}
+                  title={sidebarCollapsed ? (badgeCount > 0 ? `${n.label} · ${badgeCount} pending` : n.label) : undefined}
+                  className={`relative flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-semibold ${sidebarCollapsed ? 'justify-center' : ''}`}
                   style={{
                     color: active ? navActiveText : navText,
                     background: active ? th.soft : 'transparent',
@@ -238,7 +243,18 @@ export function RoleShell({
                   }}
                 >
                   <n.icon size={19} color={active ? navActiveIcon : navMuted} />
+                  {sidebarCollapsed && badgeCount > 0 && (
+                    <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full" style={{ background: th.primary }} />
+                  )}
                   {!sidebarCollapsed && <span className="truncate">{n.label}</span>}
+                  {!sidebarCollapsed && badgeCount > 0 && (
+                    <span
+                      className="ml-auto shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold text-white"
+                      style={{ background: th.primary }}
+                    >
+                      {badgeCount > 99 ? '99+' : badgeCount}
+                    </span>
+                  )}
                 </button>
               </div>
             );

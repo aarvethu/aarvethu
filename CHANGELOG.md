@@ -6,6 +6,198 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-11-29 — Partner Requests console: error retry + sidebar pending count
+
+**Request.** Close the two gaps found while auditing the landing → Super Admin
+partner-request pipeline: the Partner Requests tab's error state had no way to
+retry, and the sidebar row carried no visible pending count.
+
+**Files.**
+- `client/web/src/features/admin/partner-requests-panel.tsx`
+- `client/web/src/components/role-shell.tsx`
+- `client/web/src/components/app-shell.tsx`
+- this entry
+
+**What.** The panel's error branch now renders a `Retry` action that refetches
+the same `GET /admin/partner-requests` query. `RoleShell` gained an optional
+`navBadges?: Record<string, number>` prop: an expanded row shows a themed count
+pill on the right of the label, a collapsed row shows a small dot and puts the
+count in the row's `title`. `AppShell` supplies `{ requests: pendingCount }` for
+the admin console only, from `useAdminPartnerRequests({ status: 'pending' })`
+enabled exclusively when the signed-in role is `admin`.
+
+**Why.** A transient load failure previously left the tab stuck with only
+friendly copy and a browser refresh as the only recovery; and a triage queue
+whose entire purpose is to be worked had no signal in the nav that it had work.
+
+**Preserved.** No server, schema, RLS, migration or env change. The panel's
+filters, decide mutation, toast, cache invalidation and audit path are
+untouched; the badge reads the existing admin list endpoint and shares its
+react-query cache, so an Approve/Reject refreshes the count. Non-admin renders
+never call the admin endpoint (query disabled).
+
+---
+
+**Request.** Take the `FAAZIO_USER_FLOW_GUIDE.md` format and generate the
+equivalent complete user-interaction workflow guide for this codebase — every
+completed, partial, incomplete and mock data path and working flow — as a
+Markdown file plus a PDF, both in the repo root.
+
+**Files.**
+- `AARVETHU_USER_FLOW_GUIDE.md` (new)
+- `AARVETHU_USER_FLOW_GUIDE.pdf` (new, 46 pp., 23 rendered diagrams)
+- this entry
+
+**What.** A plain-English, flow-ID'd guide covering all six user types and both
+apps: public web (landing, search, college profile, compare, cutoff predictor,
+guides, legal/contact), partner and identity journeys (Google student sign-in,
+guide/college email codes, the four-track "Partner with us" page including
+Founding 100+, registration, phone proof, staff doors), student, guide
+marketplace/wallet/CRM, the college console's 11 tabs (one-save profile,
+courses/seats, applicant review, offers, billing, sponsor, growth), admin and
+support consoles, the mobile app, and the shared credit/escrow, application,
+sponsorship and incident journeys. Every one of the 54 journeys also carries a
+**Fields this flow uses** block — a plain Gets/Shows pair naming what is looked
+up and what the person actually sees, so each diagram has its data context.
+§16 is the honest tracker: working, working with a catch (registration checks
+the phone's shape only; KYC needs storage; a few complex profile cards keep
+bespoke screens), practice-mode payments and codes, and what is not built.
+
+**Why.** Give one navigable reference for what a user can actually do today,
+with evidence paths, instead of scattered architecture notes.
+
+**Preserved.** Documentation only — no application code, migrations, env files
+or tests changed. Diagrams are Mermaid in the MD; the PDF was rendered with a
+temporary Chrome/mermaid build outside the repo (nothing added to dependencies).
+**Roadmap blocker.** None; the guide records existing blockers rather than
+resolving them.
+
+---
+
+## 2026-11-05 — PII leak fix in email-OTP rate-limit key + three documentation reports
+
+**Request.** Hunt the codebase for bugs/errors and produce three handoff reports
+(tech stack + cost, design system spec, business workflows) verified against the
+shipped source before any documentation was written.
+
+**Files.**
+- `client/web/src/app/api/auth/email/otp/request/route.ts` (bug fix)
+- `TECH_STACK_AND_COST_ANALYSIS.md` (new)
+- `DESIGN_SYSTEM_SPEC.md` (new)
+- `BUSINESS_WORKFLOW_AND_ARCHITECTURE.md` (new)
+- this entry
+
+**Bug fixed.** The `req:em` rate-limit bucket interpolated the **raw email** into
+the shared Valkey keyspace (`req:em:${email}`) while every sibling route
+(`vreq:em`/`vcon:em`/`strike:em`) and the OTP store hash the address — violating
+the documented "raw PII never enters the keyspace" invariant. Switched the key
+to `req:em:${hashOTP(email)}`. Verified with `npx tsc --noEmit` (exit 0);
+behaviour, limits and burst semantics unchanged.
+
+**Scoped bug-hunt results (recorded, not changed).** Minor: `limitAllShared`
+preview/consume TOCTOU allows concurrent requests to briefly overshoot a bucket;
+Valkey `CONSUME` returns `too_many` on the final wrong guess while the DB path
+returns `invalid` (UX copy differs on that last attempt); per-email rate
+buckets hash the raw (case-sensitive) address while the OTP store normalizes —
+asymmetric per-mailbox budgets; `verify:staff-create` is a dead purpose on both
+sides. No live Razorpay/ DigiLocker /Clerk code remains (comments only), the
+middleware.ts deletion stands, migrations 060–093 are contiguous, the three WIP
+mobile files (LocationModule/hooks/config) are internally consistent.
+
+**What / why.** The reports correct several earlier assumptions against the
+source of truth: **92 migration files spanning 001–093** (single gap: no 024),
+**10-middleware chain** (SecurityHeaders + BodyLimit also run), **7 DB schemas**
+(incl. `crm`), exact lockfile-resolved dependency versions, and the cost model
+fix that **Firebase Phone Auth requires the Blaze (paid) plan** — it does not
+run on Spark; at zero transaction volume the bill is still ~$0.
+
+**Visual-first revision (2026-11-05b).** Rebuilt all three reports around
+**Mermaid diagrams** (color-coded, token-accurate flows, topology, palette
+boards, admission/credits/guidance journeys) with concise supporting text —
+all **40 blocks validated with the official Mermaid v11 parser and rendered to
+SVG** (parse + render green). Cost model re-baselined per user direction to a
+**$0/yr free-tier baseline** for ~10 institution profiles: Render **free tier**
+and Aiven Valkey **free-1-1** are $0 at rest ("nothing used, nothing costs"),
+Neon Free / Vercel Hobby / R2 free / Firebase-at-zero-usage stay $0. Paid layers
+are now presented separately as "only when you grow" (Render Starter $84 ·
+Aiven Business $180–360 · Neon Launch ≈$228 · Vercel Pro $240; worst-case band
+≈$912/yr incl. all optional upgrades, excluding transaction costs). The current
+`render.yaml` still declares Starter — switching that one service to the free
+tier is what makes the baseline $0.
+
+**Preserved.** Auth flows, OTP store behaviour, mock-gateway payment/credits
+lifecycle, RLS trust rules and all console/editorial UI are untouched — the only
+code change is the one-line hash swap. Documentation-only otherwise; no runtime
+code executed. Design-spec diagrams use only approved token hexes (the Lumina
+board shows HSL channels + approximate swatches so no information is lost).
+
+**PDF export + print-layout fixes (2026-11-05c).** Generated print-ready A4 PDFs
+of all three reports (`*.pdf`, repo root) with **Mermaid rendered in real
+headless Chrome**. Fixed two print defects: (1) the print path's
+`foreignObject` bug detached text from node boxes — each diagram is now baked
+to a PNG at its natural rendered size so text and boxes are one raster and can
+never misalign; (2) blank pages caused by diagrams with extreme aspect ratios
+(e.g. the 16-token palette board laid out 247×2294 → ~9 blank pages in print) —
+flipped 7 near-vertical diagrams to horizontal layouts (shell themes, ed
+palette, Lumina, dark-mode, type scale, role-gate, admission flow, guidance
+flow, quick-reference) and re-verified all 40 blocks with the official Mermaid
+v11 parser + real Chrome layout. Verified output: **no page under 60 chars
+(no blanks)**, 12/19/9 diagram images embedded per report, page counts dropped
+13→12, 18→9, 17→7. The `.pdf` files are generated artifacts (same-newest git
+status for review), the `.md` sources remain canonical.
+
+**PDF legibility fix (2026-11-05d).** Diagrams rendered too small and blurry
+because they were baked at a wide layout width then shrunk by
+`max-width:100%` in print. Rebuilt the exporter so **the layout width equals
+the A4 printable width exactly (703px @ 12 mm margins)** — every diagram now
+prints at **1:1**, so the 16px diagram font lands as ~12 pt on the page, and
+each diagram is **baked at 3× density** (2109 px-wide images @ 287 DPI) so it is
+crisp, not soft. Verified: all 40 diagrams fill the printable width, all fit a
+single printable page height, zero blank pages. Same pipeline: official Mermaid
+v11 in real headless Chrome (`/tmp/opencode/mermaid/build3.mjs`, throwaway).
+
+**Roadmap blocker.** Notebook recovery notes: the recovered `server/.env` and
+`client/web/.env` contain real production credentials — rotate before any
+production use. No public domain is provisioned, so cost headings exclude
+domain/DNS.
+
+---
+
+## 2026-10-30 — Fix mobile Location TurboModule crash (reverseGeocode returned Job)
+
+**Request.** While testing the installed dev APK on the phone, opening any screen
+that resolves the native `Location` module threw
+`Exception in HostObject::get for prop 'Location'` (device log:
+`E ReactNativeJS: ... TurboModuleInteropUtils$ParsingException: Unable to parse
+@ReactMethod annotation from native module method: Location.reverseGeocode().
+Details: ... Detected unsupported return class: kotlinx.coroutines.Job`).
+
+**Files.** `client/mobile/android/app/src/main/java/com/aarvethu/student/LocationModule.kt`;
+this entry.
+
+**Root cause.** Same New-Architecture interop defect as the SecureStore fix
+(above): `reverseGeocode` was declared with an **expression body** —
+`fun reverseGeocode(...) = scope.launch { ... }` — so Kotlin inferred a `Job`
+return type instead of `Unit`. With `newArchEnabled=true` the legacy-module
+interop enumerates every `@ReactMethod` and parses its JNI signature; `Job` is an
+unsupported return class, so resolving the whole `Location` module threw and
+location autofill / reverse geocoding failed on device. The other
+`@ReactMethod`s in the file already returned `Unit`.
+
+**What / why.** Converted `reverseGeocode` to a **block body** (`fun
+reverseGeocode(...) { scope.launch { ... } }`) so the `@ReactMethod` returns
+`Unit` and the interop can parse it. No behavior change to the promise payload.
+
+**Preserved.** The JSON payload shape (`state`/`district`/`city`), the
+permission flow, every other native module contract and all auth payloads are
+untouched.
+
+**Roadmap blocker.** A native change invalidates the installed APK, so a new CI
+build (`android-debug`) and reinstall are required before the fix is visible on
+device — JS/TS changes alone would not.
+
+---
+
 ## 2026-10-30 — Mobile keystore leaves git; debug APK signs from a Secret
 
 **Request.** Stop committing `debug.keystore`, purge it from history, inject it

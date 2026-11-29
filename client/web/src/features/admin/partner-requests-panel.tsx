@@ -47,14 +47,28 @@ export function PartnerRequestsPanel() {
   const [kind, setKind] = useState('');
   const [status, setStatus] = useState('');
   const [detail, setDetail] = useState<AdminPartnerRequest | null>(null);
-  const { data, isLoading, error } = useAdminPartnerRequests({ kind, status });
+  const { data, isLoading, error, refetch } = useAdminPartnerRequests({ kind, status });
   const decide = useDecidePartnerRequest();
   const { notify } = useToast();
 
   const requests = data?.requests ?? [];
 
   if (error) {
-    return <EmptyState title="Unable to load partner requests" description="Please retry in a moment." icon={<I.Alert size={28} />} />;
+    return (
+      <EmptyState
+        title="Unable to load partner requests"
+        description="Please retry in a moment."
+        icon={<I.Alert size={28} />}
+        action={
+          <Btn
+            onClick={() => { void refetch(); }}
+            disabled={isLoading}
+          >
+            Retry
+          </Btn>
+        }
+      />
+    );
   }
 
   function setStatusFor(req: AdminPartnerRequest, next: PartnerRequestStatus) {

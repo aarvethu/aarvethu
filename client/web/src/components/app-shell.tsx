@@ -38,6 +38,7 @@ import { I } from '@/components/ui/icons';
 import { FullScreenLoader } from '@/components/ui/full-screen-loader';
 import { STUDENT_SHELL, ROLE_SHELLS } from '@/components/nav-config';
 import { CollegeScoreBadge } from '@/features/college/score-badge';
+import { useAdminPartnerRequests } from '@/features/admin/hooks';
 
 // Student-domain routes that render inside the student shell (when the user is
 // a student). Guide/College/Admin/Support have their own shells (separate areas).
@@ -68,6 +69,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  // Pending partner-intake count for the admin sidebar badge. Disabled for
+  // every non-admin session, so public pages never call the admin queue.
+  const pendingPartnerRequests =
+    useAdminPartnerRequests({ status: 'pending' }, user?.role === 'admin').data?.count ?? 0;
 
   // Reactive-only student mobile-verification gate (user-directed 2026-10-29).
   // A fresh student is no longer proactively redirected to /verify-mobile; the
@@ -161,6 +167,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             user={user}
             onLogout={handleLogout}
             headerExtra={consoleMatch.role === 'college' ? <CollegeScoreBadge /> : undefined}
+            navBadges={
+              consoleMatch.role === 'admin' && pendingPartnerRequests > 0
+                ? { requests: pendingPartnerRequests }
+                : undefined
+            }
           >
             {children}
           </RoleShell>

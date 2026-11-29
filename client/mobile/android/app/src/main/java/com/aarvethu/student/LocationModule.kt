@@ -106,20 +106,22 @@ class LocationModule(private val context: ReactApplicationContext) : ReactContex
   }
 
   @ReactMethod
-  fun reverseGeocode(latitude: Double, longitude: Double, promise: Promise) = scope.launch {
-    try {
-      @Suppress("DEPRECATION")
-      val address = Geocoder(context, Locale.getDefault()).getFromLocation(latitude, longitude, 1)?.firstOrNull()
-      val payload = JSONObject()
-      if (address != null) {
-        payload
-          .put("state", address.adminArea ?: "")
-          .put("district", address.subAdminArea ?: address.locality ?: "")
-          .put("city", address.locality ?: address.subAdminArea ?: "")
+  fun reverseGeocode(latitude: Double, longitude: Double, promise: Promise) {
+    scope.launch {
+      try {
+        @Suppress("DEPRECATION")
+        val address = Geocoder(context, Locale.getDefault()).getFromLocation(latitude, longitude, 1)?.firstOrNull()
+        val payload = JSONObject()
+        if (address != null) {
+          payload
+            .put("state", address.adminArea ?: "")
+            .put("district", address.subAdminArea ?: address.locality ?: "")
+            .put("city", address.locality ?: address.subAdminArea ?: "")
+        }
+        promise.resolve(payload.toString())
+      } catch (error: Exception) {
+        promise.reject("GEOCODE", error)
       }
-      promise.resolve(payload.toString())
-    } catch (error: Exception) {
-      promise.reject("GEOCODE", error)
     }
   }
 

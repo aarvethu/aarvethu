@@ -62,7 +62,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const strikes = await strikeCount(strikeKey);
   const specs: BucketSpec[] = [
     { key: `req:ip:${ip}`, limit: 20, windowMs: 60_000 },
-    { key: `req:em:${email}`, limit: strikes >= 3 ? 3 : 5, windowMs: strikes >= 3 ? 600_000 : 60_000 },
+    { key: `req:em:${hashOTP(email)}`, limit: strikes >= 3 ? 3 : 5, windowMs: strikes >= 3 ? 600_000 : 60_000 },
   ];
   if (device) specs.push({ key: `req:dev:${device}`, limit: 30, windowMs: 60_000 });
 
