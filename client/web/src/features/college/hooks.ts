@@ -95,6 +95,8 @@ export interface SeatUpdateHealth {
 
 export interface PortalEarnings {
   holdings: number;
+  locked_amount?: number;
+  eligible_amount?: number;
   next_payout_amount: number;
   next_payout_date: string;
 }
@@ -498,6 +500,8 @@ export interface BillingInvoice {
 
 export interface BillingEarnings {
   holdings: number;
+  locked_amount?: number;
+  eligible_amount?: number;
   collected_total: number;
   platform_fee_total: number;
   next_payout_amount: number;
@@ -510,6 +514,8 @@ export interface BillingEarningRow {
   college_amount: number;
   platform_amount: number;
   txn_id: string;
+  fee_type?: string;
+  eligible_at?: string;
 }
 
 export interface BillingPayout {

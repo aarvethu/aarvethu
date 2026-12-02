@@ -891,7 +891,7 @@ func (r *Repository) SetRefundDecision(ctx context.Context, tx pgx.Tx, refundID,
 }
 
 // InsertRefundRequest creates a refund request (reference shapes: withdraw
-// 50% L902; auto 70% L858; admission cancellation pct NULL L913).
+// 60% L902; auto 60% L858; admission cancellation pct NULL L913).
 // Schema columns: type (refund_type enum), pct (smallint, nullable) — no
 // payment_id column (db-schema.md §7.5).
 func (r *Repository) InsertRefundRequest(ctx context.Context, tx pgx.Tx, applicationID, rtype, reason string, pct *int, amount float64) (*RefundRequest, error) {

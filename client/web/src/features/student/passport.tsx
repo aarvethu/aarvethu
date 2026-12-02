@@ -1,0 +1,227 @@
+'use client';
+// features/student/passport.tsx — Digital Admission Passport (v4 target flow).
+//
+// One verified student identity page: session identity, KYC documents and the
+// application/admission records the student actually owns. Every value comes
+// from a real endpoint; a field the student has not filled renders as "—" with
+// the link to the section that owns it, never a placeholder value.
+
+import { useRouter } from 'next/navigation';
+import { Btn } from '@/components/ui';
+import { I } from '@/components/ui/icons';
+import { StudentCard } from '@/components/ui/student-card';
+import { StudentPageShell } from '@/components/ui/student-page-shell';
+import { StudentBadge } from '@/components/ui/student-feedback';
+import { useRoleGate } from '@/components/need-login';
+import { useAuth } from '@/lib/auth-context';
+import { STATUS_LABEL } from '@/lib/admissions-constants';
+import { useApplications } from '@/features/admissions/hooks';
+import { useStudentProfile } from '@/features/student/hooks';
+import { KycDocumentsCard, useKYCDocuments } from '@/features/student/kyc-upload';
+
+function value(v?: string | null) {
+  return v && v.trim() ? v : '—';
+}
+
+function shortDate(iso?: string | null) {
+  return iso ? iso.slice(0, 10) : '';
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl bg-lumina-muted/50 p-3">
+      <p className="text-[10px] font-bold uppercase tracking-wide text-lumina-muted-foreground">{label}</p>
+      <p className="mt-1 truncate text-sm font-semibold text-lumina-foreground">{children}</p>
+    </div>
+  );
+}
+
+function StatusLine({
+  label,
+  ok,
+  detail,
+  href,
+  onGo,
+}: {
+  label: string;
+  ok: boolean;
+  detail: string;
+  href?: string;
+  onGo: (href: string) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl bg-lumina-muted/50 p-3">
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-lumina-foreground">{label}</p>
+        <p className="mt-0.5 text-[11px] text-lumina-muted-foreground">{detail}</p>
+      </div>
+      {ok ? (
+        <StudentBadge variant="success">Verified</StudentBadge>
+      ) : href ? (
+        <Btn variant="ghost" onClick={() => onGo(href)} className="shrink-0">
+          Fix
+        </Btn>
+      ) : (
+        <StudentBadge variant="warning">Pending</StudentBadge>
+      )}
+    </div>
+  );
+}
+
+export function AdmissionPassport() {
+  const { user, ready, gateNode } = useRoleGate('student');
+  const router = useRouter();
+  const profile = useStudentProfile(ready);
+  const kyc = useKYCDocuments(ready);
+  const apps = useApplications(ready);
+
+  if (!ready || !user) return <>{gateNode}</>;
+
+  const personal = profile.data?.profile.personal;
+  const academic = profile.data?.profile.academic;
+  const documents = kyc.data?.documents || [];
+  const current = documents.find((d) => d.is_current);
+  const applications = apps.data?.applications || [];
+  const confirmed = applications.find((a) => a.status === 'confirmed' || a.admission_number);
+  const emailOk = !!user.email_verified_at;
+  const mobileOk = !!user.mobile_verified_at;
+  const docOk = !!current?.is_verified;
+
+  return (
+    <StudentPageShell>
+      <div className="space-y-4">
+        <StudentCard className="p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-lumina-muted-foreground">
+                Admission Passport
+              </p>
+              <h1 className="type-h1 mt-1 truncate text-lumina-foreground">{user.name}</h1>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <StudentBadge variant="info">
+                  <I.Hash size={11} className="mr-1 inline" />
+                  {value(user.student_id)}
+                </StudentBadge>
+                <StudentBadge variant={emailOk ? 'success' : 'warning'}>
+                  {emailOk ? 'Email verified' : 'Email not verified'}
+                </StudentBadge>
+                <StudentBadge variant={mobileOk ? 'success' : 'warning'}>
+                  {mobileOk ? 'Mobile verified' : 'Mobile not verified'}
+                </StudentBadge>
+                <StudentBadge variant={docOk ? 'success' : 'warning'}>
+                  {docOk ? 'ID verified' : 'ID pending'}
+                </StudentBadge>
+              </div>
+              {confirmed && (
+                <p className="mt-3 text-sm text-lumina-muted-foreground">
+                  Admission number{' '}
+                  <span className="font-semibold text-lumina-foreground">
+                    {value(confirmed.admission_number)}
+                  </span>{' '}
+                  · {confirmed.college_name}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2 print:hidden">
+              <Btn variant="outline" onClick={() => window.print()}>
+                <I.Download size={15} className="mr-2 inline" />
+                Print passport
+              </Btn>
+              <Btn tone="trust" onClick={() => router.push('/applications')}>
+                Applications
+              </Btn>
+            </div>
+          </div>
+        </StudentCard>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <StudentCard className="p-6">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-2xl font-semibold text-lumina-foreground">Identity</h2>
+              <Btn variant="ghost" onClick={() => router.push('/profile?tab=personal')}>
+                Edit
+              </Btn>
+            </div>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              <Field label="Email">{value(user.email)}</Field>
+              <Field label="Mobile">{value(user.mobile)}</Field>
+              <Field label="Date of birth">{value(personal?.dob)}</Field>
+              <Field label="State">{value(personal?.state)}</Field>
+              <Field label="12th marks">{value(academic?.twelfth)}</Field>
+              <Field label="Entrance exam">{value(academic?.entrance_exam)}</Field>
+            </div>
+          </StudentCard>
+
+          <StudentCard className="p-6">
+            <h2 className="text-2xl font-semibold text-lumina-foreground">Verification</h2>
+            <div className="mt-4 space-y-2">
+              <StatusLine
+                label="Email"
+                ok={emailOk}
+                detail={emailOk ? `Verified ${shortDate(user.email_verified_at)}` : 'Sign in with Google to verify'}
+                href={emailOk ? undefined : '/login'}
+                onGo={router.push}
+              />
+              <StatusLine
+                label="Mobile"
+                ok={mobileOk}
+                detail={mobileOk ? `Verified ${shortDate(user.mobile_verified_at)}` : 'Firebase SMS verification pending'}
+                href={mobileOk ? undefined : '/verify-mobile'}
+                onGo={router.push}
+              />
+              <StatusLine
+                label="Identity document"
+                ok={docOk}
+                detail={
+                  current
+                    ? `${current.file_name} · uploaded ${shortDate(current.created_at)}`
+                    : 'No document uploaded'
+                }
+                href={docOk ? undefined : '/profile?tab=kyc'}
+                onGo={router.push}
+              />
+            </div>
+          </StudentCard>
+        </div>
+
+        <KycDocumentsCard />
+
+        <StudentCard className="p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-2xl font-semibold text-lumina-foreground">Applications</h2>
+            <Btn variant="ghost" onClick={() => router.push('/applications')}>
+              Open tracker
+            </Btn>
+          </div>
+          {apps.isLoading ? (
+            <p className="mt-4 text-sm text-lumina-muted-foreground">Loading…</p>
+          ) : applications.length === 0 ? (
+            <p className="mt-4 rounded-2xl bg-lumina-muted/60 p-4 text-sm text-lumina-muted-foreground">
+              No applications yet.
+            </p>
+          ) : (
+            <div className="mt-4 divide-y divide-lumina-border">
+              {applications.map((a) => (
+                <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-lumina-foreground">
+                      {a.college_name}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] text-lumina-muted-foreground">
+                      {a.course_name} · {a.app_number}
+                      {a.admission_number ? ` · Admission ${a.admission_number}` : ''}
+                    </p>
+                  </div>
+                  <StudentBadge variant={a.status === 'confirmed' ? 'success' : 'info'}>
+                    {STATUS_LABEL[a.status] || a.status}
+                  </StudentBadge>
+                </div>
+              ))}
+            </div>
+          )}
+        </StudentCard>
+      </div>
+    </StudentPageShell>
+  );
+}
+

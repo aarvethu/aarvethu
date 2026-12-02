@@ -6,9 +6,9 @@
  //   Withdraw (L893–905):
  //     - visible when status ∉ {confirmed, rejected, withdrawn, offer_unavailable}
  //     - confirm: "Withdraw this application and request a refund of the
- //       application fee (50% per AARVETHU policy)? This cannot be undone."
+ //       application fee (60% per AARVETHU policy)? This cannot be undone."
  //     - status = withdrawn, timeline "Withdrawn by student"
- //     - refund request {application_fee, 50%, ROUND(appFee*0.5),
+ //     - refund request {application_fee, 60%, ROUND(appFee*0.6),
  //       "Voluntary cancellation by student"} — only if an application_fee
  //       payment exists.
  //
@@ -83,7 +83,7 @@ func (s *LifecycleService) SetTrustScore(t *trustscore.Service) { s.trust = t }
  		return nil, err
  	}
  
- 	// 50% refund request iff an application_fee payment exists (L900–904).
+ 	// 60% refund request iff an application_fee payment exists (L900–904).
  	appFeePay, err := s.repo.FindPayment(ctx, tx, applicationID, "application_fee")
  	if err != nil {
  		return nil, err
@@ -94,9 +94,9 @@ func (s *LifecycleService) SetTrustScore(t *trustscore.Service) { s.trust = t }
  			return nil, err
  		}
  		if !hasRefund {
- 			pct := 50
+ 			pct := 60
  			if _, err := s.repo.InsertRefundRequest(ctx, tx, applicationID, "application_fee",
- 				"Voluntary cancellation by student", &pct, math.Round(appFeePay.Amount*0.5)); err != nil {
+ 				"Voluntary cancellation by student", &pct, math.Round(appFeePay.Amount*0.6)); err != nil {
  				return nil, err
  			}
  		}

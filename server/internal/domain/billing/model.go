@@ -50,9 +50,13 @@ type Invoice struct {
 }
 
 // Earnings is the application-fee sandbox money summary. Holdings are the
-// college's unpaid share; next payout follows the weekly cycle.
+// college's share that has cleared its settlement lock (application fee 3 days,
+// admission fee 5 days); LockedAmount is the part still inside the lock and only
+// becomes payable afterwards. Next payout follows the weekly cycle.
 type Earnings struct {
 	Holdings         float64 `json:"holdings"`
+	LockedAmount     float64 `json:"locked_amount"`
+	EligibleAmount   float64 `json:"eligible_amount"`
 	CollectedTotal   float64 `json:"collected_total"`
 	PlatformFeeTotal float64 `json:"platform_fee_total"`
 	NextPayoutAmount float64 `json:"next_payout_amount"`
@@ -66,6 +70,8 @@ type EarningRow struct {
 	CollegeAmount     float64 `json:"college_amount"`
 	PlatformAmount    float64 `json:"platform_amount"`
 	TxnID             string  `json:"txn_id"`
+	FeeType           string  `json:"fee_type"`
+	EligibleAt        string  `json:"eligible_at"`
 }
 
 // Payout is one catalog.college_payouts cycle.

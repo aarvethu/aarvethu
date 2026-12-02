@@ -250,10 +250,10 @@
    }
  
    // Application fee model (2026-09-24): the college sets its own fee (₹0–750,
-   // transparent) plus a flat ₹250 AARVETHU platform fee. Mirrors the server's
+   // transparent) plus a flat ₹15 AARVETHU platform fee. Mirrors the server's
    // admission.application_fee bound so the displayed total never drifts.
    const collegeFee = Math.max(0, Math.min(MAX_COLLEGE_APPLICATION_FEE, Math.round(Number(college?.admission?.application_fee) || 0)));
-   const platformFee = 250;
+   const platformFee = 15;
    const appFee = collegeFee + platformFee;
  
    // ─── Step 3 Pay: create app → pay fee (server-real path) ────

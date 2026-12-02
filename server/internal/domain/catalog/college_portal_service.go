@@ -1548,7 +1548,7 @@ func validateRequiredFieldsWith(section string, fields map[string]interface{}, r
 }
 
 // College fee caps. The application fee mirrors admissions.MaxCollegeApplicationFee
-// (the platform adds a flat ₹250 on top); the admission fee is a display-only
+// (the platform adds a flat ₹15 on top); the admission fee is a display-only
 // profile field. Both mirror the 062 CHECK constraints.
 const (
 	maxCollegeApplicationFee = 750.0

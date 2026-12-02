@@ -730,28 +730,39 @@ func (r *Repository) RecordGrowthUnlock(ctx context.Context, tx pgx.Tx, collegeI
 // PortalEarnings is the analytics-tab sandbox money summary.
 type PortalEarnings struct {
 	Holdings         float64 `json:"holdings"`
+	LockedAmount     float64 `json:"locked_amount"`
+	EligibleAmount   float64 `json:"eligible_amount"`
 	NextPayoutAmount float64 `json:"next_payout_amount"`
 	NextPayoutDate   string  `json:"next_payout_date"`
 }
 
-// PortalEarnings sums the college's unpaid application-fee earnings (its share,
-// not the platform margin) and projects the next payout date.
+// PortalEarnings sums the college's unpaid earnings (its share, not the platform
+// margin) and projects the next payout date. Money clears a settlement lock
+// first (target flow guide §10 — application fee 3 days, admission fee 5 days);
+// only unlocked money is payable, and locked money is reported separately.
 func (r *Repository) PortalEarnings(ctx context.Context, tx pgx.Tx, collegeID string, payoutDays int) (*PortalEarnings, error) {
 	if payoutDays <= 0 {
 		payoutDays = 7
 	}
-	var holdings float64
+	var eligible, locked float64
 	var lastEnd *time.Time
 	err := tx.QueryRow(ctx, `
+		WITH e AS (
+			SELECT e.college_amount, e.created_at,
+			       e.created_at + CASE WHEN p.type::text = 'admission_fee'
+			                           THEN interval '5 days' ELSE interval '3 days' END AS eligible_at
+			FROM catalog.college_earnings e
+			LEFT JOIN admissions.payments p ON p.id = e.payment_id
+			WHERE e.college_id = $1::uuid
+		)
 		SELECT
-			COALESCE((
-				SELECT sum(college_amount) FROM catalog.college_earnings
-				WHERE college_id = $1::uuid
-				  AND created_at > COALESCE((SELECT max(cycle_end) FROM catalog.college_payouts
-				                             WHERE college_id = $1::uuid), 'epoch'::timestamptz)
-			), 0),
+			COALESCE((SELECT sum(college_amount) FROM e
+			          WHERE eligible_at <= now()
+			            AND created_at > COALESCE((SELECT max(cycle_end) FROM catalog.college_payouts
+			                                       WHERE college_id = $1::uuid), 'epoch'::timestamptz)), 0),
+			COALESCE((SELECT sum(college_amount) FROM e WHERE eligible_at > now()), 0),
 			(SELECT max(cycle_end) FROM catalog.college_payouts WHERE college_id = $1::uuid)`,
-		collegeID).Scan(&holdings, &lastEnd)
+		collegeID).Scan(&eligible, &locked, &lastEnd)
 	if err != nil {
 		return nil, err
 	}
@@ -760,8 +771,10 @@ func (r *Repository) PortalEarnings(ctx context.Context, tx pgx.Tx, collegeID st
 		next = lastEnd.AddDate(0, 0, payoutDays)
 	}
 	return &PortalEarnings{
-		Holdings:         holdings,
-		NextPayoutAmount: holdings,
+		Holdings:         eligible + locked,
+		LockedAmount:     locked,
+		EligibleAmount:   eligible,
+		NextPayoutAmount: eligible,
 		NextPayoutDate:   next.Format("2006-01-02"),
 	}, nil
 }

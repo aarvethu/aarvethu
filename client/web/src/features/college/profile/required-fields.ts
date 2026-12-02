@@ -31,7 +31,7 @@ export const REQUIRED_MESSAGE = 'Required';
 // FEE_LIMITS mirrors the numeric bounds in the server's sectionNumericFields
 // (server/internal/domain/catalog/college_portal_service.go →
 // normalizeSectionFields) and the 062 CHECK constraints. The platform adds a
-// flat ₹250 on top of the application fee, so its cap is ₹750.
+// flat ₹15 on top of the application fee, so its cap is ₹750.
 export const FEE_LIMITS = {
   application_fee: 750,
   admission_fee: 10000,

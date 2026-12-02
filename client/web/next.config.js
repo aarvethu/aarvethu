@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  allowedDevOrigins: ["*.vercel.run"],
   // Remote image sources for next/image:
   //  • images.unsplash.com — representative stock campus photos (§6.1c), used
   //    as the fallback when a college has no uploaded building image.
@@ -72,6 +73,7 @@ const nextConfig = {
       { source: '/cutoff-predictor', headers: noIndex },
       { source: '/guidelines', headers: noIndex },
       { source: '/login', headers: noIndex },
+      { source: '/passport', headers: noIndex },
       { source: '/profile', headers: noIndex },
       { source: '/saved-colleges', headers: noIndex },
       { source: '/search', headers: noIndex },

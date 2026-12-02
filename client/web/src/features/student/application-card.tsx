@@ -158,10 +158,10 @@ export const StudentApplicationCard: React.FC<{
   // retired. A missing fee blocks the pay CTA below.
   const admissionFee = Math.max(0, Math.round(Number(college?.admission?.admission_fee) || 0));
   const admissionFeeSet = admissionFee > 0;
-  // Application fee model (2026-09-24): the college sets its own fee (₹0–750)
-  // plus a flat ₹250 AARVETHU platform fee. Mirrors apply-wizard + the server.
+  // Application fee model (target flow guide §11): the college sets its own fee
+  // (₹0–750) plus a flat ₹15 AARVETHU platform fee. Mirrors apply-wizard + the server.
   const collegeAppFee = Math.max(0, Math.min(MAX_COLLEGE_APPLICATION_FEE, Math.round(Number(college?.admission?.application_fee) || 0)));
-  const platformAppFee = 250;
+  const platformAppFee = 15;
   const applicationFee = college && course ? collegeAppFee + platformAppFee : 0;
   const payMeta: PayMeta | undefined =
     college && course
@@ -678,7 +678,7 @@ export const StudentApplicationCard: React.FC<{
         title="Withdraw application?"
       >
         <p className="text-sm text-lumina-muted-foreground">
-          Withdraw this application and request a refund of the application fee (50% per AARVETHU
+          Withdraw this application and request a refund of the application fee (60% per AARVETHU
           policy)? This cannot be undone.
         </p>
         <div className="mt-5 flex justify-end gap-2">

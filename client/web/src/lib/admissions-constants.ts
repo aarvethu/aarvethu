@@ -43,7 +43,7 @@
 
  // College fee caps. Mirror the server's maxCollegeApplicationFee /
  // maxCollegeAdmissionFee (college_portal_service.go) and the 062 CHECK
- // constraints; the platform adds a flat ₹250 on top of the application fee.
+ // constraints; the platform adds a flat ₹15 on top of the application fee.
  export const MAX_COLLEGE_APPLICATION_FEE = 750;
  export const MAX_COLLEGE_ADMISSION_FEE = 10000;
  

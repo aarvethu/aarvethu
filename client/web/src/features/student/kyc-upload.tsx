@@ -247,11 +247,217 @@ export function KycUploadDialog({
   );
 }
 
+// ─── DigiLocker sandbox ─────────────────────────────────────────────────────
+// DigiLocker is mocked (user-directed 2026-12-02). The dialog simulates the
+// provider handoff, draws a watermarked sandbox document in the browser and
+// uploads that PNG through the real KYC endpoint, so the normal college review
+// path still applies. No DigiLocker account is contacted.
+
+type DigiStep = 'idle' | 'fetching' | 'ready';
+
+const DIGI_TYPES = [
+  { value: 'aadhaar', label: 'Aadhaar card' },
+  { value: 'tenth_marksheet', label: '10th marksheet' },
+] as const;
+
+async function sandboxDigiDocument(type: string): Promise<File> {
+  const label = DIGI_TYPES.find((t) => t.value === type)?.label ?? 'Document';
+  const canvas = document.createElement('canvas');
+  canvas.width = 1200;
+  canvas.height = 760;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Could not prepare the sandbox document.');
+
+  // Fixed brand values: this raster is a generated artefact, not page styling.
+  ctx.fillStyle = '#FBF8F1';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = '#E4DCC9';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(16, 16, canvas.width - 32, canvas.height - 32);
+
+  ctx.fillStyle = '#0F1B3D';
+  ctx.font = 'bold 30px sans-serif';
+  ctx.fillText('AARVETHU', 64, 96);
+  ctx.font = '500 22px sans-serif';
+  ctx.fillStyle = '#FF6600';
+  ctx.fillText('DIGILOCKER SANDBOX', 64, 132);
+
+  ctx.fillStyle = '#0F1B3D';
+  ctx.font = 'bold 48px sans-serif';
+  ctx.fillText(label, 64, 250);
+
+  ctx.font = '400 28px sans-serif';
+  ctx.fillText('Number: XXXX XXXX 4321', 64, 320);
+  ctx.fillText('Date of birth: ••/••/••••', 64, 368);
+  ctx.fillText('Issued for UI testing only', 64, 416);
+
+  ctx.fillStyle = '#8A8F9C';
+  ctx.font = '400 24px sans-serif';
+  ctx.fillText('Not a government record. Generated locally by the sandbox.', 64, 640);
+  ctx.fillText('Uploaded through the standard KYC review path.', 64, 680);
+
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob((value) => resolve(value), 'image/png'),
+  );
+  if (!blob) throw new Error('Could not prepare the sandbox document.');
+  return new File([blob], `digilocker-${type}-sandbox.png`, { type: 'image/png' });
+}
+
+export function DigilockerSandboxDialog({
+  open,
+  onClose,
+  onUploaded,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onUploaded?: (doc: KYCDocument) => void;
+}) {
+  const { notify } = useToast();
+  const upload = useUploadKYC();
+  const [documentType, setDocumentType] = useState<string>('aadhaar');
+  const [step, setStep] = useState<DigiStep>('idle');
+  const [error, setError] = useState('');
+  const [percent, setPercent] = useState(0);
+  const runRef = useRef(0);
+
+  function close() {
+    if (upload.isPending) return;
+    runRef.current += 1;
+    setStep('idle');
+    setError('');
+    setPercent(0);
+    onClose();
+  }
+
+  async function fetchDocument() {
+    const run = ++runRef.current;
+    setError('');
+    setStep('fetching');
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    if (run !== runRef.current) return;
+    setStep('ready');
+  }
+
+  async function useDocument() {
+    setError('');
+    setPercent(0);
+    try {
+      const file = await sandboxDigiDocument(documentType);
+      const res = await upload.mutateAsync({
+        file,
+        documentType,
+        onProgress: (p) => setPercent(p.percent),
+      });
+      notify('Sandbox document uploaded for review.');
+      onUploaded?.(res.document);
+      runRef.current += 1;
+      setStep('idle');
+      setPercent(0);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed. Please try again.');
+    }
+  }
+
+  return (
+    <Modal open={open} onClose={close} title="DigiLocker (sandbox)">
+      <div className="space-y-5">
+        <div className="rounded-2xl bg-lumina-muted/60 p-4 text-sm text-lumina-muted-foreground">
+          <p className="flex items-center gap-2 font-semibold text-lumina-foreground">
+            Sandbox — no DigiLocker account is contacted
+            <span className="rounded-full bg-lumina-card px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+              Mock
+            </span>
+          </p>
+          <p className="mt-1">
+            Pick a document to simulate the handoff. A watermarked sample is uploaded through the
+            normal KYC path for college review.
+          </p>
+        </div>
+
+        {step === 'idle' && (
+          <>
+            <div>
+              <p className="mb-1 text-xs font-medium text-lumina-muted-foreground">Document</p>
+              <SelectMenu
+                options={DIGI_TYPES.map((t) => ({ value: t.value, label: t.label }))}
+                value={documentType}
+                onChange={setDocumentType}
+                ariaLabel="DigiLocker document type"
+              />
+            </div>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Btn variant="ghost" onClick={close}>
+                Cancel
+              </Btn>
+              <Btn tone="trust" onClick={fetchDocument}>
+                <I.Lock size={15} className="mr-2 inline" />
+                Continue to DigiLocker
+              </Btn>
+            </div>
+          </>
+        )}
+
+        {step === 'fetching' && (
+          <div className="space-y-3" aria-live="polite">
+            <div className="h-4 w-40 animate-pulse rounded bg-lumina-muted" />
+            <div className="h-7 w-2/3 animate-pulse rounded bg-lumina-muted" />
+            <div className="h-3 w-full animate-pulse rounded bg-lumina-muted" />
+            <div className="h-3 w-4/5 animate-pulse rounded bg-lumina-muted" />
+            <p className="text-xs text-lumina-muted-foreground">
+              Connecting to DigiLocker (sandbox)…
+            </p>
+          </div>
+        )}
+
+        {step === 'ready' && (
+          <>
+            <dl className="grid gap-3 rounded-2xl border border-lumina-border bg-lumina-card p-4 text-sm sm:grid-cols-2">
+              {[
+                ['Document', DIGI_TYPES.find((t) => t.value === documentType)?.label ?? ''],
+                ['Number', 'XXXX XXXX 4321'],
+                ['Date of birth', '••/••/••••'],
+                ['Issued for', 'UI testing only'],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-[11px] uppercase tracking-wide text-lumina-muted-foreground">
+                    {label}
+                  </dt>
+                  <dd className="font-semibold text-lumina-foreground">{value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            {upload.isPending && (
+              <div>
+                <StudentProgress value={percent} className="h-2.5" />
+                <p className="mt-1 text-[11px] text-lumina-muted-foreground">{percent}%</p>
+              </div>
+            )}
+
+            {error && <p className="text-xs text-red-700">{error}</p>}
+
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Btn variant="ghost" onClick={() => setStep('idle')} disabled={upload.isPending}>
+                Back
+              </Btn>
+              <Btn tone="trust" onClick={useDocument} disabled={upload.isPending}>
+                {upload.isPending ? 'Uploading...' : 'Use this document'}
+              </Btn>
+            </div>
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
 // ─── Profile card (current document + history) ──────────────────────────────
 
 export function KycDocumentsCard() {
   const { data, isLoading } = useKYCDocuments();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [digiOpen, setDigiOpen] = useState(false);
   const documents = data?.documents || [];
   const current = documents.find((d) => d.is_current);
   const history = documents.filter((d) => !d.is_current);
@@ -267,10 +473,16 @@ export function KycDocumentsCard() {
             audit). Optional now — required when you accept an offer.
           </p>
         </div>
-        <Btn tone="trust" onClick={() => setDialogOpen(true)}>
-          <I.Upload size={15} className="mr-2 inline" />
-          {current ? 'Replace document' : 'Upload document'}
-        </Btn>
+        <div className="flex flex-wrap gap-2">
+          <Btn tone="trust" variant="outline" onClick={() => setDigiOpen(true)}>
+            <I.Lock size={15} className="mr-2 inline" />
+            Use DigiLocker
+          </Btn>
+          <Btn tone="trust" onClick={() => setDialogOpen(true)}>
+            <I.Upload size={15} className="mr-2 inline" />
+            {current ? 'Replace document' : 'Upload document'}
+          </Btn>
+        </div>
       </div>
 
       {isLoading ? (
@@ -326,6 +538,7 @@ export function KycDocumentsCard() {
       )}
 
       <KycUploadDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
+      <DigilockerSandboxDialog open={digiOpen} onClose={() => setDigiOpen(false)} />
     </StudentCard>
   );
 }

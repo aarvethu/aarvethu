@@ -41,6 +41,7 @@ export const STUDENT_SHELL: RoleShellConfig = {
     { id: '/search', label: 'Search', icon: I.Search },
     { id: '/compare', label: 'Compare', icon: I.Columns },
     { id: '/applications', label: 'Applications', icon: I.File },
+    { id: '/passport', label: 'Admission Passport', icon: I.ShieldCheck },
     { id: '/cutoff-predictor', label: 'Cutoff Predictor', icon: I.TrendingUp },
     { id: '/saved-colleges', label: 'Saved Colleges', icon: I.Heart },
     { id: '/guides', label: 'Student Guide', icon: I.Users },

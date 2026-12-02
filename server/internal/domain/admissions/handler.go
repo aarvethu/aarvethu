@@ -12,7 +12,7 @@
  //	GET   /applications/{id}/payments   receipts per application
  //	PATCH  /applications/{id}/status        college status machine (M2)
  //	POST  /applications/{id}/accept-offer  student offer acceptance (M2)
- //	POST  /applications/{id}/withdraw       student withdraw + 50% refund (M2)
+ //	POST  /applications/{id}/withdraw       student withdraw + 60% refund (M2)
  //	GET   /applications/{id}/cancel-admission   window eligibility (M2)
  //	POST  /applications/{id}/cancel-admission  create the request (M2)
  //	POST  /payments                pay application/admission fee (M2)

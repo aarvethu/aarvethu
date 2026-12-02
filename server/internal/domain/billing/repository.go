@@ -120,36 +120,49 @@ func (r *Repository) Summary(ctx context.Context, tx pgx.Tx, collegeID, userID s
 	}
 
 	// Earnings math mirrors catalog.college_portal_repository.PortalEarnings:
-	// holdings are the college share accrued after the last closed cycle; the
-	// next payout date is the last cycle end + the weekly interval. Duplicated
+	// the college share clears a settlement lock first (target flow guide §10 —
+	// application fee 3 days, admission fee 5 days); only unlocked money counts
+	// toward the next payout, and locked money is reported separately. The next
+	// payout date is the last cycle end + the weekly interval. Duplicated
 	// deliberately here to keep billing self-contained (same numbers, same rule).
 	var lastEnd string
 	if err := tx.QueryRow(ctx, `
+		WITH e AS (
+			SELECT e.college_amount, e.created_at,
+			       e.created_at + CASE WHEN p.type::text = 'admission_fee'
+			                           THEN interval '5 days' ELSE interval '3 days' END AS eligible_at
+			FROM catalog.college_earnings e
+			LEFT JOIN admissions.payments p ON p.id = e.payment_id
+			WHERE e.college_id = $1::uuid
+		)
 		SELECT
-			COALESCE((
-				SELECT sum(college_amount) FROM catalog.college_earnings
-				WHERE college_id = $1::uuid
-				  AND created_at > COALESCE((SELECT max(cycle_end) FROM catalog.college_payouts
-				                             WHERE college_id = $1::uuid), 'epoch'::timestamptz)
-			), 0),
-			COALESCE((SELECT sum(college_amount) FROM catalog.college_earnings
-			          WHERE college_id = $1::uuid), 0),
+			COALESCE((SELECT sum(college_amount) FROM e
+			          WHERE eligible_at <= now()
+			            AND created_at > COALESCE((SELECT max(cycle_end) FROM catalog.college_payouts
+			                                       WHERE college_id = $1::uuid), 'epoch'::timestamptz)), 0),
+			COALESCE((SELECT sum(college_amount) FROM e WHERE eligible_at > now()), 0),
+			COALESCE((SELECT sum(college_amount) FROM e), 0),
 			COALESCE((SELECT sum(platform_amount) FROM catalog.college_earnings
 			          WHERE college_id = $1::uuid), 0),
 			COALESCE((SELECT max(cycle_end)::text FROM catalog.college_payouts
 			          WHERE college_id = $1::uuid), '')`,
-		collegeID).Scan(&s.Earnings.Holdings, &s.Earnings.CollectedTotal,
-		&s.Earnings.PlatformFeeTotal, &lastEnd); err != nil {
+		collegeID).Scan(&s.Earnings.EligibleAmount, &s.Earnings.LockedAmount,
+		&s.Earnings.CollectedTotal, &s.Earnings.PlatformFeeTotal, &lastEnd); err != nil {
 		return nil, err
 	}
-	s.Earnings.NextPayoutAmount = s.Earnings.Holdings
+	s.Earnings.Holdings = s.Earnings.EligibleAmount + s.Earnings.LockedAmount
+	s.Earnings.NextPayoutAmount = s.Earnings.EligibleAmount
 	s.Earnings.NextPayoutDate = nextPayoutDate(lastEnd, payoutDays)
 
 	earningRows, err := tx.Query(ctx, `
 		SELECT e.created_at::text, COALESCE(a.app_number, ''),
-		       e.college_amount, e.platform_amount, e.txn_id
+		       e.college_amount, e.platform_amount, e.txn_id,
+		       COALESCE(p.type::text, 'application_fee'),
+		       (e.created_at + CASE WHEN p.type::text = 'admission_fee'
+		                            THEN interval '5 days' ELSE interval '3 days' END)::text
 		FROM catalog.college_earnings e
 		LEFT JOIN admissions.applications a ON a.id = e.application_id
+		LEFT JOIN admissions.payments p ON p.id = e.payment_id
 		WHERE e.college_id = $1::uuid
 		ORDER BY e.created_at DESC LIMIT 100`, collegeID)
 	if err != nil {
@@ -158,7 +171,7 @@ func (r *Repository) Summary(ctx context.Context, tx pgx.Tx, collegeID, userID s
 	for earningRows.Next() {
 		var e EarningRow
 		if err := earningRows.Scan(&e.CreatedAt, &e.ApplicationNumber,
-			&e.CollegeAmount, &e.PlatformAmount, &e.TxnID); err != nil {
+			&e.CollegeAmount, &e.PlatformAmount, &e.TxnID, &e.FeeType, &e.EligibleAt); err != nil {
 			earningRows.Close()
 			return nil, err
 		}

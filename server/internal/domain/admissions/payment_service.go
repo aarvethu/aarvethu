@@ -4,7 +4,7 @@
 //
 //	application_fee = college's listed application_fee (bounded by the
 //	                  Super-Admin profile schema, default ₹1–₹750)
-//	                  + flat AARVETHU platform fee (₹250)
+//	                  + flat AARVETHU platform fee (₹15)
 //	admission_fee   = the college's listed admission_fee (bounded by the
 //	                  profile schema, default ₹1–₹10,000), paid 100% to the
 //	                  college. The college must have published a fee; if it
@@ -22,7 +22,7 @@
 //	  6. every OTHER offer-status app of this student →
 //	       status = offer_unavailable, timeline note
 //	       "Admission Not Available — Another Admission Secured"     (L852–855)
-//	       + refund request {application_fee, 70%, amount,
+//	       + refund request {application_fee, 60%, amount,
 //	         "Another admission secured — application no longer proceeding"}
 //	       iff that app has an application_fee payment and no refund yet
 //
@@ -47,8 +47,8 @@ import (
 )
 
 // PlatformApplicationFee is the flat AARVETHU application fee added on top of
-// the college's own fee (user-directed deviation 2026-09-24).
-const PlatformApplicationFee = 250.0
+// the college's own fee, disclosed at checkout (target flow guide §11).
+const PlatformApplicationFee = 15.0
 
 // MaxCollegeApplicationFee is the maximum a college may set (₹0–750).
 const MaxCollegeApplicationFee = 750.0
@@ -285,7 +285,7 @@ func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string
 	}
 	result.SeatsRemaining = seats
 
-	// Every OTHER offer of this student → offer_unavailable + 70% auto
+	// Every OTHER offer of this student → offer_unavailable + 60% auto
 	// refund request (L852–861).
 	offers, err := s.repo.ListOffersElsewhere(ctx, tx, studentEmail, app.ID)
 	if err != nil {
@@ -299,8 +299,8 @@ func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string
 			"Admission Not Available — Another Admission Secured", studentEmail, "student"); err != nil {
 			return nil, err
 		}
-		// Auto refund: 70% of the application fee, iff an application_fee
-		// payment exists (reference L856–859).
+		// Auto refund: 60% of the application fee, iff an application_fee
+		// payment exists (reference L856–859; target flow guide §10).
 		appFeePay, err := s.repo.FindPayment(ctx, tx, other.ID, "application_fee")
 		if err != nil {
 			return nil, err
@@ -315,10 +315,10 @@ func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string
 		if hasRefund {
 			continue
 		}
-		pct := 70
+		pct := 60
 		if _, err := s.repo.InsertRefundRequest(ctx, tx, other.ID, "application_fee",
 			"Another admission secured — application no longer proceeding",
-			&pct, math.Round(appFeePay.Amount*0.7)); err != nil {
+			&pct, math.Round(appFeePay.Amount*0.6)); err != nil {
 			return nil, err
 		}
 		result.OffersClosed++

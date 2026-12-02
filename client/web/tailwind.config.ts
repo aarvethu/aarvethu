@@ -27,6 +27,9 @@ const config: Config = {
           ink: '#0F1B3D',
           body: '#4A5470',
           soft: '#7A8299',
+          // Checked 5.4:1 on cream / 5.8:1 on white — the small-label grey the
+          // catalogue surfaces use. `soft` is decorative only.
+          muted: '#5C6579',
           line: '#E7DFCF',
           blue: '#0052CC',
           'blue-deep': '#0A2A6B',

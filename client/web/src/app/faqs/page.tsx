@@ -113,7 +113,7 @@ const GROUPS: FaqGroup[] = [
       },
       {
         q: "Can I get my application fee back?",
-        a: "Often, yes: 70% if you secure admission elsewhere and the remaining applications are no longer going ahead, or 50% if you cancel an eligible application before any offer is made. Once an offer is accepted it is non-refundable, except for a confirmed duplicate payment or technical error. The full breakdown is in the Refund Policy.",
+        a: "Often, yes: 60% of the application fee if you secure admission elsewhere and the remaining applications are no longer going ahead, or 60% if you cancel an eligible application before any offer is made. Once an offer is accepted it is non-refundable, except for a confirmed duplicate payment or technical error. The ₹15 platform fee is non-refundable after the service is delivered. The full breakdown is in the Refund Policy.",
       },
       {
         q: "How long does a refund take?",

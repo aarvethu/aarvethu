@@ -216,7 +216,7 @@ export function BillingTab() {
           icon={<I.Award size={18} />}
           value={`₹${Number(earnings.holdings).toLocaleString('en-IN')}`}
           label="Holdings"
-          hint={`Next payout ${earnings.next_payout_date} · weekly cycle`}
+          hint={`Next payout ${earnings.next_payout_date} · ₹${Number(earnings.eligible_amount ?? earnings.holdings).toLocaleString('en-IN')} ready, ₹${Number(earnings.locked_amount ?? 0).toLocaleString('en-IN')} in settlement`}
         />
       </div>
 

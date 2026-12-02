@@ -6,6 +6,145 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-02d — Money rules follow the target flow guide
+
+**Request.** Override the current code's pricing/settlement logic with the rules
+in `aarvethu-changes/AARVETHU_Complete_User_Flow_Guide_v4.md` (§10–§11).
+
+**Files.** `server/internal/domain/admissions/payment_service.go`,
+`lifecycle_service.go`, `handler.go`, `repository.go`,
+`server/internal/domain/billing/model.go`, `repository.go`,
+`server/internal/domain/catalog/college_portal_repository.go`,
+`server/internal/domain/catalog/college_portal_service.go`,
+`server/migrations/094_refund_pct_check.sql`,
+`client/web/src/components/apply-wizard.tsx`, `payment-modal.tsx`,
+`client/web/src/features/student/application-card.tsx`,
+`client/web/src/features/college/profile/required-fields.ts`,
+`client/web/src/features/college/hooks.ts`,
+`client/web/src/features/college/tabs/billing.tsx`,
+`client/web/src/lib/admissions-constants.ts`, `client/web/src/app/faqs/page.tsx`,
+this entry.
+
+**What.** The student platform fee is ₹15 (was ₹250) at checkout and on every
+client mirror. Both refund paths — voluntary cancellation and "another admission
+secured" — pay a flat 60% of the application fee (was 50% and 70%). Money now
+clears a settlement lock before it is payable: application fee 3 days, admission
+fee 5 days, applied in the billing and portal earnings queries; `holdings` is
+eligible + locked, `next_payout_amount` is the eligible part, and the Billing
+console shows ready vs in-settlement. Migration `094_refund_pct_check.sql`
+widens `admissions.refund_requests.pct` from `IN (50,70)` to 0–100 because the
+old CHECK rejects 60.
+
+**Preserved.** The mock gateway, the ₹1–750 college application fee bound, the
+100%-to-college admission fee, the weekly payout cycle, and the publish
+versioning of legal documents.
+
+**Roadmap.** The published `fee_schedule` document still prints the 70/50 split
+and needs a new version republished from the Site Pages console (never an
+in-place edit). Not implemented: the college direct-admission service fee
+(₹500–1,000, default 750) plus 5–10% commission, and the tiered learning/college
+lead prices — both need a new billing charge point and a product decision.
+
+---
+
+
+## 2026-12-02c — Partner catalogue renders on first paint
+
+**Request.** The learning and career pages must open with real content, never a
+blank or "0 of 0" first paint.
+
+**Files.** `client/web/src/features/partners/use-catalogue.ts`, this entry.
+
+**What.** `useMockQuery` now seeds its state from the catalogue synchronously
+instead of resolving through a 320 ms timer, so `/learning` and `/careers` render
+their programmes and roles in the server HTML and on the first client paint. The
+query's public shape (`data`, `loading`, `error`, `retry`) is unchanged, and
+`NEXT_PUBLIC_MOCK_CATALOGUE_FAIL=1` still exercises the error-with-retry state.
+
+**Preserved.** No API, schema or page change; the swap to real endpoints stays a
+one-file change.
+
+**Follow-up.** Screenshot review at 390 px showed the careers company strip
+truncating names ("Zephyr Sys…"); the name now wraps instead of using ellipsis.
+
+---
+
+## 2026-12-02b — Digital Admission Passport (`/passport`)
+
+**Request.** Continue the v4 target UI: the student-side verified identity page
+that the flow guide calls the Digital Admission Passport.
+
+**Files.**
+- `client/web/src/features/student/passport.tsx` (new)
+- `client/web/src/app/passport/page.tsx` (new)
+- `client/web/src/components/nav-config.ts`, `components/app-shell.tsx`
+- `client/web/src/lib/search-policy.ts` (noindex for the private route)
+- this entry
+
+**What.** A student-shell route that composes only real state: session identity
+(name, student code, email/mobile verification), `GET /student/profile` fields,
+`GET /student/kyc` documents (the existing upload/replace and DigiLocker sandbox
+card is reused) and `GET /applications` rows with their status and admission
+number when one exists. Unfilled fields render as "—" with the link to the
+section that owns them; nothing is fabricated. "Print passport" calls the
+browser's own print dialog, so the PDF is produced client-side.
+
+**Preserved.** No server, schema or pricing change. Auth gates, KYC review and
+application statuses are untouched; the page only reads them.
+
+**Blocker.** Sharing the passport with a college (consent record, expiry,
+revocation) has no backend yet, so the page does not offer it.
+
+---
+
+## 2026-12-02 — v4 target UI: learning catalogue, career hub, membership, certificate check, DigiLocker sandbox
+
+**Request.** Start building the expected UI from `aarvethu-changes/`: new pages
+where the target workflow needs them, payment and DigiLocker kept mocked, no
+filler copy or decorative fonts.
+
+**Files.**
+- `client/web/src/lib/partner-catalogue.ts` (sample data, labelled)
+- `client/web/src/features/partners/use-catalogue.ts`
+- `client/web/src/features/partners/catalogue-ui.tsx`
+- `client/web/src/app/learning/{page,layout}.tsx`
+- `client/web/src/app/careers/{page,layout}.tsx`
+- `client/web/src/app/membership/{page,layout}.tsx`
+- `client/web/src/app/verify/{page,layout}.tsx`
+- `client/web/src/features/student/kyc-upload.tsx`
+- `client/web/src/components/site-footer.tsx`, `components/app-shell.tsx`
+- `client/web/src/app/sitemap.ts`, `client/web/tailwind.config.ts`
+- this entry
+
+**What.** Four public routes on the existing editorial kit: `/learning`
+(programme catalogue with search/category/mode filters, detail dialog and a
+lead form), `/careers` (company strip, type/mode filters, role cards and an
+application form), `/membership` (confirmed-student membership, the nine
+post-activation modules, guide plans, placement and qualified-lead rates, and
+the ₹15 platform-fee disclosure) and `/verify` (public certificate check by
+code, with verified, revoked and not-found results). Every data view has a
+skeleton, empty-with-reset and error-with-retry state. The KYC card gains a
+"Use DigiLocker" sandbox that simulates the provider handoff, draws a
+watermarked PNG locally and uploads it through the existing KYC endpoint, so
+normal review still applies. `ed.muted` (`#5C6579`, checked at 5.4:1 on cream)
+was added for small labels; footer, mobile nav and sitemap link the new pages.
+
+**Why.** These surfaces did not exist at all, and the v4 target makes them
+first-class; the mock payment/DigiLocker decision keeps the build honest until
+the partner and verification services ship.
+
+**Preserved.** No server, schema, migration, RLS, env or pricing change. The
+existing admissions mock gateway is untouched. Authenticated consoles keep
+Lumina. Lead/application submissions and the certificate lookup are sandboxes
+and store nothing; sample records live in one labelled fixtures module.
+
+**Roadmap blocker.** Learning/career/verification APIs, partner membership
+billing, and the target ₹15 platform fee (server still charges ₹250) remain
+server work; the pages are ready to swap `use-catalogue` loaders for `api()`
+calls.
+
+---
+
 ## 2026-11-29 — Partner Requests console: error retry + sidebar pending count
 
 **Request.** Close the two gaps found while auditing the landing → Super Admin
