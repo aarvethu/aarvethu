@@ -327,8 +327,11 @@ func Load() (*Config, error) {
 			MaxMessageRate:  getEnvInt("WS_MAX_MESSAGE_RATE", 10),
 			TicketTTL:       getEnvDuration("WS_TICKET_TTL", 30*time.Second),
 		},
+		// OTP dev mocks are gated to non-production (user-directed 2026-12-05):
+		// OTP_MOCK_ENABLED may only take effect outside production, so a stray
+		// true in a production env file can never activate the 123456 bypass.
 		OTPDevCode:     getEnv("OTP_DEV_CODE", "123456"),
-		OTPMockEnabled: getEnvBool("OTP_MOCK_ENABLED", true),
+		OTPMockEnabled: getEnvBool("OTP_MOCK_ENABLED", true) && env != "production",
 		Firebase: FirebaseConfig{
 			ProjectID: getEnv("FIREBASE_PROJECT_ID", ""),
 		},

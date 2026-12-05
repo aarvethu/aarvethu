@@ -36,6 +36,7 @@ import { ApiTransportError, RateLimitError } from '@/lib/api-client';
 import { consumePendingRedirect } from '@/lib/auth-redirect';
 import { roleHome, roleLabel } from '@/lib/roles';
 import { GoogleStudentAuth, googleStudentEnabled } from '@/components/google-student-auth';
+import { isDevOtpEnabled, devOtpCode } from '@/lib/otp/dev-mode';
 import logoUrl from '@/assets/logo.webp';
 import loginImageUrl from '@/assets/login-illustration.jpg';
 import { StudentCard } from '@/components/ui/student-card';
@@ -384,6 +385,40 @@ export default function LoginPage() {
                 >
                   Continue with Google
                 </Btn>
+              )}
+
+              {/* Local development only (NODE_ENV !== production). Signs a
+                  seeded student in with email + OTP_DEV_CODE, bypassing Google
+                  and SMTP. Inert on every deployed build. */}
+              {isDevOtpEnabled() && (
+                <div className="rounded-2xl border border-dashed px-3 py-3" style={{ borderColor: C.border }}>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: C.body }}>
+                    Development sign-in
+                  </p>
+                  {!otpSent ? (
+                    <Btn full className="mt-2 min-h-[44px]" variant="outline" onClick={continueEmail} disabled={busy}>
+                      Send dev login code
+                    </Btn>
+                  ) : (
+                    <div className="mt-2 space-y-3">
+                      <Field label="Verification code">
+                        <TInput
+                          value={otp}
+                          onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, OTP_LENGTH))}
+                          placeholder={`Dev code: ${devOtpCode()}`}
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                        />
+                      </Field>
+                      <Btn full className="min-h-[44px]" onClick={verify} disabled={busy}>
+                        Verify &amp; sign in
+                      </Btn>
+                    </div>
+                  )}
+                  <p className="mt-2 text-[11px]" style={{ color: C.body }}>
+                    Local only — no email is sent. Use {devOtpCode()} for a seeded account.
+                  </p>
+                </div>
               )}
 
               <p className="pt-4 text-center text-sm" style={{ color: C.body }}>

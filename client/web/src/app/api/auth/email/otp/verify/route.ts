@@ -14,6 +14,7 @@ import { isEmail, isRole, isOtpCode, normalizeEmail } from '@/lib/otp/validator'
 import { isInstitutionalEmail, INSTITUTIONAL_EMAIL_MESSAGE, INSTITUTIONAL_EMAIL_CODE } from '@/lib/college-email';
 import { isRegisteredCollegeEmail } from '@/lib/otp/college-guard';
 import { consumeOTP, otpStoreBackend } from '@/lib/otp/otp-store';
+import { isDevOtpEnabled, devOtpCode } from '@/lib/otp/dev-mode';
 import { mintSession } from '@/lib/otp/bridge';
 import {
   limitAllShared,
@@ -102,11 +103,18 @@ export async function POST(request: Request): Promise<NextResponse> {
   const backend = otpStoreBackend();
 
   let result;
-  try {
-    result = await consumeOTP(email, role, hashOTP(payload.otp), cfg.maxAttempts);
-  } catch (err) {
-    console.error('otp consume error:', err);
-    return NextResponse.json({ error: 'Something went wrong on our side. Please try again.' }, { status: 500 });
+  if (isDevOtpEnabled() && payload.otp === devOtpCode()) {
+    // Local development only: accept the fixed dev code with no stored record.
+    // NODE_ENV is production on every deployed build, so this is inert there.
+    console.warn(JSON.stringify({ event: 'otp_verify_dev_bypass', role, ip_class: ipClass(ip) }));
+    result = 'ok';
+  } else {
+    try {
+      result = await consumeOTP(email, role, hashOTP(payload.otp), cfg.maxAttempts);
+    } catch (err) {
+      console.error('otp consume error:', err);
+      return NextResponse.json({ error: 'Something went wrong on our side. Please try again.' }, { status: 500 });
+    }
   }
   if (result !== 'ok') {
     // Step-up signal: repeated failed verifications tighten the resend budget.

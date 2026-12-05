@@ -34,14 +34,15 @@ func (s *Service) RequestStudentMobile(_ context.Context, mobile string) error {
 // resolveVerifiedMobile returns the proven 10-digit mobile for a verify
 // request. Two paths:
 //
-//   - Dev-mock (user-directed 2026-10-29): when OTP_MOCK_ENABLED is true and a
-//     non-empty OTP is supplied, the OTP must equal OTP_DEV_CODE and the
-//     supplied mobile must be shape-valid. No SMS is involved.
+//   - Dev-mock (user-directed 2026-10-29): when OTP_MOCK_ENABLED is true, the
+//     environment is NOT production and a non-empty OTP is supplied, the OTP
+//     must equal OTP_DEV_CODE and the supplied mobile must be shape-valid. No
+//     SMS is involved.
 //   - Firebase: verify the Phone Auth ID token and use its proven number.
 //
 // It never touches the database, so it is unit-testable in isolation.
 func (s *Service) resolveVerifiedMobile(ctx context.Context, mobile, otp, idToken string) (string, error) {
-	if s.otpMockEnabled && otp != "" {
+	if s.otpMockEnabled && !s.isProduction && otp != "" {
 		if otp != s.otpDevCode {
 			return "", phttp.NewUnauthorized("mobile verification failed")
 		}

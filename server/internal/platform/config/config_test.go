@@ -148,6 +148,37 @@ func TestLoadAuditLogValidation(t *testing.T) {
 	}
 }
 
+// TestLoadOTPMockDisabledInProduction pins the security rule that the dev OTP
+// mock (code 123456) can never be active on a production path, however the env
+// var or the environment itself is set.
+func TestLoadOTPMockDisabledInProduction(t *testing.T) {
+	setRequiredEnv(t, "production")
+	for _, v := range []string{"true", "1", ""} {
+		t.Run("OTP_MOCK_ENABLED="+v, func(t *testing.T) {
+			t.Setenv("OTP_MOCK_ENABLED", v)
+			cfg, err := Load()
+			if err != nil {
+				t.Fatalf("Load() error: %v", err)
+			}
+			if cfg.OTPMockEnabled {
+				t.Fatalf("OTPMockEnabled = true in production (OTP_MOCK_ENABLED=%q); the dev OTP mock must be forced off", v)
+			}
+		})
+	}
+
+	t.Run("development_default_on", func(t *testing.T) {
+		setRequiredEnv(t, "development")
+		unsetEnv(t, "OTP_MOCK_ENABLED")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("Load() error: %v", err)
+		}
+		if !cfg.OTPMockEnabled {
+			t.Fatal("OTPMockEnabled = false in development by default; local 123456 login must work")
+		}
+	})
+}
+
 // TestLoadAuditLogRejectsShortPurge pins the V4.0 §13 rule that the legacy
 // 7-day (or any sub-month) audit purge can no longer be configured: a deploy
 // that still sets the old value must fail at boot instead of silently pruning.

@@ -10,6 +10,12 @@ WEB_LOG="${TMPDIR:-/tmp}/aarvethu-web.log"
 SERVER_PID=""
 CLIENT_PID=""
 
+# Local-only HMAC secret for the Next → Go session-mint bridge, generated fresh
+# on each launch and exported to BOTH processes below, so dev logins never
+# depend on — or reach — a deployed API. Nothing is stored in the repo.
+DEV_OTP_EMAIL_SECRET="$(openssl rand -hex 32)"
+export DEV_OTP_EMAIL_SECRET
+
 cleanup() {
   local status=$?
   trap - EXIT INT TERM
@@ -115,6 +121,8 @@ echo "▶ Starting Go backend on :8080…"
   export R2_SECRET_KEY=aarvethu-minio-secret
   export R2_ENDPOINT='http://localhost:9000/aarvethu-documents'
   export CORS_ORIGINS='http://localhost:3000,http://localhost:3001'
+  # Shared with the Next app's OTP routes (same value both sides, local only).
+  export OTP_EMAIL_SECRET="$DEV_OTP_EMAIL_SECRET"
   exec go run ./cmd/server/
 ) >"$API_LOG" 2>&1 &
 SERVER_PID=$!
@@ -132,6 +140,15 @@ echo "▶ Starting Next.js frontend on :3000…"
   export NEXT_PUBLIC_APP_ENV=development
   export NEXT_PUBLIC_SITE_URL='http://localhost:3000'
   export NEXT_PUBLIC_WS_URL=''
+  # The email-OTP routes live in this Next app, so their server-side deps must
+  # also stay local: the signed session-mint bridge and the OTP store. Without
+  # these three, a developer .env carrying deployment values sends local logins
+  # to the deployed API and database (both sides share OTP_EMAIL_SECRET below).
+  export API_INTERNAL_URL='http://localhost:8080/api'
+  export OTP_STORE_BACKEND=valkey
+  export OTP_VALKEY_URL='redis://localhost:6379'
+  export OTP_VALKEY_TOKEN=''
+  export OTP_EMAIL_SECRET="$DEV_OTP_EMAIL_SECRET"
   exec npm run dev
 ) >"$WEB_LOG" 2>&1 &
 CLIENT_PID=$!

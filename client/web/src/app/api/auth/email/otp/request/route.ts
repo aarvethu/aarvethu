@@ -18,6 +18,7 @@ import { isEmail, isRole, normalizeEmail } from '@/lib/otp/validator';
 import { isInstitutionalEmail, INSTITUTIONAL_EMAIL_MESSAGE, INSTITUTIONAL_EMAIL_CODE } from '@/lib/college-email';
 import { isRegisteredCollegeEmail } from '@/lib/otp/college-guard';
 import { storeOTP, otpStoreBackend } from '@/lib/otp/otp-store';
+import { isDevOtpEnabled, devOtpCode } from '@/lib/otp/dev-mode';
 import { sendOTP } from '@/lib/otp/mailer';
 import { otpEmailHtml, otpEmailText, OTP_SUBJECT } from '@/lib/otp/template';
 import {
@@ -92,6 +93,14 @@ export async function POST(request: Request): Promise<NextResponse> {
         { status: 403 },
       );
     }
+  }
+
+  // Local development only (NODE_ENV !== production): answer with the fixed dev
+  // code instead of storing + mailing a random one, so a seeded account can log
+  // in without SMTP or Valkey. Never reachable from a production build.
+  if (isDevOtpEnabled()) {
+    console.warn(JSON.stringify({ event: 'otp_request_dev_bypass', role, ip_class: ipClass(ip) }));
+    return NextResponse.json({ status: 'sent', dev: true, dev_code: devOtpCode() });
   }
 
   const cfg = getConfig();

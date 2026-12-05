@@ -55,6 +55,16 @@ func TestResolveVerifiedMobileMockDisabledFallsBackToFirebase(t *testing.T) {
 	}
 }
 
+// In production the dev-mock OTP is inert even when the flag is on, so the
+// 123456 bypass can never mint a verified mobile on a production deployment.
+func TestResolveVerifiedMobileMockInertInProduction(t *testing.T) {
+	svc := &Service{otpMockEnabled: true, otpDevCode: "123456", isProduction: true, firebase: NewFirebaseVerifier("")}
+	_, err := svc.resolveVerifiedMobile(context.Background(), "9876543210", "123456", "")
+	if got := statusOf(t, err); got != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d; want 503 (mock must not run in production)", got)
+	}
+}
+
 func TestResolveVerifiedMobileFirebasePath(t *testing.T) {
 	svc, sign := newRegistrationTestService(t, "test-project")
 	mobile, err := svc.resolveVerifiedMobile(context.Background(), "", "", sign())

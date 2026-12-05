@@ -6,6 +6,46 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-05b — Local dev RBAC suite: 5 seeded roles, one OTP mock, no production reach
+
+**Request.** Audit auth/session/RBAC for the 5 roles, make `123456` work for
+email and mobile OTP in development only, add a dev-only student email-OTP
+login when Google keys are absent, and ship an idempotent dev seed for all 5
+roles — with every bypass off when the environment is production.
+
+**Files.** `server/scripts/seed_dev_roles.sql`, `server/cmd/seeddev/main.go`
+(new); `server/internal/platform/config/config.go` (+`config_test.go`),
+`server/internal/domain/identity/mobile_service.go` (+`_test.go`);
+`client/web/src/lib/otp/dev-mode.ts` (new),
+`client/web/src/app/api/auth/email/otp/{request,verify}/route.ts`,
+`client/web/src/app/login/page.tsx`, `start-dev.sh`; this entry.
+
+**What.** `OTPMockEnabled` is now `OTP_MOCK_ENABLED && env != "production"`,
+and the mobile gate also re-checks `!isProduction`, so a stray env var cannot
+enable `123456` on a production path. The seed inserts one account per role
+(student/guide/college/support/admin) with fixed UUIDs, verified email + mobile,
+supporting profile rows and a verified partner college, all `ON CONFLICT`-safe
+(append-only tables use DO NOTHING); it refuses a non-local host and requires
+`--confirm-host` otherwise. The `/login` student view shows a dashed dev panel
+(email → code) rendered only when the client is a development build.
+
+**Why.** Local sign-in for every role previously depended on Google/GIS being
+configured and on hand-written SQL; nothing verified that the OTP mock was inert
+in production.
+
+**Dev-stack fix.** `start-dev.sh` now exports `API_INTERNAL_URL`,
+`OTP_STORE_BACKEND=valkey`/`OTP_VALKEY_URL` and a per-launch `OTP_EMAIL_SECRET`
+to both processes. Without this the Next OTP routes used the deployment values
+in `client/web/.env` and minted sessions against the deployed API.
+
+**Preserved.** Session minting stays in Go behind the HMAC bridge; the OTP
+lifecycle stays in the Next app; RLS and role guards unchanged (student → admin
+route still 403). **Blocker left:** the first verification run, before the
+launcher fix, reached the deployed API with `student.test@aarvethu.local`; check
+that account on production and delete it if present.
+
+---
+
 ## 2026-12-05 — V4 remediation step 1: credit economy and 7-day audit purge removed
 
 **Request.** Make the V4.0 guide + checklist §13 the single source of truth and
