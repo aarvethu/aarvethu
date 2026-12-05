@@ -22,7 +22,7 @@ const QUESTIONS: { q: string; a: string }[] = [
   },
   {
     q: "What does this actually cost?",
-    a: "Asking is free. Signed-in students hold 100 of their 500 signup credits against a request — cancel while pending and it comes back. Credits are a sandbox ledger; no real money is collected.",
+    a: "Nothing. Guidance is 100% free to students — there is no fee, no credit hold and no phone-reveal charge. Your number is shared only when you grant the guide access.",
   },
   {
     q: "Is this just AI?",
@@ -139,9 +139,9 @@ export function GuidesPublic() {
                   description: "No account or payment is needed to send the public enquiry.",
                 },
                 {
-                  title: "Signed-in guidance uses credits",
+                  title: "Signed-in guidance is free",
                   description:
-                    "A request holds 100 of the 500 free signup credits. Cancelling while pending returns the hold. Credits are a sandbox ledger; no real money moves.",
+                    "A request costs nothing. There is no credit hold, no reveal charge and no payment — guidance is 100% free to students.",
                 },
                 {
                   title: "Your contact stays private",

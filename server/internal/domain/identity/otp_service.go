@@ -236,9 +236,7 @@ func (s *Service) autoCreateStudent(ctx context.Context, tx pgx.Tx, email string
 	if err := s.repo.CreateStudentProfile(ctx, tx, user.ID, &StudentSeedPrefs{}); err != nil {
 		return nil, fmt.Errorf("create student profile: %w", err)
 	}
-	if err := s.repo.GrantSignupCredits(ctx, tx, user.ID, signupCreditGrant); err != nil {
-		return nil, fmt.Errorf("grant signup credits: %w", err)
-	}
+	// V4.0: no opening credit grant — students start at 0.
 	return user, nil
 }
 

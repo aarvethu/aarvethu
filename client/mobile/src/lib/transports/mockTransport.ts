@@ -112,24 +112,19 @@ export const mockTransport: Transport = async <T>(path: string, options?: Reques
   if (/^\/guides\/[^/]+$/.test(p)) {const guide = state.guides.find(x => x.user_id === p.split('/')[2]); if (!guide) {throw Object.assign(new Error('Guide not found'), {status: 404});} return {guide} as T;}
   if (p === '/guide/leads/events' && method === 'POST') {const input = body(options); if (!state.colleges.some(item => item.id === input.college_id)) {throw Object.assign(new Error('College not found'), {status: 404});} const college = state.colleges.find(item => item.id === input.college_id)!; return {id: `lead-${Date.now()}`, college_id: college.id, college_name: college.name, source: String(input.source || 'college_card'), status: 'announced', announced_at: new Date().toISOString()} as T;}
   if (p === '/student/guide-requests' && method === 'POST') {
-    // Broadcasting lead (user-directed 2026-09-24): one guide-agnostic request,
-    // 100 credits escrow-held. The first consultant to acquire it is assigned;
-    // cancel refunds the hold. Mirrors web features/guide/hooks.ts's
-    // useCreateGuidanceRequest (REQUEST_FEE = 100).
-    const fee = 100;
-    if (state.wallet.balance < fee) {throw Object.assign(new Error('Insufficient AARVETHU Credits'), {status: 422});}
+    // Broadcasting lead (V4.0 §13): one guide-agnostic request, free to the
+    // student — no escrow hold, no credits debited. The first consultant to
+    // acquire it is assigned. Mirrors web features/student/guides.tsx.
+    const fee = 0;
     const input = body(options);
     const college = input.college_id ? state.colleges.find(item => item.id === input.college_id) : undefined;
-    state.wallet.balance -= fee;
-    state.wallet.txns.push({id: `txn-${Date.now()}`, kind: 'guidance_hold', amount: -fee, balance_after: state.wallet.balance, created_at: new Date().toISOString()});
     const request = {id: `guide-request-${Date.now()}`, student_note: String(input.student_note || ''), college_id: input.college_id || '', college_name: college?.name || '', fee_credits: fee, status: 'requested', created_at: new Date().toISOString()};
     state.guideRequests.unshift(request);
-    state.wallet.holds.push({id: `hold-${Date.now()}`, request_id: request.id, amount: fee, status: 'held'});
     return request as T;
   }
   if (p === '/student/guide-requests') {return {requests: state.guideRequests, count: state.guideRequests.length} as T;}
   if (p === '/student/guide') {return {enrollment: null, requests: state.guideRequests} as T;}
-  if (/^\/student\/guide\/requests\/[^/]+\/cancel$/.test(p) && method === 'POST') {const id = p.split('/')[4]; const guideRequest = state.guideRequests.find(x => x.id === id); if (!guideRequest) {throw Object.assign(new Error('Guide request not found'), {status: 404});} if (guideRequest.status === 'requested') {guideRequest.status = 'cancelled'; state.wallet.balance += Number(guideRequest.fee_credits || 0); state.wallet.txns.push({id: `txn-${Date.now()}`, kind: 'guidance_refund', amount: Number(guideRequest.fee_credits || 0), balance_after: state.wallet.balance, created_at: new Date().toISOString()}); const hold = state.wallet.holds.find(item => item.request_id === id); if (hold) {hold.status = 'refunded';}} return {status: guideRequest.status, refunded: guideRequest.fee_credits} as T;}
+  if (/^\/student\/guide\/requests\/[^/]+\/cancel$/.test(p) && method === 'POST') {const id = p.split('/')[4]; const guideRequest = state.guideRequests.find(x => x.id === id); if (!guideRequest) {throw Object.assign(new Error('Guide request not found'), {status: 404});} if (guideRequest.status === 'requested') {guideRequest.status = 'cancelled';} return {status: guideRequest.status, refunded: 0} as T;}
   if (/^\/student\/guides\/[^/]+\/access$/.test(p) && method === 'POST') {state.guideAccess[p.split('/')[3]] = Boolean(body(options).grant); return {status: 'ok'} as T;}
   if (/^\/student\/guides\/[^/]+\/review$/.test(p) && method === 'POST') {const input = body(options); const linked = state.guideRequests.find(item => item.id === input.request_id && item.guide_id === p.split('/')[3]); if (!linked || linked.status !== 'completed') {throw Object.assign(new Error('Completed guidance request required'), {status: 422});} const review = {...input, id: `guide-review-${Date.now()}`, guide_id: p.split('/')[3]}; state.guideReviews.push(review); return review as T;}
   if (p === '/student/guide/wallet') {return state.wallet as T;}

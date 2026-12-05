@@ -6,6 +6,46 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-05 — V4 remediation step 1: credit economy and 7-day audit purge removed
+
+**Request.** Make the V4.0 guide + checklist §13 the single source of truth and
+remove the V1.10 credit economy (500 student welcome credits, 100-credit
+guidance escrow and paid phone reveal, guide commission payouts) and the 7-day
+audit-purge deviation. Migrations stay append-only.
+
+**Files.** `AGENTS.md` §0.0; `aarvethu-changes/LIVE_STATUS_AUDIT_V4.md`;
+`server/migrations/095_v4_remove_legacy_guidance_escrow.sql`,
+`096_v4_audit_log_retention.sql`;
+`server/internal/domain/{identity,credits,guide}/**`,
+`server/internal/platform/{config,db}/**`, `server/cmd/migrate/main.go`; web
+`features/student/guides*.tsx`,
+`app/how-it-works/page.tsx`, `features/guide/tabs/leads.tsx`; mobile
+`GuidesScreen.tsx`, `mockTransport.ts`, `guides.fixtures.ts`; this entry.
+
+**What.** Students start at 0 credits and never top up. A guidance request
+creates no escrow hold; acquisition and contact reveal are free and consent
+governed (the student's request or an explicit access grant). `fn_hold_credits`
+is retired and raises. Completion pays no guide commission. Audit rows that are
+financial, consent, credit, moderation or authentication are permanent; only
+non-sensitive operational rows expire at the retention window (365-day default,
+values below 30 rejected at boot). `system.fn_audit_row_is_permanent` is now a
+required schema object, so `--verify` and `--apply-pending` see a missing 096.
+095 and 096 are routed through the owner pool in `cmd/migrate` (they ALTER
+owner-created `crm.*` tables and replace owner-owned audit functions), matching
+every other owner-pool migration.
+
+**Why.** Checklist §13 forbids the V1.10 economics and the one-week audit purge;
+V4.0 supersedes every deviation that documented them.
+
+**Preserved.** Append-only audit integrity (UPDATE still refused), priced
+partner leads keep their paid path, existing college/credit ledgers and
+acquisition rows are untouched apart from the escrow refund.
+
+**Blocker.** 095 has no new schema object, so the guard cannot detect it on a
+database that skipped it; 086's data-repair predicate references a column 086
+itself creates, so `--apply-pending` aborts in preflight on a database behind
+086 (apply `--only=` files in the printed order instead).
+
 ## 2026-12-02d — Money rules follow the target flow guide
 
 **Request.** Override the current code's pricing/settlement logic with the rules

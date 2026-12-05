@@ -225,6 +225,7 @@ var requiredFunctions = []string{
 	"platform.fn_stamp_email_verified",
 	"platform.fn_stamp_mobile_verified",
 	"system.fn_audit_retention_guard",
+	"system.fn_audit_row_is_permanent",
 	"system.fn_create_partner_request",
 	"system.fn_get_app_config",
 	"system.fn_prune_audit_log",
@@ -245,7 +246,7 @@ var requiredFunctions = []string{
 var requiredIndexes = []string{
 	"catalog.uq_course_definitions_triple_ci",    // 089
 	"catalog.uq_course_definitions_shortform_ci", // 089
-	"student.uq_student_kyc_current",              // 091
+	"student.uq_student_kyc_current",             // 091
 }
 
 // requiredObjectMigrations maps every object VerifySchema checks to the
@@ -408,6 +409,7 @@ var requiredObjectMigrations = map[string]string{
 	"function platform.fn_stamp_email_verified":      "088_identity_user_writes.sql",
 	"function platform.fn_stamp_mobile_verified":     "088_identity_user_writes.sql",
 	"function system.fn_audit_retention_guard":       "071_audit_log_retention.sql",
+	"function system.fn_audit_row_is_permanent":      "096_v4_audit_log_retention.sql",
 	"function system.fn_create_partner_request":      "080_partner_requests.sql",
 	"function system.fn_get_app_config":              "052_score_engine.sql",
 	"function system.fn_prune_audit_log":             "071_audit_log_retention.sql",

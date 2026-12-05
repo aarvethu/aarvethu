@@ -1,12 +1,13 @@
-// Package credits owns the AARVETHU Credits ledger: shared sandbox wallets,
-// append-only transaction history, and guidance escrow holds.
+// Package credits owns the AARVETHU Credits ledger: partner wallets and an
+// append-only transaction history.
 //
 // It is deliberately separate from the payment gateway (integration/payment).
-// Payment processing is a consultant-only top-up concern: the guide domain
-// charges the mock gateway and then calls credits.Grant. Student flows — the
-// 500 opening grant, guidance escrow, refunds and payouts — never touch the
-// gateway at all. guide and student (identity) delegate here; nothing else may
-// write crm.wallets/crm.wallet_txns (single mutation path, AGENTS.md §3.5).
+// Credits are a partner-only settlement currency (V4.0): consultants top up to
+// buy consented qualified leads, and colleges top up for sponsorship and
+// admission invoices. Students start at 0, never top up, and never pay for
+// guidance — there is no student wallet dependency and no guidance escrow.
+// Nothing else may write crm.wallets/crm.wallet_txns (single mutation path,
+// AGENTS.md §3.5).
 package credits
 
 // WalletTxn is one append-only ledger entry. amount is signed.
@@ -21,8 +22,8 @@ type WalletTxn struct {
 	CreatedAt    string `json:"created_at"`
 }
 
-// CreditHold is current guidance escrow state. guide_id is empty until a
-// consultant acquires the guide-agnostic request that owns the hold.
+// CreditHold is one historical guidance escrow row. V4.0 no longer creates
+// holds; the type remains so the wallet read path can show legacy settlements.
 type CreditHold struct {
 	ID        string `json:"id"`
 	StudentID string `json:"student_id"`

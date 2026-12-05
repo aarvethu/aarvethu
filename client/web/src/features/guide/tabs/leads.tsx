@@ -80,15 +80,19 @@ export function LeadsTab() {
                           notify(
                             r.student_email
                               ? `Guidance acquired · ${r.student_email}`
-                              : `Lead acquired for ${l.price_credits} credits`,
+                              : l.price_credits > 0
+                                ? `Lead acquired for ${l.price_credits} credits`
+                                : "Lead acquired",
                           ),
                       })
                     }
                     disabled={acquire.isPending}
                   >
                     {l.guidance_request_id
-                      ? `Accept guidance · ${l.price_credits} credits`
-                      : `Acquire for ${l.price_credits} credits`}
+                      ? "Accept guidance — free"
+                      : l.price_credits > 0
+                        ? `Acquire for ${l.price_credits} credits`
+                        : "Acquire lead"}
                   </Btn>
                 </StudentCardContent>
               </StudentCard>
@@ -137,7 +141,7 @@ export function LeadsTab() {
                       }
                       disabled={reveal.isPending}
                     >
-                      Reveal phone · 100 credits
+                      Reveal phone
                     </Btn>
                     <Btn
                       variant="outline"

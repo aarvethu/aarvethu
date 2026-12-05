@@ -74,29 +74,3 @@ func (r *Repository) Credit(ctx context.Context, tx pgx.Tx, userID string, credi
 	_, err := tx.Exec(ctx, `INSERT INTO crm.wallet_txns(user_id,kind,amount,balance_after,ref_type,ref_id,note) VALUES($1,$2,$3,$4,$5,$6,$7)`, userID, kind, credits, balance, kind, ref, note)
 	return balance, err
 }
-
-// GrantSignup applies the one-time opening grant through the SECURITY DEFINER
-// function. Idempotent: a second call returns the current balance unchanged.
-func (r *Repository) GrantSignup(ctx context.Context, tx pgx.Tx, userID string, amount int) (int, error) {
-	var balance int
-	err := tx.QueryRow(ctx, `SELECT crm.fn_grant_signup_credits($1,$2)`, userID, amount).Scan(&balance)
-	return balance, err
-}
-
-// Hold places guidance credits in escrow for a request.
-func (r *Repository) Hold(ctx context.Context, tx pgx.Tx, studentID, requestID string, amount int) error {
-	_, err := tx.Exec(ctx, `SELECT crm.fn_hold_credits($1,$2,$3)`, studentID, requestID, amount)
-	return err
-}
-
-// Refund releases a held escrow back to the student.
-func (r *Repository) Refund(ctx context.Context, tx pgx.Tx, requestID string) error {
-	_, err := tx.Exec(ctx, `SELECT crm.fn_refund_hold($1)`, requestID)
-	return err
-}
-
-// Capture settles a held escrow to the acquiring consultant on completion.
-func (r *Repository) Capture(ctx context.Context, tx pgx.Tx, requestID string) error {
-	_, err := tx.Exec(ctx, `SELECT crm.fn_capture_hold($1)`, requestID)
-	return err
-}

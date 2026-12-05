@@ -1,6 +1,6 @@
 /** Sandbox credit ledger. Server guide reviews remain DB rows in gateway mode. */
 export const guideFixtures = {
-  wallet: {balance: 500, txns: [] as Array<Record<string, unknown>>, holds: [] as Array<Record<string, unknown>>},
+  wallet: {balance: 0, txns: [] as Array<Record<string, unknown>>, holds: [] as Array<Record<string, unknown>>},
   guideRequests: [] as Array<Record<string, any>>,
   guideAccess: {} as Record<string, boolean>,
   guideReviews: [] as Array<Record<string, unknown>>,

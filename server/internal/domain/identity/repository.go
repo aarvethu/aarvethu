@@ -354,14 +354,6 @@ func (r *Repository) InsertAuditLog(ctx context.Context, tx pgx.Tx, email, role,
 	return err
 }
 
-// GrantSignupCredits applies the one-time 500 AARVETHU Credits opening grant
-// to a newly registered student through the SECURITY DEFINER credits function.
-// Idempotent, so a retried registration can never double-grant.
-func (r *Repository) GrantSignupCredits(ctx context.Context, tx pgx.Tx, userID string, amount int) error {
-	_, err := tx.Exec(ctx, `SELECT crm.fn_grant_signup_credits($1,$2)`, userID, amount)
-	return err
-}
-
 // RecordLoginAttempt upserts the deduplicated college/guide login-attempt feed
 // through the SECURITY DEFINER writer. Best-effort by contract.
 func (r *Repository) RecordLoginAttempt(ctx context.Context, tx pgx.Tx, email, role string) error {

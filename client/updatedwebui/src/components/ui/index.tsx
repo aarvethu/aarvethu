@@ -1,0 +1,689 @@
+ // Shared UI components — ported from reference lines 488–506.
+ // Phase 0 §0.10: theme override applied — sand→white, borders→cool gray.
+ import React, { useEffect, useRef, useState } from 'react';
+ import { T, C } from '@/lib/tokens';
+ import { I } from './icons';
+ import { INDIA_STATES } from '@/lib/india';
+ 
+ // DemoTag — "Demo / Sandbox" badge. Unchanged from reference.
+ export const DemoTag: React.FC = () => (
+   <span
+     className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full"
+     style={{ background: `${C.danger}22`, color: C.danger }}
+   >
+     Demo / Sandbox
+   </span>
+ );
+ 
+ // Pill — status badges, tags. Reference: background: `${color}1f`.
+ export const Pill: React.FC<{ color: string; children: React.ReactNode }> = ({ color, children }) => (
+   <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ background: `${color}1f`, color }}>
+     {children}
+   </span>
+ );
+ 
+// Card — the base container. Reference: background #fff, border #ece5d6.
+// Phase 0 §0.10: border shifted from #ece5d6 to #E5E7EB (cool gray on white).
+// hover (Phase C): lifts with a soft shadow for clickable cards (college
+// cards on the landing rail / search grid).
+export const Card: React.FC<{
+  className?: string;
+  style?: React.CSSProperties;
+  onClick?: () => void;
+  hover?: boolean;
+  children: React.ReactNode;
+}> = ({ className = '', style, onClick, hover = false, children }) => (
+  <div
+    className={`aur-card rounded-2xl shadow-sm min-w-0 ${hover ? 'transition-shadow hover:shadow-lg hover:-translate-y-0.5' : ''} ${className}`}
+    style={{ background: T.surface, border: `1px solid ${C.border}`, ...style }}
+    onClick={onClick}
+  >
+    {children}
+  </div>
+);
+
+// Btn — primary CTA. Reference tones: jade, copper, midnight, danger.
+// New roles (tokens.ts): trust (primary, non-conversion), growth (success),
+// action (high-value CTAs only — Apply Now / Check Eligibility / Log in).
+// Default tone is trust blue (user-directed deviation 2026-09-25): every
+// portal's default button is primary blue; growth stays for success moments
+// and action for conversion CTAs.
+//
+// SUPERSEDED 2026-10-04 (user request): every non-destructive button is orange
+// #FF6600 across the web client. All solid/outline tones except `danger` map to
+// T.action; `danger` stays red as the destructive/irreversible signal (Delete /
+// Suspend / Reject). Ghost stays neutral. Links and focus rings still use
+// T.trust — only buttons changed. See AGENTS.md §3.8a.
+type Tone = 'jade' | 'copper' | 'midnight' | 'danger' | 'trust' | 'growth' | 'action';
+type Variant = 'solid' | 'outline' | 'ghost';
+// Enterprise button scale (user-directed 2026-09-25): sm = dense data rows,
+// md = current/default 44px touch target, lg = hero conversion CTAs.
+type Size = 'sm' | 'md' | 'lg';
+
+const toneMap: Record<Tone, string> = {
+  jade: T.action,
+  copper: T.action,
+  midnight: T.action,
+  danger: C.danger,
+  trust: T.action,
+  growth: T.action,
+  action: T.action,
+};
+
+const SIZE_CLASS: Record<Size, string> = {
+  sm: 'text-xs px-3 py-1.5 min-h-[32px]',
+  md: 'text-sm px-4 py-2 min-h-[44px]',
+  lg: 'text-base px-5 py-2.5 min-h-[48px]',
+};
+
+export const Btn: React.FC<{
+  tone?: Tone;
+  variant?: Variant;
+  size?: Size;
+  full?: boolean;
+  className?: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  title?: string;
+  'aria-haspopup'?: React.AriaAttributes['aria-haspopup'];
+  children: React.ReactNode;
+}> = ({ tone = 'trust', variant = 'solid', size = 'md', full = false, className = '', onClick, disabled, title, 'aria-haspopup': ariaHasPopup, children }) => {
+  const bg = toneMap[tone] || '#fff';
+  const style: React.CSSProperties =
+    variant === 'solid'
+      ? { background: bg, color: '#fff' }
+      : variant === 'outline'
+        ? { background: 'transparent', color: bg, border: `1px solid ${bg}` }
+        : { background: C.bubble, color: T.charcoal };
+  return (
+    <button
+      className={`font-semibold rounded-xl outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 disabled:opacity-40 ${SIZE_CLASS[size]} ${full ? 'w-full' : ''} ${className}`}
+      style={style}
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      aria-haspopup={ariaHasPopup}
+    >
+      {children}
+    </button>
+  );
+};
+ 
+// Modal — overlay dialog. Reference lines 497–501.
+// Mobile: viewport-safe height (calc(100dvh - spacing)), padded container so
+// the sheet never exceeds the visible screen on notched phones; the header
+// stays sticky while the body scrolls.
+export const Modal: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  wide?: boolean;
+  children: React.ReactNode;
+}> = ({ open, onClose, title, wide, children }) => {
+  if (!open) return null;
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ background: '#00000066' }}
+      onClick={onClose}
+    >
+      <div
+        className="rounded-2xl w-full overflow-hidden flex flex-col"
+        style={{
+          background: '#fff',
+          maxWidth: wide ? '42rem' : '28rem',
+          maxHeight: 'calc(100dvh - 2rem)',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div
+          className="flex items-center justify-between px-5 py-4 border-b shrink-0"
+          style={{ background: '#fff', borderColor: C.border }}
+        >
+          <p className="font-bold text-sm" style={{ color: T.midnight }}>
+            {title}
+          </p>
+          <button onClick={onClose} aria-label="Close dialog">
+            <I.X size={18} color={C.muted} />
+          </button>
+        </div>
+        <div className="p-5 overflow-y-auto min-h-0">{children}</div>
+      </div>
+    </div>
+  );
+};
+ 
+ // Field — labeled form field wrapper. The generated id connects the visible
+ // label to inputs/selects without requiring every caller to duplicate ids.
+ // `required` renders the red mandatory asterisk (and an SR-only "(required)")
+ // so the star is not the only cue for screen readers.
+ export const Field: React.FC<{ label?: string; required?: boolean; error?: string; info?: React.ReactNode; children: React.ReactNode }> = ({ label, required, error, info, children }) => {
+   const generatedId = React.useId();
+   const controlId = React.isValidElement<{ id?: string }>(children)
+     ? children.props.id || generatedId
+     : generatedId;
+   const child = React.isValidElement<{ id?: string; 'aria-invalid'?: boolean }>(children)
+     ? React.cloneElement(children, { id: controlId, 'aria-invalid': error ? true : undefined })
+     : children;
+   return (
+     <div>
+       {(label || info) && (
+         <div className="flex items-center gap-1 mb-1">
+           {label && (
+             <label htmlFor={controlId} className="text-xs font-medium" style={{ color: C.body }}>
+               {label}
+               {required && <span aria-hidden className="text-red-500"> *</span>}
+               {required && <span className="sr-only"> (required)</span>}
+             </label>
+           )}
+           {info}
+         </div>
+       )}
+       {child}
+       {error && <p className="mt-1 text-xs" style={{ color: C.danger }}>{error}</p>}
+     </div>
+   );
+ };
+ 
+// TInput — text input. Phase A fix: white surface bg + visible border +
+// trust-blue focus ring (the reported "mingles with bg" bug — never render an
+// input the same color as the page). className is merged so callers can extend
+// instead of clobbering the base styles (props spread last only for value/onChange).
+export const TInput: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = ({ className = '', style, ...props }) => (
+  <input
+    className={`aur-input w-full rounded-xl px-3 py-2.5 text-sm outline-none min-h-[44px] ${className}`}
+    style={style}
+    {...props}
+  />
+);
+
+// TSelect — select dropdown. Same Phase A fix as TInput.
+export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = ({ className = '', style, children, ...props }) => (
+  <select
+    className={`aur-input w-full rounded-xl px-3 py-2.5 text-sm outline-none min-h-[44px] ${className}`}
+    style={style}
+    {...props}
+  >
+    {children}
+  </select>
+);
+ 
+ // Unavailable — grey italic placeholder for missing data (reference line 519).
+ export const Unavailable: React.FC<{ label?: string }> = ({ label = 'Information not available yet.' }) => (
+   <p className="text-xs italic flex items-center gap-1.5" style={{ color: C.faint }}>
+     <I.Info size={12} /> {label}
+   </p>
+ );
+ 
+ // ToggleAvail — startup availability status pill (reference line 522).
+ export const ToggleAvail: React.FC<{ value?: string }> = ({ value }) => {
+   const map: Record<string, [string, string]> = {
+     available: ['Available', T.jade],
+     not_available: ['Not Available', C.danger],
+     not_provided: ['Information Not Provided', C.faint],
+   };
+   const [text, color] = map[value || 'not_provided'] || map.not_provided;
+   return <Pill color={color}>{text}</Pill>;
+ };
+ 
+ // YesNo — jade/copper/neutral pill (reference line 527).
+ export const YesNo: React.FC<{ value?: boolean }> = ({ value }) => {
+   if (value === true) return <Pill color={T.jade}>Yes</Pill>;
+   if (value === false) return <Pill color={C.danger}>No</Pill>;
+   return <Pill color={C.faint}>Not specified</Pill>;
+ };
+ 
+ type SelectOption = { value: string; label: string };
+ 
+ // SearchSelect — filterable dropdown (reference line 507).
+ export const SearchSelect: React.FC<{
+   id?: string;
+   options: SelectOption[];
+   value?: string;
+   onChange: (v: string) => void;
+   placeholder?: string;
+   disabled?: boolean;
+   emptyText?: string;
+ }> = ({ id, options, value, onChange, placeholder = 'Search…', disabled = false, emptyText = 'No options available yet.' }) => {
+   const [open, setOpen] = useState(false);
+   const [q, setQ] = useState('');
+   const selected = options.find((o) => o.value === value);
+   const filtered = options.filter((o) => o.label.toLowerCase().includes(q.toLowerCase()));
+   return (
+     <div className="relative">
+        <button
+          id={id}
+          type="button"
+          disabled={disabled}
+          onClick={() => setOpen(!open)}
+          className="aur-input w-full rounded-xl px-3 py-2.5 text-sm text-left flex items-center justify-between gap-2 disabled:opacity-50 min-h-[44px]"
+          style={{
+            color: selected ? T.charcoal : C.faint,
+          }}
+        >
+         {selected ? selected.label : placeholder}
+         <I.ArrowR size={13} style={{ transform: open ? 'rotate(90deg)' : 'rotate(0deg)' }} />
+       </button>
+       {open && (
+         <div
+           className="absolute z-20 mt-1 w-full rounded-xl shadow-2xl max-h-56 overflow-y-auto"
+           style={{ background: '#fff', border: `1px solid ${C.border}` }}
+         >
+           <div className="p-2 sticky top-0" style={{ background: '#fff' }}>
+             <TInput autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" />
+           </div>
+           {options.length === 0 ? (
+             <p className="text-xs px-3 py-3" style={{ color: C.faint }}>
+               {emptyText}
+             </p>
+           ) : filtered.length === 0 ? (
+             <p className="text-xs px-3 py-3" style={{ color: C.faint }}>
+               No matches.
+             </p>
+           ) : (
+             filtered.map((o) => (
+               <button
+                 key={o.value}
+                 type="button"
+                 onClick={() => {
+                   onChange(o.value);
+                   setOpen(false);
+                   setQ('');
+                 }}
+                 className="w-full text-left px-3 py-2 text-sm hover:opacity-80"
+                  style={{ color: T.charcoal, background: o.value === value ? `${T.trust}14` : 'transparent' }}
+               >
+                 {o.label}
+               </button>
+             ))
+           )}
+         </div>
+       )}
+     </div>
+   );
+ };
+ 
+ // SelectMenu — shared Lumina dropdown (user-directed 2026-10-11, §6.1c / §6.1aq).
+ // Replaces every native <select> on the landing hero (location pill) and the
+ // Super Admin panels with one modern, keyboard-accessible listbox. No new npm
+ // dependency — plain React. The default trigger is an aur-input-style button;
+ // callers may pass `renderTrigger` for a bespoke trigger (the landing pill) and
+ // `options` may include a leading empty-value option ("All India") when the
+ // choice is optional. Radii follow §3.8b (panel rounded-2xl, trigger rounded-xl).
+ export const SelectMenu: React.FC<{
+   options: SelectOption[];
+   value: string;
+   onChange: (v: string) => void;
+   placeholder?: string;
+   disabled?: boolean;
+   id?: string;
+   className?: string;
+   triggerClassName?: string;
+   panelClassName?: string;
+   emptyText?: string;
+   ariaLabel?: string;
+   renderTrigger?: (p: { open: boolean; label: string }) => React.ReactNode;
+ }> = ({
+   options, value, onChange, placeholder = 'Select…', disabled = false, id,
+   className = '', triggerClassName = '', panelClassName = '',
+   emptyText = 'No options available yet.', ariaLabel, renderTrigger,
+ }) => {
+   const [open, setOpen] = useState(false);
+   const [activeIndex, setActiveIndex] = useState(0);
+   const rootRef = useRef<HTMLDivElement>(null);
+   const panelRef = useRef<HTMLDivElement>(null);
+   const selected = options.find((o) => o.value === value);
+   const label = selected ? selected.label : placeholder;
+
+   useEffect(() => {
+     if (!open) return;
+     const onPointerDown = (e: PointerEvent) => {
+       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+     };
+     document.addEventListener('pointerdown', onPointerDown);
+     return () => document.removeEventListener('pointerdown', onPointerDown);
+   }, [open]);
+
+   // Seed the active row from the current value each time the panel opens, without
+   // resetting it on the re-renders that follow (options are re-created inline by
+   // most callers, so depending on them would break arrow-key navigation).
+   useEffect(() => {
+     if (!open) return;
+     setActiveIndex(Math.max(0, options.findIndex((o) => o.value === value)));
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [open]);
+
+   useEffect(() => {
+     if (!open) return;
+     const el = panelRef.current?.children[activeIndex] as HTMLElement | undefined;
+     el?.scrollIntoView({ block: 'nearest' });
+   }, [activeIndex, open]);
+
+   const choose = (v: string) => { onChange(v); setOpen(false); };
+
+   const onKeyDown = (e: React.KeyboardEvent) => {
+     if (e.key === 'ArrowDown') {
+       e.preventDefault();
+       if (!open) setOpen(true);
+       else setActiveIndex((i) => Math.min(options.length - 1, i + 1));
+     } else if (e.key === 'ArrowUp') {
+       e.preventDefault();
+       setActiveIndex((i) => Math.max(0, i - 1));
+     } else if (e.key === 'Home') {
+       e.preventDefault();
+       setActiveIndex(0);
+     } else if (e.key === 'End') {
+       e.preventDefault();
+       setActiveIndex(options.length - 1);
+     } else if (e.key === 'Enter' || e.key === ' ') {
+       e.preventDefault();
+       if (open && options[activeIndex]) choose(options[activeIndex].value);
+       else setOpen(true);
+     } else if (e.key === 'Escape') {
+       setOpen(false);
+     }
+   };
+
+   return (
+     <div ref={rootRef} className={`relative ${className}`}>
+       <button
+         type="button"
+         id={id}
+         disabled={disabled}
+         onClick={() => setOpen((o) => !o)}
+         onKeyDown={onKeyDown}
+         aria-haspopup="listbox"
+         aria-expanded={open}
+         aria-label={ariaLabel}
+         className={
+           triggerClassName ||
+           'aur-input flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-sm disabled:opacity-50'
+         }
+         style={renderTrigger ? undefined : { color: selected ? T.charcoal : C.faint }}
+       >
+         {renderTrigger ? (
+           renderTrigger({ open, label })
+         ) : (
+           <>
+             <span className="truncate">{label}</span>
+             <I.ChevronDown size={14} className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+           </>
+         )}
+       </button>
+       {open && (
+         <div
+           ref={panelRef}
+           role="listbox"
+           aria-label={ariaLabel}
+           className={`absolute left-0 right-0 top-full z-50 mt-1 max-h-72 overflow-y-auto rounded-2xl bg-white py-1.5 shadow-xl ring-1 ring-black/5 ${panelClassName}`}
+         >
+           {options.length === 0 ? (
+             <p className="px-3 py-2 text-xs" style={{ color: C.faint }}>{emptyText}</p>
+           ) : (
+             options.map((o, i) => {
+               const isSelected = o.value === value;
+               return (
+                 <button
+                   key={o.value === '' ? '__all__' : o.value}
+                   type="button"
+                   role="option"
+                   aria-selected={isSelected}
+                   onMouseEnter={() => setActiveIndex(i)}
+                   onClick={() => choose(o.value)}
+                   className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm ${
+                     i === activeIndex ? 'bg-lumina-primary/10' : ''
+                   }`}
+                   style={{ color: T.charcoal }}
+                 >
+                   <span className="truncate">{o.label}</span>
+                   {isSelected && <I.Check size={14} className="shrink-0 text-lumina-primary" />}
+                 </button>
+               );
+             })
+           )}
+         </div>
+       )}
+     </div>
+   );
+ };
+
+ // GeoLocateButton — reverse-geocode via Nominatim (reference line 534).
+ export const GeoLocateButton: React.FC<{
+   onResolve: (loc: { state: string; district: string; city: string }) => void;
+ }> = ({ onResolve }) => {
+   const [status, setStatus] = useState<'idle' | 'locating' | 'done' | 'error'>('idle');
+   const [msg, setMsg] = useState('');
+   function locate() {
+     if (!navigator.geolocation) {
+       setStatus('error');
+       setMsg('Geolocation is not supported on this device.');
+       return;
+     }
+     setStatus('locating');
+     setMsg('');
+     navigator.geolocation.getCurrentPosition(
+       async (pos) => {
+         try {
+           const { latitude, longitude } = pos.coords;
+           const res = await fetch(
+             `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=10&addressdetails=1`,
+           );
+           const data = await res.json();
+           const addr = data.address || {};
+           const matchedState = INDIA_STATES.find(
+             (s) => s.toLowerCase() === String(addr.state || '').toLowerCase(),
+           );
+           onResolve({
+             state: matchedState || addr.state || '',
+             district: addr.state_district || addr.county || '',
+             city: addr.city || addr.town || addr.village || addr.county || '',
+           });
+           setStatus('done');
+           setMsg('Location detected — review and save below.');
+         } catch {
+           setStatus('error');
+           setMsg('Could not resolve your location automatically. Please select manually.');
+         }
+       },
+       () => {
+         setStatus('error');
+         setMsg('Location permission denied — you can select your location manually below.');
+       },
+       { timeout: 10000 },
+     );
+   }
+   return (
+     <div className="flex items-center gap-3 flex-wrap pb-1">
+        <Btn
+          variant="outline"
+          tone="trust"
+          className="!text-xs"
+          onClick={locate}
+          disabled={status === 'locating'}
+        >
+         <I.MapPin size={12} className="inline mr-1" />
+         {status === 'locating' ? 'Locating…' : 'Use my current location'}
+       </Btn>
+       {msg && (
+         <span className="text-xs" style={{ color: status === 'error' ? C.danger : T.jade }}>
+           {msg}
+         </span>
+       )}
+     </div>
+   );
+ };
+ 
+ // ChatInput — message composer (reference line 937).
+ export const ChatInput: React.FC<{ onSend: (text: string) => void }> = ({ onSend }) => {
+   const [v, setV] = useState('');
+   function send() {
+     if (v.trim()) {
+       onSend(v);
+       setV('');
+     }
+   }
+   return (
+     <div className="flex gap-2">
+       <TInput
+         value={v}
+         onChange={(e) => setV(e.target.value)}
+         placeholder="Type a message…"
+         className="flex-1 !py-2 !text-xs"
+         onKeyDown={(e) => {
+           if (e.key === 'Enter' && v.trim()) send();
+         }}
+       />
+       <button
+         onClick={send}
+          className="rounded-xl px-3"
+          style={{ background: T.action }}
+       >
+         <I.Send size={14} color="#fff" />
+       </button>
+     </div>
+   );
+ };
+
+// ─── Phase C additions (landing/search/cutoff/analytics pages) ───────────────
+
+// Skeleton — loading placeholder shimmer.
+export const Skeleton: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <div
+    className={`animate-pulse rounded-md bg-lumina-muted ${className}`}
+  />
+);
+
+// EmptyState — friendly empty/error placeholder with optional icon + action.
+export const EmptyState: React.FC<{
+  title: string;
+  description?: string;
+  icon?: React.ReactNode;
+  action?: React.ReactNode;
+}> = ({ title, description, icon, action }) => (
+  <Card className="p-10 text-center">
+    {icon && (
+      <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-100 to-teal-100 text-lumina-primary dark:from-emerald-950/50 dark:to-teal-950/50">
+        {icon}
+      </div>
+    )}
+    <p className="font-bold text-lumina-foreground">{title}</p>
+    {description && (
+      <p className="mx-auto mt-1.5 max-w-sm text-sm text-lumina-muted-foreground">{description}</p>
+    )}
+    {action && <div className="mt-5 flex justify-center">{action}</div>}
+  </Card>
+);
+
+// SectionHeader — section title with an optional subtitle and "View all" link
+// (landing page). subtitle and viewAllLabel are optional, so existing callers
+// that pass only title/onViewAll are unaffected.
+export const SectionHeader: React.FC<{
+  title: string;
+  subtitle?: string;
+  viewAllLabel?: string;
+  onViewAll?: () => void;
+}> = ({ title, subtitle, viewAllLabel = 'View all →', onViewAll }) => (
+  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-4">
+    <div>
+      <h2 className="text-2xl font-bold tracking-tight" style={{ color: T.ink }}>{title}</h2>
+      {subtitle && (
+        <p className="text-sm mt-0.5" style={{ color: T.muted }}>{subtitle}</p>
+      )}
+    </div>
+    {onViewAll && (
+      <button
+        onClick={onViewAll}
+        className="text-sm font-semibold hover:opacity-80"
+        style={{ color: T.trust }}
+      >
+        {viewAllLabel}
+      </button>
+    )}
+  </div>
+);
+
+// CardRail — horizontal snap-scroll rail of cards (landing page).
+export const CardRail: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="flex gap-4 overflow-x-auto px-4 sm:px-5 lg:px-6 max-w-6xl mx-auto pb-3 snap-x">
+    {children}
+  </div>
+);
+
+// StatCard — analytics stat tile with an accent-colored icon.
+export const StatCard: React.FC<{
+  label: string;
+  value: React.ReactNode;
+  icon?: React.ReactNode;
+  accent?: string;
+  hint?: string;
+  info?: React.ReactNode;
+}> = ({ label, value, icon, accent, hint, info }) => (
+  <Card className="p-4">
+    <div className="flex items-start justify-between">
+      <div>
+        <div className="flex items-center gap-1">
+          <p className="text-xs font-medium" style={{ color: C.body }}>{label}</p>
+          {info}
+        </div>
+        <p className="text-2xl font-extrabold mt-1" style={{ color: T.ink }}>{value}</p>
+        {hint && <p className="text-[11px] mt-1" style={{ color: C.muted }}>{hint}</p>}
+      </div>
+      {icon && (
+        <div
+          className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+          style={{ background: accent ? `${accent}14` : `${T.trust}14`, color: accent || T.trust }}
+        >
+          {icon}
+        </div>
+      )}
+    </div>
+  </Card>
+);
+
+// ExpandableDescription — clamps long text to N lines with a show more/less
+// toggle (college detail eligibility + review cards).
+export const ExpandableDescription: React.FC<{
+  text: string;
+  lines?: number;
+  className?: string;
+}> = ({ text, lines = 2, className = '' }) => {
+  const [expanded, setExpanded] = useState(false);
+  const clampStyle: React.CSSProperties = {
+    display: '-webkit-box',
+    WebkitLineClamp: lines,
+    WebkitBoxOrient: 'vertical',
+    overflow: 'hidden',
+  };
+  return (
+    <div className={className}>
+      <p className="text-xs leading-relaxed" style={{ ...clampStyle, ...(expanded ? {} : clampStyle) }}>
+        {text}
+      </p>
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="text-[11px] font-semibold mt-1 hover:opacity-80"
+        style={{ color: T.trust }}
+      >
+        {expanded ? 'Show less' : 'Show more'}
+      </button>
+    </div>
+  );
+};
+
+// ActionGroup — a responsive button cluster (mobile-responsive plan §1): stacks
+// full-width on phones, becomes a horizontal row from md up. Add a `right` prop
+// to align the cluster to the right edge on desktop.
+export const ActionGroup: React.FC<{
+  right?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}> = ({ right, className = '', children }) => (
+  <div className={`aur-action-group ${right ? 'md:justify-end' : ''} ${className}`}>{children}</div>
+);
+
+ // Inline help primitive barrel re-export (user-directed 2026-09-30).
+ // Placed last so the Modal binding above is defined before info-button resolves.
+ export { InfoButton } from './info-button';
+ export type { HelpEntry, HelpImpact } from './info-button';
+ export { FriendlyError } from './friendly-error';
+ export type { FriendlyErrorProps } from './friendly-error';

@@ -26,10 +26,7 @@ import {
   useReviewGuide,
   useSetGuideAccess,
   useStudentGuide,
-  useStudentWallet,
 } from "@/features/guide/hooks";
-
-const REQUEST_FEE = 100;
 
 const statusLabel: Record<string, string> = {
   requested: "Waiting for a consultant",
@@ -47,7 +44,6 @@ export function StudentGuides() {
   const dash = useStudentGuide(isStudent);
   const request = useCreateGuidanceRequest();
   const access = useSetGuideAccess();
-  const wallet = useStudentWallet(isStudent);
   const cancel = useCancelGuidanceRequest();
   const review = useReviewGuide();
 
@@ -74,7 +70,7 @@ export function StudentGuides() {
   }, [college, paramCollegeId, preselected.data]);
 
   const error =
-    dash.error || wallet.error || request.error || access.error || cancel.error || review.error;
+    dash.error || request.error || access.error || cancel.error || review.error;
 
   return (
     <LuminaPageShell className="space-y-6">
@@ -91,30 +87,14 @@ export function StudentGuides() {
       {isStudent && (
         <StudentCard>
           <StudentCardHeader>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-sm font-bold uppercase tracking-wide">
-                  Guidance credits
-                </p>
-                <StudentCardTitle className="mt-1">
-                  {wallet.data?.balance ?? 0} credits
-                </StudentCardTitle>
-              </div>
-              <StudentBadge variant="info">Sandbox ledger</StudentBadge>
-            </div>
-          </StudentCardHeader>
-          <StudentCardContent>
-            <p className="text-sm text-lumina-muted-foreground">
-              Requests cost {REQUEST_FEE} credits. You received 500 free credits
-              when your account opened — there is no top-up.
+            <p className="text-sm font-bold uppercase tracking-wide">
+              Guidance is free
             </p>
-            {!!wallet.data?.holds.filter((h) => h.status === "held").length && (
-              <p className="mt-2 text-sm text-lumina-muted-foreground">
-                {wallet.data.holds.filter((h) => h.status === "held").length}{" "}
-                request(s) holding {REQUEST_FEE} credits in escrow.
-              </p>
-            )}
-          </StudentCardContent>
+            <p className="mt-1 text-sm text-lumina-muted-foreground">
+              You pay nothing for guidance and contact is shared only when you
+              grant access.
+            </p>
+          </StudentCardHeader>
         </StudentCard>
       )}
 
@@ -203,9 +183,7 @@ export function StudentGuides() {
                 )
               }
             >
-              {request.isPending
-                ? "Sending…"
-                : `Send request · ${REQUEST_FEE} credits`}
+              {request.isPending ? "Sending…" : "Send request — free"}
             </Btn>
           </StudentCardContent>
         </StudentCard>
@@ -266,8 +244,7 @@ export function StudentGuides() {
                       {r.guide_name || r.college_name || "Guidance request"}
                     </p>
                     <p className="text-xs text-lumina-muted-foreground">
-                      {r.college_name || "General guidance"} · {r.fee_credits}{" "}
-                      credits
+                      {r.college_name || "General guidance"}
                     </p>
                   </div>
                   <StudentBadge variant={studentStatusVariant(r.status)}>
@@ -281,7 +258,7 @@ export function StudentGuides() {
                     tone="danger"
                     onClick={() => cancel.mutate(r.id)}
                   >
-                    Cancel & refund
+                    Cancel request
                   </Btn>
                 )}
                 {r.status === "completed" && r.guide_id && reviewRequest !== r.id && (

@@ -15,10 +15,10 @@ import (
 	"github.com/aarvethu/server/internal/platform/realtime"
 )
 
-// guidanceFeeCredits is the flat price a student pays (held in escrow) for one
-// guidance request and, symmetrically, the price a consultant pays to acquire
-// the resulting lead and again to reveal the student's phone.
-const guidanceFeeCredits = 100
+// guidanceFeeCredits is the price a student pays for guidance. V4.0 §13:
+// student guidance is 100% free — there is no escrow hold, no acquisition
+// charge and no phone-reveal charge (AGENTS.md §0.0).
+const guidanceFeeCredits = 0
 
 // Landing capture validation mirrors identity's student-mobile and email rules.
 var (
@@ -146,8 +146,9 @@ func validateProfilePatch(in GuideProfilePatch) error {
 	return nil
 }
 
-// RequestGuidanceForStudent creates a guide-agnostic guidance request, holds
-// the flat fee in escrow, and broadcasts it as an open lead to every consultant.
+// RequestGuidanceForStudent creates a guide-agnostic guidance request and
+// broadcasts it as an open lead to every consultant. Free to students: no
+// escrow hold is placed (V4.0 §13).
 func (s *Service) RequestGuidanceForStudent(ctx context.Context, tx pgx.Tx, studentID string, in GuidanceRequestInput) (*GuidanceRequest, error) {
 	if err := validateGuidanceInput(in); err != nil {
 		return nil, err
@@ -158,12 +159,6 @@ func (s *Service) RequestGuidanceForStudent(ctx context.Context, tx pgx.Tx, stud
 	}
 	req, err := s.repo.CreateGuidanceRequest(ctx, tx, studentID, name, email, "", in.CollegeID, strings.TrimSpace(in.StudentNote), guidanceFeeCredits)
 	if err != nil {
-		return nil, err
-	}
-	if err := s.credits.Hold(ctx, tx, studentID, req.ID, req.FeeCredits); err != nil {
-		if strings.Contains(err.Error(), "insufficient AARVETHU Credits") {
-			return nil, phttp.NewConflict("insufficient AARVETHU Credits")
-		}
 		return nil, err
 	}
 	lead, err := s.repo.CreateGuidanceLead(ctx, tx, req)
@@ -262,17 +257,7 @@ func (s *Service) CancelRequest(ctx context.Context, tx pgx.Tx, studentID, reque
 	if err != nil {
 		return nil, err
 	}
-	// A landing-originated request holds no escrow (fee_credits = 0), so there is
-	// nothing to refund. Only paid requests own a credit hold.
-	fee, err := s.repo.RequestFeeCredits(ctx, tx, req.ID)
-	if err != nil {
-		return nil, err
-	}
-	if fee > 0 {
-		if err := s.credits.Refund(ctx, tx, req.ID); err != nil {
-			return nil, err
-		}
-	}
+	// V4.0: guidance holds no escrow, so cancellation refunds nothing.
 	if s.pub != nil {
 		s.pub.PublishAfterCommit(ctx, realtime.NotifTopic(req.StudentEmail), `{"reason":"guidance-cancelled"}`)
 	}
@@ -291,17 +276,8 @@ func (s *Service) CompleteRequest(ctx context.Context, tx pgx.Tx, guideID, crmID
 	if !allowed || current.RequestID == "" {
 		return nil, phttp.NewConflict("guidance can be completed only after application submission")
 	}
-	// A landing-originated request holds no escrow, so completion settles no
-	// payout. Only paid requests own a credit hold to capture.
-	fee, err := s.repo.RequestFeeCredits(ctx, tx, current.RequestID)
-	if err != nil {
-		return nil, err
-	}
-	if fee > 0 {
-		if err := s.credits.Capture(ctx, tx, current.RequestID); err != nil {
-			return nil, err
-		}
-	}
+	// V4.0: completion settles no payout — AARVETHU pays no guide commission
+	// and guidance holds no escrow (AGENTS.md §0.0).
 	req, err := s.repo.CompleteRequest(ctx, tx, guideID, crmID)
 	if errors.Is(err, ErrConflict) {
 		return nil, phttp.NewConflict("guidance request is not acquired or the application is not submitted")

@@ -24,3 +24,6 @@ server/migrate
 server/bin/
 *.test
 *.out
+
+# ---- Agent tooling (local, machine-specific paths) ----
+.perch/

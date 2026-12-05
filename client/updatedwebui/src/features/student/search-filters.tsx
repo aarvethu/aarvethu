@@ -1,0 +1,247 @@
+// features/student/search-filters.tsx — desktop filter sidebar for the student
+// search page (redesign §6.1f). Mirrors the image's five groups verbatim:
+//
+//   Location         → real states from the verified set (select)
+//   Fee range        → DualRange (₹0 ↔ ₹10,00,000+) → minFee/maxFee
+//   Institution type → OWNERSHIP_TYPES enum labels (single-select radio-like),
+//                      counts from GET /colleges/facets (migration 030)
+//   Course level     → UG/PG/Diploma/PhD, counts from /colleges/facets
+//   Popular streams  → institution-type buckets with icons, counts from
+//                      GET /colleges/categories (real, §6.1c)
+//
+// All counts are REAL (AGENTS.md §3.4) and the ownership/course-level counts
+// come from the same CASE/normalization as the /colleges filter, so the sidebar
+// and the results it filters can never disagree.
+
+import { useState } from 'react';
+import { T, C } from '@/lib/tokens';
+import { Card } from '@/components/ui';
+import { I } from '@/components/ui/icons';
+import { TSelect } from '@/components/ui';
+import { DualRange } from '@/components/ui/dual-range';
+import { OWNERSHIP_TYPES } from '@/lib/india';
+import { categoryVisual, categoryDisplayName } from '@/lib/category-icons';
+import { useCollegeCategories } from '@/hooks/use-college-categories';
+import type { SearchFacets, SearchFacetCount } from '@/hooks/use-search-facets';
+import type { CategoryCount } from '@/hooks/use-college-categories';
+
+export const COURSE_LEVELS = ['UG', 'PG', 'Diploma', 'PhD'] as const;
+export const FEE_MAX = 1000000;
+export const FEE_STEP = 50000;
+
+// Map the image's "Institution type" enum labels to their normalized DB
+// ownership value (mirrors server normalizeOwnership in catalog/handler.go) so
+// the displayed count matches what the /colleges filter actually returns.
+export function ownershipDbValue(label: string): string {
+  if (label === 'Deemed University') return 'Deemed';
+  if (label === 'Autonomous') return 'Autonomous College';
+  return label;
+}
+
+function countFor(list: SearchFacetCount[] | undefined, value: string): number {
+  return list?.find((c) => c.value.toLowerCase() === value.toLowerCase())?.count ?? 0;
+}
+
+function fmtMoney(n: number): string {
+  if (n >= FEE_MAX) return '₹10,00,000+';
+  return '₹' + Number(n).toLocaleString('en-IN');
+}
+
+const SectionLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <p className="text-sm font-bold mb-2" style={{ color: T.ink }}>{children}</p>
+);
+
+// Single-select "checkbox" row (radio-like per D3 — the backend filters are
+// single-valued). Shows a real count when provided.
+const FilterRow: React.FC<{
+  label: string;
+  active: boolean;
+  count?: number;
+  onClick: () => void;
+}> = ({ label, active, count, onClick }) => (
+  <label
+    className="relative flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg cursor-pointer select-none"
+    style={active ? { background: `${T.trust}12` } : undefined}
+  >
+    <span className="flex items-center gap-2 text-sm" style={{ color: active ? T.trust : T.body }}>
+      <span
+        className="w-4 h-4 rounded border flex items-center justify-center shrink-0"
+        style={{
+          borderColor: active ? T.trust : C.border,
+          background: active ? T.trust : 'transparent',
+        }}
+      >
+        {active && <I.Check size={11} color="#fff" />}
+      </span>
+      <span className={active ? 'font-semibold' : ''}>{label}</span>
+    </span>
+    {typeof count === 'number' && (
+      <span className="text-xs tabular-nums" style={{ color: active ? T.trust : C.muted }}>{count}</span>
+    )}
+    {/* The real input spans the whole row (visually hidden, still clickable and
+        keyboard-focusable) so the custom checkbox is fully accessible. */}
+    <input
+      type="checkbox"
+      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+      checked={active}
+      onChange={onClick}
+      aria-label={label}
+    />
+  </label>
+);
+
+export const SearchFilters: React.FC<{
+  state: string;
+  onState: (v: string) => void;
+  ownership: string;
+  onOwnership: (v: string) => void;
+  type: string;
+  onType: (v: string) => void;
+  courseLevel: string;
+  onCourseLevel: (v: string) => void;
+  minFee: number;
+  maxFee: number;
+  onMinFee: (v: number) => void;
+  onMaxFee: (v: number) => void;
+  states: string[];
+  facets?: SearchFacets;
+  onClear: () => void;
+}> = ({
+  state, onState, ownership, onOwnership, type, onType,
+  courseLevel, onCourseLevel, minFee, maxFee, onMinFee, onMaxFee,
+  states, facets, onClear,
+}) => {
+  const { data: categories } = useCollegeCategories();
+  const streams: CategoryCount[] = categories ?? [];
+  const [showAllStreams, setShowAllStreams] = useState(false);
+  const visibleStreams = showAllStreams ? streams : streams.slice(0, 4);
+  const hasMoreStreams = streams.length > 4;
+  // If a deep-linked institution type is hidden behind "Show more", auto-expand.
+  const deepLinkHidden = type !== '' && !visibleStreams.some((s) => (s.slug ?? s.category) === type);
+
+  return (
+    <Card className="p-4 lg:p-5">
+      <div className="flex items-center justify-between mb-4">
+        <p className="font-bold" style={{ color: T.ink }}>Filters</p>
+        <button className="text-xs font-semibold" style={{ color: T.trust }} onClick={onClear}>
+          Clear all
+        </button>
+      </div>
+
+      <div className="space-y-6">
+        {/* Location */}
+        <div>
+          <SectionLabel>Location</SectionLabel>
+          <TSelect value={state} onChange={(e) => onState(e.target.value)} aria-label="Search city or state">
+            <option value="">All India</option>
+            {states.map((s) => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </TSelect>
+        </div>
+
+        {/* Fee range */}
+        <div>
+          <SectionLabel>Fee range (per year)</SectionLabel>
+          <DualRange
+            min={0}
+            max={FEE_MAX}
+            step={FEE_STEP}
+            minVal={Math.min(minFee, maxFee)}
+            maxVal={Math.max(minFee, maxFee)}
+            onChange={(lo, hi) => {
+              onMinFee(lo);
+              onMaxFee(hi);
+            }}
+            format={fmtMoney}
+            ariaLabels={{ min: 'Minimum fee', max: 'Maximum fee' }}
+          />
+        </div>
+
+        {/* Institution type (ownership) */}
+        <div>
+          <SectionLabel>Institution type</SectionLabel>
+          <div className="space-y-0.5">
+            {OWNERSHIP_TYPES.map((label) => {
+              const db = ownershipDbValue(label);
+              const count = countFor(facets?.ownership, db);
+              return (
+                <FilterRow
+                  key={label}
+                  label={label}
+                  active={ownership === db}
+                  count={count}
+                  onClick={() => onOwnership(ownership === db ? '' : db)}
+                />
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Course level */}
+        <div>
+          <SectionLabel>Course level</SectionLabel>
+          <div className="space-y-0.5">
+            {COURSE_LEVELS.map((lvl) => {
+              const key = lvl.toLowerCase();
+              return (
+                <FilterRow
+                  key={lvl}
+                  label={lvl}
+                  active={courseLevel === key}
+                  count={countFor(facets?.course_level, key)}
+                  onClick={() => onCourseLevel(courseLevel === key ? '' : key)}
+                />
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Popular streams (institution type) */}
+        {streams.length > 0 && (
+          <div>
+            <SectionLabel>Popular streams</SectionLabel>
+            <div className="space-y-0.5">
+              {(deepLinkHidden ? streams : visibleStreams).map((s) => {
+                const value = s.slug ?? s.category;
+                const vis = categoryVisual(s.category, s.icon, s.color);
+                const active = type === value;
+                const Icon = vis.Icon;
+                return (
+                  <label
+                    key={value}
+                    className="relative flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg cursor-pointer select-none"
+                    style={active ? { background: `${T.trust}12` } : undefined}
+                  >
+                    <span className="flex items-center gap-2 text-sm min-w-0" style={{ color: active ? T.trust : T.body }}>
+                      <Icon size={14} color={vis.color} className="shrink-0" />
+                      <span className={`truncate ${active ? 'font-semibold' : ''}`}>{categoryDisplayName(s.category)}</span>
+                    </span>
+                    <span className="text-xs tabular-nums shrink-0" style={{ color: active ? T.trust : C.muted }}>{s.count}</span>
+                    <input
+                      type="checkbox"
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                      checked={active}
+                      onChange={() => onType(active ? '' : value)}
+                      aria-label={categoryDisplayName(s.category)}
+                    />
+                  </label>
+                );
+              })}
+            </div>
+            {hasMoreStreams && !deepLinkHidden && (
+              <button
+                onClick={() => setShowAllStreams((v) => !v)}
+                className="text-xs font-semibold mt-2 flex items-center gap-1"
+                style={{ color: T.trust }}
+              >
+                {showAllStreams ? 'Show less' : 'Show more'}
+                <I.ChevronDown size={12} style={{ transform: showAllStreams ? 'rotate(180deg)' : 'none' }} />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+};

@@ -1,0 +1,493 @@
+@import "tailwindcss";
+@config "../tailwind.config.ts";
+
+/* globals.css — AARVETHU design system (user-directed amendment over Phase 0 §0.10) */
+
+/* Lumina Learning — scoped student-content tokens (student UI port,
+   docs/client-web-architecture.md §6.1q). The names are intentionally
+   prefixed: AARVETHU's public and role-shell tokens remain the source of truth
+   outside `.student-page-canvas`. HSL channels preserve Tailwind opacity
+   modifiers such as bg-lumina-primary/10. */
+:root {
+  /* Unified Lumina content surface (user-directed 2026-09-25): #FBF8F1. */
+  --lumina-background: 43 60% 96.5%;
+  --lumina-foreground: 220 9% 13%;
+  --lumina-card: 0 0% 100%;
+  --lumina-muted: 220 14% 93%;
+  --lumina-muted-foreground: 220 6% 38%;
+  --lumina-border: 220 13% 85%;
+  --lumina-primary: 160 84% 39%;
+  --lumina-secondary: 220 14% 93%;
+  --lumina-success: 142 76% 36%;
+  --lumina-warning: 47 96% 53%;
+  --lumina-info: 199 89% 48%;
+  --lumina-destructive: 0 84.2% 60.2%;
+  --lumina-card-shadow: 0 10px 40px -15px rgba(0, 0, 0, 0.09);
+  --lumina-radius: 0.625rem;
+
+  /* Growth tier matrix (user-directed 2026-09-27) — the four tier header
+     colors sampled from the reference matrix, plus the current-column tint.
+     Only these variables may name the tier palette (AGENTS §3.8). */
+  --growth-tier-basic: #14b8c6;
+  --growth-tier-standard: #0b3d3b;
+  --growth-tier-advanced: #6d9e12;
+  --growth-tier-premium: #ff9f0a;
+  --growth-tier-active: #eaf7fa;
+}
+
+.dark {
+  --lumina-background: 220 7% 9%;
+  --lumina-foreground: 220 9% 93%;
+  --lumina-card: 220 7% 13%;
+  --lumina-muted: 220 7% 18%;
+  --lumina-muted-foreground: 220 5% 56%;
+  --lumina-border: 220 7% 23%;
+  --lumina-primary: 160 84% 45%;
+  --lumina-secondary: 220 7% 18%;
+  --lumina-card-shadow: 0 10px 40px -15px rgba(0, 0, 0, 0.3);
+  --growth-tier-active: #10262c;
+}
+
+.student-page-canvas,
+.lumina-page-canvas {
+  background: hsl(var(--lumina-background));
+  color: hsl(var(--lumina-foreground));
+}
+
+/* College canvas (user-directed 2026-09-25): the former navy monochrome pin is
+   REMOVED so college content no longer resolves to dark. Content now inherits
+   the platform Lumina green primary; the dark navy sidebar chrome stays on
+   SHELL_THEMES.navy only. The class is retained as a scope hook. */
+.college-canvas {
+  --lumina-primary: 160 84% 39%;
+  --lumina-info: 199 89% 48%;
+}
+
+/* Role content flush (user-directed 2026-10-08; generalized 2026-10-08): every
+   role shell renders its header control (band search + bell, or the floating
+   console cluster) in a fixed top zone, so the first content block starts at the
+   card edge rather than after the ~48px of LuminaPageShell top padding
+   (canvas md:py-6 + shell md:p-6). This covers BOTH floating consoles and the
+   student band; public pages (outside `.role-content-flush`) keep their padding.
+   The header zone itself still reserves its own height in the sticky row. */
+.role-content-flush .lumina-page-canvas,
+.role-content-flush .student-page-canvas {
+  padding-top: 0;
+}
+.role-content-flush .lumina-page-shell,
+.role-content-flush .student-page-shell {
+  padding-top: 0;
+}
+
+/* Landing "How it works" band (user-directed 2026-10-04): scoped royal-blue
+   content palette, mirroring T.trust (#0052CC = 216 100% 40%) exactly as
+   `.college-canvas` scopes its own. Applied to the section root so every
+   `bg-lumina-primary/*`, `text-lumina-primary` and inline
+   `hsl(var(--lumina-primary) …)` inside it resolves to royal blue with zero
+   hex in page code (§3.8). */
+.hiw-trust {
+  --lumina-primary: 216 100% 40%;
+}
+
+:where(.student-page-shell *, .lumina-page-shell *) {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.student-card-hover {
+  transition-property: transform, box-shadow;
+}
+.student-card-hover:hover {
+  transform: translateY(-2px);
+}
+
+/* Compress desktop-scale utility spacing inside student content on phones. */
+@media (max-width: 639.98px) {
+  :is(.student-page-shell, .lumina-page-shell) .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 1rem;
+  }
+  :is(.student-page-shell, .lumina-page-shell) .p-6 {
+    padding: 1rem;
+  }
+  :is(.student-page-shell, .lumina-page-shell) .gap-6 {
+    gap: 1rem;
+  }
+}
+
+/* Existing traced Card panels adopt Lumina only after their page opts into the
+   generalized shell. CollegePhotoCard is a deliberate 16px browse-card
+   exception and does not use `.aur-card`. */
+.lumina-page-shell .aur-card {
+  background: hsl(var(--lumina-card));
+  border: 0 !important;
+  border-radius: 2rem;
+  box-shadow: var(--lumina-card-shadow);
+  color: hsl(var(--lumina-foreground));
+}
+
+.lumina-page-shell .aur-input {
+  background: hsl(var(--lumina-card));
+  border-color: hsl(var(--lumina-border));
+  color: hsl(var(--lumina-foreground));
+}
+.lumina-page-shell .aur-input:focus {
+  border-color: hsl(var(--lumina-primary));
+  box-shadow: 0 0 0 3px hsl(var(--lumina-primary) / 0.18);
+}
+
+/* Universal college browse grid: the landing rail's 270px reference width is
+   the minimum everywhere, collapsing safely to one column on narrow phones. */
+.aur-college-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+  gap: 1rem;
+}
+
+.college-card-media {
+  aspect-ratio: 16 / 9;
+}
+@media (min-width: 640px) {
+  .college-card-media {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+/* Enterprise type scale (user-directed 2026-09-25, 8pt baseline). ONE scale
+   for page content so headings/bodies stop drifting; steps up one notch at
+   2xl for lean-back / TV-sized viewports. */
+.type-h1 {
+  font-size: 2.125rem;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.type-h2 {
+  font-size: 1.625rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.type-h3 {
+  font-size: 1.3125rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.type-body {
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  font-weight: 400;
+}
+.type-caption {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  font-weight: 500;
+}
+@media (min-width: 1536px) {
+  .type-h1 { font-size: 2.5rem; }
+  .type-h2 { font-size: 2rem; }
+  .type-h3 { font-size: 1.5rem; }
+  .type-body { font-size: 1rem; }
+}
+
+/* Mobile-responsive foundation (mobile-responsive plan §1):
+   border-box everywhere, layout children can shrink below their content
+   width, and page-level horizontal overflow is clamped unless a component
+   opts into a bounded scroller. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html,
+body {
+  overflow-x: hidden;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  background: #FBF8F1;
+  color: #0F172A;
+  /* iOS safe-area handling — keep the page clear of notches/home indicator. */
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Shell backdrop default (Option B, user-directed 2026-09-25): every portal's
+   outer background + content surface is the ONE neutral #FBF8F1; only the
+   sidebar keeps the portal color. RoleShell paints SHELL_THEMES[theme].backdrop
+   inline (also #FBF8F1); this class only styles the pre-hydration paint. */
+.aur-shell-backdrop {
+  background: #FBF8F1;
+}
+
+/* .aur-input — shared input affordance (UI-refactor Phase A, the reported
+   search-bar bug): white surface on the #FBF8F1 page bg + trust-blue focus
+   ring. The base bg/border live HERE (not inline) so the :focus rule below
+   can override them — inline styles always beat class rules. */
+.aur-input {
+  background: #FFFFFF;
+  color: #0F172A;
+  border: 1px solid #E2E8F0;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.aur-input:focus {
+  border-color: #0052CC;
+  box-shadow: 0 0 0 3px rgba(0, 82, 204, 0.18);
+  outline: none;
+}
+
+::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 4px;
+}
+
+/* Bounded horizontal scroller — for surfaces that intentionally scroll
+   horizontally (college comparison table, tab strips, card rails). Width is
+   capped to the viewport so the scroller NEVER widens the document. */
+.aur-scroll-x {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+/* Responsive action group — a cluster of buttons that stacks vertically and
+   goes full-width on phones, back to a row from md up. */
+.aur-action-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+.aur-action-group > * {
+  width: 100%;
+}
+@media (min-width: 768px) {
+  .aur-action-group {
+    flex-direction: row;
+    align-items: center;
+  }
+  .aur-action-group > * {
+    width: auto;
+  }
+}
+
+/* Mobile/tablet responsive pass utilities (§6.1o, 2026-09-16). Each is gated
+   below lg where the mobile/tablet layout differs, and reproduces the desktop
+   value verbatim at lg+ so desktop computed CSS stays byte-identical. */
+
+/* .aur-tab-strip — one consistent horizontal tab-strip pattern (college-profile
+   tabs, applications tabs, profile section chips). Bounded scroller. The mobile
+   niceties — scroll-snap, negative-margin bleed so the active pill is never
+   clipped, a soft edge fade via mask-image, and a hidden scrollbar — apply only
+   below lg, so the desktop (≥1024px) computed layout stays byte-identical to the
+   plain `flex ... overflow-x-auto` it replaces. Callers keep their own gap (and
+   border-b) via Tailwind classes; this utility never sets one. */
+.aur-tab-strip {
+  display: flex;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+@media (max-width: 1023.98px) {
+  .aur-tab-strip {
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding: 0.25rem 0;
+    margin: 0 -0.5rem;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+    mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+  }
+  .aur-tab-strip::-webkit-scrollbar {
+    display: none;
+  }
+  .aur-tab-strip > * {
+    scroll-snap-align: start;
+  }
+}
+
+/* .aur-card-grid — replaces the search results inline `gridTemplateColumns:
+   repeat(auto-fill, minmax(240px,1fr))`. `min(240px,100%)` makes it overflow-proof
+   below 272px content width; the minmax math is identical to the inline value,
+   so desktop is unchanged. */
+.aur-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 1rem;
+}
+
+/* .aur-hero-media — college-profile hero image. 16/9 on phones (so it is never
+   taller than the viewport), 4/3 from md up (the verbatim current inline value). */
+.aur-hero-media {
+  aspect-ratio: 16 / 9;
+}
+@media (min-width: 768px) {
+  .aur-hero-media {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+/* .aur-scroll-fade — soft right-edge fade for any bounded scroller (compare
+   table affordance, bounded strips). */
+.aur-scroll-fade {
+  mask-image: linear-gradient(90deg, #000 92%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent 100%);
+}
+
+/* .aur-hide-scrollbar — clean strips on touch. */
+.aur-hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.aur-hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* .aur-bottom-nav — fixed bottom tab bar (student, <md only). Safe-area aware;
+   z-30 keeps it below Modal/drawer (z-50). */
+.aur-bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* .landing-hero — landing hero box (§6.1n mobile-layout fix, 2026-09-16;
+   60vh band 2026-10-04):
+   below lg the fixed aspect-ratio box was clipping the stacked mobile content
+   (a block box does NOT grow from aspect-ratio — only flex/grid items do), so
+   the hero overflowed over the pill header and the sections below. A
+   content-driven min-height lets the box grow with its stacked content on
+   phones; on tablets the image's visual proportion (55.5vw ≈ 1983/1100) is the
+   floor and it grows if needed. At lg+ the hero is a 60vh band (user request:
+   vertical height ≈ 60% of the screen) with a 440px floor so short laptops never
+   clip the stacked content. background-size: cover crops any upload (portrait
+   9:16 included) with no empty space. */
+.landing-hero {
+  min-height: 600px;
+}
+@media (min-width: 768px) {
+  .landing-hero {
+    min-height: 55.5vw;
+  }
+}
+@media (min-width: 1024px) {
+  .landing-hero {
+    height: 60vh;
+    min-height: 440px;
+  }
+}
+
+/* ── Editorial marketing kit (about / how-it-works / faqs / partner / legal / support / landing) ── */
+.ed-grain {
+  background-image: radial-gradient(rgba(15, 27, 61, 0.05) 1px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+.ed-card {
+  background: #ffffff;
+  border: 1px solid #e7dfcf;
+  border-radius: 1.5rem;
+  box-shadow: 0 1px 0 rgba(15, 27, 61, 0.04), 0 18px 40px -28px rgba(15, 27, 61, 0.25);
+}
+.ed-lift {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.ed-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 1px 0 rgba(15, 27, 61, 0.04), 0 26px 50px -26px rgba(15, 27, 61, 0.35);
+}
+.ed-underline {
+  background-image: linear-gradient(transparent 62%, #ffedb0 62%, #ffedb0 92%, transparent 92%);
+}
+@keyframes ed-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.ed-rise { animation: ed-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.ed-rise-2 { animation-delay: 0.12s; }
+.ed-rise-3 { animation-delay: 0.24s; }
+@keyframes ed-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.ed-float { animation: ed-float 6s ease-in-out infinite; }
+.ed-prose h1, .ed-prose h2, .ed-prose h3 { font-family: "Bricolage Grotesque", Inter, sans-serif; color: #0f1b3d; letter-spacing: -0.01em; }
+.ed-prose h2 { font-size: 1.5rem; font-weight: 700; margin-top: 2.25rem; padding-top: 1.5rem; border-top: 1px solid #e7dfcf; scroll-margin-top: 7rem; }
+.ed-prose h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.ed-prose h3 { font-size: 1.125rem; font-weight: 700; margin-top: 1.5rem; scroll-margin-top: 7rem; }
+.ed-prose p, .ed-prose li { color: #4a5470; line-height: 1.75; font-size: 0.975rem; }
+.ed-prose a { color: #0052cc; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Public SVG illustration tokens: blue objects, mint verification, butter detail. */
+:root {
+  --pi-blue: #0052CC;
+  --pi-deep: #0A2A6B;
+  --pi-sky: #DDE8FF;
+  --pi-paper: #FFFFFF;
+  --pi-mint: #D3F1E3;
+  --pi-green: #0F7A52;
+  --pi-gold: #FFEDB0;
+  --pi-gold-deep: #CDA84E;
+  --pi-tool-shadow: rgba(15, 27, 61, 0.18);
+}
+.public-icon { flex-shrink: 0; overflow: visible; vertical-align: middle; }
+.pi-edge { fill: var(--pi-deep); }
+.pi-blue { fill: var(--pi-blue); }
+.pi-paper { fill: var(--pi-paper); }
+.pi-green { fill: var(--pi-green); }
+.pi-gold { fill: var(--pi-gold); }
+.pi-gold-deep { fill: var(--pi-gold-deep); }
+.pi-blue-stroke { stroke: var(--pi-blue); stroke-width: 3; }
+.pi-edge-stroke { stroke: var(--pi-deep); stroke-width: 3; }
+.pi-green-stroke { stroke: var(--pi-green); stroke-width: 3; }
+.pi-paper-stroke { stroke: var(--pi-paper); stroke-width: 2.5; }
+.pi-gold-stroke { stroke: var(--pi-gold); stroke-width: 3; }
+.pi-shine { fill: none; stroke: var(--pi-paper); stroke-width: 2.5; opacity: 0.75; }
+.pi-stop-blue { stop-color: var(--pi-blue); }
+.pi-stop-deep { stop-color: var(--pi-deep); }
+.pi-stop-sky { stop-color: var(--pi-sky); }
+.pi-stop-paper { stop-color: var(--pi-paper); }
+.pi-stop-mint { stop-color: var(--pi-mint); }
+.pi-stop-green { stop-color: var(--pi-green); }
+.pi-tool-depth { opacity: 0.18; }
+.public-icon-scope svg.lucide { filter: drop-shadow(1px 2px 0 var(--pi-tool-shadow)); }
+/* Decorative objects get room to read; controls keep their original dimensions. */
+.public-icon-scope .ed-card .public-icon-object:not(button *, a *),
+.public-icon-scope article .public-icon-object:not(button *, a *) { width: 36px; height: 36px; }
+
+/* Opt-in public content compositions; never inherited by landing/legal or role shells. */
+:root {
+  --ed-cta-shadow: 0 10px 24px -12px color-mix(in srgb, #FF6600 70%, transparent);
+  --ed-content-ink: #0F1B3D;
+  --ed-content-body: #4A5470;
+  --ed-content-paper: #FFFFFF;
+  --ed-content-line: #E7DFCF;
+  --ed-content-blue: #0052CC;
+}
+.ed-button-shadow { box-shadow: var(--ed-cta-shadow); }
+.public-content h1, .public-content h2, .public-content h3 { letter-spacing: 0; }
+.public-content button:not([role="tab"]) { white-space: normal; }
+.public-profile [role="tab"] { flex-shrink: 0; white-space: nowrap; }
+.public-content .public-icon-object { max-width: 36px; max-height: 36px; }
+.public-content .aur-input { border-color: var(--ed-content-line); color: var(--ed-content-ink); }
+.public-content .aur-input:focus { border-color: var(--ed-content-blue); }
+.public-content .public-icon-object { flex-shrink: 0; }
+.public-profile .aur-card { border-radius: 8px; box-shadow: none; }
+.public-profile .lumina-page-shell { padding: 0; }
+.public-profile { --lumina-foreground: 224 61% 15%; --lumina-muted-foreground: 224 20% 36%; --lumina-border: 40 33% 86%; --lumina-info: 216 100% 40%; }
+.public-profile h2, .public-profile h3 { font-family: "Bricolage Grotesque", var(--font-sans), sans-serif; letter-spacing: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .public-content *, .public-profile * { scroll-behavior: auto; animation: none; }
+}

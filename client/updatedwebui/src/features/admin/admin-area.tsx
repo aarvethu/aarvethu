@@ -1,0 +1,489 @@
+// features/admin/admin-area.tsx — the AARVETHU Super Admin console (reference
+// AdminArea L1409–1497): overview, students, colleges, applications, payments,
+// reviews, questions, partners, analytics, auditlogs, plus the trust/growth/
+// schema/categories/incidents/staff/site-pages consoles,
+// suspend / raise-question / college-detail modals.
+  // Admin-role only (reference dispatch: role === "admin" → AdminArea).
+  // Reviews/questions reuse shared panels — single source, no duplication (§6.3a).
+
+import { useState } from 'react';
+import { useRoleGate } from '@/components/need-login';
+import { useTabParam } from '@/lib/use-tab-param';
+ import {
+   useAdminOverview, useAdminFunnel, useAdminRecentApps, useAdminColleges,
+   useAdminStudents, useAdminApplications, useAdminPayments, useAdminRefunds,
+   useAdminCollegeDetail, useAdminReviews,
+   useVerifyCollege, useCorrectCollege, useSuspendCollege, useSuspendStudent,
+   useRaiseQuestion, useDecideRefund, AdminAppRow, AdminPaymentRow, AdminRefundRow, AdminCollegeDetail,
+ } from './hooks';
+ import { TicketsPanel, ReviewModerationPanel } from '@/features/shared/shared-panels';
+import { PartnersPanel } from './partners-panel';
+import { PartnerRequestsPanel } from './partner-requests-panel';
+import { TrustPanel } from './trust-panel';
+import { GrowthPanel } from './growth-panel';
+import { ProfileSchemaPanel } from './profile-schema-panel';
+import { CategoriesPanel } from './categories-panel';
+ import { IncidentsPanel } from './incidents-panel';
+ import { AuditLogPanel } from './audit-log-panel';
+ import { UsersPanel } from './users-panel';
+ import { LoginAttemptsPanel } from './login-attempts-panel';
+ import { SitePagesPanel } from './site-pages/site-pages-panel';
+ import { CollegesTable } from '@/features/shared/colleges-table';
+ import { useSupportTickets } from '../support/hooks';
+import { Card, Btn, Modal, TInput, InfoButton } from '@/components/ui';
+import { I } from '@/components/ui/icons';
+import { ADMIN_HELP } from './help-content';
+ import { StudentBadge, studentStatusVariant } from '@/components/ui/student-feedback';
+  import { T, C } from '@/lib/tokens';
+ import { STATUS_LABEL, COLLEGE_STATUS_LABEL, fmtMoney } from '@/lib/admissions-constants';
+ import { LuminaPageShell } from '@/components/ui/student-page-shell';
+ import { PastelStatTile } from '@/components/ui/student-stats';
+ 
+ const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'growth', 'schema', 'categories', 'reviews', 'questions', 'partners', 'requests', 'analytics', 'incidents', 'auditlogs', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla'] as const;
+ const FUNNEL_STAGES = ['submitted', 'under_review', 'shortlisted', 'offer', 'confirmed'];
+ 
+export function AdminArea() {
+  const gate = useRoleGate('admin');
+  const queryEnabled = gate.user?.role === 'admin';
+  // ?tab= is the single source of truth — the role-shell sidebar (navMode
+  // 'tab') pushes ?tab=<id>, and the in-page tab bar writes the same param.
+  const { active: tab, setTab } = useTabParam(TABS, 'overview');
+ 
+   // Modals
+   const [suspendTarget, setSuspendTarget] = useState<{ type: string; email?: string; id?: string } | null>(null);
+   const [suspendReason, setSuspendReason] = useState('');
+   const [questionTarget, setQuestionTarget] = useState<{ type: string; email: string } | null>(null);
+   const [questionText, setQuestionText] = useState('');
+   const [detailTarget, setDetailTarget] = useState<string | null>(null);
+   const [showBank, setShowBank] = useState(false);
+   const [correctionTarget, setCorrectionTarget] = useState<{ id: string; name: string } | null>(null);
+   const [correctionNote, setCorrectionNote] = useState('');
+ 
+   // Data
+   const { data: overview } = useAdminOverview(queryEnabled);
+   const { data: funnel } = useAdminFunnel(queryEnabled);
+   const { data: recent } = useAdminRecentApps(queryEnabled);
+   const { data: colleges } = useAdminColleges(queryEnabled);
+   const { data: students } = useAdminStudents(queryEnabled);
+   const { data: applications } = useAdminApplications(queryEnabled);
+   const { data: payments } = useAdminPayments(queryEnabled);
+   const { data: refunds } = useAdminRefunds(queryEnabled);
+   const { data: supportTickets } = useSupportTickets(queryEnabled);
+   const { data: reviews } = useAdminReviews(queryEnabled);
+ 
+   const verifyCollege = useVerifyCollege();
+   const correctCollege = useCorrectCollege();
+   const suspendCollege = useSuspendCollege();
+   const suspendStudent = useSuspendStudent();
+   const raiseQuestion = useRaiseQuestion();
+   const decideRefund = useDecideRefund();
+ 
+   const collegeRows = colleges?.colleges ?? [];
+   const pendingColleges = collegeRows.filter(
+     (c) => c.partner_status === 'submitted' || c.partner_status === 'under_verification'
+   );
+   const openTickets = (supportTickets?.tickets || []).filter((t) => t.status === 'open').length;
+   const reportCount = (reviews?.reviews || []).filter((r) => r.status === 'reported').length;
+   const verifiedCount = overview?.verified_colleges ?? 0;
+   const totalColleges = overview?.total_colleges ?? 0;
+   const verificationRate = totalColleges ? Math.round((100 * verifiedCount) / totalColleges) : 0;
+ 
+   // RefundRequestsPanel (reference L1383–1398)
+   const refundRows: AdminRefundRow[] = refunds?.refund_requests || [];
+   const setRefundStatus = (id: string, decision: string) => decideRefund.mutate({ id, decision });
+
+   if (!gate.ready) return gate.gateNode;
+ 
+   return (
+      <LuminaPageShell>
+       <div className="mb-2 flex items-center gap-2">
+         <h1 className="type-h1" style={{ color: T.trust }}>
+           AARVETHU Super Admin
+         </h1>
+         <InfoButton entry={ADMIN_HELP['admin.page']} variant="modal" />
+       </div>
+       <p className="text-sm mb-4" style={{ color: C.body }}>
+         Full platform oversight — {gate.user?.name}
+       </p>
+
+       {/* Pending-verification banner — rendered on every tab (user-directed
+           2026-10-01) so the rail's pending-college count is not lost when the
+           redundant in-page tab strip was removed. */}
+       {pendingColleges.length > 0 && (
+         <div className="mb-4 flex items-center gap-2">
+           <button
+             onClick={() => setTab('colleges')}
+             className="flex-1 text-left rounded-xl p-3 flex items-center gap-2"
+             style={{ background: '#E11D4814', border: '1px solid #E11D4844' }}
+           >
+             <I.Alert size={16} color="#E11D48" />
+             <span className="text-sm font-semibold" style={{ color: '#E11D48' }}>
+               🔴 {pendingColleges.length} college{pendingColleges.length > 1 ? 's' : ''} awaiting verification — tap to review
+             </span>
+           </button>
+           <InfoButton entry={ADMIN_HELP['admin.pending-banner']} />
+         </div>
+       )}
+ 
+       {tab === 'overview' && (
+         <div className="space-y-5">
+            <div className="grid md:grid-cols-4 gap-3">
+              <PastelStatTile tone="indigo" label="Total colleges" value={totalColleges} icon={<I.Building size={18} />} info={<InfoButton entry={ADMIN_HELP['overview.total-colleges']} />} />
+              <PastelStatTile tone="teal" label="Verified colleges" value={verifiedCount} icon={<I.ShieldCheck size={18} />} info={<InfoButton entry={ADMIN_HELP['overview.verified']} />} />
+              <PastelStatTile tone="sky" label="Total applications" value={overview?.total_applications ?? 0} icon={<I.File size={18} />} info={<InfoButton entry={ADMIN_HELP['overview.applications']} />} />
+              <PastelStatTile tone="orange" label="Revenue" value={fmtMoney(overview?.revenue ?? 0)} icon={<I.IndianRupee size={18} />} info={<InfoButton entry={ADMIN_HELP['overview.revenue']} />} />
+            </div>
+ 
+            <Card className="p-4">
+              <div className="mb-3 flex items-center gap-1">
+                <p className="text-sm font-bold">Application funnel</p>
+                <InfoButton entry={ADMIN_HELP['admin.funnel']} />
+              </div>
+             <div className="flex gap-2 overflow-x-auto">
+               {FUNNEL_STAGES.map((s) => (
+                 <div key={s} className="text-center shrink-0" style={{ minWidth: 90 }}>
+                   <p className="text-lg font-bold" style={{ color: T.growth }}>{funnel?.[s] ?? 0}</p>
+                   <p className="text-[10px]" style={{ color: C.faint }}>{STATUS_LABEL[s]}</p>
+                 </div>
+               ))}
+             </div>
+           </Card>
+ 
+           <div className="grid md:grid-cols-2 gap-3">
+              <Card className="p-4">
+                <div className="mb-2 flex items-center gap-1">
+                  <p className="text-sm font-bold">Data quality — colleges with missing sections</p>
+                  <InfoButton entry={ADMIN_HELP['admin.data-quality']} />
+                </div>
+                {(!overview?.data_quality || overview.data_quality.length === 0) ? (
+                  <p className="text-xs" style={{ color: C.faint }}>All verified colleges have complete profiles.</p>
+                ) : (
+                  overview.data_quality.map((c) => (
+                    <p key={c.id} className="text-xs py-1">
+                      <b>{c.name}</b>: {c.missing.join(', ')}
+                    </p>
+                  ))
+                )}
+              </Card>
+              <Card className="p-4">
+                <div className="mb-2 flex items-center gap-1">
+                  <p className="text-sm font-bold">Recent applications</p>
+                  <InfoButton entry={ADMIN_HELP['admin.recent-apps']} />
+                </div>
+               {(recent?.applications || []).map((a) => (
+                 <p key={a.id} className="text-xs py-1 flex items-center justify-between">
+                   <span>{a.student} → {a.college}</span>
+                   <StudentBadge variant={studentStatusVariant(a.status)}>{STATUS_LABEL[a.status]}</StudentBadge>
+                 </p>
+               ))}
+             </Card>
+           </div>
+         </div>
+       )}
+ 
+       {tab === 'students' && (
+         <div className="space-y-2">
+           <div className="mb-2 flex items-center gap-1">
+             <p className="text-sm font-bold">Students</p>
+             <InfoButton entry={ADMIN_HELP['admin.students']} />
+           </div>
+           {(students?.students || []).map((u) => (
+             <Card key={u.id} className="p-4 flex items-center justify-between flex-wrap gap-2">
+               <div>
+                 <p className="font-semibold text-sm">
+                   {u.name} {u.suspended && <StudentBadge variant="danger">Suspended</StudentBadge>}
+                 </p>
+                 <p className="text-xs" style={{ color: C.body }}>
+                   {u.email} · {u.applications_count} application(s)
+                 </p>
+               </div>
+               <div className="flex items-center gap-2">
+                 <Btn variant="outline" tone="trust" className="!text-xs !py-1.5" onClick={() => setQuestionTarget({ type: 'student', email: u.email })}>
+                   Raise question
+                 </Btn>
+                 <InfoButton entry={ADMIN_HELP['students.raise-question']} />
+                 <Btn variant="outline" tone={u.suspended ? 'jade' : 'danger'} className="!text-xs !py-1.5" onClick={() => setSuspendTarget({ type: 'student', email: u.email })}>
+                   {u.suspended ? 'Restore' : 'Suspend'}
+                 </Btn>
+                 <InfoButton entry={ADMIN_HELP['students.suspend']} />
+               </div>
+             </Card>
+           ))}
+         </div>
+       )}
+ 
+       {tab === 'colleges' && (
+         <div className="space-y-3">
+           <div className="flex flex-wrap items-center gap-1">
+             <p className="text-sm font-bold">Colleges</p>
+             <InfoButton entry={ADMIN_HELP['admin.colleges']} />
+             <span className="mx-1 text-xs" style={{ color: C.faint }}>·</span>
+             <span className="text-xs font-medium" style={{ color: C.body }}>Partner status</span>
+             <InfoButton entry={ADMIN_HELP['admin.colleges-status']} />
+           </div>
+           <CollegesTable
+             colleges={collegeRows}
+            onViewDetails={(college) => { setDetailTarget(college.id); setShowBank(false); }}
+            onVerify={(college) => verifyCollege.mutate(college.id)}
+            onCorrect={(college) => { setCorrectionTarget(college); setCorrectionNote(''); }}
+            onSuspend={(college) => setSuspendTarget({ type: 'college', id: college.id })}
+            onRestore={(college) => suspendCollege.mutate({ id: college.id, reason: '' })}
+          />
+         </div>
+       )}
+ 
+        {tab === 'applications' && (
+          <div className="space-y-2">
+            <div className="mb-2 flex items-center gap-1">
+              <p className="text-sm font-bold">Applications</p>
+              <InfoButton entry={ADMIN_HELP['admin.applications']} />
+            </div>
+            {(applications?.applications || []).map((a: AdminAppRow) => (
+              <Card key={a.id} className="p-4 flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <p className="font-semibold text-sm">{a.student} → {a.college}</p>
+                  <p className="text-xs" style={{ color: C.body }}>{a.course}</p>
+                </div>
+                <StudentBadge variant={studentStatusVariant(a.status)}>{STATUS_LABEL[a.status]}</StudentBadge>
+              </Card>
+            ))}
+          </div>
+        )}
+ 
+        {tab === 'payments' && (
+          <div className="space-y-5">
+            <div className="flex items-center gap-1">
+              <p className="text-sm font-bold">Payments</p>
+              <InfoButton entry={ADMIN_HELP['admin.payments']} />
+            </div>
+            <div className="space-y-2">
+              {(payments?.payments || []).map((p: AdminPaymentRow) => (
+                <Card key={p.id} className="p-3 flex items-center justify-between text-xs">
+                  <span>{p.txn_id} · {p.college} · {p.method}</span>
+                  <span className="font-semibold">{fmtMoney(p.amount)}</span>
+                </Card>
+              ))}
+            </div>
+            <div>
+              <div className="mb-2 flex items-center gap-1">
+                <p className="text-sm font-bold">Refund Requests</p>
+                <InfoButton entry={ADMIN_HELP['payments.refunds']} />
+              </div>
+             {refundRows.length === 0 ? (
+               <p className="text-sm" style={{ color: C.faint }}>No refund or cancellation requests yet.</p>
+             ) : (
+               <div className="space-y-2">
+                 {refundRows.map((r) => (
+                   <Card key={r.id} className="p-3">
+                     <div className="flex items-center justify-between flex-wrap gap-2">
+                       <div>
+                         <p className="text-xs font-semibold">
+                           {r.type === 'admission_fee' ? 'Admission cancellation' : 'Application fee refund'} — {r.college_name}
+                         </p>
+                         <p className="text-[11px]" style={{ color: C.body }}>
+                           {r.app_number} · {r.student_email} · {fmtMoney(r.amount)}
+                           {r.refund_percent ? ` (${r.refund_percent}%)` : ''} · {r.reason}
+                         </p>
+                       </div>
+                       <StudentBadge variant={studentStatusVariant(r.status)}>{r.status}</StudentBadge>
+                     </div>
+                      {r.status === 'requested' && (
+                        <div className="flex items-center gap-2 mt-2">
+                          <Btn className="!text-xs !py-1" onClick={() => setRefundStatus(r.id, 'approved')}>Approve</Btn>
+                          <Btn variant="outline" tone="danger" className="!text-xs !py-1" onClick={() => setRefundStatus(r.id, 'rejected')}>Reject</Btn>
+                          <InfoButton entry={ADMIN_HELP['payments.refund-action']} />
+                        </div>
+                      )}
+                   </Card>
+                 ))}
+               </div>
+             )}
+           </div>
+         </div>
+       )}
+ 
+       {tab === 'trust' && <TrustPanel />}
+      {tab === 'growth' && <GrowthPanel />}
+      {tab === 'schema' && <ProfileSchemaPanel />}
+      {tab === 'categories' && <CategoriesPanel />}
+      {tab === 'reviews' && <ReviewModerationPanel />}
+       {tab === 'questions' && <TicketsPanel />}
+       {tab === 'partners' && <PartnersPanel />}
+       {tab === 'requests' && <PartnerRequestsPanel />}
+       {tab === 'incidents' && <IncidentsPanel />}
+       {tab === 'analytics' && (
+         <div className="space-y-3">
+           <div className="flex items-center gap-1">
+             <p className="text-sm font-bold">Analytics</p>
+             <InfoButton entry={ADMIN_HELP['admin.analytics']} />
+           </div>
+           <div className="grid md:grid-cols-3 gap-3">
+             <Card className="p-4">
+               <p className="text-xs" style={{ color: C.body }}>Verification rate</p>
+               <p className="text-xl font-bold mt-1">{verificationRate}%</p>
+             </Card>
+             <Card className="p-4">
+               <p className="text-xs" style={{ color: C.body }}>Review reports</p>
+               <p className="text-xl font-bold mt-1">{reportCount}</p>
+             </Card>
+             <Card className="p-4">
+               <p className="text-xs" style={{ color: C.body }}>Open support tickets</p>
+               <p className="text-xl font-bold mt-1">{openTickets}</p>
+             </Card>
+           </div>
+         </div>
+       )}
+ 
+        {tab === 'auditlogs' && <AuditLogPanel />}
+        {tab === 'users' && <UsersPanel />}
+        {tab === 'loginattempts' && <LoginAttemptsPanel />}
+
+        {/* Site Pages (migrations 083/084) — one independent panel/canvas per
+            tab, ids matched 1:1 by ADMIN_SHELL nav. */}
+        {tab === 'site-contact' && <SitePagesPanel docKey="contact" />}
+        {tab === 'site-terms' && <SitePagesPanel docKey="terms" />}
+        {tab === 'site-privacy' && <SitePagesPanel docKey="privacy" />}
+        {tab === 'site-refund' && <SitePagesPanel docKey="refund_policy" />}
+        {tab === 'site-fees' && <SitePagesPanel docKey="fee_schedule" />}
+        {tab === 'site-sla' && <SitePagesPanel docKey="service_levels" />}
+ 
+       {/* Suspend modal (reference L1478–1479) */}
+       <Modal open={!!suspendTarget} onClose={() => setSuspendTarget(null)} title="Confirm action">
+         {suspendTarget && (
+           <div className="space-y-3">
+             <div className="flex items-center gap-2">
+               <span className="text-xs font-medium" style={{ color: C.body }}>What this affects</span>
+               <InfoButton entry={ADMIN_HELP['admin.suspend-modal']} />
+             </div>
+             <div className="flex items-center gap-2 text-xs p-2 rounded-lg" style={{ background: '#E11D4814', color: '#E11D48' }}>
+               <I.Alert size={14} /> This action is logged in the audit trail.
+             </div>
+             <p className="text-sm">This will change access for this {suspendTarget.type}. Provide a reason:</p>
+             <TInput value={suspendReason} onChange={(e) => setSuspendReason(e.target.value)} placeholder="Reason" />
+             <Btn
+               tone="danger"
+               disabled={!suspendReason}
+               onClick={() => {
+                 if (suspendTarget.type === 'student' && suspendTarget.email) {
+                   const s = students?.students.find((x) => x.email === suspendTarget.email);
+                   suspendStudent.mutate({ id: s?.id || '', suspend: !s?.suspended, reason: suspendReason });
+                 } else if (suspendTarget.id) {
+                   suspendCollege.mutate({ id: suspendTarget.id, reason: suspendReason });
+                 }
+                 setSuspendTarget(null);
+                 setSuspendReason('');
+               }}
+             >
+               Confirm
+             </Btn>
+           </div>
+         )}
+       </Modal>
+ 
+       {/* Raise-question modal (reference L1478–1479) */}
+       <Modal open={!!questionTarget} onClose={() => setQuestionTarget(null)} title="Raise a question">
+         {questionTarget && (
+           <div className="space-y-3">
+             <textarea
+               value={questionText}
+               onChange={(e) => setQuestionText(e.target.value)}
+               placeholder="e.g. Please upload your latest NAAC certificate"
+               className="aur-input w-full rounded-xl px-3 py-2.5 text-sm outline-none"
+               style={{ minHeight: 80 }}
+             />
+             <Btn
+               onClick={() => {
+                 if (questionTarget.type === 'student') {
+                   raiseQuestion.mutate({ to_user_email: questionTarget.email, message: questionText });
+                 }
+                 setQuestionTarget(null);
+                 setQuestionText('');
+               }}
+               disabled={!questionText.trim()}
+             >
+               Send question
+             </Btn>
+           </div>
+         )}
+       </Modal>
+ 
+       {/* Request-correction modal */}
+       <Modal open={!!correctionTarget} onClose={() => setCorrectionTarget(null)} title="Request correction">
+         {correctionTarget && (
+           <div className="space-y-3">
+             <p className="text-sm">Correction note for {correctionTarget.name}:</p>
+             <textarea
+               value={correctionNote}
+               onChange={(e) => setCorrectionNote(e.target.value)}
+               placeholder="e.g. Please update your NAAC certificate"
+               className="aur-input w-full rounded-xl px-3 py-2.5 text-sm outline-none"
+               style={{ minHeight: 80 }}
+             />
+             <Btn
+               onClick={() => {
+                 if (correctionNote.trim()) correctCollege.mutate({ id: correctionTarget.id, note: correctionNote });
+                 setCorrectionTarget(null);
+                 setCorrectionNote('');
+               }}
+               disabled={!correctionNote.trim()}
+             >
+               Send correction
+             </Btn>
+           </div>
+         )}
+       </Modal>
+ 
+       {/* College detail modal (reference L1491–1497) */}
+       {detailTarget && <CollegeDetailModal id={detailTarget} onClose={() => setDetailTarget(null)} />}
+     </LuminaPageShell>
+   );
+ }
+ 
+ function CollegeDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
+   const { data } = useAdminCollegeDetail(id);
+   const [showBank, setShowBank] = useState(false);
+   const c: AdminCollegeDetail['college'] | undefined = data?.college;
+ 
+   return (
+     <Modal open onClose={onClose} title={c?.name || ''} wide>
+       {data && c && (
+         <div className="space-y-4 text-sm">
+           <div className="flex items-center gap-2 flex-wrap">
+             <StudentBadge variant={studentStatusVariant(c.partner_status)}>
+               {COLLEGE_STATUS_LABEL[c.partner_status]}
+             </StudentBadge>
+             <StudentBadge variant="success">{data.arv.level} · ARV {data.arv.score}/100</StudentBadge>
+             <StudentBadge variant="info">{data.completion.percent}% profile complete</StudentBadge>
+           </div>
+           <div className="grid md:grid-cols-2 gap-3 text-xs">
+             <p><b>Institution type: </b>{c.institution_type} · {c.ownership}</p>
+             <p><b>Location: </b>{c.city}, {c.state}</p>
+             <p><b>Representative: </b>{c.rep_name || 'Not provided'} ({c.rep_designation || '—'})</p>
+             <p><b>Contact: </b>{c.official_email || 'Not provided'} · {c.official_phone || '—'}</p>
+             <p><b>Legal: </b>NAAC {c.legal_naac || '—'} · AISHE {c.legal_aishe || '—'} · AICTE {c.legal_aicte || '—'}</p>
+             <p><b>Courses: </b>{c.course_count} listed</p>
+           </div>
+           <div className="pt-3 border-t" style={{ borderColor: C.border }}>
+             <div className="flex items-center justify-between">
+               <p className="font-semibold text-xs">Bank details (confidential — Super Admin only)</p>
+               <button onClick={() => setShowBank(!showBank)} className="text-xs underline font-medium" style={{ color: T.growth }}>
+                 {showBank ? 'Hide' : 'Reveal'}
+               </button>
+             </div>
+             {showBank ? (
+               c.bank_account_number ? (
+                 <p className="text-xs mt-1" style={{ color: C.body }}>
+                   {c.bank_account_name} · {c.bank_account_number} · {c.bank_ifsc}
+                 </p>
+               ) : (
+                 <p className="text-xs mt-1" style={{ color: C.faint }}>Not submitted yet.</p>
+               )
+             ) : (
+               <p className="text-xs mt-1" style={{ color: C.faint }}>••••••••••• (hidden)</p>
+             )}
+           </div>
+         </div>
+       )}
+     </Modal>
+   );
+ }

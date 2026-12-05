@@ -63,9 +63,10 @@ type Config struct {
 	// real (no mock): the async writer persists to system.incident_log.
 	Incidents IncidentConfig
 	// AuditLog configures the audit_log retention scheduler. The audit trail is
-	// append-only for UPDATE; this job is the single path allowed to DELETE rows
-	// older than the retention window (user-directed §12.8 narrowing,
-	// migration 071). It runs at a fixed wall-clock time in IST.
+	// append-only for UPDATE; this job is the single path allowed to DELETE rows,
+	// and only non-sensitive operational rows past the window (V4.0 §13:
+	// financial, consent, credit, moderation and auth rows are permanent;
+	// migration 096). It runs at a fixed wall-clock time in IST.
 	AuditLog AuditLogConfig
 }
 
@@ -80,8 +81,10 @@ type FirebaseConfig struct {
 type AuditLogConfig struct {
 	// Enabled turns the scheduler on/off (AUDIT_LOG_PRUNE_ENABLED).
 	Enabled bool
-	// RetentionDays is the age at which an audit row is pruned
-	// (AUDIT_LOG_RETENTION_DAYS). Default 7.
+	// RetentionDays is the age at which a NON-SENSITIVE operational audit row is
+	// pruned (AUDIT_LOG_RETENTION_DAYS). Default 365. Financial, consent, credit,
+	// moderation and auth rows are never pruned (V4.0 §13, migration 096), and
+	// the minimum is 30 so a 1-week purge cannot be configured again.
 	RetentionDays int
 	// PruneAt is the daily wall-clock run time "HH:MM" in IST
 	// (AUDIT_LOG_PRUNE_AT). Default "00:00" (midnight IST).
@@ -343,7 +346,7 @@ func Load() (*Config, error) {
 		},
 		AuditLog: AuditLogConfig{
 			Enabled:       getEnvBool("AUDIT_LOG_PRUNE_ENABLED", true),
-			RetentionDays: getEnvInt("AUDIT_LOG_RETENTION_DAYS", 7),
+			RetentionDays: getEnvInt("AUDIT_LOG_RETENTION_DAYS", 365),
 			PruneAt:       getEnv("AUDIT_LOG_PRUNE_AT", "00:00"),
 		},
 	}
@@ -394,8 +397,8 @@ func (c *Config) validate() error {
 	if c.Incidents.RetentionDays < 1 {
 		return fmt.Errorf("INCIDENT_RETENTION_DAYS must be at least 1")
 	}
-	if c.AuditLog.RetentionDays < 1 {
-		return fmt.Errorf("AUDIT_LOG_RETENTION_DAYS must be at least 1")
+	if c.AuditLog.RetentionDays < 30 {
+		return fmt.Errorf("AUDIT_LOG_RETENTION_DAYS must be at least 30 (V4.0 §13: no short audit purge)")
 	}
 	if _, _, err := parseHHMM(c.AuditLog.PruneAt); err != nil {
 		return fmt.Errorf("AUDIT_LOG_PRUNE_AT: %w", err)

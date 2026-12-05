@@ -87,7 +87,7 @@ const FOR_STUDENTS: FeatureItem[] = [
     icon: <I.Chat size={20} />,
     title: "Ask a Guide",
     description:
-      "Stuck on a choice? Ask a registered Guide a question. Every account starts with free credits.",
+      "Stuck on a choice? Ask a registered Guide a question. Guidance is free for every student.",
   },
 ];
 

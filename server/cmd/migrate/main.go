@@ -648,7 +648,15 @@ func needsSuperuser(base string) bool {
 		base == "092_student_kyc_documents_simplified.sql" ||
 		// 093 broadens the same document_type CHECK constraint; only the owner
 		// of the 091-created table may ALTER it (same reason as 091/092).
-		base == "093_student_kyc_documents_expanded.sql"
+		base == "093_student_kyc_documents_expanded.sql" ||
+		// 095 relaxes CHECK constraints and refunds escrow on the owner-owned
+		// crm.leads / lead_acquisitions / credit_holds / wallets tables (041/044
+		// created them under the owner pool); only the owner may ALTER them.
+		base == "095_v4_remove_legacy_guidance_escrow.sql" ||
+		// 096 replaces the owner-owned audit retention/classification functions
+		// and their SECURITY DEFINER prune (071 created/reassigned them to the
+		// owner); only the owner may replace them (same reason as 071).
+		base == "096_v4_audit_log_retention.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

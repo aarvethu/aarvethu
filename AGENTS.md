@@ -9,6 +9,60 @@ This file is the **single merged guide** for the monorepo. It absorbs
 the **editorial (updatedwebui) wording wins**. The shipped architecture is still
 Next.js + Go + React Native (see below).
 
+## 0.0 V4.0 is the single source of truth
+
+**Effective 2026-12-05 (user-directed).** The target specification is
+`aarvethu-changes/AARVETHU_Complete_User_Flow_Guide_v4.md` (workflows V01–V39)
+with `aarvethu-changes/AARVETHU_Developer_Update_Checklist.pdf` (§01–§16,
+including the §13 legacy-removal list); the V1.10 flow guide is baseline
+reference only. Where any V1.10 deviation recorded below conflicts with V4.0,
+**V4.0 wins and the deviation is superseded** — the paragraphs in §3.2, §3.4,
+§3.7a and §3.8c that describe them are retained only as a record of the code
+until each remediation step lands, and must not be cited as permission.
+
+Superseded V1.10 deviations (all removed by V4.0 §13):
+
+- **No student welcome credits.** A new student starts at **0 AARVETHU Credits**
+  and never tops up. Guidance is **100% free** to students: no 100-credit escrow
+  hold, no 100-credit student-paid guidance.
+- **No paid contact reveal.** Phone/email disclosure is governed by **student
+  consent** (a guidance request or an explicit access grant), never by a
+  100-credit charge.
+- **No AARVETHU → guide commission payout.** AARVETHU never pays guide
+  commissions. A college-authorised guide **concession** is funded by the
+  guide's own separate permitted remuneration (the guide charges the college or
+  family directly under its own agreement); AARVETHU is not a party to it.
+  **Dedicated Guides** instead pay AARVETHU agreed **admission invoices** — the
+  inverse direction — and that invoice is a partner receivable, not a guide
+  payout.
+- **No mock money or dev OTP in production paths.** The internal mock payment
+  gateway and `OTP_DEV_CODE=123456` / `OTP_MOCK_ENABLED` are dev-only and must
+  not exist on a production path (V4 §13; remediation tracked per module).
+- **No partner-only search restriction.** Both `Verified College Partner` and
+  `AARVETHU Information Listing` records are public and searchable; the
+  Information Listing is labeled and offers guidance only (no online
+  admission).
+- **No 7-day audit purge.** Financial, consent, credit and moderation audit
+  records are **retained permanently**; only non-sensitive operational rows may
+  expire, and only at the configured retention window (migration
+  `096_v4_audit_log_retention.sql`).
+
+Two precision corrections to the V4 record:
+
+- **DigiLocker is restored** per V4 §02/§03 (the 2026-09-15 removal is
+  superseded): manual document-vault upload ships first, with the DigiLocker
+  issuer hook ready behind it. `document_verification` is an active lifecycle
+  value again when the issuer hook is enabled.
+- **`fee_schedule` needs a new published version.** The current published fee
+  document predates the ₹15 student platform fee and the flat 60% cancellation
+  refund (migration `094`); republishing is a **new version** through the Site
+  Pages console, never an in-place edit of the published row.
+
+Migrations stay **strictly append-only**: remediation lands as forward
+migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
+`096_v4_audit_log_retention.sql`, …), never as edits to an applied file
+(§3.10).
+
 ## 0. Scope and precedence
 
 - **One repo, four surfaces:** the Go API (`server/`), the **shipped** Next.js 14
@@ -102,7 +156,7 @@ Next.js + Go + React Native (see below).
 
 ---
 
- **Dev-only mock fallback (documented exception, user-directed deviations 2026-09-15 and 2026-09-21):** The former **DigiLocker** document-verification integration and all `/api/digilocker/*` routes, client hooks, badges, and configuration have been removed. The `document_verification` application-status enum value is retained only for append-only historical timeline compatibility; the active lifecycle is `submitted → under_review → (shortlisted | correction_required | rejected)`, with `correction_required → under_review` on re-submission. The **Razorpay** payment gateway is **disabled** — the admissions payment *step* stays fully functional through the **internal mock gateway** (900ms delay, fake `MOCK_TXN` id, no money); only the real-Razorpay plumbing is removed. **Consultants** (guide role) use the same gateway delay and `MOCK_TXN` response to top up internal **AARVETHU Credits**; credits are a sandbox ledger and no money is collected. Students receive **500 free credits at account opening** and can never top up. Guidance is a broadcast lead (user-directed deviation 2026-09-24): a student submits one 100-credit guide-agnostic request (escrow-held), the first consultant to acquire it for 100 credits is assigned + enrolled, revealing the student phone costs a further 100 credits (once per lead), and on completion the held credits pay out to that consultant; cancellation refunds the student. Guide reviews are real DB rows and are not mocked. Student identity uses a **Mobile + OTP** dev-mock entry for the registration surface (the public *login* is email OTP — see the next paragraph): `OTP_DEV_CODE` (default `123456`) is the accepted OTP; it is active in ALL environments, including production, via `OTP_MOCK_ENABLED` (default `true`) — a user-directed deviation (2026-09-15) from the original "inert in production" rule. These are the only allowed mock surfaces and do not apply to DB, Valkey, or R2. See `docs/client-web-architecture.md` §6.1.
+ **Dev-only mock fallback (SUPERSEDED for money, credits, OTP and DigiLocker by V4.0 §13 — see §0.0; this paragraph is retained only as a description of code that remediation removes step by step):** The former **DigiLocker** document-verification integration and all `/api/digilocker/*` routes, client hooks, badges, and configuration were removed by the 2026-09-15 deviation and are **restored per V4 §02/§03**: manual vault upload ships first, with the DigiLocker issuer hook ready behind it. The `document_verification` application-status enum value is retained; once the issuer hook is enabled it is an active lifecycle value again, otherwise the lifecycle stays `submitted → under_review → (shortlisted | correction_required | rejected)`, with `correction_required → under_review` on re-submission. The **Razorpay** payment gateway is **disabled** — the admissions payment *step* stays functional through the **internal mock gateway** (900ms delay, fake `MOCK_TXN` id, no money) until the V4 real-gateway step replaces it; the mock must never be enabled on a production path. **Consultants** (guide role) top up AARVETHU Credits to buy consented qualified leads at the V4 tiers (500/1000/1500/2000 credits, after 10/month). **Students start at 0 credits and can never top up.** Guidance is a broadcast lead and is **100% free to students**: a student submits one guide-agnostic request with **no escrow hold**, the first consultant to acquire it is assigned + enrolled (**no 100-credit acquisition charge, no phone-reveal charge**), contact disclosure is governed by **student consent** (the guidance request or an explicit access grant), and completion moves **no money to the guide**; cancellation refunds nothing because nothing was held. These money rules are enforced by V4.0, not by this paragraph. Guide reviews are real DB rows and are not mocked. Student identity uses a **Mobile + OTP** dev-mock entry for the registration surface (the public *login* is email OTP — see the next paragraph): `OTP_DEV_CODE` (default `123456`) is the accepted OTP; **V4.0 §13 supersedes its production activation** — the mock is dev-only and must be off on every production path (`OTP_MOCK_ENABLED` defaults to true in dev code today; disabling it in production is part of the remediation). These are the only allowed mock surfaces and do not apply to DB, Valkey, or R2. See `docs/client-web-architecture.md` §6.1.
 
  **Email OTP lives in the web client + mobile (user-directed 2026-10-11, restructured 2026-10-11b):** web `/login` is student-default Google-first with a gated partner sub-view — Guide | College Partner — that keeps the **email → Continue → OTP → Verify** flow; the mobile `LoginScreen` is also Google-first (user-directed 2026-10-25, superseding the 2026-10-12 Option A email-OTP-only decision — see the Google paragraph below). The OTP **lifecycle — generate, store, mail, verify — now runs in the web client on Vercel**, not the Go server: `client/web/src/lib/otp/*` + App Router handlers `POST /api/auth/email/otp/{request,verify}` (Nodemailer over Gmail SMTP, `SMTP_SENDER` = AARVETHU; state in `platform.email_otps` via the retained `platform.fn_email_otp_store`/`fn_email_otp_consume`; `OTP_STORE_DSN`). The **Go server no longer sends email or generates/consumes OTP**; its SMTP mailer, `EmailConfig`, `/auth/otp/*` legacy mobile login, and `/auth/email/otp/{request,verify}` were removed. Go keeps only the trusted **session-mint bridge** `POST /auth/email/otp/mint`, authenticated by an HMAC-SHA256 signature over the raw body using `OTP_EMAIL_SECRET` (set in BOTH Vercel and Render): the Vercel verify handler proves email ownership, then Go auto-provisions a student (500 credits), stamps `email_verified_at`, claims landing requests, writes the `Login` audit row + `platform.sessions`, issues `aarvethu_at`/`aarvethu_rt`/`aarvethu_csrf` and returns the user (+ bearer tokens for mobile). Migration `075_auth_otp_and_attempts.sql` is **unchanged and retained**: `platform.email_otps` + `platform.login_attempts` + the `users.email_verified_at`/`mobile_verified_at` columns and the email-OTP functions are now shared with the Vercel handlers (no retirement migration; `078_google_student_identity.sql` adds the Google student link, below). `/auth/email/check` stays on Go, so the silent unregistered `guide`/`college` login-attempt feed and `platform.login_attempts` (+ `/admin/login-attempts`) are preserved. Staff (admin/support) authenticate ONLY at the unlinked, noindex **`/superadmin`** and **`/supportadmin`** portals (never the public login) and **by emailed OTP only — there is no staff password** (user-directed 2026-10-12): `OTP_ROLES`/`emailOTPRoles` extend to admin/support, the portals reuse `POST /api/auth/email/otp/{request,verify}` + the Go `/auth/email/otp/mint` bridge (never auto-provisioned; cross-portal mismatch 403), the former `POST /auth/staff/login`, `StaffLoginRequest`, `Service.StaffLogin`, `SetStaffPassword` and the console password/reset UI are deleted, and migration `077_staff_email_otp.sql` widens the `platform.email_otps` role CHECK and writes every existing staff row the unusable `!` marker. The first superadmin is still bootstrapped by a direct `platform.users` INSERT (the documented chicken-and-egg exception); every later one via the console `POST /admin/users`. A new student is auto-provisioned at email verify, then gated by **mobile verification** (Firebase Phone Auth, see the dedicated paragraph below): gated student routes return **428** until `mobile_verified_at` is set and the client routes to `web /verify-mobile` or the mobile `VerifyMobileScreen`. Unregistered guide/college login CTAs continue to `/partner` and `/guide-register`. The Go mint bridge sets the browser cookies; the same JSON response's `access_token`/`refresh_token` are stored by the mobile app, which calls the Vercel handlers directly (its transport routes `/auth/email/otp/*` and `/auth/google/mint` to `AARVETHU_WEB_URL`). Vercel env: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_SENDER`, `OTP_EMAIL_SECRET`, `OTP_STORE_DSN`, `API_INTERNAL_URL` (see `client/web/.env`, §3.14). See `docs/server-architecture.md` §5.24, `docs/client-web-architecture.md` §6.1.
 
@@ -141,9 +195,12 @@ Next.js + Go + React Native (see below).
  - The 10 trust rules in `ARCHITECTURE.md` §12 must be enforced server-side, not just in the UI.
  - RLS policies in `db-schema.md` §11 are the enforcement mechanism.
  - The audit log is append-only for UPDATE — a row is never edited. DELETE is
-   permitted only for rows older than the 7-day retention window, only by the
-   nightly 00:00 IST scheduler, and only through `system.fn_prune_audit_log`
-   (user-directed §12.8 narrowing, 2026-10-01; migration `071_audit_log_retention.sql`).
+   permitted only for **non-sensitive operational** rows, only after the
+   configured retention window, only by the nightly 00:00 IST scheduler, and
+   only through `system.fn_prune_audit_log`. **Financial, consent, credit and
+   moderation records are retained permanently** and are rejected by the guard
+   (V4.0 §13 supersedes the 7-day §12.8 narrowing of 2026-10-01; migration
+   `096_v4_audit_log_retention.sql`).
  - On Neon (no superuser, owner role has no `BYPASSRLS`), the migrate tool toggles RLS
    `FORCE` off around each seed file so the table-owning Neon role can seed, then re-applies
    it (`cmd/migrate/rls_unforce.go`). This touches only the FORCE flag — never a policy or
@@ -185,9 +242,9 @@ Next.js + Go + React Native (see below).
    (`crm.guidance_requests.student_id IS NULL`, `student_mobile` captured,
    `fee_credits = 0`, `claimed_at` when bound) announced as an open lead with
    `source='landing_request'` and acquired through the existing marketplace. It
-   holds **no escrow** — cancel/complete skip the credits refund/capture when
-   `fee_credits = 0`; acquisition still costs 100 credits and reveal the standard
-   100. When the visitor registers/logs in with that mobile,
+   holds **no escrow**; **V4.0 makes acquisition and contact disclosure free**
+   (no 100-credit acquisition, no 100-credit reveal — consent governs contact).
+   When the visitor registers/logs in with that mobile,
    `crm.fn_claim_landing_requests` binds it (silent, server-side; login announces
    nothing pre-OTP). Route `POST /api/landing/guide-request` (unauthenticated,
    CSRF-exempt, strict/IP rate limited, 4 KB cap, honeypot). The `Track admission`

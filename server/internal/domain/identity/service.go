@@ -29,10 +29,6 @@ var (
 	// aadhaarRegex removed (Aadhaar identity check disabled — AGENTS.md §3.2).
 )
 
-// signupCreditGrant is the free AARVETHU Credits opening grant for every new
-// student account (guidance-as-lead marketplace, user-directed 2026-09-24).
-const signupCreditGrant = 500
-
 // Service holds the business logic for auth.
 type Service struct {
 	repo *Repository
@@ -291,11 +287,8 @@ func (s *Service) Register(ctx context.Context, tx pgx.Tx, req RegisterRequest) 
 		if err := s.repo.CreateStudentProfile(ctx, tx, user.ID, prefs); err != nil {
 			return nil, fmt.Errorf("create student profile: %w", err)
 		}
-		// 500 free AARVETHU Credits at account opening (guidance-as-lead
-		// marketplace). Idempotent; students can never top up.
-		if err := s.repo.GrantSignupCredits(ctx, tx, user.ID, signupCreditGrant); err != nil {
-			return nil, fmt.Errorf("grant signup credits: %w", err)
-		}
+		// V4.0: a new student starts at 0 AARVETHU Credits. Guidance is free,
+		// so no opening grant exists (see AGENTS.md §0.0).
 		// Bind any anonymous "Ask a Guide" landing request for this mobile.
 		s.claimLandingRequests(ctx, tx, user.ID, req.Mobile)
 	}

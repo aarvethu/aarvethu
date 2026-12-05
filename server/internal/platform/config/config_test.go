@@ -102,7 +102,7 @@ func setRequiredEnv(t *testing.T, env string) {
 }
 
 // TestLoadAuditLogDefaults verifies the audit retention knobs default to on,
-// 7 days, and midnight IST.
+// 365 days, and midnight IST.
 func TestLoadAuditLogDefaults(t *testing.T) {
 	setRequiredEnv(t, "development")
 	for _, k := range []string{"AUDIT_LOG_PRUNE_ENABLED", "AUDIT_LOG_RETENTION_DAYS", "AUDIT_LOG_PRUNE_AT"} {
@@ -115,8 +115,8 @@ func TestLoadAuditLogDefaults(t *testing.T) {
 	if !cfg.AuditLog.Enabled {
 		t.Error("AuditLog.Enabled default = false, want true")
 	}
-	if cfg.AuditLog.RetentionDays != 7 {
-		t.Errorf("AuditLog.RetentionDays default = %d, want 7", cfg.AuditLog.RetentionDays)
+	if cfg.AuditLog.RetentionDays != 365 {
+		t.Errorf("AuditLog.RetentionDays default = %d, want 365", cfg.AuditLog.RetentionDays)
 	}
 	if cfg.AuditLog.PruneAt != "00:00" {
 		t.Errorf("AuditLog.PruneAt default = %q, want 00:00", cfg.AuditLog.PruneAt)
@@ -143,6 +143,21 @@ func TestLoadAuditLogValidation(t *testing.T) {
 			t.Setenv("AUDIT_LOG_PRUNE_AT", v)
 			if _, err := Load(); err == nil {
 				t.Errorf("Load() with AUDIT_LOG_PRUNE_AT=%q = nil error, want error", v)
+			}
+		})
+	}
+}
+
+// TestLoadAuditLogRejectsShortPurge pins the V4.0 §13 rule that the legacy
+// 7-day (or any sub-month) audit purge can no longer be configured: a deploy
+// that still sets the old value must fail at boot instead of silently pruning.
+func TestLoadAuditLogRejectsShortPurge(t *testing.T) {
+	for _, v := range []string{"7", "29"} {
+		t.Run("days="+v, func(t *testing.T) {
+			setRequiredEnv(t, "development")
+			t.Setenv("AUDIT_LOG_RETENTION_DAYS", v)
+			if _, err := Load(); err == nil {
+				t.Fatalf("Load() accepted AUDIT_LOG_RETENTION_DAYS=%s; the audit purge window must be at least 30 days", v)
 			}
 		})
 	}

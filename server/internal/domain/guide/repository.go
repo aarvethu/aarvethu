@@ -237,20 +237,9 @@ func (r *Repository) ClaimRequestsForUser(ctx context.Context, tx pgx.Tx, userID
 	return count, err
 }
 
-// RequestFeeCredits returns the escrow fee recorded on a guidance request. A
-// landing-originated request has fee_credits = 0 and therefore no credit hold;
-// CancelRequest/CompleteRequest use this to skip refund/capture for it.
-func (r *Repository) RequestFeeCredits(ctx context.Context, tx pgx.Tx, requestID string) (int, error) {
-	var fee int
-	err := tx.QueryRow(ctx, `SELECT fee_credits FROM crm.guidance_requests WHERE id=$1`, requestID).Scan(&fee)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, ErrNotFound
-	}
-	return fee, err
-}
-
 // CreateGuidanceLead announces a guide-agnostic request as an open marketplace
-// lead worth its acquisition price. Unique per request (idx_leads_guidance_unique).
+// lead. Guidance leads carry no credit price (V4.0: free to students, free to
+// acquire). Unique per request (idx_leads_guidance_unique).
 func (r *Repository) CreateGuidanceLead(ctx context.Context, tx pgx.Tx, req *GuidanceRequest) (*Lead, error) {
 	var courseID string
 	_ = tx.QueryRow(ctx, `SELECT COALESCE((SELECT id::text FROM catalog.courses WHERE college_id=$1 AND NOT archived ORDER BY created_at LIMIT 1),'')`, req.CollegeID).Scan(&courseID)

@@ -2,7 +2,6 @@ package guide
 
 import (
 	"context"
-	"strings"
 
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	"github.com/aarvethu/server/internal/platform/realtime"
@@ -17,11 +16,10 @@ func (s *Service) RevealContact(ctx context.Context, tx pgx.Tx, guideID, leadID,
 		return "", phttp.NewBadRequest("kind must be call or share")
 	}
 	if kind == "call" {
-		mobile, err := s.repo.RevealContact(ctx, tx, leadID, kind)
-		if err != nil && strings.Contains(err.Error(), "insufficient AARVETHU Credits") {
-			return "", phttp.NewConflict("insufficient AARVETHU Credits")
-		}
-		return mobile, err
+		// Consent-governed and free: crm.fn_guide_reveal_contact enforces the
+		// student's consent (guidance request or explicit access grant) and
+		// charges nothing (V4.0 §13).
+		return s.repo.RevealContact(ctx, tx, leadID, kind)
 	}
 	studentMobile, studentEmail, _, guideName, guideMobile, err := s.repo.ShareGuideContact(ctx, tx, guideID, leadID)
 	if err != nil {

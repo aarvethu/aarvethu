@@ -8,7 +8,7 @@
  * "Option A" email-OTP-only decision): the native Android Credential Manager /
  * iOS Google Sign-In SDK returns a Google ID-token JWT, which loginWithGoogle()
  * posts to /auth/google/mint. Go mints the AARVETHU bearer session exactly as on
- * the web — including auto-provisioning a new student (500 credits) and the
+ * the web — including auto-provisioning a new student at 0 credits and the
  * student-only ROLE_MISMATCH guard for accounts registered under another role.
  *
  * Post-login the existing 428 mobile gate (VerifyMobileScreen, Firebase phone)

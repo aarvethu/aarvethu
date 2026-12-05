@@ -1,19 +1,20 @@
-// audit_retention.go is the audit_log retention scheduler (trust rule §12.8
-// narrowing, user-directed 2026-10-01; migration 071). The audit trail is
-// append-only for UPDATE — rows are never edited — but a row older than the
-// retention window is deleted by exactly one path: the nightly wall-clock job
-// defined here, which calls system.fn_prune_audit_log (the only function with
-// the GUC + policy escape hatch).
+// audit_retention.go is the audit_log retention scheduler (V4.0 §13 supersedes
+// the 7-day purge of 2026-10-01; migration 096). The audit trail is
+// append-only for UPDATE — rows are never edited — and the only DELETE path is
+// the nightly wall-clock job defined here, which calls system.fn_prune_audit_log.
+// That function deletes NON-SENSITIVE operational rows only: financial,
+// consent, credit, moderation and authentication rows are retained permanently
+// by the guard's classification (system.fn_audit_row_is_permanent).
 //
 // Design (confirmed with the user):
 //   - Pure wall-clock timer. No DB polling, no "is it midnight?" query, no
 //     _last_run marker row. Boot computes the next run and sleeps until it.
 //   - Cutoff is computed from the SCHEDULED instant, not time.Now(), so a
 //     process that was down at midnight self-heals on the next run (it clears
-//     ~8 days and the window re-establishes immediately).
+//     the whole window and re-establishes it immediately).
 //   - Fixed IST zone: deterministic, no LoadLocation error path, India has no
 //     DST.
-//   - Errors are log-only. A missing 071 function or a transient DB error must
+//   - Errors are log-only. A missing 096 function or a transient DB error must
 //     never take the API down (the deploy may legitimately precede the manual
 //     migration, §3.10).
 package db
