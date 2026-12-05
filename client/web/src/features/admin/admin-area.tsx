@@ -25,6 +25,7 @@ import { GrowthPanel } from './growth-panel';
 import { ProfileSchemaPanel } from './profile-schema-panel';
 import { CategoriesPanel } from './categories-panel';
 import { CourseCatalogPanel } from './course-catalog-panel';
+ import { GuideVerificationsPanel } from './guide-verifications-panel';
  import { IncidentsPanel } from './incidents-panel';
  import { AuditLogPanel } from './audit-log-panel';
  import { UsersPanel } from './users-panel';
@@ -45,7 +46,7 @@ import { ADMIN_HELP } from './help-content';
   // degree + branch + shortform vocabulary colleges pick from. It sits next to
   // 'categories' in the sidebar for the same reason: both are definition tables
   // the platform owns and a college may only choose from.
-  const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'growth', 'schema', 'categories', 'courses', 'reviews', 'questions', 'partners', 'requests', 'analytics', 'incidents', 'auditlogs', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla'] as const;
+  const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'growth', 'schema', 'categories', 'courses', 'guideverification', 'reviews', 'questions', 'partners', 'requests', 'analytics', 'incidents', 'auditlogs', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla', 'site-guide-agreement'] as const;
  const FUNNEL_STAGES = ['submitted', 'under_review', 'shortlisted', 'offer', 'confirmed'];
  
 export function AdminArea() {
@@ -312,6 +313,9 @@ export function AdminArea() {
       {tab === 'schema' && <ProfileSchemaPanel />}
       {tab === 'categories' && <CategoriesPanel />}
       {tab === 'courses' && <CourseCatalogPanel enabled={queryEnabled} />}
+      {tab === 'guideverification' && (
+        <GuideVerificationsPanel enabled={queryEnabled} />
+      )}
       {tab === 'reviews' && <ReviewModerationPanel />}
        {tab === 'questions' && <TicketsPanel />}
        {tab === 'partners' && <PartnersPanel />}
@@ -352,6 +356,7 @@ export function AdminArea() {
         {tab === 'site-refund' && <SitePagesPanel docKey="refund_policy" />}
         {tab === 'site-fees' && <SitePagesPanel docKey="fee_schedule" />}
         {tab === 'site-sla' && <SitePagesPanel docKey="service_levels" />}
+        {tab === 'site-guide-agreement' && <SitePagesPanel docKey="guide_partner_agreement" />}
  
        {/* Suspend modal (reference L1478–1479) */}
        <Modal open={!!suspendTarget} onClose={() => setSuspendTarget(null)} title="Confirm action">

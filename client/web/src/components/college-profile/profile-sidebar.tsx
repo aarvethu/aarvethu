@@ -59,7 +59,15 @@ export function ProfileSidebar({ college, onApply, onCompare, onSave, onSupport 
           ))}
         </dl>
 
-        <Btn tone="action" full className="mt-3" onClick={onApply}>Apply Now <span className="ml-2" aria-hidden>→</span></Btn>
+        <Btn tone="action" full className="mt-3" onClick={college.listing_type === 'information_listing' ? onSupport : onApply}>
+          {college.listing_type === 'information_listing' ? 'Get Free Guidance' : 'Apply Now'}
+          <span className="ml-2" aria-hidden>→</span>
+        </Btn>
+        {college.listing_type === 'information_listing' && (
+          <p className="mt-2 text-center text-[11px] leading-snug text-lumina-muted-foreground">
+            Direct online admission unavailable
+          </p>
+        )}
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Btn variant="outline" tone="trust" onClick={onCompare}><I.Columns size={14} className="mr-2 inline" />Compare</Btn>
           <Btn variant="outline" tone="trust" onClick={onSave}><I.Bookmark size={14} className="mr-2 inline" />Save</Btn>

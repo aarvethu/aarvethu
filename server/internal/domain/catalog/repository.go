@@ -25,14 +25,18 @@ func NewRepository() *Repository { return &Repository{} }
 // courses_count, has_open_drive) are hydrated from the SECURITY DEFINER
 // aggregate platform.fn_public_college_metrics (migration 023).
 type CollegeCard struct {
-	ID              string    `json:"id"`
-	SEOSlug         string    `json:"seo_slug"`
-	Name            string    `json:"name"`
-	ShortName       string    `json:"short_name"`
-	City            string    `json:"city"`
-	State           string    `json:"state"`
-	Ownership       string    `json:"ownership"`
-	InstitutionType string    `json:"institution_type"`
+	ID              string `json:"id"`
+	SEOSlug         string `json:"seo_slug"`
+	Name            string `json:"name"`
+	ShortName       string `json:"short_name"`
+	City            string `json:"city"`
+	State           string `json:"state"`
+	Ownership       string `json:"ownership"`
+	InstitutionType string `json:"institution_type"`
+	// V4.0 §13 (migration 097): drives the card CTA variant — a Verified
+	// Partner can apply online; an Information Listing offers guidance only.
+	ListingType     string    `json:"listing_type"`
+	IsPublished     bool      `json:"is_published"`
 	Rating          float64   `json:"rating"`
 	ReviewsCount    int       `json:"reviews_count"`
 	Score           int       `json:"score"`
@@ -142,9 +146,10 @@ type SearchFilters struct {
 	Limit       int
 }
 
-// SearchColleges returns verified colleges matching the given filters.
-// RLS policy colleges_public_read (§11.2) ensures only partner_status='verified'
-// rows are returned, matching trust rule §12.2.
+// SearchColleges returns published colleges (both V4 listing types) matching
+// the given filters. RLS policy colleges_public_read (§11.2) and the explicit
+// is_published filter both follow migration 097: a verified_partner is public
+// at 100% completion, an information_listing when an admin publishes it.
 // Sponsored listings are disclosed via the sponsored flag and sorted first as
 // paid placements; the flag never affects the AARVETHU Score (trust rule §12.3).
 func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilters) ([]CollegeCard, error) {
@@ -152,21 +157,24 @@ func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilt
 		f.Limit = 100
 	}
 
-	// Base query — defense-in-depth: explicitly filter partner_status='verified'
-	// in addition to RLS (colleges_public_read, §11.2). The table owner bypasses
-	// RLS unless FORCE ROW LEVEL SECURITY is set, so this WHERE clause is the
-	// authoritative filter. Trust rule §12.2: only verified in search.
+	// Base query — defense-in-depth: explicitly filter is_published in addition
+	// to RLS (colleges_public_read, §11.2; migration 097 makes the generated
+	// is_published column the single public predicate for both listing types).
+	// The table owner bypasses RLS unless FORCE ROW LEVEL SECURITY is set, so
+	// this WHERE clause is the authoritative filter. A verified_partner is
+	// published at 100% completion; an information_listing when an admin
+	// publishes the curated record (V4.0 §0.0 §13).
 	// min_tuition is a denormalized column maintained by trigger (db-schema.md §12.4).
 	// naac is joined from catalog.college_legal (optional 1:1, DISTINCT-safe via
 	// LEFT JOIN on the PK) — the home page shows a real NAAC grade pill per card.
 	query := `SELECT c.id, coalesce(c.seo_slug, ''), c.name, coalesce(c.short_name, ''), c.city, c.state,
-	                c.ownership, c.institution_type, c.rating, c.reviews_count,
+	                c.ownership, c.institution_type, c.listing_type::text, c.is_published,
+	                c.rating, c.reviews_count,
 	                c.score, c.sponsored, c.min_tuition, coalesce(l.naac, ''),
 	                coalesce(c.image_url, ''), coalesce(c.logo_url, ''), c.updated_at
 	         FROM catalog.colleges c
 	         LEFT JOIN catalog.college_legal l ON l.college_id = c.id
-	         WHERE c.deleted_at IS NULL AND c.partner_status = 'verified'
-	           AND c.completion_percent = 100`
+	         WHERE c.deleted_at IS NULL AND c.is_published`
 	args := []interface{}{}
 	argIdx := 1
 
@@ -295,7 +303,8 @@ func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilt
 	for rows.Next() {
 		var c CollegeCard
 		if err := rows.Scan(&c.ID, &c.SEOSlug, &c.Name, &c.ShortName, &c.City, &c.State,
-			&c.Ownership, &c.InstitutionType, &c.Rating, &c.ReviewsCount,
+			&c.Ownership, &c.InstitutionType, &c.ListingType, &c.IsPublished,
+			&c.Rating, &c.ReviewsCount,
 			&c.Score, &c.Sponsored, &c.MinTuition, &c.Naac, &c.ImageURL, &c.LogoURL, &c.UpdatedAt); err != nil {
 			return nil, err
 		}
@@ -357,15 +366,14 @@ func (r *Repository) ListColleges(ctx context.Context, tx pgx.Tx, limit int) ([]
 	return r.SearchColleges(ctx, tx, SearchFilters{Limit: limit})
 }
 
-// ListSitemapEntries returns every verified, non-deleted public college. The
-// explicit filter mirrors SearchColleges so unpublished partner records can
+// ListSitemapEntries returns every published public college — both listing
+// types. The explicit filter mirrors SearchColleges so unpublished records can
 // never enter a crawler-facing sitemap.
 func (r *Repository) ListSitemapEntries(ctx context.Context, tx pgx.Tx) ([]SitemapEntry, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT seo_slug, updated_at
 		FROM catalog.colleges
-		WHERE deleted_at IS NULL AND partner_status = 'verified'
-		  AND completion_percent = 100
+		WHERE deleted_at IS NULL AND is_published
 		ORDER BY seo_slug ASC`)
 	if err != nil {
 		return nil, err
@@ -409,8 +417,7 @@ func (r *Repository) ListCategoryCounts(ctx context.Context, tx pgx.Tx) ([]Categ
 		FROM system.college_categories cc
 		LEFT JOIN catalog.college_category_links l ON l.category_id = cc.id
 		LEFT JOIN catalog.colleges c ON c.id = l.college_id
-		  AND c.deleted_at IS NULL AND c.partner_status = 'verified'
-		  AND c.completion_percent = 100
+		  AND c.deleted_at IS NULL AND c.is_published
 		WHERE cc.active
 		GROUP BY cc.id, cc.name, cc.slug, cc.icon, cc.color, cc.sort_order
 		ORDER BY cc.sort_order ASC, cc.name ASC`)
@@ -475,15 +482,14 @@ func (r *Repository) ListSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFac
 		rows.Close()
 	}
 
-	// States are a plain GROUP BY, so they run directly against the verified
-	// set (same explicit verified/not-deleted filter as ListCategoryCounts)
-	// rather than the SECURITY DEFINER aggregate. Empty states are excluded so
-	// the selector never shows a blank option.
+	// States are a plain GROUP BY, so they run directly against the published
+	// set (same is_published filter as ListCategoryCounts and SearchColleges,
+	// migration 097) rather than the SECURITY DEFINER aggregate. Empty states
+	// are excluded so the selector never shows a blank option.
 	rows, err := tx.Query(ctx, `
 		SELECT state, COUNT(*)
 		FROM catalog.colleges
-		WHERE deleted_at IS NULL AND partner_status = 'verified' AND state <> ''
-		  AND completion_percent = 100
+		WHERE deleted_at IS NULL AND is_published AND state <> ''
 		GROUP BY state
 		ORDER BY COUNT(*) DESC, state ASC`)
 	if err != nil {
@@ -522,6 +528,7 @@ func (r *Repository) GetCollegeByID(ctx context.Context, tx pgx.Tx, id string) (
 		institution_type, ownership::text, state, city, coalesce(district,''), coalesce(locality,''),
 		coalesce(pin,''), coalesce(address,''), coalesce(website,''), coalesce(official_email,''),
 		coalesce(official_phone,''), coalesce(alt_phone,''), established_year, partner_status::text,
+		listing_type::text, is_published,
 		rating, reviews_count, score, completion_percent, sponsored, min_tuition, startup_flags, career_flags,
 		industry_flags, coalesce(panorama_scenes, ARRAY[]::text[]), coalesce(scholarships,''),
 		coalesce(correction_note,''),
@@ -529,11 +536,12 @@ func (r *Repository) GetCollegeByID(ctx context.Context, tx pgx.Tx, id string) (
 		coalesce(linkedin_url,''), coalesce(twitter_url,''), coalesce(instagram_url,''),
 		coalesce(youtube_url,''), coalesce(facebook_url,''), updated_at
 		FROM catalog.colleges
-		WHERE deleted_at IS NULL AND partner_status='verified' AND (id::text=$1 OR seo_slug=$1)`, id).
+		WHERE deleted_at IS NULL AND is_published AND (id::text=$1 OR seo_slug=$1)`, id).
 		Scan(&d.ID, &d.SEOSlug, &d.CollegeCode, &d.Name, &d.ShortName,
 			&d.InstitutionType, &d.Ownership, &d.State, &d.City, &d.District, &d.Locality,
 			&d.Pin, &d.Address, &d.Website, &d.OfficialEmail,
 			&d.OfficialPhone, &d.AltPhone, &est, &d.PartnerStatus,
+			&d.ListingType, &d.IsPublished,
 			&d.Rating, &d.ReviewsCount, &d.Score, &d.ProfileCompletion, &d.Sponsored, &minTuition, &d.StartupFlags,
 			&d.CareerFlags, &d.IndustryFlags, &d.PanoramaScenes, &d.Scholarships, &d.CorrectionNote,
 			&d.Description, &students, &d.ImageURL, &d.LogoURL,
@@ -598,6 +606,7 @@ func (r *Repository) GetCollegeByIDAnyStatus(ctx context.Context, tx pgx.Tx, id 
 		institution_type, ownership::text, state, city, coalesce(district,''), coalesce(locality,''),
 		coalesce(pin,''), coalesce(address,''), coalesce(website,''), coalesce(official_email,''),
 		coalesce(official_phone,''), coalesce(alt_phone,''), established_year, partner_status::text,
+		listing_type::text, is_published,
 		rating, reviews_count, score, completion_percent, sponsored, min_tuition, startup_flags, career_flags,
 		industry_flags, coalesce(panorama_scenes, ARRAY[]::text[]), coalesce(scholarships,''),
 		coalesce(correction_note,''), coalesce(suspend_reason,''),
@@ -610,6 +619,7 @@ func (r *Repository) GetCollegeByIDAnyStatus(ctx context.Context, tx pgx.Tx, id 
 			&d.InstitutionType, &d.Ownership, &d.State, &d.City, &d.District, &d.Locality,
 			&d.Pin, &d.Address, &d.Website, &d.OfficialEmail,
 			&d.OfficialPhone, &d.AltPhone, &est, &d.PartnerStatus,
+			&d.ListingType, &d.IsPublished,
 			&d.Rating, &d.ReviewsCount, &d.Score, &d.ProfileCompletion, &d.Sponsored, &minTuition, &d.StartupFlags,
 			&d.CareerFlags, &d.IndustryFlags, &d.PanoramaScenes, &d.Scholarships, &d.CorrectionNote,
 			&d.SuspendReason, &d.Description, &students, &d.ImageURL, &d.LogoURL,

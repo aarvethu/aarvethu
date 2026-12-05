@@ -21,16 +21,18 @@ var SitePageKeys = []string{
 	"refund_policy",
 	"fee_schedule",
 	"service_levels",
+	"guide_partner_agreement",
 }
 
 // SitePageTitles is the console label for each key.
 var SitePageTitles = map[string]string{
-	"contact":        "Contact & Grievances",
-	"terms":          "Terms & Conditions",
-	"privacy":        "Privacy Notice",
-	"refund_policy":  "Refund Policy",
-	"fee_schedule":   "Fee & Charges",
-	"service_levels": "Service Levels",
+	"contact":                 "Contact & Grievances",
+	"terms":                   "Terms & Conditions",
+	"privacy":                 "Privacy Notice",
+	"refund_policy":           "Refund Policy",
+	"fee_schedule":            "Fee & Charges",
+	"service_levels":          "Service Levels",
+	"guide_partner_agreement": "Guide Partner Agreement",
 }
 
 // SitePageRoutes is the public URL each key renders.
@@ -41,6 +43,9 @@ var SitePageRoutes = map[string]string{
 	"refund_policy":  "/refund-policy",
 	"fee_schedule":   "/fees",
 	"service_levels": "/support-sla",
+	// The guide partner agreement renders at its own URL like every other
+	// document; the guide portal reads the same current version.
+	"guide_partner_agreement": "/guide-agreement",
 }
 
 var (

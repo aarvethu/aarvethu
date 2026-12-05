@@ -110,12 +110,16 @@ export function PublicCollegeProfile({
         {breadcrumb}
         <header className="border-b border-ed-line pb-8">
           <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-            {college.partner_status === "verified" && (
+            {college.partner_status === "verified" ? (
               <span className="inline-flex items-center gap-2 text-ed-mint-ink">
                 <I.ShieldCheck size={18} />
                 Verified partner
               </span>
-            )}
+            ) : college.listing_type === "information_listing" ? (
+              <span className="inline-flex items-center gap-2 text-ed-body">
+                AARVETHU Information Listing
+              </span>
+            ) : null}
             {college.sponsored && <span className="text-ed-orange-deep">Sponsored</span>}
             <span className="text-ed-body">
               {[college.city, college.state].filter(Boolean).join(", ")}
@@ -149,8 +153,9 @@ export function PublicCollegeProfile({
                 <I.Columns size={16} />
                 {comparing ? "Comparing" : "Compare"}
               </EdButton>
-              <EdButton onClick={onApply}>
-                Apply now <I.ArrowR size={16} />
+              <EdButton onClick={college.listing_type === 'information_listing' ? onSupport : onApply}>
+                {college.listing_type === 'information_listing' ? 'Get Free Guidance' : 'Apply now'}{' '}
+                <I.ArrowR size={16} />
               </EdButton>
             </div>
           </div>

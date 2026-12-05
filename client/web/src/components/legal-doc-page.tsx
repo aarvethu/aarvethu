@@ -68,6 +68,10 @@ const DOC_META: Record<LegalDocType, DocMeta> = {
     title: 'Contact & Grievances',
     lead: 'Who operates AARVETHU, how to reach support, and how to escalate a formal grievance.',
   },
+  guide_partner_agreement: {
+    title: 'Guide Partner Agreement',
+    lead: 'What a Student Guide or Dedicated Guide undertakes on AARVETHU: honest guidance, student confidentiality, free guidance to students, and no payments for admissions.',
+  },
 };
 
 // slugify turns a rendered heading into a stable HTML anchor id, so a
@@ -227,4 +231,5 @@ export const LEGAL_DOC_ROUTES: Record<LegalDocType, string> = {
   fee_schedule: '/fees',
   service_levels: '/support-sla',
   contact: '/contact',
+  guide_partner_agreement: '/guide-agreement',
 };

@@ -28,6 +28,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl('/refund-policy'), changeFrequency: 'yearly', priority: 0.2 },
     { url: absoluteUrl('/fees'), changeFrequency: 'yearly', priority: 0.2 },
     { url: absoluteUrl('/support-sla'), changeFrequency: 'yearly', priority: 0.2 },
+    { url: absoluteUrl('/guide-agreement'), changeFrequency: 'yearly', priority: 0.2 },
   ];
   const colleges = await getPublicCollegeSitemap();
   return [

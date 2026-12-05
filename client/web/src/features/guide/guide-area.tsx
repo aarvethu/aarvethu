@@ -7,12 +7,13 @@ import { LuminaPageShell } from "@/components/ui/student-page-shell";
 import { useRoleGate } from "@/components/need-login";
 import { useTabParam } from "@/lib/use-tab-param";
 
-const TABS = ["dashboard", "leads", "wallet", "crm", "profile"] as const;
+const TABS = ["dashboard", "leads", "wallet", "crm", "verification", "profile"] as const;
 
 import { DashboardTab } from "./tabs/dashboard";
 import { LeadsTab } from "./tabs/leads";
 import { WalletTab } from "./tabs/wallet";
 import { CRMTab } from "./tabs/crm";
+import { VerificationTab } from "./tabs/verification";
 import { ProfileTab } from "./tabs/profile";
 
 export function GuideArea() {
@@ -26,6 +27,7 @@ export function GuideArea() {
     leads: <LeadsTab />,
     wallet: <WalletTab />,
     crm: <CRMTab />,
+    verification: <VerificationTab />,
     profile: <ProfileTab />,
   }[tab];
 

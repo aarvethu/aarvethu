@@ -656,7 +656,33 @@ func needsSuperuser(base string) bool {
 		// 096 replaces the owner-owned audit retention/classification functions
 		// and their SECURITY DEFINER prune (071 created/reassigned them to the
 		// owner); only the owner may replace them (same reason as 071).
-		base == "096_v4_audit_log_retention.sql"
+		base == "096_v4_audit_log_retention.sql" ||
+		// 097 creates the public.college_listing_type enum, alters owner-owned
+		// catalog.colleges and replaces its owner-owned SECURITY DEFINER facets
+		// function (030/063/086); only the owner may create the type, ALTER the
+		// table/policies or replace/own the function (same reason as 063/086).
+		base == "097_v4_college_listing_types.sql" ||
+		// 098 creates the crm guide-verification enum and FORCE-RLS crm tables
+		// with foreign keys to owner-owned platform.users, then grants the app
+		// role — only the owner may create them (same reason as 091).
+		base == "098_v4_guide_kyc_and_review.sql" ||
+		// 099 creates the crm offer/decision enums and FORCE-RLS tables with
+		// foreign keys to owner-owned platform.users/catalog.colleges; only the
+		// owner may create objects in the owner-owned crm schema (same reason as
+		// 098).
+		base == "099_v4_guide_concessions.sql" ||
+		// 100 adds columns/constraints on the owner-owned crm.guide_profiles and
+		// re-creates the CHECK on the owner-created crm.guide_kyc_documents; only
+		// the owner may ALTER them (same reason as 092/093).
+		base == "100_v4_guide_kyc_gps.sql" ||
+		// 101 ALTERs the owner-owned legal_doc_type enum and the owner-created
+		// crm.guide_agreements table (legacy FK + index); only the owner may do
+		// either (same reason as 081/083).
+		base == "101_v4_guide_agreement_doc_type.sql" ||
+		// 102 toggles FORCE off the owner-owned FORCE-RLS system.terms_documents,
+		// crm.guide_agreements and crm.guide_profiles tables around its
+		// publication/alias writes (same reason as 082/084/085).
+		base == "102_v4_guide_agreement_publication.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

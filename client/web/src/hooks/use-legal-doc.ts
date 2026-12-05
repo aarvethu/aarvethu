@@ -19,7 +19,8 @@ export type LegalDocType =
   | 'privacy'
   | 'fee_schedule'
   | 'service_levels'
-  | 'contact';
+  | 'contact'
+  | 'guide_partner_agreement';
 
 export interface LegalDoc {
   doc_type: LegalDocType;

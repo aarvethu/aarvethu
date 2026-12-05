@@ -104,7 +104,15 @@ export default function CollegeProfilePage({
           ? notify("Up to 5 colleges can be compared.")
           : notify(comparing ? "Removed from comparison." : "Added to comparison."),
     });
-  const apply = () => router.push(`/apply?collegeId=${college.id}`);
+  const apply = () => {
+    // V4.0 §13: an Information Listing has no online admission — guidance is
+    // the only CTA, and /apply must never be reachable from its profile.
+    if (college.listing_type === 'information_listing') {
+      router.push(`/guides?collegeId=${college.id}`);
+      return;
+    }
+    router.push(`/apply?collegeId=${college.id}`);
+  };
   const breadcrumb = (
     <ProfileBreadcrumb
       name={college.name}
@@ -167,6 +175,7 @@ export default function CollegeProfilePage({
         onSave={save}
         onCompare={compare}
         onApply={apply}
+        onSupport={() => router.push(`/guides?collegeId=${college.id}`)}
         onGallery={() => setTab("gallery")}
         onTab={setTab}
       />

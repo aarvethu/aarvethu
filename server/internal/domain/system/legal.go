@@ -13,8 +13,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
-	pmw "github.com/aarvethu/server/internal/platform/middleware"
 	phttp "github.com/aarvethu/server/internal/platform/http"
+	pmw "github.com/aarvethu/server/internal/platform/middleware"
 )
 
 // legalDocTypes is the whitelist of publishable document types. It is the read
@@ -23,7 +23,9 @@ import (
 // surfaces a marketplace must publish as their own URLs rather than as a
 // section of another document — privacy (DPDP Act §5), fee_schedule (what you
 // pay and to whom) and service_levels (the timelines we commit to); 083 added
-// contact, the operator + Grievance Officer page that was previously code-only.
+// contact, the operator + Grievance Officer page that was previously code-only;
+// 101 added guide_partner_agreement, the guide onboarding agreement that used to
+// be an in-code constant (no public page — it is read by the guide portal).
 //
 // It is deliberately an allowlist rather than a pass-through to the database: the
 // parameter reaches SQL, and an unrecognised value must be a 400 rather than an
@@ -37,6 +39,9 @@ var legalDocTypes = map[string]bool{
 	"fee_schedule":   true,
 	"service_levels": true,
 	"contact":        true,
+	// 101: the guide partner agreement, read by the guide portal and published
+	// through the Site Pages console (no public URL of its own).
+	"guide_partner_agreement": true,
 }
 
 // Handler holds the system domain HTTP handler dependencies.
@@ -66,7 +71,6 @@ func (h *Handler) Routes(r chi.Router) {
 	})
 }
 
-
 // GetTermsDoc handles GET /legal/terms?type=<doc_type>.
 // Public endpoint — returns the current published legal document.
 // The route name predates the extra document types; it is kept so the public
@@ -77,33 +81,33 @@ func (h *Handler) GetTermsDoc(w http.ResponseWriter, r *http.Request) {
 	if docType == "" {
 		docType = "terms"
 	}
-if !legalDocTypes[docType] {
- 		phttp.Error(w, http.StatusBadRequest, "unsupported document type")
- 		return
- 	}
- 
- 	// Optional auth context (admin edit identity is not required for read).
- 	tx := h.getTx(r.Context())
- 	if tx == nil {
- 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
- 		return
- 	}
- 
- 	doc, err := h.repo.GetCurrentTermsDoc(r.Context(), tx, docType)
- 	if err != nil {
- 		// An absent current row is a publication state, not a server fault: a
- 		// document type the enum admits but nobody has published yet (e.g. a
- 		// database where 081 ran before 082) must degrade to 404, not 500. A 500
- 		// here minted an incident row and a TanStack retry storm on exactly the
- 		// pages that simply had no content. Real failures still reach
- 		// WriteError and remain 500s.
- 		if errors.Is(err, ErrNotFound) {
- 			phttp.Error(w, http.StatusNotFound, "document not published")
- 			return
- 		}
- 		phttp.WriteError(w, err)
- 		return
- 	}
+	if !legalDocTypes[docType] {
+		phttp.Error(w, http.StatusBadRequest, "unsupported document type")
+		return
+	}
+
+	// Optional auth context (admin edit identity is not required for read).
+	tx := h.getTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+
+	doc, err := h.repo.GetCurrentTermsDoc(r.Context(), tx, docType)
+	if err != nil {
+		// An absent current row is a publication state, not a server fault: a
+		// document type the enum admits but nobody has published yet (e.g. a
+		// database where 081 ran before 082) must degrade to 404, not 500. A 500
+		// here minted an incident row and a TanStack retry storm on exactly the
+		// pages that simply had no content. Real failures still reach
+		// WriteError and remain 500s.
+		if errors.Is(err, ErrNotFound) {
+			phttp.Error(w, http.StatusNotFound, "document not published")
+			return
+		}
+		phttp.WriteError(w, err)
+		return
+	}
 
 	phttp.PublicCache(w)
 	phttp.JSON(w, http.StatusOK, doc)
@@ -128,4 +132,3 @@ func (h *Handler) GetCompanyProfile(w http.ResponseWriter, r *http.Request) {
 	phttp.PublicCache(w)
 	phttp.JSON(w, http.StatusOK, map[string]interface{}{"profile": profile})
 }
-

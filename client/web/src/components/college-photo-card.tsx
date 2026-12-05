@@ -66,6 +66,15 @@ export const CollegePhotoCard: React.FC<{
   const saved = (profileData?.saved_colleges || []).includes(college.id);
   const inCompare = (profileData?.compare_list || []).includes(college.id);
   const badge = cardBadge(college);
+  const isInfoListing = college.listing_type === 'information_listing';
+  const goApply = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    router.push(`/apply?collegeId=${college.id}`);
+  };
+  const goGuidance = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    router.push(`/guides?collegeId=${encodeURIComponent(college.id)}`);
+  };
   const navigate = onView ?? (() => router.push(`/colleges/${college.seo_slug || college.id}`));
   const goView = () => {
     if (user?.role === 'student') fireLead.mutate({ collegeId: college.id });
@@ -173,20 +182,50 @@ export const CollegePhotoCard: React.FC<{
             </div>
           </div>
         </div>
-        <div className="flex gap-2 mt-auto pt-2">
-          <Btn variant="outline" tone="trust" className="flex-1" onClick={goView}>
-            View Details →
-          </Btn>
-          <button
-            onClick={onCompare}
-            className="text-xs font-medium rounded-xl px-2.5 min-h-[44px] outline-none focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2"
-            style={{
-              background: inCompare ? `${T.growth}22` : `${T.border}66`,
-              color: inCompare ? T.growth : T.ink,
-            }}
-          >
-            {inCompare ? '✓ Compared' : '+ Compare'}
-          </button>
+        <div className="mt-auto space-y-2 pt-2">
+          <div className="flex gap-2">
+            {isInfoListing ? (
+              <Btn tone="action" className="flex-1" onClick={goGuidance}>
+                Get Free Guidance
+              </Btn>
+            ) : (
+              <>
+                <Btn tone="action" className="flex-1" onClick={goApply}>
+                  Apply Now
+                </Btn>
+                <Btn variant="outline" tone="trust" className="flex-1" onClick={goGuidance}>
+                  Get Free Guidance
+                </Btn>
+              </>
+            )}
+          </div>
+          {isInfoListing && (
+            <p className="text-center text-[11px] leading-snug" style={{ color: T.muted }}>
+              Direct online admission unavailable
+            </p>
+          )}
+          <div className="flex items-center justify-between">
+            <button
+              onClick={(event) => {
+                event.stopPropagation();
+                goView();
+              }}
+              className="text-xs font-medium rounded-lg px-1 py-1 outline-none focus-visible:ring-2 focus-visible:ring-lumina-primary"
+              style={{ color: T.trust }}
+            >
+              View details →
+            </button>
+            <button
+              onClick={onCompare}
+              className="text-xs font-medium rounded-xl px-2.5 min-h-[44px] outline-none focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2"
+              style={{
+                background: inCompare ? `${T.growth}22` : `${T.border}66`,
+                color: inCompare ? T.growth : T.ink,
+              }}
+            >
+              {inCompare ? '✓ Compared' : '+ Compare'}
+            </button>
+          </div>
         </div>
       </div>
     </article>

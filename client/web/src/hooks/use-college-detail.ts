@@ -212,6 +212,9 @@ export interface CollegeDetail {
    alt_phone: string;
    established_year?: number;
    partner_status: string;
+   // V4.0 §13 (migration 097): drives the profile CTA variant.
+   listing_type?: 'verified_partner' | 'information_listing';
+   is_published?: boolean;
    rating: number;
    reviews_count: number;
    score: number;

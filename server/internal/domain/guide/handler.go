@@ -28,6 +28,7 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Post("/landing/guide-request", h.CaptureLandingRequest)
 	r.Post("/student/guide-requests", h.CreateRequest)
 	r.Post("/student/guides/{id}/review", h.ReviewGuide)
+	r.Post("/student/guides/{id}/verdict", h.StudentGuideVerdict)
 	r.Post("/student/guides/{id}/access", h.SetAccess)
 	r.Get("/student/guide", h.StudentGuide)
 	r.Get("/student/guide/wallet", h.StudentWallet)
@@ -55,7 +56,28 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Get("/act-as/{studentId}/applications/{id}", h.ActAsApplicationDraft)
 		r.Post("/act-as/{studentId}/eligibility", h.ActAsEligibility)
 		r.Post("/act-as/{studentId}/applications/submit", h.ActAsSubmit)
+		// V4.0 guide onboarding (migration 098).
+		r.Get("/onboarding", h.Onboarding)
+		r.Get("/kyc", h.GetGuideKYC)
+		r.Post("/kyc", h.UploadGuideKYC)
+		r.Post("/kyc/location", h.SaveGuideLocation)
+		r.Post("/kyc/location/photo", h.UploadGuideLocationPhoto)
+		r.Post("/agreement", h.AcceptGuideAgreement)
+		r.Post("/verification/submit", h.SubmitGuideForReview)
 	})
+	// Partner college vouches for a guide (three-way review, migration 098).
+	// Registered outside the /college subrouter, which belongs to the college
+	// portal mount; the handler enforces the college role itself.
+	r.Post("/guide-reviews", h.CollegeGuideVerdict)
+	// Guide fee-concession offers (migration 099, V4.0 §08/§09). The college
+	// handlers resolve the caller's own college scope; both are mounted here
+	// because /college/* is owned by the catalog portal mount.
+	r.Get("/guide/offers", h.GetGuideOffers)
+	r.Post("/guide/offers", h.CreateGuideOffer)
+	r.Post("/guide/offers/{id}/proof", h.UploadGuideOfferProof)
+	r.Post("/guide/offers/{id}/withdraw", h.WithdrawGuideOffer)
+	r.Get("/college/guide-offers", h.GetCollegeGuideOffers)
+	r.Post("/college/guide-offers/{id}/verdict", h.CollegeGuideOfferVerdict)
 }
 
 func identity(w http.ResponseWriter, r *http.Request, role string) (pgx.Tx, string, string, string, bool) {

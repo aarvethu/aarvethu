@@ -58,7 +58,12 @@ var requiredRelations = []string{
 	"crm.crm_stage_log",
 	"crm.crm_students",
 	"crm.guidance_requests",
+	"crm.guide_agreements",
+	"crm.guide_kyc_documents",
+	"crm.guide_offer_decisions",
+	"crm.guide_fee_offers",
 	"crm.guide_profiles",
+	"crm.guide_review_verdicts",
 	"crm.guide_reviews",
 	"crm.lead_acquisitions",
 	"crm.lead_events",
@@ -110,15 +115,30 @@ var requiredEnumValues = map[string][]string{
 	"crm_guidance_status": {
 		"requested", "accepted", "rejected", "cancelled", "completed", "acquired",
 	},
-	"incident_severity": {"debug", "info", "warn", "error", "critical"},
-	"incident_source":   {"server", "client"},
-	"incident_status":   {"unresolved", "resolved", "ignored"},
+	// 098 adds the guide verification lifecycle the guide portal and the
+	// admin verification console read as text.
+	"crm_guide_verification_status": {
+		"pending_kyc", "in_review", "approved", "rejected", "suspended",
+	},
+	// 099 adds the guide fee-concession offer lifecycle and its verdicts. It
+	// creates the enums inside the crm schema (crm.guide_offer_status), so their
+	// pg_type.typname is unprefixed — unlike 098/041, which create public-schema
+	// types whose names carry the crm_ prefix. The guard matches typname only.
+	"guide_offer_status":   {"pending", "approved", "rejected", "withdrawn"},
+	"guide_offer_decision": {"approve", "reject"},
+	"incident_severity":    {"debug", "info", "warn", "error", "critical"},
+	"incident_source":      {"server", "client"},
+	"incident_status":      {"unresolved", "resolved", "ignored"},
 	// 081 adds the statutory document types and 083 adds the database-editable
 	// Contact & Grievances page. The public legal read allowlist in
 	// internal/domain/system/legal.go rejects anything absent here, so a missing
 	// label would turn /privacy, /fees, /support-sla or /contact into a 400 —
 	// logged at boot rather than discovered on the page.
-	"legal_doc_type": {"privacy", "fee_schedule", "service_levels", "contact"},
+	"legal_doc_type": {"privacy", "fee_schedule", "service_levels", "contact", "guide_partner_agreement"},
+	// 097 adds the two V4 public listing types. The Go catalog selects
+	// listing_type::text, so a database without the type (or a label rename)
+	// would fail every public college read at request time.
+	"college_listing_type": {"verified_partner", "information_listing"},
 }
 
 // requiredColumns maps each relation to the columns the server reads or writes
@@ -136,6 +156,24 @@ var requiredColumns = map[string][]string{
 	"admissions.payments": {
 		"college_fee",  // 054
 		"platform_fee", // 054
+	},
+	"crm.guide_profiles": {
+		"verification_status",     // 098
+		"verification_status_at",  // 098
+		"verification_reason",     // 098
+		"agreement_version",       // 098
+		"agreement_accepted_at",   // 098
+		"office_latitude",         // 100
+		"office_longitude",        // 100
+		"office_accuracy_m",       // 100
+		"office_captured_at",      // 100
+		"office_photo_object_key", // 100
+		"office_photo_file_name",  // 100
+		"home_based",              // 100
+		"manual_review_requested", // 100
+	},
+	"crm.guide_agreements": {
+		"legal_version_id", // 101
 	},
 	"catalog.college_admission": {
 		"admission_fee", // 062
@@ -157,6 +195,10 @@ var requiredColumns = map[string][]string{
 		"seats_updated_at",   // 052
 		"completion_percent", // 063
 		"custom_fields",      // 064
+		"listing_type",       // 097
+		"listing_published",  // 097
+		"is_published",       // 097
+		"published_at",       // 097
 	},
 	// The strict course identity (086). Required the moment the server joins
 	// catalog.course_definitions into every course read, so a binary deployed
@@ -295,6 +337,9 @@ var requiredObjectMigrations = map[string]string{
 	"relation crm.crm_students":                "041_crm_schema.sql",
 	"relation crm.guidance_requests":           "041_crm_schema.sql",
 	"relation crm.guide_profiles":              "041_crm_schema.sql",
+	"relation crm.guide_agreements":            "098_v4_guide_kyc_and_review.sql",
+	"relation crm.guide_kyc_documents":         "098_v4_guide_kyc_and_review.sql",
+	"relation crm.guide_review_verdicts":       "098_v4_guide_kyc_and_review.sql",
 	"relation crm.guide_reviews":               "045_crm_reviews.sql",
 	"relation crm.lead_acquisitions":           "041_crm_schema.sql",
 	"relation crm.lead_events":                 "041_crm_schema.sql",
@@ -336,6 +381,14 @@ var requiredObjectMigrations = map[string]string{
 	// only mapping that makes it visible to --apply-pending.
 	"column admissions.payments.college_fee":              "054_payment_fee_breakdown.sql",
 	"column admissions.payments.platform_fee":             "054_payment_fee_breakdown.sql",
+	"column crm.guide_profiles.office_latitude":           "100_v4_guide_kyc_gps.sql",
+	"column crm.guide_profiles.office_longitude":          "100_v4_guide_kyc_gps.sql",
+	"column crm.guide_profiles.office_accuracy_m":         "100_v4_guide_kyc_gps.sql",
+	"column crm.guide_profiles.office_captured_at":        "100_v4_guide_kyc_gps.sql",
+	"column crm.guide_profiles.office_photo_object_key":   "100_v4_guide_kyc_gps.sql",
+	"column crm.guide_profiles.office_photo_file_name":    "100_v4_guide_kyc_gps.sql",
+	"column crm.guide_profiles.home_based":                "100_v4_guide_kyc_gps.sql",
+	"column crm.guide_profiles.manual_review_requested":   "100_v4_guide_kyc_gps.sql",
 	"column catalog.college_admission.admission_fee":      "062_college_admission_fee.sql",
 	"column catalog.college_admission.custom_fields":      "064_admin_config_tables.sql",
 	"column catalog.college_bank_details.custom_fields":   "064_admin_config_tables.sql",
@@ -358,15 +411,25 @@ var requiredObjectMigrations = map[string]string{
 	"column catalog.colleges.seats_updated_at":            "052_score_engine.sql",
 	"column catalog.colleges.completion_percent":          "063_profile_completion_gate.sql",
 	"column catalog.colleges.custom_fields":               "064_admin_config_tables.sql",
+	"column catalog.colleges.listing_type":                "097_v4_college_listing_types.sql",
+	"column catalog.colleges.listing_published":           "097_v4_college_listing_types.sql",
+	"column catalog.colleges.published_at":                "097_v4_college_listing_types.sql",
+	"column catalog.colleges.is_published":                "097_v4_college_listing_types.sql",
 	"column catalog.courses.course_definition_id":         "086_course_taxonomy.sql",
 	"column crm.crm_students.active_application_id":       "046_crm_application_binding.sql",
 	"column crm.guidance_requests.student_mobile":         "073_landing_guidance_request.sql",
 	"column crm.guidance_requests.claimed_at":             "073_landing_guidance_request.sql",
-	"column crm.leads.guidance_request_id":                "051_guidance_lead_marketplace.sql",
-	"column platform.users.email_verified_at":             "075_auth_otp_and_attempts.sql",
-	"column platform.users.mobile_verified_at":            "075_auth_otp_and_attempts.sql",
-	"column platform.users.google_sub":                    "078_google_student_identity.sql",
-	"column system.growth_levels.benefits":                "066_growth_level_benefits.sql",
+	// 098 guide verification lifecycle.
+	"column crm.guide_profiles.verification_status":    "098_v4_guide_kyc_and_review.sql",
+	"column crm.guide_profiles.verification_status_at": "098_v4_guide_kyc_and_review.sql",
+	"column crm.guide_profiles.verification_reason":    "098_v4_guide_kyc_and_review.sql",
+	"column crm.guide_profiles.agreement_version":      "098_v4_guide_kyc_and_review.sql",
+	"column crm.guide_profiles.agreement_accepted_at":  "098_v4_guide_kyc_and_review.sql",
+	"column crm.leads.guidance_request_id":             "051_guidance_lead_marketplace.sql",
+	"column platform.users.email_verified_at":          "075_auth_otp_and_attempts.sql",
+	"column platform.users.mobile_verified_at":         "075_auth_otp_and_attempts.sql",
+	"column platform.users.google_sub":                 "078_google_student_identity.sql",
+	"column system.growth_levels.benefits":             "066_growth_level_benefits.sql",
 
 	// Functions.
 	"function catalog.fn_college_app_contact":        "055_college_contact_reveals.sql",
@@ -464,6 +527,31 @@ var requiredObjectMigrations = map[string]string{
 	"enum legal_doc_type.service_levels": "081_legal_document_types.sql",
 	// 083 adds the editable Contact & Grievances document type.
 	"enum legal_doc_type.contact": "083_site_page_contact_type.sql",
+	// 101 publishes the guide partner agreement as its own document type.
+	"enum legal_doc_type.guide_partner_agreement":  "101_v4_guide_agreement_doc_type.sql",
+	"column crm.guide_agreements.legal_version_id": "101_v4_guide_agreement_doc_type.sql",
+
+	// V4 public listing types (097).
+	"enum college_listing_type.verified_partner":    "097_v4_college_listing_types.sql",
+	"enum college_listing_type.information_listing": "097_v4_college_listing_types.sql",
+
+	// V4 guide verification lifecycle (098).
+	"enum crm_guide_verification_status.pending_kyc": "098_v4_guide_kyc_and_review.sql",
+	"enum crm_guide_verification_status.in_review":   "098_v4_guide_kyc_and_review.sql",
+	"enum crm_guide_verification_status.approved":    "098_v4_guide_kyc_and_review.sql",
+	"enum crm_guide_verification_status.rejected":    "098_v4_guide_kyc_and_review.sql",
+	"enum crm_guide_verification_status.suspended":   "098_v4_guide_kyc_and_review.sql",
+
+	// V4 guide fee-concession offers (099). The enums live in the crm schema, so
+	// the guard sees their unprefixed typnames (see requiredEnumValues).
+	"relation crm.guide_fee_offers":      "099_v4_guide_concessions.sql",
+	"relation crm.guide_offer_decisions": "099_v4_guide_concessions.sql",
+	"enum guide_offer_status.pending":    "099_v4_guide_concessions.sql",
+	"enum guide_offer_status.approved":   "099_v4_guide_concessions.sql",
+	"enum guide_offer_status.rejected":   "099_v4_guide_concessions.sql",
+	"enum guide_offer_status.withdrawn":  "099_v4_guide_concessions.sql",
+	"enum guide_offer_decision.approve":  "099_v4_guide_concessions.sql",
+	"enum guide_offer_decision.reject":   "099_v4_guide_concessions.sql",
 }
 
 // migrationOrder extracts the numeric prefix from a migration filename

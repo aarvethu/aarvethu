@@ -6,7 +6,192 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
-## 2026-12-05b — Local dev RBAC suite: 5 seeded roles, one OTP mock, no production reach
+## 2026-12-05f — Apply V4 migrations 096–102 and fix their runner routing
+
+**Request.** Apply the pending V4 migrations from the local terminal to the
+configured database in `server/.env` (§3.10), then compile and push.
+
+**Files.** `server/cmd/migrate/{main.go,main_test.go}`;
+`server/internal/platform/db/{data_repairs.go,schema.go}`;
+`server/migrations/101_v4_guide_agreement_doc_type.sql`; this entry.
+
+**What.**
+- `--apply-pending` now routes 097–102 through the owner/maintenance pool like
+  091–096. Without this, 099–102 ran as the app role and failed on the
+  owner-owned `crm`/`system` objects (the first run stopped at 099 with
+  `permission denied for schema crm`).
+- 101 adds `uq_terms_documents_id` before its `legal_version_id` foreign key:
+  `system.terms_documents` is keyed by `(doc_type, version)` and its `id` had no
+  unique constraint for the FK to reference.
+- `data_repairs.go` registers 102 (the guide-agreement publication is data-only,
+  so the object guard was blind to it); `schema.go` matches the 099 enums by
+  their actual `pg_type.typname` because 099 creates them inside the `crm`
+  schema (`guide_offer_status`, not `crm_guide_offer_status`).
+- Applied 096–102 to `ep-green-butterfly-aeix9v4o-pooler` with
+  `--apply-pending`; `--verify` now passes (4 verified / 4 public colleges).
+
+**Preserved.** Migrations stay append-only (101/102 were never applied before
+this run); the app role still owns ordinary additive schema; `--verify` still
+exits non-zero on pending schema or data repair.
+
+---
+
+## 2026-12-05e — V4 guide concessions, selfie/GPS capture, published agreement
+
+**Request.** V4.0 remediation, four items: a college-console screen for guide
+concession verdicts; guide selfie/liveness + GPS office-location capture in
+onboarding; the guide agreement moved from an in-code constant to a published
+`legal_doc_type` row; and a copy pass over the public pages.
+
+**Files.** `server/migrations/099_v4_guide_concessions.sql`,
+`100_v4_guide_kyc_gps.sql`, `101_v4_guide_agreement_doc_type.sql`,
+`102_v4_guide_agreement_publication.sql` (all new);
+`server/internal/domain/guide/{offer_model,offer_repository,offer_service,offer_handler}.go`
+(new), `kyc_{model,repository,service}.go`, `handler.go`;
+`server/internal/domain/system/{legal.go,validate.go,legal_test.go}`;
+`server/internal/platform/db/schema.go`;
+`client/web/src/features/college/tabs/guide-offers.tsx` (new),
+`client/web/src/features/guide/tabs/verification-capture.tsx` (new),
+`guide-verifications-panel.tsx`, `admin-area.tsx`, `components/nav-config.ts`,
+`src/app/{guide-agreement/page.tsx (new),faqs/page.tsx,sitemap.ts}`,
+`src/components/legal-doc-page.tsx`, `src/hooks/use-legal-doc.ts`; this entry.
+
+**What.**
+- 099 adds `crm.guide_concession_offers` (pending/approved/rejected, validity
+  window, proof object key) with RLS; a college reviewer approves or rejects a
+  guide's concession offer and every decision appends an audit row. AARVETHU
+  pays nothing: the concession is funded by the guide's own separate
+  arrangement with the college.
+- 100 adds GPS office-location and owner-selfie columns plus the KYC document
+  kinds; the guide Verification tab captures location (or declares home-based)
+  and uploads a selfie to the private vault.
+- 101 adds `legal_doc_type = 'guide_partner_agreement'` and
+  `crm.guide_agreements.legal_version_id`; 102 publishes version 1.0 with the
+  same text the constant carried, links prior `guide-agreement-2026-12-v1`
+  acceptances to that row (identical text, so consent is unchanged), and
+  re-applies FORCE RLS after the writes.
+- The guide portal now reads the current version and text from
+  `system.terms_documents` (falling back to the constant when nothing is
+  published), records acceptance against the exact `legal_version_id`, and both
+  the submit and admin-approve gates compare against the published version. A
+  new version ships from the Site Pages console under **Guide Agreement**, with
+  a public `/guide-agreement` reading the same row.
+- FAQ copy no longer claims a 500-credit welcome balance or that students buy
+  credits; it states the V4 rule (students start at zero, guidance is free).
+
+**Preserved.** Concession review is college-authorised only and never moves
+money to a guide; the existing `/guide/leads/acquire` and `/contact` endpoints
+and their consent rules are unchanged; `system.terms_documents` keeps
+`terms_public`, so no public read widened beyond `is_current`; the payment
+consent snapshot still records only terms + refund versions.
+
+**Roadmap blocker.** Migrations 099–102 were applied on 2026-12-05 (see the
+entry above). Guide liveness is a still-photo upload, not a vendor liveness
+check, and the dedicated-guide agreement type is not added because no
+dedicated-guide entity exists in code yet.
+
+---
+
+## 2026-12-05d — V4 guide onboarding: KYC, versioned agreement, three-way review
+
+**Request.** V4.0 Remediation Batch 2 (§5.2 / V07, checklist §13): replace the
+flag-only guide with a verified lifecycle (`pending_kyc → in_review →
+approved/rejected/suspended`), a document KYC path, a versioned agreement, and
+the three-way review loop (AARVETHU / college / student) — strictly append-only
+migrations.
+
+**Files.** `server/migrations/098_v4_guide_kyc_and_review.sql` (new);
+`server/internal/domain/guide/{kyc_model,kyc_repository,kyc_service,kyc_handler}.go`
+(new), `service.go` (+`kyc` store), `handler.go` (routes);
+`server/internal/admin/{guides.go (new), handler.go}`;
+`server/internal/router/router.go` (store + admin wiring, 12 MB `/api/guide/kyc`
+cap); `server/internal/platform/db/schema.go` (relations, columns, enum labels);
+`client/web/src/features/guide/{hooks.ts,tabs/verification.tsx (new)}`,
+`guide-area.tsx`, `components/nav-config.ts`;
+`client/web/src/features/admin/guide-verifications-panel.tsx` (new),
+`admin-area.tsx`; `aarvethu-changes/LIVE_STATUS_AUDIT_V4.md`; this entry.
+
+**What.** Migration 098 adds the `crm_guide_verification_status` enum and
+`verification_status / verification_status_at / verification_reason /
+agreement_version / agreement_accepted_at` on `crm.guide_profiles` (existing
+verified guides are backfilled to `approved` inside a column-existence guard, so
+re-running can never re-approve a later suspension), plus
+`crm.guide_kyc_documents` (mirrors the student KYC: presigned R2, one current
+document per type, superseded rows retained), `crm.guide_agreements` (unique per
+guide+version) and append-only `crm.guide_review_verdicts`, with RLS and grants.
+Go ports: `GET /guide/onboarding`, `GET/POST /guide/kyc`,
+`POST /guide/agreement`, `POST /guide/verification/submit`,
+`POST /guide-reviews` (college), `POST /student/guides/{id}/verdict`,
+`GET /admin/guide-verifications[/{id}]` (admin/support) and
+`POST /admin/guide-verifications/{id}/decision` (super-admin). `verified` stays a
+derived mirror so every existing reader keeps working. Web: the guide console
+gains a Verification tab (status, KYC upload, agreement, verdicts) and the
+Super-Admin console a Guide Verification queue with document links and
+approve/reject/suspend.
+
+**Why.** V4 makes guide activation a reviewed lifecycle; a bare `verified`
+boolean could not express "KYC uploaded but not reviewed" or "suspended", and
+guide quality needs more than the student rating.
+
+**Preserved.** No existing column, policy or endpoint changed; `catalog.guides`,
+`crm.guide_reviews` and the guidance/lead flow are untouched; the student KYC
+contract and its 10 MB rules are mirrored, not modified; migrations stay
+append-only.
+
+**Roadmap blocker.** `097` + `098` are unapplied (manual migrations, §3.10);
+selfie/liveness and GPS capture, the college-console verdict screen, and the
+guide-agreement legal document version remain open (audit §5.2, decision 6).
+
+## 2026-12-05c — V4 college listing types: Verified Partner vs Information Listing
+
+**Request.** V4.0 Remediation Batch 1 item 3 (`image_5103be.jpg`,
+`Pasted image (7).png`): add the two public listing types with append-only
+migration 097, backfill existing verified partners, make both listing types
+publicly searchable, and render the exact two CTA variants.
+
+**Files.** `server/migrations/097_v4_college_listing_types.sql` (new);
+`server/internal/platform/db/schema.go` (+enum/column registry entries),
+`server/internal/platform/db/catalog_visibility.go`,
+`server/internal/domain/catalog/repository.go`,
+`server/internal/domain/catalog/model.go`,
+`server/internal/domain/configschema/repository.go`;
+`client/web/src/hooks/use-colleges.ts`,
+`client/web/src/hooks/use-college-detail.ts`,
+`client/web/src/components/college-photo-card.tsx`,
+`client/web/src/components/college-card.tsx`,
+`client/web/src/components/college-profile/profile-hero.tsx`,
+`client/web/src/components/college-profile/profile-sidebar.tsx`,
+`client/web/src/components/college-profile/public-profile.tsx`,
+`client/web/src/app/colleges/[id]/college-profile-client.tsx`; this entry.
+
+**What.** `public.college_listing_type` (`verified_partner` |
+`information_listing`), `listing_type`, an editorial `listing_published`
+switch, `published_at`, and a **generated** `is_published` column are the one
+public-visibility predicate: a verified partner is public at 100% completion;
+an information listing when published. Existing `partner_status = 'verified'`
+rows are backfilled to `verified_partner` in a FORCE-RLS relaxation window and
+keep their visibility. `colleges_public_read`, every dependent section/photo/
+course/fee/review read policy, the sitemap, state/category counts and
+`fn_public_search_facets` now use `is_published`, so both listing types search
+and count identically. Carried in `catalog` JSON: `listing_type`,
+`is_published` on cards and detail. Cards and the public profile render
+**Apply Now + Get Free Guidance** for verified partners and **Get Free
+Guidance + "Direct online admission unavailable"** for information listings;
+the profile `apply()` guard routes an information listing to `/guides`.
+
+**Why.** V4.0 §13 removes the partner-only search restriction while keeping
+"labelled and disclosed" honesty; online admission remains a partner-only
+capability.
+
+**Preserved.** Existing verified-partner visibility at completion 100%, RLS
+FORCE, the `partner_status` lifecycle, all admin/portal reads, and the
+`GET /college/portal` contracts (new fields are additive). Migrations remain
+append-only; 097 is idempotent and manual per §3.10.
+
+**Roadmap blocker.** An admin console switch to publish/retire an Information
+Listing (`listing_published`) is not built yet; the column and API field exist.
+
+---
 
 **Request.** Audit auth/session/RBAC for the 5 roles, make `123456` work for
 email and mobile OTP in development only, add a dev-only student email-OTP

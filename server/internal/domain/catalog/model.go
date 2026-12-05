@@ -6,21 +6,25 @@ import "time"
 
 // College mirrors catalog.colleges + extension tables.
 type College struct {
-	ID              string   `json:"id"`
-	SEOSlug         string   `json:"seo_slug"`
-	CollegeCode     string   `json:"college_code"`
-	Name            string   `json:"name"`
-	ShortName       string   `json:"short_name"`
-	City            string   `json:"city"`
-	State           string   `json:"state"`
-	Ownership       string   `json:"ownership"`
-	InstitutionType string   `json:"institution_type"`
-	PartnerStatus   string   `json:"partner_status"`
-	Rating          float64  `json:"rating"`
-	ReviewsCount    int      `json:"reviews_count"`
-	Score           int      `json:"score"`
-	Sponsored       bool     `json:"sponsored"`
-	MinTuition      *float64 `json:"min_tuition,omitempty"`
+	ID              string `json:"id"`
+	SEOSlug         string `json:"seo_slug"`
+	CollegeCode     string `json:"college_code"`
+	Name            string `json:"name"`
+	ShortName       string `json:"short_name"`
+	City            string `json:"city"`
+	State           string `json:"state"`
+	Ownership       string `json:"ownership"`
+	InstitutionType string `json:"institution_type"`
+	PartnerStatus   string `json:"partner_status"`
+	// V4.0 §13 (migration 097): verified_partner | information_listing, and the
+	// generated public-visibility flag both listing types share.
+	ListingType  string   `json:"listing_type"`
+	IsPublished  bool     `json:"is_published"`
+	Rating       float64  `json:"rating"`
+	ReviewsCount int      `json:"reviews_count"`
+	Score        int      `json:"score"`
+	Sponsored    bool     `json:"sponsored"`
+	MinTuition   *float64 `json:"min_tuition,omitempty"`
 }
 
 // Course mirrors catalog.courses.
@@ -54,30 +58,34 @@ type Review struct {
 // Optional 1:1 extension tables may be absent — missing rows yield zero/empty
 // values (nil pointers omitted, empty slices/strings returned), never a 404.
 type CollegeDetail struct {
-	ID              string   `json:"id"`
-	SEOSlug         string   `json:"seo_slug"`
-	CollegeCode     string   `json:"college_code"`
-	Name            string   `json:"name"`
-	ShortName       string   `json:"short_name"`
-	InstitutionType string   `json:"institution_type"`
-	Ownership       string   `json:"ownership"`
-	State           string   `json:"state"`
-	City            string   `json:"city"`
-	District        string   `json:"district"`
-	Locality        string   `json:"locality"`
-	Pin             string   `json:"pin"`
-	Address         string   `json:"address"`
-	Website         string   `json:"website"`
-	OfficialEmail   string   `json:"official_email"`
-	OfficialPhone   string   `json:"official_phone"`
-	AltPhone        string   `json:"alt_phone"`
-	EstablishedYear *int     `json:"established_year,omitempty"`
-	PartnerStatus   string   `json:"partner_status"`
-	Rating          float64  `json:"rating"`
-	ReviewsCount    int      `json:"reviews_count"`
-	Score           int      `json:"score"`
-	Sponsored       bool     `json:"sponsored"`
-	MinTuition      *float64 `json:"min_tuition,omitempty"`
+	ID              string `json:"id"`
+	SEOSlug         string `json:"seo_slug"`
+	CollegeCode     string `json:"college_code"`
+	Name            string `json:"name"`
+	ShortName       string `json:"short_name"`
+	InstitutionType string `json:"institution_type"`
+	Ownership       string `json:"ownership"`
+	State           string `json:"state"`
+	City            string `json:"city"`
+	District        string `json:"district"`
+	Locality        string `json:"locality"`
+	Pin             string `json:"pin"`
+	Address         string `json:"address"`
+	Website         string `json:"website"`
+	OfficialEmail   string `json:"official_email"`
+	OfficialPhone   string `json:"official_phone"`
+	AltPhone        string `json:"alt_phone"`
+	EstablishedYear *int   `json:"established_year,omitempty"`
+	PartnerStatus   string `json:"partner_status"`
+	// V4.0 §13 (migration 097): the profile's listing type and public flag.
+	// An information_listing renders guidance only — no online admission CTA.
+	ListingType  string   `json:"listing_type"`
+	IsPublished  bool     `json:"is_published"`
+	Rating       float64  `json:"rating"`
+	ReviewsCount int      `json:"reviews_count"`
+	Score        int      `json:"score"`
+	Sponsored    bool     `json:"sponsored"`
+	MinTuition   *float64 `json:"min_tuition,omitempty"`
 	// ProfileCompletion is the stored catalog.colleges.completion_percent
 	// (migration 063). It is the single source the % bar, the AARVETHU score's
 	// completeness component and the 100% visibility gate all read. Kept out of
@@ -260,20 +268,20 @@ type CollegeFoodMenu struct {
 // Department/Specialization are the retired free-text columns — all three are
 // deprecated and the next release drops them.
 type CourseDetail struct {
-	ID             string `json:"id"`
-	CollegeID      string `json:"college_id"`
-	CourseCode     string `json:"course_code"`
+	ID                 string `json:"id"`
+	CollegeID          string `json:"college_id"`
+	CourseCode         string `json:"course_code"`
 	CourseDefinitionID string `json:"course_definition_id"`
-	Name           string `json:"name"`
-	Degree         string `json:"degree"`
-	Branch         string `json:"branch"`
-	Shortform      string `json:"shortform"`
-	Level          string `json:"level"`
-	Duration       string `json:"duration"`
-	StudyMode      string `json:"study_mode"`
-	Eligibility    string `json:"eligibility"`
-	Exam           string `json:"exam"`
-	AdmissionRoute string `json:"admission_route"`
+	Name               string `json:"name"`
+	Degree             string `json:"degree"`
+	Branch             string `json:"branch"`
+	Shortform          string `json:"shortform"`
+	Level              string `json:"level"`
+	Duration           string `json:"duration"`
+	StudyMode          string `json:"study_mode"`
+	Eligibility        string `json:"eligibility"`
+	Exam               string `json:"exam"`
+	AdmissionRoute     string `json:"admission_route"`
 	// Department and Specialization are the pre-086 free-text identity columns.
 	// Deprecated: read Branch instead. Kept one release so a cached pre-cutover
 	// bundle keeps rendering instead of showing a blank line.

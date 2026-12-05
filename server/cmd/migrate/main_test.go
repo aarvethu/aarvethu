@@ -51,6 +51,16 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		// 093 broadens that same CHECK; only the table owner may ALTER it
 		// (same reason as 091/092).
 		"093_student_kyc_documents_expanded.sql",
+		// 096-102 replace/alter owner-owned functions, enums, FORCE-RLS tables
+		// and crm objects created under the owner pool, so every one of them must
+		// route through DB_MAINT_DSN rather than the runtime app role.
+		"096_v4_audit_log_retention.sql",
+		"097_v4_college_listing_types.sql",
+		"098_v4_guide_kyc_and_review.sql",
+		"099_v4_guide_concessions.sql",
+		"100_v4_guide_kyc_gps.sql",
+		"101_v4_guide_agreement_doc_type.sql",
+		"102_v4_guide_agreement_publication.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {

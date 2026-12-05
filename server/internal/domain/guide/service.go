@@ -33,6 +33,7 @@ type Service struct {
 	pub        realtime.Publisher
 	admissions *admissions.Service
 	biller     ClickBiller
+	kyc        KYCStore
 }
 
 // ClickBiller records the sponsored-placement click that a card interaction

@@ -14,6 +14,7 @@ export function ProfileHero({
   onSave,
   onCompare,
   onApply,
+  onSupport,
   onGallery,
   onTab,
   variant = 'public',
@@ -26,6 +27,7 @@ export function ProfileHero({
   onSave?: () => void;
   onCompare?: () => void;
   onApply?: () => void;
+  onSupport?: () => void;
   onGallery?: () => void;
   onTab?: (tab: string) => void;
   variant?: 'public' | 'self-edit';
@@ -80,7 +82,11 @@ export function ProfileHero({
           {variant === 'public' && <div className="flex flex-wrap gap-2 sm:pl-36">
             <Btn variant="outline" tone="trust" onClick={onSave}><I.Bookmark size={15} className="mr-2 inline" />{saved ? 'Saved' : 'Save'}</Btn>
             <Btn variant="outline" tone="trust" onClick={onCompare}><I.Columns size={15} className="mr-2 inline" />{comparing ? 'Comparing' : 'Compare'}</Btn>
-            <Btn tone="action" className="min-w-40" onClick={onApply}>Apply Now <span className="ml-2" aria-hidden>→</span></Btn>
+            {college.listing_type === 'information_listing' ? (
+              <Btn tone="action" className="min-w-40" onClick={onSupport}>Get Free Guidance <span className="ml-2" aria-hidden>→</span></Btn>
+            ) : (
+              <Btn tone="action" className="min-w-40" onClick={onApply}>Apply Now <span className="ml-2" aria-hidden>→</span></Btn>
+            )}
           </div>}
         </div>
 

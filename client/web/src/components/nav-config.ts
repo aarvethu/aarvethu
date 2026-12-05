@@ -76,6 +76,7 @@ export const GUIDE_SHELL: RoleShellConfig = {
     { id: 'leads', label: 'Leads', icon: I.Users },
     { id: 'wallet', label: 'Wallet', icon: I.Wallet },
     { id: 'crm', label: 'CRM', icon: I.Columns },
+    { id: 'verification', label: 'Verification', icon: I.Shield },
     { id: 'profile', label: 'Profile', icon: I.Users },
   ],
 };
@@ -100,6 +101,7 @@ export const COLLEGE_SHELL: RoleShellConfig = {
     { id: 'seats', label: 'Seats', icon: I.CheckCircle, group: 'Operations' },
     { id: 'reviews', label: 'Reviews', icon: I.Star, group: 'Operations' },
     { id: 'questions', label: 'Questions', icon: I.Chat, group: 'Operations' },
+    { id: 'guide-offers', label: 'Guide Offers', icon: I.Users, group: 'Operations' },
   ],
 };
 
@@ -130,6 +132,7 @@ export const ADMIN_SHELL: RoleShellConfig = {
     // shortform vocabulary. It lives beside Categories because it plays the same
     // role: colleges PICK from what this screen defines, they never invent it.
     { id: 'courses', label: 'Course Catalog', icon: I.BookOpen, group: 'Growth & Catalog' },
+    { id: 'guideverification', label: 'Guide Verification', icon: I.Shield, group: 'Growth & Catalog' },
     { id: 'partners', label: 'Landing Page', icon: I.Globe, group: 'Growth & Catalog' },
     { id: 'requests', label: 'Partner Requests', icon: I.Clipboard, group: 'Growth & Catalog' },
 
@@ -151,6 +154,7 @@ export const ADMIN_SHELL: RoleShellConfig = {
     { id: 'site-refund', label: 'Refund Policy', icon: I.Rotate, group: 'Site Pages' },
     { id: 'site-fees', label: 'Fee & Charges', icon: I.IndianRupee, group: 'Site Pages' },
     { id: 'site-sla', label: 'Service Levels', icon: I.CheckCircle, group: 'Site Pages' },
+    { id: 'site-guide-agreement', label: 'Guide Agreement', icon: I.File, group: 'Site Pages' },
   ],
 };
 

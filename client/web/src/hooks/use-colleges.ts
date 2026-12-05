@@ -15,6 +15,10 @@ export interface CollegeCard {
    state: string;
    ownership: string;
    institution_type: string;
+   // V4.0 §13 (migration 097): verified_partner can apply online;
+   // information_listing offers free guidance only.
+   listing_type?: 'verified_partner' | 'information_listing';
+   is_published?: boolean;
    rating: number;
    reviews_count: number;
    score: number;

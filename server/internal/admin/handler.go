@@ -35,6 +35,7 @@ import (
 
 	"github.com/aarvethu/server/internal/domain/catalog"
 	"github.com/aarvethu/server/internal/domain/configschema"
+	"github.com/aarvethu/server/internal/domain/guide"
 	"github.com/aarvethu/server/internal/domain/incidents"
 	"github.com/aarvethu/server/internal/domain/system"
 	"github.com/aarvethu/server/internal/domain/trustscore"
@@ -56,6 +57,7 @@ type Handler struct {
 	trustStore *trustscore.Store
 	rescoreAll func(ctx context.Context, tx pgx.Tx) error
 	incidents  *incidents.Service
+	guides     *guide.Service
 }
 
 func NewHandler(svc *Service, repo *Repository, console *ConsoleService) *Handler {
@@ -73,6 +75,10 @@ func (h *Handler) SetTrustStore(s *trustscore.Store) { h.trustStore = s }
 // SetRescoreAll wires the immediate re-score pass run after a rule change so
 // persisted scores reflect the new weights without waiting for the next scan.
 func (h *Handler) SetRescoreAll(fn func(ctx context.Context, tx pgx.Tx) error) { h.rescoreAll = fn }
+
+// SetGuideService wires the guide domain so this console can run the AARVETHU
+// leg of the three-way guide review loop (migration 098).
+func (h *Handler) SetGuideService(s *guide.Service) { h.guides = s }
 
 // Routes registers the admin routes (mounted under /api).
 func (h *Handler) Routes(r chi.Router) {
@@ -133,6 +139,12 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/course-definitions", h.CreateCourseDefinition)
 		r.Patch("/course-definitions/{id}", h.UpdateCourseDefinition)
 		r.Delete("/course-definitions/{id}", h.DeleteCourseDefinition)
+		// Guide verification console (migration 098) — the AARVETHU leg of the
+		// three-way review loop. Reads are admin/support; the decision is
+		// super-admin only.
+		r.Get("/guide-verifications", h.ListGuideVerifications)
+		r.Get("/guide-verifications/{id}", h.GetGuideVerification)
+		r.Post("/guide-verifications/{id}/decision", h.DecideGuideVerification)
 		// Incident console (server-architecture.md §5.18). Static children are
 		// registered before {id} so chi prefers them.
 		r.Get("/incidents", h.ListIncidents)

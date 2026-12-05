@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api-client";
+import { api, apiUpload } from "@/lib/api-client";
 
 export type GuideProfile = {
   user_id: string;
@@ -395,5 +395,139 @@ export function useFireLead() {
           source,
         }),
       }),
+  });
+}
+
+// ─── V4.0 guide onboarding (migration 098) ──────────────────────────────────
+export type GuideKYCDocument = {
+  id: string;
+  document_type: string;
+  file_name: string;
+  content_type: string;
+  file_size: number;
+  is_current: boolean;
+  is_verified: boolean;
+  review_notes: string;
+  created_at: string;
+  url?: string;
+};
+export type GuideVerdict = {
+  id: string;
+  reviewer_role: "aarvethu" | "college" | "student";
+  reviewer_user_id: string;
+  reviewer_name?: string;
+  college_id?: string;
+  verdict: "approve" | "reject" | "flag";
+  notes: string;
+  created_at: string;
+};
+export type GuideVerdictSummary = {
+  aarvethu: string;
+  college: string;
+  student: string;
+  consolidated: string;
+};
+export type GuideOnboarding = {
+  verification_status: "pending_kyc" | "in_review" | "approved" | "rejected" | "suspended";
+  verification_status_at: string;
+  verification_reason: string;
+  verified: boolean;
+  agreement_version: string;
+  agreement_required: string;
+  agreement_accepted: boolean;
+  agreement_current: boolean;
+  agreement_text: string;
+  required_documents: string[];
+  documents: GuideKYCDocument[];
+  has_current_kyc: boolean;
+  can_submit_for_review: boolean;
+  verdicts: GuideVerdict[];
+  summary: GuideVerdictSummary;
+  // Owner selfie / GPS office capture (migration 100, V4 §08).
+  selfie_uploaded: boolean;
+  office_latitude?: number;
+  office_longitude?: number;
+  office_accuracy_m?: number;
+  office_captured_at?: string;
+  office_photo_file_name?: string;
+  has_office_location: boolean;
+  home_based: boolean;
+  manual_review_requested: boolean;
+};
+
+export function useGuideOnboarding(enabled = true) {
+  return useQuery<GuideOnboarding>({
+    queryKey: ["guide-onboarding"],
+    queryFn: () => api("/guide/onboarding"),
+    enabled,
+  });
+}
+export function useAcceptGuideAgreement() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (version: string) =>
+      api<GuideOnboarding>("/guide/agreement", {
+        method: "POST",
+        body: JSON.stringify({ version }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["guide-onboarding"] }),
+  });
+}
+
+// Owner selfie + GPS office capture (migration 100, V4 §08). The selfie and the
+// office photo ride the KYC upload endpoint under their own document types.
+export function useUploadGuideLocationPhoto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) =>
+      apiUpload<{ document: GuideKYCDocument }>("/guide/kyc/location/photo", file),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["guide-onboarding"] }),
+  });
+}
+
+export type GuideLocationCapture = {
+  latitude: number;
+  longitude: number;
+  accuracy_m: number;
+  captured_at: string;
+  home_based: boolean;
+  manual_review_reason?: string;
+};
+
+export function useSaveGuideLocation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: GuideLocationCapture) =>
+      api<GuideOnboarding>("/guide/kyc/location", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["guide-onboarding"] }),
+  });
+}
+
+export function useSubmitGuideForReview() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api<GuideOnboarding>("/guide/verification/submit", { method: "POST" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["guide-onboarding"] }),
+  });
+}
+export function useUploadGuideKYC() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      documentType,
+      file,
+    }: {
+      documentType: string;
+      file: File;
+    }) =>
+      apiUpload<{ document: GuideKYCDocument; message: string }>(
+        `/guide/kyc?document_type=${encodeURIComponent(documentType)}`,
+        file,
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["guide-onboarding"] }),
   });
 }

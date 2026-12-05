@@ -28,8 +28,7 @@ import (
 const visibilityCountsSQL = `
 	SELECT
 		count(*) FILTER (WHERE partner_status = 'verified' AND deleted_at IS NULL),
-		count(*) FILTER (WHERE partner_status = 'verified' AND deleted_at IS NULL
-		                    AND completion_percent = 100)
+		count(*) FILTER (WHERE is_published)
 	FROM catalog.colleges`
 
 // VisibilityCounts returns the number of live verified colleges and how many of

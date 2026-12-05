@@ -525,6 +525,10 @@ migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
    new uncached landing fetches. Identity-free public reads send `phttp.PublicCache`.
 
  ### 3.10 Migrations are manual; never run at deploy time (user-directed, 2026-09-30)
+ - **"Run migrations locally" targets the configured `server/.env` database, not Docker (user-directed 2026-12-05).** When the user says "run/apply migrations locally" or any near-synonym ("migrate", "run the pending migrations", "apply pending migrations", "push the migrations", "run the migration scripts", "apply the migration files"), the target is the **production/configured Neon database in `server/.env`**, run from this developer machine:
+   `cd server && go run ./cmd/migrate/ --apply-pending --confirm-host=<host parsed from the `server/.env` DSN>`.
+   "Locally" here means **from the local terminal**, not **on the local database**. The migration scripts run through the shared `runFiles`/`needsSuperuser` routing; `--apply-pending` applies every pending migration + tracked data repair in numeric order and then re-verifies.
+   **Do not** use `--local` (which force-overrides the DSNs to the local Docker `localhost:5432/aarvethu` Postgres) unless the user explicitly says "Docker", "local Postgres", "`--local`", or names the local database. Always log the resolved `target_host` and set `--confirm-host` to exactly that host; if the `server/.env` DSN and the intended deployment disagree, stop and ask rather than guessing. A one-off `--verify` / `--plan` read is fine and touches nothing.
  - **No deploy-time migration path.** `render.yaml` has **no**
    `preDeployCommand` (removed 2026-09-30) and migrations **never** run from
    server startup. Every schema change is applied manually from a developer

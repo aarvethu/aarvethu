@@ -42,7 +42,7 @@ const GROUPS: FaqGroup[] = [
       },
       {
         q: "How do I sign up?",
-        a: "Use an emailed one-time code or Google. New student accounts start with 500 free AARVETHU Credits.",
+        a: "Use Google with your Google account, or the emailed one-time code. A new student account starts with no credits and never needs to top up: every guidance request is free to you.",
       },
       {
         q: "Why do you ask for my mobile number?",
@@ -109,7 +109,7 @@ const GROUPS: FaqGroup[] = [
       },
       {
         q: "What are AARVETHU Credits?",
-        a: "An in-platform balance for paying for guidance, not money. You get 500 free when your account opens. Students cannot buy more at any point — a Guide buys them to take up a guidance request, and a college buys them only for a sponsored placement.",
+        a: "An in-platform balance, not money. Students start with none and never top up: guidance is free to students. A Guide uses credits to take up a guidance request, and a college uses them only for a sponsored placement.",
       },
       {
         q: "Can I get my application fee back?",
@@ -126,7 +126,7 @@ const GROUPS: FaqGroup[] = [
     items: [
       {
         q: "What does a college see about me?",
-        a: "The college sees its own application data, your status and masked contact details under a college-scoped student code—not your account identity or applications to other colleges.",
+        a: "The college sees its own application data, your status and masked contact details under a college-scoped student code, not your account identity or applications to other colleges.",
       },
       {
         q: "Can I get my data deleted?",

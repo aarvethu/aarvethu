@@ -35,10 +35,11 @@ import { AnalyticsTab } from './tabs/analytics';
 import { GrowthTab } from './tabs/growth';
 import { SponsorTab } from './tabs/sponsor';
 import { BillingTab } from './tabs/billing';
+import { GuideOffersTab } from './tabs/guide-offers';
 import { I } from '@/components/ui/icons';
 
 const TABS = [
-  'overview', 'profile', 'applications', 'admissions', 'seats', 'reviews', 'questions', 'analytics', 'growth', 'sponsor', 'billing',
+  'overview', 'profile', 'applications', 'admissions', 'seats', 'reviews', 'questions', 'guide-offers', 'analytics', 'growth', 'sponsor', 'billing',
 ] as const;
 
 export function CollegeArea() {
@@ -168,6 +169,7 @@ export function CollegeArea() {
       {tab === 'seats' && <SeatsTab c={c} health={data.seat_update_health} readOnly={suspended} />}
       {tab === 'reviews' && <ReviewsTab c={c} notify={notify} />}
       {tab === 'questions' && <QuestionsTab />}
+      {tab === 'guide-offers' && <GuideOffersTab notify={notify} />}
       {tab === 'analytics' && (
         <AnalyticsTab
           analytics={analytics}

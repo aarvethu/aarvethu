@@ -114,6 +114,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 	// the file bytes themselves).
 	r.Use(middleware.BodyLimitWithOverrides(10<<20, map[string]int64{
 		"/api/student/kyc": 12 << 20,
+		"/api/guide/kyc":   12 << 20,
 	}))
 
 	// Health check (no auth required) includes live dependency latency so region
@@ -218,6 +219,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		portalSvc.SetGrowthBilling(paymentGW, creditsSvc)
 		guideRepo := guide.NewRepository()
 		guideSvc := guide.NewService(guideRepo, creditsSvc, paymentGW, publisher, admissionsSvc, sponsorSvc)
+		guideSvc.SetKYCStore(r2Svc)
 		// Bind anonymous landing guidance requests to a user when they register
 		// or log in by mobile (identity never imports crm — narrow Claimer).
 		identitySvc.SetClaimer(guideSvc)
@@ -250,6 +252,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		adminSvc := admin.NewService(adminRepo)
 		adminConsole := admin.NewConsoleService(adminRepo, &portalAdapter{repo: catalogRepo, portal: portalSvc}, publisher)
 		adminHandler := admin.NewHandler(adminSvc, adminRepo, adminConsole)
+		adminHandler.SetGuideService(guideSvc)
 		adminHandler.SetTrustStore(trustStore)
 		// Incident console + the public client report endpoint (§5.18). One
 		// service backs both; the recorder is the single capture write path.

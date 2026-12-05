@@ -141,7 +141,7 @@ func (r *Repository) LoadCollegeCategories(ctx context.Context, tx pgx.Tx) ([]Co
 		FROM system.college_categories cc
 		LEFT JOIN catalog.college_category_links l ON l.category_id = cc.id
 		LEFT JOIN catalog.colleges c ON c.id = l.college_id
-		  AND c.deleted_at IS NULL AND c.partner_status = 'verified'
+		  AND c.deleted_at IS NULL AND c.is_published
 		GROUP BY cc.id, cc.slug, cc.name, cc.icon, cc.color, cc.active, cc.sort_order
 		ORDER BY cc.sort_order ASC, cc.name ASC`)
 	if err != nil {

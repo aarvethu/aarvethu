@@ -207,6 +207,24 @@ var dataRepairs = []DataRepair{
 			WHERE course_definition_id IS NULL
 		)`,
 	},
+	{
+		File: "102_v4_guide_agreement_publication.sql",
+		Name: "guide partner agreement published (V4 §07 floor v1.0)",
+		// 102 creates no schema object — 101 adds the enum label and the
+		// crm.guide_agreements column, but 102 only inserts the versioned row and
+		// moves the one-time legacy alias — so the object guard is blind to it.
+		// Without this entry the guide portal would silently fall back to the
+		// in-code agreement constant and the Site Pages console could never
+		// publish a later version. Parse-safe like 082/085: doc_type is cast to
+		// text so the predicate reports pending (not a parse error) before 101
+		// commits the label. It deliberately does NOT pin version = '1.0': a
+		// deployment that republishes a reviewed copy as v1.1 is still applied.
+		Applied: `SELECT EXISTS (
+			SELECT 1 FROM system.terms_documents d
+			WHERE d.is_current
+			  AND d.doc_type::text = 'guide_partner_agreement'
+		)`,
+	},
 }
 
 // MissingDataRepairs returns the migration files whose data-repair effect is

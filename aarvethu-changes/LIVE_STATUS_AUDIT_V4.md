@@ -183,18 +183,26 @@ screens.
 | Registration | `[DONE]` | `/guide-register` + `identity.Register` with `verify:guide-register` email token enforced server-side |
 | Email verification | `[DONE]` | Vercel `POST /api/auth/email/verify/{request,confirm}` + `emailverify` in Go |
 | Mobile verification | `[PARTIAL]` | Firebase phone gate exists for students (`student/mobile/verify`); the guide flow reuses the same verifier only implicitly — no guide-specific mobile-proof requirement in `Register` |
-| KYC (documents, ID, selfie) | `[NOT STARTED]` | No `guide_kyc` table, no upload path, no admin review screen |
-| Agreement acceptance | `[NOT STARTED]` | No agreement document/version or acceptance record for guides; `legal_doc_type` has no guide agreement value |
+| KYC (documents, ID, selfie) | `[PARTIAL]` | Migration 098 adds `crm.guide_kyc_documents` (presigned R2 upload, versioned current document, admin verification) and the guide portal Verification tab; **selfie/liveness capture is not built** |
+| Agreement acceptance | `[PARTIAL]` | Versioned acceptance in `crm.guide_agreements` + `guide_profiles.agreement_version/accepted_at`, enforced before approval; the agreement text is `guide.GuideAgreementSummary`, not yet a published `legal_doc_type` row |
 | GPS / location capture | `[NOT STARTED]` | Native location facade exists (`client/mobile/src/native/*`) but nothing captures a guide's service location or stores it |
-| Approval / activation state | `[PARTIAL]` | `catalog.guides` has profile + active flag; no state machine (`pending_kyc → in_review → approved/rejected`) and no admin queue |
-| 3-way review loop | `[PARTIAL]` | Guide reviews are real DB rows (`catalog.guide_reviews`, migrations 088+) with rating aggregation; college-side and AARVETHU-side review of the guide do not exist; no round-robin/consolidated verdict |
+| Approval / activation state | `[DONE]` | `crm.guide_profiles.verification_status` (`pending_kyc → in_review → approved/rejected/suspended`), `verified` kept as a derived mirror; super-admin decision console at `/admin/dashboard?tab=guideverification` (migration 098) |
+| 3-way review loop | `[PARTIAL]` | Append-only `crm.guide_review_verdicts` (aarvethu / college / student), consolidated verdict computed in Go; endpoints `POST /guide-reviews` (college), `POST /student/guides/{id}/verdict`, admin decision; **college-console UI for the verdict is not built** |
 | Guide public profile | `[DONE]` | `/guides` listing + profile with rating |
 | Dedicated guide invoicing | `[NOT STARTED]` | No dedicated-guide assignment or admission-invoice entity (V4: guide pays AARVETHU) |
 
-**Minimum forward path:** `guide_kyc` table + document upload + agreement
-version acceptance + `guides.status` enum + admin review queue; then the
-college/AARVETHU review rows and the consolidated verdict. Estimated 3
-migrations + 1 admin console tab + 1 guide onboarding wizard.
+**Minimum forward path:** migration 098 now ships the document upload, versioned
+agreement acceptance, `verification_status` state machine, admin review queue
+and the three-way verdict rows. Remaining for §5.2: guide-specific mobile-proof
+in `Register`, a selfie/liveness step, GPS service-location capture, the
+college-console verdict screen, and publishing the guide agreement as a
+`legal_doc_type` row (open decision 6 still governs the document set and
+verification vendor).
+
+**Landed 2026-12-05 (Batch 2):** `098_v4_guide_kyc_and_review.sql` (append-only),
+guide domain KYC/verdict service + routes, admin `guide-verifications` routes and
+panel, guide portal Verification tab. `097`/`098` are unapplied locally
+(migrations are manual, §3.10).
 
 ---
 
