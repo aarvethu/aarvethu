@@ -325,6 +325,16 @@ export function GuideVerificationsPanel({ enabled }: { enabled: boolean }) {
                 <Btn
                   type="button"
                   variant="outline"
+                  disabled={decide.isPending || !reason.trim()}
+                  onClick={() =>
+                    decide.mutate({ id: detail.data!.guide_id, decision: "correction" })
+                  }
+                >
+                  Request correction
+                </Btn>
+                <Btn
+                  type="button"
+                  variant="outline"
                   disabled={decide.isPending}
                   onClick={() =>
                     decide.mutate({ id: detail.data!.guide_id, decision: "reject" })

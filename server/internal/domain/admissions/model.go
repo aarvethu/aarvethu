@@ -6,14 +6,16 @@ import "encoding/json"
 
 // Application mirrors admissions.applications.
 type Application struct {
-	ID              string  `json:"id"`
-	AppNumber       string  `json:"app_number"`
+	ID        string `json:"id"`
+	AppNumber string `json:"app_number"`
 	// StudentID is the platform.users.id PK and is never serialized to a client
 	// (docs/db-schema.md §1.2: no API returns platform.users.id to another tenant).
 	StudentID       string  `json:"-"`
 	StudentEmail    string  `json:"student_email"`
 	CollegeID       string  `json:"college_id"`
+	CollegeName     string  `json:"college_name,omitempty"`
 	CourseID        string  `json:"course_id"`
+	CourseName      string  `json:"course_name,omitempty"`
 	Status          string  `json:"status"`
 	AdmissionNumber string  `json:"admission_number,omitempty"`
 	OfferAcceptedAt *string `json:"offer_accepted_at,omitempty"`
@@ -57,24 +59,24 @@ type RefundRequest struct {
 // ApplicationListItem is a light DTO for GET /applications — an application plus
 // its college/course display info and the latest timeline status.
 type ApplicationListItem struct {
-	ID              string         `json:"id"`
-	AppNumber       string         `json:"app_number"`
-	CollegeID       string         `json:"college_id"`
-	CollegeName     string         `json:"college_name"`
-	CollegeShort    string         `json:"college_short_name,omitempty"`
-	CourseID        string         `json:"course_id"`
-	CourseName      string         `json:"course_name"`
-	CourseDegree    string         `json:"course_degree,omitempty"`
+	ID           string `json:"id"`
+	AppNumber    string `json:"app_number"`
+	CollegeID    string `json:"college_id"`
+	CollegeName  string `json:"college_name"`
+	CollegeShort string `json:"college_short_name,omitempty"`
+	CourseID     string `json:"course_id"`
+	CourseName   string `json:"course_name"`
+	CourseDegree string `json:"course_degree,omitempty"`
 	// StudentCode is the human display code (platform.users.student_id, e.g.
 	// ARV-STU-A1B2C3D4) — never the platform.users.id primary key. No API
 	// returns a student's PK to another tenant (docs/db-schema.md §1.2).
-	StudentCode     string         `json:"student_code,omitempty"`
-	StudentEmail    string         `json:"student_email,omitempty"`
-	StudentName     string         `json:"student_name,omitempty"`
+	StudentCode  string `json:"student_code,omitempty"`
+	StudentEmail string `json:"student_email,omitempty"`
+	StudentName  string `json:"student_name,omitempty"`
 	// StudentMobile is masked by default; Revealed is set when the college
 	// spends 100 credits to unlock it (guidance-lead reveal pattern).
-	StudentMobile   string         `json:"student_mobile,omitempty"`
-	MobileRevealed  bool           `json:"mobile_revealed"`
+	StudentMobile  string `json:"student_mobile,omitempty"`
+	MobileRevealed bool   `json:"mobile_revealed"`
 	// Payment details for the applications table (WS5).
 	AppFeeAmount    float64        `json:"application_fee_amount,omitempty"`
 	AppFeeCollege   float64        `json:"application_fee_college,omitempty"`
@@ -102,15 +104,15 @@ type CollegeAppWithSLA struct {
 // student's own profile shape; the mobile is masked unless the college has paid
 // to reveal it. No platform.users.id is present.
 type ApplicantProfile struct {
-	FullName            string                  `json:"full_name"`
-	StudentCode         string                  `json:"student_code,omitempty"`
-	Email               string                  `json:"email,omitempty"`
-	Mobile              string                  `json:"mobile,omitempty"`
-	MobileRevealed      bool                    `json:"mobile_revealed"`
-	Personal            ApplicantPersonal       `json:"personal"`
-	Academic            ApplicantAcademic       `json:"academic"`
-	Preferences         ApplicantPreferences    `json:"preferences"`
-	ProfileCompletionPct int                    `json:"profile_completion_pct"`
+	FullName             string               `json:"full_name"`
+	StudentCode          string               `json:"student_code,omitempty"`
+	Email                string               `json:"email,omitempty"`
+	Mobile               string               `json:"mobile,omitempty"`
+	MobileRevealed       bool                 `json:"mobile_revealed"`
+	Personal             ApplicantPersonal    `json:"personal"`
+	Academic             ApplicantAcademic    `json:"academic"`
+	Preferences          ApplicantPreferences `json:"preferences"`
+	ProfileCompletionPct int                  `json:"profile_completion_pct"`
 }
 
 type ApplicantPersonal struct {

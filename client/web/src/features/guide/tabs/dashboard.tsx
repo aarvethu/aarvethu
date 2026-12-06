@@ -11,6 +11,10 @@ export function DashboardTab() {
     return <StudentSkeleton className="h-48 rounded-[32px]" />;
   const stats = [
     ["Credits", wallet.data?.balance || 0],
+    [
+      "Free leads used",
+      `${acquired.data?.free_leads_used ?? 0} / ${acquired.data?.free_leads_limit ?? 10}`,
+    ],
     ["Leads acquired", acquired.data?.count || 0],
     [
       "Active students",

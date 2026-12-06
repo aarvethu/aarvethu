@@ -18,16 +18,17 @@ import type { CourseDefinition, CourseLevel } from './course-taxonomy.ts';
 const def = (
   degree: string, branch: string, shortform: string,
   level: CourseLevel = 'ug', active = true,
+  discipline = 'Engineering & Technology',
 ): CourseDefinition => ({
   id: `${degree}|${shortform}`, degree, branch, shortform, level,
-  duration: '4 years', active, sort_order: 0,
+  discipline, duration: '4 years', active, sort_order: 0,
 });
 
 const SAMPLE = [
   def('B.Tech', 'Computer Science', 'CSE'),
   def('B.Tech', 'Electronics & Communication', 'ECE'),
   def('M.Tech', 'Computer Science', 'CSE'),
-  def('BA', 'Media Studies', 'JRN'),
+  def('BA', 'Media Studies', 'JRN', 'ug', true, 'Arts, Humanities & Social Sciences'),
   def('B.Tech', 'Retired Branch', 'OLD', 'ug', false),
 ];
 

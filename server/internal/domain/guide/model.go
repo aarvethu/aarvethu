@@ -10,6 +10,7 @@ type GuideProfile struct {
 	Headline           string        `json:"headline"`
 	Specialties        []string      `json:"specialties"`
 	Regions            []string      `json:"regions"`
+	Languages          []string      `json:"languages"`
 	ExperienceYears    int           `json:"experience_years"`
 	RatingAvg          float64       `json:"rating_avg"`
 	RatingCount        int           `json:"rating_count"`
@@ -92,6 +93,7 @@ type CRMStudent struct {
 	Stage                   string `json:"stage"`
 	NotesCount              int    `json:"notes_count"`
 	AccessGranted           bool   `json:"access_granted"`
+	AccessExpiresAt         string `json:"access_expires_at,omitempty"`
 	LastActivityAt          string `json:"last_activity_at"`
 	CreatedAt               string `json:"created_at"`
 }

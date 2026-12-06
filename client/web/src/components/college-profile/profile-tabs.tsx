@@ -1,5 +1,5 @@
-export const PROFILE_TABS = ['overview', 'courses', 'admissions', 'fees', 'placements', 'campus', 'reviews', 'scholarships', 'gallery'] as const;
-const labels: Record<(typeof PROFILE_TABS)[number], string> = { overview: 'Overview', courses: 'Courses', admissions: 'Admissions', fees: 'Fees', placements: 'Placements', campus: 'Campus & Facilities', reviews: 'Reviews', scholarships: 'Scholarships', gallery: 'Gallery' };
+export const PROFILE_TABS = ['overview', 'courses', 'admissions', 'fees', 'placements', 'campus', 'reviews', 'scholarships', 'gallery', 'guides'] as const;
+const labels: Record<(typeof PROFILE_TABS)[number], string> = { overview: 'Overview', courses: 'Courses', admissions: 'Admissions', fees: 'Fees', placements: 'Placements', campus: 'Campus & Facilities', reviews: 'Reviews', scholarships: 'Scholarships', gallery: 'Gallery', guides: 'Student Guides' };
 
 export function ProfileTabs({ active, onChange }: { active: string; onChange: (tab: string) => void }) {
   return (

@@ -17,6 +17,7 @@ type GuideProfilePatch struct {
 	Headline           *string   `json:"headline,omitempty"`
 	Specialties        *[]string `json:"specialties,omitempty"`
 	Regions            *[]string `json:"regions,omitempty"`
+	Languages          *[]string `json:"languages,omitempty"`
 	ExperienceYears    *int      `json:"experience_years,omitempty"`
 	GuidanceFeeDefault *int      `json:"guidance_fee_default,omitempty"`
 	LeadTierPref       *string   `json:"lead_tier_pref,omitempty"`

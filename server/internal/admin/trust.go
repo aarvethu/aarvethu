@@ -92,9 +92,13 @@ type PayoutRow struct {
 	CycleEnd   string  `json:"cycle_end"`
 	Amount     float64 `json:"amount"`
 	Status     string  `json:"status"`
-	SettledBy  string  `json:"settled_by,omitempty"`
-	SettledAt  string  `json:"settled_at,omitempty"`
-	CreatedAt  string  `json:"created_at"`
+	SettledBy   string  `json:"settled_by,omitempty"`
+	SettledAt   string  `json:"settled_at,omitempty"`
+	CreatedAt   string  `json:"created_at"`
+	PaymentKind string  `json:"payment_kind"`
+	AvailableAt string  `json:"available_at,omitempty"`
+	ApprovedBy  string  `json:"approved_by,omitempty"`
+	ApprovedAt  string  `json:"approved_at,omitempty"`
 }
 
 // ListPayouts returns recent payouts (pending first).
@@ -102,10 +106,14 @@ func (r *Repository) ListPayouts(ctx context.Context, tx pgx.Tx) ([]PayoutRow, e
 	rows, err := tx.Query(ctx, `
 		SELECT p.id::text, p.college_id::text, COALESCE(c.name,''),
 		       p.cycle_start::text, p.cycle_end::text, p.amount, p.status,
-		       COALESCE(p.settled_by::text,''), COALESCE(p.settled_at::text,''), p.created_at::text
+		       COALESCE(p.settled_by::text,''), COALESCE(p.settled_at::text,''), p.created_at::text,
+		       p.payment_kind,
+		       COALESCE(to_char(p.available_at, 'YYYY-MM-DD"T"HH24:MI:SSOF'), ''),
+		       COALESCE(p.approved_by::text,''),
+		       COALESCE(to_char(p.approved_at, 'YYYY-MM-DD"T"HH24:MI:SSOF'), '')
 		FROM catalog.college_payouts p
 		LEFT JOIN catalog.colleges c ON c.id = p.college_id
-		ORDER BY (p.status = 'pending') DESC, p.created_at DESC
+		ORDER BY (p.status = 'pending') DESC, (p.status = 'approved') DESC, p.created_at DESC
 		LIMIT 200`)
 	if err != nil {
 		return nil, err
@@ -115,7 +123,8 @@ func (r *Repository) ListPayouts(ctx context.Context, tx pgx.Tx) ([]PayoutRow, e
 	for rows.Next() {
 		var p PayoutRow
 		if err := rows.Scan(&p.ID, &p.CollegeID, &p.College, &p.CycleStart, &p.CycleEnd,
-			&p.Amount, &p.Status, &p.SettledBy, &p.SettledAt, &p.CreatedAt); err != nil {
+			&p.Amount, &p.Status, &p.SettledBy, &p.SettledAt, &p.CreatedAt,
+			&p.PaymentKind, &p.AvailableAt, &p.ApprovedBy, &p.ApprovedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -123,17 +132,36 @@ func (r *Repository) ListPayouts(ctx context.Context, tx pgx.Tx) ([]PayoutRow, e
 	return out, rows.Err()
 }
 
-// SettlePayout marks a pending payout settled.
-func (r *Repository) SettlePayout(ctx context.Context, tx pgx.Tx, payoutID, email string) error {
+// ApprovePayout records the first pair of eyes. Only an approved payout can be
+// settled, and the settle step demands a different approver (maker-checker).
+func (r *Repository) ApprovePayout(ctx context.Context, tx pgx.Tx, payoutID, email string) error {
 	tag, err := tx.Exec(ctx, `
 		UPDATE catalog.college_payouts
-		SET status = 'settled', settled_by = $2, settled_at = now()
-		WHERE id = $1::uuid AND status = 'pending'`, payoutID, nullIfEmpty(email))
+		SET status = 'approved', approved_by = $2, approved_at = now()
+		WHERE id = $1::uuid AND status = 'pending'
+		  AND (available_at IS NULL OR available_at <= now())`, payoutID, nullIfEmpty(email))
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
-		return phttp.NewNotFound("pending payout not found")
+		return phttp.NewConflict("payout is not pending or its T+3/T+5 window has not elapsed")
+	}
+	return nil
+}
+
+// SettlePayout marks an approved payout settled. The settler must differ from
+// the approver; one admin cannot both approve and pay out.
+func (r *Repository) SettlePayout(ctx context.Context, tx pgx.Tx, payoutID, email string) error {
+	tag, err := tx.Exec(ctx, `
+		UPDATE catalog.college_payouts
+		SET status = 'settled', settled_by = $2, settled_at = now()
+		WHERE id = $1::uuid AND status = 'approved'
+		  AND approved_by IS NOT NULL AND approved_by <> $2::citext`, payoutID, email)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return phttp.NewConflict("payout must be approved by a different admin before settlement")
 	}
 	return nil
 }
@@ -237,11 +265,16 @@ func validateTrustRule(key string, raw json.RawMessage) error {
 		if err := json.Unmarshal(raw, &cfg); err != nil {
 			return phttp.NewBadRequest("score_bonus_config: invalid JSON")
 		}
-		if cfg.RatingWeight < 0 || cfg.CompletionWeight < 0 || cfg.EngagementWeight < 0 || cfg.VerifiedWeight < 0 {
+		if cfg.SLAComplianceWeight < 0 || cfg.AdmissionConversionWeight < 0 || cfg.LeadEngagementWeight < 0 ||
+			cfg.LowCancellationsWeight < 0 || cfg.ProfileEngagementWeight < 0 || cfg.StudentFeedbackWeight < 0 ||
+			cfg.ProfileCompletenessWeight < 0 {
 			return phttp.NewBadRequest("score_bonus_config: weights must be non-negative")
 		}
-		if sum := cfg.RatingWeight + cfg.CompletionWeight + cfg.EngagementWeight + cfg.VerifiedWeight; sum != 100 {
-			return phttp.NewBadRequest("score_bonus_config: rating, completion, engagement and verified weights must sum to 100")
+		sum := cfg.SLAComplianceWeight + cfg.AdmissionConversionWeight + cfg.LeadEngagementWeight +
+			cfg.LowCancellationsWeight + cfg.ProfileEngagementWeight + cfg.StudentFeedbackWeight +
+			cfg.ProfileCompletenessWeight
+		if sum != 100 {
+			return phttp.NewBadRequest("score_bonus_config: the seven factor weights must sum to 100")
 		}
 		for _, r := range []trustscore.EarnRule{cfg.SeatUpdateStreak, cfg.SLAFastResponse, cfg.AdmissionSecured} {
 			if r.Points < 0 || r.Cap < 0 {
@@ -290,6 +323,26 @@ func (h *Handler) ListPayouts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	phttp.JSON(w, http.StatusOK, map[string]interface{}{"payouts": rows, "count": len(rows)})
+}
+
+// ApprovePayout handles POST /admin/payouts/{id}/approve.
+func (h *Handler) ApprovePayout(w http.ResponseWriter, r *http.Request) {
+	email, ok := h.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	id := chi.URLParam(r, "id")
+	if !phttp.ValidUUID(id) {
+		phttp.Error(w, http.StatusBadRequest, "invalid payout id")
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+	if err := h.repo.ApprovePayout(r.Context(), tx, id, email); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	_ = h.repo.InsertAuditLog(r.Context(), tx, email, "admin", "College payout approved", "payout:"+id)
+	phttp.JSON(w, http.StatusOK, map[string]string{"message": "Payout approved. A second admin must settle it."})
 }
 
 // SettlePayout handles POST /admin/payouts/{id}/settle.

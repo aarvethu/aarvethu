@@ -27,6 +27,7 @@ import (
 	"github.com/aarvethu/server/internal/domain/student"
 	"github.com/aarvethu/server/internal/domain/system"
 	"github.com/aarvethu/server/internal/domain/trustscore"
+	"github.com/aarvethu/server/internal/domain/v4ops"
 	"github.com/aarvethu/server/internal/integration/payment"
 	"github.com/aarvethu/server/internal/integration/r2"
 	platformcache "github.com/aarvethu/server/internal/platform/cache"
@@ -271,7 +272,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 					continue
 				}
 				completion := portalSvc.ComputeCompletion(detail)
-				base := portalSvc.ComputeARV(detail, completion.Percent)
+				base := portalSvc.ComputeARV(ctx, tx, detail, completion.Percent)
 				if _, err := trustSvc.Recompute(ctx, tx, id, base.Score); err != nil {
 					continue
 				}
@@ -291,6 +292,12 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		supportRepo := support.NewRepository()
 		supportHandler := support.NewHandler(supportRepo)
 		supportHandler.Routes(r)
+
+		// V4.0 Batch 2 operational surfaces (support queues, compliance,
+		// refunds, certificates, guide referrals/invoices).
+		v4opsHandler := v4ops.NewHandler(v4ops.NewRepository())
+		v4opsHandler.Routes(r)
+		v4opsHandler.RegisterBatch3(r)
 	})
 
 	// Graceful shutdown: drain the incident writer before the realtime hub so

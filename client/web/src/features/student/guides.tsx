@@ -26,6 +26,7 @@ import {
   useReviewGuide,
   useSetGuideAccess,
   useStudentGuide,
+  useSwitchGuide,
 } from "@/features/guide/hooks";
 
 const statusLabel: Record<string, string> = {
@@ -45,6 +46,7 @@ export function StudentGuides() {
   const request = useCreateGuidanceRequest();
   const access = useSetGuideAccess();
   const cancel = useCancelGuidanceRequest();
+  const switchGuide = useSwitchGuide();
   const review = useReviewGuide();
 
   const [collegeQuery, setCollegeQuery] = useState("");
@@ -259,6 +261,16 @@ export function StudentGuides() {
                     onClick={() => cancel.mutate(r.id)}
                   >
                     Cancel request
+                  </Btn>
+                )}
+                {r.status === "acquired" && (
+                  <Btn
+                    className="mt-3"
+                    variant="outline"
+                    disabled={switchGuide.isPending}
+                    onClick={() => switchGuide.mutate(r.id)}
+                  >
+                    Switch guide
                   </Btn>
                 )}
                 {r.status === "completed" && r.guide_id && reviewRequest !== r.id && (

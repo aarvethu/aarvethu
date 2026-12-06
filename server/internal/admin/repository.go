@@ -60,6 +60,9 @@ type CreateCollegeAccountParams struct {
 	RepName, RepDesignation, RepEmail, RepMobile    string
 	EstablishedYear                                 *int
 	PasswordHash                                    string
+	ListingType, SourceProvenance                   string
+	LastCheckedAt                                   string
+	Publish                                         bool
 }
 
 // CreateCollegeAccount reuses the registration SECURITY DEFINER function and
@@ -80,6 +83,18 @@ func (r *Repository) CreateCollegeAccount(ctx context.Context, tx pgx.Tx, p Crea
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO platform.users (email,password_hash,role,name,college_id)
 		VALUES ($1,$2,'college',$3,$4::uuid)`, p.OfficialEmail, p.PasswordHash, p.RepName, collegeID)
+	if err != nil {
+		return "", err
+	}
+	_, err = tx.Exec(ctx, `
+		UPDATE catalog.colleges
+		   SET listing_type = $2::public.college_listing_type,
+		       source_provenance = $3,
+		       last_checked_at = NULLIF($4,'')::timestamptz,
+		       listing_published = $5,
+		       published_at = CASE WHEN $5 THEN now() END
+		 WHERE id = $1::uuid`,
+		collegeID, p.ListingType, p.SourceProvenance, p.LastCheckedAt, p.Publish)
 	return collegeID, err
 }
 
@@ -150,6 +165,41 @@ func (r *Repository) GetCollegeStatus(ctx context.Context, tx pgx.Tx, collegeID 
 	err := tx.QueryRow(ctx,
 		`SELECT partner_status::text FROM catalog.colleges WHERE id = $1::uuid`, collegeID).Scan(&s)
 	return s, err
+}
+
+// CollegePublishState is the minimum data needed to decide whether a record may
+// be published.
+type CollegePublishState struct {
+	Status        string
+	ListingType   string
+	Completion    int
+	Source        string
+	HasCheckedAt  bool
+	Published     bool
+}
+
+// GetCollegePublishState reads the approval/publish fields for one college.
+func (r *Repository) GetCollegePublishState(ctx context.Context, tx pgx.Tx, collegeID string) (*CollegePublishState, error) {
+	var s CollegePublishState
+	err := tx.QueryRow(ctx, `
+		SELECT partner_status::text, listing_type::text, completion_percent,
+		       COALESCE(source_provenance,''), last_checked_at IS NOT NULL, listing_published
+		FROM catalog.colleges WHERE id = $1::uuid`, collegeID).
+		Scan(&s.Status, &s.ListingType, &s.Completion, &s.Source, &s.HasCheckedAt, &s.Published)
+	if err != nil {
+		return nil, err
+	}
+	return &s, nil
+}
+
+// SetCollegePublication flips the explicit publish switch.
+func (r *Repository) SetCollegePublication(ctx context.Context, tx pgx.Tx, collegeID string, published bool) error {
+	_, err := tx.Exec(ctx, `
+		UPDATE catalog.colleges
+		SET listing_published = $2,
+		    published_at = CASE WHEN $2 THEN COALESCE(published_at, now()) ELSE NULL END
+		WHERE id = $1::uuid`, collegeID, published)
+	return err
 }
 
 // SetStudentSuspended toggles a student's suspension (reference L1420–1424).

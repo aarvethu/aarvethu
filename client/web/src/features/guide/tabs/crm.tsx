@@ -160,7 +160,7 @@ export function CRMTab() {
                 variant={current.access_granted ? "success" : "warning"}
               >
                 {current.access_granted
-                  ? "Profile access granted"
+                  ? `Assist access (7-day window${current.access_expires_at ? ` to ${current.access_expires_at.slice(0, 10)}` : ""})`
                   : "Read-only enrollment view"}
               </StudentBadge>
             </div>

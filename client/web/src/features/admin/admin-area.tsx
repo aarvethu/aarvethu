@@ -21,6 +21,8 @@ import { useTabParam } from '@/lib/use-tab-param';
 import { PartnersPanel } from './partners-panel';
 import { PartnerRequestsPanel } from './partner-requests-panel';
 import { TrustPanel } from './trust-panel';
+import { PricingPanel } from './pricing-panel';
+import { GuideRoutingPanel } from './guide-routing-panel';
 import { GrowthPanel } from './growth-panel';
 import { ProfileSchemaPanel } from './profile-schema-panel';
 import { CategoriesPanel } from './categories-panel';
@@ -46,7 +48,7 @@ import { ADMIN_HELP } from './help-content';
   // degree + branch + shortform vocabulary colleges pick from. It sits next to
   // 'categories' in the sidebar for the same reason: both are definition tables
   // the platform owns and a college may only choose from.
-  const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'growth', 'schema', 'categories', 'courses', 'guideverification', 'reviews', 'questions', 'partners', 'requests', 'analytics', 'incidents', 'auditlogs', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla', 'site-guide-agreement'] as const;
+  const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'pricing', 'growth', 'schema', 'categories', 'courses', 'guideverification', 'guide-routing', 'reviews', 'questions', 'partners', 'requests', 'analytics', 'incidents', 'auditlogs', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla', 'site-guide-agreement'] as const;
  const FUNNEL_STAGES = ['submitted', 'under_review', 'shortlisted', 'offer', 'confirmed'];
  
 export function AdminArea() {
@@ -309,6 +311,8 @@ export function AdminArea() {
        )}
  
        {tab === 'trust' && <TrustPanel />}
+      {tab === 'pricing' && <PricingPanel />}
+      {tab === 'guide-routing' && <GuideRoutingPanel />}
       {tab === 'growth' && <GrowthPanel />}
       {tab === 'schema' && <ProfileSchemaPanel />}
       {tab === 'categories' && <CategoriesPanel />}

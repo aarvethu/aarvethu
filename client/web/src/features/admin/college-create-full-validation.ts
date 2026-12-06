@@ -29,6 +29,7 @@ export type FoodMeal = (typeof FOOD_MEALS)[number];
 
 export interface CourseDraft {
   key: string;
+  discipline: string;
   degree: string;
   branch: string;
   course_definition_id: string;
@@ -155,9 +156,17 @@ export interface FoodDraft {
   menu: Record<CourseDay, MealRow>;
 }
 
+export type ListingType = 'verified_partner' | 'information_listing';
+
 export interface CreateFullInput {
   // Identity (POST /admin/colleges)
   name: string;
+  // Listing provenance (V4.0 §13): every self-created college is an
+  // Information Listing until a partner verification is recorded.
+  listing_type: ListingType;
+  source_provenance: string;
+  last_checked_at: string;
+  publish: boolean;
   category_ids: string[];
   ownership: string;
   state: string;
@@ -210,6 +219,7 @@ const emptyMeal = (): MealRow => ({ breakfast: '', lunch: '', snacks: '', dinner
 
 export const EMPTY_COURSE_DRAFT = (key: string): CourseDraft => ({
   key,
+  discipline: '',
   degree: '',
   branch: '',
   course_definition_id: '',
@@ -221,6 +231,10 @@ export const EMPTY_COURSE_DRAFT = (key: string): CourseDraft => ({
 
 export const EMPTY_FULL_FORM: CreateFullInput = {
   name: '',
+  listing_type: 'information_listing',
+  source_provenance: '',
+  last_checked_at: '',
+  publish: false,
   category_ids: [],
   ownership: '',
   state: '',
@@ -426,6 +440,12 @@ export function validateFullForm(form: CreateFullInput): FullValidation {
     description: form.description,
   };
   for (const key of REQUIRED_FIELDS.basic) requireField('basic', key, basicValues[key]);
+  // Listing provenance (V4.0 §13): a curated Information Listing must name its
+  // source and the date it was last checked before the college can be created.
+  if (form.listing_type === 'information_listing') {
+    requireField('basic', 'source_provenance', form.source_provenance);
+    requireField('basic', 'last_checked_at', form.last_checked_at);
+  }
   // Ownership is part of the create identity (POST /admin/colleges) but not of
   // the profile card's REQUIRED_FIELDS table, so it is checked here explicitly.
   requireField('basic', 'ownership', form.ownership);

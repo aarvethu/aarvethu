@@ -113,7 +113,10 @@ func (h *Handler) Routes(r chi.Router) {
 		// Trust Rules console + payout settlement (WS2.5 / WS3).
 		r.Get("/trust-rules", h.GetTrustRules)
 		r.Put("/trust-rules", h.PutTrustRules)
+		r.Get("/pricing-master", h.GetPricingMaster)
+		r.Put("/pricing-master", h.PutPricingMaster)
 		r.Get("/payouts", h.ListPayouts)
+		r.Post("/payouts/{id}/approve", h.ApprovePayout)
 		r.Post("/payouts/{id}/settle", h.SettlePayout)
 		// Growth engine + Profile Form Builder (user-directed 2026-09-28).
 		r.Get("/growth-levels", h.GetGrowthLevels)
@@ -174,6 +177,7 @@ func (h *Handler) Routes(r chi.Router) {
 	// internal/router/routes_test.go.
 	r.Get("/admin/colleges/{id}", h.CollegeDetail)
 	r.Post("/admin/colleges/{id}/verify", h.VerifyCollege)
+	r.Post("/admin/colleges/{id}/publish", h.PublishCollege)
 	r.Post("/admin/colleges/{id}/correct", h.CorrectCollege)
 	r.Post("/admin/colleges/{id}/suspend", h.SuspendCollege)
 	r.Post("/admin/colleges/{id}/reset-password", h.ResetCollegePassword)
@@ -342,6 +346,31 @@ func (h *Handler) VerifyCollege(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	phttp.JSON(w, http.StatusOK, map[string]string{"message": "College verified."})
+}
+
+func (h *Handler) PublishCollege(w http.ResponseWriter, r *http.Request) {
+	email, ok := h.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+	id := chi.URLParam(r, "id")
+	if !phttp.ValidUUID(id) {
+		phttp.Error(w, http.StatusBadRequest, "invalid college id")
+		return
+	}
+	var in struct {
+		Published *bool `json:"published"`
+	}
+	if err := phttp.Decode(r, &in); err != nil || in.Published == nil {
+		phttp.Error(w, http.StatusBadRequest, "published must be provided")
+		return
+	}
+	if err := h.svc.PublishCollege(r.Context(), tx, email, id, *in.Published); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]any{"published": *in.Published})
 }
 
 func (h *Handler) CorrectCollege(w http.ResponseWriter, r *http.Request) {

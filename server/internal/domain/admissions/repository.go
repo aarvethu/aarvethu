@@ -1053,11 +1053,13 @@ func (r *Repository) StudentHasConfirmedElsewhere(ctx context.Context, tx pgx.Tx
 // reference L852–861).
 func (r *Repository) ListOffersElsewhere(ctx context.Context, tx pgx.Tx, studentEmail, excludeApplicationID string) ([]Application, error) {
 	rows, err := tx.Query(ctx, `
- 		SELECT id::text, app_number, student_id, student_email,
- 		       college_id::text, course_id::text, status,
- 		       COALESCE(admission_number,''), created_at::text, updated_at::text
- 		FROM admissions.applications
- 		WHERE student_email = $1 AND id != $2::uuid AND status = 'offer'`,
+ 		SELECT a.id::text, a.app_number, a.student_id, a.student_email,
+ 		       a.college_id::text, c.name, a.course_id::text, co.name, a.status,
+ 		       COALESCE(a.admission_number,''), a.created_at::text, a.updated_at::text
+ 		FROM admissions.applications a
+ 		JOIN catalog.colleges c ON c.id = a.college_id
+ 		JOIN catalog.courses co ON co.id = a.course_id
+ 		WHERE a.student_email = $1 AND a.id != $2::uuid AND a.status = 'offer'`,
 		studentEmail, excludeApplicationID)
 	if err != nil {
 		return nil, err
@@ -1067,7 +1069,8 @@ func (r *Repository) ListOffersElsewhere(ctx context.Context, tx pgx.Tx, student
 	for rows.Next() {
 		var a Application
 		if err := rows.Scan(&a.ID, &a.AppNumber, &a.StudentID, &a.StudentEmail,
-			&a.CollegeID, &a.CourseID, &a.Status, &a.AdmissionNumber, &a.CreatedAt, &a.UpdatedAt); err != nil {
+			&a.CollegeID, &a.CollegeName, &a.CourseID, &a.CourseName, &a.Status,
+			&a.AdmissionNumber, &a.CreatedAt, &a.UpdatedAt); err != nil {
 			return nil, err
 		}
 		apps = append(apps, a)

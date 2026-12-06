@@ -7,7 +7,7 @@ import { StudentBadge, StudentSkeleton, studentStatusVariant } from '@/component
 import { I } from '@/components/ui/icons';
 import { COLLEGE_STATUS_LABEL } from '@/lib/admissions-constants';
 
-export function CollegesTable({ colleges, loading, onEdit, onResetPassword, onDelete, onViewDetails, onVerify, onCorrect, onSuspend, onRestore }: {
+export function CollegesTable({ colleges, loading, onEdit, onResetPassword, onDelete, onViewDetails, onVerify, onCorrect, onSuspend, onRestore, onPublish }: {
   colleges?: CollegeRow[];
   loading?: boolean;
   onEdit?: (college: CollegeRow) => void;
@@ -18,6 +18,7 @@ export function CollegesTable({ colleges, loading, onEdit, onResetPassword, onDe
   onCorrect?: (college: CollegeRow) => void;
   onSuspend?: (college: CollegeRow) => void;
   onRestore?: (college: CollegeRow) => void;
+  onPublish?: (college: CollegeRow, publish: boolean) => void;
 }) {
   if (loading) return <div className="space-y-3">{[0, 1, 2].map((item) => <StudentSkeleton key={item} className="h-28 rounded-[32px]" />)}</div>;
   if (!colleges?.length) return <EmptyState title="No colleges yet" description="Create the first college account to begin profile setup." icon={<I.Building size={26} />} />;
@@ -37,6 +38,11 @@ export function CollegesTable({ colleges, loading, onEdit, onResetPassword, onDe
               {onResetPassword ? <Btn variant="outline" className="!text-xs !py-1.5" onClick={() => onResetPassword(college)}>Reset password</Btn> : null}
               {(college.partner_status === 'submitted' || college.partner_status === 'under_verification') && onVerify ? <Btn className="!text-xs !py-1.5" onClick={() => onVerify(college)}>Approve</Btn> : null}
               {(college.partner_status === 'submitted' || college.partner_status === 'under_verification') && onCorrect ? <Btn variant="outline" tone="trust" className="!text-xs !py-1.5" onClick={() => onCorrect(college)}>Request correction</Btn> : null}
+              {college.partner_status === 'verified' && onPublish ? (
+                <Btn variant="outline" tone="trust" className="!text-xs !py-1.5" onClick={() => onPublish(college, !(college as { is_published?: boolean }).is_published)}>
+                  {(college as { is_published?: boolean }).is_published ? 'Unpublish' : 'Publish'}
+                </Btn>
+              ) : null}
               {college.partner_status === 'verified' && onSuspend ? <Btn variant="outline" tone="danger" className="!text-xs !py-1.5" onClick={() => onSuspend(college)}>Suspend</Btn> : null}
               {college.partner_status === 'suspended' && onRestore ? <Btn className="!text-xs !py-1.5" onClick={() => onRestore(college)}>Restore</Btn> : null}
               {onDelete ? <Btn variant="outline" tone="danger" className="!text-xs !py-1.5" onClick={() => onDelete(college)}>Delete</Btn> : null}

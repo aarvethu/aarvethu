@@ -54,6 +54,7 @@ var CourseLevelLabels = map[string]string{
 // instead of an opaque FK violation.
 type CourseDefinition struct {
 	ID            string `json:"id"`
+	Discipline    string `json:"discipline"`
 	Degree        string `json:"degree"`
 	Branch        string `json:"branch"`
 	Shortform     string `json:"shortform"`
@@ -91,6 +92,10 @@ var courseShortformRe = regexp.MustCompile(`^[A-Z0-9&.+-]{1,12}$`)
 // Case/punctuation equivalence itself is enforced at the storage layer by the
 // 089 functional unique indexes, never by rewriting the display value.
 func normalizeCourseDefinition(d CourseDefinition) CourseDefinition {
+	d.Discipline = strings.TrimSpace(d.Discipline)
+	if d.Discipline == "" {
+		d.Discipline = "General"
+	}
 	d.Degree = strings.TrimSpace(d.Degree)
 	d.Branch = strings.TrimSpace(d.Branch)
 	d.Shortform = strings.ToUpper(strings.TrimSpace(d.Shortform))
@@ -140,7 +145,7 @@ func validCourseLevel(level string) bool {
 // it can show (and re-activate) a retired definition.
 func (r *Repository) ListCourseDefinitions(ctx context.Context, tx pgx.Tx, activeOnly bool) ([]CourseDefinition, error) {
 	query := `
-		SELECT d.id::text, d.degree, d.branch, d.shortform, d.level, d.duration,
+		SELECT d.id::text, d.discipline, d.degree, d.branch, d.shortform, d.level, d.duration,
 		       d.active, d.sort_order, COUNT(co.id) AS offering_count
 		FROM catalog.course_definitions d
 		LEFT JOIN catalog.courses co ON co.course_definition_id = d.id AND NOT co.archived
@@ -155,7 +160,7 @@ func (r *Repository) ListCourseDefinitions(ctx context.Context, tx pgx.Tx, activ
 	out := []CourseDefinition{}
 	for rows.Next() {
 		var d CourseDefinition
-		if err := rows.Scan(&d.ID, &d.Degree, &d.Branch, &d.Shortform, &d.Level, &d.Duration,
+		if err := rows.Scan(&d.ID, &d.Discipline, &d.Degree, &d.Branch, &d.Shortform, &d.Level, &d.Duration,
 			&d.Active, &d.SortOrder, &d.OfferingCount); err != nil {
 			return nil, err
 		}
@@ -168,13 +173,13 @@ func (r *Repository) ListCourseDefinitions(ctx context.Context, tx pgx.Tx, activ
 func (r *Repository) GetCourseDefinition(ctx context.Context, tx pgx.Tx, id string) (*CourseDefinition, error) {
 	var d CourseDefinition
 	err := tx.QueryRow(ctx, `
-		SELECT d.id::text, d.degree, d.branch, d.shortform, d.level, d.duration,
+		SELECT d.id::text, d.discipline, d.degree, d.branch, d.shortform, d.level, d.duration,
 		       d.active, d.sort_order,
 		       (SELECT COUNT(*) FROM catalog.courses co
 		        WHERE co.course_definition_id = d.id AND NOT co.archived)
 		FROM catalog.course_definitions d
 		WHERE d.id = $1::uuid`, id).
-		Scan(&d.ID, &d.Degree, &d.Branch, &d.Shortform, &d.Level, &d.Duration,
+		Scan(&d.ID, &d.Discipline, &d.Degree, &d.Branch, &d.Shortform, &d.Level, &d.Duration,
 			&d.Active, &d.SortOrder, &d.OfferingCount)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
@@ -205,10 +210,10 @@ func (r *Repository) CreateCourseDefinition(ctx context.Context, tx pgx.Tx, d Co
 	d = normalizeCourseDefinition(d)
 	var id string
 	err := tx.QueryRow(ctx, `
-		INSERT INTO catalog.course_definitions (degree, branch, shortform, level, duration, active, sort_order)
-		VALUES ($1,$2,$3,$4,$5,$6,$7)
+		INSERT INTO catalog.course_definitions (discipline, degree, branch, shortform, level, duration, active, sort_order)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
 		RETURNING id::text`,
-		d.Degree, d.Branch, d.Shortform, d.Level, d.Duration, d.Active, d.SortOrder).Scan(&id)
+		d.Discipline, d.Degree, d.Branch, d.Shortform, d.Level, d.Duration, d.Active, d.SortOrder).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
@@ -225,10 +230,10 @@ func (r *Repository) UpdateCourseDefinition(ctx context.Context, tx pgx.Tx, d Co
 	d = normalizeCourseDefinition(d)
 	tag, err := tx.Exec(ctx, `
 		UPDATE catalog.course_definitions
-		SET degree=$2, branch=$3, shortform=$4, level=$5, duration=$6, active=$7,
-		    sort_order=$8, updated_at=now()
+		SET discipline=$2, degree=$3, branch=$4, shortform=$5, level=$6, duration=$7,
+		    active=$8, sort_order=$9, updated_at=now()
 		WHERE id=$1::uuid`,
-		d.ID, d.Degree, d.Branch, d.Shortform, d.Level,
+		d.ID, d.Discipline, d.Degree, d.Branch, d.Shortform, d.Level,
 		d.Duration, d.Active, d.SortOrder)
 	if err != nil {
 		return err

@@ -90,7 +90,7 @@ func (a *portalAdapter) CollegeDetail(ctx context.Context, tx pgx.Tx, collegeID 
 	}
 
 	completion := a.portal.ComputeCompletion(detail)
-	arv := a.portal.ComputeARV(detail, completion.Percent)
+	arv := a.portal.ComputeARV(ctx, tx, detail, completion.Percent)
 
 	college := map[string]interface{}{
 		"id":               detail.ID,

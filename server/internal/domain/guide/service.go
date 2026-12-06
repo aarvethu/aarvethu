@@ -265,6 +265,33 @@ func (s *Service) CancelRequest(ctx context.Context, tx pgx.Tx, studentID, reque
 	return req, nil
 }
 
+// SwitchGuide releases an acquired request back to the marketplace and
+// re-announces it, so the student can choose another guide.
+func (s *Service) SwitchGuide(ctx context.Context, tx pgx.Tx, studentID, requestID string) (*GuidanceRequest, error) {
+	if !phttp.ValidUUID(requestID) {
+		return nil, phttp.NewBadRequest("invalid request id")
+	}
+	req, err := s.repo.ReleaseRequestByStudent(ctx, tx, studentID, requestID)
+	if errors.Is(err, ErrConflict) {
+		return nil, phttp.NewConflict("guidance can be switched only before an application is submitted")
+	}
+	if err != nil {
+		return nil, err
+	}
+	lead, err := s.repo.CreateGuidanceLead(ctx, tx, req)
+	if err != nil {
+		return nil, err
+	}
+	if s.pub != nil {
+		if guideIDs, lookupErr := s.repo.EligibleGuideIDs(ctx, tx, lead.ID); lookupErr == nil {
+			for _, guideID := range guideIDs {
+				s.pub.PublishAfterCommit(ctx, realtime.GuideRequestsTopic(guideID), `{"reason":"guidance-requested"}`)
+			}
+		}
+	}
+	return req, nil
+}
+
 func (s *Service) CompleteRequest(ctx context.Context, tx pgx.Tx, guideID, crmID string) (*GuidanceRequest, error) {
 	if !phttp.ValidUUID(crmID) {
 		return nil, phttp.NewBadRequest("invalid CRM student id")

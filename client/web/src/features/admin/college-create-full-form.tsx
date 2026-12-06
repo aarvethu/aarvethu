@@ -24,9 +24,10 @@ import {
   branchesForDegree,
   courseDisplayName,
   degreesIn,
+  disciplinesIn,
   useCourseDefinitions,
 } from '@/hooks/use-course-definitions';
-import { DISTRICTS_BY_STATE, INDIA_STATES, PARTNER_OWNERSHIP_TYPES } from '@/lib/india';
+import { DISTRICTS_BY_STATE, INDIA_STATES_AND_UTS, PARTNER_OWNERSHIP_TYPES } from '@/lib/india';
 import type { CollegeCredentials } from './hooks';
 import {
   COURSE_DAYS,
@@ -189,6 +190,7 @@ export function CollegeCreateFullForm({
   const { data: taxonomy, isLoading: taxonomyLoading } = useCourseDefinitions();
   const definitions = useMemo(() => taxonomy?.definitions ?? [], [taxonomy]);
   const degrees = useMemo(() => degreesIn(definitions), [definitions]);
+  const disciplines = useMemo(() => disciplinesIn(definitions), [definitions]);
 
   const [form, setForm] = useState<CreateFullInput>(EMPTY_FULL_FORM);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -384,6 +386,48 @@ export function CollegeCreateFullForm({
 
       <Section id="basic" title="Basic information" description="Core public details, contact numbers and social links." open={open.basic} onToggle={() => setOpen((prev) => ({ ...prev, basic: !prev.basic }))} missingCount={missingCount('basic')} error={err('basic', 'name')}>
         <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Listing type" required error={err('basic', 'listing_type')}>
+            <select
+              className="w-full rounded-xl border border-lumina-border bg-white p-3 text-sm"
+              value={form.listing_type}
+              onChange={(e) => set('listing_type', e.target.value as CreateFullInput['listing_type'])}
+            >
+              <option value="information_listing">AARVETHU Information Listing</option>
+              <option value="verified_partner">Verified College Partner</option>
+            </select>
+          </Field>
+          {form.listing_type === 'information_listing' && (
+            <>
+              <Field label="Source" required error={err('basic', 'source_provenance')}>
+                <input
+                  className="w-full rounded-xl border border-lumina-border p-3 text-sm"
+                  value={form.source_provenance}
+                  onChange={(e) => set('source_provenance', e.target.value)}
+                  placeholder="e.g. College website, AISHE directory"
+                />
+              </Field>
+              <Field label="Last checked" required error={err('basic', 'last_checked_at')}>
+                <input
+                  type="date"
+                  className="w-full rounded-xl border border-lumina-border p-3 text-sm"
+                  value={form.last_checked_at}
+                  onChange={(e) => set('last_checked_at', e.target.value)}
+                />
+              </Field>
+              <Field label="Publish now">
+                <label className="flex items-center gap-2 p-1 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form.publish}
+                    onChange={(e) => set('publish', e.target.checked)}
+                  />
+                  Publish this Information Listing immediately
+                </label>
+              </Field>
+            </>
+          )}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
           {text('Institution name', form.name, (v) => set('name', v), { section: 'basic', key: 'name', required: true, maxLength: 200 })}
           {text('Short name', form.short_name, (v) => set('short_name', v), { section: 'basic', key: 'short_name', required: true, maxLength: 60 })}
           {text('Year established', form.established_year, (v) => set('established_year', v.replace(/\D/g, '').slice(0, 4)), { section: 'basic', key: 'established_year', required: true, inputMode: 'numeric' })}
@@ -493,7 +537,7 @@ export function CollegeCreateFullForm({
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="State" required error={err('location', 'state')}>
             <SearchSelect
-              options={INDIA_STATES.map((state) => ({ value: state, label: state }))}
+              options={INDIA_STATES_AND_UTS.map((state) => ({ value: state, label: state }))}
               value={form.state}
               onChange={(value) => { setForm((prev) => ({ ...prev, state: value, district: '', city: '' })); mark(path('location', 'state')); }}
               placeholder="Search state…"
@@ -537,37 +581,59 @@ export function CollegeCreateFullForm({
       <Section id="courses" title="Courses" description="Pick from the AARVETHU catalogue; add intake, fees, eligibility and exam. Optional at create." open={open.courses} onToggle={() => setOpen((prev) => ({ ...prev, courses: !prev.courses }))} missingCount={missingCount('courses')}>
         <div className="space-y-3">
           {form.courses.map((course, index) => {
-            const branches = branchesForDegree(definitions, course.degree);
-            const definition = definitions.find((item) => item.active && item.degree === course.degree && item.branch === course.branch);
+            const rowDegrees = course.discipline ? degreesIn(definitions, course.discipline) : degrees;
+            const branches = course.degree
+              ? branchesForDegree(definitions, course.degree, course.discipline)
+              : [];
+            const definition = definitions.find((item) => item.active
+              && (!course.discipline || item.discipline === course.discipline)
+              && item.degree === course.degree
+              && item.branch === course.branch);
             const rowPath = `${course.key}`;
             return (
               <div key={course.key} className="rounded-2xl border border-lumina-border p-4">
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Field label="Discipline" required>
+                    <TSelect
+                      value={course.discipline}
+                      onChange={(event) => {
+                        updateCourse(index, { discipline: event.target.value, degree: '', branch: '', course_definition_id: '' });
+                        mark(path('courses', rowPath));
+                      }}
+                    >
+                      <option value="">Select a discipline</option>
+                      {disciplines.map((value) => <option key={value} value={value}>{value}</option>)}
+                    </TSelect>
+                  </Field>
                   <Field label="Degree" required error={err('courses', rowPath)}>
                     <TSelect
                       value={course.degree}
+                      disabled={!course.discipline}
                       onChange={(event) => {
                         const degree = event.target.value;
                         updateCourse(index, { degree, branch: '', course_definition_id: '' });
                         mark(path('courses', rowPath));
                       }}
                     >
-                      <option value="">Select a degree</option>
-                      {degrees.map((value) => <option key={value} value={value}>{value}</option>)}
+                      <option value="">{course.discipline ? 'Select a degree' : 'Pick a discipline first'}</option>
+                      {rowDegrees.map((value) => <option key={value} value={value}>{value}</option>)}
                     </TSelect>
                   </Field>
-                  <Field label="Course" required>
+                  <Field label="Department / branch" required>
                     <TSelect
                       value={course.branch}
                       disabled={!course.degree}
                       onChange={(event) => {
                         const branch = event.target.value;
-                        const match = definitions.find((item) => item.active && item.degree === course.degree && item.branch === branch);
+                        const match = definitions.find((item) => item.active
+                          && (!course.discipline || item.discipline === course.discipline)
+                          && item.degree === course.degree
+                          && item.branch === branch);
                         updateCourse(index, { branch, course_definition_id: match?.id ?? '' });
                         mark(path('courses', rowPath));
                       }}
                     >
-                      <option value="">{course.degree ? 'Select a course' : 'Pick a degree first'}</option>
+                      <option value="">{course.degree ? 'Select a branch' : 'Pick a degree first'}</option>
                       {branches.map((value) => <option key={value} value={value}>{value}</option>)}
                     </TSelect>
                   </Field>

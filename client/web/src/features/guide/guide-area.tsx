@@ -7,14 +7,31 @@ import { LuminaPageShell } from "@/components/ui/student-page-shell";
 import { useRoleGate } from "@/components/need-login";
 import { useTabParam } from "@/lib/use-tab-param";
 
-const TABS = ["dashboard", "leads", "wallet", "crm", "verification", "profile"] as const;
+const TABS = [
+  "dashboard",
+  "leads",
+  "offers",
+  "my-colleges",
+  "wallet",
+  "crm",
+  "assist",
+  "verification",
+  "profile",
+  "referrals",
+  "invoices",
+  "external-admissions",
+] as const;
 
 import { DashboardTab } from "./tabs/dashboard";
 import { LeadsTab } from "./tabs/leads";
+import { OffersTab } from "./tabs/offers";
+import { MyCollegesTab } from "./tabs/my-colleges";
 import { WalletTab } from "./tabs/wallet";
 import { CRMTab } from "./tabs/crm";
+import { AssistTab } from "./tabs/assist";
 import { VerificationTab } from "./tabs/verification";
 import { ProfileTab } from "./tabs/profile";
+import { ReferralsTab, InvoicesTab, ExternalAdmissionsTab } from "./tabs/connect";
 
 export function GuideArea() {
   const gate = useRoleGate("guide");
@@ -25,10 +42,16 @@ export function GuideArea() {
   const content = {
     dashboard: <DashboardTab />,
     leads: <LeadsTab />,
+    offers: <OffersTab />,
+    "my-colleges": <MyCollegesTab />,
     wallet: <WalletTab />,
     crm: <CRMTab />,
+    assist: <AssistTab />,
     verification: <VerificationTab />,
     profile: <ProfileTab />,
+    referrals: <ReferralsTab />,
+    invoices: <InvoicesTab />,
+    "external-admissions": <ExternalAdmissionsTab />,
   }[tab];
 
   return (

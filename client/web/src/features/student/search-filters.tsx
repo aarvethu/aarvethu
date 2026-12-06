@@ -105,6 +105,8 @@ export const SearchFilters: React.FC<{
   onType: (v: string) => void;
   courseLevel: string;
   onCourseLevel: (v: string) => void;
+  discipline: string;
+  onDiscipline: (v: string) => void;
   degree: string;
   onDegree: (v: string) => void;
   branch: string;
@@ -118,7 +120,7 @@ export const SearchFilters: React.FC<{
   onClear: () => void;
 }> = ({
   state, onState, ownership, onOwnership, type, onType,
-  courseLevel, onCourseLevel, degree, onDegree, branch, onBranch,
+  courseLevel, onCourseLevel, discipline, onDiscipline, degree, onDegree, branch, onBranch,
   minFee, maxFee, onMinFee, onMaxFee,
   states, facets, onClear,
 }) => {
@@ -137,10 +139,17 @@ export const SearchFilters: React.FC<{
   // there from a stale deep link. The taxonomy is the source of options; the
   // facet counts annotate them.
   const { data: taxonomy } = useCourseDefinitions();
-  const degrees = useMemo(() => {
+  const disciplines = useMemo(() => {
     const list = taxonomy?.definitions.filter((d) => d.active) ?? [];
-    return [...new Set(list.map((d) => d.degree))].sort((a, b) => a.localeCompare(b));
+    return [...new Set(list.map((d) => d.discipline).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b));
   }, [taxonomy]);
+  const degrees = useMemo(() => {
+    const list = (taxonomy?.definitions ?? []).filter(
+      (d) => d.active && (!discipline || d.discipline === discipline),
+    );
+    return [...new Set(list.map((d) => d.degree))].sort((a, b) => a.localeCompare(b));
+  }, [taxonomy, discipline]);
   const branches = useMemo(() => {
     const list = (taxonomy?.definitions ?? []).filter(
       (d) => d.active && (!degree || d.degree === degree),
@@ -148,8 +157,16 @@ export const SearchFilters: React.FC<{
     return [...new Set(list.map((d) => d.branch))].sort((a, b) => a.localeCompare(b));
   }, [taxonomy, degree]);
 
-  // Changing the degree invalidates a branch from another degree, so clear it
-  // rather than silently combining "B.Tech" with "Physics".
+  // Changing a parent step invalidates its children: a new discipline clears the
+  // degree and branch; a new degree clears the branch. Otherwise the sidebar
+  // would silently combine "Engineering & Technology" with "B.Com".
+  const pickDiscipline = (next: string) => {
+    if (next !== discipline) {
+      onDegree('');
+      onBranch('');
+    }
+    onDiscipline(next);
+  };
   const pickDegree = (next: string) => {
     if (next !== degree) onBranch('');
     onDegree(next);
@@ -238,6 +255,24 @@ export const SearchFilters: React.FC<{
             checkbox list of 40 branches would bury the filters above it. The
             count next to each option is the real verified-college count for that
             exact value. */}
+        {disciplines.length > 0 && (
+          <div>
+            <SectionLabel>Discipline</SectionLabel>
+            <TSelect
+              value={disciplines.includes(discipline) ? discipline : ''}
+              onChange={(e) => pickDiscipline(e.target.value)}
+              aria-label="Filter by discipline"
+            >
+              <option value="">All disciplines</option>
+              {disciplines.map((d) => (
+                <option key={d} value={d}>
+                  {d} ({countFor(facets?.discipline, d)})
+                </option>
+              ))}
+            </TSelect>
+          </div>
+        )}
+
         {degrees.length > 0 && (
           <div>
             <SectionLabel>Degree</SectionLabel>

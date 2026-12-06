@@ -55,6 +55,10 @@
    submit: (input: { draftId: string; collegeId: string; courseId: string; data: DraftData }) => Promise<{ application_id: string; app_number: string }>;
    onSubmitted?: (application: { application_id: string; app_number: string }) => void;
    onBack?: () => void;
+   // draftOnly (V4.0 Batch 1): the guide assist workspace may fill and persist a
+   // draft, but submission, payment, acceptance and cancellation stay with the
+   // student. The final action is rendered disabled with that reason.
+   draftOnly?: boolean;
  }
 
  export function ApplyWizard({ adapter }: { adapter?: ApplyWizardAdapter }) {
@@ -655,8 +659,18 @@
               Continue
             </Btn>
           ) : (
-            <Btn disabled={submitting || (!!adapter && !draftId)} onClick={submit}>
-              {submitting ? 'Finishing…' : adapter && !draftId ? 'Saving draft…' : 'Finish'}
+            <Btn
+              disabled={submitting || adapter?.draftOnly || (!!adapter && !draftId)}
+              onClick={submit}
+              title={adapter?.draftOnly ? 'The student submits and pays their own application.' : undefined}
+            >
+              {adapter?.draftOnly
+                ? 'Submit stays with the student'
+                : submitting
+                  ? 'Finishing…'
+                  : adapter && !draftId
+                    ? 'Saving draft…'
+                    : 'Finish'}
             </Btn>
           )}
         </div>

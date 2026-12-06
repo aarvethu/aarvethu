@@ -61,6 +61,7 @@ var requiredRelations = []string{
 	"crm.guide_agreements",
 	"crm.guide_kyc_documents",
 	"crm.guide_offer_decisions",
+	"crm.guide_college_mappings",
 	"crm.guide_fee_offers",
 	"crm.guide_profiles",
 	"crm.guide_review_verdicts",
@@ -207,6 +208,9 @@ var requiredColumns = map[string][]string{
 	"catalog.courses": {
 		"course_definition_id", // 086
 	},
+	"catalog.course_definitions": {
+		"discipline", // 109
+	},
 	"crm.crm_students": {"active_application_id"}, // 046
 	"crm.guidance_requests": {
 		"student_mobile", // 073
@@ -217,6 +221,10 @@ var requiredColumns = map[string][]string{
 		"email_verified_at",  // 075
 		"mobile_verified_at", // 075
 		"google_sub",         // 078
+	},
+	"student.student_preferences": {
+		"discipline",     // 110
+		"admission_year", // 110
 	},
 	"system.growth_levels": {
 		"benefits", // 066
@@ -236,6 +244,9 @@ var requiredFunctions = []string{
 	"catalog.fn_record_score_event",
 	"crm.fn_acquire_lead",
 	"crm.fn_capture_hold",
+	"crm.fn_college_mappings",
+	"crm.fn_guide_mappings",
+	"crm.fn_public_guide_offers",
 	"crm.fn_capture_landing_request",
 	"crm.fn_claim_landing_requests",
 	"crm.fn_grant_signup_credits",
@@ -263,6 +274,8 @@ var requiredFunctions = []string{
 	"platform.fn_public_college_metrics",
 	"platform.fn_public_platform_stats",
 	"platform.fn_public_search_facets",
+	"platform.fn_public_search_disciplines",
+	"platform.fn_public_search_degrees",
 	"platform.fn_record_college_view",
 	"platform.fn_stamp_email_verified",
 	"platform.fn_stamp_mobile_verified",
@@ -411,6 +424,9 @@ var requiredObjectMigrations = map[string]string{
 	"column catalog.colleges.seats_updated_at":            "052_score_engine.sql",
 	"column catalog.colleges.completion_percent":          "063_profile_completion_gate.sql",
 	"column catalog.colleges.custom_fields":               "064_admin_config_tables.sql",
+	"column catalog.course_definitions.discipline":        "109_v4_discipline_cascade.sql",
+	"column student.student_preferences.discipline":       "110_v4_student_preference_questionnaire.sql",
+	"column student.student_preferences.admission_year":   "110_v4_student_preference_questionnaire.sql",
 	"column catalog.colleges.listing_type":                "097_v4_college_listing_types.sql",
 	"column catalog.colleges.listing_published":           "097_v4_college_listing_types.sql",
 	"column catalog.colleges.published_at":                "097_v4_college_listing_types.sql",
@@ -468,6 +484,8 @@ var requiredObjectMigrations = map[string]string{
 	"function platform.fn_public_college_metrics":    "023_security_definer_public_college_metrics.sql",
 	"function platform.fn_public_platform_stats":     "028_security_definer_landing_stats.sql",
 	"function platform.fn_public_search_facets":      "030_search_facets.sql",
+	"function platform.fn_public_search_disciplines": "109_v4_discipline_cascade.sql",
+	"function platform.fn_public_search_degrees":     "109_v4_discipline_cascade.sql",
 	"function platform.fn_record_college_view":       "021_college_profile_views.sql",
 	"function platform.fn_stamp_email_verified":      "088_identity_user_writes.sql",
 	"function platform.fn_stamp_mobile_verified":     "088_identity_user_writes.sql",
@@ -544,14 +562,18 @@ var requiredObjectMigrations = map[string]string{
 
 	// V4 guide fee-concession offers (099). The enums live in the crm schema, so
 	// the guard sees their unprefixed typnames (see requiredEnumValues).
-	"relation crm.guide_fee_offers":      "099_v4_guide_concessions.sql",
-	"relation crm.guide_offer_decisions": "099_v4_guide_concessions.sql",
-	"enum guide_offer_status.pending":    "099_v4_guide_concessions.sql",
-	"enum guide_offer_status.approved":   "099_v4_guide_concessions.sql",
-	"enum guide_offer_status.rejected":   "099_v4_guide_concessions.sql",
-	"enum guide_offer_status.withdrawn":  "099_v4_guide_concessions.sql",
-	"enum guide_offer_decision.approve":  "099_v4_guide_concessions.sql",
-	"enum guide_offer_decision.reject":   "099_v4_guide_concessions.sql",
+	"relation crm.guide_fee_offers":       "099_v4_guide_concessions.sql",
+	"relation crm.guide_college_mappings": "103_v4_batch1_ui_completion.sql",
+	"function crm.fn_public_guide_offers": "104_v4_batch1_reads_grants.sql",
+	"function crm.fn_guide_mappings":      "104_v4_batch1_reads_grants.sql",
+	"function crm.fn_college_mappings":    "104_v4_batch1_reads_grants.sql",
+	"relation crm.guide_offer_decisions":  "099_v4_guide_concessions.sql",
+	"enum guide_offer_status.pending":     "099_v4_guide_concessions.sql",
+	"enum guide_offer_status.approved":    "099_v4_guide_concessions.sql",
+	"enum guide_offer_status.rejected":    "099_v4_guide_concessions.sql",
+	"enum guide_offer_status.withdrawn":   "099_v4_guide_concessions.sql",
+	"enum guide_offer_decision.approve":   "099_v4_guide_concessions.sql",
+	"enum guide_offer_decision.reject":    "099_v4_guide_concessions.sql",
 }
 
 // migrationOrder extracts the numeric prefix from a migration filename

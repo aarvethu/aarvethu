@@ -258,6 +258,34 @@ func (s *Service) cacheSet(ctx context.Context, key string, value any) {
 // course level, degree, branch) over verified colleges. Single read path: handler
 // → service → repo (AGENTS.md §3.5). Real counts from migrations 030/086 — no
 // fabricated figures.
+// GetSearchFacetsForDegree scopes the department (branch) facet to one degree
+// and the degree facet to one discipline (migration 109). Empty values leave a
+// group unscoped, so a plain /colleges/facets call still fills every group.
+func (s *Service) GetSearchFacetsForDegree(ctx context.Context, tx pgx.Tx, discipline, degree string) (SearchFacets, error) {
+	f, err := s.GetSearchFacets(ctx, tx)
+	if err != nil {
+		return f, err
+	}
+	disciplines, err := s.repo.ListSearchDisciplines(ctx, tx)
+	if err != nil {
+		return f, err
+	}
+	f.Discipline = disciplines
+	degrees, err := s.repo.ListSearchDegrees(ctx, tx, discipline)
+	if err != nil {
+		return f, err
+	}
+	f.Degree = degrees
+	if degree != "" {
+		branches, err := s.repo.ListSearchBranches(ctx, tx, degree)
+		if err != nil {
+			return f, err
+		}
+		f.Branch = branches
+	}
+	return f, nil
+}
+
 func (s *Service) GetSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFacets, error) {
 	facets, err := s.repo.ListSearchFacets(ctx, tx)
 	if err != nil {

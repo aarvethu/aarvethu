@@ -682,7 +682,21 @@ func needsSuperuser(base string) bool {
 		// 102 toggles FORCE off the owner-owned FORCE-RLS system.terms_documents,
 		// crm.guide_agreements and crm.guide_profiles tables around its
 		// publication/alias writes (same reason as 082/084/085).
-		base == "102_v4_guide_agreement_publication.sql"
+		base == "102_v4_guide_agreement_publication.sql" ||
+		// 103–111 (V4.0) all touch objects the owner role created and owns —
+		// catalog.colleges, crm.* FORCE-RLS tables and their SECURITY DEFINER
+		// functions, catalog.course_definitions, student.student_preferences —
+		// so they run through the owner pool like 062/086/097. 111 re-creates
+		// crm.fn_public_guide_offers and ALTERs crm.guide_profiles.
+		base == "103_v4_batch1_ui_completion.sql" ||
+		base == "104_v4_batch1_reads_grants.sql" ||
+		base == "105_v4_public_guide_offer_profile.sql" ||
+		base == "106_v4_search_branch_cascade.sql" ||
+		base == "107_v4_batch2_ops_tables.sql" ||
+		base == "108_v4_batch3_moderation_and_routing.sql" ||
+		base == "109_v4_discipline_cascade.sql" ||
+		base == "110_v4_student_preference_questionnaire.sql" ||
+		base == "111_v4_guide_offer_languages_savings_order.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

@@ -43,6 +43,7 @@ export function ApplicationsTracker() {
 
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortKey>('latest');
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
   const focusRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -55,6 +56,21 @@ export function ApplicationsTracker() {
   }, [focus]);
 
   // Real tab counts over the full list.
+  // Confirmation closes every competing offer (offer_unavailable). Name them
+  // explicitly here so the switch is never silent.
+  const switchNotice = useMemo(() => {
+    const confirmed = myApps.find((a) => a.status === 'confirmed');
+    if (!confirmed) return null;
+    const closed = myApps.filter((a) => a.id !== confirmed.id && a.status === 'offer_unavailable');
+    if (!closed.length) return null;
+    const names = closed.map((a) => `${a.college_name} – ${a.course_name}`);
+    return {
+      confirmed: `${confirmed.college_name} – ${confirmed.course_name}`,
+      names,
+      verb: closed.length === 1 ? 'has' : 'have',
+    };
+  }, [myApps]);
+
   const counts: Record<string, number> = { all: myApps.length };
   for (const t of APP_TABS) if (t.id !== 'all') counts[t.id] = 0;
   for (const a of myApps) counts[groupOf(a)] = (counts[groupOf(a)] || 0) + 1;
@@ -98,6 +114,21 @@ export function ApplicationsTracker() {
           Stay on top of all your college applications in one place.
         </p>
       </div>
+
+      {switchNotice && !noticeDismissed && (
+        <StudentCard className="border border-green-200 bg-green-50 p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-green-800">Offer confirmed</p>
+              <p className="mt-1.5 text-sm text-green-900">
+                You confirmed <strong>{switchNotice.confirmed}</strong>. {switchNotice.names.join(', ')}{' '}
+                {switchNotice.verb} been automatically withdrawn.
+              </p>
+            </div>
+            <Btn variant="outline" onClick={() => setNoticeDismissed(true)}>Dismiss</Btn>
+          </div>
+        </StudentCard>
+      )}
 
       {guide.data?.enrollment?.stage === 'payment_pending' && (
         <StudentCard className="bg-lumina-warning/10 p-5">

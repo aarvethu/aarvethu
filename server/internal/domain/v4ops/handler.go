@@ -1,0 +1,631 @@
+// Package v4ops — HTTP routes for the Batch 2 operational surfaces.
+//
+// Mounted under /api:
+//
+//	GET  /support/queues/kyc
+//	POST /support/queues/kyc/{id}/verify
+//	GET  /support/queues/sla
+//	GET  /support/queues/refunds
+//	POST /support/queues/refunds/{id}/recommend
+//	GET  /college/compliance
+//	PUT  /college/compliance/{code}
+//	GET  /college/refunds
+//	GET  /college/waiting-list
+//	PUT  /college/waiting-list/{courseId}
+//	GET  /college/certificates
+//	PUT  /college/certificates/{applicationId}
+//	GET  /student/certificates
+//	GET  /guide/referrals
+//	POST /guide/referrals
+//	GET  /guide/invoices
+//	GET  /guide/external-admissions
+//	POST /guide/external-admissions
+package v4ops
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+	phttp "github.com/aarvethu/server/internal/platform/http"
+	pmw "github.com/aarvethu/server/internal/platform/middleware"
+)
+
+// Handler serves the batch-2 operational endpoints.
+type Handler struct {
+	repo *Repository
+}
+
+// NewHandler creates the handler.
+func NewHandler(repo *Repository) *Handler { return &Handler{repo: repo} }
+
+// Routes registers all batch-2 routes on the API router.
+func (h *Handler) Routes(r chi.Router) {
+	r.Route("/support/queues", func(r chi.Router) {
+		r.Get("/kyc", h.KYCQueue)
+		r.Post("/kyc/{id}/verify", h.VerifyKYC)
+		r.Get("/sla", h.SLAQueue)
+		r.Get("/refunds", h.RefundQueue)
+		r.Post("/refunds/{id}/recommend", h.RecommendRefund)
+	})
+	r.Route("/college/compliance", func(r chi.Router) {
+		r.Get("/", h.ListCompliance)
+		r.Put("/{code}", h.SetCompliance)
+	})
+	r.Get("/college/refunds", h.CollegeRefunds)
+	r.Get("/college/waiting-list", h.ListWaiting)
+	r.Put("/college/waiting-list/{courseId}", h.SetWaiting)
+	r.Get("/college/certificates", h.CollegeCertificates)
+	r.Put("/college/certificates/{applicationId}", h.SetCertificate)
+	r.Get("/student/certificates", h.StudentCertificates)
+	r.Route("/guide/referrals", func(r chi.Router) {
+		r.Get("/", h.ListReferrals)
+		r.Post("/", h.CreateReferral)
+	})
+	r.Get("/guide/invoices", h.ListInvoices)
+	r.Route("/guide/external-admissions", func(r chi.Router) {
+		r.Get("/", h.ListExternalAdmissions)
+		r.Post("/", h.CreateExternalAdmission)
+	})
+}
+
+func (h *Handler) require(w http.ResponseWriter, r *http.Request, roles ...string) bool {
+	if pmw.GetTx(r.Context()) == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return false
+	}
+	return phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), roles...)
+}
+
+// KYCQueue handles GET /support/queues/kyc.
+func (h *Handler) KYCQueue(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "admin", "support") {
+		return
+	}
+	rows, err := h.repo.ListKYCQueue(r.Context(), pmw.GetTx(r.Context()))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"documents": rows})
+}
+
+// VerifyKYC handles POST /support/queues/kyc/{id}/verify {verified, notes}.
+func (h *Handler) VerifyKYC(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "admin", "support") {
+		return
+	}
+	id := chi.URLParam(r, "id")
+	if !phttp.ValidUUID(id) {
+		phttp.Error(w, http.StatusBadRequest, "invalid document id")
+		return
+	}
+	var in struct {
+		Verified bool   `json:"verified"`
+		Notes    string `json:"notes"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	if err := h.repo.VerifyGuideKYC(r.Context(), pmw.GetTx(r.Context()), id,
+		pmw.GetUserID(r.Context()), in.Verified, in.Notes); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// SLAQueue handles GET /support/queues/sla.
+func (h *Handler) SLAQueue(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "admin", "support") {
+		return
+	}
+	rows, err := h.repo.ListSLAQueue(r.Context(), pmw.GetTx(r.Context()))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"applications": rows})
+}
+
+// RefundQueue handles GET /support/queues/refunds.
+func (h *Handler) RefundQueue(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "admin", "support") {
+		return
+	}
+	rows, err := h.repo.ListRefundQueue(r.Context(), pmw.GetTx(r.Context()))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"refunds": rows})
+}
+
+// RecommendRefund handles POST /support/queues/refunds/{id}/recommend {note}.
+func (h *Handler) RecommendRefund(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "admin", "support") {
+		return
+	}
+	id := chi.URLParam(r, "id")
+	if !phttp.ValidUUID(id) {
+		phttp.Error(w, http.StatusBadRequest, "invalid refund id")
+		return
+	}
+	var in struct {
+		Note string `json:"note"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	if err := h.repo.RecommendRefund(r.Context(), pmw.GetTx(r.Context()), id,
+		strings.TrimSpace(in.Note), pmw.GetEmail(r.Context())); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// ListCompliance handles GET /college/compliance.
+func (h *Handler) ListCompliance(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "college", "admin", "support") {
+		return
+	}
+	collegeID := pmw.GetCollegeID(r.Context())
+	if collegeID == "" {
+		phttp.Error(w, http.StatusBadRequest, "no college context")
+		return
+	}
+	rows, err := h.repo.ListCompliance(r.Context(), pmw.GetTx(r.Context()), collegeID)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"items": rows})
+}
+
+// SetCompliance handles PUT /college/compliance/{code} {status, evidence_note}.
+func (h *Handler) SetCompliance(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "college") {
+		return
+	}
+	collegeID := pmw.GetCollegeID(r.Context())
+	if collegeID == "" {
+		phttp.Error(w, http.StatusBadRequest, "no college context")
+		return
+	}
+	var in struct {
+		Status       string `json:"status"`
+		EvidenceNote string `json:"evidence_note"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&in); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	switch in.Status {
+	case "pending", "submitted", "verified", "rejected":
+	default:
+		phttp.Error(w, http.StatusBadRequest, "invalid status")
+		return
+	}
+	if err := h.repo.SetCompliance(r.Context(), pmw.GetTx(r.Context()), collegeID,
+		chi.URLParam(r, "code"), in.Status, strings.TrimSpace(in.EvidenceNote),
+		pmw.GetEmail(r.Context())); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// CollegeRefunds handles GET /college/refunds.
+func (h *Handler) CollegeRefunds(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "college", "admin", "support") {
+		return
+	}
+	collegeID := pmw.GetCollegeID(r.Context())
+	if collegeID == "" {
+		phttp.Error(w, http.StatusBadRequest, "no college context")
+		return
+	}
+	rows, err := h.repo.ListCollegeRefunds(r.Context(), pmw.GetTx(r.Context()), collegeID)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"refunds": rows})
+}
+
+// ListWaiting handles GET /college/waiting-list.
+func (h *Handler) ListWaiting(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "college", "admin", "support") {
+		return
+	}
+	collegeID := pmw.GetCollegeID(r.Context())
+	if collegeID == "" {
+		phttp.Error(w, http.StatusBadRequest, "no college context")
+		return
+	}
+	rows, err := h.repo.ListWaiting(r.Context(), pmw.GetTx(r.Context()), collegeID)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"courses": rows})
+}
+
+// SetWaiting handles PUT /college/waiting-list/{courseId} {waiting_count}.
+func (h *Handler) SetWaiting(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "college") {
+		return
+	}
+	collegeID := pmw.GetCollegeID(r.Context())
+	if collegeID == "" {
+		phttp.Error(w, http.StatusBadRequest, "no college context")
+		return
+	}
+	courseID := chi.URLParam(r, "courseId")
+	if !phttp.ValidUUID(courseID) {
+		phttp.Error(w, http.StatusBadRequest, "invalid course id")
+		return
+	}
+	var in struct {
+		WaitingCount int `json:"waiting_count"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&in); err != nil || in.WaitingCount < 0 {
+		phttp.Error(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	if err := h.repo.SetWaiting(r.Context(), pmw.GetTx(r.Context()), collegeID, courseID, in.WaitingCount); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// CollegeCertificates handles GET /college/certificates.
+func (h *Handler) CollegeCertificates(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "college", "admin", "support") {
+		return
+	}
+	collegeID := pmw.GetCollegeID(r.Context())
+	rows, err := h.repo.ListCertificates(r.Context(), pmw.GetTx(r.Context()), collegeID, "")
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"certificates": rows})
+}
+
+// SetCertificate handles PUT /college/certificates/{applicationId}.
+func (h *Handler) SetCertificate(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "college") {
+		return
+	}
+	collegeID := pmw.GetCollegeID(r.Context())
+	if collegeID == "" {
+		phttp.Error(w, http.StatusBadRequest, "no college context")
+		return
+	}
+	appID := chi.URLParam(r, "applicationId")
+	if !phttp.ValidUUID(appID) {
+		phttp.Error(w, http.StatusBadRequest, "invalid application id")
+		return
+	}
+	var in struct {
+		Status     string `json:"status"`
+		CourierRef string `json:"courier_ref"`
+		Note       string `json:"note"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	if in.Status != "held" && in.Status != "dispatched" && in.Status != "received" {
+		phttp.Error(w, http.StatusBadRequest, "invalid status")
+		return
+	}
+	if err := h.repo.SetCertificate(r.Context(), pmw.GetTx(r.Context()), collegeID, appID,
+		in.Status, strings.TrimSpace(in.CourierRef), strings.TrimSpace(in.Note)); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// StudentCertificates handles GET /student/certificates.
+func (h *Handler) StudentCertificates(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "student") {
+		return
+	}
+	rows, err := h.repo.ListCertificates(r.Context(), pmw.GetTx(r.Context()), "", pmw.GetUserID(r.Context()))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"certificates": rows})
+}
+
+// ListReferrals handles GET /guide/referrals.
+func (h *Handler) ListReferrals(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "guide") {
+		return
+	}
+	rows, err := h.repo.ListReferrals(r.Context(), pmw.GetTx(r.Context()), pmw.GetUserID(r.Context()))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"referrals": rows})
+}
+
+// CreateReferral handles POST /guide/referrals.
+func (h *Handler) CreateReferral(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "guide") {
+		return
+	}
+	x, err := h.repo.CreateReferral(r.Context(), pmw.GetTx(r.Context()), pmw.GetUserID(r.Context()))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusCreated, x)
+}
+
+// ListInvoices handles GET /guide/invoices.
+func (h *Handler) ListInvoices(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "guide") {
+		return
+	}
+	rows, err := h.repo.ListInvoices(r.Context(), pmw.GetTx(r.Context()), pmw.GetUserID(r.Context()))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"invoices": rows})
+}
+
+// ListExternalAdmissions handles GET /guide/external-admissions.
+func (h *Handler) ListExternalAdmissions(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "guide") {
+		return
+	}
+	rows, err := h.repo.ListExternalAdmissions(r.Context(), pmw.GetTx(r.Context()), pmw.GetUserID(r.Context()))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"admissions": rows})
+}
+
+// CreateExternalAdmission handles POST /guide/external-admissions.
+func (h *Handler) CreateExternalAdmission(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "guide") {
+		return
+	}
+	var in ExternalAdmission
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&in); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	in.StudentMobile = strings.TrimSpace(in.StudentMobile)
+	in.CollegeName = strings.TrimSpace(in.CollegeName)
+	in.CourseLabel = strings.TrimSpace(in.CourseLabel)
+	in.EvidenceURL = strings.TrimSpace(in.EvidenceURL)
+	if len(in.StudentMobile) != 10 || in.CollegeName == "" || in.CourseLabel == "" {
+		phttp.Error(w, http.StatusBadRequest, "mobile must be 10 digits and college/course required")
+		return
+	}
+	x, err := h.repo.CreateExternalAdmission(r.Context(), pmw.GetTx(r.Context()), pmw.GetUserID(r.Context()), in)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusCreated, x)
+}
+
+// ── Batch 3 routes ───────────────────────────────────────────────────────
+
+// RegisterBatch3 adds moderation, disputes and routing routes.
+func (h *Handler) RegisterBatch3(r chi.Router) {
+	r.Get("/support/queues/creatives", h.CreativeQueue)
+	r.Post("/support/queues/creatives/{id}/review", h.ReviewCreative)
+	r.Get("/support/queues/disputes", h.DisputeQueue)
+	r.Post("/support/queues/disputes/{id}/resolve", h.ResolveDispute)
+	r.Get("/support/queues/external-admissions", h.ExternalQueue)
+	r.Post("/support/queues/external-admissions/{id}/review", h.ReviewExternal)
+	r.Route("/admin/guide-routing", func(r chi.Router) {
+		r.Get("/", h.ListRouting)
+		r.Post("/", h.CreateRouting)
+		r.Delete("/{id}", h.DeleteRouting)
+	})
+	r.Get("/student/digilocker/issuer", h.DigiLockerIssuer)
+}
+
+func (h *Handler) decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(v); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid body")
+		return false
+	}
+	return true
+}
+
+// CreativeQueue handles GET /support/queues/creatives.
+func (h *Handler) CreativeQueue(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "admin", "support") {
+		return
+	}
+	rows, err := h.repo.ListCreatives(r.Context(), pmw.GetTx(r.Context()))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"assets": rows})
+}
+
+// ReviewCreative handles POST /support/queues/creatives/{id}/review.
+func (h *Handler) ReviewCreative(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "admin", "support") {
+		return
+	}
+	var in struct {
+		Approved bool   `json:"approved"`
+		Note     string `json:"note"`
+	}
+	if !h.decode(w, r, &in) {
+		return
+	}
+	if err := h.repo.ReviewCreative(r.Context(), pmw.GetTx(r.Context()), chi.URLParam(r, "id"),
+		pmw.GetUserID(r.Context()), in.Approved, strings.TrimSpace(in.Note)); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// DisputeQueue handles GET /support/queues/disputes.
+func (h *Handler) DisputeQueue(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "admin", "support") {
+		return
+	}
+	rows, err := h.repo.ListDisputes(r.Context(), pmw.GetTx(r.Context()))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"disputes": rows})
+}
+
+// ResolveDispute handles POST /support/queues/disputes/{id}/resolve.
+func (h *Handler) ResolveDispute(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "admin", "support") {
+		return
+	}
+	var in struct {
+		Status string `json:"status"`
+		Note   string `json:"note"`
+	}
+	if !h.decode(w, r, &in) {
+		return
+	}
+	role := pmw.GetRole(r.Context())
+	// Support may only recommend; final resolution is admin-only.
+	if in.Status == "resolved" || in.Status == "rejected" {
+		if role != "admin" {
+			phttp.Error(w, http.StatusForbidden, "admin role required to settle a dispute")
+			return
+		}
+	} else if in.Status != "recommended" {
+		phttp.Error(w, http.StatusBadRequest, "invalid status")
+		return
+	}
+	if err := h.repo.ResolveDispute(r.Context(), pmw.GetTx(r.Context()), chi.URLParam(r, "id"),
+		in.Status, strings.TrimSpace(in.Note), pmw.GetEmail(r.Context())); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// ExternalQueue handles GET /support/queues/external-admissions.
+func (h *Handler) ExternalQueue(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "admin", "support") {
+		return
+	}
+	rows, err := h.repo.ListExternalForSupport(r.Context(), pmw.GetTx(r.Context()))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"admissions": rows})
+}
+
+// ReviewExternal handles POST /support/queues/external-admissions/{id}/review.
+func (h *Handler) ReviewExternal(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "admin", "support") {
+		return
+	}
+	var in struct {
+		Verified bool `json:"verified"`
+	}
+	if !h.decode(w, r, &in) {
+		return
+	}
+	if err := h.repo.ReviewExternalAdmission(r.Context(), pmw.GetTx(r.Context()),
+		chi.URLParam(r, "id"), in.Verified); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// ListRouting handles GET /admin/guide-routing.
+func (h *Handler) ListRouting(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "admin", "support") {
+		return
+	}
+	rows, err := h.repo.ListRouting(r.Context(), pmw.GetTx(r.Context()))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"rules": rows})
+}
+
+// CreateRouting handles POST /admin/guide-routing.
+func (h *Handler) CreateRouting(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "admin") {
+		return
+	}
+	var in struct {
+		GuideEmail string `json:"guide_email"`
+		CollegeID  string `json:"college_id"`
+		State      string `json:"state"`
+	}
+	if !h.decode(w, r, &in) {
+		return
+	}
+	in.GuideEmail = strings.TrimSpace(in.GuideEmail)
+	if in.GuideEmail == "" || (in.CollegeID == "" && in.State == "") {
+		phttp.Error(w, http.StatusBadRequest, "guide email and a college or state are required")
+		return
+	}
+	if err := h.repo.CreateRouting(r.Context(), pmw.GetTx(r.Context()), in.GuideEmail,
+		in.CollegeID, strings.TrimSpace(in.State), pmw.GetEmail(r.Context())); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusCreated, map[string]string{"status": "ok"})
+}
+
+// DeleteRouting handles DELETE /admin/guide-routing/{id}.
+func (h *Handler) DeleteRouting(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "admin") {
+		return
+	}
+	if err := h.repo.DeleteRouting(r.Context(), pmw.GetTx(r.Context()), chi.URLParam(r, "id")); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// DigiLockerIssuer is the V4 §02/§03 issuer hook. Manual vault upload ships
+// first; this endpoint reports the hook as disabled until an issuer URL is
+// configured, so no client can claim DigiLocker verification today.
+func (h *Handler) DigiLockerIssuer(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "student") {
+		return
+	}
+	if os.Getenv("DIGILOCKER_ISSUER_URL") == "" {
+		phttp.JSON(w, http.StatusOK, map[string]interface{}{
+			"enabled": false,
+			"mode":    "manual_upload",
+			"message": "Upload documents in your vault. DigiLocker is not enabled.",
+		})
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"enabled": true})
+}

@@ -108,6 +108,9 @@ type PayResult struct {
 	PlatformFee     float64 `json:"platform_fee,omitempty"`
 	SeatsRemaining  int     `json:"seats_remaining,omitempty"`
 	OffersClosed    int     `json:"offers_closed,omitempty"`
+	// WithdrawnOffers names the competing offers this confirmation closed, so
+	// the student is told explicitly instead of finding them silently changed.
+	WithdrawnOffers []string `json:"withdrawn_offers,omitempty"`
 }
 
 // Pay executes a payment. For application_fee it is the ApplyFlow step-4 gate
@@ -292,6 +295,8 @@ func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string
 		return nil, err
 	}
 	for _, other := range offers {
+		result.WithdrawnOffers = append(result.WithdrawnOffers,
+			fmt.Sprintf("%s – %s", other.CollegeName, other.CourseName))
 		if err := s.repo.UpdateApplicationStatus(ctx, tx, other.ID, "offer_unavailable"); err != nil {
 			return nil, err
 		}

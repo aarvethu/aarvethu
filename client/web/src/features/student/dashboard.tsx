@@ -20,6 +20,7 @@ import { Btn, Card, EmptyState } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentPageShell } from '@/components/ui/student-page-shell';
 import { StudentCard } from '@/components/ui/student-card';
+import { MyCampusCard, CertificateTracker } from './my-campus';
 import { StudentBadge, StudentSkeleton, studentStatusVariant } from '@/components/ui/student-feedback';
 import { PastelStatTile } from '@/components/ui/student-stats';
 import { useRoleGate } from '@/components/need-login';
@@ -349,6 +350,11 @@ export function StudentDashboard() {
       />
 
       <StatCards activeApps={activeApps} savedCount={savedCount} offers={offers} completion={completion} />
+
+      <div className="grid md:grid-cols-2 gap-6">
+        <MyCampusCard applications={myApps} />
+        <CertificateTracker applications={myApps} />
+      </div>
 
       <div className="grid md:grid-cols-2 lg:grid-cols-8 gap-6">
         <div className="md:col-span-1 lg:col-span-5 space-y-6">

@@ -310,6 +310,17 @@ func (s *Service) DecideGuideVerification(ctx context.Context, tx pgx.Tx, review
 			return nil, phttp.NewBadRequest("a rejection needs a short reason")
 		}
 		status, verdict = "rejected", "reject"
+	case "correction":
+		if reason == "" {
+			return nil, phttp.NewBadRequest("a correction request needs a short note")
+		}
+		if err := s.repo.RequestGuideCorrection(ctx, tx, guideID, reason); err != nil {
+			return nil, err
+		}
+		if _, err := s.repo.InsertGuideVerdict(ctx, tx, guideID, "aarvethu", reviewerID, "", "correction", reason); err != nil {
+			return nil, err
+		}
+		return s.GuideVerificationDetail(ctx, tx, guideID)
 	case "in_review":
 		status = "in_review"
 	case "suspend":

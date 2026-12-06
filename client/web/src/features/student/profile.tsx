@@ -36,7 +36,7 @@ import { useCollegeDetail } from '@/hooks/use-college-detail';
 import { api } from '@/lib/api-client';
 import { INDIA_STATES, DISTRICTS_BY_STATE } from '@/lib/india';
 import {
-  branchesForDegree, degreesIn, useCourseDefinitions,
+  branchesForDegree, degreesIn, disciplinesIn, useCourseDefinitions,
   type CourseDefinition,
 } from '@/hooks/use-course-definitions';
 import { profileCompletionPct } from '@/lib/profile-completion';
@@ -538,7 +538,12 @@ function PreferencesSection({
   definitions: CourseDefinition[];
   onSave: () => void;
 }) {
-  const degrees = degreesIn(definitions);
+  // Discipline → degree → course (migrations 086 + 109). The stored value may
+  // predate the discipline column, so an unknown one reads as unset.
+  const disciplines = disciplinesIn(definitions);
+  const disciplineIsCurrent = !prefs.discipline || disciplines.includes(prefs.discipline);
+  const disciplineValue = disciplineIsCurrent ? prefs.discipline : '';
+  const degrees = degreesIn(definitions, disciplineValue || undefined);
   const branchOptions = branchesForDegree(definitions, prefs.degree ?? '');
   // A stored preference can name something the catalogue no longer offers (the
   // column predates the taxonomy, so it may hold "Btech" or "Computer Science
@@ -556,19 +561,22 @@ function PreferencesSection({
         <div>
           <p className="text-xs font-semibold mb-2" style={{ color: T.trust }}>Academic interest</p>
           <div className="grid md:grid-cols-2 gap-3">
-            {/*
-              Degree-first, driven by the live platform taxonomy (migration 086).
-
-              This cascade used to be stream → degree → course off the static
-              STREAM_DEGREE_COURSE map in lib/india.ts, which had no relationship
-              to what colleges actually offered: a student could pick "Engineering
-              → B.Tech → Computer Science" and be matched against colleges whose
-              courses said "Computer Science & Engineering" or "CSE". The stream
-              step is retired — "Engineering / Science / Commerce / Arts" is a
-              display grouping that the taxonomy's own degree list now covers —
-              and the two live selects below read the same rows the college
-              console and the search filters read.
-            */}
+            {/* Discipline → degree → course off the live taxonomy
+                (migrations 086 + 109), the same rows the college console and
+                the search filters read. */}
+            {disciplines.length > 1 && (
+              <Field label="Preferred discipline">
+                <TSelect
+                  value={disciplineValue}
+                  onChange={(e) => setPrefs({
+                    ...prefs, discipline: e.target.value, degree: '', interest_course: '',
+                  })}
+                >
+                  <option value="">Any discipline</option>
+                  {disciplines.map((d) => <option key={d} value={d}>{d}</option>)}
+                </TSelect>
+              </Field>
+            )}
             <Field label="Preferred degree">
               <SearchSelect
                 options={degrees.map((d) => ({ value: d, label: d }))}
@@ -627,6 +635,77 @@ function PreferencesSection({
             </Field>
           </div>
         </div>
+        <div>
+          <p className="text-xs font-semibold mb-2 pt-2 border-t" style={{ color: T.trust, borderColor: C.border }}>
+            Your admission plans
+          </p>
+          <div className="grid md:grid-cols-2 gap-3">
+            <Field label="Admission year">
+              <TSelect
+                value={prefs.admission_year || ''}
+                onChange={(e) => setPrefs({ ...prefs, admission_year: e.target.value })}
+              >
+                <option value="">Select</option>
+                {[0, 1, 2, 3].map((n) => {
+                  const y = String(new Date().getFullYear() + n);
+                  return <option key={y} value={y}>{y}</option>;
+                })}
+              </TSelect>
+            </Field>
+            <Field label="Highest qualification">
+              <TSelect
+                value={prefs.qualification || ''}
+                onChange={(e) => setPrefs({ ...prefs, qualification: e.target.value })}
+              >
+                {['', 'Class 12', 'Diploma', 'Undergraduate', 'Postgraduate'].map((o) => (
+                  <option key={o} value={o}>{o || 'Select'}</option>
+                ))}
+              </TSelect>
+            </Field>
+            <Field label="Marks in last exam (%)">
+              <TInput
+                type="number"
+                min={0}
+                max={100}
+                value={prefs.marks || ''}
+                onChange={(e) => setPrefs({ ...prefs, marks: e.target.value })}
+                placeholder="e.g. 82.5"
+              />
+            </Field>
+            <Field label="Entrance exam (optional)">
+              <TInput
+                value={prefs.entrance_exam || ''}
+                onChange={(e) => setPrefs({ ...prefs, entrance_exam: e.target.value })}
+                placeholder="JEE, NEET, KCET…"
+              />
+            </Field>
+            <Field label="Entrance score / rank">
+              <TInput
+                type="number"
+                min={0}
+                value={prefs.entrance_score || ''}
+                onChange={(e) => setPrefs({ ...prefs, entrance_score: e.target.value })}
+              />
+            </Field>
+            <Field label="Preferred district">
+              <TInput
+                value={prefs.district || ''}
+                onChange={(e) => setPrefs({ ...prefs, district: e.target.value })}
+                placeholder="Coimbatore"
+              />
+            </Field>
+            <Field label="Transport needed">
+              <TSelect
+                value={prefs.transport || ''}
+                onChange={(e) => setPrefs({ ...prefs, transport: e.target.value })}
+              >
+                {['', 'Required', 'Not required', 'No preference'].map((o) => (
+                  <option key={o} value={o}>{o || 'Select'}</option>
+                ))}
+              </TSelect>
+            </Field>
+          </div>
+        </div>
         <div className="grid md:grid-cols-2 gap-3 pt-2 border-t" style={{ borderColor: C.border }}>
           <Field label="Budget (per year)">
             <TInput value={prefs.budget || ''} onChange={(e) => setPrefs({ ...prefs, budget: e.target.value })} />
@@ -657,6 +736,30 @@ function PreferencesSection({
               <TInput value={prefs.career_interests || ''} onChange={(e) => setPrefs({ ...prefs, career_interests: e.target.value })} />
             </Field>
           </div>
+          <Field label="Preferred states (comma separated)">
+            <TInput
+              value={(prefs.states || []).join(', ')}
+              onChange={(e) =>
+                setPrefs({
+                  ...prefs,
+                  states: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                })
+              }
+              placeholder="Tamil Nadu, Karnataka"
+            />
+          </Field>
+          <Field label="Preferred cities (comma separated)">
+            <TInput
+              value={(prefs.cities || []).join(', ')}
+              onChange={(e) =>
+                setPrefs({
+                  ...prefs,
+                  cities: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                })
+              }
+              placeholder="Coimbatore, Chennai"
+            />
+          </Field>
         </div>
       </div>
       <div className="flex items-center justify-between gap-3 flex-wrap mt-5 pt-4" style={{ borderTop: `1px solid ${C.border}` }}>

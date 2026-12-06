@@ -1,0 +1,148 @@
+// features/support/ops-queues.tsx — V4.0 Batch 2 support queues: KYC review,
+// college SLA escalations and refund recommendations. Backed by
+// GET /support/queues/{kyc,sla,refunds} and the two POST actions.
+'use client';
+import { useState } from 'react';
+import { StudentCard } from '@/components/ui/student-card';
+import { EmptyState } from '@/components/ui';
+import { StudentSkeleton } from '@/components/ui/student-feedback';
+import { StudentBadge } from '@/components/ui/student-feedback';
+import { Btn, TInput } from '@/components/ui';
+import { T, C } from '@/lib/tokens';
+import { api } from '@/lib/api-client';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+
+const cardClass = 'space-y-3';
+
+export function KycQueuePanel() {
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState('');
+  const { data, isLoading } = useQuery({
+    queryKey: ['support-kyc-queue'],
+    queryFn: () => api<{ documents: any[] }>('/support/queues/kyc'),
+  });
+  const docs = data?.documents ?? [];
+
+  const act = async (id: string, verified: boolean) => {
+    setBusy(id);
+    try {
+      await api(`/support/queues/kyc/${id}/verify`, {
+        method: 'POST',
+        body: JSON.stringify({ verified, notes: '' }),
+      });
+      await qc.invalidateQueries({ queryKey: ['support-kyc-queue'] });
+    } finally {
+      setBusy('');
+    }
+  };
+
+  if (isLoading) return <StudentSkeleton />;
+  return (
+    <StudentCard className={cardClass}>
+      <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>
+        KYC review queue
+      </h2>
+      {docs.length === 0 ? (
+        <EmptyState title="No documents waiting" description="Submitted student and guide IDs appear here." />
+      ) : (
+        docs.map((d) => (
+          <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3" style={{ borderColor: C.border }}>
+            <div>
+              <p className="text-sm font-semibold" style={{ color: T.trust }}>{d.owner_email}</p>
+              <p className="text-[11px] capitalize" style={{ color: C.faint }}>
+                {d.kind} · {String(d.document_type).replace(/_/g, ' ')} · {d.created_at}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Btn size="sm" disabled={busy === d.id} onClick={() => act(d.id, true)}>Verify</Btn>
+              <Btn size="sm" tone="danger" disabled={busy === d.id} onClick={() => act(d.id, false)}>Reject</Btn>
+            </div>
+          </div>
+        ))
+      )}
+    </StudentCard>
+  );
+}
+
+export function SlaQueuePanel() {
+  const { data, isLoading } = useQuery({
+    queryKey: ['support-sla-queue'],
+    queryFn: () => api<{ applications: any[] }>('/support/queues/sla'),
+  });
+  const rows = data?.applications ?? [];
+
+  if (isLoading) return <StudentSkeleton />;
+  return (
+    <StudentCard className={cardClass}>
+      <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>
+        SLA escalations
+      </h2>
+      {rows.length === 0 ? (
+        <EmptyState title="No breaches" description="Applications older than 24h without a college decision appear here." />
+      ) : (
+        rows.map((a) => (
+          <div key={a.application_id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3" style={{ borderColor: C.border }}>
+            <div>
+              <p className="text-sm font-semibold" style={{ color: T.trust }}>{a.app_number} · {a.college_name}</p>
+              <p className="text-[11px]" style={{ color: C.faint }}>{a.age_hours}h open · {a.status}</p>
+            </div>
+            <StudentBadge variant={a.bucket === 'overdue' ? 'danger' : 'warning'}>
+              {a.bucket === 'overdue' ? 'Overdue (48h+)' : 'Due (24h+)'}
+            </StudentBadge>
+          </div>
+        ))
+      )}
+    </StudentCard>
+  );
+}
+
+export function RefundQueuePanel() {
+  const qc = useQueryClient();
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const { data, isLoading } = useQuery({
+    queryKey: ['support-refund-queue'],
+    queryFn: () => api<{ refunds: any[] }>('/support/queues/refunds'),
+  });
+  const rows = data?.refunds ?? [];
+
+  const recommend = async (id: string) => {
+    await api(`/support/queues/refunds/${id}/recommend`, {
+      method: 'POST',
+      body: JSON.stringify({ note: notes[id] ?? '' }),
+    });
+    await qc.invalidateQueries({ queryKey: ['support-refund-queue'] });
+  };
+
+  if (isLoading) return <StudentSkeleton />;
+  return (
+    <StudentCard className={cardClass}>
+      <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>
+        Refund recommendations
+      </h2>
+      <p className="text-sm" style={{ color: C.body }}>
+        Support records a recommendation; the finance path settles the refund.
+      </p>
+      {rows.length === 0 ? (
+        <EmptyState title="No refund requests" description="Student refund requests appear here." />
+      ) : (
+        rows.map((r) => (
+          <div key={r.id} className="space-y-2 rounded-2xl border p-3" style={{ borderColor: C.border }}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold" style={{ color: T.trust }}>{r.app_number} · ₹{r.amount}</p>
+              <StudentBadge variant="info">{r.status}</StudentBadge>
+            </div>
+            <p className="text-[11px]" style={{ color: C.faint }}>{r.reason}</p>
+            <div className="flex gap-2">
+              <TInput
+                value={notes[r.id] ?? ''}
+                onChange={(e: any) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))}
+                placeholder="Recommendation note"
+              />
+              <Btn size="sm" onClick={() => recommend(r.id)}>Record</Btn>
+            </div>
+          </div>
+        ))
+      )}
+    </StudentCard>
+  );
+}

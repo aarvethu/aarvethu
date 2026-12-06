@@ -117,6 +117,7 @@ type SearchFacetCount struct {
 type SearchFacets struct {
 	Ownership   []SearchFacetCount `json:"ownership"`
 	CourseLevel []SearchFacetCount `json:"course_level"`
+	Discipline  []SearchFacetCount `json:"discipline"`
 	Degree      []SearchFacetCount `json:"degree"`
 	Branch      []SearchFacetCount `json:"branch"`
 	States      []SearchFacetCount `json:"states"`
@@ -141,6 +142,7 @@ type SearchFilters struct {
 	// platform-owned value — so a filter and its sidebar count cannot disagree
 	// and no typo can silently produce a different result set.
 	CourseLevel string
+	Discipline  string
 	Degree      string
 	Branch      string
 	Limit       int
@@ -241,6 +243,13 @@ func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilt
 	// simply matches no college (empty result set), never an error: the values
 	// come from the client's own facet list, so a stale deep link is a UX edge
 	// case, not a server fault.
+	if f.Discipline != "" {
+		query += fmt.Sprintf(` AND EXISTS (SELECT 1 FROM catalog.courses co_dis
+			JOIN catalog.course_definitions d ON d.id = co_dis.course_definition_id
+			WHERE co_dis.college_id = c.id AND NOT co_dis.archived AND d.discipline = $%d)`, argIdx)
+		args = append(args, f.Discipline)
+		argIdx++
+	}
 	if f.Degree != "" {
 		query += fmt.Sprintf(` AND EXISTS (SELECT 1 FROM catalog.courses co_deg
 			JOIN catalog.course_definitions d ON d.id = co_deg.course_definition_id
@@ -451,6 +460,64 @@ func (r *Repository) ListCategoryCounts(ctx context.Context, tx pgx.Tx) ([]Categ
 // B.Tech and M.Tech is counted under both "ug" and "pg", and matches both
 // filters. Under the old one-bucket-per-college aggregation the badge said 2 and
 // the click returned 3 — the search conflict this whole change exists to remove.
+// ListSearchBranches returns branch counts scoped to one degree (” = all), the
+// department level of the Discipline → Degree → Department cascade (migration
+// 106). It counts from the same definition column the filter compares against.
+// ListSearchDisciplines counts published colleges per discipline (migration
+// 109). The discipline filter in SearchColleges reads the same column, so the
+// badge and the click agree.
+func (r *Repository) ListSearchDisciplines(ctx context.Context, tx pgx.Tx) ([]SearchFacetCount, error) {
+	rows, err := tx.Query(ctx, `SELECT value, count FROM platform.fn_public_search_disciplines()`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []SearchFacetCount{}
+	for rows.Next() {
+		var c SearchFacetCount
+		if err := rows.Scan(&c.Value, &c.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// ListSearchDegrees scopes the degree facet to one discipline ('' = all).
+func (r *Repository) ListSearchDegrees(ctx context.Context, tx pgx.Tx, discipline string) ([]SearchFacetCount, error) {
+	rows, err := tx.Query(ctx, `SELECT value, count FROM platform.fn_public_search_degrees($1)`, discipline)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []SearchFacetCount{}
+	for rows.Next() {
+		var c SearchFacetCount
+		if err := rows.Scan(&c.Value, &c.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repository) ListSearchBranches(ctx context.Context, tx pgx.Tx, degree string) ([]SearchFacetCount, error) {
+	rows, err := tx.Query(ctx, `SELECT value, count FROM platform.fn_public_search_branches($1)`, degree)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []SearchFacetCount{}
+	for rows.Next() {
+		var c SearchFacetCount
+		if err := rows.Scan(&c.Value, &c.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
 func (r *Repository) ListSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFacets, error) {
 	var f SearchFacets
 	for _, group := range []struct {
@@ -1118,4 +1185,41 @@ func (r *Repository) InsertReview(ctx context.Context, tx pgx.Tx, studentEmail, 
 		return nil, err
 	}
 	return &rv, nil
+}
+
+// ARVSignals is the raw 7-factor input for the AARVETHU Score.
+type ARVSignals struct {
+	SLAOnTimePct     float64
+	ConversionPct    float64
+	CollegeCancelPct float64
+	Applications     int
+}
+
+// ARVSignals aggregates the V4.0 score inputs from the college's own
+// applications: review SLA, admission conversion, college-caused cancellations
+// and application volume (lead engagement).
+func (r *Repository) ARVSignals(ctx context.Context, tx pgx.Tx, collegeID string) (ARVSignals, error) {
+	var s ARVSignals
+	err := tx.QueryRow(ctx, `
+		WITH apps AS (
+			SELECT a.id, a.status::text AS status, a.created_at, a.cancelled_by,
+			       (SELECT min(t.created_at) FROM admissions.application_timeline t
+			         WHERE t.application_id = a.id
+			           AND t.status IN ('under_review','correction_required','shortlisted','offer','rejected')) AS acted_at
+			FROM admissions.applications a
+			WHERE a.college_id = $1::uuid
+		)
+		SELECT
+			COALESCE(100.0 * count(*) FILTER (WHERE acted_at IS NOT NULL AND acted_at <= created_at + interval '24 hours')
+			         / NULLIF(count(*) FILTER (WHERE acted_at IS NOT NULL), 0), 100),
+			COALESCE(100.0 * count(*) FILTER (WHERE status IN ('confirmed','accepted','paid'))
+			         / NULLIF(count(*), 0), 0),
+			COALESCE(100.0 * count(*) FILTER (WHERE cancelled_by = 'college')
+			         / NULLIF(count(*), 0), 0),
+			count(*)::int
+		FROM apps`, collegeID).Scan(&s.SLAOnTimePct, &s.ConversionPct, &s.CollegeCancelPct, &s.Applications)
+	if err != nil {
+		return ARVSignals{SLAOnTimePct: 100}, err
+	}
+	return s, nil
 }

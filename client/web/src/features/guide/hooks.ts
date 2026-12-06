@@ -9,6 +9,7 @@ export type GuideProfile = {
   headline: string;
   specialties: string[];
   regions: string[];
+  languages: string[];
   experience_years: number;
   rating_avg: number;
   rating_count: number;
@@ -102,6 +103,7 @@ export type CRMStudent = {
   stage: CRMStage;
   notes_count: number;
   access_granted: boolean;
+  access_expires_at?: string;
   last_activity_at: string;
 };
 export type CRMNote = {
@@ -118,9 +120,110 @@ export type StudentGuideDashboard = {
 const invalidate = (qc: ReturnType<typeof useQueryClient>, ...keys: string[]) =>
   Promise.all(keys.map((key) => qc.invalidateQueries({ queryKey: [key] })));
 export function useGuideLeads(acquired = false) {
-  return useQuery<{ leads: Lead[]; count: number }>({
+  return useQuery<{
+    leads: Lead[];
+    count: number;
+    free_leads_used?: number;
+    free_leads_limit?: number;
+  }>({
     queryKey: [acquired ? "guide-leads-acquired" : "guide-leads"],
     queryFn: () => api(`/guide/leads${acquired ? "/acquired" : ""}`),
+  });
+}
+
+// ── fee-concession offers (V4.0 §08/§09) ───────────────────────────────────
+export type GuideOffer = {
+  id: string;
+  guide_id: string;
+  guide_name: string;
+  college_id: string;
+  course_label: string;
+  department: string;
+  official_fee: number;
+  concession_amount: number;
+  student_payable_fee: number;
+  validity_from: string;
+  validity_to: string;
+  terms: string;
+  proof_file_name?: string;
+  status: "pending" | "approved" | "rejected" | "withdrawn";
+  decision_reason?: string;
+  decided_at?: string;
+  created_at: string;
+};
+
+export type GuideOfferInput = {
+  college_id: string;
+  course_label: string;
+  department?: string;
+  official_fee: number;
+  concession_amount: number;
+  guide_remuneration?: number;
+  validity_from: string;
+  validity_to: string;
+  terms?: string;
+};
+
+export function useGuideOffers() {
+  return useQuery<{ offers: GuideOffer[] }>({
+    queryKey: ["guide-offers"],
+    queryFn: () => api("/guide/offers"),
+  });
+}
+
+export function useCreateGuideOffer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: GuideOfferInput) =>
+      api<GuideOffer>("/guide/offers", {
+        method: "POST",
+        body: JSON.stringify(vars),
+      }),
+    onSuccess: () => invalidate(qc, "guide-offers"),
+  });
+}
+
+export function useWithdrawGuideOffer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api(`/guide/offers/${id}/withdraw`, { method: "POST", body: "{}" }),
+    onSuccess: () => invalidate(qc, "guide-offers"),
+  });
+}
+
+// ── college mappings (V4.0 §05/§08) ────────────────────────────────────────
+export type GuideMapping = {
+  id: string;
+  guide_id: string;
+  guide_name: string;
+  guide_code?: string;
+  college_id: string;
+  college_name: string;
+  department: string;
+  kind: "declared" | "college_authorised";
+  status: "pending" | "approved" | "rejected";
+  note?: string;
+  decided_at?: string;
+  created_at: string;
+};
+
+export function useGuideMappings() {
+  return useQuery<{ mappings: GuideMapping[] }>({
+    queryKey: ["guide-mappings"],
+    queryFn: () => api("/guide/college-mappings"),
+  });
+}
+
+export function useCreateGuideMapping() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { college_id: string; department: string; kind: string }) =>
+      api<GuideMapping>("/guide/college-mappings", {
+        method: "POST",
+        body: JSON.stringify(vars),
+      }),
+    onSuccess: () => invalidate(qc, "guide-mappings"),
   });
 }
 export function useWallet() {
@@ -186,7 +289,7 @@ export function useGuideProfile() {
 export function useUpdateGuideProfile() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (profile: Partial<Pick<GuideProfile, "headline" | "specialties" | "regions" | "experience_years" | "guidance_fee_default" | "lead_tier_pref">>) =>
+    mutationFn: (profile: Partial<Pick<GuideProfile, "headline" | "specialties" | "regions" | "languages" | "experience_years" | "guidance_fee_default" | "lead_tier_pref">>) =>
       api<{ profile: GuideProfile }>("/guide/profile", {
         method: "PATCH",
         body: JSON.stringify(profile),
@@ -345,6 +448,14 @@ export function useCancelGuidanceRequest() {
   return useMutation({
     mutationFn: (requestId: string) => api(`/student/guide/requests/${requestId}/cancel`, { method: "POST", body: "{}" }),
     onSuccess: () => invalidate(qc, "student-guide", "student-guide-requests", "student-guide-wallet"),
+  });
+}
+export function useSwitchGuide() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (requestId: string) =>
+      api(`/student/guide/requests/${requestId}/switch`, { method: "POST", body: "{}" }),
+    onSuccess: () => invalidate(qc, "student-guide", "student-guide-requests"),
   });
 }
 export function useReviewGuide() {

@@ -33,6 +33,7 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Get("/student/guide", h.StudentGuide)
 	r.Get("/student/guide/wallet", h.StudentWallet)
 	r.Post("/student/guide/requests/{id}/cancel", h.CancelRequest)
+	r.Post("/student/guide/requests/{id}/switch", h.SwitchGuide)
 	r.Get("/student/guide-requests", h.StudentRequests)
 	r.Route("/guide", func(r chi.Router) {
 		r.Post("/leads/events", h.FireLead)
@@ -78,6 +79,14 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Post("/guide/offers/{id}/withdraw", h.WithdrawGuideOffer)
 	r.Get("/college/guide-offers", h.GetCollegeGuideOffers)
 	r.Post("/college/guide-offers/{id}/verdict", h.CollegeGuideOfferVerdict)
+
+	// College mappings (migration 103, V4.0 §05/§08) and the public approved
+	// offer table a college profile shows.
+	r.Get("/guide/college-mappings", h.GetGuideMappings)
+	r.Post("/guide/college-mappings", h.CreateGuideMapping)
+	r.Get("/college/guide-mappings", h.GetCollegeGuideMappings)
+	r.Post("/college/guide-mappings/{id}/verdict", h.CollegeGuideMappingVerdict)
+	r.Get("/guide-offers", h.PublicGuideOffers)
 }
 
 func identity(w http.ResponseWriter, r *http.Request, role string) (pgx.Tx, string, string, string, bool) {
@@ -171,7 +180,8 @@ func (h *Handler) ListLeads(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, err := h.svc.Leads(r.Context(), tx, id, false)
-	write(w, 200, map[string]any{"leads": v, "count": len(v)}, err)
+	freeUsed, _ := h.svc.FreeLeadsUsed(r.Context(), tx, id)
+	write(w, 200, map[string]any{"leads": v, "count": len(v), "free_leads_used": freeUsed, "free_leads_limit": 10}, err)
 }
 func (h *Handler) AcquiredLeads(w http.ResponseWriter, r *http.Request) {
 	tx, id, _, _, ok := identity(w, r, "guide")
@@ -179,7 +189,8 @@ func (h *Handler) AcquiredLeads(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, err := h.svc.Leads(r.Context(), tx, id, true)
-	write(w, 200, map[string]any{"leads": v, "count": len(v)}, err)
+	freeUsed, _ := h.svc.FreeLeadsUsed(r.Context(), tx, id)
+	write(w, 200, map[string]any{"leads": v, "count": len(v), "free_leads_used": freeUsed, "free_leads_limit": 10}, err)
 }
 func (h *Handler) AcquireLead(w http.ResponseWriter, r *http.Request) {
 	tx, id, _, _, ok := identity(w, r, "guide")
@@ -275,6 +286,14 @@ func (h *Handler) CancelRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, err := h.svc.CancelRequest(r.Context(), tx, id, chi.URLParam(r, "id"))
+	write(w, 200, v, err)
+}
+func (h *Handler) SwitchGuide(w http.ResponseWriter, r *http.Request) {
+	tx, id, _, _, ok := identity(w, r, "student")
+	if !ok {
+		return
+	}
+	v, err := h.svc.SwitchGuide(r.Context(), tx, id, chi.URLParam(r, "id"))
 	write(w, 200, v, err)
 }
 func (h *Handler) CompleteRequest(w http.ResponseWriter, r *http.Request) {

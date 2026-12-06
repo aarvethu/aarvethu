@@ -173,6 +173,8 @@ func isPublicRead(r *http.Request) bool {
 		return true
 	case p == "/api/partners":
 		return true
+	case p == "/api/guide-offers":
+		return true
 	case p == "/api/landing/hero":
 		return true
 	case p == "/api/legal" || strings.HasPrefix(p, "/api/legal/"):

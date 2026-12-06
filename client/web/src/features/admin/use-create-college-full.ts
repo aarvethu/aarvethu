@@ -103,6 +103,10 @@ function identityPayload(form: CreateFullInput) {
     rep_designation: clean(form.rep_designation),
     rep_email: clean(form.rep_email) || undefined,
     rep_mobile: clean(form.rep_mobile) || undefined,
+    listing_type: form.listing_type,
+    source_provenance: clean(form.source_provenance) || undefined,
+    last_checked_at: form.last_checked_at || undefined,
+    publish: form.publish,
   };
 }
 

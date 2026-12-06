@@ -58,6 +58,8 @@ export interface CollegeCard {
     minFee?: number;
     /** 'ug' | 'pg' | 'diploma' | 'phd' — from the platform taxonomy (086). */
     courseLevel?: string;
+    /** Discipline, e.g. 'Engineering & Technology' (109). */
+    discipline?: string;
     /** Exact degree, e.g. 'B.Tech' (086). */
     degree?: string;
     /** Exact branch, e.g. 'Computer Science' (086). */
@@ -80,6 +82,7 @@ export interface CollegeCard {
     if (filters.maxFee) params.set('maxFee', String(filters.maxFee));
     if (filters.minFee) params.set('minFee', String(filters.minFee));
     if (filters.courseLevel) params.set('courseLevel', filters.courseLevel);
+    if (filters.discipline) params.set('discipline', filters.discipline);
     if (filters.degree) params.set('degree', filters.degree);
     if (filters.branch) params.set('branch', filters.branch);
    if (filters.hostel) params.set('hostel', '1');

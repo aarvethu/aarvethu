@@ -74,10 +74,16 @@ export const GUIDE_SHELL: RoleShellConfig = {
   nav: [
     { id: 'dashboard', label: 'Dashboard', icon: I.Home },
     { id: 'leads', label: 'Leads', icon: I.Users },
+    { id: 'offers', label: 'Offers', icon: I.Tag },
+    { id: 'my-colleges', label: 'My Colleges', icon: I.MapPin },
     { id: 'wallet', label: 'Wallet', icon: I.Wallet },
     { id: 'crm', label: 'CRM', icon: I.Columns },
+    { id: 'assist', label: 'Assist Workspace', icon: I.Bookmark },
     { id: 'verification', label: 'Verification', icon: I.Shield },
     { id: 'profile', label: 'Profile', icon: I.Users },
+    { id: 'referrals', label: 'Student Connect', icon: I.Link },
+    { id: 'invoices', label: 'Payable Invoices', icon: I.Wallet },
+    { id: 'external-admissions', label: 'External Admissions', icon: I.Bookmark },
   ],
 };
 
@@ -102,6 +108,11 @@ export const COLLEGE_SHELL: RoleShellConfig = {
     { id: 'reviews', label: 'Reviews', icon: I.Star, group: 'Operations' },
     { id: 'questions', label: 'Questions', icon: I.Chat, group: 'Operations' },
     { id: 'guide-offers', label: 'Guide Offers', icon: I.Users, group: 'Operations' },
+    { id: 'guide-requests', label: 'Guide Requests', icon: I.Shield, group: 'Operations' },
+    { id: 'compliance', label: 'Compliance', icon: I.Shield, group: 'Compliance' },
+    { id: 'certificate-returns', label: 'Certificate Returns', icon: I.Send, group: 'Compliance' },
+    { id: 'refund-centre', label: 'Refund Centre', icon: I.Wallet, group: 'Compliance' },
+    { id: 'waiting-list', label: 'Waiting List', icon: I.Users, group: 'Compliance' },
   ],
 };
 
@@ -124,6 +135,8 @@ export const ADMIN_SHELL: RoleShellConfig = {
     { id: 'applications', label: 'Applications', icon: I.Send, group: 'Pipeline' },
     { id: 'payments', label: 'Payments', icon: I.Wallet, group: 'Pipeline' },
     { id: 'trust', label: 'Trust & Payouts', icon: I.Shield, group: 'Pipeline' },
+    { id: 'pricing', label: 'Pricing Master', icon: I.IndianRupee, group: 'Pipeline' },
+    { id: 'guide-routing', label: 'Guide Routing', icon: I.Send, group: 'Pipeline' },
 
     { id: 'growth', label: 'Growth', icon: I.Award, group: 'Growth & Catalog' },
     { id: 'schema', label: 'Profile Schema', icon: I.Layers, group: 'Growth & Catalog' },
@@ -171,6 +184,9 @@ export const SUPPORT_SHELL: RoleShellConfig = {
     { id: 'guides', label: 'Guides', icon: I.Users },
     { id: 'questions', label: 'Questions', icon: I.Chat },
     { id: 'reviews', label: 'Reviews', icon: I.Star },
+    { id: 'creatives', label: 'Creatives', icon: I.Camera },
+    { id: 'disputes', label: 'Credit Disputes', icon: I.Wallet },
+    { id: 'external', label: 'External Admissions', icon: I.Bookmark },
   ],
 };
 

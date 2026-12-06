@@ -13,7 +13,9 @@ export interface SearchFacetCount {
 export interface SearchFacets {
   ownership: SearchFacetCount[];
   course_level: SearchFacetCount[];
-  /** Degree option counts (migration 086) — exact matches on the taxonomy. */
+  /** Discipline option counts (migration 109) — scopes the degree list. */
+  discipline: SearchFacetCount[];
+  /** Degree option counts (migration 086), scoped to the selected discipline. */
   degree: SearchFacetCount[];
   /** Branch option counts (migration 086), scoped to the selected degree. */
   branch: SearchFacetCount[];
@@ -29,11 +31,20 @@ interface FacetsResponse {
 // matching /colleges filter compares against (migrations 086), so the sidebar
 // count and the result set are the same query expressed twice. Landing ISR
 // passes initialData so the client does not re-fetch on mount.
-export function useSearchFacets(initialData?: SearchFacets, staleTime?: number) {
+export function useSearchFacets(
+  initialData?: SearchFacets,
+  staleTime?: number,
+  degree?: string,
+  discipline?: string,
+) {
   return useQuery<SearchFacets>({
-    queryKey: ['search-facets'],
+    queryKey: ['search-facets', discipline ?? '', degree ?? ''],
     queryFn: async () => {
-      const res = await api<FacetsResponse>('/colleges/facets');
+      const params = new URLSearchParams();
+      if (discipline) params.set('discipline', discipline);
+      if (degree) params.set('degree', degree);
+      const qs = params.toString();
+      const res = await api<FacetsResponse>(`/colleges/facets${qs ? `?${qs}` : ''}`);
       return res.facets;
     },
     initialData,

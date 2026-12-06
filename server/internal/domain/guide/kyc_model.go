@@ -127,6 +127,7 @@ type GuideOnboarding struct {
 	VerificationStatus string              `json:"verification_status"`
 	StatusChangedAt    string              `json:"verification_status_at"`
 	VerificationReason string              `json:"verification_reason"`
+	CorrectionNote     string              `json:"correction_note,omitempty"`
 	Verified           bool                `json:"verified"`
 	AgreementVersion   string              `json:"agreement_version"`
 	AgreementRequired  string              `json:"agreement_required"`
@@ -189,7 +190,9 @@ type GuideVerificationRow struct {
 	VerificationStatus string              `json:"verification_status"`
 	StatusChangedAt    string              `json:"verification_status_at"`
 	VerificationReason string              `json:"verification_reason"`
+	CorrectionNote     string              `json:"correction_note,omitempty"`
 	Verified           bool                `json:"verified"`
+	GuideCode          string              `json:"guide_code"`
 	AgreementVersion   string              `json:"agreement_version"`
 	AgreementAccepted  bool                `json:"agreement_accepted"`
 	HasCurrentKYC      bool                `json:"has_current_kyc"`

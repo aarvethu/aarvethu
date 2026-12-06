@@ -6,6 +6,103 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-07 — Admin jurisdiction/taxonomy completion, career UTM, guide savings ranking, explicit offer switch
+
+**Request.** Close five V4.0 gaps: list all 36 States/UTs in admin college
+creation; use the Discipline → Degree → Department cascade for admin course
+rows; attribute Career Partner outbound links; rank public guide offers by
+saving and show languages/sponsored/savings badges; state auto-withdrawn
+competing offers on `/applications`.
+
+**Files.**
+- `client/web/src/features/admin/college-create-full-form.tsx`,
+  `college-create-full-validation.ts`, `client/web/src/lib/course-taxonomy.ts`
+  — 36-jurisdiction select, per-row discipline reset and scoped degree/branch
+  options, `CourseDraft.discipline`.
+- `client/web/src/lib/utm.ts`, `client/web/src/app/landing-view.tsx` — optional
+  `utm_content`; career tiles now `career_partner` / `student_ecosystem` /
+  `placement`; existing UTM callers unchanged.
+- `server/migrations/111_v4_guide_offer_languages_savings_order.sql`,
+  `server/internal/domain/guide/{offer_repository,mappings,dto,model,repository}.go`,
+  `client/web/src/components/college-profile/student-guides-tab.tsx`,
+  `client/web/src/features/guide/{hooks.ts,tabs/profile.tsx}` — guide
+  `languages`/`sponsored` columns, savings-first ordering, public badges and
+  profile entry for languages.
+- `server/internal/domain/admissions/{model,repository,payment_service}.go`,
+  `client/web/src/features/student/applications.tsx` — confirmation response
+  names withdrawn offers; `offer_unavailable` apps surface an explicit
+  "Offer confirmed … withdrawn" banner.
+
+**What.** All SQL is append-only (new migration 111 re-creates the public-offer
+function). `ListGuideOffers` and the public function order by
+`official_fee - student_payable_fee DESC`, then sponsored, verified, newest.
+Savings tie-breakers never change score or verification.
+
+**Preserved.** No payload, consent, session, permission or redirect changes.
+Existing UTM arguments and `branchesForDegree(definitions, degree)` callers
+keep their behaviour (discipline is an optional third filter). The 60% refund
+and `offer_unavailable` lifecycle for competing offers is unchanged.
+
+**Verification.** `gofmt`; `go build ./...`; `go test ./...` (all packages
+green); `npx tsc --noEmit`; `node --test src/lib/course-taxonomy.test.ts`.
+
+**Roadmap blocker.** The 71,465-profile AISHE dataset in `aarvethu-changes/`
+still has no importer (see inquiry below); sponsored flags have no admin writer
+yet.
+
+## 2026-12-06d — V4.0 Batch 1: guide offers, listing types, dead-UI repairs, discipline cascade, preference questionnaire
+
+**Request.** Execute Batch 1 of the V4.0 UI & backend completion plan: permit
+the internal `MOCK_TXN` gateway in `AGENTS.md`; wire the two backend-only
+features (guide concession offers, admin `listing_type` control); fix the five
+dead-UI screens; expand the student preference questionnaire; keep every SQL
+migration append-only and every string crisp.
+
+**Files.**
+- `AGENTS.md` — mock-gateway governance paragraph.
+- Guide: `client/web/src/features/guide/tabs/offers.tsx`, `tabs/assist.tsx`,
+  `guide-area.tsx`, `client/web/src/components/nav-config.ts`.
+- Admin: `client/web/src/features/admin/college-create-full-form.tsx`,
+  `admin-area.tsx`, `tabs/*`; `server/internal/domain/guide/handler.go` (offer
+  routes already existed; the client now consumes them).
+- Search/profile: `client/web/src/features/student/search.tsx`,
+  `search-filters.tsx`, `components/filter-sheet.tsx`, `profile.tsx`,
+  `features/student/hooks.ts`, `hooks/use-colleges.ts`,
+  `hooks/use-search-facets.ts`, `hooks/use-course-definitions.ts`,
+  `lib/course-taxonomy.ts` (+ `course-taxonomy.test.ts`).
+- Server: `internal/domain/student/model.go`, `repository.go`;
+  `internal/platform/db/schema.go`; `cmd/migrate/main.go`;
+  `migrations/103…110_*.sql` (all forward-only; 097–102 untouched).
+
+**What.**
+- `MOCK_TXN` is explicitly allowed for checkout, wallet top-up and settlement
+  until live cutover; every mock response keeps the marker.
+- Guide console `?tab=offers` creates and lists concession proposals through the
+  existing `POST /guide/offers`, showing the official fee, proposed student
+  price, computed concession, validity and status (pending/approved/rejected
+  with the college's reason). `?tab=assist` adds the shared library workspace.
+- Admin college creation carries `listing_type` (`verified_partner` vs
+  `information_listing`), source provenance and `last_checked_at` (097).
+- The five dead-UI screens are wired (16-state application timeline, guide
+  assist library, admin listing controls, and the two read paths repaired by
+  104's grants).
+- Discipline joins the taxonomy above degree (109): server filter + facets,
+  desktop sidebar and mobile sheet cascades, and the profile questionnaire.
+- The student preference form gains admission year, qualification, marks,
+  entrance exam + score, preferred district and transport, persisted by
+  migration 110 through the same `/student/preferences` mutation.
+- 103–110 route through the owner pool in `needsSuperuser`, so a manual
+  `--apply-pending` on Neon cannot fail the ALTER as the app role.
+
+**Why.** Batch 1 closes the gaps between shipped V4 backend capability and the
+UI, without inventing policy or touching applied migrations.
+
+**Preserved.** The single mutation path (component → hook → API), server-owned
+pricing/credits/permissions, the 086 two-step course cutover, and every
+published legal document.
+
+---
+
 ## 2026-12-06c — Neon cold-start: boot connect timeout + bounded retry
 
 **Request.** Fix the Neon serverless cold-start timeout during server startup:

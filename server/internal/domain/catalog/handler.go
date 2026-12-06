@@ -150,7 +150,11 @@ func (h *Handler) GetSearchFacets(w http.ResponseWriter, r *http.Request) {
 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
 		return
 	}
-	facets, err := h.svc.GetSearchFacets(r.Context(), tx)
+	facets, err := h.svc.GetSearchFacetsForDegree(
+		r.Context(), tx,
+		strings.TrimSpace(r.URL.Query().Get("discipline")),
+		strings.TrimSpace(r.URL.Query().Get("degree")),
+	)
 	if err != nil {
 		phttp.WriteError(w, err)
 		return
@@ -249,6 +253,7 @@ func (h *Handler) SearchColleges(w http.ResponseWriter, r *http.Request) {
 		Category:    q.Get("category"),
 		Sort:        q.Get("sort"),
 		CourseLevel: strings.ToLower(strings.TrimSpace(q.Get("courseLevel"))),
+		Discipline:  strings.TrimSpace(q.Get("discipline")),
 		Degree:      strings.TrimSpace(q.Get("degree")),
 		Branch:      strings.TrimSpace(q.Get("branch")),
 	}

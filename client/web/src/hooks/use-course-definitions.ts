@@ -24,7 +24,7 @@ import type { CourseDefinition } from '@/lib/course-taxonomy';
 // can invent its own name formula. Re-exported here because callers already
 // import this hook.
 export {
-  branchesForDegree, courseDisplayName, coursesByDegree, degreesIn, isTaxonomyValue,
+  branchesForDegree, courseDisplayName, coursesByDegree, degreesIn, disciplinesIn, isTaxonomyValue,
 } from '@/lib/course-taxonomy';
 export type { CourseDefinition, CourseLevel } from '@/lib/course-taxonomy';
 

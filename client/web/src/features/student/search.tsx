@@ -23,7 +23,7 @@ import { useSearchFacets } from '@/hooks/use-search-facets';
 import { CollegePhotoCard } from '@/components/college-photo-card';
 import { CollegeCardRow } from '@/components/college-card';
 import { SearchFilters, FEE_MAX, COURSE_LEVELS } from '@/features/student/search-filters';
-import { OWNERSHIP_TYPES } from '@/lib/india';
+import { OWNERSHIP_TYPES, INDIA_STATES_AND_UTS } from '@/lib/india';
 import { StudentPageShell } from '@/components/ui/student-page-shell';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
 
@@ -47,9 +47,11 @@ export function StudentSearch() {
   const [type, setType] = useState(sp.get('category') ?? '');
   const [legacyType, setLegacyType] = useState(sp.get('institutionType') ?? '');
   const [courseLevel, setCourseLevel] = useState('');
-  // Degree + branch (migration 086). Read from the URL on first load so a search
-  // is shareable and a stale link degrades to an empty result set rather than an
-  // error — the server treats an unknown value as "matches nothing".
+  // Discipline → degree → branch (migrations 086 + 109). Read from the URL on
+  // first load so a search is shareable and a stale link degrades to an empty
+  // result set rather than an error — the server treats an unknown value as
+  // "matches nothing".
+  const [discipline, setDiscipline] = useState(sp.get('discipline') ?? '');
   const [degree, setDegree] = useState(sp.get('degree') ?? '');
   const [branch, setBranch] = useState(sp.get('branch') ?? '');
   const [sort, setSort] = useState('relevance');
@@ -64,12 +66,17 @@ export function StudentSearch() {
   const { data: allData } = useColleges({ limit: 100 });
   const allColleges = useMemo(() => allData?.colleges ?? [], [allData?.colleges]);
 
-  const states = useMemo(
-    () => [...new Set(allColleges.map((c) => c.state))].sort(),
-    [allColleges],
-  );
+  // The 36-jurisdiction gate (V4.0 §02): only the 28 states and 8 union
+  // territories are offered, in the official list order, so a stray value in a
+  // college row can never surface a bogus "state".
+  const states = useMemo(() => {
+    const present = new Set(allColleges.map((c) => c.state));
+    const ordered = INDIA_STATES_AND_UTS.filter((s) => present.has(s));
+    const extra = [...present].filter((s) => !INDIA_STATES_AND_UTS.includes(s)).sort();
+    return [...ordered, ...extra];
+  }, [allColleges]);
 
-  const { data: facets } = useSearchFacets();
+  const { data: facets } = useSearchFacets(undefined, undefined, degree, discipline);
 
   const feeActive = minFee > 0 || maxFee < FEE_MAX;
 
@@ -80,6 +87,7 @@ export function StudentSearch() {
     category: type || undefined,
     institutionType: legacyType || undefined,
     courseLevel: courseLevel || undefined,
+    discipline: discipline || undefined,
     degree: degree || undefined,
     branch: branch || undefined,
     sort: sort || undefined,
@@ -100,6 +108,7 @@ export function StudentSearch() {
     (type ? 1 : 0) +
     (legacyType ? 1 : 0) +
     (courseLevel ? 1 : 0) +
+    (discipline ? 1 : 0) +
     (degree ? 1 : 0) +
     (branch ? 1 : 0) +
     (feeActive ? 1 : 0) +
@@ -114,6 +123,7 @@ export function StudentSearch() {
   if (type) chips.push({ label: type, clear: () => setType('') });
   if (legacyType) chips.push({ label: legacyType, clear: () => setLegacyType('') });
   if (courseLevel) chips.push({ label: `Course: ${COURSE_LEVELS.find((l) => l.toLowerCase() === courseLevel) ?? courseLevel}`, clear: () => setCourseLevel('') });
+  if (discipline) chips.push({ label: discipline, clear: () => { setDiscipline(''); setDegree(''); setBranch(''); } });
   if (degree) chips.push({ label: degree, clear: () => { setDegree(''); setBranch(''); } });
   if (branch) chips.push({ label: `Course: ${branch}`, clear: () => setBranch('') });
   if (feeActive) chips.push({ label: `Fee ${fmtMoney(minFee)}–${fmtMoney(maxFee)}`, clear: () => { setMinFee(0); setMaxFee(FEE_MAX); } });
@@ -123,7 +133,7 @@ export function StudentSearch() {
 
   const clearAll = () => {
     setQuery(''); setState(''); setOwnership(''); setType(''); setLegacyType('');
-    setCourseLevel(''); setDegree(''); setBranch('');
+    setCourseLevel(''); setDiscipline(''); setDegree(''); setBranch('');
     setMinFee(0); setMaxFee(FEE_MAX);
     setHostel(false); setOpenOnly(false); setAvailOnly(false);
   };
@@ -276,6 +286,7 @@ export function StudentSearch() {
             ownership={ownership} onOwnership={setOwnership}
             type={type} onType={setType}
             courseLevel={courseLevel} onCourseLevel={setCourseLevel}
+            discipline={discipline} onDiscipline={setDiscipline}
             degree={degree} onDegree={setDegree}
             branch={branch} onBranch={setBranch}
             minFee={minFee} maxFee={maxFee} onMinFee={setMinFee} onMaxFee={setMaxFee}
@@ -341,6 +352,7 @@ export function StudentSearch() {
         maxFee={maxFee} onMaxFee={setMaxFee}
         minFee={minFee} onMinFee={setMinFee}
         courseLevel={courseLevel} onCourseLevel={setCourseLevel}
+        discipline={discipline} onDiscipline={setDiscipline}
         degree={degree} onDegree={setDegree}
         branch={branch} onBranch={setBranch}
         hostel={hostel} onHostel={setHostel}

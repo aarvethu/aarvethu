@@ -35,11 +35,13 @@ import { AnalyticsTab } from './tabs/analytics';
 import { GrowthTab } from './tabs/growth';
 import { SponsorTab } from './tabs/sponsor';
 import { BillingTab } from './tabs/billing';
+import { ComplianceTab, RefundCentreTab, WaitingListTab, CertificateReturnsTab } from './compliance-panel';
 import { GuideOffersTab } from './tabs/guide-offers';
+import { GuideRequestsTab } from './tabs/guide-requests';
 import { I } from '@/components/ui/icons';
 
 const TABS = [
-  'overview', 'profile', 'applications', 'admissions', 'seats', 'reviews', 'questions', 'guide-offers', 'analytics', 'growth', 'sponsor', 'billing',
+  'overview', 'profile', 'applications', 'admissions', 'seats', 'reviews', 'questions', 'guide-offers', 'guide-requests', 'analytics', 'growth', 'sponsor', 'billing', 'compliance', 'refund-centre', 'waiting-list', 'certificate-returns',
 ] as const;
 
 export function CollegeArea() {
@@ -170,6 +172,7 @@ export function CollegeArea() {
       {tab === 'reviews' && <ReviewsTab c={c} notify={notify} />}
       {tab === 'questions' && <QuestionsTab />}
       {tab === 'guide-offers' && <GuideOffersTab notify={notify} />}
+      {tab === 'guide-requests' && <GuideRequestsTab notify={notify} />}
       {tab === 'analytics' && (
         <AnalyticsTab
           analytics={analytics}
@@ -181,6 +184,10 @@ export function CollegeArea() {
       {tab === 'growth' && <GrowthTab growth={data.growth} />}
       {tab === 'sponsor' && <SponsorTab />}
       {tab === 'billing' && <BillingTab />}
+      {tab === 'compliance' && <ComplianceTab />}
+      {tab === 'refund-centre' && <RefundCentreTab />}
+      {tab === 'waiting-list' && <WaitingListTab />}
+      {tab === 'certificate-returns' && <CertificateReturnsTab />}
     </LuminaPageShell>
   );
 }

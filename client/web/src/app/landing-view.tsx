@@ -88,6 +88,7 @@ import '@/components/marquee.css';
 import { LuminaPageShell } from '@/components/ui/student-page-shell';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
 import { RateLimitError } from '@/lib/api-client';
+import { withUtm } from '@/lib/utm';
 
 // Server-rendered (ISR) payloads. Each is optional: a failed server fetch falls
 // back to the normal client fetch.
@@ -202,11 +203,11 @@ export default function LandingView({
   const { data: partnersData, isLoading: partnersLoading } = useLandingPartners(initialPartners?.length ? initialPartners : undefined, FIVE_MINUTES);
   const partners = partnersData?.partners;
   const learningPartners = useMemo(
-    () => (partners ?? []).filter((p) => p.kind === 'learning').map((p) => ({ image: p.image_url, title: p.title, href: p.website_url })),
+    () => (partners ?? []).filter((p) => p.kind === 'learning').map((p) => ({ image: p.image_url, title: p.title, href: withUtm(p.website_url, 'aarvethu', 'student_ecosystem') })),
     [partners],
   );
   const careerPartners = useMemo(
-    () => (partners ?? []).filter((p) => p.kind === 'career').map((p) => ({ image: p.image_url, title: p.title, href: p.website_url })),
+    () => (partners ?? []).filter((p) => p.kind === 'career').map((p) => ({ image: p.image_url, title: p.title, href: withUtm(p.website_url, 'aarvethu', 'career_partner', 'student_ecosystem', 'placement') })),
     [partners],
   );
 

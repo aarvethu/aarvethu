@@ -141,7 +141,19 @@ export function useAdminColleges(enabled = true) {
   
   // ─── Admin mutations ─────────────────────────────────────────────────────────
  
- export function useVerifyCollege() {
+ export function usePublishCollege() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, published }: { id: string; published: boolean }) =>
+      api<{ message: string }>(`/admin/colleges/${id}/publish`, {
+        method: 'POST',
+        body: JSON.stringify({ published }),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-colleges'] }),
+  });
+}
+
+export function useVerifyCollege() {
    const qc = useQueryClient();
    return useMutation({
      mutationFn: (id: string) => api<{ message: string }>(`/admin/colleges/${id}/verify`, { method: 'POST' }),
@@ -722,6 +734,10 @@ export interface PayoutRow {
   settled_by?: string;
   settled_at?: string;
   created_at: string;
+  payment_kind?: string;
+  available_at?: string;
+  approved_by?: string;
+  approved_at?: string;
 }
 
 export function useTrustRules() {
@@ -744,6 +760,15 @@ export function usePayouts() {
   return useQuery<{ payouts: PayoutRow[]; count: number }>({
     queryKey: ['admin-payouts'],
     queryFn: () => api('/admin/payouts'),
+  });
+}
+
+export function useApprovePayout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ message: string }>(`/admin/payouts/${id}/approve`, { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-payouts'] }),
   });
 }
 

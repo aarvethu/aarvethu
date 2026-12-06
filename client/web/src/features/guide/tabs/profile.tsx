@@ -17,6 +17,7 @@ export function ProfileTab() {
   const [headline, setHeadline] = useState("");
   const [specialties, setSpecialties] = useState("");
   const [regions, setRegions] = useState("");
+  const [languages, setLanguages] = useState("");
   const [experience, setExperience] = useState("0");
   const [fee, setFee] = useState("0");
   const [tier, setTier] = useState("standard");
@@ -27,6 +28,7 @@ export function ProfileTab() {
     setHeadline(value.headline);
     setSpecialties(value.specialties.join(", "));
     setRegions(value.regions.join(", "));
+    setLanguages((value.languages ?? []).join(", "));
     setExperience(String(value.experience_years));
     setFee(String(value.guidance_fee_default));
     setTier(value.lead_tier_pref);
@@ -56,6 +58,9 @@ export function ProfileTab() {
           <Field label="Regions (comma separated)">
             <TInput value={regions} onChange={(event) => setRegions(event.target.value)} />
           </Field>
+          <Field label="Languages spoken (comma separated)">
+            <TInput value={languages} onChange={(event) => setLanguages(event.target.value)} />
+          </Field>
           <Field label="Experience years">
             <TInput type="number" min={0} max={80} value={experience} onChange={(event) => setExperience(event.target.value)} />
           </Field>
@@ -77,6 +82,7 @@ export function ProfileTab() {
               headline: headline.trim(),
               specialties: specialties.split(",").map((value) => value.trim()).filter(Boolean),
               regions: regions.split(",").map((value) => value.trim()).filter(Boolean),
+              languages: languages.split(",").map((value) => value.trim()).filter(Boolean),
               experience_years: Number(experience),
               guidance_fee_default: Number(fee),
               lead_tier_pref: tier,

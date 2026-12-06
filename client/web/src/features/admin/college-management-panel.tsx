@@ -34,6 +34,7 @@ import {
   useDeleteCollege,
   useResetCollegePassword,
   useSuspendCollege,
+  usePublishCollege,
   useVerifyCollege,
 } from './hooks';
 import { CollegeCreateFullForm } from './college-create-full-form';
@@ -94,6 +95,7 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
   const reset = useResetCollegePassword();
   const remove = useDeleteCollege();
   const verify = useVerifyCollege();
+  const publish = usePublishCollege();
   const correct = useCorrectCollege();
   const suspend = useSuspendCollege();
   const [credentials, setCredentials] = useState<CollegeCredentials | null>(null);
@@ -172,6 +174,7 @@ export function CollegeManagementPanel({ onViewDetails }: { onViewDetails?: (col
         onResetPassword={(college) => reset.mutate(college.id, { onSuccess: (value) => showCredentials({ ...value, email: value.email || `College login for ${college.name}` }) })}
         onDelete={(college) => { setDeleteTarget(college); setDeleteName(''); setDeleteReason(''); }}
         onVerify={(college) => verify.mutate(college.id)}
+        onPublish={(college, published) => publish.mutate({ id: college.id, published })}
         onCorrect={(college) => { const note = window.prompt('Correction note'); if (note) correct.mutate({ id: college.id, note }); }}
         onSuspend={(college) => { const reason = window.prompt('Suspend reason'); if (reason) suspend.mutate({ id: college.id, reason }); }}
         onRestore={(college) => suspend.mutate({ id: college.id, reason: '' })}

@@ -249,7 +249,7 @@ func (s *PortalService) GetPortal(ctx context.Context, tx pgx.Tx, collegeID, use
 		return nil, err
 	}
 	completion := s.ComputeCompletionWithSchema(schema, detail)
-	arv := s.ComputeARV(detail, completion.Percent)
+	arv := s.ComputeARV(ctx, tx, detail, completion.Percent)
 	analytics, err := s.repo.PortalAnalytics(ctx, tx, collegeID)
 	if err != nil {
 		return nil, err
@@ -816,41 +816,65 @@ func completionChecks(d *CollegeDetail) map[string]bool {
 	}
 }
 
-// ComputeARV applies the reference formula (L478–487), with the four component
-// weights read from the Super-Admin score_bonus_config (Phase 2d — the config
-// was previously persisted but never consumed). Sponsored never affects the
-// score (trust rule §12.2).
-func (s *PortalService) ComputeARV(d *CollegeDetail, completionPct int) ARVResult {
+// ComputeARV applies the V4.0 seven-factor AARVETHU Score. Weights are read
+// from the Super-Admin score_bonus_config and always sum to 100. Sponsored
+// placement never affects the score (trust rule §12.2).
+func (s *PortalService) ComputeARV(ctx context.Context, tx pgx.Tx, d *CollegeDetail, completionPct int) ARVResult {
 	w := trustscore.DefaultRules().Bonuses
 	if s.trust != nil {
 		w = s.trust.Rules().Bonuses
 	}
-	ratingPts := round(float64(d.Rating) / 5.0 * float64(w.RatingWeight))
-	completePts := round(float64(completionPct) / 100.0 * float64(w.CompletionWeight))
-	engagementPts := min(w.EngagementWeight, round(float64(d.ReviewsCount)*float64(w.EngagementWeight)/200.0))
-	verifiedPts := 0
-	if d.PartnerStatus == "verified" {
-		verifiedPts = w.VerifiedWeight
+	sig := ARVSignals{SLAOnTimePct: 100}
+	if s.repo != nil && d.ID != "" {
+		if got, err := s.repo.ARVSignals(ctx, tx, d.ID); err == nil {
+			sig = got
+		}
 	}
-	score := min(100, ratingPts+completePts+engagementPts+verifiedPts)
+	pct := func(v float64) float64 {
+		if v < 0 {
+			return 0
+		}
+		if v > 100 {
+			return 100
+		}
+		return v
+	}
+	leadPct := pct(float64(sig.Applications) / 50.0 * 100.0)
+	profilePct := pct(float64(d.ReviewsCount) / 200.0 * 100.0)
+	feedbackPct := pct(float64(d.Rating) / 5.0 * 100.0)
+	lowCancelPct := pct(100.0 - sig.CollegeCancelPct)
+
+	points := map[string]int{
+		"sla_compliance":       round(pct(sig.SLAOnTimePct) / 100.0 * float64(w.SLAComplianceWeight)),
+		"admission_conversion": round(pct(sig.ConversionPct) / 100.0 * float64(w.AdmissionConversionWeight)),
+		"lead_engagement":      round(leadPct / 100.0 * float64(w.LeadEngagementWeight)),
+		"low_cancellations":    round(lowCancelPct / 100.0 * float64(w.LowCancellationsWeight)),
+		"profile_engagement":   round(profilePct / 100.0 * float64(w.ProfileEngagementWeight)),
+		"student_feedback":     round(feedbackPct / 100.0 * float64(w.StudentFeedbackWeight)),
+		"profile_completeness": round(float64(completionPct) / 100.0 * float64(w.ProfileCompletenessWeight)),
+	}
+	maxima := map[string]int{
+		"sla_compliance":       w.SLAComplianceWeight,
+		"admission_conversion": w.AdmissionConversionWeight,
+		"lead_engagement":      w.LeadEngagementWeight,
+		"low_cancellations":    w.LowCancellationsWeight,
+		"profile_engagement":   w.ProfileEngagementWeight,
+		"student_feedback":     w.StudentFeedbackWeight,
+		"profile_completeness": w.ProfileCompletenessWeight,
+	}
+	score := 0
+	for _, v := range points {
+		score += v
+	}
+	score = min(100, score)
 	level, next := arvLevelFor(score)
 
 	return ARVResult{
-		Score: score,
-		Breakdown: map[string]int{
-			"rating":       ratingPts,
-			"completeness": completePts,
-			"engagement":   engagementPts,
-			"verification": verifiedPts,
-		},
-		BreakdownMax: map[string]int{
-			"rating":       w.RatingWeight,
-			"completeness": w.CompletionWeight,
-			"engagement":   w.EngagementWeight,
-			"verification": w.VerifiedWeight,
-		},
-		Level:     level,
-		NextLevel: next,
+		Score:        score,
+		Breakdown:    points,
+		BreakdownMax: maxima,
+		Level:        level,
+		NextLevel:    next,
 	}
 }
 

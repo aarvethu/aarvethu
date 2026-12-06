@@ -12,7 +12,7 @@ import { PrimaryStatTile } from '@/components/ui/student-stats';
 import { fmtDateShort } from '@/lib/admissions-constants';
 import { useToast } from '@/lib/toast-context';
 import { ADMIN_HELP } from './help-content';
-import { usePayouts, useSettlePayout, useTrustRules, useUpdateTrustRules } from './hooks';
+import { useApprovePayout, usePayouts, useSettlePayout, useTrustRules, useUpdateTrustRules } from './hooks';
 
 interface PenaltyRule {
   points: number;
@@ -27,10 +27,13 @@ interface PenaltyRule {
 }
 interface EarnRule { points: number; cap: number; expiry_days: number }
 interface BonusConfig {
-  rating_weight: number;
-  completion_weight: number;
-  engagement_weight: number;
-  verified_weight: number;
+  sla_compliance_weight: number;
+  admission_conversion_weight: number;
+  lead_engagement_weight: number;
+  low_cancellations_weight: number;
+  profile_engagement_weight: number;
+  student_feedback_weight: number;
+  profile_completeness_weight: number;
   seat_update_streak: EarnRule;
   sla_fast_response: EarnRule;
   admission_secured: EarnRule;
@@ -80,6 +83,7 @@ export function TrustPanel() {
   const save = useUpdateTrustRules();
   const payouts = usePayouts();
   const settle = useSettlePayout();
+  const approve = useApprovePayout();
 
   const [penalties, setPenalties] = useState<Record<string, PenaltyRule>>({});
   const [bonuses, setBonuses] = useState<BonusConfig | null>(null);
@@ -139,7 +143,13 @@ export function TrustPanel() {
   // Live preview — a college at the full reward base with one SLA breach and
   // one cancellation, scored under the rules currently in the form.
   const baseMax = bonuses
-    ? bonuses.rating_weight + bonuses.completion_weight + bonuses.engagement_weight + bonuses.verified_weight
+    ? bonuses.sla_compliance_weight +
+      bonuses.admission_conversion_weight +
+      bonuses.lead_engagement_weight +
+      bonuses.low_cancellations_weight +
+      bonuses.profile_engagement_weight +
+      bonuses.student_feedback_weight +
+      bonuses.profile_completeness_weight
     : 100;
   const exampleDeduction = (penalties.sla_breach?.points || 0) + (penalties.admission_cancelled?.points || 0);
   const previewScore = Math.max(0, Math.min(100, baseMax - exampleDeduction));
@@ -226,10 +236,13 @@ export function TrustPanel() {
             <InfoButton entry={ADMIN_HELP['trust.bonus.weight']} />
           </div>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Num label="Rating" value={bonuses.rating_weight} onChange={(n) => updateBonus({ rating_weight: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.weight']} />} />
-            <Num label="Completion" value={bonuses.completion_weight} onChange={(n) => updateBonus({ completion_weight: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.weight']} />} />
-            <Num label="Engagement" value={bonuses.engagement_weight} onChange={(n) => updateBonus({ engagement_weight: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.weight']} />} />
-            <Num label="Verified" value={bonuses.verified_weight} onChange={(n) => updateBonus({ verified_weight: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.weight']} />} />
+            <Num label="SLA compliance" value={bonuses.sla_compliance_weight} onChange={(n) => updateBonus({ sla_compliance_weight: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.weight']} />} />
+            <Num label="Admission conversion" value={bonuses.admission_conversion_weight} onChange={(n) => updateBonus({ admission_conversion_weight: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.weight']} />} />
+            <Num label="Lead engagement" value={bonuses.lead_engagement_weight} onChange={(n) => updateBonus({ lead_engagement_weight: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.weight']} />} />
+            <Num label="Low cancellations" value={bonuses.low_cancellations_weight} onChange={(n) => updateBonus({ low_cancellations_weight: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.weight']} />} />
+            <Num label="Profile engagement" value={bonuses.profile_engagement_weight} onChange={(n) => updateBonus({ profile_engagement_weight: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.weight']} />} />
+            <Num label="Student feedback" value={bonuses.student_feedback_weight} onChange={(n) => updateBonus({ student_feedback_weight: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.weight']} />} />
+            <Num label="Profile completeness" value={bonuses.profile_completeness_weight} onChange={(n) => updateBonus({ profile_completeness_weight: n })} info={<InfoButton entry={ADMIN_HELP['trust.bonus.weight']} />} />
           </div>
           <p className="pt-1 text-sm font-semibold text-lumina-foreground">Earn-back factors</p>
           <div className="space-y-3">
@@ -299,8 +312,27 @@ export function TrustPanel() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <StudentBadge variant={p.status === 'pending' ? 'warning' : 'success'}>{p.status}</StudentBadge>
+                  <StudentBadge
+                    variant={
+                      p.status === 'pending' ? 'warning' : p.status === 'approved' ? 'info' : 'success'
+                    }
+                  >
+                    {p.status === 'pending'
+                      ? p.available_at
+                        ? `Locked until ${fmtDateShort(p.available_at)}`
+                        : 'pending'
+                      : p.status}
+                  </StudentBadge>
                   {p.status === 'pending' && (
+                    <Btn
+                      className="!text-xs"
+                      disabled={approve.isPending}
+                      onClick={() => approve.mutate(p.id, { onSuccess: () => notify('Payout approved. A second admin must settle it.') })}
+                    >
+                      Approve
+                    </Btn>
+                  )}
+                  {p.status === 'approved' && (
                     <Btn className="!text-xs" disabled={settle.isPending} onClick={() => settle.mutate(p.id, { onSuccess: () => notify('Payout settled.') })}>
                       Settle
                     </Btn>

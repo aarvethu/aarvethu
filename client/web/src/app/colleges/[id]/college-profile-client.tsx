@@ -7,6 +7,7 @@ import { LuminaPageShell } from "@/components/ui/student-page-shell";
 import { ProfileBreadcrumb } from "@/components/college-profile/profile-breadcrumb";
 import { ProfileHero } from "@/components/college-profile/profile-hero";
 import { ProfileTabs, PROFILE_TABS } from "@/components/college-profile/profile-tabs";
+import { StudentGuidesTab } from "@/components/college-profile/student-guides-tab";
 import { ProfileOverview } from "@/components/college-profile/profile-overview";
 import { ProfileSidebar } from "@/components/college-profile/profile-sidebar";
 import { ProfileGallery } from "@/components/college-profile/profile-gallery";
@@ -188,6 +189,7 @@ export default function CollegeProfilePage({
           {active === "fees" && <FeesTab college={college} />}
           {active === "placements" && <PlacementsTab college={college} />}
           {active === "campus" && <CampusTab college={college} />}
+          {active === "guides" && <StudentGuidesTab collegeID={college.id} />}
           {active === "reviews" && <ReviewsTab college={college} />}
           {active === "scholarships" && <ScholarshipsTab college={college} />}
           {active === "gallery" && <ProfileGallery photos={college.photos || []} />}

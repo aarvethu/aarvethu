@@ -23,6 +23,12 @@
    confirmed: 'Admission Confirmed',
    rejected: 'Rejected',
    withdrawn: 'Withdrawn',
+   resubmitted: 'Resubmitted',
+   accepted: 'Seat Accepted',
+   paid: 'Payment Received',
+   refund_pending: 'Refund Pending',
+   refunded: 'Refunded',
+   expired: 'Expired',
    offer_unavailable: 'Admission Not Available — Another Admission Secured',
  };
  
@@ -36,6 +42,12 @@
    confirmed: '#2f8f5b',
    rejected: '#c0553f',
    withdrawn: '#8a8578',
+   resubmitted: T.copper,
+   accepted: T.jade,
+   paid: '#2f8f5b',
+   refund_pending: T.copper,
+   refunded: '#8a8578',
+   expired: '#8a8578',
    offer_unavailable: '#8a8578',
  };
  
@@ -127,13 +139,19 @@
     submitted: 'progress',
     under_review: 'progress',
     correction_required: 'progress',
+    resubmitted: 'progress',
     shortlisted: 'progress',
     offer: 'offers',
+    accepted: 'offers',
     fee_pending: 'offers',
+    paid: 'offers',
     confirmed: 'offers',
     withdrawn: 'withdrawn',
+    refund_pending: 'withdrawn',
+    refunded: 'withdrawn',
     rejected: 'all',
     offer_unavailable: 'all',
+    expired: 'all',
   };
 
   // App tabs: id → label (count suffix added live from the real filtered list).

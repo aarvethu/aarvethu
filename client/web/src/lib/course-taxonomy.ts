@@ -18,6 +18,8 @@ export type CourseLevel = 'ug' | 'pg' | 'diploma' | 'phd';
 /** One row of catalog.course_definitions. */
 export interface CourseDefinition {
   id: string;
+  /** Platform-owned top level above degree (migration 109). */
+  discipline: string;
   degree: string;
   branch: string;
   shortform: string;
@@ -42,11 +44,26 @@ export function courseDisplayName(def: Pick<CourseDefinition, 'degree' | 'shortf
   return `${def.degree} ${def.shortform}`;
 }
 
-/** degreesIn returns the distinct degrees present in the ACTIVE taxonomy, sorted. */
-export function degreesIn(definitions: CourseDefinition[]): string[] {
+/**
+ * disciplinesIn returns the distinct disciplines present in the ACTIVE
+ * taxonomy, sorted — the parent level of the degree cascade (migration 109).
+ */
+export function disciplinesIn(definitions: CourseDefinition[]): string[] {
   const set = new Set<string>();
   for (const d of definitions) {
-    if (d.active) set.add(d.degree);
+    if (d.active && d.discipline) set.add(d.discipline);
+  }
+  return [...set].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * degreesIn returns the distinct degrees present in the ACTIVE taxonomy, sorted.
+ * Pass a discipline to scope the list to that discipline's degrees.
+ */
+export function degreesIn(definitions: CourseDefinition[], discipline?: string): string[] {
+  const set = new Set<string>();
+  for (const d of definitions) {
+    if (d.active && (!discipline || d.discipline === discipline)) set.add(d.degree);
   }
   return [...set].sort((a, b) => a.localeCompare(b));
 }
@@ -59,10 +76,14 @@ export function degreesIn(definitions: CourseDefinition[]): string[] {
  * programme here, and passing an unknown degree returns NOTHING rather than
  * falling back to every branch.
  */
-export function branchesForDegree(definitions: CourseDefinition[], degree: string): string[] {
+export function branchesForDegree(
+  definitions: CourseDefinition[],
+  degree: string,
+  discipline?: string,
+): string[] {
   const set = new Set<string>();
   for (const d of definitions) {
-    if (d.active && d.degree === degree) set.add(d.branch);
+    if (d.active && d.degree === degree && (!discipline || d.discipline === discipline)) set.add(d.branch);
   }
   return [...set].sort((a, b) => a.localeCompare(b));
 }

@@ -57,12 +57,13 @@ func (r *Repository) CreateGuideOffer(ctx context.Context, tx pgx.Tx, guideID st
 		in.Terms, in.ProofObjectKey, in.ProofFileName))
 }
 
-// ListGuideOffers returns the guide's own offers, newest first.
+// ListGuideOffers returns the guide's own offers, highest saving first
+// (V4.0: savings = official_fee - student_payable_fee).
 func (r *Repository) ListGuideOffers(ctx context.Context, tx pgx.Tx, guideID string) ([]GuideOffer, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT `+guideOfferColumns+guideOfferFrom+`
 		WHERE o.guide_id = $1::uuid
-		ORDER BY o.created_at DESC`, guideID)
+		ORDER BY (o.official_fee - o.student_payable_fee) DESC, o.created_at DESC`, guideID)
 	if err != nil {
 		return nil, err
 	}

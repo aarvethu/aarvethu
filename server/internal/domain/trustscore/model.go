@@ -54,15 +54,19 @@ type EarnRule struct {
 // PenaltyConfig maps event type → penalty rule.
 type PenaltyConfig map[string]PenaltyRule
 
-// BonusConfig holds the base reward weights plus the earn-back factors.
+// BonusConfig holds the seven V4.0 reward weights (sum 100) plus the
+// earn-back factors.
 type BonusConfig struct {
-	RatingWeight     int      `json:"rating_weight"`
-	CompletionWeight int      `json:"completion_weight"`
-	EngagementWeight int      `json:"engagement_weight"`
-	VerifiedWeight   int      `json:"verified_weight"`
-	SeatUpdateStreak EarnRule `json:"seat_update_streak"`
-	SLAFastResponse  EarnRule `json:"sla_fast_response"`
-	AdmissionSecured EarnRule `json:"admission_secured"`
+	SLAComplianceWeight       int      `json:"sla_compliance_weight"`
+	AdmissionConversionWeight int      `json:"admission_conversion_weight"`
+	LeadEngagementWeight      int      `json:"lead_engagement_weight"`
+	LowCancellationsWeight    int      `json:"low_cancellations_weight"`
+	ProfileEngagementWeight   int      `json:"profile_engagement_weight"`
+	StudentFeedbackWeight     int      `json:"student_feedback_weight"`
+	ProfileCompletenessWeight int      `json:"profile_completeness_weight"`
+	SeatUpdateStreak          EarnRule `json:"seat_update_streak"`
+	SLAFastResponse           EarnRule `json:"sla_fast_response"`
+	AdmissionSecured          EarnRule `json:"admission_secured"`
 }
 
 // CycleConfig is the yearly cancellation-cycle reset date.
@@ -129,13 +133,16 @@ func DefaultRules() Rules {
 			EventAdmissionCancelled:      {Points: 10, WarnThreshold: 8, SuspendThreshold: 10, ExpiryDays: 90},
 		},
 		Bonuses: BonusConfig{
-			RatingWeight:     40,
-			CompletionWeight: 30,
-			EngagementWeight: 10,
-			VerifiedWeight:   20,
-			SeatUpdateStreak: EarnRule{Points: 2, Cap: 6, ExpiryDays: 90},
-			SLAFastResponse:  EarnRule{Points: 1, Cap: 5, ExpiryDays: 90},
-			AdmissionSecured: EarnRule{Points: 5, ExpiryDays: 365},
+			SLAComplianceWeight:       25,
+			AdmissionConversionWeight: 20,
+			LeadEngagementWeight:      15,
+			LowCancellationsWeight:    15,
+			ProfileEngagementWeight:   10,
+			StudentFeedbackWeight:     10,
+			ProfileCompletenessWeight: 5,
+			SeatUpdateStreak:          EarnRule{Points: 2, Cap: 6, ExpiryDays: 90},
+			SLAFastResponse:           EarnRule{Points: 1, Cap: 5, ExpiryDays: 90},
+			AdmissionSecured:          EarnRule{Points: 5, ExpiryDays: 365},
 		},
 		Cycle:   CycleConfig{Month: 1, Day: 1},
 		Support: SupportContact{Email: "support@aarvethu.com", Phone: "+91-XXXXXXXXXX"},

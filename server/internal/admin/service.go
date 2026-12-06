@@ -49,6 +49,14 @@ type CreateCollegeAccountRequest struct {
 	RepDesignation  string `json:"rep_designation"`
 	RepEmail        string `json:"rep_email"`
 	RepMobile       string `json:"rep_mobile"`
+
+	// Listing provenance (V4.0 §13, migrations 097/103). An Information Listing
+	// is an AARVETHU-curated record: it names its source and the date it was
+	// last checked, and it publishes only when the admin publishes it.
+	ListingType      string `json:"listing_type"`
+	SourceProvenance string `json:"source_provenance"`
+	LastCheckedAt    string `json:"last_checked_at"`
+	Publish          bool   `json:"publish"`
 }
 
 type CollegeCredentials struct {
@@ -89,6 +97,17 @@ func (s *Service) CreateCollegeAccount(ctx context.Context, tx pgx.Tx, actorEmai
 	if req.RepName == "" {
 		return nil, phttp.NewBadRequest("Official representative name is required.")
 	}
+	if req.ListingType == "" {
+		req.ListingType = "information_listing"
+	}
+	if req.ListingType != "information_listing" && req.ListingType != "verified_partner" {
+		return nil, phttp.NewBadRequest("listing_type must be verified_partner or information_listing")
+	}
+	if req.ListingType == "information_listing" {
+		if strings.TrimSpace(req.SourceProvenance) == "" || strings.TrimSpace(req.LastCheckedAt) == "" {
+			return nil, phttp.NewBadRequest("An Information Listing needs its source and the date it was last checked.")
+		}
+	}
 	if strings.TrimSpace(req.State) == "" || strings.TrimSpace(req.City) == "" {
 		return nil, phttp.NewBadRequest("State and city are required.")
 	}
@@ -113,6 +132,8 @@ func (s *Service) CreateCollegeAccount(ctx context.Context, tx pgx.Tx, actorEmai
 		Website: req.Website, OfficialEmail: req.OfficialEmail, OfficialPhone: req.OfficialPhone, AltPhone: req.AltPhone,
 		EstablishedYear: req.EstablishedYear, RepName: req.RepName, RepDesignation: req.RepDesignation,
 		RepEmail: req.RepEmail, RepMobile: req.RepMobile, PasswordHash: hash,
+		ListingType: req.ListingType, SourceProvenance: strings.TrimSpace(req.SourceProvenance),
+		LastCheckedAt: strings.TrimSpace(req.LastCheckedAt), Publish: req.Publish,
 	})
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -203,10 +224,57 @@ func (s *Service) VerifyCollege(ctx context.Context, tx pgx.Tx, adminEmail, coll
 	if status != "submitted" && status != "under_verification" {
 		return phttp.NewBadRequest("college must be submitted or under verification to approve")
 	}
+	// Account approval is deliberately cheap: a college may be approved at 10%
+	// profile completeness. Public visibility is a separate explicit action.
+	state, err := s.repo.GetCollegePublishState(ctx, tx, collegeID)
+	if err != nil {
+		return err
+	}
+	if state.Completion < 10 {
+		return phttp.NewBadRequest("college must have at least 10% profile completion to be approved")
+	}
 	if err := s.repo.SetCollegeStatus(ctx, tx, collegeID, "verified"); err != nil {
 		return err
 	}
-	return s.repo.InsertAuditLog(ctx, tx, adminEmail, "admin", "College status → verified", "college:"+collegeID)
+	return s.repo.InsertAuditLog(ctx, tx, adminEmail, "admin", "College account approved", "college:"+collegeID)
+}
+
+// PublishCollege is the explicit public-visibility action. It is decoupled from
+// account approval: a verified partner needs a complete profile; an
+// Information Listing needs provenance and a verification timestamp.
+func (s *Service) PublishCollege(ctx context.Context, tx pgx.Tx, adminEmail, collegeID string, published bool) error {
+	state, err := s.repo.GetCollegePublishState(ctx, tx, collegeID)
+	if err != nil {
+		return err
+	}
+	if published {
+		switch state.ListingType {
+		case "verified_partner":
+			if state.Status != "verified" {
+				return phttp.NewBadRequest("college must be approved before it can be published")
+			}
+			if state.Completion < 100 {
+				return phttp.NewBadRequest("a verified partner needs a 100% complete profile before publishing")
+			}
+		case "information_listing":
+			if state.Source == "" {
+				return phttp.NewBadRequest("information listings need a source provenance before publishing")
+			}
+			if !state.HasCheckedAt {
+				return phttp.NewBadRequest("information listings need a last-checked date before publishing")
+			}
+		default:
+			return phttp.NewBadRequest("unknown listing type")
+		}
+	}
+	if err := s.repo.SetCollegePublication(ctx, tx, collegeID, published); err != nil {
+		return err
+	}
+	action := "College unpublished"
+	if published {
+		action = "College published"
+	}
+	return s.repo.InsertAuditLog(ctx, tx, adminEmail, "admin", action, "college:"+collegeID)
 }
 
 // RequestCorrection sets correction_required + note (reference L1471). The

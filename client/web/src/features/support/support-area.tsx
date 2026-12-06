@@ -6,12 +6,14 @@
  import { useRoleGate } from '@/components/need-login';
  import { useTabParam } from '@/lib/use-tab-param';
  import { TicketsPanel, ReviewModerationPanel } from '@/features/shared/shared-panels';
+ import { KycQueuePanel, SlaQueuePanel, RefundQueuePanel } from './ops-queues';
+ import { CreativeQueuePanel, DisputeQueuePanel, ExternalQueuePanel } from './batch3-queues';
   import { T, C } from '@/lib/tokens';
  import { LuminaPageShell } from '@/components/ui/student-page-shell';
  import { CollegeManagement } from './college-management';
  import { GuidesPanel } from './guides-panel';
 
- const TABS = ['colleges', 'guides', 'questions', 'reviews'] as const;
+ const TABS = ['colleges', 'guides', 'questions', 'reviews', 'kyc', 'sla', 'refunds', 'creatives', 'disputes', 'external'] as const;
 
  export function SupportArea() {
    const gate = useRoleGate('support');
@@ -48,6 +50,12 @@
        {tab === 'guides' && <GuidesPanel />}
        {tab === 'questions' && <TicketsPanel />}
        {tab === 'reviews' && <ReviewModerationPanel />}
+       {tab === 'kyc' && <KycQueuePanel />}
+       {tab === 'sla' && <SlaQueuePanel />}
+       {tab === 'refunds' && <RefundQueuePanel />}
+       {tab === 'creatives' && <CreativeQueuePanel />}
+       {tab === 'disputes' && <DisputeQueuePanel />}
+       {tab === 'external' && <ExternalQueuePanel />}
      </LuminaPageShell>
    );
  }

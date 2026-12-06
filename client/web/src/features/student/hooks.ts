@@ -39,6 +39,15 @@
    placement?: string;
    study_mode?: string;
    career_interests?: string;
+   // V4.0 Batch 1 questionnaire (migration 110).
+   discipline?: string;
+   admission_year?: string;
+   qualification?: string;
+   marks?: string;
+   entrance_exam?: string;
+   entrance_score?: string;
+   district?: string;
+   transport?: string;
  }
  
   export interface StudentProfile {

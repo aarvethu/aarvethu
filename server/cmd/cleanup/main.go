@@ -133,7 +133,7 @@ func runTrustScan(ctx context.Context, pool *pgxpool.Pool) error {
 			continue
 		}
 		completion := portal.ComputeCompletion(detail)
-		base := portal.ComputeARV(detail, completion.Percent)
+		base := portal.ComputeARV(ctx, tx, detail, completion.Percent)
 		if _, err := trustSvc.Recompute(ctx, tx, id, base.Score); err != nil {
 			slog.Warn("trustscan: recompute failed", "college", id, "error", err)
 			continue

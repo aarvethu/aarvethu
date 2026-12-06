@@ -160,14 +160,14 @@ func (r *Repository) AcquireLead(ctx context.Context, tx pgx.Tx, guideID, leadID
 
 func (r *Repository) GetGuideProfile(ctx context.Context, tx pgx.Tx, id string) (*GuideProfile, error) {
 	var p GuideProfile
-	err := tx.QueryRow(ctx, `SELECT user_id::text,display_name,headline,specialties,regions,experience_years,rating_avg,rating_count,verified,guidance_fee_default,lead_tier_pref FROM crm.guide_profiles WHERE user_id=$1`, id).Scan(&p.UserID, &p.DisplayName, &p.Headline, &p.Specialties, &p.Regions, &p.ExperienceYears, &p.RatingAvg, &p.RatingCount, &p.Verified, &p.GuidanceFeeDefault, &p.LeadTierPref)
+	err := tx.QueryRow(ctx, `SELECT user_id::text,display_name,headline,specialties,regions,languages,experience_years,rating_avg,rating_count,verified,guidance_fee_default,lead_tier_pref FROM crm.guide_profiles WHERE user_id=$1`, id).Scan(&p.UserID, &p.DisplayName, &p.Headline, &p.Specialties, &p.Regions, &p.Languages, &p.ExperienceYears, &p.RatingAvg, &p.RatingCount, &p.Verified, &p.GuidanceFeeDefault, &p.LeadTierPref)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	return &p, err
 }
 func (r *Repository) ListGuideProfiles(ctx context.Context, tx pgx.Tx) ([]GuideProfile, error) {
-	rows, err := tx.Query(ctx, `SELECT user_id::text,display_name,headline,specialties,regions,experience_years,rating_avg,rating_count,verified,guidance_fee_default,lead_tier_pref FROM crm.guide_profiles ORDER BY verified DESC,rating_avg DESC,display_name`)
+	rows, err := tx.Query(ctx, `SELECT user_id::text,display_name,headline,specialties,regions,languages,experience_years,rating_avg,rating_count,verified,guidance_fee_default,lead_tier_pref FROM crm.guide_profiles ORDER BY verified DESC,rating_avg DESC,display_name`)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +175,7 @@ func (r *Repository) ListGuideProfiles(ctx context.Context, tx pgx.Tx) ([]GuideP
 	out := []GuideProfile{}
 	for rows.Next() {
 		var p GuideProfile
-		if err := rows.Scan(&p.UserID, &p.DisplayName, &p.Headline, &p.Specialties, &p.Regions, &p.ExperienceYears, &p.RatingAvg, &p.RatingCount, &p.Verified, &p.GuidanceFeeDefault, &p.LeadTierPref); err != nil {
+		if err := rows.Scan(&p.UserID, &p.DisplayName, &p.Headline, &p.Specialties, &p.Regions, &p.Languages, &p.ExperienceYears, &p.RatingAvg, &p.RatingCount, &p.Verified, &p.GuidanceFeeDefault, &p.LeadTierPref); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -183,7 +183,7 @@ func (r *Repository) ListGuideProfiles(ctx context.Context, tx pgx.Tx) ([]GuideP
 	return out, rows.Err()
 }
 func (r *Repository) UpdateGuideProfile(ctx context.Context, tx pgx.Tx, id string, p GuideProfilePatch) error {
-	_, err := tx.Exec(ctx, `UPDATE crm.guide_profiles SET headline=COALESCE($2,headline),specialties=COALESCE($3,specialties),regions=COALESCE($4,regions),experience_years=COALESCE($5,experience_years),guidance_fee_default=COALESCE($6,guidance_fee_default),lead_tier_pref=COALESCE($7,lead_tier_pref) WHERE user_id=$1`, id, p.Headline, p.Specialties, p.Regions, p.ExperienceYears, p.GuidanceFeeDefault, p.LeadTierPref)
+	_, err := tx.Exec(ctx, `UPDATE crm.guide_profiles SET headline=COALESCE($2,headline),specialties=COALESCE($3,specialties),regions=COALESCE($4,regions),languages=COALESCE($5,languages),experience_years=COALESCE($6,experience_years),guidance_fee_default=COALESCE($7,guidance_fee_default),lead_tier_pref=COALESCE($8,lead_tier_pref) WHERE user_id=$1`, id, p.Headline, p.Specialties, p.Regions, p.Languages, p.ExperienceYears, p.GuidanceFeeDefault, p.LeadTierPref)
 	return err
 }
 
@@ -285,6 +285,27 @@ func (r *Repository) CancelRequestByStudent(ctx context.Context, tx pgx.Tx, stud
 	}
 	return &g, err
 }
+
+// ReleaseRequestByStudent returns an acquired guidance request to the open
+// marketplace so the student can pick a different guide. It refuses once an
+// application has been submitted — the work is already in flight.
+func (r *Repository) ReleaseRequestByStudent(ctx context.Context, tx pgx.Tx, studentID, id string) (*GuidanceRequest, error) {
+	var submitted bool
+	_ = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM crm.crm_students WHERE request_id=$1 AND stage IN ('submitted','payment_pending','locked','won'))`, id).Scan(&submitted)
+	if submitted {
+		return nil, ErrConflict
+	}
+	var g GuidanceRequest
+	err := tx.QueryRow(ctx, `UPDATE crm.guidance_requests SET status='requested',guide_id=NULL,claimed_at=NULL,decided_at=NULL WHERE id=$1 AND student_id=$2 AND status='acquired' RETURNING id::text,student_id::text,student_name,student_email,'',COALESCE(college_id::text,''),fee_credits,status::text,student_note,guide_note,created_at::text,''`, id, studentID).Scan(&g.ID, &g.StudentID, &g.StudentName, &g.StudentEmail, &g.GuideID, &g.CollegeID, &g.FeeCredits, &g.Status, &g.StudentNote, &g.GuideNote, &g.CreatedAt, &g.DecidedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrConflict
+	}
+	if err != nil {
+		return nil, err
+	}
+	_, _ = tx.Exec(ctx, `UPDATE crm.leads SET status='expired' WHERE guidance_request_id=$1 AND status IN ('open','acquired')`, id)
+	return &g, nil
+}
 func (r *Repository) CompleteRequest(ctx context.Context, tx pgx.Tx, guideID, crmID string) (*GuidanceRequest, error) {
 	var g GuidanceRequest
 	err := tx.QueryRow(ctx, `UPDATE crm.guidance_requests r SET status='completed',decided_at=now() FROM crm.crm_students cs WHERE cs.id=$1 AND cs.guide_id=$2 AND cs.request_id=r.id AND r.status='acquired' AND cs.stage IN ('submitted','payment_pending','locked','won') RETURNING r.id::text,r.student_id::text,r.student_name,r.student_email,COALESCE(r.guide_id::text,''),COALESCE(r.college_id::text,''),r.fee_credits,r.status::text,r.student_note,r.guide_note,r.created_at::text,COALESCE(r.decided_at::text,'')`, crmID, guideID).Scan(&g.ID, &g.StudentID, &g.StudentName, &g.StudentEmail, &g.GuideID, &g.CollegeID, &g.FeeCredits, &g.Status, &g.StudentNote, &g.GuideNote, &g.CreatedAt, &g.DecidedAt)
@@ -295,7 +316,7 @@ func (r *Repository) CompleteRequest(ctx context.Context, tx pgx.Tx, guideID, cr
 }
 
 func (r *Repository) ListCRM(ctx context.Context, tx pgx.Tx, guideID string) ([]CRMStudent, error) {
-	rows, err := tx.Query(ctx, `SELECT cs.id::text,cs.guide_id::text,cs.student_id::text,cs.student_name,cs.student_email,COALESCE(cs.request_id::text,''),COALESCE(cs.active_application_id::text,''),COALESCE(a.app_number,''),cs.stage::text,cs.notes_count,COALESCE(ag.granted,false),cs.last_activity_at::text,cs.created_at::text FROM crm.crm_students cs LEFT JOIN crm.access_grants ag ON ag.student_id=cs.student_id AND ag.guide_id=cs.guide_id LEFT JOIN admissions.applications a ON a.id=cs.active_application_id WHERE cs.guide_id=$1 ORDER BY cs.last_activity_at DESC`, guideID)
+	rows, err := tx.Query(ctx, `SELECT cs.id::text,cs.guide_id::text,cs.student_id::text,cs.student_name,cs.student_email,COALESCE(cs.request_id::text,''),COALESCE(cs.active_application_id::text,''),COALESCE(a.app_number,''),cs.stage::text,cs.notes_count,COALESCE(ag.granted AND (ag.expires_at IS NULL OR ag.expires_at > now()),false),COALESCE(ag.expires_at::text,''),cs.last_activity_at::text,cs.created_at::text FROM crm.crm_students cs LEFT JOIN crm.access_grants ag ON ag.student_id=cs.student_id AND ag.guide_id=cs.guide_id LEFT JOIN admissions.applications a ON a.id=cs.active_application_id WHERE cs.guide_id=$1 ORDER BY cs.last_activity_at DESC`, guideID)
 	if err != nil {
 		return nil, err
 	}
@@ -303,7 +324,7 @@ func (r *Repository) ListCRM(ctx context.Context, tx pgx.Tx, guideID string) ([]
 	out := []CRMStudent{}
 	for rows.Next() {
 		var c CRMStudent
-		if err := rows.Scan(&c.ID, &c.GuideID, &c.StudentID, &c.StudentName, &c.StudentEmail, &c.RequestID, &c.ActiveApplicationID, &c.ActiveApplicationNumber, &c.Stage, &c.NotesCount, &c.AccessGranted, &c.LastActivityAt, &c.CreatedAt); err != nil {
+		if err := rows.Scan(&c.ID, &c.GuideID, &c.StudentID, &c.StudentName, &c.StudentEmail, &c.RequestID, &c.ActiveApplicationID, &c.ActiveApplicationNumber, &c.Stage, &c.NotesCount, &c.AccessGranted, &c.AccessExpiresAt, &c.LastActivityAt, &c.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -312,7 +333,7 @@ func (r *Repository) ListCRM(ctx context.Context, tx pgx.Tx, guideID string) ([]
 }
 func (r *Repository) CRMStudent(ctx context.Context, tx pgx.Tx, guideID, id string) (*CRMStudent, []CRMNote, error) {
 	var c CRMStudent
-	err := tx.QueryRow(ctx, `SELECT cs.id::text,cs.guide_id::text,cs.student_id::text,cs.student_name,cs.student_email,COALESCE(cs.request_id::text,''),COALESCE(cs.active_application_id::text,''),COALESCE(a.app_number,''),cs.stage::text,cs.notes_count,COALESCE(ag.granted,false),cs.last_activity_at::text,cs.created_at::text FROM crm.crm_students cs LEFT JOIN crm.access_grants ag ON ag.student_id=cs.student_id AND ag.guide_id=cs.guide_id LEFT JOIN admissions.applications a ON a.id=cs.active_application_id WHERE cs.id=$1 AND cs.guide_id=$2`, id, guideID).Scan(&c.ID, &c.GuideID, &c.StudentID, &c.StudentName, &c.StudentEmail, &c.RequestID, &c.ActiveApplicationID, &c.ActiveApplicationNumber, &c.Stage, &c.NotesCount, &c.AccessGranted, &c.LastActivityAt, &c.CreatedAt)
+	err := tx.QueryRow(ctx, `SELECT cs.id::text,cs.guide_id::text,cs.student_id::text,cs.student_name,cs.student_email,COALESCE(cs.request_id::text,''),COALESCE(cs.active_application_id::text,''),COALESCE(a.app_number,''),cs.stage::text,cs.notes_count,COALESCE(ag.granted AND (ag.expires_at IS NULL OR ag.expires_at > now()),false),COALESCE(ag.expires_at::text,''),cs.last_activity_at::text,cs.created_at::text FROM crm.crm_students cs LEFT JOIN crm.access_grants ag ON ag.student_id=cs.student_id AND ag.guide_id=cs.guide_id LEFT JOIN admissions.applications a ON a.id=cs.active_application_id WHERE cs.id=$1 AND cs.guide_id=$2`, id, guideID).Scan(&c.ID, &c.GuideID, &c.StudentID, &c.StudentName, &c.StudentEmail, &c.RequestID, &c.ActiveApplicationID, &c.ActiveApplicationNumber, &c.Stage, &c.NotesCount, &c.AccessGranted, &c.LastActivityAt, &c.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil, ErrNotFound
 	}
@@ -365,7 +386,7 @@ func (r *Repository) StudentDashboard(ctx context.Context, tx pgx.Tx, studentID 
 	}
 	d := &StudentGuideDashboard{Requests: reqs}
 	var c CRMStudent
-	err = tx.QueryRow(ctx, `SELECT cs.id::text,cs.guide_id::text,g.display_name,cs.student_id::text,cs.student_name,cs.student_email,COALESCE(cs.request_id::text,''),COALESCE(cs.active_application_id::text,''),COALESCE(a.app_number,''),cs.stage::text,cs.notes_count,COALESCE(ag.granted,false),cs.last_activity_at::text,cs.created_at::text FROM crm.crm_students cs JOIN crm.guide_profiles g ON g.user_id=cs.guide_id LEFT JOIN crm.access_grants ag ON ag.student_id=cs.student_id AND ag.guide_id=cs.guide_id LEFT JOIN admissions.applications a ON a.id=cs.active_application_id WHERE cs.student_id=$1 ORDER BY cs.created_at DESC LIMIT 1`, studentID).Scan(&c.ID, &c.GuideID, &c.GuideName, &c.StudentID, &c.StudentName, &c.StudentEmail, &c.RequestID, &c.ActiveApplicationID, &c.ActiveApplicationNumber, &c.Stage, &c.NotesCount, &c.AccessGranted, &c.LastActivityAt, &c.CreatedAt)
+	err = tx.QueryRow(ctx, `SELECT cs.id::text,cs.guide_id::text,g.display_name,cs.student_id::text,cs.student_name,cs.student_email,COALESCE(cs.request_id::text,''),COALESCE(cs.active_application_id::text,''),COALESCE(a.app_number,''),cs.stage::text,cs.notes_count,COALESCE(ag.granted AND (ag.expires_at IS NULL OR ag.expires_at > now()),false),COALESCE(ag.expires_at::text,''),cs.last_activity_at::text,cs.created_at::text FROM crm.crm_students cs JOIN crm.guide_profiles g ON g.user_id=cs.guide_id LEFT JOIN crm.access_grants ag ON ag.student_id=cs.student_id AND ag.guide_id=cs.guide_id LEFT JOIN admissions.applications a ON a.id=cs.active_application_id WHERE cs.student_id=$1 ORDER BY cs.created_at DESC LIMIT 1`, studentID).Scan(&c.ID, &c.GuideID, &c.GuideName, &c.StudentID, &c.StudentName, &c.StudentEmail, &c.RequestID, &c.ActiveApplicationID, &c.ActiveApplicationNumber, &c.Stage, &c.NotesCount, &c.AccessGranted, &c.LastActivityAt, &c.CreatedAt)
 	if err == nil {
 		d.Enrollment = &c
 	} else if !errors.Is(err, pgx.ErrNoRows) {
@@ -373,8 +394,23 @@ func (r *Repository) StudentDashboard(ctx context.Context, tx pgx.Tx, studentID 
 	}
 	return d, nil
 }
+
+// accessWindow is the Assist Access lifetime (V4.0 §05): a student grant lets a
+// guide work the case for seven days, then the grant lapses on its own.
+const accessWindow = "7 days"
+
 func (r *Repository) SetAccess(ctx context.Context, tx pgx.Tx, studentID, guideID string, grant bool) error {
-	_, err := tx.Exec(ctx, `INSERT INTO crm.access_grants(student_id,guide_id,granted,granted_at,revoked_at) VALUES($1,$2,$3,now(),CASE WHEN $3 THEN NULL ELSE now() END) ON CONFLICT(student_id,guide_id) DO UPDATE SET granted=EXCLUDED.granted,granted_at=CASE WHEN EXCLUDED.granted THEN now() ELSE crm.access_grants.granted_at END,revoked_at=CASE WHEN EXCLUDED.granted THEN NULL ELSE now() END`, studentID, guideID, grant)
+	_, err := tx.Exec(ctx, `
+		INSERT INTO crm.access_grants(student_id,guide_id,granted,granted_at,expires_at,revoked_at)
+		VALUES($1,$2,$3,now(),
+		       CASE WHEN $3 THEN now() + $4::interval ELSE NULL END,
+		       CASE WHEN $3 THEN NULL ELSE now() END)
+		ON CONFLICT(student_id,guide_id) DO UPDATE SET
+			granted = EXCLUDED.granted,
+			granted_at = CASE WHEN EXCLUDED.granted THEN now() ELSE crm.access_grants.granted_at END,
+			expires_at = CASE WHEN EXCLUDED.granted THEN now() + $4::interval ELSE crm.access_grants.expires_at END,
+			revoked_at = CASE WHEN EXCLUDED.granted THEN NULL ELSE now() END`,
+		studentID, guideID, grant, accessWindow)
 	return err
 }
 func (r *Repository) GuideProfileJSON(ctx context.Context, tx pgx.Tx, studentID string) (json.RawMessage, error) {

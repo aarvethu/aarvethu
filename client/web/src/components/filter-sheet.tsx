@@ -36,9 +36,11 @@ export const FilterSheet: React.FC<{
   onMinFee?: (v: number) => void;
   courseLevel?: string;
   onCourseLevel?: (v: string) => void;
-  // Degree + branch (migration 086) — same exact taxonomy selects as the desktop
-  // sidebar, so a phone user can reach "B.Tech → Computer Science" too. Optional
-  // so other callers of this sheet keep working.
+  // Discipline → degree → branch (migrations 086 + 109) — same exact taxonomy
+  // selects as the desktop sidebar, so a phone user can reach "Engineering →
+  // B.Tech → Computer Science" too. Optional so other callers keep working.
+  discipline?: string;
+  onDiscipline?: (v: string) => void;
   degree?: string;
   onDegree?: (v: string) => void;
   branch?: string;
@@ -57,7 +59,7 @@ export const FilterSheet: React.FC<{
   open, onClose, query, onQuery, state, onState, ownership, onOwnership,
   type, onType, sort, onSort, maxFee, onMaxFee, minFee = 0, onMinFee,
   courseLevel = '', onCourseLevel, hostel, onHostel,
-  degree = '', onDegree, branch = '', onBranch,
+  discipline = '', onDiscipline, degree = '', onDegree, branch = '', onBranch,
   openOnly, onOpenOnly, availOnly, onAvailOnly, states, types, onApply, onClear,
 }) => {
   // Degree/branch options are read from the platform-owned taxonomy so the phone
@@ -66,7 +68,11 @@ export const FilterSheet: React.FC<{
   // is always mounted (the sheet is a controlled overlay), and a conditional hook
   // would be called on some renders and not others.
   const { data: taxonomy } = useCourseDefinitions();
-  const degrees = [...new Set((taxonomy?.definitions ?? []).filter((d) => d.active).map((d) => d.degree))]
+  const disciplines = [...new Set((taxonomy?.definitions ?? []).filter((d) => d.active).map((d) => d.discipline))]
+    .sort((a, b) => a.localeCompare(b));
+  const degrees = [...new Set((taxonomy?.definitions ?? [])
+    .filter((d) => d.active && (!discipline || d.discipline === discipline))
+    .map((d) => d.degree))]
     .sort((a, b) => a.localeCompare(b));
   const branches = [...new Set((taxonomy?.definitions ?? [])
     .filter((d) => d.active && (!degree || d.degree === degree))
@@ -185,6 +191,28 @@ export const FilterSheet: React.FC<{
           </div>
           {degrees.length > 0 && (
             <>
+              {disciplines.length > 1 && (
+                <div>
+                  <label className="text-xs font-medium block mb-1" style={{ color: T.body }}>
+                    Discipline
+                  </label>
+                  <TSelect
+                    value={disciplines.includes(discipline) ? discipline : ''}
+                    onChange={(e) => {
+                      // Degree and branch below a changed discipline are
+                      // meaningless, so clear them rather than combining.
+                      if ((e.target.value || '') !== discipline) {
+                        onDegree?.('');
+                        onBranch?.('');
+                      }
+                      onDiscipline?.(e.target.value);
+                    }}
+                  >
+                    <option value="">Any discipline</option>
+                    {disciplines.map((d) => <option key={d} value={d}>{d}</option>)}
+                  </TSelect>
+                </div>
+              )}
               <div>
                 <label className="text-xs font-medium block mb-1" style={{ color: T.body }}>
                   Degree

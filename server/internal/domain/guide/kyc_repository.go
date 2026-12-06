@@ -50,7 +50,7 @@ func (r *Repository) GuideOnboarding(ctx context.Context, tx pgx.Tx, guideID str
 	err := tx.QueryRow(ctx, `
 		SELECT gp.verification_status::text,
 		       to_char(gp.verification_status_at, 'YYYY-MM-DD"T"HH24:MI:SSOF'),
-		       gp.verification_reason, gp.verified,
+		       gp.verification_reason, COALESCE(gp.correction_note, ''), gp.verified,
 		       gp.agreement_version, gp.agreement_accepted_at IS NOT NULL,
 		       COALESCE(gp.office_latitude, 0), COALESCE(gp.office_longitude, 0),
 		       COALESCE(gp.office_accuracy_m, 0), gp.office_captured_at IS NOT NULL,
@@ -60,7 +60,7 @@ func (r *Repository) GuideOnboarding(ctx context.Context, tx pgx.Tx, guideID str
 		  FROM crm.guide_profiles gp
 		 WHERE gp.user_id = $1`, guideID).
 		Scan(&o.VerificationStatus, &o.StatusChangedAt, &o.VerificationReason,
-			&o.Verified, &o.AgreementVersion, &o.AgreementAccepted,
+			&o.CorrectionNote, &o.Verified, &o.AgreementVersion, &o.AgreementAccepted,
 			&o.OfficeLatitude, &o.OfficeLongitude, &o.OfficeAccuracyM,
 			&o.HasOfficeLocation, &o.OfficeCapturedAt, &o.OfficePhotoFileName,
 			&o.HomeBased, &o.ManualReviewRequested)
@@ -170,8 +170,27 @@ func (r *Repository) SetGuideVerificationStatus(ctx context.Context, tx pgx.Tx, 
 		   SET verification_status = $2::crm_guide_verification_status,
 		       verification_status_at = now(),
 		       verification_reason = $3,
-		       verified = ($2 = 'approved')
+		       verified = ($2 = 'approved'),
+		       correction_note = CASE WHEN $2 = 'approved' THEN '' ELSE correction_note END,
+		       submitted_at = CASE WHEN $2 = 'in_review' THEN now() ELSE submitted_at END,
+		       guide_code = CASE WHEN $2 = 'approved'
+		                         THEN COALESCE(guide_code, 'GD-' || lpad(nextval('crm.guide_code_seq')::text, 4, '0'))
+		                         ELSE guide_code END
 		 WHERE user_id = $1`, guideID, status, reason)
+	return err
+}
+
+// RequestGuideCorrection returns a submitted guide to the correction loop with
+// a note the guide sees on their console.
+func (r *Repository) RequestGuideCorrection(ctx context.Context, tx pgx.Tx, guideID, note string) error {
+	_, err := tx.Exec(ctx, `
+		UPDATE crm.guide_profiles
+		   SET verification_status = 'correction_requested',
+		       verification_status_at = now(),
+		       verification_reason = $2,
+		       correction_note = $2,
+		       verified = false
+		 WHERE user_id = $1`, guideID, note)
 	return err
 }
 
@@ -299,7 +318,8 @@ func (r *Repository) ListGuideVerifications(ctx context.Context, tx pgx.Tx) ([]G
 		SELECT gp.user_id::text, u.name, u.email::text, gp.headline,
 		       gp.verification_status::text,
 		       to_char(gp.verification_status_at, 'YYYY-MM-DD"T"HH24:MI:SSOF'),
-		       gp.verification_reason, gp.verified,
+		       gp.verification_reason, COALESCE(gp.correction_note, ''),
+		       gp.verified, COALESCE(gp.guide_code, ''),
 		       gp.agreement_version, gp.agreement_accepted_at IS NOT NULL,
 		       EXISTS(SELECT 1 FROM crm.guide_kyc_documents d
 		               WHERE d.guide_id = gp.user_id AND d.is_current),
@@ -325,7 +345,7 @@ func (r *Repository) ListGuideVerifications(ctx context.Context, tx pgx.Tx) ([]G
 		var v GuideVerificationRow
 		if err := rows.Scan(&v.GuideID, &v.Name, &v.Email, &v.Headline,
 			&v.VerificationStatus, &v.StatusChangedAt, &v.VerificationReason,
-			&v.Verified, &v.AgreementVersion, &v.AgreementAccepted,
+			&v.Verified, &v.GuideCode, &v.AgreementVersion, &v.AgreementAccepted,
 			&v.HasCurrentKYC, &v.HomeBased, &v.ManualReview,
 			&v.HasOfficeLocation, &v.OfficeLatitude, &v.OfficeLongitude,
 			&v.OfficeAccuracyM, &v.OfficePhotoFile, &v.SelfieUploaded); err != nil {
@@ -362,7 +382,8 @@ func (r *Repository) GetGuideVerification(ctx context.Context, tx pgx.Tx, guideI
 		SELECT gp.user_id::text, u.name, u.email::text, gp.headline,
 		       gp.verification_status::text,
 		       to_char(gp.verification_status_at, 'YYYY-MM-DD"T"HH24:MI:SSOF'),
-		       gp.verification_reason, gp.verified,
+		       gp.verification_reason, COALESCE(gp.correction_note, ''),
+		       gp.verified, COALESCE(gp.guide_code, ''),
 		       gp.agreement_version, gp.agreement_accepted_at IS NOT NULL,
 		       EXISTS(SELECT 1 FROM crm.guide_kyc_documents d
 		               WHERE d.guide_id = gp.user_id AND d.is_current),
@@ -378,7 +399,7 @@ func (r *Repository) GetGuideVerification(ctx context.Context, tx pgx.Tx, guideI
 		  JOIN platform.users u ON u.id = gp.user_id
 		 WHERE gp.user_id = $1`, guideID).
 		Scan(&v.GuideID, &v.Name, &v.Email, &v.Headline, &v.VerificationStatus,
-			&v.StatusChangedAt, &v.VerificationReason, &v.Verified,
+			&v.StatusChangedAt, &v.VerificationReason, &v.CorrectionNote, &v.Verified, &v.GuideCode,
 			&v.AgreementVersion, &v.AgreementAccepted, &v.HasCurrentKYC,
 			&v.HomeBased, &v.ManualReview, &v.HasOfficeLocation,
 			&v.OfficeLatitude, &v.OfficeLongitude, &v.OfficeAccuracyM,

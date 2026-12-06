@@ -16,11 +16,30 @@ import { useRoleGate } from '@/components/need-login';
 import { useAuth } from '@/lib/auth-context';
 import { STATUS_LABEL } from '@/lib/admissions-constants';
 import { useApplications } from '@/features/admissions/hooks';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api-client';
+import { C } from '@/lib/tokens';
 import { useStudentProfile } from '@/features/student/hooks';
 import { KycDocumentsCard, useKYCDocuments } from '@/features/student/kyc-upload';
 
 function value(v?: string | null) {
   return v && v.trim() ? v : '—';
+}
+
+// DigiLockerNotice reports the V4 §02/§03 issuer hook state. Manual vault
+// upload ships first; the hook says "enabled" only once the server config
+// carries an issuer URL.
+function DigiLockerNotice() {
+  const { data } = useQuery({
+    queryKey: ['digilocker-issuer'],
+    queryFn: () => api<{ enabled: boolean; message?: string }>('/student/digilocker/issuer'),
+  });
+  if (!data || data.enabled) return null;
+  return (
+    <p className="rounded-2xl border p-3 text-sm" style={{ borderColor: C.border, color: C.body }}>
+      {data.message ?? 'Upload documents in your vault. DigiLocker is not enabled.'}
+    </p>
+  );
 }
 
 function shortDate(iso?: string | null) {
@@ -184,6 +203,7 @@ export function AdmissionPassport() {
           </StudentCard>
         </div>
 
+        <DigiLockerNotice />
         <KycDocumentsCard />
 
         <StudentCard className="p-6">
