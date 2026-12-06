@@ -78,6 +78,12 @@ DB_MAINT_DSN=postgresql://<NEON_USER>:<NEON_PASSWORD>@<EP_ID>.<REGION>.aws.neon.
 PGPOOL_MAX_CONNS=10
 PGPOOL_MIN_CONNS=2
 PG_STATEMENT_TIMEOUT=8s
+# Cold-start budget for the boot connect (dial + ping + retries). A suspended
+# Neon compute needs several seconds to wake, so this must stay well above the
+# former fixed 10s deadline. DB_CONNECT_ATTEMPTS bounds the retry count, with
+# exponential backoff (1s, 2s, 4s, 8s) inside the same budget.
+DB_CONNECT_TIMEOUT=30s
+DB_CONNECT_ATTEMPTS=5
 # Keep a scale-to-zero Neon compute awake for the API process lifetime. pgxpool
 # never pings idle connections on its own, so without this the first request
 # after an idle period pays the full cold-wake penalty. 0 disables the loop.
@@ -253,8 +259,14 @@ cross-region latency (Neon in `us-east-2` vs Render Singapore), the per-request
 DB round trips on the login path, and the cold-wake ping penalty.
 
 **Code fixes already in place:**
+- `DB_CONNECT_TIMEOUT` (default `30s`) + `DB_CONNECT_ATTEMPTS` (default `5`) —
+  the boot connect/ping gets a 30s budget and retries with exponential backoff
+  (`1s, 2s, 4s, 8s`) instead of failing on the old fixed 10s deadline; the pool
+  recycles idle sockets at 5 min and health-checks every 30s
+  (`db.NewPostgres`).
 - `DB_KEEPALIVE_INTERVAL` (default `60s`) — the server pings the pool on a
-  ticker so the compute never suspends while the API runs (`db.StartKeepalive`).
+  ticker so the compute never suspends while the API runs (`db.StartKeepalive`);
+  each ping now has a 15s bound so the wake itself does not read as a failure.
 - Auth bootstrap POSTs use a 15s deadline and retry a timeout once, so a
   residual cold wake self-heals without a manual second click (`lib/api-client.ts`).
 - Login/OTP issue session + audit and run the RLS-scoped user lookup as

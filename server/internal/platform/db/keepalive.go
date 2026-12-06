@@ -32,7 +32,7 @@ func StartKeepalive(ctx context.Context, pool *pgxpool.Pool, interval time.Durat
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				pingCtx, pingCancel := context.WithTimeout(ctx, defaultTimeout)
+				pingCtx, pingCancel := context.WithTimeout(ctx, keepalivePingTimeout)
 				if err := pool.Ping(pingCtx); err != nil {
 					slog.Warn("db keepalive ping failed", "error", err)
 				}

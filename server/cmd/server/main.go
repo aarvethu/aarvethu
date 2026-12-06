@@ -58,7 +58,11 @@ func main() {
 			"remediation", "set OTP_EMAIL_SECRET to the same value as client/web/.env (Vercel) and the Render dashboard; locally in server/.env")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	// The boot connect gets its own bounded budget (DB_CONNECT_TIMEOUT, default
+	// 30s) because a suspended Neon compute needs several seconds to wake; the
+	// former fixed 10s deadline failed the first deploy after an idle period.
+	// NewPostgres retries inside the same budget.
+	ctx, cancel := context.WithTimeout(context.Background(), cfg.DB.ConnectTimeout)
 	defer cancel()
 
 	pool, err := db.NewPostgres(ctx, cfg.DB)

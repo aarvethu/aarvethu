@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"testing"
+	"time"
 )
 
 // unsetEnv clears key for the duration of the test and restores the original
@@ -191,5 +192,52 @@ func TestLoadAuditLogRejectsShortPurge(t *testing.T) {
 				t.Fatalf("Load() accepted AUDIT_LOG_RETENTION_DAYS=%s; the audit purge window must be at least 30 days", v)
 			}
 		})
+	}
+}
+
+// TestLoadDBConnectTimeout pins the Neon cold-start budget: the boot connect
+// defaults to 30s (the old fixed 10s caller deadline failed the first deploy
+// after the compute suspended), stays overridable, and never validates to a
+// zero budget or zero attempts.
+func TestLoadDBConnectTimeout(t *testing.T) {
+	setRequiredEnv(t, "production")
+	unsetEnv(t, "DB_CONNECT_TIMEOUT")
+	unsetEnv(t, "DB_CONNECT_ATTEMPTS")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error: %v", err)
+	}
+	if got := cfg.DB.ConnectTimeout; got != 30*time.Second {
+		t.Errorf("DB.ConnectTimeout default = %v, want 30s", got)
+	}
+	if got := cfg.DB.ConnectAttempts; got != 5 {
+		t.Errorf("DB.ConnectAttempts default = %d, want 5", got)
+	}
+
+	t.Setenv("DB_CONNECT_TIMEOUT", "45s")
+	t.Setenv("DB_CONNECT_ATTEMPTS", "3")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Load() with override error: %v", err)
+	}
+	if got := cfg.DB.ConnectTimeout; got != 45*time.Second {
+		t.Errorf("DB.ConnectTimeout override = %v, want 45s", got)
+	}
+	if got := cfg.DB.ConnectAttempts; got != 3 {
+		t.Errorf("DB.ConnectAttempts override = %d, want 3", got)
+	}
+
+	for _, tc := range []struct{ key, value string }{
+		{"DB_CONNECT_TIMEOUT", "0s"},
+		{"DB_CONNECT_ATTEMPTS", "0"},
+	} {
+		setRequiredEnv(t, "production")
+		unsetEnv(t, "DB_CONNECT_TIMEOUT")
+		unsetEnv(t, "DB_CONNECT_ATTEMPTS")
+		t.Setenv(tc.key, tc.value)
+		if _, err := Load(); err == nil {
+			t.Errorf("Load() accepted %s=%s, want validation error", tc.key, tc.value)
+		}
 	}
 }

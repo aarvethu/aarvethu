@@ -127,6 +127,15 @@ type DBConfig struct {
 	MaxConns         int
 	MinConns         int
 	StatementTimeout time.Duration
+	// ConnectTimeout bounds the whole boot connect sequence (dial + ping and
+	// every retry between them). A suspended Neon compute needs several seconds
+	// to wake, so the former fixed 10s caller deadline failed the first deploy
+	// after an idle period. DB_CONNECT_TIMEOUT, default 30s.
+	ConnectTimeout time.Duration
+	// ConnectAttempts is the maximum number of connect+ping attempts at boot,
+	// separated by exponential backoff. 1 disables retries.
+	// DB_CONNECT_ATTEMPTS, default 5.
+	ConnectAttempts int
 	// KeepaliveInterval is how often the server pings Postgres to keep a
 	// scale-to-zero compute (Neon) awake. pgxpool's own health check only
 	// destroys expired connections; it never pings idle ones, so without this
@@ -282,6 +291,8 @@ func Load() (*Config, error) {
 			MaxConns:          getEnvInt("PGPOOL_MAX_CONNS", 25),
 			MinConns:          getEnvInt("PGPOOL_MIN_CONNS", 5),
 			StatementTimeout:  getEnvDuration("PG_STATEMENT_TIMEOUT", 8*time.Second),
+			ConnectTimeout:    getEnvDuration("DB_CONNECT_TIMEOUT", 30*time.Second),
+			ConnectAttempts:   getEnvInt("DB_CONNECT_ATTEMPTS", 5),
 			KeepaliveInterval: getEnvDuration("DB_KEEPALIVE_INTERVAL", 60*time.Second),
 		},
 		Valkey: ValkeyConfig{
@@ -373,6 +384,15 @@ func Load() (*Config, error) {
 func (c *Config) validate() error {
 	if c.DB.DSN == "" {
 		return fmt.Errorf("DB_DSN is required")
+	}
+	// A zero/negative budget would cancel the boot connect immediately and a
+	// zero attempt count would skip the ping entirely, so reject both rather
+	// than booting a pool that was never proven reachable.
+	if c.DB.ConnectTimeout <= 0 {
+		return fmt.Errorf("DB_CONNECT_TIMEOUT must be greater than 0")
+	}
+	if c.DB.ConnectAttempts < 1 {
+		return fmt.Errorf("DB_CONNECT_ATTEMPTS must be at least 1")
 	}
 	if c.JWT.Secret == "" {
 		return fmt.Errorf("JWT_SECRET is required")

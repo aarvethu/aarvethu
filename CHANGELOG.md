@@ -6,6 +6,55 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-06c — Neon cold-start: boot connect timeout + bounded retry
+
+**Request.** Fix the Neon serverless cold-start timeout during server startup:
+raise the initial connect/ping budget from 10s to at least 30s (configurable),
+retry with bounded exponential backoff before a fatal startup error, and make
+the pgxpool settings work cleanly with Neon's pooler / suspend behaviour.
+
+**Cause.** `cmd/server/main.go` built a fixed 10s context and
+`db.NewPostgres` pinged once inside it. A suspended Neon compute needs several
+seconds to wake, so the first deploy after an idle period (and the boot that
+follows a suspend) failed the single ping and exited. Separately, the pool kept
+the pgx defaults (`MaxConnIdleTime` = 30 min, `HealthCheckPeriod` = 60s) and the
+keepalive ping used the same 5s bound as a trivial health check, so the very
+ping that wakes the compute could report a failure.
+
+**Files.** `server/internal/platform/config/config.go` (+ `config_test.go`);
+`server/internal/platform/db/postgres.go` (+ `postgres_test.go`);
+`server/internal/platform/db/keepalive.go`; `server/cmd/server/main.go`;
+`docs/DEPLOYMENT.md`.
+
+**What.**
+- `DB_CONNECT_TIMEOUT` (default `30s`) and `DB_CONNECT_ATTEMPTS` (default `5`)
+  on `config.DBConfig`; `validate()` rejects a non-positive budget or a zero
+  attempt count instead of booting an unproven pool.
+- `db.NewPostgres` wraps the boot connect in that budget and runs
+  `pingWithRetry`: exponential backoff `1s, 2s, 4s, 8s` (capped), stop on
+  success, attempt exhaustion or the shared deadline. Each failed attempt logs
+  the attempt number, cap and delay — never the DSN (pgx reports host/user/
+  database only, and the password never crosses this path).
+- `buildPostgresConfig` now sets `MaxConnIdleTime = 5m` (matches Neon's default
+  autosuspend window), `HealthCheckPeriod = 30s` (evict dead sockets sooner than
+  pgxpool's 1 min) and `ConnConfig.ConnectTimeout` from `DB_CONNECT_TIMEOUT`, so
+  a stale `connect_timeout` in a dashboard DSN cannot cap the boot dial at 10s.
+- `cmd/server` boots on `cfg.DB.ConnectTimeout` instead of the fixed 10s.
+- Keepalive pings get a 15s bound (`keepalivePingTimeout`) so a cold wake is not
+  logged as a failure; the 60s ticker itself is unchanged.
+
+**Preserved.** Query execution mode (`QueryExecModeExec`), pool sizing
+(`PGPOOL_MAX_CONNS`/`MIN_CONNS`), the config → pool → router → listen order, the
+`db.StartKeepalive` API and interval, and the fatal error after the budget is
+spent. No migration, no schema or API change.
+
+**Tests.** `TestLoadDBConnectTimeout` (defaults + overrides + validation),
+`TestBuildPostgresConfigNeonColdStartTunables`, and
+`TestPingWithRetry{RecoversFromTransientFailure,StopsAtAttemptBudget,RespectsDeadline}`
+pin the retry loop and the 30s budget.
+
+---
+
 ## 2026-12-06b — Email OTP 502: runtime QA flag + SMTP credential handling
 
 **Request.** `/api/auth/email/otp/request` returned 502 with Gmail
