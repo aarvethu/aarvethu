@@ -18,7 +18,8 @@ import { isEmail, isRole, normalizeEmail } from '@/lib/otp/validator';
 import { isInstitutionalEmail, INSTITUTIONAL_EMAIL_MESSAGE, INSTITUTIONAL_EMAIL_CODE } from '@/lib/college-email';
 import { isRegisteredCollegeEmail } from '@/lib/otp/college-guard';
 import { storeOTP, otpStoreBackend } from '@/lib/otp/otp-store';
-import { isDevOtpEnabled, devOtpCode } from '@/lib/otp/dev-mode';
+import { isDevOtpEnabled, devOtpCode, qaTestAccountsEnabled } from '@/lib/otp/dev-mode';
+import { isQaTestEmail } from '@/lib/otp/qa-accounts';
 import { sendOTP } from '@/lib/otp/mailer';
 import { otpEmailHtml, otpEmailText, OTP_SUBJECT } from '@/lib/otp/template';
 import {
@@ -101,6 +102,14 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (isDevOtpEnabled()) {
     console.warn(JSON.stringify({ event: 'otp_request_dev_bypass', role, ip_class: ipClass(ip) }));
     return NextResponse.json({ status: 'sent', dev: true, dev_code: devOtpCode() });
+  }
+
+  // Visual-QA allowlist (user-directed 2026-12-06): an allowlisted QA mailbox
+  // gets no SMTP call at all — the verify handler accepts the fixed code. Any
+  // other address still goes through generation + delivery.
+  if (qaTestAccountsEnabled() && isQaTestEmail(email)) {
+    console.warn(JSON.stringify({ event: 'otp_request_qa_skip_send', role, ip_class: ipClass(ip) }));
+    return NextResponse.json({ status: 'sent', qa: true });
   }
 
   const cfg = getConfig();

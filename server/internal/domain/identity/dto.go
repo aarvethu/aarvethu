@@ -101,6 +101,11 @@ type EmailOTPMintRequest struct {
 	// are always-long. The field is retained for one release so in-flight Vercel
 	// deployments and old mobile builds still decode; hard-delete next release.
 	RememberMe bool `json:"rememberMe,omitempty"`
+	// QATestBypass is set by the Vercel verify handler when it accepted the dev
+	// OTP under the visual-QA allowlist (user-directed 2026-12-06). The bridge
+	// re-checks the allowlist server-side: with the flag off, or for any email
+	// outside it, the mint is refused 403.
+	QATestBypass bool `json:"qa_test_bypass,omitempty"`
 }
 
 // GoogleMintRequest is the body for POST /auth/google/mint — the internal

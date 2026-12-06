@@ -36,7 +36,8 @@ import { ApiTransportError, RateLimitError } from '@/lib/api-client';
 import { consumePendingRedirect } from '@/lib/auth-redirect';
 import { roleHome, roleLabel } from '@/lib/roles';
 import { GoogleStudentAuth, googleStudentEnabled } from '@/components/google-student-auth';
-import { isDevOtpEnabled, devOtpCode } from '@/lib/otp/dev-mode';
+import { isDevOtpEnabled, devOtpCode, qaTestAccountsEnabled } from '@/lib/otp/dev-mode';
+import { QA_TEST_OTP } from '@/lib/otp/qa-accounts';
 import logoUrl from '@/assets/logo.webp';
 import loginImageUrl from '@/assets/login-illustration.jpg';
 import { StudentCard } from '@/components/ui/student-card';
@@ -387,17 +388,20 @@ export default function LoginPage() {
                 </Btn>
               )}
 
-              {/* Local development only (NODE_ENV !== production). Signs a
-                  seeded student in with email + OTP_DEV_CODE, bypassing Google
-                  and SMTP. Inert on every deployed build. */}
-              {isDevOtpEnabled() && (
+              {/* Two non-Google sign-in paths share this panel:
+                  - local development (NODE_ENV !== production): any seeded
+                    account, email + OTP_DEV_CODE, no SMTP;
+                  - visual QA (NEXT_PUBLIC_QA_TEST_ACCOUNTS_ENABLED=true): the
+                    five hardcoded QA emails on a deployed build, fixed code
+                    only, no SMTP. Hidden by default (2026-12-06). */}
+              {(isDevOtpEnabled() || qaTestAccountsEnabled()) && (
                 <div className="rounded-2xl border border-dashed px-3 py-3" style={{ borderColor: C.border }}>
                   <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: C.body }}>
-                    Development sign-in
+                    {isDevOtpEnabled() ? 'Development sign-in' : 'QA test sign-in'}
                   </p>
                   {!otpSent ? (
                     <Btn full className="mt-2 min-h-[44px]" variant="outline" onClick={continueEmail} disabled={busy}>
-                      Send dev login code
+                      {isDevOtpEnabled() ? 'Send dev login code' : 'Send QA login code'}
                     </Btn>
                   ) : (
                     <div className="mt-2 space-y-3">
@@ -405,7 +409,7 @@ export default function LoginPage() {
                         <TInput
                           value={otp}
                           onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, OTP_LENGTH))}
-                          placeholder={`Dev code: ${devOtpCode()}`}
+                          placeholder={`Dev code: ${isDevOtpEnabled() ? devOtpCode() : QA_TEST_OTP}`}
                           inputMode="numeric"
                           autoComplete="one-time-code"
                         />
@@ -416,7 +420,9 @@ export default function LoginPage() {
                     </div>
                   )}
                   <p className="mt-2 text-[11px]" style={{ color: C.body }}>
-                    Local only — no email is sent. Use {devOtpCode()} for a seeded account.
+                    {isDevOtpEnabled()
+                      ? `Local only — no email is sent. Use ${devOtpCode()} for a seeded account.`
+                      : `QA only — ${QA_TEST_OTP} works for the five seeded test accounts. No email is sent.`}
                   </p>
                 </div>
               )}

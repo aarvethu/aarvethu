@@ -45,6 +45,12 @@ type Config struct {
 	// governs cookie Secure/CSRF). Defaults on; set OTP_MOCK_ENABLED=false to
 	// disable.
 	OTPMockEnabled bool
+	// QATestAccountsEnabled is the visual-QA allowlist flag (user-directed
+	// 2026-12-06). When true, the OTP dev code is accepted for the five seeded
+	// QA accounts ONLY (internal/platform/qaaccounts), in any environment,
+	// without touching the global OTPMockEnabled gate. Every other account
+	// keeps the normal Firebase/email verification path. Default false.
+	QATestAccountsEnabled bool
 	// Firebase verifies student mobile numbers: the client completes Firebase
 	// Phone Auth and the server validates the resulting ID token against
 	// Google's JWKS. Only the project id is needed (no service-account key).
@@ -332,6 +338,10 @@ func Load() (*Config, error) {
 		// true in a production env file can never activate the 123456 bypass.
 		OTPDevCode:     getEnv("OTP_DEV_CODE", "123456"),
 		OTPMockEnabled: getEnvBool("OTP_MOCK_ENABLED", true) && env != "production",
+		// Visual QA allowlist (2026-12-06): a separate, explicit switch that
+		// only ever grants the dev OTP to the five seeded accounts. It is NOT
+		// affected by the production OTP-mock gate above.
+		QATestAccountsEnabled: getEnvBool("QA_TEST_ACCOUNTS_ENABLED", false),
 		Firebase: FirebaseConfig{
 			ProjectID: getEnv("FIREBASE_PROJECT_ID", ""),
 		},
@@ -405,6 +415,13 @@ func (c *Config) validate() error {
 	}
 	if _, _, err := parseHHMM(c.AuditLog.PruneAt); err != nil {
 		return fmt.Errorf("AUDIT_LOG_PRUNE_AT: %w", err)
+	}
+	// A visual-QA allowlist in production is permitted but must be loud: it
+	// weakens verification for those five accounts only, so an operator has to
+	// see it in the boot log and remember to set QA_TEST_ACCOUNTS_ENABLED=false
+	// after the walkthrough (user-directed 2026-12-06).
+	if c.QATestAccountsEnabled && c.IsProduction() {
+		fmt.Fprintln(os.Stderr, "WARN: QA_TEST_ACCOUNTS_ENABLED=true in production — the dev OTP is accepted for the five seeded QA accounts only; disable it after visual QA")
 	}
 	// In development, external integration keys (R2, Razorpay,
 	// bank encryption) are optional — their services fall back to mock mode.

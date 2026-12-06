@@ -41,6 +41,11 @@ type Service struct {
 	otpDevCode     string
 	otpMockEnabled bool
 	isProduction   bool
+	// qaTestAccountsEnabled is the visual-QA allowlist switch (user-directed
+	// 2026-12-06). It is independent of otpMockEnabled: when true, the dev OTP
+	// code is accepted for the five seeded QA accounts only (qaaccounts), even
+	// in production. Every other account keeps the normal path.
+	qaTestAccountsEnabled bool
 	// firebase verifies the ID token produced by Firebase Phone Auth for the
 	// student mobile-verification gate.
 	firebase *FirebaseVerifier
@@ -57,14 +62,15 @@ type Claimer interface {
 	ClaimLandingRequests(ctx context.Context, tx pgx.Tx, userID, mobile string) error
 }
 
-func NewService(repo *Repository, cfg config.JWTConfig, otpDevCode string, otpMockEnabled bool, firebase *FirebaseVerifier, isProduction bool) *Service {
+func NewService(repo *Repository, cfg config.JWTConfig, otpDevCode string, otpMockEnabled, qaTestAccountsEnabled bool, firebase *FirebaseVerifier, isProduction bool) *Service {
 	return &Service{
-		repo:           repo,
-		cfg:            cfg,
-		otpDevCode:     otpDevCode,
-		otpMockEnabled: otpMockEnabled,
-		firebase:       firebase,
-		isProduction:   isProduction,
+		repo:                  repo,
+		cfg:                   cfg,
+		otpDevCode:            otpDevCode,
+		otpMockEnabled:        otpMockEnabled,
+		qaTestAccountsEnabled: qaTestAccountsEnabled,
+		firebase:              firebase,
+		isProduction:          isProduction,
 	}
 }
 

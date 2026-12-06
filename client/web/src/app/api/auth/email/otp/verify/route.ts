@@ -14,7 +14,8 @@ import { isEmail, isRole, isOtpCode, normalizeEmail } from '@/lib/otp/validator'
 import { isInstitutionalEmail, INSTITUTIONAL_EMAIL_MESSAGE, INSTITUTIONAL_EMAIL_CODE } from '@/lib/college-email';
 import { isRegisteredCollegeEmail } from '@/lib/otp/college-guard';
 import { consumeOTP, otpStoreBackend } from '@/lib/otp/otp-store';
-import { isDevOtpEnabled, devOtpCode } from '@/lib/otp/dev-mode';
+import { isDevOtpEnabled, devOtpCode, qaTestAccountsEnabled } from '@/lib/otp/dev-mode';
+import { isQaTestEmail, QA_TEST_OTP } from '@/lib/otp/qa-accounts';
 import { mintSession } from '@/lib/otp/bridge';
 import {
   limitAllShared,
@@ -102,11 +103,20 @@ export async function POST(request: Request): Promise<NextResponse> {
   const strikeKey = `strike:em:${hashOTP(email)}`;
   const backend = otpStoreBackend();
 
+  // Visual-QA allowlist (user-directed 2026-12-06): with the flag on, the fixed
+  // code is accepted for the five hardcoded QA emails ONLY — no stored record,
+  // no mail. Any other address falls through to the real consume path, where
+  // the same code is just a wrong code.
+  const qaBypass = qaTestAccountsEnabled() && isQaTestEmail(email) && payload.otp === QA_TEST_OTP;
+
   let result;
   if (isDevOtpEnabled() && payload.otp === devOtpCode()) {
     // Local development only: accept the fixed dev code with no stored record.
     // NODE_ENV is production on every deployed build, so this is inert there.
     console.warn(JSON.stringify({ event: 'otp_verify_dev_bypass', role, ip_class: ipClass(ip) }));
+    result = 'ok';
+  } else if (qaBypass) {
+    console.warn(JSON.stringify({ event: 'otp_verify_qa_bypass', role, ip_class: ipClass(ip) }));
     result = 'ok';
   } else {
     try {
@@ -132,7 +142,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   // A proven mailbox clears its strike record.
   await strikeClear(strikeKey);
 
-  const minted = await mintSession(email, role);
+  const minted = await mintSession(email, role, { qaTestBypass: qaBypass });
   if (!minted.ok) {
     return NextResponse.json(
       {

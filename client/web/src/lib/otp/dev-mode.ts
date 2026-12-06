@@ -21,3 +21,12 @@ export function isDevOtpEnabled(): boolean {
 export function devOtpCode(): string {
   return process.env.OTP_DEV_CODE || process.env.NEXT_PUBLIC_OTP_DEV_CODE || '123456';
 }
+
+// Visual-QA allowlist switch (user-directed 2026-12-06). Unlike isDevOtpEnabled
+// this is NOT gated on NODE_ENV: it exists precisely so the five seeded QA
+// accounts can sign in on a production deployment. It grants the fixed code to
+// nothing but the hardcoded allowlist in lib/otp/qa-accounts.ts, and the Go
+// bridge re-checks the same list before minting a session.
+export function qaTestAccountsEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_QA_TEST_ACCOUNTS_ENABLED === 'true';
+}

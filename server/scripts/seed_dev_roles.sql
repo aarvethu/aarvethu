@@ -23,7 +23,11 @@ INSERT INTO catalog.colleges
   (id, name, short_name, college_code, institution_type, ownership, state, city,
    district, locality, pin, address, website, official_email, official_phone,
    established_year, partner_status, rating, reviews_count, score, sponsored,
-   description, students_count, seo_slug, completion_percent)
+   description, students_count, seo_slug, completion_percent,
+   -- V4.0 §13 (migration 097): a verified partner listing is the only type
+   -- that is public by default; without these the seeded college would be an
+   -- unpublished information listing and invisible to students in prod.
+   listing_type, listing_published, published_at)
 VALUES
   ('66666666-6666-4666-8666-666666666666', 'Test Institute of Technology', 'TIT',
    'DEVCOL001', 'Engineering College', 'Private', 'Tamil Nadu', 'Coimbatore',
@@ -31,7 +35,8 @@ VALUES
    'Saravanampatti, Coimbatore, Tamil Nadu 641035', 'https://testcollege.edu.in',
    'registrar@testcollege.edu.in', '9000000003', 2001, 'verified', 4.20, 12, 72,
    false, 'A local development partner college used for RBAC testing.', 2400,
-   'test-institute-of-technology', 100)
+   'test-institute-of-technology', 100,
+   'verified_partner', true, now())
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name, short_name = EXCLUDED.short_name,
   college_code = EXCLUDED.college_code, institution_type = EXCLUDED.institution_type,
@@ -44,6 +49,9 @@ ON CONFLICT (id) DO UPDATE SET
   reviews_count = EXCLUDED.reviews_count, score = EXCLUDED.score,
   description = EXCLUDED.description, students_count = EXCLUDED.students_count,
   seo_slug = EXCLUDED.seo_slug, completion_percent = EXCLUDED.completion_percent,
+  listing_type = EXCLUDED.listing_type,
+  listing_published = EXCLUDED.listing_published,
+  published_at = EXCLUDED.published_at,
   deleted_at = NULL;
 
 -- ═══ 1. Users (one per role) ═══════════════════════════════════════════════
@@ -115,18 +123,33 @@ ON CONFLICT (user_id) DO UPDATE SET
 -- ═══ 3. Guide profile + credits ════════════════════════════════════════════
 INSERT INTO crm.guide_profiles
   (user_id, display_name, headline, specialties, regions, experience_years,
-   rating_avg, rating_count, verified, guidance_fee_default, lead_tier_pref)
+   rating_avg, rating_count, verified, guidance_fee_default, lead_tier_pref,
+   -- V4.0 §07 (migration 098): a guide with pending_kyc cannot use the guide
+   -- console; seed the approved + agreement state so QA sees the real portal.
+   verification_status, verification_status_at, agreement_version,
+   agreement_accepted_at)
 VALUES ('22222222-2222-4222-8222-222222222222', 'Dev Guide',
         'Admissions guide for engineering and commerce in Tamil Nadu',
         ARRAY['Engineering', 'Commerce'], ARRAY['Tamil Nadu'], 8,
-        4.60, 23, true, 0, 'priority')
+        4.60, 23, true, 0, 'priority',
+        'approved', now(), '1.0', now())
 ON CONFLICT (user_id) DO UPDATE SET
   display_name = EXCLUDED.display_name, headline = EXCLUDED.headline,
   specialties = EXCLUDED.specialties, regions = EXCLUDED.regions,
   experience_years = EXCLUDED.experience_years, rating_avg = EXCLUDED.rating_avg,
   rating_count = EXCLUDED.rating_count, verified = EXCLUDED.verified,
   guidance_fee_default = EXCLUDED.guidance_fee_default,
-  lead_tier_pref = EXCLUDED.lead_tier_pref;
+  lead_tier_pref = EXCLUDED.lead_tier_pref,
+  verification_status = EXCLUDED.verification_status,
+  verification_status_at = EXCLUDED.verification_status_at,
+  agreement_version = EXCLUDED.agreement_version,
+  agreement_accepted_at = EXCLUDED.agreement_accepted_at;
+
+-- The versioned acceptance row migration 098/102 expect (guide onboarding);
+-- idempotent so re-running the seed never duplicates consent history.
+INSERT INTO crm.guide_agreements (guide_id, agreement_version, accepted_ip)
+VALUES ('22222222-2222-4222-8222-222222222222', '1.0', '127.0.0.1')
+ON CONFLICT (guide_id, agreement_version) DO NOTHING;
 
 -- ═══ 4. College profile panels (college row is inserted in §0) ═════════════
 INSERT INTO catalog.college_admission

@@ -26,6 +26,8 @@ import {
   type FirebasePhoneSession,
 } from '@/lib/firebase';
 import { OTP_MOCK_ENABLED } from '@/lib/otp-mock';
+import { qaTestAccountsEnabled } from '@/lib/otp/dev-mode';
+import { isQaTestPhone } from '@/lib/otp/qa-accounts';
 import {
   apiConnectivity,
   type ApiConnectivity,
@@ -243,7 +245,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       clearFirebasePhoneSession(phoneSessionRef.current);
       phoneSessionRef.current = null;
-      if (OTP_MOCK_ENABLED) return;
+      // Visual-QA mobiles need no SMS: the QA allowlist accepts the fixed code
+      // on the Go side, so skip the Firebase send entirely (2026-12-06).
+      if (OTP_MOCK_ENABLED || (qaTestAccountsEnabled() && isQaTestPhone(mobile))) return;
       try {
         phoneSessionRef.current = await requestFirebasePhoneCode(mobile);
       } catch (error) {
@@ -256,7 +260,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // the session. Otherwise Firebase confirms the OTP and Go verifies the
     // resulting ID token. Either way the mobile gate clears.
     const verifyStudentMobile = useCallback(async (mobile: string, otp: string) => {
-      if (OTP_MOCK_ENABLED) {
+      if (OTP_MOCK_ENABLED || (qaTestAccountsEnabled() && isQaTestPhone(mobile))) {
         const res = await api<AuthResponse>('/auth/student/mobile/verify', {
           method: 'POST',
           body: JSON.stringify({ mobile, otp }),

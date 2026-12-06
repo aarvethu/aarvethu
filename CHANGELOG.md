@@ -6,6 +6,49 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-06 — Allowlisted QA auth + remote QA seeding for visual QA
+
+**Request.** Let the five seeded QA accounts sign in on an `APP_ENV=production`
+deployment for visual QA without weakening OTP security for real users; check
+the 095+ migrations against `seed_dev_roles.sql`; add `--allow-remote-qa` and
+`--cleanup` to `cmd/seeddev`; print the deployment/cleanup commands.
+
+**Files.** `server/internal/platform/qaaccounts/qaaccounts.go` (new);
+`server/internal/domain/identity/{qa_accounts.go (new),service.go,mobile_service.go,dto.go,handler.go}`;
+`server/internal/platform/config/config.go`; `server/internal/router/router.go`;
+`server/cmd/seeddev/main.go`; `server/scripts/seed_dev_roles.sql`;
+`server/scripts/cleanup_qa_accounts.sql` (new);
+`client/web/src/lib/otp/{qa-accounts.ts (new),dev-mode.ts,bridge.ts}`;
+`client/web/src/app/api/auth/email/otp/{request,verify}/route.ts`;
+`client/web/src/app/login/page.tsx`; `client/web/src/lib/auth-context.tsx`;
+this entry.
+
+**What.**
+- `QA_TEST_ACCOUNTS_ENABLED` (default `false`) is a separate switch from
+  `OTPMockEnabled`, which stays forced off in production. When on, `123456` is
+  accepted for mobile verification only for `9000000001`–`9000000003`; any
+  other number presenting that code is rejected 401. The email side is enforced
+  in the Vercel verify handler for the five hardcoded emails only, and the Go
+  mint bridge re-checks the same allowlist (`qa_test_bypass` → 403 otherwise).
+- No SMTP (`/otp/request`) and no Firebase SMS (`/verify-mobile`) call is made
+  for an allowlisted QA account; the login page shows the QA sign-in panel only
+  when `NEXT_PUBLIC_QA_TEST_ACCOUNTS_ENABLED=true`.
+- Seed SQL: the college now sets `listing_type='verified_partner'`,
+  `listing_published=true`, `published_at` (097 defaults would make it an
+  invisible information listing), and the guide sets
+  `verification_status='approved'` + agreement state plus the
+  `crm.guide_agreements` row (098/102).
+- `cmd/seeddev`: `--allow-remote-qa` is required for any non-local host and for
+  `ENV=production` (still needs `--confirm-host`); `--cleanup` runs
+  `cleanup_qa_accounts.sql` and asserts 0 accounts remain.
+
+**Preserved.** Real users keep Firebase/email OTP in production; the global
+mock stays off; the allowlist is hardcoded (no env-supplied emails); audit rows
+are left untouched by cleanup; seeding stays idempotent and RLS-lifted in one
+transaction.
+
+---
+
 ## 2026-12-05f — Apply V4 migrations 096–102 and fix their runner routing
 
 **Request.** Apply the pending V4 migrations from the local terminal to the

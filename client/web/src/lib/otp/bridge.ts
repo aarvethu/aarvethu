@@ -23,8 +23,15 @@ export type MintOutcome =
 export async function mintSession(
   email: string,
   role: string,
+  opts: { qaTestBypass?: boolean } = {},
 ): Promise<MintOutcome> {
-  return callBridge('/auth/email/otp/mint', JSON.stringify({ email, role }));
+  // qa_test_bypass tells the bridge the code was accepted under the visual-QA
+  // allowlist (2026-12-06); the bridge re-checks the allowlist and refuses 403
+  // for any other address or when the flag is off on the server.
+  return callBridge(
+    '/auth/email/otp/mint',
+    JSON.stringify({ email, role, ...(opts.qaTestBypass ? { qa_test_bypass: true } : {}) }),
+  );
 }
 
 // mintGoogleSession mints the AARVETHU session after the Vercel Google mint

@@ -165,7 +165,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 
 		// Identity domain — /api/auth/{register,login,refresh,logout,me}.
 		identityRepo := identity.NewRepository()
-		identitySvc := identity.NewService(identityRepo, cfg.JWT, cfg.OTPDevCode, cfg.OTPMockEnabled, identity.NewFirebaseVerifier(cfg.Firebase.ProjectID), cfg.IsProduction())
+		identitySvc := identity.NewService(identityRepo, cfg.JWT, cfg.OTPDevCode, cfg.OTPMockEnabled, cfg.QATestAccountsEnabled, identity.NewFirebaseVerifier(cfg.Firebase.ProjectID), cfg.IsProduction())
 		identityHandler := identity.NewHandler(identitySvc, cfg.IsProduction(), cfg.RateLimit, cfg.OTPEmailSecret)
 		identityHandler.Routes(r)
 

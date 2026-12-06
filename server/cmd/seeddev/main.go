@@ -1,12 +1,21 @@
-// Package main seeds the five local-development RBAC accounts.
+// Package main seeds the five QA/development RBAC accounts.
 //
-//	go run ./cmd/seeddev            (from server/)
-//	make seed-dev-roles             (repo root)
+//	go run ./cmd/seeddev                                  (local from server/)
+//	go run ./cmd/seeddev --allow-remote-qa --confirm-host=<host> --dsn <neon-dsn>
+//	go run ./cmd/seeddev --cleanup --allow-remote-qa --confirm-host=<host> --dsn <neon-dsn>
+//	make seed-dev-roles                                   (repo root)
 //
 // It is idempotent: scripts/seed_dev_roles.sql keys every row on a fixed UUID
-// so re-running updates in place. The whole file runs in one transaction with
-// RLS FORCE temporarily lifted (the same Neon-safe window cmd/migrate uses),
-// and it refuses to run against a production ENV or a non-local host.
+// so re-running updates in place. --cleanup instead runs
+// scripts/cleanup_qa_accounts.sql, which removes the five accounts and the test
+// college. Both files run in one transaction with RLS FORCE temporarily lifted
+// (the same Neon-safe window cmd/migrate uses).
+//
+// Remote safety (user-directed 2026-12-06): a non-local host is refused unless
+// --allow-remote-qa is passed AND --confirm-host matches, and ENV=production is
+// refused unless --allow-remote-qa is passed. That flag exists only for the
+// visual-QA walkthrough against a staging/prod database; drop the accounts with
+// --cleanup afterwards and set QA_TEST_ACCOUNTS_ENABLED=false.
 package main
 
 import (
@@ -24,22 +33,27 @@ import (
 	"github.com/aarvethu/server/internal/platform/config"
 )
 
-const seedFile = "scripts/seed_dev_roles.sql"
+const (
+	seedFile    = "scripts/seed_dev_roles.sql"
+	cleanupFile = "scripts/cleanup_qa_accounts.sql"
+)
 
 var rlsSchemas = []string{"platform", "student", "crm", "catalog", "admissions"}
 
 func main() {
 	confirmHost := flag.String("confirm-host", "", "required when the DSN host is not local")
 	dsnFlag := flag.String("dsn", "", "database DSN (defaults to $SEEDDEV_DSN, then DB_MAINT_DSN)")
+	allowRemote := flag.Bool("allow-remote-qa", false, "intentional visual-QA run against a non-local/Neon or ENV=production database")
+	cleanup := flag.Bool("cleanup", false, "delete the five QA test accounts and the test college instead of seeding")
 	flag.Parse()
 
-	if err := run(*confirmHost, *dsnFlag); err != nil {
+	if err := run(*confirmHost, *dsnFlag, *allowRemote, *cleanup); err != nil {
 		fmt.Fprintln(os.Stderr, "seed-dev-roles:", err)
 		os.Exit(1)
 	}
 }
 
-func run(confirmHost, dsnFlag string) error {
+func run(confirmHost, dsnFlag string, allowRemoteQA, cleanup bool) error {
 	// server/.env is optional: an exported environment wins.
 	if _, err := os.Stat(".env"); err == nil {
 		if err := config.LoadEnvFile(".env"); err != nil {
@@ -50,8 +64,10 @@ func run(confirmHost, dsnFlag string) error {
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
 	}
-	if cfg.IsProduction() {
-		return errors.New("refusing to seed development accounts with ENV=production")
+	// ENV=production is never seeded by accident: only the explicit
+	// --allow-remote-qa flag opens that door (2026-12-06).
+	if cfg.IsProduction() && !allowRemoteQA {
+		return errors.New("refusing to seed development accounts with ENV=production (pass --allow-remote-qa only for the visual-QA walkthrough)")
 	}
 	// The DSN order is deliberate: an explicit --dsn (or SEEDDEV_DSN) wins, so a
 	// server/.env pointed at Neon can never be seeded by accident.
@@ -66,9 +82,13 @@ func run(confirmHost, dsnFlag string) error {
 		return errors.New("no database DSN (set --dsn, SEEDDEV_DSN, or DB_MAINT_DSN)")
 	}
 
-	body, err := os.ReadFile(seedFile)
+	srcFile := seedFile
+	if cleanup {
+		srcFile = cleanupFile
+	}
+	body, err := os.ReadFile(srcFile)
 	if err != nil {
-		return fmt.Errorf("read %s (run from server/): %w", seedFile, err)
+		return fmt.Errorf("read %s (run from server/): %w", srcFile, err)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -81,10 +101,20 @@ func run(confirmHost, dsnFlag string) error {
 	defer pool.Close()
 
 	host := pool.Config().ConnConfig.Host
-	if !isLocalHost(host) && confirmHost != host {
-		return fmt.Errorf("target host %q is not local; re-run with --confirm-host=%s", host, host)
+	if !isLocalHost(host) {
+		if !allowRemoteQA {
+			return fmt.Errorf("target host %q is not local; a remote run is QA-only — re-run with --allow-remote-qa --confirm-host=%s", host, host)
+		}
+		if confirmHost != host {
+			return fmt.Errorf("target host %q is not local; re-run with --allow-remote-qa --confirm-host=%s", host, host)
+		}
+		fmt.Printf("WARNING: remote QA target %s (allow-remote-qa)\n", host)
 	}
-	fmt.Printf("seeding %s into %s/%s\n", seedFile, host, pool.Config().ConnConfig.Database)
+	verb := "seeding"
+	if cleanup {
+		verb = "cleaning up"
+	}
+	fmt.Printf("%s %s on %s/%s\n", verb, srcFile, host, pool.Config().ConnConfig.Database)
 
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -105,7 +135,29 @@ func run(confirmHost, dsnFlag string) error {
 		return fmt.Errorf("commit: %w", err)
 	}
 
+	if cleanup {
+		return reportCleanup(ctx, pool)
+	}
 	return report(ctx, pool)
+}
+
+// reportCleanup asserts that none of the five QA accounts remain.
+func reportCleanup(ctx context.Context, pool *pgxpool.Pool) error {
+	var n int
+	err := pool.QueryRow(ctx, `
+		SELECT count(*)
+		  FROM platform.users u
+		 WHERE u.email IN ('student.test@aarvethu.local','guide.test@aarvethu.local',
+		                   'registrar@testcollege.edu.in','support.test@aarvethu.local',
+		                   'admin.test@aarvethu.local')`).Scan(&n)
+	if err != nil {
+		return fmt.Errorf("verify cleanup: %w", err)
+	}
+	if n != 0 {
+		return fmt.Errorf("cleanup left %d QA account(s) behind", n)
+	}
+	fmt.Println("cleanup complete: 0 of 5 QA accounts remain")
+	return nil
 }
 
 // setForceRLS toggles FORCE ROW LEVEL SECURITY on every forced table in the

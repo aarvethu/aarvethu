@@ -265,6 +265,13 @@ func (h *Handler) EmailOTPMint(w http.ResponseWriter, r *http.Request) {
 	// Sessions are always-long (user-directed 2026-10-13): rememberMe is
 	// deprecated and ignored — every mint uses the full RefreshTTL.
 	_ = req.RememberMe
+	// The QA bypass is trusted only for the allowlisted accounts: the Vercel
+	// handler proves the code, this bridge re-proves the account is one of the
+	// five seeded QA identities and that the operator enabled the flag.
+	if req.QATestBypass && !h.svc.QAAllowsEmail(req.Email) {
+		phttp.Error(w, http.StatusForbidden, "qa test bypass not permitted for this account")
+		return
+	}
 	user, access, refresh, err := h.svc.MintEmailSession(r.Context(), tx, req.Email, req.Role, ip, ua)
 	if err != nil {
 		phttp.WriteError(w, err)

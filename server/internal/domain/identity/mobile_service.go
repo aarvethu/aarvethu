@@ -18,6 +18,7 @@ import (
 	"time"
 
 	phttp "github.com/aarvethu/server/internal/platform/http"
+	"github.com/aarvethu/server/internal/platform/qaaccounts"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -28,6 +29,9 @@ func (s *Service) RequestStudentMobile(_ context.Context, mobile string) error {
 	if mobile == "" || !mobileRegex.MatchString(mobile) {
 		return phttp.NewBadRequest("a valid 10-digit mobile number is required")
 	}
+	// A visual-QA mobile needs no SMS: the client skips the Firebase send for
+	// an allowlisted number when the QA flag is on (user-directed 2026-12-06).
+	// Go itself still dispatches nothing on this route.
 	return nil
 }
 
@@ -42,6 +46,17 @@ func (s *Service) RequestStudentMobile(_ context.Context, mobile string) error {
 //
 // It never touches the database, so it is unit-testable in isolation.
 func (s *Service) resolveVerifiedMobile(ctx context.Context, mobile, otp, idToken string) (string, error) {
+	// Visual-QA allowlist (user-directed 2026-12-06): with the flag on, the dev
+	// code is accepted for the three seeded QA mobiles ONLY — in any
+	// environment. The same code for any other mobile is rejected outright, so
+	// a real user's number never gets the weaker path.
+	if s.qaTestAccountsEnabled && otp != "" && otp == s.otpDevCode {
+		if !qaaccounts.IsPhone(mobile) {
+			return "", phttp.NewUnauthorized("mobile verification failed")
+		}
+		return qaaccounts.NormalizePhone(mobile), nil
+	}
+
 	if s.otpMockEnabled && !s.isProduction && otp != "" {
 		if otp != s.otpDevCode {
 			return "", phttp.NewUnauthorized("mobile verification failed")
