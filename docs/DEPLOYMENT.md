@@ -158,8 +158,14 @@ Vercel dashboard for prod — user-directed 2026-10-13):
 SMTP_HOST= # Gmail SMTP
 SMTP_PORT=587
 SMTP_USERNAME=
-SMTP_PASSWORD=
+SMTP_PASSWORD= # Google App Password for SMTP_USERNAME, NOT the account password
 SMTP_SENDER=AARVETHU <hicoretechofficial@gmail.com>
+# Visual-QA allowlist (5 seeded accounts). Server routes read the unprefixed var
+# at request time, so it can be flipped without a rebuild; the /login QA panel
+# needs the NEXT_PUBLIC_ one because Next inlines NEXT_PUBLIC_* at build time.
+# Go (Render) reads the same QA_TEST_ACCOUNTS_ENABLED name.
+# QA_TEST_ACCOUNTS_ENABLED=false
+# NEXT_PUBLIC_QA_TEST_ACCOUNTS_ENABLED=false
 OTP_EMAIL_SECRET= # shared with Render; also signs the verificationToken
 API_INTERNAL_URL= # Go API base for the session-mint bridge
 NEXT_PUBLIC_OTP_LENGTH=6
@@ -599,6 +605,13 @@ owner DSN, and are unchanged.
 > `MESSAGING_SENDER_ID`, `APP_ID`) for the Firebase Phone Auth mobile gate. The
 > Gmail App Password, `OTP_EMAIL_SECRET`, and any Firebase secret are secrets —
 > never commit `client/web/.env(.local)`.
+>
+> **Visual QA on a production deployment:** set `QA_TEST_ACCOUNTS_ENABLED=true`
+> and `NEXT_PUBLIC_QA_TEST_ACCOUNTS_ENABLED=true` on Vercel and
+> `QA_TEST_ACCOUNTS_ENABLED=true` on Render. Only the five allowlisted accounts
+> then accept the fixed `123456`; every other address keeps the real OTP path.
+> `QA_TEST_ACCOUNTS_ENABLED` is read at request time, `NEXT_PUBLIC_*` is inlined
+> at build time (so flip it before a deploy if the `/login` QA panel must show).
 >
 > **Render env:** set `OTP_EMAIL_SECRET` to the *same* value; the server exposes
 > only the `/auth/email/otp/mint` bridge. Remove the now-unused `SMTP_*` /

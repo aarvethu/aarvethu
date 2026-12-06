@@ -47,6 +47,28 @@ function intEnv(name: string, fallback: number): number {
   return Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
+// smtpEnv resolves one SMTP value the way it was pasted into a dashboard:
+// surrounding whitespace and one layer of wrapping quotes are stripped.
+export function smtpEnv(raw: string | undefined): string {
+  if (!raw) return '';
+  let value = raw.trim();
+  const quoted =
+    (value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"));
+  if (quoted && value.length >= 2) value = value.slice(1, -1).trim();
+  return value;
+}
+
+// appPassword compacts a Gmail App Password. Google shows it as
+// "abcd efgh ijkl mnop"; the spaces are display grouping, not part of the secret,
+// and Gmail answers AUTH PLAIN 535 when they are sent. Only a value that is a
+// 16-letter app password once spaces are removed is compacted; anything else is
+// left exactly as configured.
+export function appPassword(raw: string | undefined): string {
+  const value = smtpEnv(raw);
+  const compact = value.replace(/\s+/g, '');
+  return /^[a-z]{16}$/.test(compact) ? compact : value;
+}
+
 // getConfig returns the resolved OTP configuration. Throws with an actionable
 // message when a required secret is missing so the route handler fails loudly
 // (500) instead of silently mis-sending.
@@ -55,11 +77,11 @@ export function getConfig(): OtpConfig {
   const valkeyUrl = process.env.OTP_VALKEY_URL || '';
   const valkeyToken = process.env.OTP_VALKEY_TOKEN || '';
   const secret = process.env.OTP_EMAIL_SECRET || '';
-  const host = process.env.SMTP_HOST || '';
+  const host = smtpEnv(process.env.SMTP_HOST);
   const port = intEnv('SMTP_PORT', 587);
-  const user = process.env.SMTP_USERNAME || '';
-  const pass = process.env.SMTP_PASSWORD || '';
-  const sender = process.env.SMTP_SENDER || DEFAULT_SENDER;
+  const user = smtpEnv(process.env.SMTP_USERNAME);
+  const pass = appPassword(process.env.SMTP_PASSWORD);
+  const sender = smtpEnv(process.env.SMTP_SENDER) || DEFAULT_SENDER;
   // Backend selection: an explicit OTP_STORE_BACKEND wins; otherwise Valkey is
   // used the moment OTP_VALKEY_URL is present, and the DB adapter is the
   // fallback for local dev / rollback (user-directed 2026-10-13).

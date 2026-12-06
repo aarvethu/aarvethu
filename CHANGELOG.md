@@ -6,6 +6,45 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-06b — Email OTP 502: runtime QA flag + SMTP credential handling
+
+**Request.** `/api/auth/email/otp/request` returned 502 with Gmail
+`535-5.7.8 Username and Password not accepted` on the login page; find the real
+cause and resolve it.
+
+**Cause.** Two layers. (1) The configured Gmail credential is rejected by Gmail
+itself: a live `transporter.verify()` AUTH probe fails for both the configured
+19-char value and its space-stripped 16-letter app-password form, so it is a
+revoked/invalid App Password, not a paste artifact — every non-QA email OTP
+login in production fails this way. (2) An allowlisted QA login also reached
+SMTP, because the QA skip read only `NEXT_PUBLIC_QA_TEST_ACCOUNTS_ENABLED`,
+which Next inlines at build time; when the flag was absent (or added after the
+build) the `@aarvethu.local` QA address went to Gmail, which cannot deliver it
+anyway.
+
+**Files.** `client/web/src/lib/otp/dev-mode.ts`; `client/web/src/lib/otp/config.ts`;
+`client/web/src/lib/otp/mailer.ts`; the two `/api/auth/email/otp/*` routes;
+`client/web/src/lib/email.test.ts`; `docs/DEPLOYMENT.md`.
+
+**What.** `qaTestAccountsServerEnabled()` honours the runtime
+`QA_TEST_ACCOUNTS_ENABLED` (the same name Go reads) with the public flag as a
+fallback, and both route handlers use it, so the QA path can be enabled in the
+dashboard without a rebuild. SMTP values are trimmed/unquoted and a
+space-grouped 16-letter app password is compacted; any other password is
+untouched. An `EAUTH` send failure now logs one greppable
+`otp_smtp_auth_failed` line with remediation and no address/secret.
+
+**Preserved.** Real users still get a real email with a stored, single-use code;
+a send failure still returns 502 and never fakes success. The browser check stays
+`NEXT_PUBLIC_*`-only (no hydration drift), and the Go bridge still re-checks the
+allowlist before minting.
+
+**Blocker.** Gmail still rejects the stored App Password. Rotating it requires
+the Google account owner: create a new App Password (2-Step Verification on) and
+replace `SMTP_PASSWORD` in Vercel and `client/web/.env`.
+
+---
+
 ## 2026-12-06 — Allowlisted QA auth + remote QA seeding for visual QA
 
 **Request.** Let the five seeded QA accounts sign in on an `APP_ENV=production`

@@ -30,5 +30,21 @@ function getTransport(cfg: OtpConfig): Transporter {
 // ("AARVETHU <addr>"), exactly as the HICORE send-otp route does.
 export async function sendOTP(to: string, subject: string, html: string, text: string): Promise<void> {
   const cfg = getConfig();
-  await getTransport(cfg).sendMail({ from: cfg.smtp.sender, to, subject, html, text });
+  try {
+    await getTransport(cfg).sendMail({ from: cfg.smtp.sender, to, subject, html, text });
+  } catch (err) {
+    // Gmail answers 535-5.7.8 for a rejected app password. That is a deployment
+    // misconfiguration, not a transient failure, so name it in one greppable
+    // line (no address, no secret) and let the caller surface the failure.
+    if ((err as { code?: string }).code === 'EAUTH') {
+      console.error(
+        JSON.stringify({
+          event: 'otp_smtp_auth_failed',
+          remediation:
+            'Gmail rejected SMTP_USERNAME/SMTP_PASSWORD. Use a Google App Password for the same account (2-Step Verification on); app passwords are revoked when that account password changes.',
+        }),
+      );
+    }
+    throw err;
+  }
 }

@@ -14,7 +14,7 @@ import { isEmail, isRole, isOtpCode, normalizeEmail } from '@/lib/otp/validator'
 import { isInstitutionalEmail, INSTITUTIONAL_EMAIL_MESSAGE, INSTITUTIONAL_EMAIL_CODE } from '@/lib/college-email';
 import { isRegisteredCollegeEmail } from '@/lib/otp/college-guard';
 import { consumeOTP, otpStoreBackend } from '@/lib/otp/otp-store';
-import { isDevOtpEnabled, devOtpCode, qaTestAccountsEnabled } from '@/lib/otp/dev-mode';
+import { isDevOtpEnabled, devOtpCode, qaTestAccountsServerEnabled } from '@/lib/otp/dev-mode';
 import { isQaTestEmail, QA_TEST_OTP } from '@/lib/otp/qa-accounts';
 import { mintSession } from '@/lib/otp/bridge';
 import {
@@ -107,7 +107,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   // code is accepted for the five hardcoded QA emails ONLY — no stored record,
   // no mail. Any other address falls through to the real consume path, where
   // the same code is just a wrong code.
-  const qaBypass = qaTestAccountsEnabled() && isQaTestEmail(email) && payload.otp === QA_TEST_OTP;
+  const qaBypass = qaTestAccountsServerEnabled() && isQaTestEmail(email) && payload.otp === QA_TEST_OTP;
 
   let result;
   if (isDevOtpEnabled() && payload.otp === devOtpCode()) {

@@ -27,6 +27,18 @@ export function devOtpCode(): string {
 // accounts can sign in on a production deployment. It grants the fixed code to
 // nothing but the hardcoded allowlist in lib/otp/qa-accounts.ts, and the Go
 // bridge re-checks the same list before minting a session.
+// Browser-safe check: NEXT_PUBLIC_* is inlined at build time, which is the only
+// signal a client component (login page, auth-context) can see.
 export function qaTestAccountsEnabled(): boolean {
   return process.env.NEXT_PUBLIC_QA_TEST_ACCOUNTS_ENABLED === 'true';
+}
+
+// Server-side check for the /api/auth/email/otp/* handlers. The unprefixed
+// QA_TEST_ACCOUNTS_ENABLED is read at request time (same name the Go API uses),
+// so flipping it in the Vercel dashboard takes effect without a rebuild — a
+// NEXT_PUBLIC_* flip after a deploy does not, because Next inlines it into the
+// bundle at build time (2026-12-06: that gap sent an allowlisted @aarvethu.local
+// QA login to Gmail SMTP, which cannot deliver a .local address anyway).
+export function qaTestAccountsServerEnabled(): boolean {
+  return process.env.QA_TEST_ACCOUNTS_ENABLED === 'true' || qaTestAccountsEnabled();
 }
