@@ -200,6 +200,10 @@ var requiredColumns = map[string][]string{
 		"listing_published",  // 097
 		"is_published",       // 097
 		"published_at",       // 097
+		"source_provenance",  // 103
+		"last_checked_at",    // 103
+		"external_source",    // 112
+		"external_code",      // 112
 	},
 	// The strict course identity (086). Required the moment the server joins
 	// catalog.course_definitions into every course read, so a binary deployed
@@ -276,6 +280,7 @@ var requiredFunctions = []string{
 	"platform.fn_public_search_facets",
 	"platform.fn_public_search_disciplines",
 	"platform.fn_public_search_degrees",
+	"platform.fn_public_search_branches",
 	"platform.fn_record_college_view",
 	"platform.fn_stamp_email_verified",
 	"platform.fn_stamp_mobile_verified",
@@ -302,6 +307,8 @@ var requiredIndexes = []string{
 	"catalog.uq_course_definitions_triple_ci",    // 089
 	"catalog.uq_course_definitions_shortform_ci", // 089
 	"student.uq_student_kyc_current",             // 091
+	"catalog.uq_colleges_external_code",          // 112
+	"catalog.idx_colleges_norm_name_district",    // 112
 }
 
 // requiredObjectMigrations maps every object VerifySchema checks to the
@@ -429,6 +436,10 @@ var requiredObjectMigrations = map[string]string{
 	"column student.student_preferences.admission_year":   "110_v4_student_preference_questionnaire.sql",
 	"column catalog.colleges.listing_type":                "097_v4_college_listing_types.sql",
 	"column catalog.colleges.listing_published":           "097_v4_college_listing_types.sql",
+	"column catalog.colleges.source_provenance":           "103_v4_batch1_ui_completion.sql",
+	"column catalog.colleges.last_checked_at":             "103_v4_batch1_ui_completion.sql",
+	"column catalog.colleges.external_source":             "112_v4_college_dataset_import.sql",
+	"column catalog.colleges.external_code":               "112_v4_college_dataset_import.sql",
 	"column catalog.colleges.published_at":                "097_v4_college_listing_types.sql",
 	"column catalog.colleges.is_published":                "097_v4_college_listing_types.sql",
 	"column catalog.courses.course_definition_id":         "086_course_taxonomy.sql",
@@ -486,6 +497,7 @@ var requiredObjectMigrations = map[string]string{
 	"function platform.fn_public_search_facets":      "030_search_facets.sql",
 	"function platform.fn_public_search_disciplines": "109_v4_discipline_cascade.sql",
 	"function platform.fn_public_search_degrees":     "109_v4_discipline_cascade.sql",
+	"function platform.fn_public_search_branches":    "106_v4_search_branch_cascade.sql",
 	"function platform.fn_record_college_view":       "021_college_profile_views.sql",
 	"function platform.fn_stamp_email_verified":      "088_identity_user_writes.sql",
 	"function platform.fn_stamp_mobile_verified":     "088_identity_user_writes.sql",
@@ -503,6 +515,8 @@ var requiredObjectMigrations = map[string]string{
 	"index catalog.uq_course_definitions_triple_ci":    "089_course_definition_case_insensitive_unique.sql",
 	"index catalog.uq_course_definitions_shortform_ci": "089_course_definition_case_insensitive_unique.sql",
 	"index student.uq_student_kyc_current":             "091_student_kyc_documents.sql",
+	"index catalog.uq_colleges_external_code":          "112_v4_college_dataset_import.sql",
+	"index catalog.idx_colleges_norm_name_district":    "112_v4_college_dataset_import.sql",
 
 	// Enum labels (split into their own files when added after the enum's
 	// creation because PostgreSQL cannot use a label in the transaction that

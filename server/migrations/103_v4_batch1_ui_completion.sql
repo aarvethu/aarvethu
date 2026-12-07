@@ -116,14 +116,14 @@ ALTER TABLE crm.guide_profiles
 CREATE SEQUENCE IF NOT EXISTS crm.guide_code_seq START 1;
 
 WITH numbered AS (
-    SELECT id, row_number() OVER (ORDER BY created_at, id) AS n
+    SELECT user_id, row_number() OVER (ORDER BY created_at, user_id) AS n
     FROM crm.guide_profiles
     WHERE guide_code IS NULL
 )
 UPDATE crm.guide_profiles gp
 SET guide_code = 'GD-' || lpad((1000 + numbered.n)::text, 4, '0')
 FROM numbered
-WHERE gp.id = numbered.id;
+WHERE gp.user_id = numbered.user_id;
 
 SELECT setval('crm.guide_code_seq',
               GREATEST(1000, COALESCE((SELECT max(right(guide_code, 4)::int) FROM crm.guide_profiles), 1000)),

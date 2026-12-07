@@ -27,3 +27,6 @@ server/bin/
 
 # ---- Agent tooling (local, machine-specific paths) ----
 .perch/
+
+# ---- Graphify code graph (generated, machine-local) ----
+graphify-out/

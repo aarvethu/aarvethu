@@ -6,6 +6,134 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-07d — V4 migrations 103–112 applied to the configured Neon database
+
+**Request.** Apply the pending migrations locally (from the developer machine
+against `server/.env`, §3.10) and leave the tree compilable.
+
+**Files.**
+- `server/migrations/103_v4_batch1_ui_completion.sql` — the guide-code backfill
+  now keys on `crm.guide_profiles.user_id` (the table's PK); `id` never existed.
+- `server/migrations/104_v4_batch1_reads_grants.sql` — the definer readers join
+  `platform.users.name`, not the non-existent `display_name`.
+- `server/cmd/migrate/main.go` — routes `112_v4_college_dataset_import.sql`
+  through the owner pool via `needsSuperuser`, like 097/103.
+
+**What.** Ran
+`go run ./cmd/migrate/ --apply-pending --confirm-host=ep-green-butterfly-aeix9v4o-pooler.c-2.us-east-2.aws.neon.tech`
+against the `server/.env` DSN. Applied 103, 104, 106, 109, 110 and 112 (six
+pending files); `--verify` now passes with 4 verified / 4 public colleges.
+
+**Why.** The target was 16 required objects behind the binary (missing
+`external_*` provenance, `fn_public_search_branches/degrees/disciplines`,
+`crm.guide_college_mappings`, the preference columns and their indexes), so the
+current API could 500 on those reads. 103/104 were unapplied everywhere, so
+correcting their column references in place is permitted (no applied file was
+edited).
+
+**Preserved.** No policy, payload, consent, session or redirect change. The
+append-only rule holds: only never-applied files were corrected, and 106/109
+keep the `course_definition_id` join fix from 2026-12-07c.
+
+**Roadmap blocker.** None for 103–112. `server/seed/seed.sql` remains dev-only;
+future schema changes still need their own numbered migration.
+
+---
+
+## 2026-12-07c — AISHE college-directory importer + search branch-cascade join fix
+
+**Request.** Continue the college-dataset work: make the bulk importer usable
+against a schema-behind database and verify it with a real dry run.
+
+**Files.**
+- `server/migrations/112_v4_college_dataset_import.sql` — adds
+  `external_source`/`external_code`/`last_checked_at` provenance to
+  `catalog.colleges` with a partial unique index (append-only).
+- `server/cmd/importcolleges/{main,dataset,classify,store}.go` + `dataset_test.go`
+  — idempotent AISHE importer (`--dry-run`, `--dsn`, `--confirm-host`,
+  `--publish`, `--state`, `--limit`).
+- `server/migrations/106_v4_search_branch_cascade.sql` and
+  `109_v4_discipline_cascade.sql` — join `catalog.courses` on
+  `course_definition_id` instead of the non-existent `co.branch` column, and
+  exclude archived courses in 106 (both files were unapplied everywhere).
+- `server/cmd/importcolleges/store.go` — dry runs on a schema-behind database
+  now report decisions and name the pending migrations instead of failing on a
+  missing column.
+- `server/internal/platform/db/schema.go` — registers
+  `platform.fn_public_search_branches` against `106`.
+
+**What.** `go run ./cmd/importcolleges --dry-run` reads all 36 state CSVs,
+classifies 71,465 colleges (26 institution categories, ownership, 36-state
+alias normalisation), resolves courses through
+`catalog.course_definitions` (295 mapped rows, 80 distinct unmapped kept as
+skipped), deduplicates by AISHE code and normalized name+district, and adopts
+an existing verified partner instead of duplicating it. Report: 71,357 inserts,
+3 adoptions, 105 skipped.
+
+**Why.** The V4 directory is AARVETHU Information Listings with provenance, not
+partner records; importing it needed an idempotent, reversible path that never
+touches an existing partner's listing state.
+
+**Preserved.** `--dry-run` still runs the write SQL in a rolled-back
+transaction when the schema is current, so it proves the statements valid.
+Verified partners are never re-targeted by the upsert's `WHERE` clause.
+Append-only migration rule kept: only never-applied files were corrected.
+
+**Roadmap blocker.** At authoring time migrations 103–112 were pending on the
+configured Neon database (applies are manual, §3.10); they were applied the same
+day — see 2026-12-07d.
+
+---
+
+## 2026-12-07b — Graphify code-graph setup for OpenCode + mlai (subagent-only)
+
+**Request.** Make the repo ready for mlai and OpenCode with Graphify routed
+through the `explore` subagent: build a code-only graph, keep generated output
+out of git, cap queries so a god node cannot flood context, and give both agents
+one policy for verifying, supplementing and refreshing the graph.
+
+**Files.**
+- `.gitignore` — ignore `graphify-out/`.
+- `.graphifyignore` — exclude dependencies, build output, media, machine-local
+  agent state and the reference-only `client/updatedwebui/` prototype.
+- `.graphifyrc` — `query_budget=1500`, `query_depth=2`, `viz_node_limit=3000`,
+  `query_demote_docs=true`.
+- `.opencode/agents/explore.md` and `.mlai/agents/explore.md` — read-only
+  explore subagents: Graphify-first, never paste `graph.json`/`GRAPH_REPORT.md`,
+  verify `file:line` with Read, Grep dynamic/string routes, report stale graphs.
+- `AGENTS.md` §6 — records the subagent-only routing, budget caps and refresh
+  policy.
+
+**What.** Built `graphify-out/graph.json` from shipped code only
+(`graphify . --code-only`: 809 code files, 6,658 nodes, 22,951 edges, 284
+communities; `client/updatedwebui/` excluded). Generated `GRAPH_REPORT.md`
+locally with `--no-label --no-viz`. Installed the OpenCode skill + first-command
+reminder plugin (`graphify install --platform opencode`, user-level) and the
+local post-commit / post-checkout / post-merge / post-rewrite refresh hooks
+(`graphify hook install`); the merge-driver entry was removed because
+`graphify-out/` is gitignored, so no tracked `.gitattributes` is needed.
+
+**Why.** Keeps Graphify's structural lookups inside the throwaway `explore`
+session instead of the main agent's context, and prevents stale line numbers or
+AST blind spots from being reported as fact.
+
+**Preserved.** No application code, API, schema, migration, payload, consent,
+session, permission or redirect change. Graphify remains optional; the agents
+fall back to Glob/Grep/Read when no graph exists. Hooks are machine-local and
+not committed.
+
+**Verification.** `graphify . --code-only` exit 0; `graphify def
+MintGoogleSession` and `graphify def ComputeARV` resolved to real `file:line`;
+`graphify query "google session mint" --budget 500` truncated at the cap;
+`graphify hook status` shows all four hooks installed; `opencode debug agent
+explore` shows the custom prompt, `edit/write/task` denied and `graphify *`
+allowed. `rg` is not installed, so `graphify callers` skipped its ripgrep
+cross-check (the explore agent uses the Grep tool instead).
+
+**Roadmap blocker.** None. `graphify-out/` is machine-local; rerun
+`graphify . --code-only` (or `graphify update . --force` after deletions) on a
+fresh clone.
+
 ## 2026-12-07 — Admin jurisdiction/taxonomy completion, career UTM, guide savings ranking, explicit offer switch
 
 **Request.** Close five V4.0 gaps: list all 36 States/UTs in admin college

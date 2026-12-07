@@ -1,0 +1,51 @@
+# Graphify exclusions for the AARVETHU monorepo.
+# Patterns are gitignore-style. Graphify reads .gitignore first and this file
+# last, so a line here can only exclude more, never re-include.
+#
+# Default graph = shipped code only: Go API, Next.js web client, React Native
+# mobile app. The editorial prototype (client/updatedwebui) is reference-only
+# and is excluded to keep the graph small and queryable.
+
+# Generated graph output
+graphify-out/
+
+# Machine-local agent state
+.git/
+.mlai/learned/
+.mlai/memory/
+.mlai/plans/
+.mlai/settings.local.json
+.perch/
+
+# Dependencies, build output and caches at any depth
+**/node_modules/
+**/.next/
+**/out/
+**/build/
+**/dist/
+**/dist-ssr/
+**/.output/
+**/.vinxi/
+**/.tanstack/
+**/.nitro/
+**/.gradle/
+**/.cxx/
+**/Pods/
+**/DerivedData/
+**/coverage/
+**/.nyc_output/
+**/vendor/
+**/.vercel/
+**/*.tsbuildinfo
+
+# Reference-only TanStack prototype (build a separate graph to inspect it)
+client/updatedwebui/
+
+# Binary/media assets never useful to a code-only graph
+**/*.pdf
+**/*.png
+**/*.jpg
+**/*.jpeg
+**/*.webp
+**/*.ico
+**/*.zip

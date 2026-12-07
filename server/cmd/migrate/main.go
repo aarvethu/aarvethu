@@ -696,7 +696,11 @@ func needsSuperuser(base string) bool {
 		base == "108_v4_batch3_moderation_and_routing.sql" ||
 		base == "109_v4_discipline_cascade.sql" ||
 		base == "110_v4_student_preference_questionnaire.sql" ||
-		base == "111_v4_guide_offer_languages_savings_order.sql"
+		base == "111_v4_guide_offer_languages_savings_order.sql" ||
+		// 112 adds external-source columns/indexes to owner-owned catalog.colleges
+		// and toggles FORCE RLS around its AISHE backfill; only the owner may
+		// ALTER the table (same reason as 097/103).
+		base == "112_v4_college_dataset_import.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

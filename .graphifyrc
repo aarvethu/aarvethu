@@ -1,0 +1,9 @@
+# Graphify project defaults. One key=value per line.
+# These are the floor for agent queries; explicit CLI flags still override.
+# Keep the budget/depth small so a "god node" traversal cannot flood context.
+query_budget=1500
+query_depth=2
+# Keep the interactive HTML artifact manageable on this ~600-file code graph.
+viz_node_limit=3000
+# Rank documentation-derived nodes below code nodes when both are present.
+query_demote_docs=true

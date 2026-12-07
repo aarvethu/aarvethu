@@ -32,7 +32,7 @@ SECURITY DEFINER
 SET search_path = pg_catalog, public, crm, platform, catalog
 AS $$
     SELECT o.id::text AS id,
-           COALESCE(gp.display_name, u.display_name, ''),
+           COALESCE(gp.display_name, u.name, ''),
            COALESCE(gp.guide_code, ''),
            o.course_label,
            o.department,
@@ -75,7 +75,7 @@ SECURITY DEFINER
 SET search_path = pg_catalog, public, crm, platform, catalog
 AS $$
     SELECT m.id::text, m.guide_id::text,
-           COALESCE(gp.display_name, u.display_name, ''),
+           COALESCE(gp.display_name, u.name, ''),
            COALESCE(gp.guide_code, ''),
            m.college_id::text, COALESCE(c.name, ''),
            m.department, m.kind, m.status, m.note,
@@ -114,7 +114,7 @@ SECURITY DEFINER
 SET search_path = pg_catalog, public, crm, platform, catalog
 AS $$
     SELECT m.id::text, m.guide_id::text,
-           COALESCE(gp.display_name, u.display_name, ''),
+           COALESCE(gp.display_name, u.name, ''),
            COALESCE(gp.guide_code, ''),
            m.college_id::text, COALESCE(c.name, ''),
            m.department, m.kind, m.status, m.note,

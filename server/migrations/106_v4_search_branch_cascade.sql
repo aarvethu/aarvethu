@@ -12,9 +12,10 @@ SET search_path = pg_catalog, public, catalog, platform
 AS $$
     SELECT d.branch, COUNT(DISTINCT c.id)
       FROM catalog.course_definitions d
-      JOIN catalog.courses co ON co.degree = d.degree AND co.branch = d.branch
+      JOIN catalog.courses co ON co.course_definition_id = d.id
       JOIN catalog.colleges c ON c.id = co.college_id
      WHERE c.is_published
+       AND NOT co.archived
        AND ($1 = '' OR d.degree = $1)
      GROUP BY d.branch
      ORDER BY d.branch;

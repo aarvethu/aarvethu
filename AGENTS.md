@@ -801,3 +801,38 @@ migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
    `legacy-next-server/` archived handlers are **prototype-only** — never
    imported by, or copied verbatim into, the shipped client (§0, §0.1). The
    prototype stays connected to Lovable: never rewrite its pushed history.
+
+ ### 6. Graphify code graph (optional accelerator, subagent-only)
+ - **The graph is a cache, not the source of truth.** `graphify-out/` is
+   generated, gitignored and machine-local. `graphify . --code-only` builds it
+   from local tree-sitter ASTs at zero LLM cost; `.graphifyignore` excludes
+   dependencies, build output, media, machine-local agent state and the
+   reference-only `client/updatedwebui/` prototype. A change to that ignore
+   policy or the shipped code scope must be a deliberate edit, not a silent
+   rebuild.
+ - **Route structural questions through the `explore` subagent.** Both the
+   OpenCode (`.opencode/agents/explore.md`) and mlai (`.mlai/agents/explore.md`)
+   subagents own Graphify access: they query the graph, verify `file:line`
+   results with Read, and return a short report. The main agent must not paste
+   `graphify-out/graph.json`, `GRAPH_REPORT.md` or `.graphify_*` sidecars into
+   its own context; a broad or god-node query is budgeted by `.graphifyrc`
+   (`query_budget=1500`, `query_depth=2`) and must stay at or below those caps.
+ - **Prefer terse queries over broad traversal.** Use `graphify def`,
+   `callers`, `callees`, `chain`, `importers`, `tests`, `outline` or `affected`
+   first. Use `graphify query "<question>" --budget 1500 --depth 2` only for
+   "how does this feature span files" questions.
+ - **Verify and supplement.** AST extraction misses dynamic dispatch,
+   reflection, dependency injection, string events and route strings; the
+   explorer must Grep those. Cross-language edges (web `fetch('/api/...')` to
+   Go routes, mobile gateway paths, SQL reached only through strings) are
+   never assumed from the graph alone.
+ - **Refresh after refactors.** Renames, file splits, new callers or deleted
+   code make the snapshot stale. Re-run `graphify . --code-only` (or
+   `graphify update . --force` when code was deleted) after a major refactor,
+   or keep the optional git post-commit hook installed
+   (`graphify hook install`, local only, never committed) so code changes
+   refresh the graph without a full LLM pass.
+ - **Per-machine setup.** `graphify install --platform opencode` adds the
+   OpenCode skill and the first-command reminder plugin; `graphify hook
+   install` adds the local refresh hooks. Neither is committed. A fresh clone
+   needs `graphify . --code-only` before the graph exists.
