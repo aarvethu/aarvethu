@@ -56,6 +56,7 @@ type options struct {
 	states    string
 	verbose   bool
 	noCourses bool
+	emitSQL   string
 }
 
 func main() {
@@ -76,6 +77,7 @@ func run() error {
 	flag.StringVar(&opt.states, "states", "", "comma-separated state names/aliases to restrict the import (empty = all)")
 	flag.BoolVar(&opt.verbose, "verbose", false, "log one line per college")
 	flag.BoolVar(&opt.noCourses, "no-courses", false, "skip course rows entirely")
+	flag.StringVar(&opt.emitSQL, "emit-sql", "", "write the seed migration for this dataset to this path (read-only; no database writes)")
 	flag.Parse()
 
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})))
@@ -105,6 +107,13 @@ func run() error {
 	ds.classify()
 	if opt.limit > 0 && opt.limit < len(ds.colleges) {
 		ds.colleges = ds.colleges[:opt.limit]
+	}
+
+	// --emit-sql renders the same classified set the live importer would stage
+	// into a committed seed migration; it reads the course vocabulary only and
+	// never writes to the database.
+	if opt.emitSQL != "" {
+		return ds.emit(opt)
 	}
 
 	// A dry run still opens the database when one is configured: duplicate

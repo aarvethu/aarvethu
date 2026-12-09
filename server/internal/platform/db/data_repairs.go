@@ -225,6 +225,27 @@ var dataRepairs = []DataRepair{
 			  AND d.doc_type::text = 'guide_partner_agreement'
 		)`,
 	},
+	{
+		File: "113_v4_college_directory_seed.sql",
+		Name: "AISHE college directory seeded as Information Listings",
+		// 113 creates no schema object — it only writes rows into tables that
+		// already exist (catalog.colleges / college_category_links / courses and
+		// system.audit_log) and toggles FORCE RLS around them — so the object and
+		// column guards are blind to it. Without this entry a deployment would
+		// boot against an empty public catalog: every gated list endpoint returns
+		// 200 with [] and nothing logs it, the exact 2026-09-30b dark-catalog
+		// failure mode. The predicate reads catalog.colleges only, through its
+		// public read policy: system.audit_log is FORCE-RLS and its rows are
+		// invisible to the app pool this check runs on, so an audit-row test
+		// would report the seed missing forever.
+		// Parse-safe: the only relation named is catalog.colleges (present since
+		// 005).
+		Applied: `SELECT EXISTS (
+			SELECT 1 FROM catalog.colleges
+			WHERE external_source = 'aishe-directory'
+			  AND external_code IS NOT NULL
+		)`,
+	},
 }
 
 // MissingDataRepairs returns the migration files whose data-repair effect is

@@ -6,6 +6,67 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-08 — AISHE college directory seeded as published Information Listings (113)
+
+**Request.** On behalf of the Super-Admin, seed the AISHE-derived college
+directory (`aarvethu-changes/AARVETHU_India_College_Profiles (1)`) as real
+college rows through migrations, matching what the Super-Admin publish console
+writes rather than a hand-run import job, and verify how it seeds locally.
+
+**Files.**
+- `server/cmd/importcolleges/emit.go` (+ `emit_test.go`) — `--emit-sql` renders
+  the classified dataset into the seed migration; read-only, no database writes.
+- `server/cmd/importcolleges/main.go` — new `--emit-sql` flag.
+- `server/migrations/113_v4_college_directory_seed.sql` — generated, data-only
+  seed: 71,360 institutions across 36 states/UTs, 295 derived course rows.
+- `server/cmd/migrate/main.go` — `needsSuperuser` routes 113 through the owner
+  pool (it toggles FORCE RLS), and `MIGRATE_TIMEOUT_SECONDS` raises the 30s
+  whole-run deadline for this multi-minute seed (manual run only; nothing at
+  deploy time sets it).
+- `server/internal/platform/db/data_repairs.go` — 113 registered as a tracked
+  data repair (at least one `aishe-directory` college), so `--verify` reports a
+  database that lacks it instead of passing green. The predicate reads
+  `catalog.colleges` only: `system.audit_log` is FORCE-RLS, so an audit-row
+  test is invisible to the app pool `--verify` runs on and would never pass.
+
+**What.** Every row carries the values the Super-Admin publish path writes:
+`listing_type='information_listing'`, `listing_published=true` with
+`published_at`, `source_provenance`, `last_checked_at`, external identity
+(`external_source='aishe-directory'` + the AISHE code), the college category
+derived from the AISHE institution type, and one `system.audit_log` row per
+state recording the batch under the `admin` role. No `platform.users` row or
+login is created (an Information Listing has no account), and directory contact
+emails are deliberately not seeded (contact is consent-governed in V4.0).
+Re-running is idempotent: rows match on `external_source`/`external_code`.
+
+**Why.** The public catalog was otherwise empty of the real directory; seeding
+by migration keeps the append-only rule (§3.10) and makes the production
+database reproducible from the repo instead of from a manual import run.
+
+**Preserved.** No schema object is created, no policy is edited (only the FORCE
+flag is toggled around the seed, same pattern as 067/082/112), and no existing
+college row is overwritten: a directory record whose AISHE code already exists
+is refreshed in place, everything else is new. The FORCE restore commits in a
+separate transaction because PostgreSQL refuses `ALTER TABLE` while the seed
+transaction still holds queued AFTER-trigger events ("pending trigger events").
+The adoption pass resolves each still-unlinked college once into a temp table
+rather than re-counting `catalog.colleges` per candidate pair (that inline
+count made a second application run for over 40 minutes). Re-running appends
+another set of per-state `seed_college_directory` audit rows, which is expected
+of an append-only trail. `seed/seed.sql` stays dev-only.
+
+**Verified locally** against the Docker dev database: applied twice through
+`cmd/migrate --local --only=113…` (71,360 published Information Listings,
+36 state audit rows, 295 courses, FORCE RLS restored, second run left the
+counts unchanged), then `--verify` passed with `public_colleges: 71364`.
+
+**Applied to the configured database** (user-directed): `cmd/migrate
+--only=113… --confirm-host=ep-green-butterfly-aeix9v4o-pooler.c-2.us-east-2.aws.neon.tech`
+ran in 101 s (`applied=1`), and `--verify` on the same target passed with
+`public_colleges: 71364`, no pending data repair.
+
+---
+
 ## 2026-12-07d — V4 migrations 103–112 applied to the configured Neon database
 
 **Request.** Apply the pending migrations locally (from the developer machine

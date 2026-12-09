@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -209,7 +210,20 @@ func main() {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	// A whole-run deadline. 30s covers the normal migration set; a data seed
+	// (e.g. 113) needs minutes, so MIGRATE_TIMEOUT_SECONDS raises it for the
+	// one-off manual run that applies it (AGENTS.md §3.10: migrations are
+	// manual; nothing at deploy time ever sets this).
+	runTimeout := 30 * time.Second
+	if v := strings.TrimSpace(os.Getenv("MIGRATE_TIMEOUT_SECONDS")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			runTimeout = time.Duration(n) * time.Second
+		} else {
+			slog.Error("MIGRATE_TIMEOUT_SECONDS must be a positive integer", "value", v)
+			os.Exit(1)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), runTimeout)
 	defer cancel()
 
 	pool, err := db.NewPostgres(ctx, cfg.DB)
@@ -700,7 +714,11 @@ func needsSuperuser(base string) bool {
 		// 112 adds external-source columns/indexes to owner-owned catalog.colleges
 		// and toggles FORCE RLS around its AISHE backfill; only the owner may
 		// ALTER the table (same reason as 097/103).
-		base == "112_v4_college_dataset_import.sql"
+		base == "112_v4_college_dataset_import.sql" ||
+		// 113 writes catalog.colleges / courses / college_category_links /
+		// system.audit_log and toggles FORCE RLS around the seed (same reason
+		// as 067/082/112); only the owner may ALTER the FORCE flag.
+		base == "113_v4_college_directory_seed.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters
