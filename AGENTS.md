@@ -772,6 +772,10 @@ migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
    secrets belong in the Vercel/Render dashboards, not the repo.
 
  ### 4. Verification
+ - **Run the gate:** `make verify-all` from the repo root is the one command that
+   means "done" — it runs the migration-prefix check and every check listed
+   below. `make verify-probe` says whether this harness can run it at all
+   (TERMINAL) or must push and read the `Verify` run (REMOTE), §7.
  - **Server:** `go build ./...`, `go vet ./...`, `go test ./...`.
  - **Client:** `npx tsc --noEmit`, `npm run lint`, `npm run build`.
  - **Web UI changes:** read the affected files first, test the changed rule
@@ -836,3 +840,72 @@ migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
    OpenCode skill and the first-command reminder plugin; `graphify hook
    install` adds the local refresh hooks. Neither is committed. A fresh clone
    needs `graphify . --code-only` before the graph exists.
+
+
+ ### 7. CI/CD gate and shell-less agent operation (user-directed, 2026-12-06)
+ - **One gate: `make verify-all`** (root `Makefile`) =
+   `verify-migrations` → `verify-go` → `verify-web` → `verify-mobile`, i.e. §4's
+   list plus the migration-prefix rule. `.github/workflows/verify.yml` is the same
+   gate in CI (three parallel jobs: `server`, `web`, `mobile`), so a green run
+   there and a local pass are the same evidence. Never let the two drift: a new
+   check is added to the `Makefile` **and** to the gate's job, never to one only.
+ - **Probe the runner before claiming "done": `make verify-probe`.** It prints
+   `TERMINAL` when `go`/`node`/`npx` are here — then run `make verify-all`. It
+   prints `REMOTE` in a shell-less harness (a phone/web chat, an agent with no
+   shell): push the branch and read the `Verify` run instead. Never delegate a
+   check this shell can run to CI, and never report a skipped or unavailable
+   check as green.
+ - **Shell-less agents: `feat/*` or `fix/*` only.** Never push `main`, never
+   force-push, never approve or merge your own PR. `Verify` triggers on every
+   branch push (and on `workflow_dispatch`, so no empty commit is needed to
+   start it), so the first push is already gated. Open the PR after that first
+   run (draft is fine) and merge only when the user asked **and** all three jobs
+   are green. `main` is the only permanent branch; creating or deleting any
+   other branch needs an explicit request.
+ - **Report format:** `verified in CI: Verify green — run <run-id/link>`. A
+   cancelled, skipped, queued or still-running job is never "green"; a red job is
+   reported with the failing step, not summarized away.
+ - **Workflows (`.github/workflows/`):**
+
+   | File | Trigger | Concurrency | What it does |
+   |---|---|---|---|
+   | `verify.yml` | `push` branches `['**']`, `pull_request`, `workflow_dispatch` | `verify-${{ github.ref }}`, cancel **true** | The gate: `server` (migration prefixes → `go build` → `go vet` → `go test`), `web` (`npm ci` → `tsc --noEmit` → `lint` → `next build`), `mobile` (`npm ci` → `tsc` → `eslint` → `jest` → release JS bundle budget) |
+   | `migrations.yml` | `push` `main` and `pull_request` on paths `server/migrations/**` + self; `workflow_dispatch` (`mode` plan/verify, `confirm_host`) | `migrations-${{ github.ref }}`, cancel **false** | Append-only + unique-prefix check on a push/PR; read-only `--plan`/`--verify` preflight on dispatch. **It never applies a migration** (§3.10) |
+   | `mobile-ci.yml` | `push`/`pull_request` paths `client/mobile/**` + self; `workflow_dispatch` (`target` all/debug/release) | `mobile-ci-${{ github.ref }}`, cancel **false** | The native builds only: `android` release APK + AAB, `android-debug` debug APK |
+ - **Migrations never reach a database from CI.** `migrations.yml` only checks
+   the files and runs the read-only preflight; the apply stays the manual
+   developer-machine step of §3.10
+   (`cd server && go run ./cmd/migrate/ --apply-pending --confirm-host=<host>`).
+   Never add `--apply-pending`, `--reset` or `--migrations-only` to a workflow,
+   and never re-add a Render `preDeployCommand`: a CI apply would break the
+   "one manual, confirmed target" rule and the "append-only, applied files are
+   never edited" rule in the same stroke.
+ - **Native builds stay CI-only** (§3.13): `./gradlew` locally is prohibited.
+   The gate's `mobile` job is TypeScript/eslint/jest only — no Xcode, no Android
+   SDK — so a native change is proven by the `mobile-ci.yml` build, and an iOS
+   change has no CI job on purpose (`codemagic.yaml`-style external Apple
+   tooling would be needed; do not invent Apple credentials in a workflow).
+ - **Secrets and variables (repository settings, never the repo — §3.14):**
+
+   | Name | Kind | Used by | Notes |
+   |---|---|---|---|
+   | `AARVETHU_DEBUG_KEYSTORE_BASE64` | Secret | `mobile-ci.yml` | Base64 of `android/app/debug.keystore`; both Android jobs fail with `::error::` when it is unset. The release fallback also signs with it |
+   | `DB_DSN` | Secret | `migrations.yml` (dispatch only) | Read-capable DSN for the read-only `--plan`/`--verify` preflight; the run refuses to start without it |
+   | `DB_MAINT_DSN` | Secret | `migrations.yml` (dispatch only) | Optional owner DSN for the same preflight |
+   | `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID` | Variable | `mobile-ci.yml`, `verify.yml` | Public Web-app identifiers, not secrets; unset means a build without the Firebase mobile gate |
+   | `AARVETHU_GOOGLE_AUTH_ENABLED`, `AARVETHU_GOOGLE_SERVER_CLIENT_ID`, `AARVETHU_GOOGLE_ANDROID_CLIENT_ID`, `AARVETHU_GOOGLE_IOS_CLIENT_ID` | Variable | `mobile-ci.yml`, `verify.yml` | Public OAuth client ids; the real flow needs `AARVETHU_GOOGLE_AUTH_ENABLED=true` |
+   | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_URL` | Variable | `verify.yml` | Public build inputs for `client/web`; they default to the local dev hosts |
+ - **Configuration travels as `env:` in a workflow, never as a committed
+   `.env`** — no workflow writes, decodes or restores an env file (§3.14). The
+   gate needs no secret of its own: Postgres/Valkey containers are not used
+   because `go test` needs no database, and the public web payloads fall back to
+   null when the API host is unreachable.
+ - **The gate must stay runnable in a fresh clone:** `client/web` and
+   `client/mobile` install from their committed lockfiles, and
+   `client/mobile/scripts/configure.js` writes the generated config from the
+   workflow `env:`. A check that needs a keystore, a phone, an emulator or a
+   live database belongs in a build workflow or stays manual.
+ - **`client/updatedwebui` is not in the gate.** It is the reference-only
+   prototype (§0) with its own bun lockfile and no shipped runtime; a change
+   there is verified with its own `bun run lint` / `bun run test`, and it is
+   never wired into `verify.yml` or the `Makefile` without a user request.

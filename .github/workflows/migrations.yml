@@ -1,0 +1,115 @@
+name: Migrations
+
+# Migrations are never applied from CI (AGENTS.md §3.10, render.yaml): the apply
+# stays a developer-machine command
+# `cd server && go run ./cmd/migrate/ --apply-pending --confirm-host=<host>`.
+# This workflow therefore only (a) proves the files are append-only with unique
+# numeric prefixes, and (b) runs the read-only `--plan` / `--verify` preflight on
+# manual dispatch, so a shell-less agent can read the schema state without a
+# terminal.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'server/migrations/**'
+      - '.github/workflows/migrations.yml'
+  pull_request:
+    paths:
+      - 'server/migrations/**'
+      - '.github/workflows/migrations.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Read-only preflight (plan lists pending files, verify reports schema drift)
+        type: choice
+        default: plan
+        options:
+          - plan
+          - verify
+      confirm_host:
+        description: Exact host in the DB_DSN secret — the run refuses any other host
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  # Never cancelled: a check that compared half a migration set would report
+  # drift that does not exist, and two preflights must not interleave.
+  group: migrations-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  hygiene:
+    name: Migration files (append-only, unique prefixes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # `before` is set on a push, `pull_request.base.sha` on a PR. An empty
+      # value means there is nothing to compare against, so only the prefix
+      # check runs (a brand-new branch).
+      BASE_SHA: ${{ github.event.before || github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Unique numeric prefix per file
+        run: make verify-migrations
+      - name: An applied migration is never edited
+        run: |
+          set -euo pipefail
+          if [ -z "${BASE_SHA:-}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ]; then
+            echo "no base commit to compare against (new branch) — the prefix check above stands"
+            exit 0
+          fi
+          changed="$(git diff --name-status "${BASE_SHA}" "${GITHUB_SHA}" -- server/migrations \
+            | awk '$1 != "A" {print $2}')"
+          if [ -n "$changed" ]; then
+            echo "::error::migrations are append-only — append a new file instead of editing an applied one:"
+            echo "$changed"
+            exit 1
+          fi
+          echo "only new migration files in this change"
+      - name: Migration files in this change
+        run: |
+          if [ -n "${BASE_SHA:-}" ] && [ "${BASE_SHA}" != "0000000000000000000000000000000000000000" ]; then
+            git diff --name-only "${BASE_SHA}" "${GITHUB_SHA}" -- server/migrations
+          fi
+
+  preflight:
+    name: Read-only schema preflight
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # `cmd/migrate` validates config before connecting, and in production it
+      # also demands the R2 and bank keys. ENV=development relaxes those checks
+      # and JWT_SECRET is a throwaway literal (never a secret; no auth path runs
+      # here), so the read-only modes stay runnable without a deployment env.
+      ENV: development
+      JWT_SECRET: ci-preflight-throwaway-jwt-secret-32b
+      DB_DSN: ${{ secrets.DB_DSN }}
+      DB_MAINT_DSN: ${{ secrets.DB_MAINT_DSN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Refuse a run without a DSN or a host to confirm
+        run: |
+          if [ -z "$DB_DSN" ]; then
+            echo "::error::DB_DSN secret is required for the migration preflight"
+            exit 1
+          fi
+          if [ -z "${{ inputs.confirm_host }}" ]; then
+            echo "::error::confirm_host is required — pass the exact host in DB_DSN"
+            exit 1
+          fi
+      - name: Preflight
+        run: |
+          set -euo pipefail
+          cd server
+          go run ./cmd/migrate/ --${{ inputs.mode }} --confirm-host='${{ inputs.confirm_host }}'
