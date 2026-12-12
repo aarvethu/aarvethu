@@ -478,8 +478,13 @@ func getEnvInt(key string, fallback int) int {
 	return fallback
 }
 
+// getEnvBool parses a boolean env var. The value is trimmed first: a dashboard
+// paste can carry a trailing newline or space, and strconv.ParseBool rejects
+// "true\n" — which silently fell back to the default (false) for
+// QA_TEST_ACCOUNTS_ENABLED and left the Vercel QA bypass refused by the mint
+// bridge (2026-12-06).
 func getEnvBool(key string, fallback bool) bool {
-	if v := os.Getenv(key); v != "" {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
 		if b, err := strconv.ParseBool(v); err == nil {
 			return b
 		}

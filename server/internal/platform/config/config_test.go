@@ -241,3 +241,27 @@ func TestLoadDBConnectTimeout(t *testing.T) {
 		}
 	}
 }
+
+// TestGetEnvBoolTrimsDashboardPaste guards the QA allowlist switch: a value
+// pasted into the Render dashboard can carry a trailing newline, and
+// strconv.ParseBool rejects "true\n". Before the trim that fell back to false,
+// so the mint bridge refused the bypass the Vercel handler had just granted
+// (2026-12-06).
+func TestGetEnvBoolTrimsDashboardPaste(t *testing.T) {
+	for _, on := range []string{"true", "true\n", " true ", "TRUE", "1", "t"} {
+		t.Setenv("QA_FLAG_TEST", on)
+		if !getEnvBool("QA_FLAG_TEST", false) {
+			t.Errorf("getEnvBool(%q) = false, want true", on)
+		}
+	}
+	for _, off := range []string{"false", "false\n", "0", "garbage", ""} {
+		t.Setenv("QA_FLAG_TEST", off)
+		if getEnvBool("QA_FLAG_TEST", false) {
+			t.Errorf("getEnvBool(%q) = true, want false", off)
+		}
+	}
+	unsetEnv(t, "QA_FLAG_TEST")
+	if getEnvBool("QA_FLAG_TEST", false) {
+		t.Error("getEnvBool with the variable absent = true, want false")
+	}
+}

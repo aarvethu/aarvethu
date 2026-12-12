@@ -55,7 +55,12 @@ function errorMessage(error: unknown, fallback: string): string {
   if (msg === 'this code has expired — request a new one') return msg;
   if (msg === 'too many incorrect attempts — request a new code') return msg;
   if (msg === 'no code was requested for this email') return 'Request a code first.';
-  return msg || fallback;
+  // A masked 5xx names nothing; the machine code (SMTP_AUTH_FAILED,
+  // SMS not configured …) is what tells an operator which hop failed
+  // (user-directed 2026-12-08).
+  const code = (error as { body?: { code?: string } })?.body?.code;
+  const base = msg || fallback;
+  return code && !base.includes(code) ? `${base} (${code})` : base;
 }
 
 export function useInlineEmailOtp({

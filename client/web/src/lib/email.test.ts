@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isEmailShape, emailError, normalizeEmail, INVALID_EMAIL_MESSAGE } from './email.ts';
 import { qaTestAccountsEnabled, qaTestAccountsServerEnabled } from './otp/dev-mode.ts';
+import { isQaTestEmail, isUnmailableAddress } from './otp/qa-accounts.ts';
 import { smtpEnv, appPassword } from './otp/config.ts';
 
 test('accepts well-formed addresses', () => {
@@ -102,6 +103,37 @@ test('server QA flag honours the runtime env var, not only the inlined public on
   });
 });
 
+// The 502 came from the flag reading as false after a dashboard paste, so a
+// value with a trailing newline or wrapping quotes must still count as on.
+test('QA flag tolerates whitespace, quotes and other truthy spellings', () => {
+  for (const on of ['true\n', ' TRUE ', '"true"', "'true'", '1', 'yes', 'on']) {
+    withEnv({ QA_TEST_ACCOUNTS_ENABLED: on, NEXT_PUBLIC_QA_TEST_ACCOUNTS_ENABLED: undefined }, () => {
+      assert.equal(qaTestAccountsServerEnabled(), true, JSON.stringify(on));
+    });
+  }
+  for (const off of ['', ' ', 'false', '0', 'no', 'off', 'TRUE!']) {
+    withEnv({ QA_TEST_ACCOUNTS_ENABLED: off, NEXT_PUBLIC_QA_TEST_ACCOUNTS_ENABLED: undefined }, () => {
+      assert.equal(qaTestAccountsServerEnabled(), false, JSON.stringify(off));
+    });
+  }
+});
+
+// The five seeded QA accounts are the only addresses that may skip SMTP.
+test('QA allowlist matches the seeded accounts only', () => {
+  for (const email of [
+    'student.test@aarvethu.local',
+    'guide.test@aarvethu.local',
+    'registrar@testcollege.edu.in',
+    'support.test@aarvethu.local',
+    'admin.test@aarvethu.local',
+  ]) {
+    assert.equal(isQaTestEmail(email), true, email);
+  }
+  assert.equal(isQaTestEmail('  Student.Test@AARVETHU.local '), true);
+  assert.equal(isQaTestEmail('someone@gmail.com'), false);
+  assert.equal(isQaTestEmail('admin@aarvethu.local'), false);
+});
+
 test('SMTP values are read as pasted into a dashboard', () => {
   assert.equal(smtpEnv('  smtp.gmail.com\n'), 'smtp.gmail.com');
   assert.equal(smtpEnv('"smtp.gmail.com"'), 'smtp.gmail.com');
@@ -114,4 +146,31 @@ test('SMTP values are read as pasted into a dashboard', () => {
   // Any other password shape is passed through untouched (spaces may be real).
   assert.equal(appPassword('correct horse battery staple'), 'correct horse battery staple');
   assert.equal(appPassword(undefined), '');
+});
+
+// SMTP_PASSWORD arrives from a dashboard paste, so it can carry a trailing
+// newline or be wrapped over several lines. Neither may reach Gmail's AUTH.
+test('a multi-line SMTP_PASSWORD is compacted, a single-line one is left alone', () => {
+  assert.equal(appPassword('abcdefgh\r\nijkl mnop\n'), 'abcdefghijklmnop');
+  assert.equal(appPassword('abcdefghijklmnop\n'), 'abcdefghijklmnop');
+  assert.equal(appPassword('correct horse battery staple'), 'correct horse battery staple');
+});
+
+// RFC 6762 reserves .local: no public relay can deliver it, so such an address
+// must never be handed to Nodemailer (user-directed 2026-12-08).
+test('unmailable addresses never reach SMTP', () => {
+  for (const email of [
+    'student.test@aarvethu.local',
+    'guide.test@aarvethu.local',
+    'registrar@testcollege.edu.in',
+    'support.test@aarvethu.local',
+    'admin.test@aarvethu.local',
+    'someone@aarvethu.local',
+    '  REGISTRAR@testcollege.edu.in ',
+  ]) {
+    assert.equal(isUnmailableAddress(email), true, email);
+  }
+  for (const email of ['someone@gmail.com', 'dean@sasc.edu.in', 'local@aarvethu.com']) {
+    assert.equal(isUnmailableAddress(email), false, email);
+  }
 });

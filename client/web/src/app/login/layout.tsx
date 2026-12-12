@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { DeploymentNotice } from '@/components/deployment-notice';
 
 export const metadata: Metadata = {
   title: { absolute: 'Log in | AARVETHU' },
@@ -15,5 +16,10 @@ export const metadata: Metadata = {
 };
 
 export default function LoginLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return (
+    <>
+      <DeploymentNotice />
+      {children}
+    </>
+  );
 }

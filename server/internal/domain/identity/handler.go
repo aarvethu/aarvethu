@@ -267,9 +267,15 @@ func (h *Handler) EmailOTPMint(w http.ResponseWriter, r *http.Request) {
 	_ = req.RememberMe
 	// The QA bypass is trusted only for the allowlisted accounts: the Vercel
 	// handler proves the code, this bridge re-proves the account is one of the
-	// five seeded QA identities and that the operator enabled the flag.
+	// five seeded QA identities and that the operator enabled the flag. The
+	// refusal carries a code so the Vercel side logs QA_BYPASS_REFUSED instead
+	// of a bare GO_BRIDGE_403 — a flag missing on Render (a different dashboard
+	// from Vercel's) was indistinguishable from any other 403 (2026-12-08).
 	if req.QATestBypass && !h.svc.QAAllowsEmail(req.Email) {
-		phttp.Error(w, http.StatusForbidden, "qa test bypass not permitted for this account")
+		phttp.JSON(w, http.StatusForbidden, map[string]any{
+			"error": "qa test bypass not permitted for this account",
+			"code":  "QA_BYPASS_REFUSED",
+		})
 		return
 	}
 	user, access, refresh, err := h.svc.MintEmailSession(r.Context(), tx, req.Email, req.Role, ip, ua)

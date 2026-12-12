@@ -40,6 +40,9 @@ export type OtpConfig = {
 // SMTP_SENDER in the Vercel dashboard / .env.
 const DEFAULT_SENDER = 'AARVETHU <hicoretechofficial@gmail.com>';
 
+// DEFAULT_BRIDGE_URL is the last-resort Go API base (local dev only).
+const DEFAULT_BRIDGE_URL = 'http://localhost:8080/api';
+
 function intEnv(name: string, fallback: number): number {
   const raw = process.env[name];
   if (!raw) return fallback;
@@ -62,11 +65,16 @@ export function smtpEnv(raw: string | undefined): string {
 // "abcd efgh ijkl mnop"; the spaces are display grouping, not part of the secret,
 // and Gmail answers AUTH PLAIN 535 when they are sent. Only a value that is a
 // 16-letter app password once spaces are removed is compacted; anything else is
-// left exactly as configured.
+// left exactly as configured — unless it still contains a line break, which
+// means the value was pasted over more than one line, so every whitespace
+// character in it is a paste artefact and is dropped (a real secret never holds
+// a newline). Trimming happens in smtpEnv for every SMTP value, this one
+// included (user-directed 2026-12-06).
 export function appPassword(raw: string | undefined): string {
   const value = smtpEnv(raw);
   const compact = value.replace(/\s+/g, '');
-  return /^[a-z]{16}$/.test(compact) ? compact : value;
+  if (/^[a-z]{16}$/.test(compact)) return compact;
+  return /[\r\n]/.test(value) ? compact : value;
 }
 
 // getConfig returns the resolved OTP configuration. Throws with an actionable
@@ -92,11 +100,12 @@ export function getConfig(): OtpConfig {
         ? 'valkey'
         : 'db';
   // The Go session-mint bridge. Prefer an internal URL, fall back to the public
-  // API base already used by the /api/:path* rewrite.
+  // API base already used by the /api/:path* rewrite (bridgeBases() lists the
+  // same order for the handler's retry).
   const bridgeUrl =
     process.env.API_INTERNAL_URL ||
     process.env.NEXT_PUBLIC_API_URL ||
-    'http://localhost:8080/api';
+    DEFAULT_BRIDGE_URL;
 
   return {
     backend,
@@ -119,6 +128,21 @@ export function requireValkeyUrl(cfg: OtpConfig): string {
     throw new Error('OTP Valkey store not configured. Set OTP_VALKEY_URL or OTP_STORE_BACKEND=db.');
   }
   return cfg.valkey.url;
+}
+
+// bridgeBases lists the Go API bases the session-mint bridge may try, in order:
+// the internal URL first, then the public API base the next.config.js rewrite
+// already proves works from this deployment (user-directed 2026-12-08). A
+// Render-internal hostname pasted into API_INTERNAL_URL is unreachable from
+// Vercel, so falling back beats failing the login with an opaque 502. The
+// local-dev default is used only when neither variable is configured.
+export function bridgeBases(): string[] {
+  const bases: string[] = [];
+  for (const raw of [process.env.API_INTERNAL_URL, process.env.NEXT_PUBLIC_API_URL]) {
+    const value = (raw || '').trim().replace(/\/+$/, '');
+    if (value && !bases.includes(value)) bases.push(value);
+  }
+  return bases.length > 0 ? bases : [DEFAULT_BRIDGE_URL];
 }
 
 // requireStoreConfig asserts the DB connection is present. Called by the store

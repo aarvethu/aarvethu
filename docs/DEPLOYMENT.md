@@ -618,12 +618,50 @@ owner DSN, and are unchanged.
 > Gmail App Password, `OTP_EMAIL_SECRET`, and any Firebase secret are secrets —
 > never commit `client/web/.env(.local)`.
 >
+> **Env scoping — set every OTP var for BOTH Production and Preview**
+> (user-directed 2026-12-08). Vercel scopes an environment variable to the
+> environments you tick, and it applies a change only to builds made *after* it.
+> A Preview deployment with the vars ticked for Production only has **none** of
+> them, and then every login fails at once with the client's masked "Something
+> went wrong on our side": the email-OTP request hop 502s on an unconfigured SMTP
+> transport and the Google mint hop 500s on the missing `OTP_EMAIL_SECRET`. Tick
+> Production **and** Preview for every var in the list above, then redeploy. The
+> same list, set for Render only, is not a substitute: `QA_TEST_ACCOUNTS_ENABLED`
+> lives in both dashboards and each side checks its own copy.
+>
+> **Ask the deployment what it can see:** `GET /api/diag/otp` reports
+> `vercel_env`, the build commit, the resolved OTP store, and the variable NAMES
+> it is missing — never a value. Sign it with the shared secret for the full
+> report, including the SMTP host and the bridge host:
+>
+> ```sh
+> TS=$(date +%s)
+> SIG=$(printf 'otp-diag:%s' "$TS" | openssl dgst -sha256 -hmac "$OTP_EMAIL_SECRET" -hex | awk '{print $2}')
+> curl -s "https://<deployment-host>/api/diag/otp?ts=$TS&sig=$SIG" | jq
+> ```
+>
+> Without a signature it answers only outside Production (the `/login` banner
+> under the form reads exactly this), so the live site gains no public surface.
+>
+> **5xx triage — which hop, which log line, which variable:**
+>
+> | Symptom | Hop | Log event / code | Fix |
+> |---|---|---|---|
+> | "Something went wrong" on **Continue** for a QA/`@aarvethu.local` address | request, QA gate | `otp_request_qa_flag_off`, code `QA_FLAG_OFF` | `QA_TEST_ACCOUNTS_ENABLED=true` **and** `NEXT_PUBLIC_QA_TEST_ACCOUNTS_ENABLED=true` on this environment, then redeploy |
+> | Same, for any real address | request, config | `otp_request_config_missing`, `SMTP_NOT_CONFIGURED` / `OTP_STORE_NOT_CONFIGURED` | the variable named in the response `missing[]` |
+> | Same, config present | request, delivery | `otp_smtp_send_failed`, `SMTP_AUTH_FAILED` (Gmail 535) / `SMTP_UNREACHABLE` | rotate the Google App Password (owner action) — a reset revokes it |
+> | "Something went wrong" on **Verify**, or Google sign-in | session bridge | `go_bridge_transport_failed` + `BRIDGE_TIMEOUT` / `BRIDGE_TLS` / `BRIDGE_UNREACHABLE`, or `go_bridge_misconfigured` + `BRIDGE_SECRET_MISSING`, or `go_bridge_error` + `GO_BRIDGE_<status>` | `OTP_EMAIL_SECRET` (same value on Render), `API_INTERNAL_URL`/`NEXT_PUBLIC_API_URL` reachability; `QA_BYPASS_REFUSED` means Render's own `QA_TEST_ACCOUNTS_ENABLED` is off |
+>
 > **Visual QA on a production deployment:** set `QA_TEST_ACCOUNTS_ENABLED=true`
 > and `NEXT_PUBLIC_QA_TEST_ACCOUNTS_ENABLED=true` on Vercel and
 > `QA_TEST_ACCOUNTS_ENABLED=true` on Render. Only the five allowlisted accounts
 > then accept the fixed `123456`; every other address keeps the real OTP path.
 > `QA_TEST_ACCOUNTS_ENABLED` is read at request time, `NEXT_PUBLIC_*` is inlined
 > at build time (so flip it before a deploy if the `/login` QA panel must show).
+> The allowlisted login never calls Nodemailer: `/api/auth/email/otp/request`
+> writes `123456` into the OTP store and answers 200. Both sides trim the flag
+> and the SMTP values, so a trailing newline from a dashboard paste no longer
+> turns the switch off.
 >
 > **Render env:** set `OTP_EMAIL_SECRET` to the *same* value; the server exposes
 > only the `/auth/email/otp/mint` bridge. Remove the now-unused `SMTP_*` /

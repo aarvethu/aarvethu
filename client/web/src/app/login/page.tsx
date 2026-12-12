@@ -92,7 +92,14 @@ function requestError(error: unknown, fallback: string): string {
   // it into 5xx copy; this covers any error class that reaches here directly.
   const incidentId = (error as { incidentId?: string })?.incidentId;
   const base = msg || fallback;
-  return incidentId && !base.includes(incidentId) ? `${base} Reference: ${incidentId}.` : base;
+  // A masked 5xx ("Something went wrong on our side") names nothing. The
+  // machine code is what says which hop failed on this deployment —
+  // SMTP_NOT_CONFIGURED / OTP_STORE_NOT_CONFIGURED / QA_FLAG_OFF on the request
+  // hop, BRIDGE_UNREACHABLE / BRIDGE_SECRET_MISSING / GO_BRIDGE_<status> on the
+  // session hop — so carry it to the screen (user-directed 2026-12-08).
+  const code = (error as { body?: { code?: string } })?.body?.code;
+  const tagged = code && !base.includes(code) ? `${base} (${code})` : base;
+  return incidentId && !tagged.includes(incidentId) ? `${tagged} Reference: ${incidentId}.` : tagged;
 }
 
 export default function LoginPage() {

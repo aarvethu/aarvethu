@@ -22,6 +22,17 @@ export function isQaTestEmail(email: string): boolean {
   return (QA_TEST_ACCOUNTS as readonly string[]).includes(email.trim().toLowerCase());
 }
 
+// isUnmailableAddress reports whether an address can never be delivered by any
+// provider (user-directed 2026-12-08). RFC 6762 reserves `.local` for
+// link-local mDNS names, so Gmail (and every other public relay) refuses them
+// outright — which is why mailing an allowlisted `@aarvethu.local` QA account
+// could only ever produce a 502. Such an address must take the store-only QA
+// path or be refused with a named reason, never handed to Nodemailer.
+export function isUnmailableAddress(email: string): boolean {
+  const normalized = email.trim().toLowerCase();
+  return isQaTestEmail(normalized) || normalized.endsWith('.local');
+}
+
 export function normalizeQaPhone(phone: string): string {
   let digits = phone.replace(/[\s\-()]/g, '').trim();
   if (digits.startsWith('+')) digits = digits.slice(1);

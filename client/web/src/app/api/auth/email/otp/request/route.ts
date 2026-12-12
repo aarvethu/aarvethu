@@ -3,7 +3,8 @@
 // Generates, stores and emails a one-time code for the given email + role. This
 // route handler lives in the web client (Vercel) and takes precedence over the
 // next.config.js /api/:path* rewrite to the Go API. Never reveals whether a
-// guide/college email exists — it always attempts delivery.
+// guide/college email exists — it always attempts delivery, except for the five
+// allowlisted visual-QA accounts, which are stored, never mailed (see below).
 //
 // NOTE (2026-10-12): the web Student tab now uses Google GIS, but role='student' is
 // intentionally still served here because the mobile app keeps the email-OTP
@@ -19,8 +20,9 @@ import { isInstitutionalEmail, INSTITUTIONAL_EMAIL_MESSAGE, INSTITUTIONAL_EMAIL_
 import { isRegisteredCollegeEmail } from '@/lib/otp/college-guard';
 import { storeOTP, otpStoreBackend } from '@/lib/otp/otp-store';
 import { isDevOtpEnabled, devOtpCode, qaTestAccountsServerEnabled } from '@/lib/otp/dev-mode';
-import { isQaTestEmail } from '@/lib/otp/qa-accounts';
-import { sendOTP } from '@/lib/otp/mailer';
+import { isQaTestEmail, isUnmailableAddress, QA_TEST_OTP } from '@/lib/otp/qa-accounts';
+import { envReport } from '@/lib/otp/env-report';
+import { sendOTP, toSmtpError } from '@/lib/otp/mailer';
 import { otpEmailHtml, otpEmailText, OTP_SUBJECT } from '@/lib/otp/template';
 import {
   limitAllShared,
@@ -104,16 +106,93 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ status: 'sent', dev: true, dev_code: devOtpCode() });
   }
 
-  // Visual-QA allowlist (user-directed 2026-12-06): an allowlisted QA mailbox
-  // gets no SMTP call at all — the verify handler accepts the fixed code. Any
-  // other address still goes through generation + delivery.
-  if (qaTestAccountsServerEnabled() && isQaTestEmail(email)) {
-    console.warn(JSON.stringify({ event: 'otp_request_qa_skip_send', role, ip_class: ipClass(ip) }));
-    return NextResponse.json({ status: 'sent', qa: true });
-  }
-
   const cfg = getConfig();
   const backend = otpStoreBackend();
+
+  // Visual-QA allowlist (user-directed 2026-12-06): an allowlisted QA mailbox
+  // never reaches Nodemailer. Gmail cannot deliver to @aarvethu.local at all, so
+  // the send used to crash this handler with a 502 on the login screen; instead
+  // the fixed QA code is written straight into the OTP store and the handler
+  // answers 200 immediately. The verify handler accepts QA_TEST_OTP on its own,
+  // so even a failed store write still lets the account in.
+  if (qaTestAccountsServerEnabled() && isQaTestEmail(email)) {
+    await seedQaOtp(email, role);
+    console.warn(
+      JSON.stringify({
+        event: 'otp_request_qa_skip_send',
+        role,
+        otp_store_backend: backend,
+        ip_class: ipClass(ip),
+      }),
+    );
+    return NextResponse.json({ status: 'sent', qa: true }, { headers: rateLimitHeaders(limited) });
+  }
+
+  // A QA mailbox — or any @aarvethu.local address — can never be delivered: RFC
+  // 6762 reserves `.local`, and Gmail refuses it outright. Reaching here means
+  // the QA flag is off on THIS deployment (Vercel scopes env per environment, so
+  // a Preview deployment sees only the Preview values), so name the switch and
+  // the deployment's missing variables instead of handing the address to a
+  // transport that can only answer 502.
+  if (isUnmailableAddress(email)) {
+    const report = envReport();
+    console.warn(
+      JSON.stringify({
+        event: 'otp_request_qa_flag_off',
+        role,
+        vercel_env: report.vercel_env,
+        missing: report.missing,
+        ip_class: ipClass(ip),
+      }),
+    );
+    return NextResponse.json(
+      {
+        error: 'QA sign-in is switched off on this deployment.',
+        code: 'QA_FLAG_OFF',
+        vercel_env: report.vercel_env,
+        commit: report.commit,
+        missing: report.missing,
+      },
+      { status: 503, headers: rateLimitHeaders(limited) },
+    );
+  }
+
+  // Configuration pre-flight (user-directed 2026-12-08): a deployment that is
+  // missing its OTP env must name the variable instead of writing a row and then
+  // failing inside Nodemailer with an opaque 502 the client masks anyway.
+  if (backend === 'valkey' ? !cfg.valkey.url : !cfg.storeDsn) {
+    const missing = [backend === 'valkey' ? 'OTP_VALKEY_URL' : 'OTP_STORE_DSN'];
+    console.error(
+      JSON.stringify({ event: 'otp_request_config_missing', code: 'OTP_STORE_NOT_CONFIGURED', missing }),
+    );
+    return NextResponse.json(
+      {
+        error: 'Email sign-in is not configured on this deployment.',
+        code: 'OTP_STORE_NOT_CONFIGURED',
+        missing,
+      },
+      { status: 503, headers: rateLimitHeaders(limited) },
+    );
+  }
+  if (!cfg.smtp.host || !cfg.smtp.user || !cfg.smtp.pass) {
+    const missing = [
+      ...(!cfg.smtp.host ? ['SMTP_HOST'] : []),
+      ...(!cfg.smtp.user ? ['SMTP_USERNAME'] : []),
+      ...(!cfg.smtp.pass ? ['SMTP_PASSWORD'] : []),
+    ];
+    console.error(
+      JSON.stringify({ event: 'otp_request_config_missing', code: 'SMTP_NOT_CONFIGURED', missing }),
+    );
+    return NextResponse.json(
+      {
+        error: 'Email delivery is not configured on this deployment.',
+        code: 'SMTP_NOT_CONFIGURED',
+        missing,
+      },
+      { status: 503, headers: rateLimitHeaders(limited) },
+    );
+  }
+
   const code = randomDigits(cfg.length);
 
   let result;
@@ -140,14 +219,68 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     await sendOTP(email, OTP_SUBJECT, otpEmailHtml(code, cfg.ttlMinutes), otpEmailText(code, cfg.ttlMinutes));
   } catch (err) {
-    console.error('otp send error:', err);
+    // Structured and actionable instead of an unhandled 502: the caller gets a
+    // stable code, the logs get the classified cause (never the address or the
+    // code). A delivery failure stays 502 (bad upstream); a missing SMTP
+    // configuration is 503 — retrying cannot fix it, an operator must.
+    const failure = toSmtpError(err);
+    console.error(
+      JSON.stringify({
+        event: 'otp_request_send_failed',
+        code: failure.code,
+        smtp_code: failure.smtpCode ?? null,
+        role,
+        otp_store_backend: backend,
+      }),
+    );
     return NextResponse.json(
-      { error: 'Could not send the code. Please try again.' },
-      { status: 502 },
+      {
+        error: smtpFailureMessage(failure.code),
+        code: failure.code,
+        retryable: failure.code !== 'SMTP_NOT_CONFIGURED',
+      },
+      {
+        status: failure.code === 'SMTP_NOT_CONFIGURED' ? 503 : 502,
+        headers: rateLimitHeaders(limited),
+      },
     );
   }
 
   // PII-free telemetry: backend + result only (never the email or code).
   console.info(JSON.stringify({ event: 'otp_request_sent', role, otp_store_backend: backend }));
   return NextResponse.json({ status: 'sent' }, { headers: rateLimitHeaders(limited) });
+}
+
+// seedQaOtp writes the fixed QA code into the OTP store so the normal verify
+// path works for an allowlisted account without any mail. Best-effort by design:
+// an allowlisted login must never fail because Valkey/Postgres is unreachable —
+// the verify handler accepts QA_TEST_OTP on its own. A zero cooldown always
+// refreshes the record instead of reporting 'cooldown' for a code nobody mailed.
+async function seedQaOtp(email: string, role: string): Promise<void> {
+  const cfg = getConfig();
+  try {
+    await storeOTP(email, role, hashOTP(QA_TEST_OTP), cfg.ttlMinutes * 60, 0);
+  } catch (err) {
+    console.warn(
+      JSON.stringify({
+        event: 'otp_request_qa_store_failed',
+        reason: err instanceof Error ? err.name : 'unknown',
+      }),
+    );
+  }
+}
+
+// smtpFailureMessage is the user-facing copy for a classified SMTP failure.
+// Stable wording so the login screen never shows a raw transport error.
+function smtpFailureMessage(code: string): string {
+  switch (code) {
+    case 'SMTP_NOT_CONFIGURED':
+      return 'Email sign-in is not configured on this deployment. Please contact support.';
+    case 'SMTP_AUTH_FAILED':
+      return 'The email service rejected our credentials, so the code could not be sent. Please contact support.';
+    case 'SMTP_UNREACHABLE':
+      return 'The email service is unavailable right now. Please try again in a moment.';
+    default:
+      return 'Could not send the code. Please try again in a moment.';
+  }
 }

@@ -6,6 +6,59 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-08b — Login 5xx: the deployment now says what it is missing
+
+**Request.** A QA login on a Vercel **Preview** URL fails at "Continue" with
+"Something went wrong on our side", while the same env vars are present in the
+Vercel project; the earlier verdicts (a pasted flag value, then a revoked Gmail
+App Password) did not explain it. Trace the whole path and stop guessing.
+
+**Cause.** Vercel scopes environment variables per environment and applies a
+change only to builds made afterwards, so a Preview deployment with the OTP vars
+ticked for Production alone has none of them. Two hops then fail together and
+look identical, because `api-client` replaces every 5xx body with one sentence:
+the email-OTP request hop reaches `getTransport()` with no `SMTP_*` (502), and
+the Google mint hop reaches the bridge with no `OTP_EMAIL_SECRET`
+(`BRIDGE_SECRET_MISSING`, 500). Google sign-in failing alongside the email flow
+is the discriminator — no SMTP-side cause can break Google.
+
+**Files.** `client/web/src/lib/otp/env-report.ts` (new),
+`client/web/src/app/api/diag/otp/route.ts` (new),
+`client/web/src/components/deployment-notice.tsx` (new),
+`client/web/src/app/login/layout.tsx`,
+`client/web/src/app/api/auth/email/otp/request/route.ts`,
+`client/web/src/lib/otp/{qa-accounts,bridge,config,mailer,dev-mode}.ts`,
+`client/web/src/app/login/page.tsx`, `client/web/src/components/staff-login.tsx`,
+`client/web/src/hooks/use-inline-email-otp.ts`,
+`client/web/src/lib/otp/bridge.test.ts` (new), `client/web/src/lib/email.test.ts`,
+`server/internal/domain/identity/handler.go`,
+`server/internal/platform/config/{config.go,config_test.go}`, `docs/DEPLOYMENT.md`.
+
+**What.** A signed `GET /api/diag/otp` reports `VERCEL_ENV`, the build commit and
+the variable NAMES a deployment lacks (presence and hostnames only, never a
+value); outside Production the same route serves the reduced report, which the
+`/login` banner renders above the form. The request hop refuses a `.local` or
+allowlisted QA address (`QA_FLAG_OFF`) instead of mailing something no relay can
+deliver, and fails a missing store or SMTP config as `503`
+`OTP_STORE_NOT_CONFIGURED` / `SMTP_NOT_CONFIGURED` naming the variables. The
+bridge gained an 8 s timeout, failure classification
+(`BRIDGE_TIMEOUT`/`BRIDGE_TLS`/`BRIDGE_UNREACHABLE`), host-only logging and a
+fallback from `API_INTERNAL_URL` to `NEXT_PUBLIC_API_URL`; Go tags the QA
+refusal `QA_BYPASS_REFUSED`; the login, staff-login and inline-OTP surfaces
+append the machine code to the friendly copy, so a 5xx names its hop.
+
+**Preserved.** Real users still receive a real code and Go remains the only
+session minter; the QA gate still needs the flag on BOTH Vercel and Render, and
+the fixed code still only works for the five seeded accounts. Production exposes
+no unsigned diagnostic; the diag route answers 404 there without a valid
+signature. `client/updatedwebui` is untouched (reference-only).
+
+**Blocker.** The Gmail App Password is still rejected by Google
+(`SMTP_AUTH_FAILED`); real-user email login needs a new App Password created by
+the mailbox owner. That is independent of this change and still true.
+
+---
+
 ## 2026-12-08 — AISHE college directory seeded as published Information Listings (113)
 
 **Request.** On behalf of the Super-Admin, seed the AISHE-derived college
@@ -342,6 +395,11 @@ pin the retry loop and the 30s budget.
 ---
 
 ## 2026-12-06b — Email OTP 502: runtime QA flag + SMTP credential handling
+
+> **Partly superseded by 2026-12-08b.** The flag handling and the SMTP
+> credential handling below are still correct and kept, but this entry's "cause"
+> is incomplete: the failing surface was a Preview deployment with no OTP env at
+> all, and Google sign-in failed there too. Read 2026-12-08b for the traced path.
 
 **Request.** `/api/auth/email/otp/request` returned 502 with Gmail
 `535-5.7.8 Username and Password not accepted` on the login page; find the real

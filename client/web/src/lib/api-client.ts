@@ -130,20 +130,30 @@ async function readErrorBody(res: Response): Promise<{ error: string; fields?: R
 // correlation/incident headers RequestID/the incident pipeline set. For a 5xx
 // the raw server message is replaced with friendly copy plus the public
 // reference code, so no internal detail ever reaches the UI (§1).
-async function toApiError(res: Response): Promise<ApiError> {
+//
+// Exception (user-directed 2026-12-08): an auth bootstrap route answers a 5xx
+// with a code ONLY when it is describing this deployment's configuration
+// (SMTP_NOT_CONFIGURED, BRIDGE_SECRET_MISSING, QA_FLAG_OFF …), and that message
+// is written for the person reading it. Masking it turned every one of those
+// into the same unactionable sentence, so the server's own words are kept for
+// those paths — everything else stays masked.
+async function toApiError(res: Response, path?: string): Promise<ApiError> {
   const requestId = res.headers.get('X-Request-ID') || undefined;
   const incidentId = res.headers.get('X-Incident-Id') || undefined;
   const body = await readErrorBody(res);
   if (res.status >= 500) {
+    const serverAuthored = Boolean(path && AUTH_SELF_401.has(path) && body.code);
     // Keep the friendly copy but preserve any machine-readable origin code
     // (e.g. GOOGLE_CLIENT_ID_MISSING / BRIDGE_SECRET_MISSING) so the UI can
     // render config-specific guidance instead of a generic failure.
     return new ApiError(
       res.status,
       {
-        error: incidentId
-          ? `Something went wrong on our side. Reference: ${incidentId}`
-          : 'Something went wrong on our side. Please try again.',
+        error: serverAuthored
+          ? body.error
+          : incidentId
+            ? `Something went wrong on our side. Reference: ${incidentId}`
+            : 'Something went wrong on our side. Please try again.',
         code: body.code,
       },
       incidentId,
@@ -334,7 +344,7 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
     // or password", "invalid OTP") directly, with no refresh or auth-failure
     // side effects.
     if (AUTH_SELF_401.has(path)) {
-      throw await toApiError(res);
+      throw await toApiError(res, path);
     }
     // Do not attempt a nested refresh when the failing request is itself the
     // refresh call — that would double-rotate the one-time token. Once a refresh
@@ -346,7 +356,7 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
       throw new ApiError(401, { error: 'Unauthorized' });
     }
     const retry = await requestWithReadRetry(path, options);
-    if (!retry.ok) throw await toApiError(retry);
+    if (!retry.ok) throw await toApiError(retry, path);
     return retry.json() as Promise<T>;
   }
 
@@ -375,7 +385,7 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
     if (res.status === 428 && typeof window !== 'undefined') {
       window.dispatchEvent(new Event(MOBILE_REQUIRED_EVENT));
     }
-    throw await toApiError(res);
+    throw await toApiError(res, path);
   }
 
   // A successful self-authenticating route means a fresh session was just

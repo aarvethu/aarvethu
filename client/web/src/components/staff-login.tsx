@@ -37,7 +37,12 @@ function requestError(error: unknown, fallback: string): string {
   const msg = (error as { body?: { error?: string } })?.body?.error;
   if (msg === 'not_registered') return 'No staff account for this email.';
   if (msg === 'account suspended') return 'Account suspended.';
-  return msg || fallback;
+  // A masked 5xx names nothing; the machine code (SMTP_NOT_CONFIGURED,
+  // BRIDGE_SECRET_MISSING, QA_FLAG_OFF …) is what tells an operator which hop
+  // failed on this deployment (user-directed 2026-12-08).
+  const code = (error as { body?: { code?: string } })?.body?.code;
+  const base = msg || fallback;
+  return code && !base.includes(code) ? `${base} (${code})` : base;
 }
 
 export function StaffLogin({
