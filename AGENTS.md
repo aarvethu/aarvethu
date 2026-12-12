@@ -869,7 +869,7 @@ migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
 
    | File | Trigger | Concurrency | What it does |
    |---|---|---|---|
-   | `verify.yml` | `push` branches `['**']`, `pull_request`, `workflow_dispatch` | `verify-${{ github.ref }}`, cancel **true** | The gate: `server` (migration prefixes → `go build` → `go vet` → `go test`), `web` (`npm ci` → `tsc --noEmit` → `lint` → `next build`), `mobile` (`npm ci` → `tsc` → `eslint` → `jest` → release JS bundle budget) |
+   | `verify.yml` | `push` branches `['**']`, `pull_request`, `workflow_dispatch` | `verify-${{ github.ref }}`, cancel **true** | The gate: `server` (migration prefixes → `go build` → `go vet` → `go test`), `web` (`npm ci` → `next build` → `tsc --noEmit` → `lint`, because the build writes the gitignored `next-env.d.ts` that declares asset imports), `mobile` (`npm ci` → `tsc` → `eslint` → `jest` → release JS bundle budget) |
    | `migrations.yml` | `push` `main` and `pull_request` on paths `server/migrations/**` + self; `workflow_dispatch` (`mode` plan/verify, `confirm_host`) | `migrations-${{ github.ref }}`, cancel **false** | Append-only + unique-prefix check on a push/PR; read-only `--plan`/`--verify` preflight on dispatch. **It never applies a migration** (§3.10) |
    | `mobile-ci.yml` | `push`/`pull_request` paths `client/mobile/**` + self; `workflow_dispatch` (`target` all/debug/release) | `mobile-ci-${{ github.ref }}`, cancel **false** | The native builds only: `android` release APK + AAB, `android-debug` debug APK |
  - **Migrations never reach a database from CI.** `migrations.yml` only checks

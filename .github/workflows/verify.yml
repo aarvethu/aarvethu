@@ -56,7 +56,7 @@ jobs:
           cache-dependency-path: client/web/package-lock.json
       - name: Install
         run: cd client/web && npm ci
-      - name: tsc --noEmit, lint, next build
+      - name: next build, tsc --noEmit, lint
         run: make verify-web
 
   mobile:

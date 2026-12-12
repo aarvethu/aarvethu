@@ -37,11 +37,14 @@ verify-migrations:
 verify-go:
 	cd server && go build ./... && go vet ./... && go test -count=1 ./...
 
-# 3) Web platform typecheck, lint and production build (App Router in
-# client/web). Public payloads fall back to null when the API is unreachable, so
-# the build needs no database and no deployment secrets.
+# 3) Web platform build, typecheck and lint (App Router in `client/web`).
+# `next build` runs FIRST because it writes the gitignored `next-env.d.ts` that
+# declares the `*.jpg`/`*.webp` imports and the `next/*` globals; a fresh clone's
+# `tsc --noEmit` cannot resolve an asset import before that file exists.
+# Public payloads fall back to null when the API is unreachable, so the build
+# needs no database and no deployment secrets.
 verify-web:
-	cd client/web && npx tsc --noEmit && npm run lint && npm run build
+	cd client/web && npm run build && npx tsc --noEmit && npm run lint
 
 # 4) Mobile typecheck, lint, unit tests and the release JS bundle budget
 # (client/mobile). `scripts/configure.js` runs from each `pre*` hook and writes

@@ -67,20 +67,16 @@ describe('mobile mock transport', () => {
     expect(taxonomy.level_order).toContain('ug');
   });
 
-  it('holds 100 credits for a broadcast guidance request and refunds on cancellation', async () => {
+  it('broadcasts a guidance request free to the student and cancels without a refund', async () => {
+    // V4.0 §13: guidance is 100% free to students, so the sandbox must not hold
+    // or debit the superseded 100-credit escrow (AGENTS.md §0.0).
     const before = state.wallet.balance;
-    const created = await mockTransport<{id: string; fee_credits: number}>('/student/guide-requests', {method: 'POST', body: JSON.stringify({college_id: 'college-1', student_note: 'Help me choose'})});
-    expect(created.fee_credits).toBe(100);
-    expect(state.wallet.balance).toBe(before - 100);
-    expect(state.wallet.holds[state.wallet.holds.length - 1].status).toBe('held');
-    await mockTransport(`/student/guide/requests/${created.id}/cancel`, {method: 'POST'});
+    const created = await mockTransport<{id: string; fee_credits: number}>(`/student/guide-requests`, {method: 'POST', body: JSON.stringify({college_id: 'college-1', student_note: 'Help me choose'})});
+    expect(created.fee_credits).toBe(0);
     expect(state.wallet.balance).toBe(before);
-  });
-
-  it('rejects a broadcast request without 100 credits', async () => {
-    state.wallet.balance = 50;
-    await expect(mockTransport('/student/guide-requests', {method: 'POST', body: JSON.stringify({college_id: 'college-1'})})).rejects.toMatchObject({status: 422});
-    state.wallet.balance = 500;
+    const cancelled = await mockTransport<{status: string; refunded: number}>(`/student/guide/requests/${created.id}/cancel`, {method: 'POST'});
+    expect(cancelled).toMatchObject({status: 'cancelled', refunded: 0});
+    expect(state.wallet.balance).toBe(before);
   });
 
   it('appends an application timeline for lifecycle transitions', async () => {
