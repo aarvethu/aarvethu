@@ -11,13 +11,15 @@ when a rule changes.
 ## Claude Code specifics
 
 - **Runner: probe it.** `make verify-probe` prints `TERMINAL` when the Go/Node
-  toolchain is here, so run `make verify-all` before reporting done; it prints
+  toolchain is here, so run `make verify` before reporting done; it prints
   `REMOTE` in a shell-less harness, so push the branch and read the `Verify` run
   instead (root `AGENTS.md` → §7). Never fake a local pass and never call a skip
   green.
-- **Branches:** `feat/*` or `fix/*` only in a shell-less harness — never `main`,
-  never force-push, never merge your own PR. Open the PR after the first
-  `Verify` run and merge only when the user asked and the three jobs are green.
+- **Branches:** `ai/<task-name>` (also `feat/*` or `fix/*`) in a shell-less
+  harness — never `main`, never force-push, never merge your own PR. Follow the
+  two-commit test-before-fix loop (root `AGENTS.md` → §3.15), open the PR after
+  the first `Verify` run, and merge only when the user asked and the `verify`
+  job is green.
 - Sub-tree rule files also apply: `client/mobile/AGENTS.md` for the app and
   `client/updatedwebui/AGENTS.md` for the reference-only prototype. A more
   specific file wins over this one.

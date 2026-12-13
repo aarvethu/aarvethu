@@ -1,25 +1,75 @@
-# AARVETHU — one gate for "done". `make verify-all` must exit 0 before a change
+# AARVETHU — one gate for "done". `make verify` must exit 0 before a change
 # is reported complete. A harness without this toolchain runs the same gate as
 # `.github/workflows/verify.yml` — see AGENTS.md §7.
 SHELL := /bin/bash
 
-.PHONY: verify-all verify-probe verify-migrations verify-go verify-web verify-mobile verify-db graphify
+# The API type-contract generator (AGENTS.md §3.15). No generator is wired in
+# this repo yet, so both stay empty and `gen-types` only says so; set
+# GEN_TYPES to the command and GENERATED to its committed outputs to turn the
+# target into a drift gate.
+GEN_TYPES ?=
+GENERATED ?=
 
-verify-all: verify-migrations verify-go verify-web verify-mobile
+.PHONY: verify verify-all gen-types test-backend test-frontend deps \
+	verify-probe verify-migrations verify-go verify-web verify-mobile verify-db graphify
 
-# 0) Which verification runner is this harness? TERMINAL = the Go/Node toolchain
-# is here, so run `verify-all` before reporting done. REMOTE = no go/node/npx
+# The gate (AGENTS.md §4, §7): generated artifacts in sync -> backend ->
+# frontend. `verify-all` is the same chain under the name older docs use, so
+# both spellings stay true.
+verify: gen-types test-backend test-frontend
+verify-all: verify
+
+# 0) API type contract. Payload types are hand-maintained in
+# client/*/src/lib/api-client.ts, so this target proves nothing on its own and
+# is never reported as "types are in sync". With GEN_TYPES + GENERATED set it
+# regenerates and fails when a committed generated file is out of date.
+gen-types:
+	@if [ -z "$(GEN_TYPES)" ]; then \
+		echo "gen-types: no API type generator is wired — payload types are hand-maintained in client/*/src/lib/api-client.ts"; \
+		echo "gen-types: set GEN_TYPES and GENERATED to make this a drift gate (AGENTS.md §3.15)"; \
+	elif [ -z "$(GENERATED)" ]; then \
+		echo "gen-types FAILED: GEN_TYPES is set but GENERATED lists no path to diff" >&2; \
+		exit 1; \
+	else \
+		echo "+ $(GEN_TYPES)"; \
+		$(GEN_TYPES) || exit 1; \
+		git diff --exit-code -- $(GENERATED) || { \
+			echo "gen-types FAILED: generated files are out of date — commit the regenerated output" >&2; \
+			exit 1; \
+		}; \
+		echo "gen-types OK"; \
+	fi
+
+# 1) Backend: migration hygiene, then build, vet and test every package in
+# server/ (module github.com/aarvethu/server). No database is needed — the
+# DB-backed checks are the separate, manual `--verify` / `cmd/rls_test` runs
+# (§3.4, §3.10).
+test-backend: verify-migrations verify-go
+
+# 2) Frontend: the shipped web client and the mobile app — typecheck, lint,
+# tests, build. `client/updatedwebui` is the reference prototype and stays out
+# of the gate (§7).
+test-frontend: verify-web verify-mobile
+
+# Install each npm client once from its committed lockfile. CI and a fresh
+# clone both call this; a warm local tree skips it.
+deps:
+	@[ -d client/web/node_modules ] || (cd client/web && npm ci)
+	@[ -d client/mobile/node_modules ] || (cd client/mobile && npm ci)
+
+# Which verification runner is this harness? TERMINAL = the Go/Node toolchain
+# is here, so run `verify` before reporting done. REMOTE = no go/node/npx
 # here (a phone or web chat agent): push and read the `Verify` run instead —
 # never fake a local pass, and never call a skip green (AGENTS.md §7).
 verify-probe:
 	@ok=1; for c in go node npx; do command -v "$$c" >/dev/null 2>&1 || ok=0; done; \
 	if [ "$$ok" = 1 ]; then \
-		echo "TERMINAL: run 'make verify-all' before reporting done"; \
+		echo "TERMINAL: run 'make verify' before reporting done"; \
 	else \
 		echo "REMOTE: do not run the gate here — push and read the 'Verify' run"; \
 	fi
 
-# 1) Every migration file has a unique numeric prefix (AGENTS.md §3.10). A
+# Every migration file has a unique numeric prefix (AGENTS.md §3.10). A
 # duplicate means two changes race the same slot, so "apply in numeric order"
 # stops being decidable. A gap is allowed; a duplicate never is.
 verify-migrations:
@@ -31,13 +81,11 @@ verify-migrations:
 	fi; \
 	echo "verify-migrations OK ($$(printf '%s\n' "$$prefixes" | wc -l | tr -d ' ') files)"
 
-# 2) Go: build, vet and test every package in server/ (module
-# github.com/aarvethu/server). No database is needed — the DB-backed checks are
-# the separate, manual `--verify` / `cmd/rls_test` runs (§3.4, §3.10).
+# Go: build, vet and test every package in server/.
 verify-go:
 	cd server && go build ./... && go vet ./... && go test -count=1 ./...
 
-# 3) Web platform build, typecheck and lint (App Router in `client/web`).
+# Web platform build, typecheck and lint (App Router in `client/web`).
 # `next build` runs FIRST because it writes the gitignored `next-env.d.ts` that
 # declares the `*.jpg`/`*.webp` imports and the `next/*` globals; a fresh clone's
 # `tsc --noEmit` cannot resolve an asset import before that file exists.
@@ -46,7 +94,7 @@ verify-go:
 verify-web:
 	cd client/web && npm run build && npx tsc --noEmit && npm run lint
 
-# 4) Mobile typecheck, lint, unit tests and the release JS bundle budget
+# Mobile typecheck, lint, unit tests and the release JS bundle budget
 # (client/mobile). `scripts/configure.js` runs from each `pre*` hook and writes
 # the generated config from env, so none of these need a committed keystore.
 verify-mobile:

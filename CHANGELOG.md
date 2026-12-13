@@ -6,6 +6,56 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-09 — One gate: `make verify`, one `verify` job, agent guardrails
+
+**Request.** Set up a deterministic verification pipeline and agent guardrails so
+every change is validated in CI without a local shell: a root `Makefile` with
+`verify` / `gen-types` / `test-backend` / `test-frontend`, a minimal
+`.github/workflows/verify.yml` that calls `make verify`, and a root `AGENTS.md`
+with CI-boundary, type-safety, scope and test-before-fix rules.
+
+**Files.** `Makefile`, `.github/workflows/verify.yml`, `AGENTS.md` (§3.15 new;
+§4 and §7 updated), `CLAUDE.md` (branch names only), this entry.
+
+**What.** `make verify` = `gen-types` → `test-backend` (`verify-migrations` →
+`verify-go`) → `test-frontend` (`verify-web` → `verify-mobile`), and
+`verify-all` is an alias of the same chain. `gen-types` is an honest placeholder:
+no Go→TS generator exists here (payload types are hand-maintained in
+`client/*/src/lib/api-client.ts`), so it says so, and with `GEN_TYPES` +
+`GENERATED` set it regenerates and fails on an out-of-date generated file. A new
+`deps` target installs each npm client only when `node_modules` is absent.
+`verify.yml` replaced its three parallel jobs (`server`, `web`, `mobile`) with one
+`verify` job — `setup-go` (from `server/go.mod`), `setup-node` 20 caching both
+lockfiles, `make deps`, `make verify` — and now triggers on `pull_request`, on a
+push to `ai/**` (new), `feat/**`, `fix/**` and `main`, plus
+`workflow_dispatch`; `concurrency` is `${{ github.workflow }}-${{ github.ref }}`
+with `cancel-in-progress: true`. `AGENTS.md` gained §3.15: the `Makefile` is the
+only way a command reaches CI and `.github/workflows/` is never edited without a
+request, a backend model/payload change updates the client types in the same
+commit, no API response shape or DB column type changes without updating every
+consumer, generated files are never hand-edited, no unrelated refactors in a
+targeted fix, and the two-commit `ai/<task-name>` loop (failing reproduction
+test → CI red on it → minimal fix → green).
+
+**Why.** The gate was three jobs with three cache groups and three failure
+signals to read, and an agent could add a check to one of them only. One target
+and one job keep a local pass and a green run the same evidence (§7), and the
+guardrails make the rules an agent must follow explicit instead of implied.
+
+**Preserved.** Every existing target name (`verify-all`, `verify-probe`,
+`verify-migrations`, `verify-go`, `verify-web`, `verify-mobile`, `verify-db`,
+`graphify`) and every command inside it; the build-before-`tsc` order in
+`verify-web` (it writes the gitignored `next-env.d.ts`); `migrations.yml` and
+`mobile-ci.yml` unchanged (migration preflight and the native APK/AAB builds);
+`client/updatedwebui` stays out of the gate; no secrets, no committed env file,
+no database in the gate; `feat/*`/`fix/*` stay valid branch names.
+
+**Roadmap blocker / not verified.** The gate was not run locally (no shell in this
+harness); it is proven by the `Verify` run on `ai/setup-ci-guardrails` once it
+starts and the `verify` job goes green.
+
+---
+
 ## 2026-12-08b — Login 5xx: the deployment now says what it is missing
 
 **Request.** A QA login on a Vercel **Preview** URL fails at "Continue" with

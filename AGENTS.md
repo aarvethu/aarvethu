@@ -771,13 +771,56 @@ migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
  - **Never commit env files.** `.env` and `.env*.local` stay gitignored; real
    secrets belong in the Vercel/Render dashboards, not the repo.
 
+ ### 3.15 CI boundaries, end-to-end type safety, scope and the test-before-fix loop (user-directed 2026-12-06)
+ - **The `Makefile` is the only way a command reaches CI.** Never create,
+   modify or delete a file in `.github/workflows/`, and never add an ad-hoc CI
+   script or a helper `.sh` file. `verify.yml` is a minimal wrapper that
+   installs the toolchain and runs `make deps` + `make verify` (§7); a new check
+   is added to the `Makefile` and reached through `make verify`, never to one
+   only and never to a workflow step. `migrations.yml` and `mobile-ci.yml` are
+   read-only to an agent: they own the migration preflight and the only native
+   build path (§3.10, §3.13). Changing `.github/workflows/` needs an explicit
+   user request.
+ - **Type safety is end-to-end.** A backend model, DTO or API payload change
+   updates the consuming client types in the same commit — the web client's
+   `client/web/src/lib/api-client.ts` and hooks, the mobile app's
+   `client/mobile/src/lib/*` (+ `src/data/*.fixtures.ts`) — and never leaves a
+   caller reading a field the server no longer sends.
+ - **Never change an API response shape or a DB column type** without updating
+   every consumer in the same change: the Go DTO and handler, both clients, and
+   any SQL that selects the column. A schema change is a forward migration,
+   never an edit to an applied file (§3.10); the TypeScript `*_` payload types
+   mirror the JSON, so a renamed field is a client change, not a server-only one.
+ - **Generated files are never hand-edited.** Regenerate them instead:
+   `client/mobile/src/lib/config.ts` and `activeTransport.ts` come from
+   `scripts/configure.js`, and `client/updatedwebui/src/routeTree.gen.ts` from
+   its Vite build. `make gen-types` is the drift gate for generated API types;
+   no generator is wired in this repo yet, so the target only says so and is
+   **never quoted as evidence that types are in sync**.
+ - **Scope discipline.** A targeted bug fix or feature touches only the files it
+   needs: no refactors, renames, reformatting, dependency changes or deletions
+   of unrelated code in the same change, and no "while I am here" cleanup. An
+   unrelated improvement is a separate request and a separate branch.
+ - **Test-before-fix: two commits on `ai/<task-name>`.** (1) Commit a failing
+   reproduction test first, push it, and confirm the `Verify` run is red **on
+   that test** — a red run for another reason proves nothing. (2) Commit the
+   minimal fix and confirm every check in `verify.yml` is green. Open the PR
+   after the first run (draft is fine) and merge only when the user asked and
+   the run is green (§7). `feat/*` and `fix/*` stay valid branch names for a
+   change that is not this loop; `main` is never pushed by an agent.
+
  ### 4. Verification
- - **Run the gate:** `make verify-all` from the repo root is the one command that
-   means "done" — it runs the migration-prefix check and every check listed
-   below. `make verify-probe` says whether this harness can run it at all
-   (TERMINAL) or must push and read the `Verify` run (REMOTE), §7.
- - **Server:** `go build ./...`, `go vet ./...`, `go test ./...`.
- - **Client:** `npx tsc --noEmit`, `npm run lint`, `npm run build`.
+ - **Run the gate:** `make verify` from the repo root is the one command that
+   means "done" — it runs `gen-types` → `test-backend` → `test-frontend`, i.e.
+   the generated-artifact check, the migration-prefix check, and every check
+   listed below. `make verify-all` is the same chain under its older name.
+   `make verify-probe` says whether this harness can run it at all (TERMINAL) or
+   must push and read the `Verify` run (REMOTE), §7.
+ - **Server (`make test-backend`):** `go build ./...`, `go vet ./...`,
+   `go test ./...`.
+ - **Client (`make test-frontend`):** `npx tsc --noEmit`, `npm run lint`,
+   `npm run build` for `client/web`; `tsc`, `eslint`, `jest` and the release
+   bundle budget for `client/mobile`.
  - **Web UI changes:** read the affected files first, test the changed rule
    concretely with targeted Vitest, and verify interactions at desktop/phone
    sizes with temporary browser scripts under `/tmp/browser/`. Never claim an
@@ -843,25 +886,29 @@ migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
 
 
  ### 7. CI/CD gate and shell-less agent operation (user-directed, 2026-12-06)
- - **One gate: `make verify-all`** (root `Makefile`) =
-   `verify-migrations` → `verify-go` → `verify-web` → `verify-mobile`, i.e. §4's
-   list plus the migration-prefix rule. `.github/workflows/verify.yml` is the same
-   gate in CI (three parallel jobs: `server`, `web`, `mobile`), so a green run
-   there and a local pass are the same evidence. Never let the two drift: a new
-   check is added to the `Makefile` **and** to the gate's job, never to one only.
+ - **One gate: `make verify`** (root `Makefile`) = `gen-types` →
+   `test-backend` (`verify-migrations` → `verify-go`) → `test-frontend`
+   (`verify-web` → `verify-mobile`), i.e. §4's list plus the generated-artifact
+   and migration-prefix rules. `make verify-all` is the same chain under its
+   older name. `.github/workflows/verify.yml` is the same gate in CI (one
+   `verify` job: `make deps` → `make verify`), so a green run there and a local
+   pass are the same evidence. Never let the two drift: a new check is added to
+   the `Makefile` and reached through `make verify`, never to a workflow step
+   only (§3.15).
  - **Probe the runner before claiming "done": `make verify-probe`.** It prints
-   `TERMINAL` when `go`/`node`/`npx` are here — then run `make verify-all`. It
+   `TERMINAL` when `go`/`node`/`npx` are here — then run `make verify`. It
    prints `REMOTE` in a shell-less harness (a phone/web chat, an agent with no
    shell): push the branch and read the `Verify` run instead. Never delegate a
    check this shell can run to CI, and never report a skipped or unavailable
    check as green.
- - **Shell-less agents: `feat/*` or `fix/*` only.** Never push `main`, never
-   force-push, never approve or merge your own PR. `Verify` triggers on every
-   branch push (and on `workflow_dispatch`, so no empty commit is needed to
-   start it), so the first push is already gated. Open the PR after that first
-   run (draft is fine) and merge only when the user asked **and** all three jobs
-   are green. `main` is the only permanent branch; creating or deleting any
-   other branch needs an explicit request.
+ - **Agents branch as `ai/<task-name>`** (also `feat/*` or `fix/*`). Never push
+   `main`, never force-push, never approve or merge your own PR. `Verify`
+   triggers on a push to `ai/**`, `feat/**`, `fix/**` and `main` (and on
+   `workflow_dispatch`, so no empty commit is needed to start it), so the first
+   push is already gated. Open the PR after that first run (draft is fine) and
+   merge only when the user asked **and** the `verify` job is green. `main` is
+   the only permanent branch; creating or deleting any other branch needs an
+   explicit request.
  - **Report format:** `verified in CI: Verify green — run <run-id/link>`. A
    cancelled, skipped, queued or still-running job is never "green"; a red job is
    reported with the failing step, not summarized away.
@@ -869,7 +916,7 @@ migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
 
    | File | Trigger | Concurrency | What it does |
    |---|---|---|---|
-   | `verify.yml` | `push` branches `['**']`, `pull_request`, `workflow_dispatch` | `verify-${{ github.ref }}`, cancel **true** | The gate: `server` (migration prefixes → `go build` → `go vet` → `go test`), `web` (`npm ci` → `next build` → `tsc --noEmit` → `lint`, because the build writes the gitignored `next-env.d.ts` that declares asset imports), `mobile` (`npm ci` → `tsc` → `eslint` → `jest` → release JS bundle budget) |
+   | `verify.yml` | `pull_request`, `push` branches `['ai/**', 'feat/**', 'fix/**', main]`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}`, cancel **true** | The gate, as one `verify` job: `setup-go` (`server/go.mod` + `server/go.sum` cache) → `setup-node` 20 (npm cache for both lockfiles) → `make deps` → `make verify` = `gen-types` → `test-backend` (migration prefixes → `go build` → `go vet` → `go test`) → `test-frontend` (`next build` → `tsc --noEmit` → `lint`, because the build writes the gitignored `next-env.d.ts` that declares asset imports; then mobile `tsc` → `eslint` → `jest` → release JS bundle budget) |
    | `migrations.yml` | `push` `main` and `pull_request` on paths `server/migrations/**` + self; `workflow_dispatch` (`mode` plan/verify, `confirm_host`) | `migrations-${{ github.ref }}`, cancel **false** | Append-only + unique-prefix check on a push/PR; read-only `--plan`/`--verify` preflight on dispatch. **It never applies a migration** (§3.10) |
    | `mobile-ci.yml` | `push`/`pull_request` paths `client/mobile/**` + self; `workflow_dispatch` (`target` all/debug/release) | `mobile-ci-${{ github.ref }}`, cancel **false** | The native builds only: `android` release APK + AAB, `android-debug` debug APK |
  - **Migrations never reach a database from CI.** `migrations.yml` only checks

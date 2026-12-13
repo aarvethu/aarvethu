@@ -1,13 +1,21 @@
 name: Verify
 
-# The gate. Every branch push runs it, so a shell-less agent's first push is
-# already gated and workflow_dispatch can start it without an empty commit
-# (AGENTS.md §7). A green run here is the same evidence as `make verify-all`.
+# The gate, as a minimal wrapper: install the toolchain, then run `make verify`.
+# The Makefile owns every command (AGENTS.md §3.15), so a new check is added
+# there and never here. A green run here is the same evidence as a local
+# `make verify`.
+#
+# `ai/**` is the agent task-branch namespace (AGENTS.md §7); `feat/**`, `fix/**`
+# and `main` stay gated exactly as before, and `workflow_dispatch` starts a run
+# without an empty commit.
 on:
+  pull_request:
   push:
     branches:
-      - '**'
-  pull_request:
+      - 'ai/**'
+      - 'feat/**'
+      - 'fix/**'
+      - main
   workflow_dispatch:
 
 permissions:
@@ -15,76 +23,56 @@ permissions:
 
 concurrency:
   # Per ref, and cancelled in progress: a newer push supersedes an older run of
-  # the same branch. Never merges on to main with a stale result (§7).
-  group: verify-${{ github.ref }}
+  # the same branch, so rapid pushes never queue a stale result and a stale run
+  # never stands as the evidence for a newer one (§7).
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   NEXT_TELEMETRY_DISABLED: '1'
+  # Public, non-secret build inputs. The web payloads fall back to null when the
+  # API host is unreachable, so the build needs no deployment database.
+  NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api' }}
+  NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000' }}
+  # Public Firebase Web-app identifiers used to initialise native Firebase.
+  # These are not secrets; configure them as repository Variables (not Secrets),
+  # or let them stay empty for a build without the Firebase mobile gate.
+  FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+  FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
+  FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+  FIREBASE_STORAGE_BUCKET: ${{ vars.FIREBASE_STORAGE_BUCKET }}
+  FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_MESSAGING_SENDER_ID }}
+  FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+  # Google sign-in. Public OAuth client ids (not secrets) -> repository
+  # Variables. The web client id is the ID-token audience the Vercel mint
+  # bridge verifies; the Android id identifies this app. The app only reaches
+  # the real flow when AARVETHU_GOOGLE_AUTH_ENABLED is 'true'.
+  AARVETHU_GOOGLE_AUTH_ENABLED: ${{ vars.AARVETHU_GOOGLE_AUTH_ENABLED }}
+  AARVETHU_GOOGLE_SERVER_CLIENT_ID: ${{ vars.AARVETHU_GOOGLE_SERVER_CLIENT_ID }}
+  AARVETHU_GOOGLE_ANDROID_CLIENT_ID: ${{ vars.AARVETHU_GOOGLE_ANDROID_CLIENT_ID }}
+  AARVETHU_GOOGLE_IOS_CLIENT_ID: ${{ vars.AARVETHU_GOOGLE_IOS_CLIENT_ID }}
 
 jobs:
-  server:
-    name: Server (migrations, build, vet, tests)
+  verify:
+    name: make verify
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # The whole gate in one job: the same order and the same commands as a
+    # local `make verify`, one cache group, and one failing step to read.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
-      - name: Migration files are append-only with unique prefixes
-        run: make verify-migrations
-      - name: go build, go vet, go test
-        run: make verify-go
-
-  web:
-    name: Web (typecheck, lint, build)
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    env:
-      # Public, non-secret build inputs. The payloads fall back to null when the
-      # API host is unreachable, so the build needs no deployment database.
-      NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api' }}
-      NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000' }}
-    steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: npm
-          cache-dependency-path: client/web/package-lock.json
-      - name: Install
-        run: cd client/web && npm ci
-      - name: next build, tsc --noEmit, lint
-        run: make verify-web
-
-  mobile:
-    name: Mobile (typecheck, lint, tests, bundle budget)
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    # Public identifiers only (never the service-account key): the native Firebase
-    # config and the Google client ids are compile-time inputs, so the checks use
-    # the same values as the APK build (mobile-ci.yml).
-    env:
-      FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
-      FIREBASE_AUTH_DOMAIN: ${{ vars.FIREBASE_AUTH_DOMAIN }}
-      FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
-      FIREBASE_STORAGE_BUCKET: ${{ vars.FIREBASE_STORAGE_BUCKET }}
-      FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_MESSAGING_SENDER_ID }}
-      FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
-      AARVETHU_GOOGLE_AUTH_ENABLED: ${{ vars.AARVETHU_GOOGLE_AUTH_ENABLED }}
-      AARVETHU_GOOGLE_SERVER_CLIENT_ID: ${{ vars.AARVETHU_GOOGLE_SERVER_CLIENT_ID }}
-      AARVETHU_GOOGLE_ANDROID_CLIENT_ID: ${{ vars.AARVETHU_GOOGLE_ANDROID_CLIENT_ID }}
-      AARVETHU_GOOGLE_IOS_CLIENT_ID: ${{ vars.AARVETHU_GOOGLE_IOS_CLIENT_ID }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: npm
-          cache-dependency-path: client/mobile/package-lock.json
-      - name: Install
-        run: cd client/mobile && npm ci
-      - name: tsc, eslint, jest, release JS bundle budget
-        run: make verify-mobile
+          cache-dependency-path: |
+            client/web/package-lock.json
+            client/mobile/package-lock.json
+      - name: Install client dependencies
+        run: make deps
+      - name: make verify
+        run: make verify
