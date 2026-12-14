@@ -197,15 +197,17 @@ export function ContactPanel({ c, embedded = false }: { c: CollegeDetail; embedd
           No API key needed. Coordinates power the satellite fallback for campuses without Street View.
         </p>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
-          <Field label="Street View embed URL" className="md:col-span-2">
-            <textarea
-              value={loc.value.street_view_embed_url}
-              onChange={(e) => loc.setValue({ ...loc.value, street_view_embed_url: e.target.value })}
-              rows={2}
-              placeholder="https://www.google.com/maps/embed?pb=… or <iframe src=…"
-              className="aur-input w-full rounded-xl px-3 py-2.5 text-sm outline-none"
-            />
-          </Field>
+          <div className="md:col-span-2">
+            <Field label="Street View embed URL">
+              <textarea
+                value={loc.value.street_view_embed_url}
+                onChange={(e) => loc.setValue({ ...loc.value, street_view_embed_url: e.target.value })}
+                rows={2}
+                placeholder="https://www.google.com/maps/embed?pb=… or <iframe src=…"
+                className="aur-input w-full rounded-xl px-3 py-2.5 text-sm outline-none"
+              />
+            </Field>
+          </div>
           <Field label="Panorama ID" hint="Optional — only used when the embed URL is empty and the platform embed key is configured.">
             <TInput value={loc.value.street_view_pano_id} onChange={(e) => loc.setValue({ ...loc.value, street_view_pano_id: e.target.value.trim() })} />
           </Field>
