@@ -483,7 +483,7 @@ func (r *Repository) ListSearchDisciplines(ctx context.Context, tx pgx.Tx) ([]Se
 	return out, rows.Err()
 }
 
-// ListSearchDegrees scopes the degree facet to one discipline ('' = all).
+// ListSearchDegrees scopes the degree facet to one discipline (” = all).
 func (r *Repository) ListSearchDegrees(ctx context.Context, tx pgx.Tx, discipline string) ([]SearchFacetCount, error) {
 	rows, err := tx.Query(ctx, `SELECT value, count FROM platform.fn_public_search_degrees($1)`, discipline)
 	if err != nil {
@@ -601,7 +601,9 @@ func (r *Repository) GetCollegeByID(ctx context.Context, tx pgx.Tx, id string) (
 		coalesce(correction_note,''),
 		coalesce(description,''), students_count, coalesce(image_url,''), coalesce(logo_url,''),
 		coalesce(linkedin_url,''), coalesce(twitter_url,''), coalesce(instagram_url,''),
-		coalesce(youtube_url,''), coalesce(facebook_url,''), updated_at
+		coalesce(youtube_url,''), coalesce(facebook_url,''), updated_at,
+		coalesce(street_view_embed_url,''), coalesce(street_view_pano_id,''),
+		street_view_heading, street_view_pitch, campus_latitude, campus_longitude
 		FROM catalog.colleges
 		WHERE deleted_at IS NULL AND is_published AND (id::text=$1 OR seo_slug=$1)`, id).
 		Scan(&d.ID, &d.SEOSlug, &d.CollegeCode, &d.Name, &d.ShortName,
@@ -612,7 +614,9 @@ func (r *Repository) GetCollegeByID(ctx context.Context, tx pgx.Tx, id string) (
 			&d.Rating, &d.ReviewsCount, &d.Score, &d.ProfileCompletion, &d.Sponsored, &minTuition, &d.StartupFlags,
 			&d.CareerFlags, &d.IndustryFlags, &d.PanoramaScenes, &d.Scholarships, &d.CorrectionNote,
 			&d.Description, &students, &d.ImageURL, &d.LogoURL,
-			&d.LinkedInURL, &d.TwitterURL, &d.InstagramURL, &d.YouTubeURL, &d.FacebookURL, &d.UpdatedAt)
+			&d.LinkedInURL, &d.TwitterURL, &d.InstagramURL, &d.YouTubeURL, &d.FacebookURL, &d.UpdatedAt,
+			&d.StreetViewEmbedURL, &d.StreetViewPanoID,
+			&d.StreetViewHeading, &d.StreetViewPitch, &d.CampusLatitude, &d.CampusLongitude)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
@@ -679,7 +683,9 @@ func (r *Repository) GetCollegeByIDAnyStatus(ctx context.Context, tx pgx.Tx, id 
 		coalesce(correction_note,''), coalesce(suspend_reason,''),
 		coalesce(description,''), students_count, coalesce(image_url,''), coalesce(logo_url,''),
 		coalesce(linkedin_url,''), coalesce(twitter_url,''), coalesce(instagram_url,''),
-		coalesce(youtube_url,''), coalesce(facebook_url,''), updated_at
+		coalesce(youtube_url,''), coalesce(facebook_url,''), updated_at,
+		coalesce(street_view_embed_url,''), coalesce(street_view_pano_id,''),
+		street_view_heading, street_view_pitch, campus_latitude, campus_longitude
 		FROM catalog.colleges
 		WHERE deleted_at IS NULL AND id=$1`, id).
 		Scan(&d.ID, &d.SEOSlug, &d.CollegeCode, &d.Name, &d.ShortName,
@@ -690,7 +696,9 @@ func (r *Repository) GetCollegeByIDAnyStatus(ctx context.Context, tx pgx.Tx, id 
 			&d.Rating, &d.ReviewsCount, &d.Score, &d.ProfileCompletion, &d.Sponsored, &minTuition, &d.StartupFlags,
 			&d.CareerFlags, &d.IndustryFlags, &d.PanoramaScenes, &d.Scholarships, &d.CorrectionNote,
 			&d.SuspendReason, &d.Description, &students, &d.ImageURL, &d.LogoURL,
-			&d.LinkedInURL, &d.TwitterURL, &d.InstagramURL, &d.YouTubeURL, &d.FacebookURL, &d.UpdatedAt)
+			&d.LinkedInURL, &d.TwitterURL, &d.InstagramURL, &d.YouTubeURL, &d.FacebookURL, &d.UpdatedAt,
+			&d.StreetViewEmbedURL, &d.StreetViewPanoID,
+			&d.StreetViewHeading, &d.StreetViewPitch, &d.CampusLatitude, &d.CampusLongitude)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound

@@ -952,6 +952,10 @@ func (s *PortalService) UpdateBasicDetails(ctx context.Context, tx pgx.Tx, colle
 		"description": true, "students_count": true,
 		"linkedin_url": true, "twitter_url": true, "instagram_url": true,
 		"youtube_url": true, "facebook_url": true,
+		// Campus 360° (migration 114) — validated by normalizeStreetView below.
+		"street_view_embed_url": true, "street_view_pano_id": true,
+		"street_view_heading": true, "street_view_pitch": true,
+		"campus_latitude": true, "campus_longitude": true,
 	}
 	if allowOwnership {
 		allowed["ownership"] = true
@@ -1013,6 +1017,9 @@ func (s *PortalService) UpdateBasicDetails(ctx context.Context, tx pgx.Tx, colle
 	}
 	// Format rules (present keys only) + scheme normalization for website and
 	// IFSC. Mirrored by fieldError() in features/college/profile/required-fields.ts.
+	if err := normalizeStreetView(fields); err != nil {
+		return err
+	}
 	if err := validateProfileFormats(fields); err != nil {
 		return err
 	}

@@ -244,6 +244,15 @@ export interface CollegeDetail {
 	  logo_url: string;
 	  photos: CollegePhoto[];
   updated_at: string;
+
+  // Campus 360° (migration 114). All optional — when no embed URL and no
+  // key-based source exists the profile hides the 360° tab entirely.
+  street_view_embed_url?: string;
+  street_view_pano_id?: string;
+  street_view_heading?: number;
+  street_view_pitch?: number;
+  campus_latitude?: number;
+  campus_longitude?: number;
  
    legal?: CollegeLegal;
    representative?: CollegeRepresentative;

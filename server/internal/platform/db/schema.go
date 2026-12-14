@@ -190,20 +190,26 @@ var requiredColumns = map[string][]string{
 	"catalog.colleges": {
 		"description", "students_count", // 031
 		"linkedin_url", "twitter_url", "instagram_url", "youtube_url", "facebook_url", // 031
-		"image_url",          // 032
-		"seo_slug",           // 034
-		"logo_url",           // 038
-		"seats_updated_at",   // 052
-		"completion_percent", // 063
-		"custom_fields",      // 064
-		"listing_type",       // 097
-		"listing_published",  // 097
-		"is_published",       // 097
-		"published_at",       // 097
-		"source_provenance",  // 103
-		"last_checked_at",    // 103
-		"external_source",    // 112
-		"external_code",      // 112
+		"image_url",             // 032
+		"seo_slug",              // 034
+		"logo_url",              // 038
+		"seats_updated_at",      // 052
+		"completion_percent",    // 063
+		"custom_fields",         // 064
+		"listing_type",          // 097
+		"listing_published",     // 097
+		"is_published",          // 097
+		"published_at",          // 097
+		"source_provenance",     // 103
+		"last_checked_at",       // 103
+		"external_source",       // 112
+		"external_code",         // 112
+		"street_view_embed_url", // 114
+		"street_view_pano_id",   // 114
+		"street_view_heading",   // 114
+		"street_view_pitch",     // 114
+		"campus_latitude",       // 114
+		"campus_longitude",      // 114
 	},
 	// The strict course identity (086). Required the moment the server joins
 	// catalog.course_definitions into every course read, so a binary deployed
@@ -442,10 +448,20 @@ var requiredObjectMigrations = map[string]string{
 	"column catalog.colleges.external_code":               "112_v4_college_dataset_import.sql",
 	"column catalog.colleges.published_at":                "097_v4_college_listing_types.sql",
 	"column catalog.colleges.is_published":                "097_v4_college_listing_types.sql",
-	"column catalog.courses.course_definition_id":         "086_course_taxonomy.sql",
-	"column crm.crm_students.active_application_id":       "046_crm_application_binding.sql",
-	"column crm.guidance_requests.student_mobile":         "073_landing_guidance_request.sql",
-	"column crm.guidance_requests.claimed_at":             "073_landing_guidance_request.sql",
+	// 114 campus 360° street view. Without these the guard reports the columns
+	// as missing but --apply-pending refuses to guess a migration for them
+	// ("missing schema object has no migration mapping"), so a target behind on
+	// 114 could never be self-remediated.
+	"column catalog.colleges.street_view_embed_url": "114_v4_college_street_view_360.sql",
+	"column catalog.colleges.street_view_pano_id":   "114_v4_college_street_view_360.sql",
+	"column catalog.colleges.street_view_heading":   "114_v4_college_street_view_360.sql",
+	"column catalog.colleges.street_view_pitch":     "114_v4_college_street_view_360.sql",
+	"column catalog.colleges.campus_latitude":       "114_v4_college_street_view_360.sql",
+	"column catalog.colleges.campus_longitude":      "114_v4_college_street_view_360.sql",
+	"column catalog.courses.course_definition_id":   "086_course_taxonomy.sql",
+	"column crm.crm_students.active_application_id": "046_crm_application_binding.sql",
+	"column crm.guidance_requests.student_mobile":   "073_landing_guidance_request.sql",
+	"column crm.guidance_requests.claimed_at":       "073_landing_guidance_request.sql",
 	// 098 guide verification lifecycle.
 	"column crm.guide_profiles.verification_status":    "098_v4_guide_kyc_and_review.sql",
 	"column crm.guide_profiles.verification_status_at": "098_v4_guide_kyc_and_review.sql",

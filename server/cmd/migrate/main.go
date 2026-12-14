@@ -718,7 +718,11 @@ func needsSuperuser(base string) bool {
 		// 113 writes catalog.colleges / courses / college_category_links /
 		// system.audit_log and toggles FORCE RLS around the seed (same reason
 		// as 067/082/112); only the owner may ALTER the FORCE flag.
-		base == "113_v4_college_directory_seed.sql"
+		base == "113_v4_college_directory_seed.sql" ||
+		// 114 adds the Campus 360° columns + CHECK constraints to the
+		// owner-created catalog.colleges table; only the owner may ALTER it
+		// (same reason as 062/097/103/112).
+		base == "114_v4_college_street_view_360.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

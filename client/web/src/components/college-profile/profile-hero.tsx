@@ -6,6 +6,7 @@ import { StudentCard } from '@/components/ui/student-card';
 import { collegeImage } from '@/lib/campus-photo';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
 import { ProfileStatStrip } from './profile-stat-strip';
+import { hasCampusTour } from './campus-tour';
 
 export function ProfileHero({
   college,
@@ -16,6 +17,7 @@ export function ProfileHero({
   onApply,
   onSupport,
   onGallery,
+  onTour,
   onTab,
   variant = 'public',
   editableLogo,
@@ -29,6 +31,7 @@ export function ProfileHero({
   onApply?: () => void;
   onSupport?: () => void;
   onGallery?: () => void;
+  onTour?: () => void;
   onTab?: (tab: string) => void;
   variant?: 'public' | 'self-edit';
   editableLogo?: React.ReactNode;
@@ -39,23 +42,13 @@ export function ProfileHero({
   const display = images.length
     ? images
     : [collegeImage(college.id), collegeImage(`${college.id}-2`), collegeImage(`${college.id}-3`)];
-  const initials = (college.short_name || college.name)
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 3)
-    .toUpperCase();
 
   return (
     <StudentCard className="mb-4">
       <div className="grid gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,1.08fr)_minmax(400px,0.92fr)] lg:items-stretch">
         <div className="flex min-w-0 flex-col justify-between gap-5">
           <div className="flex items-start gap-4">
-            {editableLogo || <div className="relative flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-lumina-border bg-lumina-card text-2xl font-bold text-aarvethu-trust sm:h-32 sm:w-32">
-              {college.logo_url ? (
-                <Image src={college.logo_url} alt={`${college.name} logo`} fill sizes="128px" className="object-contain p-2" />
-              ) : initials}
-            </div>}
+            {variant === 'self-edit' && editableLogo}
             <div className="min-w-0 pt-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-semibold leading-tight text-lumina-foreground sm:text-3xl">{college.name}</h1>
@@ -79,7 +72,7 @@ export function ProfileHero({
               </div>
             </div>
           </div>
-          {variant === 'public' && <div className="flex flex-wrap gap-2 sm:pl-36">
+          {variant === 'public' && <div className="flex flex-wrap gap-2">
             <Btn variant="outline" tone="trust" onClick={onSave}><I.Bookmark size={15} className="mr-2 inline" />{saved ? 'Saved' : 'Save'}</Btn>
             <Btn variant="outline" tone="trust" onClick={onCompare}><I.Columns size={15} className="mr-2 inline" />{comparing ? 'Comparing' : 'Compare'}</Btn>
             {college.listing_type === 'information_listing' ? (
@@ -90,6 +83,7 @@ export function ProfileHero({
           </div>}
         </div>
 
+        <div className="flex min-w-0 flex-col gap-2">
         {editableCover || <button type="button" onClick={onGallery} className="grid min-h-[220px] grid-cols-[2.35fr_1fr] grid-rows-2 gap-1.5 overflow-hidden rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aarvethu-trust" aria-label="Open college gallery">
           <span className="relative row-span-2">
             <Image src={display[0]} alt={`${college.name} campus`} fill priority sizes="(max-width:1024px) 70vw, 480px" className="object-cover" />
@@ -105,6 +99,12 @@ export function ProfileHero({
             </span>
           ))}
         </button>}
+          {variant === 'public' && onTour && hasCampusTour(college) && (
+            <Btn variant="outline" tone="trust" onClick={onTour} className="self-start">
+              <I.Globe size={15} className="mr-2 inline" />360° View
+            </Btn>
+          )}
+        </div>
       </div>
       <ProfileStatStrip college={college} onTab={onTab || (() => undefined)} />
     </StudentCard>

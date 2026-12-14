@@ -2,8 +2,9 @@ import type { ReactNode } from "react";
 import type { CollegeDetail } from "@/hooks/use-college-detail";
 import { EdContainer, EdButton, EdDefinitions } from "@/components/editorial/kit";
 import { I } from "@/components/ui/icons";
-import { ProfileTabs } from "./profile-tabs";
+import { ProfileTabs, PROFILE_TABS } from "./profile-tabs";
 import { ProfileGallery } from "./profile-gallery";
+import { CAMPUS_TOUR_TAB, CampusTourButton, CampusTourSection, hasCampusTour } from "./campus-tour";
 import {
   AdmissionsTab,
   CampusTab,
@@ -169,7 +170,8 @@ export function PublicCollegeProfile({
                 fetchPriority="high"
                 className="max-h-[440px] w-full object-cover aspect-[16/7]"
               />
-              <div className="absolute bottom-4 right-4">
+              <div className="absolute bottom-4 right-4 flex gap-2">
+                <CampusTourButton college={college} onOpen={() => onTab(CAMPUS_TOUR_TAB)} />
                 <EdButton variant="secondary" onClick={() => onTab("gallery")}>
                   <I.Camera size={16} />
                   Gallery
@@ -177,13 +179,18 @@ export function PublicCollegeProfile({
               </div>
             </div>
           ) : (
-            <p className="mt-7 border-t border-ed-line py-5 text-sm text-ed-soft">
-              Campus photographs have not been published.
-            </p>
+            <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-ed-line py-5">
+              <p className="text-sm text-ed-soft">Campus photographs have not been published.</p>
+              <CampusTourButton college={college} onOpen={() => onTab(CAMPUS_TOUR_TAB)} />
+            </div>
           )}
         </header>
         <div className="pt-5">
-          <ProfileTabs active={active} onChange={onTab} />
+          <ProfileTabs
+            active={active}
+            onChange={onTab}
+            tabs={hasCampusTour(college) ? PROFILE_TABS : PROFILE_TABS.filter((tab) => tab !== CAMPUS_TOUR_TAB)}
+          />
         </div>
         <div className="grid items-start gap-10 pb-14 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-14">
           <main role="tabpanel" className="min-w-0">
@@ -236,6 +243,7 @@ export function PublicCollegeProfile({
             {active === "admissions" && <AdmissionsTab college={college} />}
             {active === "placements" && <PlacementsTab college={college} />}
             {active === "campus" && <CampusTab college={college} />}
+            {active === CAMPUS_TOUR_TAB && <CampusTourSection college={college} />}
             {active === "reviews" && <ReviewsTab college={college} />}
             {active === "scholarships" && <ScholarshipsTab college={college} />}
             {active === "gallery" && <ProfileGallery photos={college.photos || []} />}
