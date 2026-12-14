@@ -32,7 +32,6 @@ server/bin/
 graphify-out/
 
 # ---- Agent skills/tooling artifacts (machine-local) ----
-.agents/
 skills-lock.json
 
 # ---- Locally built binaries (never commit; CI builds from source) ----
