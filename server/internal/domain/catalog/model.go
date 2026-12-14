@@ -122,6 +122,17 @@ type CollegeDetail struct {
 	UpdatedAt time.Time      `json:"updated_at"`
 	Photos    []CollegePhoto `json:"photos"`
 
+	// Campus 360° (migration 114). StreetViewEmbedURL is a validated Google
+	// Maps Embed URL; the pano id and coordinates are the key-based fallback
+	// the client renders with NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY. All optional —
+	// when empty the public profile hides the 360° tab.
+	StreetViewEmbedURL string   `json:"street_view_embed_url"`
+	StreetViewPanoID   string   `json:"street_view_pano_id"`
+	StreetViewHeading  int      `json:"street_view_heading"`
+	StreetViewPitch    int      `json:"street_view_pitch"`
+	CampusLatitude     *float64 `json:"campus_latitude,omitempty"`
+	CampusLongitude    *float64 `json:"campus_longitude,omitempty"`
+
 	Legal          *CollegeLegal          `json:"legal,omitempty"`
 	Representative *CollegeRepresentative `json:"representative,omitempty"`
 	BankDetails    *CollegeBankDetails    `json:"bank_details,omitempty"`

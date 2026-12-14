@@ -141,6 +141,13 @@ export function ContactPanel({ c, embedded = false }: { c: CollegeDetail; embedd
   const loc = useSectionDraft<Record<string, string>>({
     state: c.state || '', district: c.district || '', city: c.city || '',
     locality: c.locality || '', pin: c.pin || '', address: c.address || '',
+    // Campus 360° (migration 114) — saved with the same one-click card save.
+    street_view_embed_url: c.street_view_embed_url || '',
+    street_view_pano_id: c.street_view_pano_id || '',
+    street_view_heading: String(c.street_view_heading ?? 0),
+    street_view_pitch: String(c.street_view_pitch ?? 0),
+    campus_latitude: typeof c.campus_latitude === 'number' ? String(c.campus_latitude) : '',
+    campus_longitude: typeof c.campus_longitude === 'number' ? String(c.campus_longitude) : '',
   });
   const error = updateProfile.error ? (updateProfile.error instanceof Error ? updateProfile.error.message : 'Could not save.') : null;
   // All 6 location fields are mandatory (user-directed 2026-09-28); the merged
@@ -182,6 +189,43 @@ export function ContactPanel({ c, embedded = false }: { c: CollegeDetail; embedd
         <Field label="Locality" required error={err('locality')}><TInput value={loc.value.locality} onChange={(e) => loc.setValue({ ...loc.value, locality: e.target.value })} /></Field>
         <Field label="PIN code" required error={err('pin')}><TInput inputMode="numeric" value={loc.value.pin} onChange={(e) => loc.setValue({ ...loc.value, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} /></Field>
         <Field label="Full address" required error={err('address')}><TInput value={loc.value.address} onChange={(e) => loc.setValue({ ...loc.value, address: e.target.value })} /></Field>
+      </div>
+      <div className="mt-5 border-t border-lumina-border pt-4">
+        <p className="text-sm font-bold uppercase tracking-wide text-lumina-foreground">360° Campus Street View</p>
+        <p className="mt-1 text-xs text-lumina-muted-foreground">
+          Paste the Google Maps embed URL (or its full iframe code) from Google Maps → Share → Embed a map.
+          No API key needed. Coordinates power the satellite fallback for campuses without Street View.
+        </p>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          <div className="md:col-span-2">
+            <Field label="Street View embed URL">
+              <textarea
+                value={loc.value.street_view_embed_url}
+                onChange={(e) => loc.setValue({ ...loc.value, street_view_embed_url: e.target.value })}
+                rows={2}
+                placeholder="https://www.google.com/maps/embed?pb=… or <iframe src=…"
+                className="aur-input w-full rounded-xl px-3 py-2.5 text-sm outline-none"
+              />
+            </Field>
+          </div>
+          <Field label="Panorama ID" hint="Optional — only used when the embed URL is empty and the platform embed key is configured.">
+            <TInput value={loc.value.street_view_pano_id} onChange={(e) => loc.setValue({ ...loc.value, street_view_pano_id: e.target.value.trim() })} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Heading" hint="0–360">
+              <TInput inputMode="numeric" value={loc.value.street_view_heading} onChange={(e) => loc.setValue({ ...loc.value, street_view_heading: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
+            </Field>
+            <Field label="Pitch" hint="-90 to 90">
+              <TInput inputMode="numeric" value={loc.value.street_view_pitch} onChange={(e) => loc.setValue({ ...loc.value, street_view_pitch: e.target.value.replace(/[^0-9-]/g, '').slice(0, 3) })} />
+            </Field>
+          </div>
+          <Field label="Campus latitude">
+            <TInput inputMode="decimal" value={loc.value.campus_latitude} onChange={(e) => loc.setValue({ ...loc.value, campus_latitude: e.target.value.replace(/[^0-9.-]/g, '').slice(0, 16) })} placeholder="11.0168" />
+          </Field>
+          <Field label="Campus longitude">
+            <TInput inputMode="decimal" value={loc.value.campus_longitude} onChange={(e) => loc.setValue({ ...loc.value, campus_longitude: e.target.value.replace(/[^0-9.-]/g, '').slice(0, 16) })} placeholder="76.9558" />
+          </Field>
+        </div>
       </div>
       {!inCard && <SectionSaveFooter dirty={loc.dirty} pending={updateProfile.isPending} error={error} invalid={missing.length > 0} invalidMessage="Fill every required field (marked *) before saving." onSave={save} />}
     </SectionCard>

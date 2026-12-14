@@ -28,6 +28,7 @@ import { useToast } from "@/lib/toast-context";
 import { hasSessionCookie } from "@/lib/session-cookie";
 import { useAuth } from "@/lib/auth-context";
 import { PublicCollegeProfile } from "@/components/college-profile/public-profile";
+import { CAMPUS_TOUR_TAB, CampusTourSection, hasCampusTour } from "@/components/college-profile/campus-tour";
 
 export default function CollegeProfilePage({
   params,
@@ -178,9 +179,14 @@ export default function CollegeProfilePage({
         onApply={apply}
         onSupport={() => router.push(`/guides?collegeId=${college.id}`)}
         onGallery={() => setTab("gallery")}
+        onTour={() => setTab(CAMPUS_TOUR_TAB)}
         onTab={setTab}
       />
-      <ProfileTabs active={active} onChange={setTab} />
+      <ProfileTabs
+        active={active}
+        onChange={setTab}
+        tabs={hasCampusTour(college) ? PROFILE_TABS : PROFILE_TABS.filter((tab) => tab !== CAMPUS_TOUR_TAB)}
+      />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <main role="tabpanel">
           {active === "overview" && <ProfileOverview college={college} onTab={setTab} />}
@@ -189,6 +195,7 @@ export default function CollegeProfilePage({
           {active === "fees" && <FeesTab college={college} />}
           {active === "placements" && <PlacementsTab college={college} />}
           {active === "campus" && <CampusTab college={college} />}
+          {active === CAMPUS_TOUR_TAB && <CampusTourSection college={college} />}
           {active === "guides" && <StudentGuidesTab collegeID={college.id} />}
           {active === "reviews" && <ReviewsTab college={college} />}
           {active === "scholarships" && <ScholarshipsTab college={college} />}
