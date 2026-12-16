@@ -58,6 +58,27 @@ export function WalletTab() {
               </div>
             ))}
           </div>
+          {!!wallet.data?.lots?.length && (
+            <div className="mt-6 space-y-3">
+              <h3 className="text-sm font-bold uppercase tracking-wide">Purchased credits</h3>
+              <p className="text-xs text-lumina-muted-foreground">
+                Purchased credits are valid for 365 days. The soonest-expiring credits are used first.
+              </p>
+              {wallet.data.lots.map((lot) => (
+                <div key={lot.id} className="flex items-center justify-between gap-3 rounded-2xl bg-lumina-secondary p-4">
+                  <div>
+                    <p className="font-semibold">{lot.remaining} of {lot.credits} credits left</p>
+                    <p className="text-[11px] text-lumina-muted-foreground">
+                      {lot.expires_at
+                        ? `Expires ${new Date(lot.expires_at).toLocaleDateString("en-IN")}`
+                        : "No expiry"}
+                    </p>
+                  </div>
+                  <StudentBadge variant="info">{lot.source.replaceAll("_", " ")}</StudentBadge>
+                </div>
+              ))}
+            </div>
+          )}
           {!!wallet.data?.holds.length && (
             <div className="mt-6 space-y-3">
               <h3 className="text-sm font-bold uppercase tracking-wide">Guidance escrow</h3>

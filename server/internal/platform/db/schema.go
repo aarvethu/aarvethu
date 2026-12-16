@@ -54,6 +54,7 @@ var requiredRelations = []string{
 	"catalog.reviews",
 	"crm.access_grants",
 	"crm.credit_holds",
+	"crm.credit_lots",
 	"crm.crm_notes",
 	"crm.crm_stage_log",
 	"crm.crm_students",
@@ -223,10 +224,14 @@ var requiredColumns = map[string][]string{
 	},
 	"crm.crm_students": {"active_application_id"}, // 046
 	"crm.guidance_requests": {
-		"student_mobile", // 073
-		"claimed_at",     // 073
+		"student_mobile",    // 073
+		"claimed_at",        // 073
+		"selected_guide_id", // 115
 	},
-	"crm.leads": {"guidance_request_id"}, // 051
+	"crm.leads": {
+		"guidance_request_id", // 051
+		"dedicated_guide_id",  // 115
+	},
 	"platform.users": {
 		"email_verified_at",  // 075
 		"mobile_verified_at", // 075
@@ -255,8 +260,15 @@ var requiredFunctions = []string{
 	"crm.fn_acquire_lead",
 	"crm.fn_capture_hold",
 	"crm.fn_college_mappings",
+	"crm.fn_expire_credit_lots",
+	"crm.fn_guide_free_leads_used",
+	"crm.fn_guide_is_approved",
 	"crm.fn_guide_mappings",
 	"crm.fn_public_guide_offers",
+	"crm.fn_lead_free_limit",
+	"crm.fn_lead_tier_price",
+	"crm.fn_pilot_window",
+	"crm.fn_resolve_lead_tier",
 	"crm.fn_capture_landing_request",
 	"crm.fn_claim_landing_requests",
 	"crm.fn_grant_signup_credits",
@@ -358,6 +370,7 @@ var requiredObjectMigrations = map[string]string{
 	"relation catalog.reviews":                 "005_catalog.sql",
 	"relation crm.access_grants":               "041_crm_schema.sql",
 	"relation crm.credit_holds":                "044_crm_escrow.sql",
+	"relation crm.credit_lots":                 "115_v4_guide_billing_model.sql",
 	"relation crm.crm_notes":                   "041_crm_schema.sql",
 	"relation crm.crm_stage_log":               "041_crm_schema.sql",
 	"relation crm.crm_students":                "041_crm_schema.sql",
@@ -469,6 +482,10 @@ var requiredObjectMigrations = map[string]string{
 	"column crm.guide_profiles.agreement_version":      "098_v4_guide_kyc_and_review.sql",
 	"column crm.guide_profiles.agreement_accepted_at":  "098_v4_guide_kyc_and_review.sql",
 	"column crm.leads.guidance_request_id":             "051_guidance_lead_marketplace.sql",
+	// 115 AY 2027–2028 guide billing: student-selected guide on the request
+	// and the dedicated guide on the lead.
+	"column crm.leads.dedicated_guide_id":              "115_v4_guide_billing_model.sql",
+	"column crm.guidance_requests.selected_guide_id":   "115_v4_guide_billing_model.sql",
 	"column platform.users.email_verified_at":          "075_auth_otp_and_attempts.sql",
 	"column platform.users.mobile_verified_at":         "075_auth_otp_and_attempts.sql",
 	"column platform.users.google_sub":                 "078_google_student_identity.sql",
@@ -487,6 +504,14 @@ var requiredObjectMigrations = map[string]string{
 	"function crm.fn_capture_landing_request":        "073_landing_guidance_request.sql",
 	"function crm.fn_claim_landing_requests":         "073_landing_guidance_request.sql",
 	"function crm.fn_grant_signup_credits":           "051_guidance_lead_marketplace.sql",
+	// 115 AY 2027–2028 guide billing model.
+	"function crm.fn_expire_credit_lots":   "115_v4_guide_billing_model.sql",
+	"function crm.fn_guide_free_leads_used": "115_v4_guide_billing_model.sql",
+	"function crm.fn_guide_is_approved":    "115_v4_guide_billing_model.sql",
+	"function crm.fn_lead_free_limit":      "115_v4_guide_billing_model.sql",
+	"function crm.fn_lead_tier_price":      "115_v4_guide_billing_model.sql",
+	"function crm.fn_pilot_window":         "115_v4_guide_billing_model.sql",
+	"function crm.fn_resolve_lead_tier":    "115_v4_guide_billing_model.sql",
 	"function crm.fn_guide_application_draft":        "042_security_definer_crm_rls.sql",
 	"function crm.fn_guide_reveal_contact":           "042_security_definer_crm_rls.sql",
 	"function crm.fn_guide_student_profile":          "042_security_definer_crm_rls.sql",

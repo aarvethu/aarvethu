@@ -35,6 +35,22 @@ func (r *Repository) Wallet(ctx context.Context, tx pgx.Tx, userID string) (*Wal
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	lots, err := tx.Query(ctx, `SELECT id::text,credits,remaining,source,COALESCE(expires_at::text,''),COALESCE(txn_id::text,''),created_at::text FROM crm.credit_lots WHERE user_id=$1 AND remaining>0 ORDER BY expires_at NULLS LAST,created_at`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer lots.Close()
+	w.Lots = []CreditLot{}
+	for lots.Next() {
+		var l CreditLot
+		if err := lots.Scan(&l.ID, &l.Credits, &l.Remaining, &l.Source, &l.ExpiresAt, &l.TxnID, &l.CreatedAt); err != nil {
+			return nil, err
+		}
+		w.Lots = append(w.Lots, l)
+	}
+	if err := lots.Err(); err != nil {
+		return nil, err
+	}
 	holds, err := tx.Query(ctx, `SELECT id::text,student_id::text,COALESCE(guide_id::text,''),request_id::text,amount,status::text,created_at::text,COALESCE(settled_at::text,'') FROM crm.credit_holds WHERE student_id=$1 OR guide_id=$1 ORDER BY created_at DESC LIMIT 100`, userID)
 	if err != nil {
 		return nil, err
@@ -71,6 +87,25 @@ func (r *Repository) Credit(ctx context.Context, tx pgx.Tx, userID string, credi
 	if _, err := tx.Exec(ctx, `UPDATE crm.wallets SET balance=$2 WHERE user_id=$1`, userID, balance); err != nil {
 		return 0, err
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO crm.wallet_txns(user_id,kind,amount,balance_after,ref_type,ref_id,note) VALUES($1,$2,$3,$4,$5,$6,$7)`, userID, kind, credits, balance, kind, ref, note)
-	return balance, err
+	var txnID string
+	err := tx.QueryRow(ctx, `INSERT INTO crm.wallet_txns(user_id,kind,amount,balance_after,ref_type,ref_id,note) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id::text`, userID, kind, credits, balance, kind, ref, note).Scan(&txnID)
+	if err != nil {
+		return 0, err
+	}
+	// Purchased credits carry a validity lot (1 Credit = ₹1, valid
+	// credit_validity_days from pricing_master). Signup/growth/refund credits
+	// never expire, so they stay un-lotted.
+	if kind == "topup" || kind == "sponsor_topup" {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO crm.credit_lots(user_id,credits,remaining,source,expires_at,txn_id)
+			VALUES($1,$2,$2,$3,
+			       now() + make_interval(days => GREATEST(1, COALESCE(
+			           NULLIF(system.fn_get_app_config('pricing_master')->>'credit_validity_days','')::int,
+			           365))),
+			       $4::uuid)`,
+			userID, credits, kind, txnID); err != nil {
+			return 0, err
+		}
+	}
+	return balance, nil
 }

@@ -32,7 +32,7 @@ gen-types:
 		exit 1; \
 	else \
 		echo "+ $(GEN_TYPES)"; \
-		$(GEN_TYPES) || exit 1; \
+		$(if $(GEN_TYPES),$(GEN_TYPES) || exit 1,true); \
 		git diff --exit-code -- $(GENERATED) || { \
 			echo "gen-types FAILED: generated files are out of date — commit the regenerated output" >&2; \
 			exit 1; \

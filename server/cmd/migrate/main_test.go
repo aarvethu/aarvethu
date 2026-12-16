@@ -61,6 +61,10 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		"100_v4_guide_kyc_gps.sql",
 		"101_v4_guide_agreement_doc_type.sql",
 		"102_v4_guide_agreement_publication.sql",
+		// 115 creates the FORCE-RLS crm.credit_lots table with a FK to the
+		// owner-owned platform.users, ALTERs owner-owned crm tables and
+		// (re)defines SECURITY DEFINER functions reassigned to neondb_owner.
+		"115_v4_guide_billing_model.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {

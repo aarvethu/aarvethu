@@ -25,6 +25,10 @@ type GuideProfilePatch struct {
 type GuidanceRequestInput struct {
 	CollegeID   string `json:"college_id"`
 	StudentNote string `json:"student_note"`
+	// GuideID is the optional student-selected guide (Priority Exclusive
+	// tier, ₹2,000). Empty broadcasts the request to every eligible guide
+	// (Standard tier, ₹500).
+	GuideID string `json:"guide_id,omitempty"`
 }
 type DecisionInput struct {
 	GuideNote string `json:"guide_note"`
