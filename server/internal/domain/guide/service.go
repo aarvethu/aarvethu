@@ -93,6 +93,12 @@ func (s *Service) AcquireLead(ctx context.Context, tx pgx.Tx, guideID, leadID st
 	if err != nil && strings.Contains(err.Error(), "no longer available") {
 		return nil, phttp.NewConflict("lead is no longer available")
 	}
+	if err != nil && strings.Contains(err.Error(), "reserved for the selected guide") {
+		return nil, phttp.NewConflict("lead is reserved for the selected guide")
+	}
+	if err != nil && strings.Contains(err.Error(), "routed to college-authorised guides") {
+		return nil, phttp.NewConflict("lead is routed to college-authorised guides")
+	}
 	if err != nil && strings.Contains(err.Error(), "insufficient AARVETHU Credits") {
 		return nil, phttp.NewConflict("insufficient AARVETHU Credits")
 	}
@@ -147,18 +153,30 @@ func validateProfilePatch(in GuideProfilePatch) error {
 	return nil
 }
 
-// RequestGuidanceForStudent creates a guide-agnostic guidance request and
-// broadcasts it as an open lead to every consultant. Free to students: no
-// escrow hold is placed (V4.0 §13).
+// RequestGuidanceForStudent creates a guidance request and announces it as an
+// open lead. Free to students: no escrow hold is placed (V4.0 §13). A request
+// with a selected guide is Priority Exclusive (₹2,000) and dedicated to that
+// guide; without one it is broadcast (Standard ₹500, or Exclusive ₹1,500 when
+// the college authorises guides).
 func (s *Service) RequestGuidanceForStudent(ctx context.Context, tx pgx.Tx, studentID string, in GuidanceRequestInput) (*GuidanceRequest, error) {
 	if err := validateGuidanceInput(in); err != nil {
 		return nil, err
+	}
+	selectedGuide := strings.TrimSpace(in.GuideID)
+	if selectedGuide != "" {
+		approved, err := s.repo.GuideIsApproved(ctx, tx, selectedGuide)
+		if err != nil {
+			return nil, err
+		}
+		if !approved {
+			return nil, phttp.NewBadRequest("the selected guide is not available")
+		}
 	}
 	name, email, err := s.repo.StudentIdentity(ctx, tx, studentID)
 	if err != nil {
 		return nil, err
 	}
-	req, err := s.repo.CreateGuidanceRequest(ctx, tx, studentID, name, email, "", in.CollegeID, strings.TrimSpace(in.StudentNote), guidanceFeeCredits)
+	req, err := s.repo.CreateGuidanceRequest(ctx, tx, studentID, name, email, "", selectedGuide, in.CollegeID, strings.TrimSpace(in.StudentNote), guidanceFeeCredits)
 	if err != nil {
 		return nil, err
 	}
@@ -181,10 +199,19 @@ func validateGuidanceInput(in GuidanceRequestInput) error {
 	if in.CollegeID == "" || !phttp.ValidUUID(in.CollegeID) {
 		return phttp.NewBadRequest("a valid college is required")
 	}
+	if in.GuideID != "" && !phttp.ValidUUID(in.GuideID) {
+		return phttp.NewBadRequest("invalid guide_id")
+	}
 	if len(strings.TrimSpace(in.StudentNote)) > 1000 {
 		return phttp.NewBadRequest("student note is too long")
 	}
 	return nil
+}
+
+// PilotPolicy returns the platform-wide Pilot Programme window and the
+// monthly free standard-lead limit for the guide console.
+func (s *Service) PilotPolicy(ctx context.Context, tx pgx.Tx) (*PilotPolicy, error) {
+	return s.repo.PilotPolicy(ctx, tx)
 }
 
 // CaptureLandingRequest records an anonymous "Ask a Guide" landing enquiry as an

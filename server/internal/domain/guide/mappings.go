@@ -51,6 +51,7 @@ type GuideMapping struct {
 // The guide's own remuneration is never selected here.
 type PublicGuideOffer struct {
 	ID                string   `json:"id"`
+	GuideID           string   `json:"guide_id"`
 	GuideName         string   `json:"guide_name"`
 	GuideCode         string   `json:"guide_code,omitempty"`
 	RatingAvg         float64  `json:"rating_avg"`
@@ -175,7 +176,7 @@ func (r *Repository) DecideMapping(ctx context.Context, tx pgx.Tx, collegeID, ac
 // It runs outside a user session, so it relies on the public-read policy only.
 func (r *Repository) PublicGuideOffers(ctx context.Context, tx pgx.Tx, collegeID string) ([]PublicGuideOffer, error) {
 	rows, err := tx.Query(ctx, `
-		SELECT id, guide_name, guide_code, rating_avg::float8, rating_count,
+		SELECT id, guide_id, guide_name, guide_code, rating_avg::float8, rating_count,
 		       experience_years, specialties, languages, sponsored,
 		       course_label, department,
 		       official_fee::float8, concession_amount::float8,
@@ -188,7 +189,7 @@ func (r *Repository) PublicGuideOffers(ctx context.Context, tx pgx.Tx, collegeID
 	out := []PublicGuideOffer{}
 	for rows.Next() {
 		var o PublicGuideOffer
-		if err := rows.Scan(&o.ID, &o.GuideName, &o.GuideCode, &o.RatingAvg,
+		if err := rows.Scan(&o.ID, &o.GuideID, &o.GuideName, &o.GuideCode, &o.RatingAvg,
 			&o.RatingCount, &o.ExperienceYears, &o.Specialties, &o.Languages,
 			&o.Sponsored, &o.CourseLabel, &o.Department, &o.OfficialFee,
 			&o.ConcessionAmount, &o.StudentPayableFee, &o.ValidityTo,

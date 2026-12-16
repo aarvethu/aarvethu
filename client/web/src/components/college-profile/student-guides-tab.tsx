@@ -10,6 +10,7 @@ import { api } from "@/lib/api-client";
 
 type PublicGuideOffer = {
   id: string;
+  guide_id: string;
   guide_name: string;
   guide_code?: string;
   rating_avg: number;
@@ -75,6 +76,7 @@ export function StudentGuidesTab({ collegeID }: { collegeID: string }) {
               <th className="px-4 py-3">You pay</th>
               <th className="px-4 py-3">Savings</th>
               <th className="px-4 py-3">Valid to</th>
+              <th className="px-4 py-3">Guide</th>
             </tr>
           </thead>
           <tbody>
@@ -123,6 +125,16 @@ export function StudentGuidesTab({ collegeID }: { collegeID: string }) {
                   </span>
                 </td>
                 <td className="px-4 py-3">{o.validity_to}</td>
+                <td className="px-4 py-3">
+                  {o.guide_id ? (
+                    <a
+                      href={`/guides?collegeId=${encodeURIComponent(collegeID)}&guideId=${encodeURIComponent(o.guide_id)}`}
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#FF6600] px-4 py-2 text-xs font-semibold text-white"
+                    >
+                      Choose this guide
+                    </a>
+                  ) : null}
+                </td>
               </tr>
             ))}
           </tbody>

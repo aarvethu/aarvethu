@@ -58,7 +58,34 @@ func main() {
 		// Incident archival/prune failures are non-fatal but loud.
 		slog.Warn("incident maintenance failed", "error", err)
 	}
+	if err := runCreditExpiry(ctx, pool); err != nil {
+		// Expiry failures are non-fatal: the next run sweeps the same lots.
+		slog.Warn("credit expiry failed", "error", err)
+	}
 	slog.Info("cleanup completed")
+}
+
+// runCreditExpiry expires purchased-credit lots past their 365-day validity
+// (AY 2027–2028 billing model) and debits the wallet with an append-only
+// adjustment row. It runs in an admin-context transaction so the FORCE-RLS
+// wallet/credit_lots admin policies admit the write (same pattern as
+// runTrustScan); the SECURITY DEFINER function needs no app-role grant beyond
+// EXECUTE.
+func runCreditExpiry(ctx context.Context, pool *pgxpool.Pool) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SELECT set_config('app.current_user_role', 'admin', true)`); err != nil {
+		return err
+	}
+	var expired int
+	if err := tx.QueryRow(ctx, `SELECT crm.fn_expire_credit_lots(NULL)`).Scan(&expired); err != nil {
+		return err
+	}
+	slog.Info("creditexpiry: expired purchased credits", "count", expired)
+	return tx.Commit(ctx)
 }
 
 func runCleanup(ctx context.Context, pool *pgxpool.Pool) error {

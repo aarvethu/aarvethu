@@ -65,13 +65,23 @@ export type CreditHold = {
   created_at: string;
   settled_at?: string;
 };
-export type Wallet = { balance: number; txns: WalletTxn[]; holds: CreditHold[] };
+export type CreditLot = {
+  id: string;
+  credits: number;
+  remaining: number;
+  source: string;
+  expires_at?: string;
+  txn_id?: string;
+  created_at: string;
+};
+export type Wallet = { balance: number; txns: WalletTxn[]; holds: CreditHold[]; lots?: CreditLot[] };
 export type GuidanceRequest = {
   id: string;
   student_id: string;
   student_name: string;
   guide_id?: string;
   guide_name?: string;
+  selected_guide_id?: string;
   college_id?: string;
   college_name?: string;
   fee_credits: number;
@@ -79,6 +89,32 @@ export type GuidanceRequest = {
   student_note: string;
   guide_note: string;
   created_at: string;
+};
+export type LeadTier = "standard" | "high_intent" | "exclusive" | "priority_exclusive" | "priority";
+export type LeadTierPrice = {
+  tier: LeadTier;
+  label: string;
+  credits: number;
+  hint: string;
+};
+export type PublicGuideOffer = {
+  id: string;
+  guide_id: string;
+  guide_name: string;
+  guide_code?: string;
+  rating_avg: number;
+  rating_count: number;
+  experience_years: number;
+  specialties: string[];
+  languages: string[];
+  sponsored: boolean;
+  course_label: string;
+  department: string;
+  official_fee: number;
+  concession_amount: number;
+  student_payable_fee: number;
+  validity_to: string;
+  terms: string;
 };
 export type CRMStage =
   | "new"
@@ -125,9 +161,19 @@ export function useGuideLeads(acquired = false) {
     count: number;
     free_leads_used?: number;
     free_leads_limit?: number;
+    pilot_active?: boolean;
+    pilot_ends_at?: string;
   }>({
     queryKey: [acquired ? "guide-leads-acquired" : "guide-leads"],
     queryFn: () => api(`/guide/leads${acquired ? "/acquired" : ""}`),
+  });
+}
+
+export function usePublicGuideOffers(collegeID?: string) {
+  return useQuery<{ offers: PublicGuideOffer[] }>({
+    queryKey: ["public-guide-offers", collegeID],
+    queryFn: () => api(`/guide-offers?college_id=${encodeURIComponent(collegeID || "")}`),
+    enabled: !!collegeID,
   });
 }
 
@@ -431,12 +477,13 @@ export function useActAsSubmit() {
 export function useCreateGuidanceRequest() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ collegeId, note }: { collegeId: string; note?: string }) =>
+    mutationFn: ({ collegeId, note, guideId }: { collegeId: string; note?: string; guideId?: string }) =>
       api("/student/guide-requests", {
         method: "POST",
         body: JSON.stringify({
           college_id: collegeId,
           student_note: note || "",
+          guide_id: guideId || "",
         }),
       }),
     onSuccess: () =>

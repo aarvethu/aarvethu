@@ -17,6 +17,16 @@ import {
 import { useAcquireLead, useGuideLeads, useRevealPhone } from "../hooks";
 import { useToast } from "@/lib/toast-context";
 
+// AARVETHU Student Guide billing tiers (AY 2027–2028). Prices come from the
+// lead row (pricing_master.lead_credit_tiers), never from the client.
+const TIER_LABEL: Record<string, string> = {
+  standard: "Standard",
+  high_intent: "High-Intent",
+  exclusive: "Exclusive",
+  priority_exclusive: "Priority Exclusive",
+  priority: "Priority",
+};
+
 export function LeadsTab() {
   const open = useGuideLeads();
   const owned = useGuideLeads(true);
@@ -27,9 +37,28 @@ export function LeadsTab() {
   if (open.isLoading || owned.isLoading)
     return <StudentSkeleton className="h-72 w-full rounded-[32px]" />;
   const error = open.error || owned.error || acquire.error || reveal.error;
+  const pilotActive = !!open.data?.pilot_active;
+  const freeLimit = open.data?.free_leads_limit ?? 10;
+  const freeUsed = open.data?.free_leads_used ?? 0;
+  const freeLeft = Math.max(0, freeLimit - freeUsed);
+  const isFreeNow = (l: { tier: string }) => pilotActive && l.tier === "standard" && freeLeft > 0;
   return (
     <div className="space-y-6">
       {error && <StudentInlineError>{error.message}</StudentInlineError>}
+      {pilotActive && (
+        <StudentCard>
+          <StudentCardHeader>
+            <p className="text-sm font-bold uppercase tracking-wide">Pilot Programme</p>
+            <p className="mt-1 text-sm text-lumina-muted-foreground">
+              {freeLeft} of {freeLimit} free standard leads left this month.
+              {open.data?.pilot_ends_at
+                ? ` Pilot window ends ${new Date(open.data.pilot_ends_at).toLocaleDateString("en-IN")}.`
+                : ""}{" "}
+              No monthly subscription is required.
+            </p>
+          </StudentCardHeader>
+        </StudentCard>
+      )}
       <section>
         <h2 className="mb-3 text-sm font-bold uppercase tracking-wide">
           Available leads
@@ -47,18 +76,17 @@ export function LeadsTab() {
                 <StudentCardHeader>
                   <div className="flex items-start justify-between gap-3">
                     <StudentCardTitle>{l.student_name}</StudentCardTitle>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap justify-end gap-2">
                       {l.source === "landing_request" ? (
                         <StudentBadge variant="warning">Website request</StudentBadge>
                       ) : l.guidance_request_id ? (
                         <StudentBadge variant="success">Guidance request</StudentBadge>
-                      ) : (
-                        <StudentBadge
-                          variant={l.tier === "priority" ? "warning" : "info"}
-                        >
-                          {l.tier}
-                        </StudentBadge>
-                      )}
+                      ) : null}
+                      <StudentBadge
+                        variant={l.tier === "standard" ? "info" : "warning"}
+                      >
+                        {TIER_LABEL[l.tier] || l.tier}
+                      </StudentBadge>
                     </div>
                   </div>
                   <p className="mt-1 text-sm text-lumina-muted-foreground">
@@ -72,6 +100,11 @@ export function LeadsTab() {
                     <span>·</span>
                     <span>{l.masked_mobile || "Mobile masked"}</span>
                   </div>
+                  <p className="mb-3 text-xs text-lumina-muted-foreground">
+                    {isFreeNow(l)
+                      ? "Free under pilot (counts toward this month's standard allowance)"
+                      : `${l.price_credits} credits`}
+                  </p>
                   <Btn
                     full
                     onClick={() =>
@@ -80,19 +113,25 @@ export function LeadsTab() {
                           notify(
                             r.student_email
                               ? `Guidance acquired · ${r.student_email}`
-                              : l.price_credits > 0
-                                ? `Lead acquired for ${l.price_credits} credits`
-                                : "Lead acquired",
+                              : isFreeNow(l)
+                                ? "Lead acquired — free under pilot"
+                                : l.price_credits > 0
+                                  ? `Lead acquired for ${l.price_credits} credits`
+                                  : "Lead acquired",
                           ),
                       })
                     }
                     disabled={acquire.isPending}
                   >
                     {l.guidance_request_id
-                      ? "Accept guidance — free"
-                      : l.price_credits > 0
-                        ? `Acquire for ${l.price_credits} credits`
-                        : "Acquire lead"}
+                      ? isFreeNow(l)
+                        ? "Accept guidance — free under pilot"
+                        : `Accept guidance — ${l.price_credits} credits`
+                      : isFreeNow(l)
+                        ? "Acquire lead — free under pilot"
+                        : l.price_credits > 0
+                          ? `Acquire for ${l.price_credits} credits`
+                          : "Acquire lead"}
                   </Btn>
                 </StudentCardContent>
               </StudentCard>

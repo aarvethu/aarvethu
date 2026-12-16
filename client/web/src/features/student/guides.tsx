@@ -23,6 +23,7 @@ import { useCollegeDetail } from "@/hooks/use-college-detail";
 import {
   useCancelGuidanceRequest,
   useCreateGuidanceRequest,
+  usePublicGuideOffers,
   useReviewGuide,
   useSetGuideAccess,
   useStudentGuide,
@@ -41,6 +42,7 @@ export function StudentGuides() {
   const params = useSearchParams();
   const isStudent = user?.role === "student";
   const paramCollegeId = params.get("collegeId") || "";
+  const paramGuideId = params.get("guideId") || "";
 
   const dash = useStudentGuide(isStudent);
   const request = useCreateGuidanceRequest();
@@ -54,6 +56,9 @@ export function StudentGuides() {
     null,
   );
   const [note, setNote] = useState("");
+  // Student-selected Guide (Priority Exclusive): empty = broadcast to every
+  // eligible guide (Standard).
+  const [selectedGuideId, setSelectedGuideId] = useState(paramGuideId);
   const [reviewRequest, setReviewRequest] = useState<string>();
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
@@ -64,12 +69,35 @@ export function StudentGuides() {
     { enabled: deferredQuery.trim().length > 1 && !college },
   );
   const preselected = useCollegeDetail(college ? "" : paramCollegeId);
+  const collegeGuides = usePublicGuideOffers(college?.id);
+
+  // One row per guide (a guide may have several approved concessions).
+  const guideChoices = (() => {
+    const seen = new Map<
+      string,
+      { guide_id: string; guide_name: string; guide_code: string }
+    >();
+    for (const offer of collegeGuides.data?.offers || []) {
+      if (!seen.has(offer.guide_id)) {
+        seen.set(offer.guide_id, {
+          guide_id: offer.guide_id,
+          guide_name: offer.guide_name,
+          guide_code: offer.guide_code || "",
+        });
+      }
+    }
+    return Array.from(seen.values());
+  })();
 
   useEffect(() => {
     if (!college && paramCollegeId && preselected.data) {
       setCollege({ id: paramCollegeId, name: preselected.data.name });
     }
   }, [college, paramCollegeId, preselected.data]);
+
+  useEffect(() => {
+    if (paramGuideId) setSelectedGuideId(paramGuideId);
+  }, [paramGuideId]);
 
   const error =
     dash.error || request.error || access.error || cancel.error || review.error;
@@ -169,17 +197,73 @@ export function StudentGuides() {
               onChange={(event) => setNote(event.target.value)}
               placeholder="What help do you need? (optional)"
             />
+            {college && (
+              <div className="space-y-2 rounded-2xl bg-lumina-secondary p-3">
+                <p className="text-xs font-bold uppercase tracking-wide">
+                  Choose a guide (optional)
+                </p>
+                <p className="text-xs text-lumina-muted-foreground">
+                  You pay nothing for guidance. A selected guide receives a
+                  Priority Exclusive lead; a broadcast request is a Standard
+                  lead that any eligible guide can pick up.
+                </p>
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm hover:bg-white"
+                  onClick={() => setSelectedGuideId("")}
+                  aria-pressed={!selectedGuideId}
+                >
+                  <span
+                    className={!selectedGuideId ? "font-semibold" : undefined}
+                  >
+                    Broadcast to all eligible guides
+                  </span>
+                  <StudentBadge variant="info">Standard</StudentBadge>
+                </button>
+                {guideChoices.map((g) => (
+                  <button
+                    key={g.guide_id}
+                    type="button"
+                    className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm hover:bg-white"
+                    onClick={() => setSelectedGuideId(g.guide_id)}
+                    aria-pressed={selectedGuideId === g.guide_id}
+                  >
+                    <span
+                      className={
+                        selectedGuideId === g.guide_id
+                          ? "font-semibold"
+                          : undefined
+                      }
+                    >
+                      {g.guide_name}
+                      {g.guide_code ? (
+                        <span className="block text-xs text-lumina-muted-foreground">
+                          {g.guide_code}
+                        </span>
+                      ) : null}
+                    </span>
+                    <StudentBadge variant="warning">Priority Exclusive</StudentBadge>
+                  </button>
+                ))}
+                {selectedGuideId && !guideChoices.some((g) => g.guide_id === selectedGuideId) && (
+                  <p className="px-1 text-xs text-lumina-muted-foreground">
+                    Selected guide: {selectedGuideId}
+                  </p>
+                )}
+              </div>
+            )}
             <Btn
               full
               disabled={!college || request.isPending}
               onClick={() =>
                 college &&
                 request.mutate(
-                  { collegeId: college.id, note },
+                  { collegeId: college.id, note, guideId: selectedGuideId },
                   {
                     onSuccess: () => {
                       setCollege(null);
                       setNote("");
+                      setSelectedGuideId("");
                     },
                   },
                 )

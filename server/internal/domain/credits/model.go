@@ -35,9 +35,23 @@ type CreditHold struct {
 	SettledAt string `json:"settled_at,omitempty"`
 }
 
-// Wallet is a user's balance plus recent ledger and escrow rows.
+// CreditLot is the remaining purchased-credit validity lot. Purchased credits
+// (1 Credit = ₹1) expire `credit_validity_days` (365) after the top-up;
+// signup/growth/refund credits never expire and are not lotted.
+type CreditLot struct {
+	ID        string `json:"id"`
+	Credits   int    `json:"credits"`
+	Remaining int    `json:"remaining"`
+	Source    string `json:"source"`
+	ExpiresAt string `json:"expires_at,omitempty"`
+	TxnID     string `json:"txn_id,omitempty"`
+	CreatedAt string `json:"created_at"`
+}
+
+// Wallet is a user's balance plus recent ledger, escrow rows and live lots.
 type Wallet struct {
 	Balance int          `json:"balance"`
 	Txns    []WalletTxn  `json:"txns"`
 	Holds   []CreditHold `json:"holds"`
+	Lots    []CreditLot  `json:"lots"`
 }

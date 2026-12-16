@@ -722,7 +722,13 @@ func needsSuperuser(base string) bool {
 		// 114 adds the Campus 360° columns + CHECK constraints to the
 		// owner-created catalog.colleges table; only the owner may ALTER it
 		// (same reason as 062/097/103/112).
-		base == "114_v4_college_street_view_360.sql"
+		base == "114_v4_college_street_view_360.sql" ||
+		// 115 (AY 2027–2028 guide billing model) alters owner-owned crm.leads
+		// and crm.guidance_requests, creates the FORCE-RLS crm.credit_lots
+		// table with a FK to platform.users, (re)defines the SECURITY DEFINER
+		// pricing/tier/expiry functions reassigned to neondb_owner, and seeds
+		// system.app_config pricing_master; only the owner may do any of it.
+		base == "115_v4_guide_billing_model.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

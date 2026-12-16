@@ -180,8 +180,7 @@ func (h *Handler) ListLeads(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, err := h.svc.Leads(r.Context(), tx, id, false)
-	freeUsed, _ := h.svc.FreeLeadsUsed(r.Context(), tx, id)
-	write(w, 200, map[string]any{"leads": v, "count": len(v), "free_leads_used": freeUsed, "free_leads_limit": 10}, err)
+	h.writeLeadList(w, r, tx, id, v, err)
 }
 func (h *Handler) AcquiredLeads(w http.ResponseWriter, r *http.Request) {
 	tx, id, _, _, ok := identity(w, r, "guide")
@@ -189,8 +188,30 @@ func (h *Handler) AcquiredLeads(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, err := h.svc.Leads(r.Context(), tx, id, true)
-	freeUsed, _ := h.svc.FreeLeadsUsed(r.Context(), tx, id)
-	write(w, 200, map[string]any{"leads": v, "count": len(v), "free_leads_used": freeUsed, "free_leads_limit": 10}, err)
+	h.writeLeadList(w, r, tx, id, v, err)
+}
+
+// writeLeadList returns the lead list plus the Pilot Programme state, so the
+// console can show the free standard-lead allowance (10/month) and the window
+// end instead of a hardcoded limit.
+func (h *Handler) writeLeadList(w http.ResponseWriter, r *http.Request, tx pgx.Tx, guideID string, leads []Lead, err error) {
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	freeUsed, _ := h.svc.FreeLeadsUsed(r.Context(), tx, guideID)
+	policy, policyErr := h.svc.PilotPolicy(r.Context(), tx)
+	if policyErr != nil || policy == nil {
+		policy = &PilotPolicy{FreeLeadsLimit: 10}
+	}
+	write(w, 200, map[string]any{
+		"leads":            leads,
+		"count":            len(leads),
+		"free_leads_used":  freeUsed,
+		"free_leads_limit": policy.FreeLeadsLimit,
+		"pilot_active":     policy.Active,
+		"pilot_ends_at":    policy.EndsAt,
+	}, nil)
 }
 func (h *Handler) AcquireLead(w http.ResponseWriter, r *http.Request) {
 	tx, id, _, _, ok := identity(w, r, "guide")
