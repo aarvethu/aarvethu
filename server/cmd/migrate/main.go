@@ -728,7 +728,14 @@ func needsSuperuser(base string) bool {
 		// table with a FK to platform.users, (re)defines the SECURITY DEFINER
 		// pricing/tier/expiry functions reassigned to neondb_owner, and seeds
 		// system.app_config pricing_master; only the owner may do any of it.
-		base == "115_v4_guide_billing_model.sql"
+		base == "115_v4_guide_billing_model.sql" ||
+		// 116 alters the owner-role crm_wallet_kind enum; 117 creates the
+		// FORCE-RLS sponsor campaign tables with FKs to owner-owned
+		// platform.users and catalog.colleges and (re)defines SECURITY DEFINER
+		// campaign/billing functions reassigned to neondb_owner, so both route
+		// through the owner pool (same reason as 056/057/115).
+		base == "116_sponsor_campaign_enums.sql" ||
+		base == "117_sponsor_campaigns.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

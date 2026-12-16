@@ -20,6 +20,7 @@ import { useTabParam } from '@/lib/use-tab-param';
 import type { CollegeDetail } from '@/hooks/use-college-detail';
 import type { PortalAnalytics } from '@/features/college/hooks';
 import { LuminaPageShell } from '@/components/ui/student-page-shell';
+import { FlowGuide } from '@/components/flow-guide';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
 import { useRoleGate } from '@/components/need-login';
 import { hasSessionCookie } from '@/lib/session-cookie';
@@ -97,6 +98,7 @@ export function CollegeArea() {
 
   return (
     <LuminaPageShell className="college-canvas">
+      <FlowGuide scene="college" className="mb-4" />
       {suspended && (
         <Card className="mb-5 border border-red-200 bg-red-50 p-4 text-red-700">
           <p className="flex items-center gap-2 text-sm font-semibold">

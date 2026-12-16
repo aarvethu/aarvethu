@@ -34,6 +34,8 @@ import { CourseCatalogPanel } from './course-catalog-panel';
  import { LoginAttemptsPanel } from './login-attempts-panel';
  import { SitePagesPanel } from './site-pages/site-pages-panel';
  import { CollegeManagementPanel } from './college-management-panel';
+import { SponsorCampaignsPanel } from './sponsor-campaigns-panel';
+import { FlowGuide } from '@/components/flow-guide';
  import { useSupportTickets } from '../support/hooks';
 import { Card, Btn, Modal, TInput, InfoButton } from '@/components/ui';
 import { I } from '@/components/ui/icons';
@@ -48,7 +50,7 @@ import { ADMIN_HELP } from './help-content';
   // degree + branch + shortform vocabulary colleges pick from. It sits next to
   // 'categories' in the sidebar for the same reason: both are definition tables
   // the platform owns and a college may only choose from.
-  const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'pricing', 'growth', 'schema', 'categories', 'courses', 'guideverification', 'guide-routing', 'reviews', 'questions', 'partners', 'requests', 'analytics', 'incidents', 'auditlogs', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla', 'site-guide-agreement'] as const;
+  const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'pricing', 'growth', 'sponsor-campaigns', 'schema', 'categories', 'courses', 'guideverification', 'guide-routing', 'reviews', 'questions', 'partners', 'requests', 'analytics', 'incidents', 'auditlogs', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla', 'site-guide-agreement'] as const;
  const FUNNEL_STAGES = ['submitted', 'under_review', 'shortlisted', 'offer', 'confirmed'];
  
 export function AdminArea() {
@@ -114,7 +116,9 @@ export function AdminArea() {
          Full platform oversight — {gate.user?.name}
        </p>
 
-       {/* Pending-verification banner — rendered on every tab (user-directed
+       {/* Flow guide */}
+        <FlowGuide scene="admin" className="mb-4" />
+        {/* Pending-verification banner — rendered on every tab (user-directed
            2026-10-01) so the rail's pending-college count is not lost when the
            redundant in-page tab strip was removed. */}
        {pendingColleges.length > 0 && (
@@ -314,6 +318,7 @@ export function AdminArea() {
       {tab === 'pricing' && <PricingPanel />}
       {tab === 'guide-routing' && <GuideRoutingPanel />}
       {tab === 'growth' && <GrowthPanel />}
+       {tab === 'sponsor-campaigns' && <SponsorCampaignsPanel enabled={queryEnabled} />}
       {tab === 'schema' && <ProfileSchemaPanel />}
       {tab === 'categories' && <CategoriesPanel />}
       {tab === 'courses' && <CourseCatalogPanel enabled={queryEnabled} />}

@@ -1228,3 +1228,52 @@ export function useUpdateCompanyProfile() {
     },
   });
 }
+
+
+// ─── Sponsor campaign moderation (V16, migration 117) ────────────────────────
+// Shared by Super Admin and Support: reads are admin/support; the decision is
+// enforced server-side (admin/support roles per the sponsor SQL function).
+export interface AdminSponsorCampaign {
+  id: string;
+  college_id?: string;
+  college_name?: string;
+  name: string;
+  placement: string;
+  target_state: string;
+  target_course: string;
+  budget_credits: number;
+  spent_credits: number;
+  remaining_credits: number;
+  click_price: number;
+  start_date: string;
+  end_date: string;
+  status: string;
+  moderation_note?: string;
+  created_at: string;
+  clicks: number;
+}
+
+export function useAdminSponsorCampaigns(enabled = true, status = 'all') {
+  const suffix = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : '';
+  return useQuery<{ campaigns: AdminSponsorCampaign[] }>({
+    queryKey: ['admin-sponsor-campaigns', status],
+    queryFn: () => api(`/admin/sponsor-campaigns${suffix}`),
+    enabled,
+  });
+}
+
+export function useModerateSponsorCampaign() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, decision, note }: { id: string; decision: 'approve' | 'reject'; note: string }) =>
+      api<{ status: string; released: number }>(`/admin/sponsor-campaigns/${id}/moderate`, {
+        method: 'POST',
+        body: JSON.stringify({ decision, note }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-sponsor-campaigns'] });
+      qc.invalidateQueries({ queryKey: ['college-sponsor-campaigns'] });
+      qc.invalidateQueries({ queryKey: ['college-sponsor'] });
+    },
+  });
+}

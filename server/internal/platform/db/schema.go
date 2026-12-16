@@ -52,6 +52,8 @@ var requiredRelations = []string{
 	"catalog.course_fees",
 	"catalog.courses",
 	"catalog.reviews",
+	"catalog.sponsor_campaign_clicks",
+	"catalog.sponsor_campaigns",
 	"crm.access_grants",
 	"crm.credit_holds",
 	"crm.credit_lots",
@@ -112,7 +114,8 @@ var requiredEnumValues = map[string][]string{
 	"crm_wallet_kind": {
 		"topup", "lead_purchase", "guidance_escrow", "guidance_payout",
 		"refund", "adjustment", "signup_bonus", "contact_unlock",
-		"sponsor_topup", "sponsor_click", "growth_bonus",
+		"sponsor_topup", "sponsor_click", "sponsor_reserve", "sponsor_release",
+		"growth_bonus",
 	},
 	"crm_guidance_status": {
 		"requested", "accepted", "rejected", "cancelled", "completed", "acquired",
@@ -255,8 +258,15 @@ var requiredFunctions = []string{
 	"catalog.fn_college_reveal_contact",
 	"catalog.fn_profile_completion",
 	"catalog.fn_record_college_card_click",
+	"catalog.fn_record_sponsor_campaign_click",
 	"catalog.fn_record_growth_unlock",
 	"catalog.fn_record_score_event",
+	"catalog.fn_sponsor_campaign_action",
+	"catalog.fn_sponsor_campaign_create",
+	"catalog.fn_sponsor_campaign_moderate",
+	"catalog.fn_sponsor_campaign_sweep",
+	"catalog.fn_sponsor_release_credits",
+	"catalog.fn_sponsor_sync_college",
 	"crm.fn_acquire_lead",
 	"crm.fn_capture_hold",
 	"crm.fn_college_mappings",
@@ -327,6 +337,7 @@ var requiredIndexes = []string{
 	"student.uq_student_kyc_current",             // 091
 	"catalog.uq_colleges_external_code",          // 112
 	"catalog.idx_colleges_norm_name_district",    // 112
+	"catalog.uq_sponsor_campaign_live",           // 117
 }
 
 // requiredObjectMigrations maps every object VerifySchema checks to the
@@ -368,6 +379,8 @@ var requiredObjectMigrations = map[string]string{
 	"relation catalog.course_fees":             "005_catalog.sql",
 	"relation catalog.courses":                 "005_catalog.sql",
 	"relation catalog.reviews":                 "005_catalog.sql",
+	"relation catalog.sponsor_campaign_clicks": "117_sponsor_campaigns.sql",
+	"relation catalog.sponsor_campaigns":       "117_sponsor_campaigns.sql",
 	"relation crm.access_grants":               "041_crm_schema.sql",
 	"relation crm.credit_holds":                "044_crm_escrow.sql",
 	"relation crm.credit_lots":                 "115_v4_guide_billing_model.sql",
@@ -497,8 +510,15 @@ var requiredObjectMigrations = map[string]string{
 	"function catalog.fn_college_reveal_contact":     "055_college_contact_reveals.sql",
 	"function catalog.fn_profile_completion":         "063_profile_completion_gate.sql",
 	"function catalog.fn_record_college_card_click":  "057_college_sponsorship.sql",
+	"function catalog.fn_record_sponsor_campaign_click": "117_sponsor_campaigns.sql",
 	"function catalog.fn_record_growth_unlock":       "061_college_growth_tiers.sql",
 	"function catalog.fn_record_score_event":         "052_score_engine.sql",
+	"function catalog.fn_sponsor_campaign_action":    "117_sponsor_campaigns.sql",
+	"function catalog.fn_sponsor_campaign_create":    "117_sponsor_campaigns.sql",
+	"function catalog.fn_sponsor_campaign_moderate":  "117_sponsor_campaigns.sql",
+	"function catalog.fn_sponsor_campaign_sweep":     "117_sponsor_campaigns.sql",
+	"function catalog.fn_sponsor_release_credits":    "117_sponsor_campaigns.sql",
+	"function catalog.fn_sponsor_sync_college":       "117_sponsor_campaigns.sql",
 	"function crm.fn_acquire_lead":                   "051_guidance_lead_marketplace.sql",
 	"function crm.fn_capture_hold":                   "044_crm_escrow.sql",
 	"function crm.fn_capture_landing_request":        "073_landing_guidance_request.sql",
@@ -557,6 +577,7 @@ var requiredObjectMigrations = map[string]string{
 	"index catalog.uq_course_definitions_shortform_ci": "089_course_definition_case_insensitive_unique.sql",
 	"index student.uq_student_kyc_current":             "091_student_kyc_documents.sql",
 	"index catalog.uq_colleges_external_code":          "112_v4_college_dataset_import.sql",
+	"index catalog.uq_sponsor_campaign_live":             "117_sponsor_campaigns.sql",
 	"index catalog.idx_colleges_norm_name_district":    "112_v4_college_dataset_import.sql",
 
 	// Enum labels (split into their own files when added after the enum's
@@ -572,6 +593,8 @@ var requiredObjectMigrations = map[string]string{
 	"enum crm_wallet_kind.contact_unlock":  "050_guidance_lead_enums.sql",
 	"enum crm_wallet_kind.sponsor_topup":   "056_sponsor_enums.sql",
 	"enum crm_wallet_kind.sponsor_click":   "056_sponsor_enums.sql",
+	"enum crm_wallet_kind.sponsor_reserve": "116_sponsor_campaign_enums.sql",
+	"enum crm_wallet_kind.sponsor_release": "116_sponsor_campaign_enums.sql",
 	"enum crm_wallet_kind.growth_bonus":    "060_growth_tier_enums.sql",
 
 	"enum crm_guidance_status.requested": "041_crm_schema.sql",

@@ -455,6 +455,95 @@ export function useSponsorTopUp() {
   });
 }
 
+// ─── Sponsor campaigns (V16, migration 117) ──────────────────────────────────
+// Per-click budget campaigns: reserve a budget, moderation, scheduled/live,
+// clicks consume the reserved budget, unused remainder released at the end.
+export type SponsorCampaignStatus =
+  | 'pending_moderation'
+  | 'scheduled'
+  | 'active'
+  | 'paused'
+  | 'rejected'
+  | 'completed'
+  | 'cancelled';
+
+export interface SponsorCampaign {
+  id: string;
+  college_id?: string;
+  college_name?: string;
+  name: string;
+  placement: string;
+  target_state: string;
+  target_course: string;
+  budget_credits: number;
+  spent_credits: number;
+  remaining_credits: number;
+  click_price: number;
+  start_date: string;
+  end_date: string;
+  status: SponsorCampaignStatus;
+  moderation_note?: string;
+  created_at: string;
+  clicks: number;
+}
+
+export interface CreateSponsorCampaignInput {
+  name: string;
+  placement: string;
+  target_state: string;
+  target_course: string;
+  budget_credits: number;
+  start_date: string;
+  end_date: string;
+}
+
+export interface SponsorCampaignActionResult {
+  status: SponsorCampaignStatus;
+  released: number;
+}
+
+// GET /college/sponsor/campaigns — the college's campaigns.
+export function useSponsorCampaigns(enabled = true) {
+  return useQuery<{ campaigns: SponsorCampaign[] }>({
+    queryKey: ['college-sponsor-campaigns'],
+    queryFn: () => api(`/college/sponsor/campaigns`),
+    enabled,
+  });
+}
+
+// POST /college/sponsor/campaigns — create + reserve budget + send to moderation.
+export function useCreateSponsorCampaign() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateSponsorCampaignInput) =>
+      api<{ campaign: SponsorCampaign; message: string }>(`/college/sponsor/campaigns`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['college-sponsor-campaigns'] });
+      qc.invalidateQueries({ queryKey: ['college-sponsor'] });
+      qc.invalidateQueries({ queryKey: ['college-portal'] });
+      qc.invalidateQueries({ queryKey: ['college-billing'] });
+    },
+  });
+}
+
+// POST /college/sponsor/campaigns/{id}/{pause|resume|cancel}.
+export function useSponsorCampaignAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: 'pause' | 'resume' | 'cancel' }) =>
+      api<SponsorCampaignActionResult>(`/college/sponsor/campaigns/${id}/${action}`, { method: 'POST' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['college-sponsor-campaigns'] });
+      qc.invalidateQueries({ queryKey: ['college-sponsor'] });
+      qc.invalidateQueries({ queryKey: ['college-portal'] });
+      qc.invalidateQueries({ queryKey: ['college-billing'] });
+    },
+  });
+}
+
 // POST /college/growth/unlock — pay the internal mock gateway to skip to the
 // next growth tier. Invalidates the portal, sponsor and billing views together.
 export function useUnlockGrowthLevel() {

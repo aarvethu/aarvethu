@@ -95,3 +95,50 @@ export function useDeleteGuide() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['support-guides'] }),
   });
 }
+
+
+// ─── Sponsor campaign moderation queue (V16, migration 117) ──────────────────
+// Support shares the admin/support moderation endpoints with Super Admin.
+export interface SupportSponsorCampaign {
+  id: string;
+  college_id?: string;
+  college_name?: string;
+  name: string;
+  placement: string;
+  target_state: string;
+  target_course: string;
+  budget_credits: number;
+  spent_credits: number;
+  remaining_credits: number;
+  click_price: number;
+  start_date: string;
+  end_date: string;
+  status: string;
+  moderation_note?: string;
+  created_at: string;
+  clicks: number;
+}
+
+export function useSupportSponsorCampaigns(enabled = true, status = 'pending_moderation') {
+  const suffix = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : '';
+  return useQuery<{ campaigns: SupportSponsorCampaign[] }>({
+    queryKey: ['support-sponsor-campaigns', status],
+    queryFn: () => api(`/admin/sponsor-campaigns${suffix}`),
+    enabled,
+  });
+}
+
+export function useSupportModerateCampaign() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, decision, note }: { id: string; decision: 'approve' | 'reject'; note: string }) =>
+      api<{ status: string; released: number }>(`/admin/sponsor-campaigns/${id}/moderate`, {
+        method: 'POST',
+        body: JSON.stringify({ decision, note }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['support-sponsor-campaigns'] });
+      qc.invalidateQueries({ queryKey: ['admin-sponsor-campaigns'] });
+    },
+  });
+}
