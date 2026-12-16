@@ -10,30 +10,70 @@ SHELL := /bin/bash
 GEN_TYPES ?=
 GENERATED ?=
 
-.PHONY: verify verify-all gen-types test-backend test-frontend deps \
-	verify-probe verify-migrations verify-go verify-web verify-mobile verify-db graphify
+.PHONY: verify verify-all gen-types contracts contracts-check test-backend test-frontend deps \
+	verify-probe verify-migrations verify-go verify-web verify-mobile verify-db graphify \
+	db-verify verify-integration
 
 # The gate (AGENTS.md §4, §7): generated artifacts in sync -> backend ->
 # frontend. `verify-all` is the same chain under the name older docs use, so
 # both spellings stay true.
-verify: gen-types test-backend test-frontend
+verify: gen-types contracts-check test-backend test-frontend
 verify-all: verify
+
+# 0b) Go → TypeScript contract. `cmd/contractgen` derives
+# shared/contracts/gateway-contracts.ts from the Go error codes and DTOs;
+# contracts-check regenerates into a temp copy and fails when the committed file
+# is stale (AGENTS.md §8.3). It needs no database, so it belongs to the local
+# gate.
+contracts:
+	@cd server && go run ./cmd/contractgen
+
+contracts-check:
+	@tmp="$$(mktemp)"; cp shared/contracts/gateway-contracts.ts "$$tmp"; \
+	if ! (cd server && go run ./cmd/contractgen); then rm -f "$$tmp"; exit 1; fi; \
+	if ! diff -u "$$tmp" shared/contracts/gateway-contracts.ts; then \
+		echo "contracts-check FAILED: shared/contracts/gateway-contracts.ts was stale — run 'make contracts' and commit the result" >&2; \
+		rm -f "$$tmp"; exit 1; \
+	fi; \
+	rm -f "$$tmp"; \
+	echo "contracts-check OK"
+
+# 0c) Integration + E2E bootstrap. Both run against a THROWAWAY PostgreSQL and
+# Valkey (AGENTS.md §8.1) and never against a shared database. db-verify
+# rebuilds `aarvethu_verify` locally; in CI the same target creates it on the
+# service container.
+INTEGRATION_DB ?= aarvethu_verify
+# The runtime role the migrations grant to (non-BYPASSRLS), so the suites exercise
+# RLS exactly as production does; the owner DSN is for fixtures and assertions.
+INTEGRATION_DB_DSN ?= postgres://aarvethu_app:aarvethu_app@localhost:5432/$(INTEGRATION_DB)?sslmode=disable
+INTEGRATION_DB_OWNER_DSN ?= postgres://neondb_owner:neondb_owner@localhost:5432/$(INTEGRATION_DB)?sslmode=disable
+INTEGRATION_VALKEY_ADDR ?= 127.0.0.1:6379
+
+db-verify:
+	@INTEGRATION_DB="$(INTEGRATION_DB)" ./scripts/bootstrap-test-db.sh
+
+verify-integration: db-verify
+	@cd server && INTEGRATION_DB_DSN="$(INTEGRATION_DB_DSN)" \
+		INTEGRATION_DB_OWNER_DSN="$(INTEGRATION_DB_OWNER_DSN)" \
+		INTEGRATION_VALKEY_ADDR="$(INTEGRATION_VALKEY_ADDR)" \
+		go test -tags=integration -count=1 ./internal/integration/...
 
 # 0) API type contract. Payload types are hand-maintained in
 # client/*/src/lib/api-client.ts, so this target proves nothing on its own and
 # is never reported as "types are in sync". With GEN_TYPES + GENERATED set it
 # regenerates and fails when a committed generated file is out of date.
 gen-types:
-	@if [ -z "$(GEN_TYPES)" ]; then \
+	@gen_types='$(GEN_TYPES)'; generated='$(GENERATED)'; \
+	if [ -z "$$gen_types" ]; then \
 		echo "gen-types: no API type generator is wired — payload types are hand-maintained in client/*/src/lib/api-client.ts"; \
 		echo "gen-types: set GEN_TYPES and GENERATED to make this a drift gate (AGENTS.md §3.15)"; \
-	elif [ -z "$(GENERATED)" ]; then \
+	elif [ -z "$$generated" ]; then \
 		echo "gen-types FAILED: GEN_TYPES is set but GENERATED lists no path to diff" >&2; \
 		exit 1; \
 	else \
-		echo "+ $(GEN_TYPES)"; \
-		$(if $(GEN_TYPES),$(GEN_TYPES) || exit 1,true); \
-		git diff --exit-code -- $(GENERATED) || { \
+		echo "+ $$gen_types"; \
+		$$gen_types || exit 1; \
+		git diff --exit-code -- $$generated || { \
 			echo "gen-types FAILED: generated files are out of date — commit the regenerated output" >&2; \
 			exit 1; \
 		}; \

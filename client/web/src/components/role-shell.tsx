@@ -27,6 +27,7 @@
 //   the last row clears the bar; desktop padding is untouched.
 'use client';
 import { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { T, C, SHELL_THEMES, SAFE_TOP, SAFE_BOTTOM, BOTTOM_NAV } from '@/lib/tokens';
@@ -173,32 +174,40 @@ export function RoleShell({
     }
   }
 
+  // Motion budget: springs honour the OS preference (Rule 12).
+  const reduceMotion = useReducedMotion();
+  const navSpring = reduceMotion
+    ? { duration: 0 }
+    : { type: 'spring' as const, stiffness: 420, damping: 34 };
+
   return (
     <div className="aur-shell-backdrop h-[100dvh] overflow-hidden" style={{ background: th.backdrop }}>
       {/* ===== Single aside: ≥md sidebar AND <md overlay drawer ===== */}
-      <aside
+      <motion.aside
         id="role-navigation-drawer"
         aria-label={`${roleLabel} navigation`}
         inert={isMobile && !mobileNavOpen ? true : undefined}
-        className={`flex fixed inset-y-0 left-0 flex-col transition-[width,transform] duration-300 ease-in-out overflow-hidden z-50 md:z-30 ${mounted ? '' : 'hidden md:flex'} ${isMobile && !mobileNavOpen ? 'pointer-events-none' : ''}`}
+        className={`flex fixed inset-y-0 left-0 flex-col transition-[width] duration-300 ease-in-out overflow-hidden z-50 md:z-30 ${mounted ? '' : 'hidden md:flex'} ${isMobile && !mobileNavOpen ? 'pointer-events-none' : ''}`}
+        initial={false}
+        animate={{ x: isMobile && !mobileNavOpen ? '-100%' : 0 }}
+        transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 32 }}
         style={{
           // On mobile the drawer width derives from the viewport (never larger
           // than the screen), on desktop it is the fixed sidebar width.
           width: isMobile ? 'min(224px, 80vw)' : sidebarWidth,
-          transform: isMobile ? (mobileNavOpen ? 'translateX(0)' : 'translateX(-100%)') : 'translateX(0)',
           paddingTop: isMobile ? SAFE_TOP : undefined,
-          background: darkSidebar ? th.sidebarBg : (isMobile ? T.surface : 'transparent'),
-          borderRight: isMobile ? `1px solid ${darkSidebar ? navHairline : T.border}` : undefined,
-          boxShadow: isMobile ? '12px 0 36px rgba(15, 23, 42, 0.18)' : undefined,
+          background: darkSidebar ? th.sidebarBg : (isMobile ? 'hsl(var(--lumina-card))' : 'transparent'),
+          borderRight: isMobile ? `1px solid ${darkSidebar ? navHairline : 'hsl(var(--lumina-border))'}` : undefined,
+          boxShadow: isMobile ? 'var(--aur-elev-2)' : undefined,
         }}
       >
         {/* Brand header + collapse/close toggle */}
         <div className="flex items-center justify-between h-14 px-3 border-b" style={{ borderColor: navHairline }}>
           {!sidebarCollapsed && (
             <button
-              className="flex items-center gap-2 rounded-full bg-white py-1.5 pl-1.5 pr-3 shadow-md border"
+              className="aur-interactive flex items-center gap-2 rounded-full bg-lumina-card py-1.5 pl-1.5 pr-3 shadow-md border"
               onClick={() => router.push(homePath)}
-              style={{ color: T.ink, borderColor: T.border }}
+              style={{ color: 'hsl(var(--lumina-foreground))', borderColor: 'hsl(var(--lumina-border))' }}
             >
               <Image
                 src={logoUrl}
@@ -211,15 +220,28 @@ export function RoleShell({
           )}
           <button
             onClick={() => (isMobile ? setMobileNavOpen(false) : setCollapsed(!collapsed))}
-            className={`flex items-center justify-center rounded-full h-8 w-8 shadow-md transition-transform border ${sidebarCollapsed ? 'mx-auto' : ''}`}
+            className={`aur-interactive flex items-center justify-center rounded-full h-8 w-8 shadow-md border ${sidebarCollapsed ? 'mx-auto' : ''}`}
             aria-label={isMobile ? 'Close sidebar' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            style={{ background: 'rgba(255,255,255,0.95)', color: T.ink, borderColor: T.border }}
+            aria-expanded={isMobile ? mobileNavOpen : !collapsed}
+            style={{ background: 'hsl(var(--lumina-card) / 0.95)', color: 'hsl(var(--lumina-foreground))', borderColor: 'hsl(var(--lumina-border))' }}
           >
-            {isMobile ? <I.X size={16} /> : <I.ChevronDown size={16} className={`${collapsed ? '-rotate-90' : 'rotate-90'}`} />}
+            {isMobile ? (
+              <I.X size={16} />
+            ) : (
+              <motion.span
+                className="inline-flex"
+                initial={false}
+                animate={{ rotate: collapsed ? -90 : 90 }}
+                transition={navSpring}
+              >
+                <I.ChevronDown size={16} />
+              </motion.span>
+            )}
           </button>
         </div>
 
-        {/* Nav */}
+        {/* Nav — one shared sliding highlight (layoutId) replaces the former
+            static per-item tint, so the active row glides between sections. */}
         <nav className="flex-1 overflow-y-auto py-3 px-2">
           {nav.map((n, i) => {
             const active = activeId === n.id;
@@ -235,21 +257,28 @@ export function RoleShell({
                 <button
                   onClick={() => select(n)}
                   title={sidebarCollapsed ? (badgeCount > 0 ? `${n.label} · ${badgeCount} pending` : n.label) : undefined}
-                  className={`relative flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-semibold ${sidebarCollapsed ? 'justify-center' : ''}`}
-                  style={{
-                    color: active ? navActiveText : navText,
-                    background: active ? th.soft : 'transparent',
-                    border: active ? `1px solid ${th.border}` : '1px solid transparent',
-                  }}
+                  aria-current={active ? 'page' : undefined}
+                  className={`aur-interactive relative flex items-center gap-3 w-full px-3 py-3 rounded-xl text-sm font-semibold ${sidebarCollapsed ? 'justify-center' : ''}`}
+                  style={{ color: active ? navActiveText : navText }}
                 >
-                  <n.icon size={19} color={active ? navActiveIcon : navMuted} />
+                  {active && (
+                    <motion.span
+                      layoutId={`role-nav-active-${theme}`}
+                      className="pointer-events-none absolute inset-0 rounded-xl"
+                      style={{ background: th.soft, border: `1px solid ${th.border}` }}
+                      transition={navSpring}
+                    />
+                  )}
+                  <span className="relative z-[1] inline-flex">
+                    <n.icon size={19} color={active ? navActiveIcon : navMuted} />
+                  </span>
                   {sidebarCollapsed && badgeCount > 0 && (
                     <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full" style={{ background: th.primary }} />
                   )}
-                  {!sidebarCollapsed && <span className="truncate">{n.label}</span>}
+                  {!sidebarCollapsed && <span className="relative z-[1] truncate">{n.label}</span>}
                   {!sidebarCollapsed && badgeCount > 0 && (
                     <span
-                      className="ml-auto shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold text-white"
+                      className="relative z-[1] ml-auto shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold text-white"
                       style={{ background: th.primary }}
                     >
                       {badgeCount > 99 ? '99+' : badgeCount}
@@ -277,7 +306,7 @@ export function RoleShell({
             {!sidebarCollapsed && <span>Logout</span>}
           </button>
         </div>
-      </aside>
+      </motion.aside>
 
       {/* Backdrop button — closes the drawer on <md */}
       {isMobileDrawer && (
@@ -316,7 +345,7 @@ export function RoleShell({
             <button
               onClick={() => setMobileNavOpen(true)}
               className="md:hidden flex items-center gap-1.5 rounded-full px-3 py-2 shadow-md border shrink-0"
-              style={{ background: '#fff', color: T.ink, borderColor: T.border }}
+              style={{ background: 'hsl(var(--lumina-card))', color: 'hsl(var(--lumina-foreground))', borderColor: 'hsl(var(--lumina-border))' }}
               aria-label="Open menu"
               aria-controls="role-navigation-drawer"
               aria-expanded={mobileNavOpen}

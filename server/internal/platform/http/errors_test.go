@@ -36,6 +36,9 @@ func TestWriteErrorRoleMismatch(t *testing.T) {
 
 // TestWriteErrorPlainShape verifies the default error body is unchanged for an
 // APIError without a code/meta, so existing clients keep the {"error": "..."}.
+// The envelope-parity amendment (constitution §8.3) adds `code` and `message`
+// additively: clients that read only `error` are unaffected, and new clients
+// get the same discriminator on every non-2xx.
 func TestWriteErrorPlainShape(t *testing.T) {
 	rec := httptest.NewRecorder()
 	WriteError(rec, NewNotFound("not_registered"))
@@ -47,8 +50,11 @@ func TestWriteErrorPlainShape(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode body: %v", err)
 	}
-	if _, ok := body["code"]; ok {
-		t.Errorf("unexpected code in body: %v", body["code"])
+	if got, want := body["code"], "NOT_FOUND"; got != want {
+		t.Errorf("code = %v, want %v", got, want)
+	}
+	if got, want := body["message"], "not_registered"; got != want {
+		t.Errorf("message = %v, want %v", got, want)
 	}
 	if body["error"] != "not_registered" {
 		t.Errorf("error = %v, want not_registered", body["error"])

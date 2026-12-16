@@ -97,7 +97,16 @@ export default function CollegeProfilePage({
   const comparing = (profile?.compare_list || []).includes(college.id);
   const save = () =>
     toggleSave.mutate(college.id, {
-      onSuccess: () => notify(saved ? "Removed from saved colleges." : "College saved."),
+      onSuccess: () => {
+        if (!saved) {
+          notify("College saved.");
+          return;
+        }
+        notify("Removed from saved colleges.", "info", {
+          actionLabel: "Undo",
+          onAction: () => toggleSave.mutate(college.id),
+        });
+      },
     });
   const compare = () =>
     toggleCompare.mutate(college.id, {

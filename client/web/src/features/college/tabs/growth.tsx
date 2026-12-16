@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/student-card';
 import { StudentBadge } from '@/components/ui/student-feedback';
 import { PrimaryStatTile } from '@/components/ui/student-stats';
+import { AnimatedNumber } from '@/components/ui/animated-number';
 import { EmptyState } from '@/components/ui';
 import { useUnlockGrowthLevel, useCollegePortal } from '@/features/college/hooks';
 import type { GrowthSummary } from '@/features/college/hooks';
@@ -85,9 +86,9 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <PrimaryStatTile icon={<I.Award size={18} />} value={current.name} label="Current level" hint={`Level ${current.level}`} />
-        <PrimaryStatTile icon={<I.Users size={18} />} value={growth.admissions_total} label="Admissions made" hint="Confirmed admissions" />
-        <PrimaryStatTile icon={<I.Wallet size={18} />} value={growth.credits_earned} label="Milestone credits earned" hint="Spend on sponsored leads" />
-        <PrimaryStatTile icon={<I.TrendingUp size={18} />} value={growth.leads_total} label="Total leads" hint="Views + applications + questions" />
+        <PrimaryStatTile icon={<I.Users size={18} />} value={<AnimatedNumber value={growth.admissions_total} />} label="Admissions made" hint="Confirmed admissions" />
+        <PrimaryStatTile icon={<I.Wallet size={18} />} value={<AnimatedNumber value={growth.credits_earned} />} label="Milestone credits earned" hint="Spend on sponsored leads" />
+        <PrimaryStatTile icon={<I.TrendingUp size={18} />} value={<AnimatedNumber value={growth.leads_total} />} label="Total leads" hint="Views + applications + questions" />
       </div>
 
       <StudentCard>

@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/student-card';
 import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/ui/student-feedback';
 import { PrimaryStatTile } from '@/components/ui/student-stats';
+import { AnimatedNumber } from '@/components/ui/animated-number';
 import { useBillingSummary, useSponsorTopUp, type BillingInvoice, type BillingLedgerEntry } from '@/features/college/hooks';
 import { fmtDateShort } from '@/lib/admissions-constants';
 import { InvoiceDialog } from './invoice-dialog';
@@ -199,22 +200,22 @@ export function BillingTab() {
 
       {/* KPI row */}
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <PrimaryStatTile icon={<I.Wallet size={18} />} value={data.balance} label="Credits balance" hint="Shared sandbox wallet" />
+        <PrimaryStatTile icon={<I.Wallet size={18} />} value={<AnimatedNumber value={data.balance} />} label="Credits balance" hint="Shared sandbox wallet" />
         <PrimaryStatTile
           icon={<I.TrendingUp size={18} />}
-          value={creditsSpentPeriod}
+          value={<AnimatedNumber value={creditsSpentPeriod} />}
           label="Credits spent"
           hint={`${spentByKind.sponsor_click || 0} sponsored clicks · ${spentByKind.contact_unlock || 0} contact reveals`}
         />
         <PrimaryStatTile
           icon={<I.File size={18} />}
-          value={creditsPurchasedPeriod}
+          value={<AnimatedNumber value={creditsPurchasedPeriod} />}
           label="Credits purchased"
           hint={invoices.length > 0 ? `${invoices.length} invoice${invoices.length === 1 ? '' : 's'}` : 'No purchases yet'}
         />
         <PrimaryStatTile
           icon={<I.Award size={18} />}
-          value={`₹${Number(earnings.holdings).toLocaleString('en-IN')}`}
+          value={<AnimatedNumber value={Number(earnings.holdings)} prefix="₹" />}
           label="Holdings"
           hint={`Next payout ${earnings.next_payout_date} · ₹${Number(earnings.eligible_amount ?? earnings.holdings).toLocaleString('en-IN')} ready, ₹${Number(earnings.locked_amount ?? 0).toLocaleString('en-IN')} in settlement`}
         />

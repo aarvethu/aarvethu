@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/student-feedback";
 import { useAcquireLead, useGuideLeads, useRevealPhone } from "../hooks";
 import { useToast } from "@/lib/toast-context";
+import { motion, useReducedMotion } from "framer-motion";
 
 // AARVETHU Student Guide billing tiers (AY 2027–2028). Prices come from the
 // lead row (pricing_master.lead_credit_tiers), never from the client.
@@ -28,6 +29,7 @@ const TIER_LABEL: Record<string, string> = {
 };
 
 export function LeadsTab() {
+  const reduceMotion = useReducedMotion();
   const open = useGuideLeads();
   const owned = useGuideLeads(true);
   const acquire = useAcquireLead();
@@ -72,7 +74,12 @@ export function LeadsTab() {
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             {open.data.leads.map((l) => (
-              <StudentCard key={l.id}>
+              <motion.div
+                key={l.id}
+                layout
+                transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36 }}
+              >
+              <StudentCard>
                 <StudentCardHeader>
                   <div className="flex items-start justify-between gap-3">
                     <StudentCardTitle>{l.student_name}</StudentCardTitle>
@@ -135,6 +142,7 @@ export function LeadsTab() {
                   </Btn>
                 </StudentCardContent>
               </StudentCard>
+              </motion.div>
             ))}
           </div>
         )}

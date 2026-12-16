@@ -825,9 +825,12 @@ migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
    concretely with targeted Vitest, and verify interactions at desktop/phone
    sizes with temporary browser scripts under `/tmp/browser/`. Never claim an
    unavailable API/auth flow was tested.
- - **No automated browser suite:** the Playwright/E2E specs are retired and must
-   not be reintroduced. UI behavior is verified by the checks above plus a manual
-   walkthrough against the seeded local dev stack.
+ - **Browser suite:** the retired monorepo E2E specs stay retired. The one
+   automated browser suite is the Playwright project in `e2e/` (verification
+   constitution §8.5), scoped to public journeys and run with
+   `make verify-e2e` against a throwaway database — never against a shared or
+   production stack. Ad-hoc UI checks still use temporary scripts under
+   `/tmp/browser/`. Never claim an unavailable API/auth flow was tested.
  - **Restart after source/schema changes:** the Go API does not hot-reload, so a
    running dev stack keeps executing pre-fix code until restarted. Restart the API
    (and run migrations) before validating server changes.
@@ -956,3 +959,61 @@ migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
    prototype (§0) with its own bun lockfile and no shipped runtime; a change
    there is verified with its own `bun run lint` / `bun run test`, and it is
    never wired into `verify.yml` or the `Makefile` without a user request.
+
+ ---
+
+ ### 8. Verification constitution (user-directed, 2026-12-14)
+
+These six rules are non-negotiable on every task. A change that breaks one is
+**not done**, however green the rest of the suite is.
+
+ 1. **Zero mocks at persistence and media seams.** `platform/db`,
+    `internal/domain/*` repositories, `middleware.RLS`, and
+    `internal/integration/{payment,r2}` are never exercised through fake pools,
+    in-memory maps, `fakePhotos`-style slices or fabricated SQL rows. Their
+    integration tests live in `server/internal/integration/**` behind
+    `//go:build integration`, build the **real router** (`internal/router`)
+    against a real PostgreSQL with **every** `server/migrations/*.sql` applied,
+    and use a real Valkey wherever the route under test does (CSRF, rate limit,
+    realtime). A repository test that returns canned rows is a review failure,
+    not a test.
+ 2. **Four mandatory scenarios per mutation endpoint.** Every mutation test
+    covers all four: (a) first-time clean happy path (`200`/`201`); (b)
+    concurrent double-submit — two identical requests in flight at the same
+    time, exactly one winner, never a `500`; (c) retry after a failed attempt
+    **and** the byte-identical re-submission (same SHA-256 / `r2_key` /
+    unique-key payload) after each lifecycle state, which must return the
+    documented conflict instead of a second row; (d) stale client replay (an
+    expired token, a consumed claim, a draft resent from
+    `localStorage`/`AsyncStorage`) — the server refuses it with the documented
+    status and the client parses that envelope. A missing scenario is named as
+    open work, never silently skipped.
+ 3. **Contract parity is generated, not asserted.** Every error response goes
+    through `phttp.Error` / `phttp.Fail` in
+    `server/internal/platform/http/response.go` and carries the stable envelope
+    `{"error": <message>, "code": <STABLE_CODE>, "message": <message>}`.
+    `server/cmd/contractgen` derives `shared/contracts/gateway-contracts.ts`
+    from those Go declarations; `client/web/src/lib/api-client.ts` imports it,
+    so `tsc --noEmit` fails when a Go code outruns the generated union, and
+    `make contracts-check` fails when the committed file is stale. A response
+    shape change without the regenerated contract in the same change is not
+    done (§3.15).
+ 4. **Forensic trace before fix.** A bug fix starts with the read-only
+    four-layer trace in `.opencode/skill/forensic-audit/SKILL.md` — client
+    state/`localStorage` draft (`file:line`) → route middleware + `phttp.Decode`
+    → repository SQL/`ON CONFLICT` → migration constraints — and the cited
+    `file:line` are written down before a line of production code changes.
+ 5. **Proof of execution, in the same turn.** `make verify` is the local gate
+    (§7); `make contracts-check` and `make verify-integration` are its
+    DB-backed companions, and `make verify-e2e` is the Playwright journey suite
+    in `e2e/` (public journeys only — Google sign-in, SMS OTP and paid
+    gateways are **never** automated with real accounts or secrets; they stay
+    "not verified" and are named as such). A check that could not run here is
+    reported as **not run**, never as green, and never as "passed in CI" unless
+    a real run link is in hand (§7).
+ 6. **Scope of "zero mocks".** This constitution governs **test seams**. The
+    documented V4 dev-only surfaces — the internal `MOCK_TXN` payment gateway
+    and `OTP_DEV_CODE`/`OTP_MOCK_ENABLED` — stay until the V4 cutover lands
+    (§0.0) and are never treated as a licence to mock a repository, a
+    migration, or a media upload in a test. `seed/seed.sql` stays dev-only and
+    is never run against a shared database (§3.10).

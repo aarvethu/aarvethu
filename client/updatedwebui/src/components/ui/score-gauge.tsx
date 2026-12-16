@@ -7,6 +7,7 @@
 // portal), so it never injects new content colors.
 
 import { useState, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { I } from '@/components/ui/icons';
 import { StudentBadge } from '@/components/ui/student-feedback';
 import { potentialPenalties } from '@/components/ui/score-factors';

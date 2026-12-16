@@ -18,6 +18,7 @@ import { T, C } from '@/lib/tokens';
 import { I } from '@/components/ui/icons';
 import { TSelect, Btn, EmptyState } from '@/components/ui';
 import { FilterSheet } from '@/components/filter-sheet';
+import { AnimatedNumber } from '@/components/ui/animated-number';
 import { useColleges } from '@/hooks/use-colleges';
 import { useSearchFacets } from '@/hooks/use-search-facets';
 import { CollegePhotoCard } from '@/components/college-photo-card';
@@ -237,7 +238,7 @@ export function StudentSearch() {
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <p className="text-lg sm:text-xl font-extrabold" style={{ color: T.ink }}>
-            {isLoading ? '…' : results.length.toLocaleString('en-IN')}{' '}
+            {isLoading ? '…' : <AnimatedNumber value={results.length} />}{' '}
             <span className="font-medium" style={{ color: C.muted }}>colleges found</span>
           </p>
         </div>

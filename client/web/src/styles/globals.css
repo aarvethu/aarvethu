@@ -33,18 +33,51 @@
   --growth-tier-advanced: #6d9e12;
   --growth-tier-premium: #ff9f0a;
   --growth-tier-active: #eaf7fa;
+
+  /* AUR craft system — radii, 4pt spacing, elevation and motion primitives
+     (user-directed 2026-12-14, UI & Motion Craft Upgrade). Opt-in `.aur-*`
+     classes replace the former blanket descendant transition: only controls and
+     `.aur-interactive` opt in, so layout containers never inherit a timer and
+     in-flight motion stays interruptible. Concentric by default:
+     inner radius = max(0, outer radius − padding). */
+  --aur-r-sm: 8px;
+  --aur-r-md: 12px;
+  --aur-r-lg: 16px;
+  --aur-r-xl: 24px;
+  --aur-r-2xl: 32px;
+  --aur-r-full: 9999px;
+  --aur-s-1: 4px;
+  --aur-s-2: 8px;
+  --aur-s-3: 12px;
+  --aur-s-4: 16px;
+  --aur-s-5: 20px;
+  --aur-s-6: 24px;
+  --aur-elev-1: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.08);
+  --aur-elev-2: 0 12px 32px -14px rgba(15, 23, 42, 0.22);
+  --aur-elev-pop: 0 16px 40px -16px rgba(15, 23, 42, 0.28);
+  --aur-dur-fast: 140ms;
+  --aur-dur-base: 220ms;
+  --aur-dur-slow: 300ms;
+  --aur-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --aur-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --aur-ease-spring: cubic-bezier(0.22, 1.28, 0.36, 1);
 }
 
 .dark {
   --lumina-background: 220 7% 9%;
   --lumina-foreground: 220 9% 93%;
   --lumina-card: 220 7% 13%;
-  --lumina-muted: 220 7% 18%;
+  /* Surface ladder (Rule 1): card < secondary < muted, so a nested inset row
+     keeps a visible step of elevation instead of collapsing into one gray. */
+  --lumina-secondary: 220 7% 16%;
+  --lumina-muted: 220 7% 19%;
   --lumina-muted-foreground: 220 5% 56%;
-  --lumina-border: 220 7% 23%;
+  --lumina-border: 220 7% 24%;
   --lumina-primary: 160 84% 45%;
-  --lumina-secondary: 220 7% 18%;
   --lumina-card-shadow: 0 10px 40px -15px rgba(0, 0, 0, 0.3);
+  --aur-elev-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --aur-elev-2: 0 12px 32px -14px rgba(0, 0, 0, 0.55);
+  --aur-elev-pop: 0 16px 40px -16px rgba(0, 0, 0, 0.6);
   --growth-tier-active: #10262c;
 }
 
@@ -89,14 +122,64 @@
   --lumina-primary: 216 100% 40%;
 }
 
-:where(.student-page-shell *, .lumina-page-shell *) {
-  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
-  transition-duration: 150ms;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+/* Opt-in motion (Rule 12 — interruptible animations). Replaces the former
+   `:where(.student-page-shell *, .lumina-page-shell *)` blanket 150ms timer:
+   only controls and `.aur-interactive` animate, so layout containers never
+   inherit a transition that fights an in-flight spring. */
+.aur-interactive {
+  transition-property: transform, box-shadow, background-color, border-color, color, opacity;
+  transition-duration: var(--aur-dur-base);
+  transition-timing-function: var(--aur-ease-out);
+}
+.aur-interactive:active {
+  transform: scale(0.985);
+}
+
+/* Cursor spotlight (Rule 3 — subtle depth, never decoration for its own sake).
+   Coordinates come from `useSpotlight`; removed for reduced-motion users. */
+.aur-spotlight {
+  position: relative;
+  isolation: isolate;
+}
+.aur-spotlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    260px circle at var(--aur-mx, 50%) var(--aur-my, 0%),
+    hsl(var(--lumina-primary) / 0.1),
+    transparent 72%
+  );
+  opacity: 0;
+  transition: opacity var(--aur-dur-base) var(--aur-ease-out);
+}
+.aur-spotlight:hover::before,
+.aur-spotlight:focus-within::before {
+  opacity: 1;
+}
+.aur-spotlight > * {
+  position: relative;
+  z-index: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aur-spotlight::before {
+    display: none;
+  }
+}
+
+:where(.student-page-shell, .lumina-page-shell) :where(button, a, input, select, textarea, summary, [role='tab'], [role='button']) {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: var(--aur-dur-fast);
+  transition-timing-function: var(--aur-ease-out);
 }
 
 .student-card-hover {
   transition-property: transform, box-shadow;
+  transition-duration: var(--aur-dur-base);
+  transition-timing-function: var(--aur-ease-out);
 }
 .student-card-hover:hover {
   transform: translateY(-2px);
@@ -448,6 +531,18 @@ body {
 .public-profile .lumina-page-shell { padding: 0; }
 .public-profile { --lumina-foreground: 224 61% 15%; --lumina-muted-foreground: 224 20% 36%; --lumina-border: 40 33% 86%; --lumina-info: 216 100% 40%; }
 .public-profile h2, .public-profile h3 { font-family: var(--font-display), "Bricolage Grotesque", var(--font-sans), sans-serif; letter-spacing: 0; }
+/* Motion budget: honour the OS preference on every surface (public editorial,
+   console shells, `.aur-*` primitives), not only `.public-content`. */
 @media (prefers-reduced-motion: reduce) {
-  .public-content *, .public-profile * { scroll-behavior: auto; animation: none; }
+  .public-content *,
+  .public-profile *,
+  .aur-shell-backdrop *,
+  .aur-interactive,
+  .student-page-shell *,
+  .lumina-page-shell * {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

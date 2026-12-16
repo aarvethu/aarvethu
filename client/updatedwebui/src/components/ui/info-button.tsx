@@ -7,6 +7,7 @@
 // Lumina-only styling; single-open-at-a-time via pointerdown-outside + Escape.
 
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { I } from './icons';
 import { Modal } from './index';
 
@@ -97,18 +98,25 @@ export function InfoButton({
       <button type="button" onClick={() => setOpen((o) => !o)} aria-label={ariaLabel} aria-expanded={open} className={triggerClass}>
         <I.Info size={14} />
       </button>
-      {open && (
-        <div
-          role="dialog"
-          aria-label={entry.title}
-          className={`absolute top-full z-30 mt-2 w-72 max-w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-lumina-border bg-white p-3 shadow-lg ${
-            align === 'right' ? 'right-0' : 'left-0'
-          }`}
-        >
-          <p className="mb-2 text-xs font-bold text-lumina-foreground">{entry.title}</p>
-          <HelpBody entry={entry} />
-        </div>
-      )}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            role="dialog"
+            aria-label={entry.title}
+            initial={{ opacity: 0, scale: 0.96, y: -4 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.97, y: -4 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+            style={{ transformOrigin: align === 'right' ? 'top right' : 'top left' }}
+            className={`absolute top-full z-30 mt-2 w-72 max-w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-lumina-border bg-lumina-card p-3 shadow-[var(--aur-elev-2)] ${
+              align === 'right' ? 'right-0' : 'left-0'
+            }`}
+          >
+            <p className="mb-2 text-xs font-bold text-lumina-foreground">{entry.title}</p>
+            <HelpBody entry={entry} />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

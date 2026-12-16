@@ -60,14 +60,20 @@ type Variant = 'solid' | 'outline' | 'ghost';
 // md = current/default 44px touch target, lg = hero conversion CTAs.
 type Size = 'sm' | 'md' | 'lg';
 
+// 60-30-10 colour balance (user-directed 2026-12-14, UI & Motion Craft
+// Upgrade): #FF6600 is reserved for primary conversion CTAs (`tone="action"` —
+// Apply Now / Submit / Confirm / Pay). Secondary and navigation actions default
+// to trust blue; success keeps growth green; danger stays the destructive
+// signal. The former "every button is orange" mapping spent the accent on every
+// control and is retired (its history stays in AGENTS.md §3.8a).
 const toneMap: Record<Tone, string> = {
-  jade: T.action,
-  copper: T.action,
-  midnight: T.action,
-  danger: C.danger,
-  trust: T.action,
-  growth: T.action,
+  trust: T.trust,
   action: T.action,
+  growth: T.growth,
+  jade: T.jade,
+  copper: T.trust,
+  midnight: T.trust,
+  danger: C.danger,
 };
 
 const SIZE_CLASS: Record<Size, string> = {
@@ -273,17 +279,25 @@ export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = 
        {open && (
          <div
            className="absolute z-20 mt-1 w-full rounded-xl shadow-2xl max-h-56 overflow-y-auto"
-           style={{ background: '#fff', border: `1px solid ${C.border}` }}
+           style={{ background: 'hsl(var(--lumina-card))', border: '1px solid hsl(var(--lumina-border))' }}
          >
-           <div className="p-2 sticky top-0" style={{ background: '#fff' }}>
+           {/* Concentric inset (Rule 4): outer 12px − 8px padding = 4px. */}
+           <div
+             className="p-2 sticky top-0"
+             style={{
+               background: 'hsl(var(--lumina-card))',
+               borderBottomLeftRadius: 'calc(var(--aur-r-md) - var(--aur-s-2))',
+               borderBottomRightRadius: 'calc(var(--aur-r-md) - var(--aur-s-2))',
+             }}
+           >
              <TInput autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" />
            </div>
            {options.length === 0 ? (
-             <p className="text-xs px-3 py-3" style={{ color: C.faint }}>
+             <p className="text-xs px-3 py-3 text-lumina-muted-foreground">
                {emptyText}
              </p>
            ) : filtered.length === 0 ? (
-             <p className="text-xs px-3 py-3" style={{ color: C.faint }}>
+             <p className="text-xs px-3 py-3 text-lumina-muted-foreground">
                No matches.
              </p>
            ) : (
@@ -296,8 +310,12 @@ export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = 
                    setOpen(false);
                    setQ('');
                  }}
-                 className="w-full text-left px-3 py-2 text-sm hover:opacity-80"
-                  style={{ color: T.charcoal, background: o.value === value ? `${T.trust}14` : 'transparent' }}
+                 className="aur-interactive w-full text-left px-3 py-2 text-sm hover:bg-lumina-primary/10"
+                  style={{
+                    color: 'hsl(var(--lumina-foreground))',
+                    background: o.value === value ? 'hsl(var(--lumina-primary) / 0.12)' : 'transparent',
+                    borderRadius: 'calc(var(--aur-r-md) - var(--aur-s-2))',
+                  }}
                >
                  {o.label}
                </button>
@@ -421,10 +439,10 @@ export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = 
            ref={panelRef}
            role="listbox"
            aria-label={ariaLabel}
-           className={`absolute left-0 right-0 top-full z-50 mt-1 max-h-72 overflow-y-auto rounded-2xl bg-white py-1.5 shadow-xl ring-1 ring-black/5 ${panelClassName}`}
+           className={`absolute left-0 right-0 top-full z-50 mt-1 max-h-72 overflow-y-auto rounded-2xl bg-lumina-card p-1 shadow-xl ring-1 ring-lumina-border ${panelClassName}`}
          >
            {options.length === 0 ? (
-             <p className="px-3 py-2 text-xs" style={{ color: C.faint }}>{emptyText}</p>
+             <p className="px-3 py-2 text-xs text-lumina-muted-foreground">{emptyText}</p>
            ) : (
              options.map((o, i) => {
                const isSelected = o.value === value;
@@ -436,10 +454,11 @@ export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = 
                    aria-selected={isSelected}
                    onMouseEnter={() => setActiveIndex(i)}
                    onClick={() => choose(o.value)}
-                   className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm ${
+                   /* Concentric inset (Rule 4): outer 16px − 4px panel padding = 12px. */
+                   className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm rounded-xl ${
                      i === activeIndex ? 'bg-lumina-primary/10' : ''
                    }`}
-                   style={{ color: T.charcoal }}
+                   style={{ color: 'hsl(var(--lumina-foreground))' }}
                  >
                    <span className="truncate">{o.label}</span>
                    {isSelected && <I.Check size={14} className="shrink-0 text-lumina-primary" />}

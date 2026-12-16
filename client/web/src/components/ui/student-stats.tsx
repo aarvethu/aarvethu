@@ -1,4 +1,9 @@
-import type { ReactNode } from 'react';
+'use client';
+// student-stats.tsx — the shared stat-tile recipes (Lumina, green-led). Tiles
+// carry the shared pointer-tracking `aur-spotlight` glow (user-directed
+// 2026-12-14); it is decorative only and disappears under reduced motion.
+import { useRef, type ReactNode } from 'react';
+import { useSpotlight } from '@/lib/use-spotlight';
 import { StudentProgress } from '@/components/ui/student-feedback';
 import { PROGRESS_STATUS, type ProgressTone } from '@/lib/progress-status';
 
@@ -98,8 +103,13 @@ export function PastelStatTile({
     </>
   );
 
-  const className = `student-card-hover w-full rounded-2xl p-4 text-left shadow-sm outline-none hover:-translate-y-1 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 ${PASTELS[tone]}`;
-  return onClick ? <button type="button" onClick={onClick} className={className}>{content}</button> : <div className={className}>{content}</div>;
+  const className = `student-card-hover aur-spotlight w-full rounded-2xl p-4 text-left shadow-sm outline-none hover:-translate-y-1 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 ${PASTELS[tone]}`;
+  const ref = useSpotlight<HTMLDivElement | HTMLButtonElement>();
+  return onClick ? (
+    <button ref={ref as React.Ref<HTMLButtonElement>} type="button" onClick={onClick} className={className}>{content}</button>
+  ) : (
+    <div ref={ref as React.Ref<HTMLDivElement>} className={className}>{content}</div>
+  );
 }
 
 // PrimaryStatTile — the platform stat recipe (user-directed 2026-09-25). Same
@@ -143,11 +153,12 @@ export function PrimaryStatTile({
     </>
   );
   const className =
-    'student-card-hover w-full rounded-2xl border border-lumina-border bg-lumina-card p-4 text-left shadow-sm outline-none hover:-translate-y-1 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2';
+    'student-card-hover aur-spotlight w-full rounded-2xl border border-lumina-border bg-lumina-card p-4 text-left shadow-sm outline-none hover:-translate-y-1 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2';
+  const ref = useSpotlight<HTMLDivElement | HTMLButtonElement>();
   return onClick ? (
-    <button type="button" onClick={onClick} className={className}>{content}</button>
+    <button ref={ref as React.Ref<HTMLButtonElement>} type="button" onClick={onClick} className={className}>{content}</button>
   ) : (
-    <div className={className}>{content}</div>
+    <div ref={ref as React.Ref<HTMLDivElement>} className={className}>{content}</div>
   );
 }
 

@@ -13,6 +13,7 @@ import {
   StudentSkeleton,
 } from "@/components/ui/student-feedback";
 import { useTopUp, useWallet } from "../hooks";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 
 export function WalletTab() {
   const wallet = useWallet();
@@ -28,7 +29,7 @@ export function WalletTab() {
             Available balance
           </p>
           <p className="mt-2 text-3xl font-bold">
-            {wallet.data?.balance ?? 0} credits
+            <AnimatedNumber value={wallet.data?.balance ?? 0} /> credits
           </p>
         </StudentCardHeader>
         <StudentCardContent>

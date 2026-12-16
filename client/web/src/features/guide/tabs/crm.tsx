@@ -15,6 +15,7 @@ import {
   StudentInlineError,
   StudentSkeleton,
 } from "@/components/ui/student-feedback";
+import { useToast } from "@/lib/toast-context";
 import { PipelineColumn } from "../crm/pipeline-column";
 import { StudentLeadRow } from "../crm/student-lead-row";
 import {
@@ -64,6 +65,12 @@ export function CRMTab() {
     actAsSubmit = useActAsSubmit(),
     colleges = useColleges({ limit: 100 });
   const [selected, setSelected] = useState<string>();
+  // Board drag state (user-directed 2026-12-14): `dragId` + `overStage` drive a
+  // live preview group, so framer-motion `layout` slides sibling cards into
+  // their new slots before the drop commits.
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overStage, setOverStage] = useState<CRMStage | null>(null);
+  const { notify: toast } = useToast();
   const detail = useCRMStudent(selected);
   const profile = useCRMProfile(selected);
   const [text, setText] = useState(""),
@@ -74,16 +81,42 @@ export function CRMTab() {
   const saveDraft = draft.mutateAsync;
   const checkEligibility = eligibility.mutateAsync;
   const submitApplication = actAsSubmit.mutateAsync;
+  const students = useMemo(() => list.data?.students ?? [], [list.data]);
+  const dragFrom = dragId ? students.find((s) => s.id === dragId)?.stage : undefined;
+  // Only the documented forward transition is a valid drop target.
+  const previewStage: CRMStage | null =
+    dragId && overStage && dragFrom && dragFrom !== overStage && next[dragFrom] === overStage
+      ? overStage
+      : null;
   const grouped = useMemo(
     () =>
       Object.fromEntries(
         stages.map((s) => [
           s,
-          list.data?.students.filter((v) => v.stage === s) || [],
+          students.filter((v) =>
+            v.id === dragId
+              ? s === (previewStage ?? dragFrom ?? v.stage)
+              : v.stage === s,
+          ),
         ]),
       ),
-    [list.data],
+    [students, dragId, dragFrom, previewStage],
   );
+  // One stage-move path: every move (drag, button) can be taken back.
+  const moveTo = (id: string, to: CRMStage, from?: CRMStage) => {
+    if (!from || from === to) return;
+    move.mutate(
+      { id, stage: to },
+      {
+        onSuccess: () =>
+          toast(`Lead moved to ${to.replaceAll("_", " ")}.`, "success", {
+            actionLabel: "Undo",
+            onAction: () => move.mutate({ id, stage: from }),
+          }),
+        onError: () => toast("Could not move the lead.", "error"),
+      },
+    );
+  };
   const wizardAdapter = useMemo<ApplyWizardAdapter | undefined>(() => {
     if (!current || !collegeId) return undefined;
     const profileValue = profile.data?.profile as ApplyWizardAdapter["profile"] | undefined;
@@ -129,16 +162,26 @@ export function CRMTab() {
             <PipelineColumn
               key={stage}
               stage={stage}
+              isOver={previewStage === stage}
+              onHover={setOverStage}
+              onLeave={(s) => setOverStage((cur) => (cur === s ? null : cur))}
               onDrop={(to, id) => {
-                const item = list.data?.students.find((s) => s.id === id);
-                if (item && next[item.stage] === to)
-                  move.mutate({ id, stage: to });
+                const item = students.find((s) => s.id === id);
+                setDragId(null);
+                setOverStage(null);
+                if (item && next[item.stage] === to) moveTo(id, to, item.stage);
               }}
             >
               {grouped[stage].map((s) => (
                 <StudentLeadRow
                   key={s.id}
                   student={s}
+                  dragging={dragId === s.id}
+                  onDragStart={() => setDragId(s.id)}
+                  onDragEnd={() => {
+                    setDragId(null);
+                    setOverStage(null);
+                  }}
                   onOpen={() => setSelected(s.id)}
                 />
               ))}
@@ -169,9 +212,7 @@ export function CRMTab() {
             <div className="flex flex-wrap gap-2">
               {next[current.stage] && (
                 <Btn
-                  onClick={() =>
-                    move.mutate({ id: current.id, stage: next[current.stage]! })
-                  }
+                  onClick={() => moveTo(current.id, next[current.stage]!, current.stage)}
                 >
                   Move to {next[current.stage]!.replaceAll("_", " ")}
                 </Btn>
@@ -179,7 +220,7 @@ export function CRMTab() {
               <Btn
                 variant="outline"
                 tone="danger"
-                onClick={() => move.mutate({ id: current.id, stage: "lost" })}
+                onClick={() => moveTo(current.id, "lost", current.stage)}
               >
                 Mark lost
               </Btn>

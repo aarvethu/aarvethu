@@ -9,6 +9,7 @@ import { Btn, Card, Field, TInput, InfoButton } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/ui/student-feedback';
 import { PrimaryStatTile } from '@/components/ui/student-stats';
+import { AnimatedNumber } from '@/components/ui/animated-number';
 import { fmtDateShort } from '@/lib/admissions-constants';
 import { useToast } from '@/lib/toast-context';
 import { ADMIN_HELP } from './help-content';
@@ -299,7 +300,7 @@ export function TrustPanel() {
           <StudentSkeleton className="h-28 rounded-2xl" />
         ) : (payouts.data?.payouts.length || 0) === 0 ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <PrimaryStatTile icon={<I.Wallet size={18} />} value="₹0" label="No payouts recorded" hint="Cycles close hourly" />
+            <PrimaryStatTile icon={<I.Wallet size={18} />} value={<AnimatedNumber value={0} prefix="₹" />} label="No payouts recorded" hint="Cycles close hourly" />
           </div>
         ) : (
           <div className="space-y-2">

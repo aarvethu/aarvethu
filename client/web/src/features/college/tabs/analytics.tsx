@@ -16,10 +16,7 @@ import type { PortalAnalytics, ScoreHealth, PortalEarnings, ScoringRules } from 
 import { PrimaryStatTile } from '@/components/ui/student-stats';
 import { ScoreGauge, scoreZoneColor } from '@/components/ui/score-gauge';
 import { ScoreFactors } from '@/components/ui/score-factors';
-
-function fmtMoney(value: number): string {
-  return `₹${value.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
-}
+import { AnimatedNumber } from '@/components/ui/animated-number';
 
 export function AnalyticsTab({
   analytics,
@@ -103,13 +100,13 @@ export function AnalyticsTab({
         <div className="grid gap-3 sm:grid-cols-2">
           <PrimaryStatTile
             icon={<I.Wallet size={18} />}
-            value={fmtMoney(earnings.holdings)}
+            value={<AnimatedNumber value={Number(earnings.holdings)} prefix="₹" />}
             label="Holdings (unpaid earnings)"
             hint="Your share of paid application fees"
           />
           <PrimaryStatTile
             icon={<I.TrendingUp size={18} />}
-            value={fmtMoney(earnings.next_payout_amount)}
+            value={<AnimatedNumber value={Number(earnings.next_payout_amount)} prefix="₹" />}
             label={`Next payout · ${earnings.next_payout_date}`}
             hint="Weekly cycle"
           />
@@ -158,10 +155,10 @@ export function AnalyticsTab({
 
       {/* Metric tiles — all real counters, monochrome enterprise scale */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <PrimaryStatTile label="Views (30d)" value={analytics.profile_views_30d} icon={<I.Eye size={18} />} hint="Distinct profile visits" />
-        <PrimaryStatTile label="Applications" value={analytics.total_applications} icon={<I.File size={18} />} hint="All time" />
-        <PrimaryStatTile label="Shortlists" value={analytics.shortlists} icon={<I.CheckCircle size={18} />} hint="Ever shortlisted" />
-        <PrimaryStatTile label="Confirmed" value={analytics.confirmed_applications} icon={<I.ShieldCheck size={18} />} hint={`${analytics.conversion_rate}% conversion`} />
+        <PrimaryStatTile label="Views (30d)" value={<AnimatedNumber value={analytics.profile_views_30d} />} icon={<I.Eye size={18} />} hint="Distinct profile visits" />
+        <PrimaryStatTile label="Applications" value={<AnimatedNumber value={analytics.total_applications} />} icon={<I.File size={18} />} hint="All time" />
+        <PrimaryStatTile label="Shortlists" value={<AnimatedNumber value={analytics.shortlists} />} icon={<I.CheckCircle size={18} />} hint="Ever shortlisted" />
+        <PrimaryStatTile label="Confirmed" value={<AnimatedNumber value={analytics.confirmed_applications} />} icon={<I.ShieldCheck size={18} />} hint={`${analytics.conversion_rate}% conversion`} />
       </div>
 
       {/* Funnel — horizontal per-stage real COUNTs */}
