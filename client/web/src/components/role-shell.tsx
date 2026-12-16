@@ -205,7 +205,7 @@ export function RoleShell({
         <div className="flex items-center justify-between h-14 px-3 border-b" style={{ borderColor: navHairline }}>
           {!sidebarCollapsed && (
             <button
-              className="aur-interactive flex items-center gap-2 rounded-full bg-lumina-card py-1.5 pl-1.5 pr-3 shadow-md border"
+              className="aur-interactive flex items-center gap-2 rounded-lg bg-lumina-card py-1.5 pl-1.5 pr-3 border"
               onClick={() => router.push(homePath)}
               style={{ color: 'hsl(var(--lumina-foreground))', borderColor: 'hsl(var(--lumina-border))' }}
             >
@@ -220,7 +220,7 @@ export function RoleShell({
           )}
           <button
             onClick={() => (isMobile ? setMobileNavOpen(false) : setCollapsed(!collapsed))}
-            className={`aur-interactive flex items-center justify-center rounded-full h-8 w-8 shadow-md border ${sidebarCollapsed ? 'mx-auto' : ''}`}
+            className={`aur-interactive flex items-center justify-center rounded-lg h-8 w-8 border ${sidebarCollapsed ? 'mx-auto' : ''}`}
             aria-label={isMobile ? 'Close sidebar' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={isMobile ? mobileNavOpen : !collapsed}
             style={{ background: 'hsl(var(--lumina-card) / 0.95)', color: 'hsl(var(--lumina-foreground))', borderColor: 'hsl(var(--lumina-border))' }}
@@ -250,7 +250,7 @@ export function RoleShell({
             return (
               <div key={n.id} className="mb-1">
                 {showGroup && (
-                  <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider" style={{ color: navMuted }}>
+                  <p className="px-3 pt-2 pb-1 text-[11px] font-medium" style={{ color: navMuted }}>
                     {n.group}
                   </p>
                 )}
@@ -258,7 +258,7 @@ export function RoleShell({
                   onClick={() => select(n)}
                   title={sidebarCollapsed ? (badgeCount > 0 ? `${n.label} · ${badgeCount} pending` : n.label) : undefined}
                   aria-current={active ? 'page' : undefined}
-                  className={`aur-interactive relative flex items-center gap-3 w-full px-3 py-3 rounded-xl text-sm font-semibold ${sidebarCollapsed ? 'justify-center' : ''}`}
+                  className={`aur-interactive relative flex items-center gap-3 w-full px-3 py-3 rounded-xl text-sm font-medium ${sidebarCollapsed ? 'justify-center' : ''}`}
                   style={{ color: active ? navActiveText : navText }}
                 >
                   {active && (
@@ -278,7 +278,7 @@ export function RoleShell({
                   {!sidebarCollapsed && <span className="relative z-[1] truncate">{n.label}</span>}
                   {!sidebarCollapsed && badgeCount > 0 && (
                     <span
-                      className="relative z-[1] ml-auto shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold text-white"
+                      className="relative z-[1] ml-auto shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium text-white"
                       style={{ background: th.primary }}
                     >
                       {badgeCount > 99 ? '99+' : badgeCount}
@@ -293,7 +293,7 @@ export function RoleShell({
         {/* Sidebar footer: name/role + logout pinned bottom */}
         <div className="border-t p-3" style={{ borderColor: navHairline }}>
           {!sidebarCollapsed && (
-            <p className="text-xs font-semibold mb-2 px-1 truncate" style={{ color: navText }}>
+            <p className="text-xs font-medium mb-2 px-1 truncate" style={{ color: navText }}>
               {user?.name || roleLabel} · {roleLabel}
             </p>
           )}
@@ -344,14 +344,14 @@ export function RoleShell({
           >
             <button
               onClick={() => setMobileNavOpen(true)}
-              className="md:hidden flex items-center gap-1.5 rounded-full px-3 py-2 shadow-md border shrink-0"
+              className="md:hidden flex items-center gap-1.5 rounded-lg px-3 py-2 border shrink-0"
               style={{ background: 'hsl(var(--lumina-card))', color: 'hsl(var(--lumina-foreground))', borderColor: 'hsl(var(--lumina-border))' }}
               aria-label="Open menu"
               aria-controls="role-navigation-drawer"
               aria-expanded={mobileNavOpen}
             >
               <I.Menu size={16} />
-              <span className="text-sm font-semibold">Menu</span>
+              <span className="text-sm font-medium">Menu</span>
             </button>
             {headerSearch && (
               <div className="flex-1 min-w-0 max-w-md mr-auto">{headerSearch}</div>

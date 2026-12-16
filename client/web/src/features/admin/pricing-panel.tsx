@@ -125,7 +125,7 @@ export function PricingPanel() {
           onChange={(e) => setPilotStart(e.target.value)}
         />
       </div>
-      <h3 className="pt-2 text-sm font-bold uppercase tracking-wide" style={{ color: T.trust }}>
+      <h3 className="pt-2 text-sm font-medium" style={{ color: T.trust }}>
         Lead tier prices
       </h3>
       <p className="text-[11px]" style={{ color: C.faint }}>

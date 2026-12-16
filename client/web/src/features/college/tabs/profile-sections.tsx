@@ -191,7 +191,7 @@ export function ContactPanel({ c, embedded = false }: { c: CollegeDetail; embedd
         <Field label="Full address" required error={err('address')}><TInput value={loc.value.address} onChange={(e) => loc.setValue({ ...loc.value, address: e.target.value })} /></Field>
       </div>
       <div className="mt-5 border-t border-lumina-border pt-4">
-        <p className="text-sm font-bold uppercase tracking-wide text-lumina-foreground">360° Campus Street View</p>
+        <p className="text-sm font-medium text-lumina-foreground">360° Campus Street View</p>
         <p className="mt-1 text-xs text-lumina-muted-foreground">
           Paste the Google Maps embed URL (or its full iframe code) from Google Maps → Share → Embed a map.
           No API key needed. Coordinates power the satellite fallback for campuses without Street View.

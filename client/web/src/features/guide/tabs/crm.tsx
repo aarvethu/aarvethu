@@ -228,7 +228,7 @@ export function CRMTab() {
             {current.access_granted && (
               <div className="space-y-5">
                 <div>
-                  <h3 className="mb-2 text-sm font-bold uppercase tracking-wide">
+                  <h3 className="mb-2 text-sm font-medium">
                     Student profile
                   </h3>
                   {profile.data?.profile && (
@@ -262,7 +262,7 @@ export function CRMTab() {
                   </Btn>
                 </div>
                 <div>
-                  <h3 className="mb-2 text-sm font-bold uppercase tracking-wide">
+                  <h3 className="mb-2 text-sm font-medium">
                     Application wizard
                   </h3>
                   <TSelect value={collegeId} onChange={(event) => setCollegeId(event.target.value)}>
@@ -276,7 +276,7 @@ export function CRMTab() {
               </div>
             )}
             <div>
-              <h3 className="mb-2 text-sm font-bold uppercase tracking-wide">
+              <h3 className="mb-2 text-sm font-medium">
                 Activity note
               </h3>
               <div className="flex gap-2">
@@ -314,7 +314,7 @@ export function CRMTab() {
             </div>
             {current.stage === "submitted" && (
               <div>
-                <h3 className="mb-2 text-sm font-bold uppercase tracking-wide">
+                <h3 className="mb-2 text-sm font-medium">
                   Payment handback
                 </h3>
                 <p className="mb-2 text-sm text-lumina-muted-foreground">

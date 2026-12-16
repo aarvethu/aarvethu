@@ -237,7 +237,7 @@ export function StudentSearch() {
       {/* ═══ Results header ═══ */}
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <p className="text-lg sm:text-xl font-extrabold" style={{ color: T.ink }}>
+          <p className="text-lg sm:text-xl font-medium" style={{ color: T.ink }}>
             {isLoading ? '…' : <AnimatedNumber value={results.length} />}{' '}
             <span className="font-medium" style={{ color: C.muted }}>colleges found</span>
           </p>

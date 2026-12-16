@@ -34,7 +34,7 @@ function Row({ label, value }: { label: string; value?: string | null }) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="rounded-2xl bg-lumina-secondary p-4">
-      <p className="mb-2 text-sm font-bold uppercase tracking-wide text-lumina-foreground">{title}</p>
+      <p className="mb-2 text-sm font-medium text-lumina-foreground">{title}</p>
       {children}
     </section>
   );

@@ -8,7 +8,7 @@
  // DemoTag — "Demo / Sandbox" badge. Unchanged from reference.
  export const DemoTag: React.FC = () => (
    <span
-     className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full"
+     className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full"
      style={{ background: `${C.danger}22`, color: C.danger }}
    >
      Demo / Sandbox
@@ -104,7 +104,7 @@ export const Btn: React.FC<{
         : { background: C.bubble, color: T.charcoal };
   return (
     <button
-      className={`font-semibold rounded-xl outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 disabled:opacity-40 ${SIZE_CLASS[size]} ${full ? 'w-full' : ''} ${className}`}
+      className={`font-medium rounded-xl outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 disabled:opacity-40 ${SIZE_CLASS[size]} ${full ? 'w-full' : ''} ${className}`}
       style={style}
       onClick={onClick}
       disabled={disabled}
@@ -148,7 +148,7 @@ export const Modal: React.FC<{
           className="flex items-center justify-between px-5 py-4 border-b shrink-0"
           style={{ background: '#fff', borderColor: C.border }}
         >
-          <p className="font-bold text-sm" style={{ color: T.midnight }}>
+          <p className="font-medium text-sm" style={{ color: T.midnight }}>
             {title}
           </p>
           <button onClick={onClose} aria-label="Close dialog">
@@ -579,7 +579,7 @@ export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = 
 // Skeleton — loading placeholder shimmer.
 export const Skeleton: React.FC<{ className?: string }> = ({ className = '' }) => (
   <div
-    className={`animate-pulse rounded-md bg-lumina-muted ${className}`}
+    className={`rounded-md bg-lumina-muted/70 ${className}`}
   />
 );
 
@@ -592,11 +592,11 @@ export const EmptyState: React.FC<{
 }> = ({ title, description, icon, action }) => (
   <Card className="p-10 text-center">
     {icon && (
-      <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-100 to-teal-100 text-lumina-primary dark:from-emerald-950/50 dark:to-teal-950/50">
+      <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
         {icon}
       </div>
     )}
-    <p className="font-bold text-lumina-foreground">{title}</p>
+    <p className="font-medium text-lumina-foreground">{title}</p>
     {description && (
       <p className="mx-auto mt-1.5 max-w-sm text-sm text-lumina-muted-foreground">{description}</p>
     )}
@@ -615,7 +615,7 @@ export const SectionHeader: React.FC<{
 }> = ({ title, subtitle, viewAllLabel = 'View all →', onViewAll }) => (
   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-4">
     <div>
-      <h2 className="text-2xl font-bold tracking-tight" style={{ color: T.ink }}>{title}</h2>
+      <h2 className="font-display text-2xl font-medium tracking-tight" style={{ color: T.ink }}>{title}</h2>
       {subtitle && (
         <p className="text-sm mt-0.5" style={{ color: T.muted }}>{subtitle}</p>
       )}
@@ -623,7 +623,7 @@ export const SectionHeader: React.FC<{
     {onViewAll && (
       <button
         onClick={onViewAll}
-        className="text-sm font-semibold hover:opacity-80"
+        className="text-sm font-medium underline-offset-4 hover:underline"
         style={{ color: T.trust }}
       >
         {viewAllLabel}
@@ -655,7 +655,7 @@ export const StatCard: React.FC<{
           <p className="text-xs font-medium" style={{ color: C.body }}>{label}</p>
           {info}
         </div>
-        <p className="text-2xl font-extrabold mt-1" style={{ color: T.ink }}>{value}</p>
+        <p className="text-2xl font-medium mt-1" style={{ color: T.ink }}>{value}</p>
         {hint && <p className="text-[11px] mt-1" style={{ color: C.muted }}>{hint}</p>}
       </div>
       {icon && (
@@ -691,7 +691,7 @@ export const ExpandableDescription: React.FC<{
       </p>
       <button
         onClick={() => setExpanded(!expanded)}
-        className="text-[11px] font-semibold mt-1 hover:opacity-80"
+        className="text-[11px] font-medium mt-1 hover:underline"
         style={{ color: T.trust }}
       >
         {expanded ? 'Show less' : 'Show more'}

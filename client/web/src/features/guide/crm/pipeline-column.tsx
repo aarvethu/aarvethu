@@ -33,7 +33,7 @@ export function PipelineColumn({
         onDrop(stage, e.dataTransfer.getData("text/crm-id"));
       }}
     >
-      <h3 className="mb-[var(--aur-s-3)] text-[11px] font-bold uppercase tracking-wide">
+      <h3 className="mb-[var(--aur-s-3)] text-[11px] font-medium">
         {stage.replaceAll("_", " ")}
       </h3>
       <div className="space-y-[var(--aur-s-3)]">{children}</div>

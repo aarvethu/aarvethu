@@ -96,7 +96,7 @@ function CompletionRing({ pct }: { pct: number }) {
         />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className="text-lg font-extrabold" style={{ color: T.growth }}>{pct}%</span>
+        <span className="text-lg font-medium" style={{ color: T.growth }}>{pct}%</span>
       </div>
     </div>
   );
@@ -222,7 +222,7 @@ function ProfileBody() {
           <div className="grid sm:grid-cols-2 lg:grid-cols-1 gap-4">
             <StudentCard className="p-5 text-center">
               <div
-                className="h-20 w-20 rounded-full mx-auto flex items-center justify-center text-white font-extrabold text-2xl"
+                className="h-20 w-20 rounded-full mx-auto flex items-center justify-center text-white font-medium text-2xl"
                 style={{ background: HERO_BG, backgroundSize: 'cover' }}
               >
                 {initials(user?.name || '')}

@@ -211,7 +211,7 @@ export function GuideVerificationsPanel({ enabled }: { enabled: boolean }) {
                     key={label}
                     className="rounded-2xl bg-lumina-secondary p-3"
                   >
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-lumina-muted-foreground">
+                    <p className="text-[10px] font-medium text-lumina-muted-foreground">
                       {label}
                     </p>
                     <p className="mt-1 text-sm font-semibold">
@@ -222,7 +222,7 @@ export function GuideVerificationsPanel({ enabled }: { enabled: boolean }) {
               </div>
 
               <div>
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-lumina-muted-foreground">
+                <p className="mb-2 text-[11px] font-medium text-lumina-muted-foreground">
                   Documents
                 </p>
                 <div className="space-y-2">
@@ -268,7 +268,7 @@ export function GuideVerificationsPanel({ enabled }: { enabled: boolean }) {
               </div>
 
               <div>
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-lumina-muted-foreground">
+                <p className="mb-2 text-[11px] font-medium text-lumina-muted-foreground">
                   Location &amp; selfie
                 </p>
                 <div className="space-y-1 rounded-2xl bg-lumina-secondary p-3 text-sm">
@@ -301,7 +301,7 @@ export function GuideVerificationsPanel({ enabled }: { enabled: boolean }) {
               </div>
 
               <label className="block text-sm">
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-lumina-muted-foreground">
+                <span className="mb-1 block text-[11px] font-medium text-lumina-muted-foreground">
                   Decision note (required to reject or suspend)
                 </span>
                 <textarea
@@ -358,7 +358,7 @@ export function GuideVerificationsPanel({ enabled }: { enabled: boolean }) {
               </div>
 
               <div>
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-lumina-muted-foreground">
+                <p className="mb-2 text-[11px] font-medium text-lumina-muted-foreground">
                   Verdict history
                 </p>
                 {detail.data.history.length === 0 && (

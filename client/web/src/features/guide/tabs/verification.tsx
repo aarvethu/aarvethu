@@ -125,7 +125,7 @@ export function VerificationTab() {
           <StudentCardContent className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <label className="block flex-1 text-sm">
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-lumina-muted-foreground">
+                <span className="mb-1 block text-[11px] font-medium text-lumina-muted-foreground">
                   Document type
                 </span>
                 <select
@@ -223,7 +223,7 @@ export function VerificationTab() {
                 ] as const
               ).map(([label, verdict]) => (
                 <div key={label} className="rounded-2xl bg-lumina-secondary p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-lumina-muted-foreground">
+                  <p className="text-[10px] font-medium text-lumina-muted-foreground">
                     {label}
                   </p>
                   <p className="mt-1 text-sm font-semibold">

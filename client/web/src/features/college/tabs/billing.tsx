@@ -174,7 +174,7 @@ export function BillingTab() {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm font-bold uppercase tracking-wide text-lumina-muted-foreground">Billing &amp; Credits</p>
+          <p className="text-sm font-medium text-lumina-muted-foreground">Billing &amp; Credits</p>
           <h2 className="type-h2 mt-1 text-lumina-foreground">Billing</h2>
           <p className="mt-1 text-sm text-lumina-muted-foreground">
             {data.college_name || 'Your college'} · credits · invoices · earnings · payouts
@@ -230,7 +230,7 @@ export function BillingTab() {
       <StudentCard>
         <StudentCardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-bold uppercase tracking-wide">Credits ledger</p>
+            <p className="text-sm font-medium">Credits ledger</p>
             <p className="text-xs text-lumina-muted-foreground">Showing {filteredLedger.length} of {ledger.length}</p>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -263,7 +263,7 @@ export function BillingTab() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] text-sm">
                 <thead>
-                  <tr className="border-b border-lumina-border text-left text-[11px] uppercase tracking-wide text-lumina-muted-foreground">
+                  <tr className="border-b border-lumina-border text-left text-[11px] font-medium text-lumina-muted-foreground">
                     <th className="py-2 pr-3 font-semibold">Date</th>
                     <th className="py-2 pr-3 font-semibold">Type</th>
                     <th className="py-2 pr-3 font-semibold">Description</th>
@@ -287,7 +287,7 @@ export function BillingTab() {
       {/* Invoices */}
       <StudentCard>
         <StudentCardHeader>
-          <p className="text-sm font-bold uppercase tracking-wide">Invoices</p>
+          <p className="text-sm font-medium">Invoices</p>
           <p className="mt-1 text-sm text-lumina-muted-foreground">One invoice per credits purchase, written with the top-up.</p>
         </StudentCardHeader>
         <StudentCardContent>
@@ -297,7 +297,7 @@ export function BillingTab() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] text-sm">
                 <thead>
-                  <tr className="border-b border-lumina-border text-left text-[11px] uppercase tracking-wide text-lumina-muted-foreground">
+                  <tr className="border-b border-lumina-border text-left text-[11px] font-medium text-lumina-muted-foreground">
                     <th className="py-2 pr-3 font-semibold">Invoice</th>
                     <th className="py-2 pr-3 font-semibold">Issued</th>
                     <th className="py-2 pr-3 text-right font-semibold">Credits</th>
@@ -339,7 +339,7 @@ export function BillingTab() {
       {/* Earnings */}
       <StudentCard>
         <StudentCardHeader>
-          <p className="text-sm font-bold uppercase tracking-wide">Application-fee earnings</p>
+          <p className="text-sm font-medium">Application-fee earnings</p>
           <p className="mt-1 text-sm text-lumina-muted-foreground">
             Your share of each paid application fee, credited to holdings until the weekly payout.
           </p>
@@ -351,7 +351,7 @@ export function BillingTab() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-sm">
                 <thead>
-                  <tr className="border-b border-lumina-border text-left text-[11px] uppercase tracking-wide text-lumina-muted-foreground">
+                  <tr className="border-b border-lumina-border text-left text-[11px] font-medium text-lumina-muted-foreground">
                     <th className="py-2 pr-3 font-semibold">Date</th>
                     <th className="py-2 pr-3 font-semibold">Application</th>
                     <th className="py-2 pr-3 text-right font-semibold">College share</th>
@@ -389,7 +389,7 @@ export function BillingTab() {
       {/* Payouts */}
       <StudentCard>
         <StudentCardHeader>
-          <p className="text-sm font-bold uppercase tracking-wide">Payouts</p>
+          <p className="text-sm font-medium">Payouts</p>
           <p className="mt-1 text-sm text-lumina-muted-foreground">AARVETHU Super Admin releases each weekly cycle. Read-only.</p>
         </StudentCardHeader>
         <StudentCardContent>
@@ -399,7 +399,7 @@ export function BillingTab() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-sm">
                 <thead>
-                  <tr className="border-b border-lumina-border text-left text-[11px] uppercase tracking-wide text-lumina-muted-foreground">
+                  <tr className="border-b border-lumina-border text-left text-[11px] font-medium text-lumina-muted-foreground">
                     <th className="py-2 pr-3 font-semibold">Cycle</th>
                     <th className="py-2 pr-3 text-right font-semibold">Amount</th>
                     <th className="py-2 pr-3 font-semibold">Status</th>
@@ -475,7 +475,7 @@ function TopUpCard({
   return (
     <StudentCard>
       <StudentCardHeader>
-        <p className="text-sm font-bold uppercase tracking-wide">Top up credits</p>
+        <p className="text-sm font-medium">Top up credits</p>
         <p className="mt-1 text-sm text-lumina-muted-foreground">
           Sandbox top-up via the internal mock gateway (MOCK_TXN). An invoice is issued with every purchase. No money is charged.
         </p>

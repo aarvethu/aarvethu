@@ -159,7 +159,7 @@ export function TrustPanel() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm font-bold uppercase tracking-wide text-lumina-muted-foreground">Scoring configuration</p>
+          <p className="text-sm font-medium text-lumina-muted-foreground">Scoring configuration</p>
           <div className="mt-1 flex items-center gap-2">
             <h2 className="type-h2 text-lumina-foreground">Trust &amp; Payouts</h2>
             <InfoButton entry={ADMIN_HELP['trust.page']} variant="modal" />
@@ -198,7 +198,7 @@ export function TrustPanel() {
           {Object.entries(penalties).map(([key, rule]) => (
             <div key={key} className="rounded-2xl border border-lumina-border p-3">
               <div className="mb-3 flex items-center gap-1">
-                <p className="text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
+                <p className="text-xs font-medium text-lumina-muted-foreground">
                   {PENALTY_LABELS[key] || key}
                 </p>
                 {ADMIN_HELP[`trust.penalty.${key}`] && <InfoButton entry={ADMIN_HELP[`trust.penalty.${key}`]} />}

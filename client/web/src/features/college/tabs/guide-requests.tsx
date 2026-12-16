@@ -55,7 +55,7 @@ export function GuideRequestsTab({ notify }: { notify: (m: string) => void }) {
   return (
     <div className="space-y-6">
       <section>
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide">
+        <h2 className="mb-3 text-sm font-medium">
           Awaiting your approval
         </h2>
         {!pending.length ? (
@@ -99,10 +99,10 @@ export function GuideRequestsTab({ notify }: { notify: (m: string) => void }) {
       </section>
 
       <section>
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide">All requests</h2>
+        <h2 className="mb-3 text-sm font-medium">All requests</h2>
         <div className="overflow-hidden rounded-2xl border border-lumina-border bg-white">
           <table className="w-full text-left text-sm">
-            <thead className="bg-lumina-muted/50 text-[11px] uppercase tracking-wide text-lumina-muted-foreground">
+            <thead className="bg-lumina-muted/50 text-[11px] font-medium text-lumina-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Guide</th>
                 <th className="px-4 py-3">Department</th>

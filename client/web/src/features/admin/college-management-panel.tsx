@@ -77,7 +77,7 @@ function CredentialsDialog({ credentials, open, saved, onSavedChange, onClose }:
     <Modal open={open && credentials !== null} onClose={() => { if (saved) onClose(); }} title="One-time credentials">
       {credentials ? <div className="space-y-4">
         <StudentInlineError>Save this password now. It will not be shown again. Login uses emailed OTP — this password is a fallback.</StudentInlineError>
-        {[['Email', credentials.email], ['Password', credentials.password]].map(([label, value]) => <div key={label} className="rounded-2xl bg-lumina-muted/60 p-4"><p className="text-[10px] font-bold uppercase tracking-wide text-lumina-muted-foreground">{label}</p><div className="mt-2 flex items-center justify-between gap-3"><code className="break-all text-sm font-semibold">{value}</code><Btn variant="outline" className="!text-xs" onClick={() => navigator.clipboard.writeText(value)}>Copy</Btn></div></div>)}
+        {[['Email', credentials.email], ['Password', credentials.password]].map(([label, value]) => <div key={label} className="rounded-2xl bg-lumina-muted/60 p-4"><p className="text-[10px] font-medium text-lumina-muted-foreground">{label}</p><div className="mt-2 flex items-center justify-between gap-3"><code className="break-all text-sm font-semibold">{value}</code><Btn variant="outline" className="!text-xs" onClick={() => navigator.clipboard.writeText(value)}>Copy</Btn></div></div>)}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={saved} onChange={(event) => onSavedChange(event.target.checked)} /> I&apos;ve saved the password</label>
         <Btn disabled={!saved} onClick={onClose}>Done</Btn>
       </div> : null}

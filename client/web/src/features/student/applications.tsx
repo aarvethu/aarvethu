@@ -105,7 +105,7 @@ export function ApplicationsTracker() {
       {/* Header */}
       <div>
         <p
-          className="text-[11px] font-bold uppercase tracking-widest"
+          className="text-[11px] font-mediumst"
           style={{ color: C.muted }}
         >
           My Applications
@@ -122,7 +122,7 @@ export function ApplicationsTracker() {
         <StudentCard className="border border-green-200 bg-green-50 p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-green-800">Offer confirmed</p>
+              <p className="text-xs font-medium text-green-800">Offer confirmed</p>
               <p className="mt-1.5 text-sm text-green-900">
                 You confirmed <strong>{switchNotice.confirmed}</strong>. {switchNotice.names.join(', ')}{' '}
                 {switchNotice.verb} been automatically withdrawn.
@@ -135,7 +135,7 @@ export function ApplicationsTracker() {
 
       {guide.data?.enrollment?.stage === 'payment_pending' && (
         <StudentCard className="bg-lumina-warning/10 p-5">
-          <p className="text-sm font-bold uppercase tracking-wide">Ready for your review</p>
+          <p className="text-sm font-medium">Ready for your review</p>
           <h2 className="mt-1 text-2xl font-semibold">Your guide has completed an application</h2>
           <p className="mt-2 text-sm text-lumina-muted-foreground">Review the application below and complete the existing mock payment step yourself to lock your seat.</p>
           {guide.data.enrollment.active_application_id && (

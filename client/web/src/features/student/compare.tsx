@@ -480,7 +480,7 @@ function CompareBuilder({ profileData }: { profileData: ProfileResponse }) {
                     className="text-left sticky left-0 z-20 min-w-[140px]"
                     style={{ background: C.bubble, borderTopLeftRadius: 12, borderBottomLeftRadius: 12 }}
                   >
-                    <div className="px-4 py-4 font-bold text-xs uppercase tracking-wide" style={{ color: C.body }}>
+                    <div className="px-4 py-4 font-medium text-xs" style={{ color: C.body }}>
                       Parameter
                     </div>
                   </th>

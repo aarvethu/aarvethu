@@ -169,7 +169,7 @@ export function AnalyticsTab({
             const pct = analytics.total_applications > 0 ? Math.round((s.n / analytics.total_applications) * 100) : 0;
             return (
               <div key={s.label} className="rounded-2xl border border-lumina-border bg-lumina-card p-3">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-lumina-muted-foreground">{s.label}</p>
+                <p className="text-[10px] font-medium text-lumina-muted-foreground">{s.label}</p>
                 <p className="mt-1 text-2xl font-bold text-lumina-foreground">{s.n}</p>
                 <StudentProgress value={pct} tone="active" className="mt-2 h-2" label={`${s.label} funnel stage`} />
                 <p className="mt-1.5 text-[11px] text-lumina-muted-foreground">{pct}% of submitted</p>

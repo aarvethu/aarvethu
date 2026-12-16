@@ -120,7 +120,7 @@ export function MyCollegesTab() {
       </StudentCard>
 
       <section>
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide">My colleges</h2>
+        <h2 className="mb-3 text-sm font-medium">My colleges</h2>
         {!mappings.data?.mappings.length ? (
           <EmptyState
             title="No colleges mapped"

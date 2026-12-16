@@ -12,8 +12,8 @@ export function StudentCard({
   return (
     <div
       className={classes(
-        'min-w-0 overflow-hidden rounded-[32px] border-0 bg-lumina-card text-lumina-foreground shadow-[var(--lumina-card-shadow)]',
-        hover && 'student-card-hover hover:shadow-lg',
+        'min-w-0 overflow-hidden rounded-2xl border border-lumina-border bg-lumina-card text-lumina-foreground',
+        hover && 'student-card-hover',
         className,
       )}
       {...props}
@@ -27,7 +27,7 @@ export function StudentCardHeader({ className, ...props }: HTMLAttributes<HTMLDi
 }
 
 export function StudentCardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-  return <h2 className={classes('text-2xl font-semibold', className)} {...props} />;
+  return <h2 className={classes('text-2xl font-medium', className)} {...props} />;
 }
 
 export function StudentCardContent({ className, ...props }: HTMLAttributes<HTMLDivElement>) {

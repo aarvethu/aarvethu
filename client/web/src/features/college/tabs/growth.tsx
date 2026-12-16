@@ -76,7 +76,7 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-sm font-bold uppercase tracking-wide text-lumina-muted-foreground">Visibility milestones</p>
+        <p className="text-sm font-medium text-lumina-muted-foreground">Visibility milestones</p>
         <h2 className="type-h2 mt-1 text-lumina-foreground">Growth Levels</h2>
         <p className="mt-1 text-sm text-lumina-muted-foreground">
           Tiers unlock as you make confirmed admissions. Every milestone credits your shared
@@ -109,7 +109,7 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
           <StudentCardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-sm font-bold uppercase tracking-wide">Unlock the next level</p>
+                <p className="text-sm font-medium">Unlock the next level</p>
                 <p className="mt-1 text-lg font-semibold text-lumina-foreground">
                   {growth.next.name} — ₹{growth.next.price_inr.toLocaleString('en-IN')}
                 </p>
@@ -151,7 +151,7 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
 
       <StudentCard>
         <StudentCardHeader>
-          <p className="text-sm font-bold uppercase tracking-wide">Level benefits</p>
+          <p className="text-sm font-medium">Level benefits</p>
           <h3 className="type-h3 mt-1 text-lumina-foreground">What each level unlocks</h3>
         </StudentCardHeader>
         <StudentCardContent>
@@ -208,7 +208,7 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
 
       <StudentCard>
         <StudentCardHeader>
-          <p className="text-sm font-bold uppercase tracking-wide">Tier matrix</p>
+          <p className="text-sm font-medium">Tier matrix</p>
           <h3 className="type-h3 mt-1 text-lumina-foreground">Where you stand</h3>
           <p className="mt-1 text-sm text-lumina-muted-foreground">
             Each row is measured against its own bands — a row may clear a different tier than
@@ -222,10 +222,10 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
               style={{ gridTemplateColumns: `240px 120px repeat(${tiers.length}, minmax(130px, 1fr))` }}
             >
               {/* Header row */}
-              <div className="px-4 py-3 text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
+              <div className="px-4 py-3 text-xs font-medium text-lumina-muted-foreground">
                 Metric Name
               </div>
-              <div className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
+              <div className="px-4 py-3 text-right text-xs font-medium text-lumina-muted-foreground">
                 Your Performance
               </div>
               {tiers.map((t, i) => (

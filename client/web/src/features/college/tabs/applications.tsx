@@ -148,7 +148,7 @@ export function ApplicationsTab() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm font-bold uppercase tracking-wide text-lumina-muted-foreground">Admissions pipeline</p>
+          <p className="text-sm font-medium text-lumina-muted-foreground">Admissions pipeline</p>
           <h2 className="type-h2 mt-1 text-lumina-foreground">Applications</h2>
         </div>
         <Btn size="sm" disabled={exporting || visibleApps.length === 0} onClick={exportXlsx}>

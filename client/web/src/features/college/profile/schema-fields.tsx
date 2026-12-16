@@ -163,7 +163,7 @@ export function SchemaTiles({ section, college }: { section: string; college: Co
     <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {fields.map((field) => (
         <div key={field.key} className="rounded-2xl bg-lumina-muted/60 p-4">
-          <dt className="text-[10px] font-bold uppercase tracking-wide text-lumina-muted-foreground">{field.label}</dt>
+          <dt className="text-[10px] font-medium text-lumina-muted-foreground">{field.label}</dt>
           <dd className="mt-1 break-words text-sm font-semibold text-lumina-foreground">
             {field.input_type === 'checkbox' ? (
               <StudentBadge variant={obj[sourceKey(field)] === true ? 'success' : 'info'}>

@@ -95,7 +95,7 @@ export function AdmissionsTab() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm font-bold uppercase tracking-wide text-lumina-muted-foreground">Enrolled students</p>
+          <p className="text-sm font-medium text-lumina-muted-foreground">Enrolled students</p>
           <h2 className="type-h2 mt-1 text-lumina-foreground">Admissions</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
