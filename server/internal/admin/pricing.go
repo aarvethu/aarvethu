@@ -26,19 +26,51 @@ const defaultPilotStartDate = "2027-04-01"
 // lead_credit_tiers is converted to the named object.
 var leadTierOrder = []string{"standard", "high_intent", "exclusive", "priority_exclusive"}
 
-// pricingDefaults reproduce the AARVETHU Student Guide billing model (AY
-// 2027–2028): a ₹15 student platform fee, free student guidance, 60%
-// cancellation refund, 365-day purchased-credit validity, and the pilot
-// window with 10 free standard leads per guide per month. Lead tier prices
-// map to the proposal's ₹500 / ₹1,000 / ₹1,500 / ₹2,000.
+// adPlacementOrder is the canonical AY 2027–28 advertisement product order
+// (College Partner Commercial Model §4).
+var adPlacementOrder = []string{
+	"sponsored_search", "course_promotion", "regional_promotion",
+	"homepage_featured", "premium_homepage_banner",
+}
+
+// settlementFeeOrder is the canonical settlement window order (§5): an
+// application fee settles in 5 days, an admission fee reserves 3 days.
+var settlementFeeOrder = []string{"application", "admission"}
+
+// pricingDefaults reproduce the AARVETHU College Partner Commercial Model (AY
+// 2027–2028, deduction model): the student pays the college's listed fee
+// only, AARVETHU deducts ₹250 from a paid application fee and ₹750 from a
+// paid admission fee, the minimum credit purchase / recharge is ₹2,000, a
+// valid click costs its placement's price card (₹25–₹100), an application
+// fee settles in 5 days and an admission fee reserves for 3 days. The guide
+// rules (365-day credit validity, 60% refund, pilot window, ₹500 / ₹1,000 /
+// ₹1,500 / ₹2,000 lead tiers) are unchanged from 115.
+//
+// student_platform_fee is retired: the old flat ₹15 student surcharge has no
+// place in the deduction model ("Additional Student Charges – NIL"), so it
+// stays in the row at 0 and no payment path reads it.
 var pricingDefaults = map[string]any{
-	"student_platform_fee":       15,
-	"guidance_fee_to_student":    0,
-	"cancellation_refund_pct":    60,
-	"credit_validity_days":       365,
-	"guide_free_leads_per_month": 10,
-	"pilot_start_date":           defaultPilotStartDate,
-	"pilot_months":               3,
+	"student_platform_fee":        0,
+	"guidance_fee_to_student":     0,
+	"cancellation_refund_pct":     60,
+	"credit_validity_days":        365,
+	"min_credit_purchase":         2000,
+	"application_service_charge":  250,
+	"confirmed_admission_charge":  750,
+	"guide_free_leads_per_month":  10,
+	"pilot_start_date":            defaultPilotStartDate,
+	"pilot_months":                3,
+	"settlement_days": map[string]int{
+		"application": 5,
+		"admission":   3,
+	},
+	"ad_click_prices": map[string]int{
+		"sponsored_search":        25,
+		"course_promotion":        40,
+		"regional_promotion":      50,
+		"homepage_featured":       75,
+		"premium_homepage_banner": 100,
+	},
 	"lead_credit_tiers": map[string]int{
 		"standard":           500,
 		"high_intent":        1000,
@@ -47,36 +79,53 @@ var pricingDefaults = map[string]any{
 	},
 }
 
-// tierMap converts a lead_credit_tiers value (object or legacy ordered array)
-// into the named map, filling any missing tier from the defaults.
-func tierMap(raw any) map[string]int {
+// namedIntMap converts a stored named map (or a legacy ordered array, for the
+// lead tiers) into the canonical named map, filling any missing key from the
+// defaults.
+func namedIntMap(raw any, order []string, fallback map[string]int) map[string]int {
 	out := map[string]int{}
-	for _, tier := range leadTierOrder {
-		out[tier] = pricingDefaults["lead_credit_tiers"].(map[string]int)[tier]
+	for _, key := range order {
+		out[key] = fallback[key]
 	}
 	switch v := raw.(type) {
 	case map[string]any:
-		for _, tier := range leadTierOrder {
-			if n, ok := numberValue(v[tier]); ok {
-				out[tier] = n
+		for _, key := range order {
+			if n, ok := numberValue(v[key]); ok {
+				out[key] = n
 			}
 		}
 	case map[string]int:
-		for _, tier := range leadTierOrder {
-			if n, ok := v[tier]; ok && n >= 0 {
-				out[tier] = n
+		for _, key := range order {
+			if n, ok := v[key]; ok && n >= 0 {
+				out[key] = n
 			}
 		}
 	case []any:
-		for i, tier := range leadTierOrder {
+		for i, key := range order {
 			if i < len(v) {
 				if n, ok := numberValue(v[i]); ok {
-					out[tier] = n
+					out[key] = n
 				}
 			}
 		}
 	}
 	return out
+}
+
+// tierMap converts a lead_credit_tiers value (object or legacy ordered array)
+// into the named map, filling any missing tier from the defaults.
+func tierMap(raw any) map[string]int {
+	return namedIntMap(raw, leadTierOrder, pricingDefaults["lead_credit_tiers"].(map[string]int))
+}
+
+// adClickPrices normalizes the 2027–28 per-click price card.
+func adClickPrices(raw any) map[string]int {
+	return namedIntMap(raw, adPlacementOrder, pricingDefaults["ad_click_prices"].(map[string]int))
+}
+
+// settlementDays normalizes the settlement window map.
+func settlementDays(raw any) map[string]int {
+	return namedIntMap(raw, settlementFeeOrder, pricingDefaults["settlement_days"].(map[string]int))
 }
 
 // numberValue reads a JSON-decoded whole number (float64) or int.
@@ -96,17 +145,52 @@ func numberValue(raw any) (int, bool) {
 	return 0, false
 }
 
+// validateNamedMap checks a named money map: every key must be in the known
+// order and every value a non-negative whole number.
+func validateNamedMap(field string, raw any, order []string) error {
+	m, ok := raw.(map[string]any)
+	if !ok {
+		return fmt.Errorf("%s must be an object of prices", field)
+	}
+	for key, value := range m {
+		known := false
+		for _, k := range order {
+			if k == key {
+				known = true
+				break
+			}
+		}
+		if !known {
+			return fmt.Errorf("unknown %s key: %s", field, key)
+		}
+		if _, ok := numberValue(value); !ok {
+			return fmt.Errorf("%s.%s must be a non-negative whole number", field, key)
+		}
+	}
+	return nil
+}
+
 // validatePricingMaster checks the known keys of a PUT payload. Every numeric
 // value must be a non-negative whole number; the pilot start date must be
 // empty or YYYY-MM-DD; lead_credit_tiers must be an object (or the legacy
-// ordered array) of non-negative whole numbers.
+// ordered array) of non-negative whole numbers; ad_click_prices and
+// settlement_days must be objects keyed by their known placements / windows.
 func validatePricingMaster(in map[string]any) error {
 	for k, raw := range in {
 		switch k {
 		case "student_platform_fee", "guidance_fee_to_student", "cancellation_refund_pct",
-			"credit_validity_days", "guide_free_leads_per_month", "pilot_months":
+			"credit_validity_days", "guide_free_leads_per_month", "pilot_months",
+			"min_credit_purchase", "application_service_charge", "confirmed_admission_charge":
 			if _, ok := numberValue(raw); !ok {
 				return fmt.Errorf("%s must be a non-negative whole number", k)
+			}
+		case "ad_click_prices":
+			if err := validateNamedMap("ad_click_prices", raw, adPlacementOrder); err != nil {
+				return err
+			}
+		case "settlement_days":
+			if err := validateNamedMap("settlement_days", raw, settlementFeeOrder); err != nil {
+				return err
 			}
 		case "pilot_start_date":
 			s, ok := raw.(string)
@@ -173,9 +257,11 @@ func (h *Handler) GetPricingMaster(w http.ResponseWriter, r *http.Request) {
 	if err == nil && len(raw) > 0 {
 		_ = json.Unmarshal(raw, &out)
 	}
-	// Always hand the console the named tier object, even when the stored
-	// value is the legacy ordered array.
+	// Always hand the console the named maps, even when a stored value is a
+	// legacy ordered array.
 	out["lead_credit_tiers"] = tierMap(out["lead_credit_tiers"])
+	out["ad_click_prices"] = adClickPrices(out["ad_click_prices"])
+	out["settlement_days"] = settlementDays(out["settlement_days"])
 	phttp.JSON(w, http.StatusOK, map[string]any{"pricing": out})
 }
 
@@ -204,6 +290,12 @@ func (h *Handler) PutPricingMaster(w http.ResponseWriter, r *http.Request) {
 	if rawTiers, ok := in["lead_credit_tiers"]; ok {
 		in["lead_credit_tiers"] = tierMap(rawTiers)
 	}
+	if rawPrices, ok := in["ad_click_prices"]; ok {
+		in["ad_click_prices"] = adClickPrices(rawPrices)
+	}
+	if rawDays, ok := in["settlement_days"]; ok {
+		in["settlement_days"] = settlementDays(rawDays)
+	}
 	tx := pmw.GetTx(r.Context())
 	if tx == nil {
 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
@@ -223,6 +315,8 @@ func (h *Handler) PutPricingMaster(w http.ResponseWriter, r *http.Request) {
 		merged[k] = v
 	}
 	merged["lead_credit_tiers"] = tierMap(merged["lead_credit_tiers"])
+	merged["ad_click_prices"] = adClickPrices(merged["ad_click_prices"])
+	merged["settlement_days"] = settlementDays(merged["settlement_days"])
 	body, err := json.Marshal(merged)
 	if err != nil {
 		phttp.Error(w, http.StatusBadRequest, "invalid body")

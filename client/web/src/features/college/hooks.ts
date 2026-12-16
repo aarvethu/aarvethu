@@ -418,6 +418,15 @@ export interface SponsorClick {
   credits_spent: number;
 }
 
+// One advertisement product from the AY 2027–28 click price card
+// (server SponsorSummary.placements, read from pricing_master.ad_click_prices).
+export interface SponsorPlacement {
+  placement: string;
+  label: string;
+  click_price: number;
+  legacy: boolean;
+}
+
 export interface SponsorSummary {
   sponsored: boolean;
   balance: number;
@@ -425,6 +434,9 @@ export interface SponsorSummary {
   credits_spent_total: number;
   organic_clicks_30d: number;
   sponsored_clicks_30d: number;
+  min_credit_purchase?: number;
+  max_credit_purchase?: number;
+  placements?: SponsorPlacement[];
   clicks: SponsorClick[];
 }
 
@@ -661,6 +673,60 @@ export function useBillingSummary(enabled = true) {
     queryFn: () => api(`/college/billing`),
     enabled,
     select: normalizeBilling,
+  });
+}
+
+// ─── Monthly consolidated billing report (AY 2027–28) ────────────────────────
+// One calendar month over the separate credits ledger and settlement ledger:
+// the college's share, the AARVETHU charge deducted from it, and the payout
+// cycles that closed.
+export interface BillingMonthly {
+  month: string;
+  college_name?: string;
+  credits_purchased: number;
+  credits_spent: number;
+  spent_by_kind: Record<string, number>;
+  purchased_amount: number;
+  college_earned: number;
+  platform_charges: number;
+  application_fees: number;
+  admission_fees: number;
+  application_charge: number;
+  admission_charge: number;
+  payouts_settled: number;
+  payouts_pending: number;
+  ledger: BillingLedgerEntry[];
+  invoices: BillingInvoice[];
+}
+
+function normalizeBillingMonthly(raw: Partial<BillingMonthly>): BillingMonthly {
+  return {
+    month: raw.month ?? '',
+    college_name: raw.college_name,
+    credits_purchased: raw.credits_purchased ?? 0,
+    credits_spent: raw.credits_spent ?? 0,
+    spent_by_kind: raw.spent_by_kind ?? {},
+    purchased_amount: raw.purchased_amount ?? 0,
+    college_earned: raw.college_earned ?? 0,
+    platform_charges: raw.platform_charges ?? 0,
+    application_fees: raw.application_fees ?? 0,
+    admission_fees: raw.admission_fees ?? 0,
+    application_charge: raw.application_charge ?? 0,
+    admission_charge: raw.admission_charge ?? 0,
+    payouts_settled: raw.payouts_settled ?? 0,
+    payouts_pending: raw.payouts_pending ?? 0,
+    ledger: raw.ledger ?? [],
+    invoices: raw.invoices ?? [],
+  };
+}
+
+// GET /college/billing/monthly?month=YYYY-MM — the monthly consolidated report.
+export function useBillingMonthly(month: string, enabled = true) {
+  return useQuery<Partial<BillingMonthly>, Error, BillingMonthly>({
+    queryKey: ['college-billing-monthly', month],
+    queryFn: () => api(`/college/billing/monthly?month=${encodeURIComponent(month)}`),
+    enabled,
+    select: normalizeBillingMonthly,
   });
 }
 

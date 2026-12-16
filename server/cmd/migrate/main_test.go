@@ -70,6 +70,14 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		// redefines SECURITY DEFINER functions reassigned to neondb_owner.
 		"116_sponsor_campaign_enums.sql",
 		"117_sponsor_campaigns.sql",
+		// 118 alters owner-owned system.app_config and
+		// catalog.sponsor_campaigns and (re)defines SECURITY DEFINER money
+		// readers reassigned to neondb_owner.
+		"118_v4_college_partner_commercial_model.sql",
+		// 119 creates the FORCE-RLS catalog.college_contract_terms table with
+		// a FK to owner-owned catalog.colleges and (re)defines SECURITY
+		// DEFINER money readers reassigned to neondb_owner.
+		"119_v4_partner_contract_terms.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {

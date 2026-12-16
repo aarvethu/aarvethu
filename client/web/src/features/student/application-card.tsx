@@ -158,11 +158,11 @@ export const StudentApplicationCard: React.FC<{
   // retired. A missing fee blocks the pay CTA below.
   const admissionFee = Math.max(0, Math.round(Number(college?.admission?.admission_fee) || 0));
   const admissionFeeSet = admissionFee > 0;
-  // Application fee model (target flow guide §11): the college sets its own fee
-  // (₹0–750) plus a flat ₹15 AARVETHU platform fee. Mirrors apply-wizard + the server.
+  // Application fee model (AY 2027–28 deduction model): the student pays the
+  // college's listed fee (₹0–750) only. AARVETHU's ₹250 application service
+  // charge is deducted from that fee, never added. Mirrors apply-wizard + the server.
   const collegeAppFee = Math.max(0, Math.min(MAX_COLLEGE_APPLICATION_FEE, Math.round(Number(college?.admission?.application_fee) || 0)));
-  const platformAppFee = 15;
-  const applicationFee = college && course ? collegeAppFee + platformAppFee : 0;
+  const applicationFee = college && course ? collegeAppFee : 0;
   const payMeta: PayMeta | undefined =
     college && course
       ? {
@@ -196,8 +196,8 @@ export const StudentApplicationCard: React.FC<{
       `Amount paid: ${fmtMoney(p.amount)}`,
       ...(p.type === 'application_fee' && app.application_fee_amount
         ? [
-            `  College fee: ${fmtMoney(app.application_fee_college || 0)}`,
-            `  AARVETHU platform fee: ${fmtMoney(app.application_fee_platform || 0)}`,
+            `  College receives: ${fmtMoney(app.application_fee_college || 0)}`,
+            `  AARVETHU service charge (deducted from the college fee): ${fmtMoney(app.application_fee_platform || 0)}`,
           ]
         : []),
       `Status: ${p.status.toUpperCase()}`,

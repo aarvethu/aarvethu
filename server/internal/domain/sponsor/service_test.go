@@ -19,8 +19,8 @@ func TestTopUpBounds(t *testing.T) {
 }
 
 func TestTopUpBoundaryConstants(t *testing.T) {
-	if MinTopUp != 50 || MaxTopUp != 10000 {
-		t.Fatalf("unexpected top-up bounds: %d..%d (must match sponsor_config defaults)", MinTopUp, MaxTopUp)
+	if MinTopUp != 2000 || MaxTopUp != 10000 {
+		t.Fatalf("unexpected top-up bounds: %d..%d (must match the ₹2,000 minimum credit purchase)", MinTopUp, MaxTopUp)
 	}
 }
 
@@ -28,12 +28,22 @@ func TestCampaignConstantsMatchSQL(t *testing.T) {
 	if MinCampaignBudget != 50 || MaxCampaignBudget != 1000000 || MaxCampaignDays != 365 {
 		t.Fatalf("unexpected campaign bounds: %d..%d / %d days", MinCampaignBudget, MaxCampaignBudget, MaxCampaignDays)
 	}
-	if len(Placements) != 3 {
-		t.Fatalf("expected 3 placements, got %v", Placements)
+	if len(Placements) != 5 {
+		t.Fatalf("expected the 5 AY 2027–28 ad products, got %v", Placements)
 	}
-	for _, p := range []string{"search_top", "college_card", "homepage_premium"} {
+	for _, p := range []string{
+		"sponsored_search", "course_promotion", "regional_promotion",
+		"homepage_featured", "premium_homepage_banner",
+	} {
 		if !ValidPlacement(p) {
 			t.Errorf("placement %q must be valid", p)
+		}
+	}
+	// The three V16 placements stay readable for stored campaigns and are
+	// never newly creatable.
+	for _, p := range LegacyPlacements {
+		if ValidPlacement(p) {
+			t.Errorf("legacy placement %q must not be creatable", p)
 		}
 	}
 	if ValidPlacement("sidebar") {
@@ -53,7 +63,7 @@ func TestNormalizeCampaignInput(t *testing.T) {
 	today := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
 	valid := CreateCampaignRequest{
 		Name:          "  December UG push  ",
-		Placement:     "search_top",
+		Placement:     "sponsored_search",
 		TargetState:   " Karnataka ",
 		TargetCourse:  " B.Tech CSE ",
 		BudgetCredits: 500,
@@ -65,7 +75,7 @@ func TestNormalizeCampaignInput(t *testing.T) {
 	if problem != "" {
 		t.Fatalf("valid campaign rejected: %s", problem)
 	}
-	if got.Name != "December UG push" || got.Placement != "search_top" ||
+	if got.Name != "December UG push" || got.Placement != "sponsored_search" ||
 		got.TargetState != "Karnataka" || got.TargetCourse != "B.Tech CSE" {
 		t.Fatalf("input was not trimmed: %+v", got)
 	}
@@ -78,6 +88,7 @@ func TestNormalizeCampaignInput(t *testing.T) {
 		{"short name", func(c *CreateCampaignRequest) { c.Name = " A " }, "name"},
 		{"long name", func(c *CreateCampaignRequest) { c.Name = strings.Repeat("a", 121) }, "name"},
 		{"bad placement", func(c *CreateCampaignRequest) { c.Placement = "sidebar" }, "placement"},
+		{"legacy placement", func(c *CreateCampaignRequest) { c.Placement = "search_top" }, "placement"},
 		{"low budget", func(c *CreateCampaignRequest) { c.BudgetCredits = MinCampaignBudget - 1 }, "budget"},
 		{"high budget", func(c *CreateCampaignRequest) { c.BudgetCredits = MaxCampaignBudget + 1 }, "budget"},
 		{"long audience", func(c *CreateCampaignRequest) { c.TargetState = strings.Repeat("x", 81) }, "audience"},

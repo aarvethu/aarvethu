@@ -115,6 +115,12 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Put("/trust-rules", h.PutTrustRules)
 		r.Get("/pricing-master", h.GetPricingMaster)
 		r.Put("/pricing-master", h.PutPricingMaster)
+		// Founding 100 partner contract terms (migration 119) — the agreed
+		// money terms one college partner keeps. Read is admin/support; write
+		// and clear are super admin only.
+		r.Get("/partner-contracts", h.GetPartnerContracts)
+		r.Put("/partner-contracts/{id}", h.PutPartnerContract)
+		r.Delete("/partner-contracts/{id}", h.DeletePartnerContract)
 		r.Get("/payouts", h.ListPayouts)
 		r.Post("/payouts/{id}/approve", h.ApprovePayout)
 		r.Post("/payouts/{id}/settle", h.SettlePayout)

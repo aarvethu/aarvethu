@@ -758,8 +758,9 @@ func (r *Repository) GetCancellationDays(ctx context.Context, tx pgx.Tx, college
 }
 
 // GetCollegeApplicationFee returns the college's own application fee
-// (catalog.college_admission.application_fee), 0 when unset. The platform adds
-// a flat AARVETHU fee on top.
+// (catalog.college_admission.application_fee), 0 when unset. The student pays
+// exactly this fee — AARVETHU's service charge is deducted from it, never
+// added on top (AY 2027–28 deduction model).
 func (r *Repository) GetCollegeApplicationFee(ctx context.Context, tx pgx.Tx, collegeID string) (float64, error) {
 	var fee float64
 	err := tx.QueryRow(ctx, `
@@ -769,6 +770,18 @@ func (r *Repository) GetCollegeApplicationFee(ctx context.Context, tx pgx.Tx, co
 		return 0, nil
 	}
 	return fee, err
+}
+
+// PlatformCharge returns the AARVETHU service charge deducted from a paid
+// college fee: ₹250 on a paid application fee, ₹750 on a paid admission fee.
+// kind is "application" or "admission". The college's agreed contract terms
+// (Founding 100 grandfathering, migration 119) win over the platform default
+// in pricing_master. The SQL reader is SECURITY DEFINER because the contract
+// table and pricing_master are not readable from the student's payment.
+func (r *Repository) PlatformCharge(ctx context.Context, tx pgx.Tx, collegeID, kind string) (float64, error) {
+	var charge float64
+	err := tx.QueryRow(ctx, `SELECT crm.fn_platform_charge_for($1::uuid, $2)`, collegeID, kind).Scan(&charge)
+	return charge, err
 }
 
 // InsertCollegeEarning appends the college's split of a paid application fee to
@@ -955,8 +968,10 @@ func (r *Repository) DecrementSeat(ctx context.Context, tx pgx.Tx, courseID stri
 
 // GetCollegeAdmissionFee returns the college's listed admission fee
 // (catalog.college_admission.admission_fee), or nil when the college has not
-// published one. The listed fee is charged 100% to the college (user-directed
-// 2026-09-28); the retired round(tuition × 0.1) formula is gone.
+// published one. The student pays exactly this fee (user-directed 2026-09-28);
+// AARVETHU deducts its confirmed admission charge from it before settling the
+// balance to the college (AY 2027–28 deduction model). The retired
+// round(tuition × 0.1) formula is gone.
 func (r *Repository) GetCollegeAdmissionFee(ctx context.Context, tx pgx.Tx, collegeID string) (*float64, error) {
 	var fee *float64
 	err := tx.QueryRow(ctx, `

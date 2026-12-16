@@ -2,6 +2,7 @@ package billing
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -120,17 +121,19 @@ func (r *Repository) Summary(ctx context.Context, tx pgx.Tx, collegeID, userID s
 	}
 
 	// Earnings math mirrors catalog.college_portal_repository.PortalEarnings:
-	// the college share clears a settlement lock first (target flow guide §10 —
-	// application fee 3 days, admission fee 5 days); only unlocked money counts
-	// toward the next payout, and locked money is reported separately. The next
-	// payout date is the last cycle end + the weekly interval. Duplicated
-	// deliberately here to keep billing self-contained (same numbers, same rule).
+	// the college share clears a settlement lock first, and the lock length is
+	// the AY 2027–28 policy's (application fee settles in 5 days, admission
+	// fee reserves for 3 days — pricing_master.settlement_days through
+	// catalog.fn_settlement_days); only unlocked money counts toward the next
+	// payout, and locked money is reported separately. The next payout date is
+	// the last cycle end + the weekly interval. Duplicated deliberately here to
+	// keep billing self-contained (same rule, same reader).
 	var lastEnd string
 	if err := tx.QueryRow(ctx, `
 		WITH e AS (
 			SELECT e.college_amount, e.created_at,
-			       e.created_at + CASE WHEN p.type::text = 'admission_fee'
-			                           THEN interval '5 days' ELSE interval '3 days' END AS eligible_at
+			       e.created_at + make_interval(
+			           days => catalog.fn_settlement_days_for(e.college_id, p.type::text)) AS eligible_at
 			FROM catalog.college_earnings e
 			LEFT JOIN admissions.payments p ON p.id = e.payment_id
 			WHERE e.college_id = $1::uuid
@@ -158,8 +161,8 @@ func (r *Repository) Summary(ctx context.Context, tx pgx.Tx, collegeID, userID s
 		SELECT e.created_at::text, COALESCE(a.app_number, ''),
 		       e.college_amount, e.platform_amount, e.txn_id,
 		       COALESCE(p.type::text, 'application_fee'),
-		       (e.created_at + CASE WHEN p.type::text = 'admission_fee'
-		                            THEN interval '5 days' ELSE interval '3 days' END)::text
+		       (e.created_at + make_interval(
+		           days => catalog.fn_settlement_days_for(e.college_id, p.type::text)))::text
 		FROM catalog.college_earnings e
 		LEFT JOIN admissions.applications a ON a.id = e.application_id
 		LEFT JOIN admissions.payments p ON p.id = e.payment_id
@@ -241,4 +244,156 @@ func nextPayoutDate(lastEnd string, payoutDays int) string {
 		return nowUTC().AddDate(0, 0, payoutDays).Format("2006-01-02")
 	}
 	return t.AddDate(0, 0, payoutDays).Format("2006-01-02")
+}
+
+// MonthlyReport assembles one calendar month's consolidated statement for a
+// college (AY 2027–28, "Monthly Consolidated Billing Report"). month is
+// YYYY-MM in UTC, validated by the service before it reaches here.
+//
+// Every figure is a real aggregate over the same tables the billing page
+// reads, so credits and money never mix (policy §5 — separate credit and
+// settlement ledgers):
+//
+//	crm.wallet_txns        the credits ledger (bought and spent)
+//	catalog.college_invoices   credit purchase invoices (money)
+//	catalog.college_earnings   the settlement ledger: the college's share and
+//	                           the AARVETHU charge retained from it
+//	catalog.college_payouts    the settlement ledger (payout cycles)
+func (r *Repository) MonthlyReport(ctx context.Context, tx pgx.Tx, collegeID, userID, month string) (*MonthlyReport, error) {
+	start, err := time.Parse("2006-01", month)
+	if err != nil {
+		return nil, err
+	}
+	end := start.AddDate(0, 1, 0)
+	m := &MonthlyReport{
+		Month:       month,
+		SpentByKind: map[string]int{},
+		Ledger:      []LedgerEntry{},
+		Invoices:    []Invoice{},
+	}
+
+	if err := tx.QueryRow(ctx, `SELECT name FROM catalog.colleges WHERE id = $1::uuid`, collegeID).
+		Scan(&m.CollegeName); err != nil {
+		return nil, err
+	}
+
+	// Credits bought and spent in the month (the credits ledger).
+	if err := tx.QueryRow(ctx, `
+		SELECT COALESCE(SUM(amount) FILTER (WHERE amount > 0), 0),
+		       COALESCE(SUM(-amount) FILTER (WHERE amount < 0), 0)
+		FROM crm.wallet_txns
+		WHERE user_id = $1 AND created_at >= $2 AND created_at < $3`,
+		userID, start, end).Scan(&m.CreditsPurchased, &m.CreditsSpent); err != nil {
+		return nil, err
+	}
+
+	spendRows, err := tx.Query(ctx, `
+		SELECT kind::text, COALESCE(SUM(-amount), 0)
+		FROM crm.wallet_txns
+		WHERE user_id = $1 AND amount < 0 AND created_at >= $2 AND created_at < $3
+		GROUP BY kind`, userID, start, end)
+	if err != nil {
+		return nil, err
+	}
+	for spendRows.Next() {
+		var kind string
+		var total int
+		if err := spendRows.Scan(&kind, &total); err != nil {
+			spendRows.Close()
+			return nil, err
+		}
+		m.SpentByKind[kind] = total
+	}
+	spendRows.Close()
+	if err := spendRows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Money bought in the month: the credit purchase invoices.
+	if err := tx.QueryRow(ctx, `
+		SELECT COALESCE(SUM(total_amount), 0)
+		FROM catalog.college_invoices
+		WHERE college_id = $1::uuid AND created_at >= $2 AND created_at < $3`,
+		collegeID, start, end).Scan(&m.PurchasedAmount); err != nil {
+		return nil, err
+	}
+
+	// Settlement ledger: the college's share and the AARVETHU charge retained
+	// from it, split by the fee the payment was for (application 5-day lock,
+	// admission 3-day lock).
+	if err := tx.QueryRow(ctx, `
+		SELECT COALESCE(SUM(e.college_amount), 0),
+		       COALESCE(SUM(e.platform_amount), 0),
+		       COALESCE(SUM(e.college_amount) FILTER (WHERE p.type::text = 'application_fee'), 0),
+		       COALESCE(SUM(e.college_amount) FILTER (WHERE p.type::text = 'admission_fee'), 0),
+		       COALESCE(SUM(e.platform_amount) FILTER (WHERE p.type::text = 'application_fee'), 0),
+		       COALESCE(SUM(e.platform_amount) FILTER (WHERE p.type::text = 'admission_fee'), 0)
+		FROM catalog.college_earnings e
+		LEFT JOIN admissions.payments p ON p.id = e.payment_id
+		WHERE e.college_id = $1::uuid AND e.created_at >= $2 AND e.created_at < $3`,
+		collegeID, start, end).Scan(&m.CollegeEarned, &m.PlatformCharges,
+		&m.ApplicationFees, &m.AdmissionFees,
+		&m.ApplicationCharge, &m.AdmissionCharge); err != nil {
+		return nil, err
+	}
+
+	// Payout cycles that closed in the month.
+	if err := tx.QueryRow(ctx, `
+		SELECT COALESCE(SUM(amount) FILTER (WHERE status = 'settled'), 0),
+		       COALESCE(SUM(amount) FILTER (WHERE status <> 'settled'), 0)
+		FROM catalog.college_payouts
+		WHERE college_id = $1::uuid AND cycle_end >= $2 AND cycle_end < $3`,
+		collegeID, start, end).Scan(&m.PayoutsSettled, &m.PayoutsPending); err != nil {
+		return nil, err
+	}
+
+	ledgerRows, err := tx.Query(ctx, `
+		SELECT t.created_at::text, t.kind::text, t.note,
+		       COALESCE(t.ref_type, ''),
+		       t.amount, t.balance_after,
+		       COALESCE(inv.invoice_number, '')
+		FROM crm.wallet_txns t
+		LEFT JOIN catalog.college_invoices inv ON inv.id = t.ref_id
+		WHERE t.user_id = $1 AND t.created_at >= $2 AND t.created_at < $3
+		ORDER BY t.created_at DESC`, userID, start, end)
+	if err != nil {
+		return nil, err
+	}
+	for ledgerRows.Next() {
+		var e LedgerEntry
+		var refType string
+		if err := ledgerRows.Scan(&e.CreatedAt, &e.Kind, &e.Description, &refType,
+			&e.Credits, &e.BalanceAfter, &e.InvoiceNumber); err != nil {
+			ledgerRows.Close()
+			return nil, err
+		}
+		e.Reference = refType
+		m.Ledger = append(m.Ledger, e)
+	}
+	ledgerRows.Close()
+	if err := ledgerRows.Err(); err != nil {
+		return nil, err
+	}
+
+	invoiceRows, err := tx.Query(ctx, `
+		SELECT id::text, invoice_number, credits, inr_per_credit, subtotal,
+		       tax_amount, total_amount, status, gateway, txn_id, created_at::text
+		FROM catalog.college_invoices
+		WHERE college_id = $1::uuid AND created_at >= $2 AND created_at < $3
+		ORDER BY created_at DESC`, collegeID, start, end)
+	if err != nil {
+		return nil, err
+	}
+	for invoiceRows.Next() {
+		var inv Invoice
+		if err := invoiceRows.Scan(&inv.ID, &inv.InvoiceNumber, &inv.Credits, &inv.InrPerCredit,
+			&inv.Subtotal, &inv.TaxAmount, &inv.TotalAmount, &inv.Status, &inv.Gateway,
+			&inv.TxnID, &inv.CreatedAt); err != nil {
+			invoiceRows.Close()
+			return nil, err
+		}
+		m.Invoices = append(m.Invoices, inv)
+	}
+	invoiceRows.Close()
+	return m, invoiceRows.Err()
 }

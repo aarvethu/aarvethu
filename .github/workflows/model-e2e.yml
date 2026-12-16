@@ -1,0 +1,137 @@
+name: Commercial model — build, simulate, e2e
+
+# The AARVETHU College Partner Commercial Model 2027–28 (migrations 118/119)
+# is proved three ways on GitHub, because this device has no shell:
+#
+#   build     Go build of the whole server + the shipped Next.js build.
+#   simulate  The pure-Go policy simulation (no database): the deduction split
+#             over every fee from ₹0 to ₹10,000, the campaign budget never
+#             overspending, the Founding 100 contract override, and a balanced
+#             month on both ledgers.
+#   e2e       A real Postgres 16 + Valkey 8 stack (the docker-compose image
+#             and credentials), every migration and the seed applied through
+#             `go run ./cmd/migrate --local`, then the real HTTP API driven
+#             as the seeded student, college and super admin.
+#
+# `make verify` stays the unit gate (.github/workflows/verify.yml); this
+# workflow adds the database-backed end-to-end evidence the unit gate cannot
+# produce.
+on:
+  pull_request:
+  push:
+    branches:
+      - 'ai/**'
+      - 'feat/**'
+      - 'fix/**'
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: model-e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+  NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api' }}
+  NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000' }}
+
+jobs:
+  build:
+    name: Build (server + web)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Go build
+        run: cd server && go build ./...
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: client/web/package-lock.json
+      - name: Web install + build
+        run: cd client/web && npm ci && npm run build
+
+  simulate:
+    name: Simulate the commercial model
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Policy simulation (no database)
+        run: cd server && go test ./internal/simulation/... -v -count=1
+
+  e2e:
+    name: End-to-end (Postgres 16 + Valkey 8 + HTTP API)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The same images and credentials as docker-compose.yml, so the CI stack
+    # is the local stack rather than a second, different one.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: aarvethu
+          POSTGRES_PASSWORD: aarvethu
+          POSTGRES_DB: aarvethu
+          POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C.UTF-8'
+        ports:
+          - '5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U aarvethu -d aarvethu"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports:
+          - '6379:6379'
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # A development stack: ENV=development makes the external integration
+      # keys (R2, payment gateway) optional, so the mock gateway runs. The
+      # JWT secret is a throwaway literal (never a real secret) — the e2e test
+      # signs its own access tokens with it.
+      ENV: development
+      DB_DSN: postgres://aarvethu_app:aarvethu@localhost:5432/aarvethu?sslmode=disable
+      DB_MAINT_DSN: postgres://aarvethu:aarvethu@localhost:5432/aarvethu?sslmode=disable
+      VALKEY_ADDR: localhost:6379
+      VALKEY_PASSWORD: ''
+      VALKEY_TLS: 'false'
+      JWT_SECRET: ci-e2e-throwaway-jwt-secret-32bytes
+      AARVETHU_E2E: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Create the runtime app role
+        run: |
+          PGPASSWORD=aarvethu psql -h localhost -U aarvethu -d aarvethu -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'aarvethu_app') THEN
+              CREATE ROLE aarvethu_app LOGIN PASSWORD 'aarvethu';
+            END IF;
+          END $$;
+          GRANT USAGE ON SCHEMA public TO aarvethu_app;
+          SQL
+      - name: Apply every migration + the seed (local stack)
+        run: cd server && go run ./cmd/migrate/ --local
+      - name: End-to-end commercial model
+        run: cd server && go test -tags=e2e ./internal/e2e/... -v -count=1

@@ -55,7 +55,9 @@
 
  // College fee caps. Mirror the server's maxCollegeApplicationFee /
  // maxCollegeAdmissionFee (college_portal_service.go) and the 062 CHECK
- // constraints; the platform adds a flat ₹15 on top of the application fee.
+ // constraints. AY 2027–28 deduction model: the student pays the college's
+// listed fee only; AARVETHU deducts its ₹250 application service charge and
+// ₹750 confirmed admission charge from that fee, never on top of it.
  export const MAX_COLLEGE_APPLICATION_FEE = 750;
  export const MAX_COLLEGE_ADMISSION_FEE = 10000;
  
