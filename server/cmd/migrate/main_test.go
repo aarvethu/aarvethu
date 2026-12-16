@@ -65,6 +65,11 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		// owner-owned platform.users, ALTERs owner-owned crm tables and
 		// (re)defines SECURITY DEFINER functions reassigned to neondb_owner.
 		"115_v4_guide_billing_model.sql",
+		// 116 alters the owner-owned crm_wallet_kind enum; 117 creates
+		// FORCE-RLS catalog tables with FKs to owner-owned platform.users and
+		// redefines SECURITY DEFINER functions reassigned to neondb_owner.
+		"116_sponsor_campaign_enums.sql",
+		"117_sponsor_campaigns.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {

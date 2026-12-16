@@ -2,8 +2,12 @@ package sponsor
 
 import (
 	"context"
+	"errors"
+	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/aarvethu/server/internal/domain/credits"
 	"github.com/aarvethu/server/internal/integration/payment"
@@ -78,8 +82,88 @@ func (s *Service) TopUp(ctx context.Context, tx pgx.Tx, userID, collegeID string
 
 // RecordCardClick is called by the guide lead event inside the same transaction,
 // so a student's single click both announces the lead and bills (or records as
-// organic) the sponsored placement.
+// organic) the sponsored placement. A live campaign is billed from its reserved
+// budget first (migration 117); the legacy flag is the fallback.
 func (s *Service) RecordCardClick(ctx context.Context, tx pgx.Tx, studentID, collegeID, courseID, source string) error {
 	_, _, _, err := s.repo.RecordCardClick(ctx, tx, studentID, collegeID, courseID, source)
+	return err
+}
+
+// Campaigns lists the college's campaigns after sweeping lifecycle transitions.
+func (s *Service) Campaigns(ctx context.Context, tx pgx.Tx, collegeID string) ([]Campaign, error) {
+	return s.repo.Campaigns(ctx, tx, collegeID)
+}
+
+// CreateCampaign validates the form, reserves the budget from the shared wallet
+// and inserts the campaign as pending moderation.
+func (s *Service) CreateCampaign(ctx context.Context, tx pgx.Tx, userID, collegeID string, in CreateCampaignRequest) (*Campaign, error) {
+	norm, problem := NormalizeCampaignInput(in, time.Now().UTC())
+	if problem != "" {
+		return nil, phttp.NewBadRequest(problem)
+	}
+	c, err := s.repo.CreateCampaign(ctx, tx, collegeID, userID, norm)
+	if err != nil {
+		return nil, campaignError(err)
+	}
+	return c, nil
+}
+
+// CampaignAction pauses, resumes or cancels a college-owned campaign. Cancel
+// (and an expired resume) releases the unused reserved budget to the wallet.
+func (s *Service) CampaignAction(ctx context.Context, tx pgx.Tx, collegeID, campaignID, action string) (*CampaignActionResult, error) {
+	if !ValidCampaignAction(action) {
+		return nil, phttp.NewBadRequest("invalid campaign action")
+	}
+	status, released, err := s.repo.CampaignAction(ctx, tx, collegeID, campaignID, action)
+	if err != nil {
+		return nil, campaignError(err)
+	}
+	return &CampaignActionResult{Status: status, Released: released}, nil
+}
+
+// StaffCampaigns returns the admin/support moderation queue.
+func (s *Service) StaffCampaigns(ctx context.Context, tx pgx.Tx, status string) ([]Campaign, error) {
+	return s.repo.StaffCampaigns(ctx, tx, status)
+}
+
+// ModerateCampaign approves or rejects a pending campaign (staff roles).
+func (s *Service) ModerateCampaign(ctx context.Context, tx pgx.Tx, campaignID string, in ModerateCampaignRequest) (*CampaignActionResult, error) {
+	decision := strings.TrimSpace(in.Decision)
+	if decision != "approve" && decision != "reject" {
+		return nil, phttp.NewBadRequest("decision must be approve or reject")
+	}
+	note := strings.TrimSpace(in.Note)
+	if len([]rune(note)) > 500 {
+		return nil, phttp.NewBadRequest("moderation note must be 500 characters or fewer")
+	}
+	status, released, err := s.repo.ModerateCampaign(ctx, tx, campaignID, decision, note)
+	if err != nil {
+		return nil, campaignError(err)
+	}
+	return &CampaignActionResult{Status: status, Released: released}, nil
+}
+
+// campaignError maps the SQL function's error codes to the API errors the
+// campaign console expects (never a bare 500 for a rule the user can fix).
+func campaignError(err error) error {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return err
+	}
+	switch pgErr.Code {
+	case "23505":
+		return phttp.NewConflict("A campaign is already reserved or live for this placement.")
+	case "P0001":
+		if strings.Contains(pgErr.Message, "insufficient") {
+			return phttp.NewConflict("Insufficient AARVETHU Credits for that budget.")
+		}
+		return phttp.NewConflict(pgErr.Message)
+	case "22023":
+		return phttp.NewBadRequest(pgErr.Message)
+	case "P0002":
+		return phttp.NewNotFound(pgErr.Message)
+	case "42501":
+		return phttp.NewForbidden("You cannot change this campaign.")
+	}
 	return err
 }

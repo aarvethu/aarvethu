@@ -139,6 +139,7 @@ export const ADMIN_SHELL: RoleShellConfig = {
     { id: 'guide-routing', label: 'Guide Routing', icon: I.Send, group: 'Pipeline' },
 
     { id: 'growth', label: 'Growth', icon: I.Award, group: 'Growth & Catalog' },
+    { id: 'sponsor-campaigns', label: 'Sponsor Campaigns', icon: I.Rocket, group: 'Growth & Catalog' },
     { id: 'schema', label: 'Profile Schema', icon: I.Layers, group: 'Growth & Catalog' },
     { id: 'categories', label: 'Categories', icon: I.Layers, group: 'Growth & Catalog' },
     // Course Catalog (migration 086) — the platform-owned degree + branch +
@@ -182,6 +183,7 @@ export const SUPPORT_SHELL: RoleShellConfig = {
   nav: [
     { id: 'colleges', label: 'College Management', icon: I.Building },
     { id: 'guides', label: 'Guides', icon: I.Users },
+    { id: 'sponsor-campaigns', label: 'Sponsor Campaigns', icon: I.Rocket },
     { id: 'questions', label: 'Questions', icon: I.Chat },
     { id: 'reviews', label: 'Reviews', icon: I.Star },
     { id: 'creatives', label: 'Creatives', icon: I.Camera },

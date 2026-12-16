@@ -6,6 +6,57 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-10 — Sponsor Campaign Engine + SVG Flow Guides
+
+**Request.** Implement the V16 sponsor campaign engine (per-click budget only):
+college creates a campaign (placement → location/course audience → budget and
+dates → reserve credits → admin/support moderation → scheduled/live → each
+valid click consumes the reserved budget → pause at zero → release unused
+budget), plus SVG character flow guidance on all consoles.
+
+**Files.** `server/migrations/116_sponsor_campaign_enums.sql`,
+`server/migrations/117_sponsor_campaigns.sql`,
+`server/internal/platform/db/schema.go`, `server/cmd/migrate/main.go`,
+`server/cmd/migrate/main_test.go`, `server/internal/domain/sponsor/*.go`,
+`client/web/src/components/flow-guide.tsx`,
+`client/web/src/features/college/{hooks.ts,tabs/sponsor.tsx,college-area.tsx}`,
+`client/web/src/features/admin/{hooks.ts,admin-area.tsx,sponsor-campaigns-panel.tsx}`,
+`client/web/src/features/support/{hooks.ts,support-area.tsx,sponsor-campaigns-panel.tsx}`,
+`client/web/src/features/guide/guide-area.tsx`,
+`client/web/src/features/student/dashboard.tsx`,
+`client/web/src/components/nav-config.ts`, this entry.
+
+**What.** Migrations 116/117 add `sponsor_reserve`/`sponsor_release` wallet
+kinds, `catalog.sponsor_campaigns` (one reserved/live per college + placement,
+no oversell) and append-only `catalog.sponsor_campaign_clicks`, plus SECURITY
+DEFINER functions for create+reserve, pause/resume/cancel (release), staff
+moderation, lifecycle sweep and campaign click billing. The existing
+`fn_record_college_card_click` bills a live campaign first and falls back to
+the legacy flag. The Go sponsor domain gains campaign validation, repository,
+service and routes: college `GET/POST /api/college/sponsor/campaigns` and
+`pause|resume|cancel`, staff `GET /api/admin/sponsor-campaigns` and
+`POST /api/admin/sponsor-campaigns/{id}/moderate`. The web Sponsor tab gains
+the 4-step campaign wizard with budget progress and pause/resume/cancel, the
+Super Admin and Support consoles gain the moderation queue, and every console
+(student, guide, college, admin, support) renders the SVG flow-guide character
+with a 2–3 word label.
+
+**Why.** Matches V16 and the user's choice of per-click budget campaigns only;
+credits are reserved up front so a campaign can never overspend, and unused
+budget returns on rejection, cancellation or expiry.
+
+**Preserved.** Legacy sponsor top-up and `sponsored` flag stay as the fallback
+when a college has no campaign; student identity is never exposed; organic
+clicks stay free; sponsorship never affects the AARVETHU Score; existing
+sponsor bounds, billing, RLS and migration append-only rules unchanged.
+
+**Roadmap blocker / not verified.** No shell in this harness, so `make verify`
+(Go build/vet/test, Next build/tsc/lint) and the DB migration run were not
+executed; they are proven by the `Verify` workflow once pushed. Fixed
+daily-rate placements from the V4 rate card are intentionally not included.
+
+---
+
 ## 2026-12-09 — One gate: `make verify`, one `verify` job, agent guardrails
 
 **Request.** Set up a deterministic verification pipeline and agent guardrails so

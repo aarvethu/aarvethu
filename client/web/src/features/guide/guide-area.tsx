@@ -4,6 +4,7 @@
 "use client";
 
 import { LuminaPageShell } from "@/components/ui/student-page-shell";
+import { FlowGuide } from "@/components/flow-guide";
 import { useRoleGate } from "@/components/need-login";
 import { useTabParam } from "@/lib/use-tab-param";
 
@@ -65,6 +66,7 @@ export function GuideArea() {
           to an application ready for payment.
         </p>
       </div>
+      <FlowGuide scene="guide" />
       {content}
     </LuminaPageShell>
   );

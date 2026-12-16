@@ -12,8 +12,10 @@
  import { LuminaPageShell } from '@/components/ui/student-page-shell';
  import { CollegeManagement } from './college-management';
  import { GuidesPanel } from './guides-panel';
+ import { SponsorCampaignsPanel } from './sponsor-campaigns-panel';
+ import { FlowGuide } from '@/components/flow-guide';
 
- const TABS = ['colleges', 'guides', 'questions', 'reviews', 'kyc', 'sla', 'refunds', 'creatives', 'disputes', 'external'] as const;
+ const TABS = ['colleges', 'guides', 'sponsor-campaigns', 'questions', 'reviews', 'kyc', 'sla', 'refunds', 'creatives', 'disputes', 'external'] as const;
 
  export function SupportArea() {
    const gate = useRoleGate('support');
@@ -28,9 +30,10 @@
        <h1 className="type-h1 mb-2" style={{ color: T.trust }}>
          Support / Admin
        </h1>
-       <p className="text-sm mb-5" style={{ color: C.body }}>
+       <p className="text-sm mb-4" style={{ color: C.body }}>
          Logged in as {gate.user?.name}
        </p>
+       <FlowGuide scene="support" className="mb-4" />
        <div className="flex gap-2 mb-6 border-b overflow-x-auto" style={{ borderColor: C.border }}>
          {TABS.map((t) => (
            <button
@@ -48,6 +51,7 @@
        </div>
        {tab === 'colleges' && <CollegeManagement />}
        {tab === 'guides' && <GuidesPanel />}
+       {tab === 'sponsor-campaigns' && <SponsorCampaignsPanel />}
        {tab === 'questions' && <TicketsPanel />}
        {tab === 'reviews' && <ReviewModerationPanel />}
        {tab === 'kyc' && <KycQueuePanel />}

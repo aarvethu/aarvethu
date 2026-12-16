@@ -9,6 +9,7 @@
 import { useMemo, useState } from 'react';
 import { Btn, EmptyState, Field, Modal, TInput } from '@/components/ui';
 import { I } from '@/components/ui/icons';
+import { FlowGuide } from '@/components/flow-guide';
 import {
   StudentCard,
   StudentCardHeader,
@@ -17,11 +18,25 @@ import {
 import {
   StudentBadge,
   StudentInlineError,
+  StudentProgress,
   StudentSkeleton,
 } from '@/components/ui/student-feedback';
 import { PrimaryStatTile } from '@/components/ui/student-stats';
-import { useSponsorSummary, useSponsorTopUp, useBillingSummary } from '@/features/college/hooks';
-import type { SponsorClick, SponsorSummary, BillingInvoice } from '@/features/college/hooks';
+import {
+  useSponsorSummary,
+  useSponsorTopUp,
+  useSponsorCampaigns,
+  useCreateSponsorCampaign,
+  useSponsorCampaignAction,
+  useBillingSummary,
+} from '@/features/college/hooks';
+import type {
+  SponsorClick,
+  SponsorSummary,
+  SponsorCampaign,
+  CreateSponsorCampaignInput,
+  BillingInvoice,
+} from '@/features/college/hooks';
 import { useToast } from '@/lib/toast-context';
 import { useRouter } from 'next/navigation';
 import { InvoiceDialog } from './invoice-dialog';
@@ -31,6 +46,36 @@ const SOURCE_LABEL: Record<string, string> = {
   profile_view: 'Profile view',
   apply_start: 'Apply start',
 };
+
+// Campaign placement choice: 2–3 word chips only.
+const PLACEMENTS: Array<{ id: string; label: string }> = [
+  { id: 'search_top', label: 'Search top' },
+  { id: 'college_card', label: 'College card' },
+  { id: 'homepage_premium', label: 'Homepage' },
+];
+
+const CAMPAIGN_STATUS: Record<
+  string,
+  { label: string; variant: 'success' | 'warning' | 'danger' | 'info' }
+> = {
+  pending_moderation: { label: 'In review', variant: 'warning' },
+  scheduled: { label: 'Scheduled', variant: 'info' },
+  active: { label: 'Live', variant: 'success' },
+  paused: { label: 'Paused', variant: 'warning' },
+  rejected: { label: 'Rejected', variant: 'danger' },
+  completed: { label: 'Completed', variant: 'info' },
+  cancelled: { label: 'Cancelled', variant: 'info' },
+};
+
+function isoDay(offset = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return d.toISOString().slice(0, 10);
+}
+
+function placementLabel(id: string): string {
+  return PLACEMENTS.find((p) => p.id === id)?.label ?? id;
+}
 
 function dayKey(iso: string): string {
   return new Date(iso).toISOString().slice(5, 10);
@@ -129,15 +174,310 @@ function LedgerCard({ clicks }: { clicks: SponsorClick[] }) {
   );
 }
 
+// CampaignWizard — placement → audience → budget & dates → review/reserve.
+function CampaignWizard({ balance, onDone }: { balance: number; onDone: () => void }) {
+  const create = useCreateSponsorCampaign();
+  const { notify } = useToast();
+  const [step, setStep] = useState(0);
+  const [error, setError] = useState('');
+  const [form, setForm] = useState<CreateSponsorCampaignInput>({
+    name: '',
+    placement: 'search_top',
+    target_state: '',
+    target_course: '',
+    budget_credits: 300,
+    start_date: isoDay(0),
+    end_date: isoDay(14),
+  });
+  const steps = ['Placement', 'Audience', 'Budget', 'Review'];
+
+  const set = <K extends keyof CreateSponsorCampaignInput>(
+    key: K,
+    value: CreateSponsorCampaignInput[K],
+  ) => {
+    setError('');
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  function next() {
+    if (step === 0) {
+      if (form.name.trim().length < 2) return setError('Campaign name needs at least 2 characters.');
+      if (!form.placement) return setError('Pick a placement.');
+    }
+    if (step === 2) {
+      if (form.budget_credits < 50) return setError('Minimum budget is 50 credits.');
+      if (form.budget_credits > balance) return setError('Budget is above your available credits.');
+      if (!form.start_date || !form.end_date) return setError('Pick start and end dates.');
+      if (form.end_date < form.start_date) return setError('End date must be on or after the start date.');
+    }
+    setError('');
+    setStep((s) => Math.min(steps.length - 1, s + 1));
+  }
+
+  function submit() {
+    setError('');
+    create.mutate(form, {
+      onSuccess: (res) => {
+        notify(res.message);
+        onDone();
+      },
+      onError: (err) =>
+        setError(err instanceof Error ? err.message : 'Could not create the campaign.'),
+    });
+  }
+
+  return (
+    <StudentCard>
+      <StudentCardHeader>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide">
+            <I.Rocket size={16} /> New campaign
+          </p>
+          <FlowGuide scene="college" compact />
+        </div>
+        <div className="mt-4 flex items-center gap-2">
+          {steps.map((label, i) => (
+            <div key={label} className="flex flex-1 items-center gap-2">
+              <span
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                  i <= step
+                    ? 'bg-emerald-500 text-white'
+                    : 'bg-lumina-secondary text-lumina-muted-foreground'
+                }`}
+              >
+                {i + 1}
+              </span>
+              <span
+                className={`hidden text-[11px] font-semibold sm:block ${
+                  i === step ? 'text-lumina-foreground' : 'text-lumina-muted-foreground'
+                }`}
+              >
+                {label}
+              </span>
+              {i < steps.length - 1 && <span className="h-px flex-1 bg-lumina-border" />}
+            </div>
+          ))}
+        </div>
+      </StudentCardHeader>
+      <StudentCardContent className="space-y-4">
+        {error && <StudentInlineError>{error}</StudentInlineError>}
+
+        {step === 0 && (
+          <>
+            <Field label="Campaign name" required>
+              <TInput
+                value={form.name}
+                onChange={(e) => set('name', e.target.value)}
+                placeholder="e.g. December UG push"
+                maxLength={120}
+              />
+            </Field>
+            <div>
+              <p className="mb-2 text-xs font-semibold text-lumina-muted-foreground">Placement</p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {PLACEMENTS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => set('placement', p.id)}
+                    className={`rounded-2xl border p-3 text-left transition-colors ${
+                      form.placement === p.id
+                        ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30'
+                        : 'border-lumina-border bg-lumina-secondary'
+                    }`}
+                  >
+                    <span className="block text-sm font-semibold text-lumina-foreground">
+                      {p.label}
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-lumina-muted-foreground">
+                      1 credit / click
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+
+        {step === 1 && (
+          <>
+            <Field label="State or region" hint="Optional">
+              <TInput
+                value={form.target_state}
+                onChange={(e) => set('target_state', e.target.value)}
+                placeholder="e.g. Karnataka"
+                maxLength={80}
+              />
+            </Field>
+            <Field label="Course or discipline" hint="Optional">
+              <TInput
+                value={form.target_course}
+                onChange={(e) => set('target_course', e.target.value)}
+                placeholder="e.g. B.Tech CSE"
+                maxLength={80}
+              />
+            </Field>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <Field label="Budget (credits)" required hint={`Available: ${balance} credits · 1 credit / click`}>
+              <TInput
+                type="number"
+                min={50}
+                max={balance}
+                value={form.budget_credits}
+                onChange={(e) => set('budget_credits', Number(e.target.value))}
+              />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Start date" required>
+                <TInput
+                  type="date"
+                  value={form.start_date}
+                  onChange={(e) => set('start_date', e.target.value)}
+                />
+              </Field>
+              <Field label="End date" required>
+                <TInput
+                  type="date"
+                  value={form.end_date}
+                  onChange={(e) => set('end_date', e.target.value)}
+                />
+              </Field>
+            </div>
+          </>
+        )}
+
+        {step === 3 && (
+          <>
+            <div className="space-y-2 rounded-2xl bg-lumina-secondary p-3 text-sm">
+              {[
+                ['Campaign', form.name || '—'],
+                ['Placement', placementLabel(form.placement)],
+                ['Audience', [form.target_state, form.target_course].filter(Boolean).join(' · ') || 'All India · All courses'],
+                ['Budget', `${form.budget_credits} credits reserved`],
+                ['Dates', `${form.start_date} → ${form.end_date}`],
+              ].map(([label, value]) => (
+                <div key={label} className="flex items-center justify-between gap-3">
+                  <span className="text-lumina-muted-foreground">{label}</span>
+                  <span className="text-right font-semibold text-lumina-foreground">{value}</span>
+                </div>
+              ))}
+            </div>
+            <p className="text-[11px] text-lumina-muted-foreground">
+              Reserved now. Unused credits return if rejected or cancelled.
+            </p>
+          </>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Btn
+            size="sm"
+            variant="outline"
+            disabled={create.isPending}
+            onClick={() => (step === 0 ? onDone() : setStep((s) => s - 1))}
+          >
+            {step === 0 ? 'Cancel' : 'Back'}
+          </Btn>
+          {step < steps.length - 1 ? (
+            <Btn size="sm" onClick={next}>Continue</Btn>
+          ) : (
+            <Btn size="sm" tone="action" disabled={create.isPending} onClick={submit}>
+              {create.isPending ? 'Reserving…' : 'Reserve & submit'}
+            </Btn>
+          )}
+        </div>
+      </StudentCardContent>
+    </StudentCard>
+  );
+}
+
+function CampaignRow({
+  c,
+  busy,
+  onAction,
+}: {
+  c: SponsorCampaign;
+  busy: boolean;
+  onAction: (action: 'pause' | 'resume' | 'cancel') => void;
+}) {
+  const meta = CAMPAIGN_STATUS[c.status] ?? { label: c.status, variant: 'info' as const };
+  const pct = c.budget_credits > 0 ? Math.round((c.spent_credits / c.budget_credits) * 100) : 0;
+  const tone =
+    c.status === 'completed'
+      ? 'positive'
+      : c.status === 'active' || c.status === 'scheduled'
+        ? 'active'
+        : c.status === 'rejected' || c.status === 'cancelled'
+          ? 'stalled'
+          : 'warning';
+  const open = ['pending_moderation', 'scheduled', 'active', 'paused'].includes(c.status);
+
+  return (
+    <div className="rounded-2xl border border-lumina-border bg-lumina-secondary p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-lumina-foreground">{c.name}</p>
+          <p className="mt-0.5 text-[11px] text-lumina-muted-foreground">
+            {placementLabel(c.placement)} · {c.start_date} → {c.end_date}
+          </p>
+        </div>
+        <StudentBadge variant={meta.variant} appearance="solid">{meta.label}</StudentBadge>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+        <span><b className="text-lumina-foreground">{c.remaining_credits}</b> <span className="text-lumina-muted-foreground">left</span></span>
+        <span><b className="text-lumina-foreground">{c.clicks}</b> <span className="text-lumina-muted-foreground">clicks</span></span>
+        <span><b className="text-lumina-foreground">{c.budget_credits}</b> <span className="text-lumina-muted-foreground">budget</span></span>
+        <span><b className="text-lumina-foreground">{c.click_price}</b> <span className="text-lumina-muted-foreground">cr / click</span></span>
+      </div>
+
+      <div className="mt-3">
+        <StudentProgress
+          value={pct}
+          tone={tone}
+          label={`${pct}% of campaign budget used`}
+          className="h-2"
+        />
+      </div>
+
+      {c.moderation_note && (
+        <p className="mt-2 text-[11px] text-lumina-muted-foreground">Note: {c.moderation_note}</p>
+      )}
+
+      {(open || c.status === 'paused') && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {(c.status === 'active' || c.status === 'scheduled') && (
+            <Btn size="sm" variant="outline" disabled={busy} onClick={() => onAction('pause')}>Pause</Btn>
+          )}
+          {c.status === 'paused' && c.remaining_credits > 0 && (
+            <Btn size="sm" variant="outline" disabled={busy} onClick={() => onAction('resume')}>Resume</Btn>
+          )}
+          {open && (
+            <Btn size="sm" variant="outline" tone="danger" disabled={busy} onClick={() => onAction('cancel')}>Cancel</Btn>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SponsorTab() {
   const { data, isLoading, error } = useSponsorSummary();
   const topup = useSponsorTopUp();
   const billing = useBillingSummary();
+  const campaigns = useSponsorCampaigns();
+  const campaignAction = useSponsorCampaignAction();
   const { notify } = useToast();
   const router = useRouter();
   const [credits, setCredits] = useState('100');
   const [invoicesOpen, setInvoicesOpen] = useState(false);
   const [activeInvoice, setActiveInvoice] = useState<BillingInvoice | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [busyCampaign, setBusyCampaign] = useState('');
+  const [cancelTarget, setCancelTarget] = useState<SponsorCampaign | null>(null);
 
   if (isLoading) return <StudentSkeleton className="h-72 rounded-[32px]" />;
   if (error || !data) {
@@ -151,9 +491,12 @@ export function SponsorTab() {
   }
 
   const summary: SponsorSummary = data;
+  const campaignList = campaigns.data?.campaigns ?? [];
 
   return (
     <div className="space-y-5">
+      <FlowGuide scene="college" />
+
       {/* Status */}
       <StudentCard>
         <StudentCardHeader>
@@ -204,6 +547,62 @@ export function SponsorTab() {
           hint="Billed 1 credit each"
         />
       </div>
+
+      {/* Campaigns */}
+      {wizardOpen && (
+        <CampaignWizard balance={summary.balance} onDone={() => setWizardOpen(false)} />
+      )}
+
+      <StudentCard>
+        <StudentCardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide">
+              <I.TrendingUp size={16} /> Campaigns
+            </p>
+            <Btn size="sm" tone="action" onClick={() => setWizardOpen((v) => !v)}>
+              <I.Plus size={14} /> New campaign
+            </Btn>
+          </div>
+        </StudentCardHeader>
+        <StudentCardContent className="space-y-3">
+          {campaignAction.error && (
+            <StudentInlineError>
+              {campaignAction.error instanceof Error ? campaignAction.error.message : 'Campaign action failed.'}
+            </StudentInlineError>
+          )}
+          {campaigns.isLoading ? (
+            <StudentSkeleton className="h-24 rounded-2xl" />
+          ) : campaignList.length === 0 ? (
+            <EmptyState
+              title="No campaigns yet"
+              description="Reserve a budget for a labelled placement."
+              icon={<I.Rocket size={28} />}
+            />
+          ) : (
+            campaignList.map((c) => (
+              <CampaignRow
+                key={c.id}
+                c={c}
+                busy={busyCampaign === c.id}
+                onAction={(act) => {
+                  if (act === 'cancel') {
+                    setCancelTarget(c);
+                    return;
+                  }
+                  setBusyCampaign(c.id);
+                  campaignAction.mutate(
+                    { id: c.id, action: act },
+                    {
+                      onSuccess: () => notify(act === 'pause' ? 'Campaign paused.' : 'Campaign resumed.'),
+                      onSettled: () => setBusyCampaign(''),
+                    },
+                  );
+                }}
+              />
+            ))
+          )}
+        </StudentCardContent>
+      </StudentCard>
 
       {/* Add credits */}
       <StudentCard>
@@ -261,6 +660,40 @@ export function SponsorTab() {
       </StudentCard>
 
       <LedgerCard clicks={summary.clicks} />
+
+      <Modal
+        open={cancelTarget !== null}
+        onClose={() => setCancelTarget(null)}
+        title="Cancel campaign?"
+        wide
+      >
+        <p className="text-sm text-lumina-muted-foreground">
+          Unused reserved credits return to your wallet.
+        </p>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <Btn size="sm" variant="outline" onClick={() => setCancelTarget(null)}>Keep campaign</Btn>
+          <Btn
+            size="sm"
+            tone="danger"
+            disabled={campaignAction.isPending}
+            onClick={() => {
+              if (!cancelTarget) return;
+              const id = cancelTarget.id;
+              setCancelTarget(null);
+              setBusyCampaign(id);
+              campaignAction.mutate(
+                { id, action: 'cancel' },
+                {
+                  onSuccess: (res) => notify(`Campaign cancelled. ${res.released} credits returned.`),
+                  onSettled: () => setBusyCampaign(''),
+                },
+              );
+            }}
+          >
+            Cancel & release credits
+          </Btn>
+        </div>
+      </Modal>
 
       <Modal open={invoicesOpen} onClose={() => setInvoicesOpen(false)} wide title="Credits invoices">
         {(billing.data?.invoices || []).length === 0 ? (

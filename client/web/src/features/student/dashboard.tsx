@@ -19,6 +19,7 @@ import { T, C } from '@/lib/tokens';
 import { Btn, Card, EmptyState } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentPageShell } from '@/components/ui/student-page-shell';
+import { FlowGuide } from '@/components/flow-guide';
 import { StudentCard } from '@/components/ui/student-card';
 import { MyCampusCard, CertificateTracker } from './my-campus';
 import { StudentBadge, StudentSkeleton, studentStatusVariant } from '@/components/ui/student-feedback';
@@ -342,6 +343,7 @@ export function StudentDashboard() {
 
   return (
     <StudentPageShell className="space-y-6">
+      <FlowGuide scene="student" />
       <DashboardHero
         firstName={firstName}
         hasDraft={!!latestDraft}
