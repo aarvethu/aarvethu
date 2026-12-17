@@ -751,7 +751,10 @@ func needsSuperuser(base string) bool {
 		// 121 grants INSERT on catalog.college_earnings to the runtime app
 		// role; only the owner of the 053-created table may grant on it, so
 		// it routes through the owner pool (same reason as 059/098).
-		base == "121_v4_college_earnings_insert_grant.sql"
+		base == "121_v4_college_earnings_insert_grant.sql" ||
+		// 122 creates SECURITY DEFINER readers reassigned to neondb_owner and
+		// grants them to the app role; only the owner may do both.
+		base == "122_v4_college_fee_readers.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

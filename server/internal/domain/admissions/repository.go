@@ -760,15 +760,13 @@ func (r *Repository) GetCancellationDays(ctx context.Context, tx pgx.Tx, college
 // GetCollegeApplicationFee returns the college's own application fee
 // (catalog.college_admission.application_fee), 0 when unset. The student pays
 // exactly this fee — AARVETHU's service charge is deducted from it, never
-// added on top (AY 2027–28 deduction model).
+// added on top (AY 2027–28 deduction model). Read through the SECURITY DEFINER
+// reader (migration 122): the payment runs as the student session, which
+// cannot read college_admission for a college that is not yet published.
 func (r *Repository) GetCollegeApplicationFee(ctx context.Context, tx pgx.Tx, collegeID string) (float64, error) {
 	var fee float64
 	err := tx.QueryRow(ctx, `
-		SELECT COALESCE(application_fee, 0) FROM catalog.college_admission
-		WHERE college_id = $1::uuid`, collegeID).Scan(&fee)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, nil
-	}
+		SELECT COALESCE(catalog.fn_college_application_fee($1::uuid), 0)`, collegeID).Scan(&fee)
 	return fee, err
 }
 
@@ -977,12 +975,11 @@ func (r *Repository) DecrementSeat(ctx context.Context, tx pgx.Tx, courseID stri
 // round(tuition × 0.1) formula is gone.
 func (r *Repository) GetCollegeAdmissionFee(ctx context.Context, tx pgx.Tx, collegeID string) (*float64, error) {
 	var fee *float64
+	// SECURITY DEFINER reader (migration 122): the payment runs as the
+	// student session, which cannot read college_admission for a college
+	// that is not yet published.
 	err := tx.QueryRow(ctx, `
- 		SELECT admission_fee FROM catalog.college_admission
- 		WHERE college_id = $1::uuid`, collegeID).Scan(&fee)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
+		SELECT catalog.fn_college_admission_fee($1::uuid)`, collegeID).Scan(&fee)
 	if err != nil {
 		return nil, err
 	}

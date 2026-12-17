@@ -13,6 +13,7 @@ in GitHub CI and land the AY 2027–28 work on `main` without conflicts.
 
 **Files.** `server/migrations/120_v4_users_display_name.sql`,
 `server/migrations/121_v4_college_earnings_insert_grant.sql`,
+`server/migrations/122_v4_college_fee_readers.sql`,
 `server/migrations/119_v4_partner_contract_terms.sql`,
 `server/migrations/115_v4_guide_billing_model.sql`,
 `server/cmd/migrate/{main.go,main_test.go}`,
@@ -46,7 +47,12 @@ pool because only the table owner may grant. The earnings INSERT is a plain
 INSERT without `ON CONFLICT (payment_id) DO NOTHING`: under the student's
 FORCE-RLS session that clause failed the INSERT check (42501) even though
 the new row satisfies `earnings_student_insert`; `HasPaidPayment` and
-`uk_earnings_payment` keep it idempotent.
+`uk_earnings_payment` keep it idempotent. 122 adds the SECURITY DEFINER
+readers `catalog.fn_college_application_fee` / `…_admission_fee` and the
+payment path reads the college's listed fees through them: as the student
+session the payment cannot read `catalog.college_admission` for a college
+that is not yet published, so the fee silently collapsed to the ₹1 schema
+minimum (same reason 027 reads cutoffs through a definer).
 
 **Why.** A database built from `cmd/migrate --local` alone could not get past
 067 or 105, so the e2e could never run; these are the minimum additions needed
