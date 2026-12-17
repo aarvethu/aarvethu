@@ -330,20 +330,30 @@ func (r *Repository) ClosePayoutCycles(ctx context.Context, tx pgx.Tx, payoutDay
 		if time.Now().UTC().Before(windowEnd) {
 			continue
 		}
+		// The cycle's college share, and when it becomes releasable: after the
+		// last earning in the window has cleared its settlement lock (AY
+		// 2027–28 — application fee 5 days, admission fee 3 days through
+		// catalog.fn_settlement_days).
 		var amount float64
+		var availableAt time.Time
 		if err := tx.QueryRow(ctx, `
-			SELECT COALESCE(sum(college_amount), 0) FROM catalog.college_earnings
-			WHERE college_id = $1::uuid AND created_at >= $2 AND created_at < $3`,
-			p.collegeID, p.lastEnd, windowEnd).Scan(&amount); err != nil {
+			SELECT COALESCE(sum(e.college_amount), 0),
+			       COALESCE(max(e.created_at + make_interval(
+			           days => catalog.fn_settlement_days_for(e.college_id, pay.type::text))), now())
+			FROM catalog.college_earnings e
+			LEFT JOIN admissions.payments pay ON pay.id = e.payment_id
+			WHERE e.college_id = $1::uuid AND e.created_at >= $2 AND e.created_at < $3`,
+			p.collegeID, p.lastEnd, windowEnd).Scan(&amount, &availableAt); err != nil {
 			return created, err
 		}
 		if amount <= 0 {
 			continue
 		}
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO catalog.college_payouts (college_id, cycle_start, cycle_end, amount, status)
-			VALUES ($1::uuid, $2, $3, $4, 'pending')`,
-			p.collegeID, p.lastEnd, windowEnd, amount); err != nil {
+			INSERT INTO catalog.college_payouts
+				(college_id, cycle_start, cycle_end, amount, status, available_at)
+			VALUES ($1::uuid, $2, $3, $4, 'pending', $5)`,
+			p.collegeID, p.lastEnd, windowEnd, amount, availableAt); err != nil {
 			return created, err
 		}
 		created++

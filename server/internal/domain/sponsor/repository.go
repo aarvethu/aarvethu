@@ -18,7 +18,7 @@ func NewRepository() *Repository { return &Repository{} }
 // by RLS to the caller's college; the explicit college_id filter is
 // defense-in-depth (mirrors the catalog search pattern).
 func (r *Repository) Summary(ctx context.Context, tx pgx.Tx, collegeID, userID string) (*Summary, error) {
-	s := &Summary{Clicks: []Click{}}
+	s := &Summary{Clicks: []Click{}, Placements: []AdPlacement{}}
 
 	if err := tx.QueryRow(ctx, `
 		SELECT c.sponsored,
@@ -53,7 +53,54 @@ func (r *Repository) Summary(ctx context.Context, tx pgx.Tx, collegeID, userID s
 		}
 		s.Clicks = append(s.Clicks, c)
 	}
-	return s, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	// The click price card priced for this college partner: its agreed
+	// contract terms first (Founding 100 grandfathering, migration 119), then
+	// the platform price card. Never a hard-coded "1 credit / click".
+	placementRows, err := tx.Query(ctx, `
+		SELECT placement, label, COALESCE(click_price, 0), legacy
+		FROM catalog.fn_ad_placements_for($1::uuid)`, collegeID)
+	if err != nil {
+		return nil, err
+	}
+	defer placementRows.Close()
+	for placementRows.Next() {
+		var p AdPlacement
+		if err := placementRows.Scan(&p.Placement, &p.Label, &p.ClickPrice, &p.Legacy); err != nil {
+			return nil, err
+		}
+		s.Placements = append(s.Placements, p)
+	}
+	if err := placementRows.Err(); err != nil {
+		return nil, err
+	}
+
+	// The minimum credit purchase / recharge floor the console enforces, and
+	// the contract reference when the college keeps agreed terms.
+	if err := tx.QueryRow(ctx, `SELECT crm.fn_min_credit_purchase_for($1::uuid)`, collegeID).
+		Scan(&s.MinCreditPurchase); err != nil {
+		s.MinCreditPurchase = MinTopUp
+	}
+	if err := tx.QueryRow(ctx,
+		`SELECT COALESCE(catalog.fn_college_contract_terms($1::uuid)->>'contract_ref', '')`,
+		collegeID).Scan(&s.ContractRef); err != nil {
+		s.ContractRef = ""
+	}
+	s.MaxCreditPurchase = MaxTopUp
+	return s, nil
+}
+
+// MinCreditPurchase reads the minimum credit purchase / recharge for a college
+// partner (₹2,000 by default, read from pricing_master; the college's agreed
+// contract terms win). The SQL reader is SECURITY DEFINER because neither the
+// contract table nor pricing_master is readable from the college's session.
+func (r *Repository) MinCreditPurchase(ctx context.Context, tx pgx.Tx, collegeID string) (int, error) {
+	var min int
+	err := tx.QueryRow(ctx, `SELECT crm.fn_min_credit_purchase_for($1::uuid)`, collegeID).Scan(&min)
+	return min, err
 }
 
 // SetSponsored flips the placement flag (top-up turns it on; the click function

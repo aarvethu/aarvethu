@@ -1,15 +1,29 @@
 // payment_service.go — application & admission fee payment (M2).
 //
-// Fee amounts (user-directed 2026-09-28):
+// Fee amounts (AY 2027–28, College Partner Commercial Model — deduction
+// model, user-directed):
 //
-//	application_fee = college's listed application_fee (bounded by the
-//	                  Super-Admin profile schema, default ₹1–₹750)
-//	                  + flat AARVETHU platform fee (₹15)
+//	application_fee = the college's listed application_fee (bounded by the
+//	                  Super-Admin profile schema, default ₹0–₹750). The
+//	                  student pays exactly that; AARVETHU deducts its
+//	                  application service charge (₹250) from it and settles
+//	                  the remainder to the college.
 //	admission_fee   = the college's listed admission_fee (bounded by the
-//	                  profile schema, default ₹1–₹10,000), paid 100% to the
-//	                  college. The college must have published a fee; if it
-//	                  has not, the offer card blocks and the API rejects it.
-//	                  The old round(tuition × 0.1) formula is retired.
+//	                  profile schema, default ₹1–₹10,000), paid 100% by the
+//	                  student. AARVETHU deducts its confirmed admission
+//	                  charge (₹750) and settles the remainder. The college
+//	                  must have published a fee; if it has not, the offer
+//	                  card blocks and the API rejects it. The old
+//	                  round(tuition × 0.1) formula is retired.
+//
+// No student-side surcharge exists ("Additional Student Charges – NIL") and
+// no per-admission commission ("Additional Commission – 0%"): the ₹15 flat
+// platform fee of the previous model is gone. Both charges are read from
+// pricing_master (crm.fn_platform_charge) and capped at the fee itself, so a
+// college whose listed fee is below the charge never owes the platform
+// money: platformFee = min(charge, amount), collegeFee = amount − platformFee.
+// Every paid fee is written to catalog.college_earnings with that split, so
+// the settlement ledger states exactly what the college is owed.
 //
 //	completePayment (L831–867) — on admission_fee success, ONE transaction:
 //	  0. outcome === "failure"  → no record, toast only (L833)
@@ -46,9 +60,15 @@ import (
 	"github.com/aarvethu/server/internal/platform/realtime"
 )
 
-// PlatformApplicationFee is the flat AARVETHU application fee added on top of
-// the college's own fee, disclosed at checkout (target flow guide §11).
-const PlatformApplicationFee = 15.0
+// AARVETHU's deduction from a paid college fee (AY 2027–28 deduction
+// model). The live values are read from pricing_master
+// (crm.fn_platform_charge); these constants are the policy defaults used
+// when the config row cannot be read, so a payment is never blocked by a
+// config lookup.
+const (
+	DefaultApplicationServiceCharge = 250.0
+	DefaultConfirmedAdmissionCharge = 750.0
+)
 
 // MaxCollegeApplicationFee is the maximum a college may set (₹0–750).
 const MaxCollegeApplicationFee = 750.0
@@ -87,6 +107,18 @@ func (s *PaymentService) SetObserver(observer PaymentObserver) { s.observer = ob
 
 // SetTrustScore wires the AARVETHU Score engine (admission_secured bonus).
 func (s *PaymentService) SetTrustScore(t *trustscore.Service) { s.trust = t }
+
+// charge reads AARVETHU's service charge for the fee being paid: the college's
+// agreed contract terms first (Founding 100 grandfathering), then
+// pricing_master (crm.fn_platform_charge_for). A failed read falls back to the
+// policy default so a payment is never blocked by config.
+func (s *PaymentService) charge(ctx context.Context, tx pgx.Tx, collegeID, kind string, def float64) float64 {
+	c, err := s.repo.PlatformCharge(ctx, tx, collegeID, kind)
+	if err != nil || c < 0 {
+		return def
+	}
+	return c
+}
 
 // PayRequest is the payment payload from the client.
 type PayRequest struct {
@@ -151,9 +183,10 @@ func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string
 		if app.Status == "" {
 			return nil, phttp.NewBadRequest("application not yet submitted")
 		}
-		// College fee (schema-bounded, default ₹1–₹750) + flat AARVETHU
-		// platform fee (deviation 2026-09-24).
-		collegeFee, err = s.repo.GetCollegeApplicationFee(ctx, tx, app.CollegeID)
+		// The student pays the college's listed application fee only
+		// (schema-bounded, default ₹0–₹750). AARVETHU's service charge is
+		// deducted from that fee, never added on top (deduction model).
+		listed, err := s.repo.GetCollegeApplicationFee(ctx, tx, app.CollegeID)
 		if err != nil {
 			return nil, err
 		}
@@ -161,24 +194,26 @@ func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string
 		if err != nil {
 			return nil, err
 		}
-		if collegeFee < minFee {
-			collegeFee = minFee
+		if listed < minFee {
+			listed = minFee
 		}
-		if collegeFee > maxFee {
-			collegeFee = maxFee
+		if listed > maxFee {
+			listed = maxFee
 		}
-		if collegeFee > MaxCollegeApplicationFee {
-			collegeFee = MaxCollegeApplicationFee
+		if listed > MaxCollegeApplicationFee {
+			listed = MaxCollegeApplicationFee
 		}
-		platformFee = PlatformApplicationFee
-		amount = collegeFee + platformFee
+		amount = listed
+		platformFee = math.Min(s.charge(ctx, tx, app.CollegeID, "application", DefaultApplicationServiceCharge), amount)
+		collegeFee = amount - platformFee
 	case "admission_fee":
 		// Offer must be issued and accepted before the admission fee.
 		if app.Status != "offer" {
 			return nil, phttp.NewBadRequest("admission fee requires an issued offer")
 		}
-		// The college's listed admission fee, 100% to the college. An unset fee
-		// means the profile is incomplete and the offer cannot be paid.
+		// The college's listed admission fee is the whole amount the student
+		// pays. An unset fee means the profile is incomplete and the offer
+		// cannot be paid.
 		fee, err := s.repo.GetCollegeAdmissionFee(ctx, tx, app.CollegeID)
 		if err != nil {
 			return nil, err
@@ -194,6 +229,9 @@ func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string
 			return nil, phttp.NewBadRequest("admission fee is outside the allowed limits")
 		}
 		amount = *fee
+		// Confirmed admission charge: deducted from the fee, capped at it.
+		platformFee = math.Min(s.charge(ctx, tx, app.CollegeID, "admission", DefaultConfirmedAdmissionCharge), amount)
+		collegeFee = amount - platformFee
 	}
 
 	// Simulated failure: persist NOTHING (reference L833 — toast only).
@@ -338,11 +376,12 @@ func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string
 	if s.pub != nil {
 		s.pub.PublishAfterCommit(ctx, realtime.NotifTopic(studentEmail), `{"reason":"changed"}`)
 	}
-	// College earnings ledger: the listed admission fee is credited 100% to the
-	// college (platform_amount = 0). Billing sums college_amount → holdings and
-	// the weekly payout cycle pick it up automatically.
+	// College earnings ledger: the college's settlement (the listed fee less
+	// the AARVETHU charge) is credited to the college; the retained charge is
+	// the platform_amount. Billing sums college_amount → holdings and the
+	// weekly payout cycle picks it up automatically.
 	if err := s.repo.InsertCollegeEarning(ctx, tx, app.CollegeID, app.ID, paymentID,
-		amount, 0, res.TxnID); err != nil {
+		collegeFee, platformFee, res.TxnID); err != nil {
 		return nil, err
 	}
 	// Earn-back: a confirmed admission signals a college students trust.

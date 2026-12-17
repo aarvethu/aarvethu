@@ -117,7 +117,7 @@ export const PaymentModal: React.FC<{
           {' '}
           {isAdmission
             ? '(sandbox — no real money)'
-            : '(includes the college fee and the flat ₹15 AARVETHU platform fee; sandbox — no real money)'}
+            : '(the college\'s listed fee — AARVETHU\'s charge is deducted from it; sandbox — no real money)'}
         </span>
       </p>
       <div className="flex gap-2 mb-3">

@@ -111,6 +111,11 @@
    // ─── Wizard state (restored from draft or profile, reference L1092–1106) ───
    const activeCourses = (college?.courses || []).filter((co) => !co.archived);
    const [step, setStep] = useState(resume ? 3 : 0);
+   // Primitive 9 — slide direction. Forward enters from the right, Back from the
+   // left, so the wizard reads as moving through a space instead of swapping
+   // panels. `key={step}` on the card below remounts it, which is what replays
+   // the `.aur-slide-*` animation on each step change.
+   const [dir, setDir] = useState<'fwd' | 'back'>('fwd');
    const [courseId, setCourseId] = useState(
      initialCourseId || activeCourses[0]?.id || '',
    );
@@ -253,12 +258,12 @@
      );
    }
  
-   // Application fee model (2026-09-24): the college sets its own fee (₹0–750,
-   // transparent) plus a flat ₹15 AARVETHU platform fee. Mirrors the server's
+   // Application fee model (AY 2027–28 deduction model): the student pays the
+   // college's listed fee (₹0–750) only. AARVETHU's ₹250 application service
+   // charge is deducted from that fee, never added on top. Mirrors the server's
    // admission.application_fee bound so the displayed total never drifts.
    const collegeFee = Math.max(0, Math.min(MAX_COLLEGE_APPLICATION_FEE, Math.round(Number(college?.admission?.application_fee) || 0)));
-   const platformFee = 15;
-   const appFee = collegeFee + platformFee;
+   const appFee = collegeFee;
  
    // ─── Step 3 Pay: create app → pay fee (server-real path) ────
    async function handlePay() {
@@ -349,7 +354,7 @@
          ))}
        </div>
  
-       <StudentCard className="p-5">
+       <StudentCard key={step} className={`p-5 ${dir === 'back' ? 'aur-slide-back' : 'aur-slide-fwd'}`}>
          {/* Step 0 — Course */}
          {step === 0 && (
            <div className="space-y-3">
@@ -530,7 +535,7 @@
                   Application fee: <span className="font-bold">{fmtMoney(appFee)}</span>
                 </p>
                 <p className="text-xs text-lumina-muted-foreground">
-                  {fmtMoney(collegeFee)} college fee + {fmtMoney(platformFee)} AARVETHU platform fee
+                  {fmtMoney(collegeFee)} college fee — the whole amount you pay. AARVETHU&apos;s ₹250 application service charge is deducted from it, not added.
                 </p>
               </div>
              {adapter ? (
@@ -650,12 +655,19 @@
         <div className="aur-action-group md:flex-row md:justify-between mt-5">
           <Btn
             variant="ghost"
-            onClick={() => (step === 0 ? adapter?.onBack?.() || router.push(`/colleges/${collegeId}`) : setStep(step - 1))}
+            onClick={() => {
+              if (step === 0) {
+                adapter?.onBack?.() || router.push(`/colleges/${collegeId}`);
+                return;
+              }
+              setDir('back');
+              setStep(step - 1);
+            }}
           >
             Back
           </Btn>
           {step < STEPS.length - 1 ? (
-            <Btn disabled={continueDisabled} onClick={() => setStep(step + 1)}>
+            <Btn disabled={continueDisabled} onClick={() => { setDir('fwd'); setStep(step + 1); }}>
               Continue
             </Btn>
           ) : (

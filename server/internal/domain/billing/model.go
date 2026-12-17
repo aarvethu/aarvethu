@@ -49,10 +49,12 @@ type Invoice struct {
 	CreatedAt     string  `json:"created_at"`
 }
 
-// Earnings is the application-fee sandbox money summary. Holdings are the
-// college's share that has cleared its settlement lock (application fee 3 days,
-// admission fee 5 days); LockedAmount is the part still inside the lock and only
-// becomes payable afterwards. Next payout follows the weekly cycle.
+// Earnings is the settlement-ledger money summary. Holdings are the college's
+// share of paid fees that has cleared its settlement lock (AY 2027–28: an
+// application fee settles in 5 days, an admission fee reserves for 3 days —
+// pricing_master.settlement_days); LockedAmount is the part still inside the
+// lock and only becomes payable afterwards. Next payout follows the weekly
+// cycle.
 type Earnings struct {
 	Holdings         float64 `json:"holdings"`
 	LockedAmount     float64 `json:"locked_amount"`
@@ -82,4 +84,27 @@ type Payout struct {
 	Status     string  `json:"status"`
 	SettledBy  string  `json:"settled_by,omitempty"`
 	SettledAt  string  `json:"settled_at,omitempty"`
+}
+
+// MonthlyReport is the GET /college/billing/monthly payload — the AY 2027–28
+// "Monthly Consolidated Billing Report": one calendar month of the credits
+// ledger (bought and spent) and the settlement ledger (the college's share,
+// the AARVETHU charge deducted from it, and the payout cycles closed).
+type MonthlyReport struct {
+	Month             string         `json:"month"`
+	CollegeName       string         `json:"college_name,omitempty"`
+	CreditsPurchased  int            `json:"credits_purchased"`
+	CreditsSpent      int            `json:"credits_spent"`
+	SpentByKind       map[string]int `json:"spent_by_kind"`
+	PurchasedAmount   float64        `json:"purchased_amount"`
+	CollegeEarned     float64        `json:"college_earned"`
+	PlatformCharges   float64        `json:"platform_charges"`
+	ApplicationFees   float64        `json:"application_fees"`
+	AdmissionFees     float64        `json:"admission_fees"`
+	ApplicationCharge float64        `json:"application_charge"`
+	AdmissionCharge   float64        `json:"admission_charge"`
+	PayoutsSettled    float64        `json:"payouts_settled"`
+	PayoutsPending    float64        `json:"payouts_pending"`
+	Ledger            []LedgerEntry  `json:"ledger"`
+	Invoices          []Invoice      `json:"invoices"`
 }

@@ -758,27 +758,41 @@ func (r *Repository) GetCancellationDays(ctx context.Context, tx pgx.Tx, college
 }
 
 // GetCollegeApplicationFee returns the college's own application fee
-// (catalog.college_admission.application_fee), 0 when unset. The platform adds
-// a flat AARVETHU fee on top.
+// (catalog.college_admission.application_fee), 0 when unset. The student pays
+// exactly this fee — AARVETHU's service charge is deducted from it, never
+// added on top (AY 2027–28 deduction model). Read through the SECURITY DEFINER
+// reader (migration 122): the payment runs as the student session, which
+// cannot read college_admission for a college that is not yet published.
 func (r *Repository) GetCollegeApplicationFee(ctx context.Context, tx pgx.Tx, collegeID string) (float64, error) {
 	var fee float64
 	err := tx.QueryRow(ctx, `
-		SELECT COALESCE(application_fee, 0) FROM catalog.college_admission
-		WHERE college_id = $1::uuid`, collegeID).Scan(&fee)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, nil
-	}
+		SELECT COALESCE(catalog.fn_college_application_fee($1::uuid), 0)`, collegeID).Scan(&fee)
 	return fee, err
 }
 
+// PlatformCharge returns the AARVETHU service charge deducted from a paid
+// college fee: ₹250 on a paid application fee, ₹750 on a paid admission fee.
+// kind is "application" or "admission". The college's agreed contract terms
+// (Founding 100 grandfathering, migration 119) win over the platform default
+// in pricing_master. The SQL reader is SECURITY DEFINER because the contract
+// table and pricing_master are not readable from the student's payment.
+func (r *Repository) PlatformCharge(ctx context.Context, tx pgx.Tx, collegeID, kind string) (float64, error) {
+	var charge float64
+	err := tx.QueryRow(ctx, `SELECT crm.fn_platform_charge_for($1::uuid, $2)`, collegeID, kind).Scan(&charge)
+	return charge, err
+}
+
 // InsertCollegeEarning appends the college's split of a paid application fee to
-// the sandbox earnings ledger (idempotent per payment).
+// the sandbox earnings ledger. Idempotency is enforced by the payment service
+// (HasPaidPayment) and uk_earnings_payment. The INSERT is deliberately plain:
+// with ON CONFLICT (payment_id) DO NOTHING, the RLS INSERT check fails for the
+// student session (42501) whenever the speculative insert probes the unique
+// index, even though the row passes earnings_student_insert.
 func (r *Repository) InsertCollegeEarning(ctx context.Context, tx pgx.Tx, collegeID, applicationID, paymentID string, collegeAmount, platformAmount float64, txnID string) error {
 	_, err := tx.Exec(ctx, `
 		INSERT INTO catalog.college_earnings
 			(college_id, application_id, payment_id, college_amount, platform_amount, txn_id)
-		VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6)
-		ON CONFLICT (payment_id) DO NOTHING`,
+		VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6)`,
 		collegeID, applicationID, paymentID, collegeAmount, platformAmount, txnID)
 	return err
 }
@@ -955,16 +969,17 @@ func (r *Repository) DecrementSeat(ctx context.Context, tx pgx.Tx, courseID stri
 
 // GetCollegeAdmissionFee returns the college's listed admission fee
 // (catalog.college_admission.admission_fee), or nil when the college has not
-// published one. The listed fee is charged 100% to the college (user-directed
-// 2026-09-28); the retired round(tuition × 0.1) formula is gone.
+// published one. The student pays exactly this fee (user-directed 2026-09-28);
+// AARVETHU deducts its confirmed admission charge from it before settling the
+// balance to the college (AY 2027–28 deduction model). The retired
+// round(tuition × 0.1) formula is gone.
 func (r *Repository) GetCollegeAdmissionFee(ctx context.Context, tx pgx.Tx, collegeID string) (*float64, error) {
 	var fee *float64
+	// SECURITY DEFINER reader (migration 122): the payment runs as the
+	// student session, which cannot read college_admission for a college
+	// that is not yet published.
 	err := tx.QueryRow(ctx, `
- 		SELECT admission_fee FROM catalog.college_admission
- 		WHERE college_id = $1::uuid`, collegeID).Scan(&fee)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
+		SELECT catalog.fn_college_admission_fee($1::uuid)`, collegeID).Scan(&fee)
 	if err != nil {
 		return nil, err
 	}

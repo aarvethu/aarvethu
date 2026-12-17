@@ -85,6 +85,16 @@ func (r *Repository) PilotPolicy(ctx context.Context, tx pgx.Tx) (*PilotPolicy, 
 	return &p, nil
 }
 
+// MinCreditPurchase reads the platform minimum credit purchase / recharge
+// (pricing_master.min_credit_purchase, ₹2,000 in the AY 2027–28 College
+// Partner Commercial Model). The SQL reader is SECURITY DEFINER because
+// pricing_master is an admin-only FORCE-RLS config row.
+func (r *Repository) MinCreditPurchase(ctx context.Context, tx pgx.Tx) (int, error) {
+	var min int
+	err := tx.QueryRow(ctx, `SELECT crm.fn_min_credit_purchase()`).Scan(&min)
+	return min, err
+}
+
 func scanLead(row pgx.Row) (*Lead, error) {
 	var l Lead
 	var last4 string

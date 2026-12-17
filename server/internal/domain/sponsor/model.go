@@ -35,10 +35,32 @@ const (
 	CampaignCancelled         = "cancelled"
 )
 
-// Placements is the closed set of campaign placements (V16).
-var Placements = []string{"search_top", "college_card", "homepage_premium"}
+// AdPlacement is one advertisement product from the AY 2027–28 price card:
+// the placement id, its label and what one valid click costs in credits.
+// Legacy marks the three V16 placements that a stored campaign may still
+// carry; they are never newly creatable.
+type AdPlacement struct {
+	Placement  string `json:"placement"`
+	Label      string `json:"label"`
+	ClickPrice int    `json:"click_price"`
+	Legacy     bool   `json:"legacy"`
+}
 
-// ValidPlacement reports whether p is a supported campaign placement.
+// Placements is the closed set of AY 2027–28 advertisement products a college
+// may reserve a campaign for. Prices live in pricing_master.ad_click_prices
+// and are read through catalog.fn_ad_click_price, never hard-coded here.
+var Placements = []string{
+	"sponsored_search", "course_promotion", "regional_promotion",
+	"homepage_featured", "premium_homepage_banner",
+}
+
+// LegacyPlacements are the V16 placements a stored campaign may still carry
+// (search_top, college_card, homepage_premium). Readable and price-resolvable
+// through their 2027–28 product, never newly creatable.
+var LegacyPlacements = []string{"search_top", "college_card", "homepage_premium"}
+
+// ValidPlacement reports whether p is a 2027–28 advertisement product a new
+// campaign may reserve.
 func ValidPlacement(p string) bool {
 	for _, v := range Placements {
 		if v == p {
@@ -63,15 +85,22 @@ type Click struct {
 }
 
 // Summary is the sponsor console payload. Every figure is a real aggregate over
-// catalog.college_card_clicks / crm.wallet_txns — never fabricated.
+// catalog.college_card_clicks / crm.wallet_txns — never fabricated. Placements
+// carries the AY 2027–28 ad price card so the console never invents a price.
 type Summary struct {
-	Sponsored          bool    `json:"sponsored"`
-	Balance            int     `json:"balance"`
-	CreditsRemaining   int     `json:"credits_remaining"`
-	CreditsSpentTotal  int     `json:"credits_spent_total"`
-	OrganicClicks30d   int     `json:"organic_clicks_30d"`
-	SponsoredClicks30d int     `json:"sponsored_clicks_30d"`
-	Clicks             []Click `json:"clicks"`
+	Sponsored          bool         `json:"sponsored"`
+	Balance            int          `json:"balance"`
+	CreditsRemaining   int          `json:"credits_remaining"`
+	CreditsSpentTotal  int          `json:"credits_spent_total"`
+	OrganicClicks30d   int          `json:"organic_clicks_30d"`
+	SponsoredClicks30d int          `json:"sponsored_clicks_30d"`
+	MinCreditPurchase  int          `json:"min_credit_purchase"`
+	MaxCreditPurchase  int          `json:"max_credit_purchase"`
+	// ContractRef is the college's agreed contract reference when it keeps
+	// grandfathered terms (Founding 100); empty means platform prices apply.
+	ContractRef        string       `json:"contract_ref,omitempty"`
+	Placements         []AdPlacement `json:"placements"`
+	Clicks             []Click      `json:"clicks"`
 }
 
 // TopUpRequest is the POST /college/sponsor/topup body.

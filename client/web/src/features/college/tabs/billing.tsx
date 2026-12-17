@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/student-card';
 import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/ui/student-feedback';
 import { PrimaryStatTile } from '@/components/ui/student-stats';
-import { useBillingSummary, useSponsorTopUp, type BillingInvoice, type BillingLedgerEntry } from '@/features/college/hooks';
+import { useBillingSummary, useBillingMonthly, useSponsorTopUp, type BillingInvoice, type BillingLedgerEntry } from '@/features/college/hooks';
 import { fmtDateShort } from '@/lib/admissions-constants';
 import { InvoiceDialog } from './invoice-dialog';
 
@@ -27,6 +27,8 @@ type LedgerFilter = 'all' | 'purchase' | 'sponsor_click' | 'contact_unlock';
 const LEDGER_LABEL: Record<string, string> = {
   sponsor_topup: 'Credits purchase',
   sponsor_click: 'Sponsored click',
+  sponsor_reserve: 'Campaign budget reserved',
+  sponsor_release: 'Campaign budget released',
   contact_unlock: 'Contact reveal',
   signup_bonus: 'Opening credits',
   guidance_escrow: 'Guidance escrow',
@@ -225,6 +227,9 @@ export function BillingTab() {
         onSuccess: (res) => notify(`Sponsorship credits added. Balance: ${res.balance}.${res.invoice_number ? ` Invoice ${res.invoice_number} issued.` : ''}`),
       })} topupError={topup.error} />
 
+      {/* Monthly consolidated statement (AY 2027–28) */}
+      <MonthlyReportCard collegeName={data.college_name} />
+
       {/* Credits ledger */}
       <StudentCard>
         <StudentCardHeader>
@@ -338,9 +343,11 @@ export function BillingTab() {
       {/* Earnings */}
       <StudentCard>
         <StudentCardHeader>
-          <p className="text-sm font-bold uppercase tracking-wide">Application-fee earnings</p>
+          <p className="text-sm font-bold uppercase tracking-wide">Fee settlement — earnings</p>
           <p className="mt-1 text-sm text-lumina-muted-foreground">
-            Your share of each paid application fee, credited to holdings until the weekly payout.
+            Your share of each paid fee after the AARVETHU charge (₹250 application / ₹750 admission)
+            is deducted. An application fee settles in 5 days and an admission fee reserves for 3
+            days, then it is credited to holdings until the weekly payout.
           </p>
         </StudentCardHeader>
         <StudentCardContent>
@@ -354,7 +361,7 @@ export function BillingTab() {
                     <th className="py-2 pr-3 font-semibold">Date</th>
                     <th className="py-2 pr-3 font-semibold">Application</th>
                     <th className="py-2 pr-3 text-right font-semibold">College share</th>
-                    <th className="py-2 pr-3 text-right font-semibold">Platform fee</th>
+                    <th className="py-2 pr-3 text-right font-semibold">AARVETHU charge</th>
                     <th className="py-2 font-semibold">Txn</th>
                   </tr>
                 </thead>
@@ -365,7 +372,7 @@ export function BillingTab() {
                       <td className="py-2.5 pr-3 font-medium text-lumina-foreground">{row.application_number || '—'}</td>
                       <td className="py-2.5 pr-3 text-right tabular-nums">{inr(row.college_amount)}</td>
                       <td className="py-2.5 pr-3 text-right tabular-nums text-lumina-muted-foreground">
-                        {inr(row.platform_amount)} <span className="text-[10px]">AARVETHU — not payable to you</span>
+                        {inr(row.platform_amount)} <span className="text-[10px]">deducted from the fee</span>
                       </td>
                       <td className="py-2.5 text-xs text-lumina-muted-foreground">{row.txn_id}</td>
                     </tr>
@@ -470,13 +477,14 @@ function TopUpCard({
   topupError: unknown;
   onTopUp: (credits: number) => void;
 }) {
-  const [credits, setCredits] = useState('100');
+  const [credits, setCredits] = useState('2000');
   return (
     <StudentCard>
       <StudentCardHeader>
         <p className="text-sm font-bold uppercase tracking-wide">Top up credits</p>
         <p className="mt-1 text-sm text-lumina-muted-foreground">
-          Sandbox top-up via the internal mock gateway (MOCK_TXN). An invoice is issued with every purchase. No money is charged.
+          Sandbox top-up via the internal mock gateway (MOCK_TXN). Minimum credit purchase ₹2,000
+          (1 Credit = ₹1, valid 365 days). An invoice is issued with every purchase. No money is charged.
         </p>
       </StudentCardHeader>
       <StudentCardContent>
@@ -491,18 +499,161 @@ function TopUpCard({
             <input
               id="billing-credits"
               type="number"
-              min={50}
+              min={2000}
               max={10000}
               value={credits}
               onChange={(event) => setCredits(event.target.value)}
               className="aur-input w-32 rounded-xl px-3 py-2.5 text-sm outline-none"
             />
           </div>
-          <Btn tone="action" disabled={pending || Number(credits) < 50 || Number(credits) > 10000} onClick={() => onTopUp(Number(credits))}>
+          <Btn tone="action" disabled={pending || Number(credits) < 2000 || Number(credits) > 10000} onClick={() => onTopUp(Number(credits))}>
             {pending ? 'Processing...' : 'Top Up Credits'}
           </Btn>
           <span className="pb-2.5 text-xs text-lumina-muted-foreground">Balance: {balance} credits</span>
         </div>
+      </StudentCardContent>
+    </StudentCard>
+  );
+}
+
+// Month keys (YYYY-MM) for the last 12 months, newest first, for the
+// consolidated statement picker.
+function recentMonths(count = 12): { value: string; label: string }[] {
+  const out: { value: string; label: string }[] = [];
+  const now = new Date();
+  for (let i = 0; i < count; i++) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    out.push({
+      value: d.toISOString().slice(0, 7),
+      label: d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+    });
+  }
+  return out;
+}
+
+// MonthlyReportCard — the AY 2027–28 "Monthly Consolidated Billing Report".
+// One calendar month over the separate credits ledger (credits bought and
+// spent) and settlement ledger (the college's share, the AARVETHU charge
+// deducted from it, and the payout cycles that closed). Every figure comes
+// from GET /college/billing/monthly; nothing is estimated here.
+function MonthlyReportCard({ collegeName }: { collegeName?: string }) {
+  const months = useMemo(() => recentMonths(), []);
+  const [month, setMonth] = useState(months[0]?.value ?? '');
+  const { data, isLoading, error } = useBillingMonthly(month);
+  const [exporting, setExporting] = useState(false);
+  const { notify } = useToast();
+
+  const monthLabel = months.find((m) => m.value === month)?.label ?? month;
+
+  async function download() {
+    if (!data) return;
+    setExporting(true);
+    try {
+      const XLSX = await import('xlsx');
+      const book = XLSX.utils.book_new();
+      const summary = [
+        { Item: 'College', Value: data.college_name || collegeName || '' },
+        { Item: 'Statement month', Value: month },
+        { Item: 'Credits purchased', Value: data.credits_purchased },
+        { Item: 'Credits spent', Value: data.credits_spent },
+        { Item: 'Purchase invoices (₹)', Value: data.purchased_amount },
+        { Item: 'College settlement (₹)', Value: data.college_earned },
+        { Item: 'AARVETHU charges deducted (₹)', Value: data.platform_charges },
+        { Item: 'Application fees settled (₹)', Value: data.application_fees },
+        { Item: 'Admission fees settled (₹)', Value: data.admission_fees },
+        { Item: 'Application service charges (₹250 each)', Value: data.application_charge },
+        { Item: 'Confirmed admission charges (₹750 each)', Value: data.admission_charge },
+        { Item: 'Payouts settled (₹)', Value: data.payouts_settled },
+        { Item: 'Payouts pending (₹)', Value: data.payouts_pending },
+        { Item: 'Sandbox', Value: 'Yes — internal mock gateway, no real money' },
+      ];
+      XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(summary), 'Summary');
+      XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(data.ledger.map((e) => ({
+        Date: fmtDateShort(e.created_at),
+        Type: LEDGER_LABEL[e.kind] || e.kind,
+        Description: e.description,
+        Reference: e.reference || '',
+        Credits: e.credits,
+        'Balance after': e.balance_after,
+        Invoice: e.invoice_number || '',
+      }))), 'Credits ledger');
+      XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(data.invoices.map((i) => ({
+        Invoice: i.invoice_number,
+        Issued: fmtDateShort(i.created_at),
+        Credits: i.credits,
+        Amount: i.total_amount,
+        Status: i.status,
+        'Txn ID': i.txn_id,
+      }))), 'Invoices');
+      XLSX.writeFile(book, `billing-statement-${month}.xlsx`);
+      notify('Monthly statement exported.');
+    } catch {
+      notify('Export failed. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  return (
+    <StudentCard>
+      <StudentCardHeader>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold uppercase tracking-wide">Monthly consolidated statement</p>
+            <p className="mt-1 text-sm text-lumina-muted-foreground">
+              One calendar month of credits and settlement — separate ledgers, never mixed.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <TSelect
+              value={month}
+              onChange={(event) => setMonth(event.target.value)}
+              className="sm:w-auto"
+              aria-label="Statement month"
+            >
+              {months.map((m) => (
+                <option key={m.value} value={m.value}>{m.label}</option>
+              ))}
+            </TSelect>
+            <Btn size="sm" variant="outline" disabled={!data || exporting} onClick={download}>
+              <I.Download size={15} /> {exporting ? 'Exporting...' : 'Download month'}
+            </Btn>
+          </div>
+        </div>
+      </StudentCardHeader>
+      <StudentCardContent>
+        {error ? (
+          <StudentInlineError>
+            {error instanceof Error ? error.message : 'Unable to load the monthly statement.'}
+          </StudentInlineError>
+        ) : isLoading || !data ? (
+          <StudentSkeleton className="h-32 rounded-2xl" />
+        ) : (
+          <>
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                ['Credits purchased', `${data.credits_purchased}`],
+                ['Credits spent', `${data.credits_spent}`],
+                ['Purchase invoices', inr(data.purchased_amount)],
+                ['College settlement', inr(data.college_earned)],
+                ['AARVETHU charges deducted', inr(data.platform_charges)],
+                ['Application fees settled', inr(data.application_fees)],
+                ['Admission fees settled', inr(data.admission_fees)],
+                ['Payouts settled / pending', `${inr(data.payouts_settled)} / ${inr(data.payouts_pending)}`],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-2xl border border-lumina-border p-3">
+                  <p className="text-[11px] uppercase tracking-wide text-lumina-muted-foreground">{label}</p>
+                  <p className="mt-1 text-lg font-bold tabular-nums text-lumina-foreground">{value}</p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 text-[11px] text-lumina-muted-foreground">
+              {monthLabel}: ₹250 is deducted from each paid application fee and ₹750 from each
+              confirmed admission, before the remainder settles to your college. Sandbox ledger —
+              no real money moves.
+            </p>
+          </>
+        )}
       </StudentCardContent>
     </StudentCard>
   );

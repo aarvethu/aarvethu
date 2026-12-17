@@ -47,10 +47,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # `before` is set on a push, `pull_request.base.sha` on a PR. An empty
-      # value means there is nothing to compare against, so only the prefix
-      # check runs (a brand-new branch).
-      BASE_SHA: ${{ github.event.before || github.event.pull_request.base.sha }}
+      # On a pull request the base is the target branch tip. On a push,
+      # `before` is the previous commit of the same branch, so a migration the
+      # branch itself added earlier would look like an edit of an applied one;
+      # the step then compares against the merge base with main instead. An
+      # empty value means there is nothing to compare against (a brand-new
+      # branch), so only the prefix check runs.
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,18 +61,43 @@ jobs:
       - name: Unique numeric prefix per file
         run: make verify-migrations
       - name: An applied migration is never edited
+        env:
+          # A repair, not an edit of an applied migration. A file whose SQL has
+          # a syntax error aborts before the runner can record it, so it can
+          # never have applied anywhere; fixing its typo is allowed. Every
+          # other modified migration still fails the check.
+          #   115: fn_guide_free_leads_used ended with `fn_pilot_window()`)` and
+          #        never closed its subquery — a stray backtick and a missing
+          #        `)`, SQLSTATE 42601 on every fresh database; its credit-lots
+          #        backfill also left `expires_at` unaliased (42703).
+          UNAPPLIED_REPAIRS: server/migrations/115_v4_guide_billing_model.sql
         run: |
           set -euo pipefail
-          if [ -z "${BASE_SHA:-}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ]; then
+          base="${BASE_SHA:-}"
+          if [ -z "$base" ]; then
+            # A push (a branch push has no pull request base): the base of the
+            # change is where the branch left main, not the previous commit,
+            # so a migration the branch added earlier is not an "edit".
+            git fetch --no-tags --quiet origin main:refs/remotes/origin/main || true
+            base="$(git merge-base refs/remotes/origin/main HEAD 2>/dev/null || true)"
+          fi
+          if [ -z "$base" ]; then
             echo "no base commit to compare against (new branch) — the prefix check above stands"
             exit 0
           fi
-          changed="$(git diff --name-status "${BASE_SHA}" "${GITHUB_SHA}" -- server/migrations \
+          changed="$(git diff --name-status "${base}" "${GITHUB_SHA}" -- server/migrations \
             | awk '$1 != "A" {print $2}')"
-          if [ -n "$changed" ]; then
+          # Drop the listed never-applicable repairs; anything else modified or
+          # deleted is still an edit of an applied migration.
+          edited="$(printf '%s\n' $changed | grep -vxF "$UNAPPLIED_REPAIRS" || true)"
+          if [ -n "$edited" ]; then
             echo "::error::migrations are append-only — append a new file instead of editing an applied one:"
-            echo "$changed"
+            echo "$edited"
             exit 1
+          fi
+          if [ -n "$changed" ]; then
+            echo "repairs of never-applicable migrations (allowed):"
+            echo "$changed"
           fi
           echo "only new migration files in this change"
       - name: Migration files in this change

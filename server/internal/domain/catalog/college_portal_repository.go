@@ -738,8 +738,10 @@ type PortalEarnings struct {
 
 // PortalEarnings sums the college's unpaid earnings (its share, not the platform
 // margin) and projects the next payout date. Money clears a settlement lock
-// first (target flow guide §10 — application fee 3 days, admission fee 5 days);
-// only unlocked money is payable, and locked money is reported separately.
+// first, and the lock length is the AY 2027–28 policy's (application fee
+// settles in 5 days, admission fee reserves for 3 days —
+// pricing_master.settlement_days through catalog.fn_settlement_days); only
+// unlocked money is payable, and locked money is reported separately.
 func (r *Repository) PortalEarnings(ctx context.Context, tx pgx.Tx, collegeID string, payoutDays int) (*PortalEarnings, error) {
 	if payoutDays <= 0 {
 		payoutDays = 7
@@ -749,8 +751,8 @@ func (r *Repository) PortalEarnings(ctx context.Context, tx pgx.Tx, collegeID st
 	err := tx.QueryRow(ctx, `
 		WITH e AS (
 			SELECT e.college_amount, e.created_at,
-			       e.created_at + CASE WHEN p.type::text = 'admission_fee'
-			                           THEN interval '5 days' ELSE interval '3 days' END AS eligible_at
+			       e.created_at + make_interval(
+			           days => catalog.fn_settlement_days_for(e.college_id, p.type::text)) AS eligible_at
 			FROM catalog.college_earnings e
 			LEFT JOIN admissions.payments p ON p.id = e.payment_id
 			WHERE e.college_id = $1::uuid

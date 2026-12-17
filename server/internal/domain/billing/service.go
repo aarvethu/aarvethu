@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	phttp "github.com/aarvethu/server/internal/platform/http"
 )
 
 // DefaultPayoutDays mirrors the trustscore weekly payout cycle default. The
@@ -29,6 +31,19 @@ func (s *Service) Summary(ctx context.Context, tx pgx.Tx, collegeID, userID stri
 // number and id. Called from sponsor.Service.TopUp inside the same transaction.
 func (s *Service) RecordCreditsPurchase(ctx context.Context, tx pgx.Tx, collegeID, txnID string, credits int) (string, string, error) {
 	return s.repo.RecordCreditsPurchase(ctx, tx, collegeID, txnID, credits)
+}
+
+// Monthly returns one calendar month's consolidated billing statement (AY
+// 2027–28 "Monthly Consolidated Billing Report"). month is YYYY-MM; an empty
+// value means the current month in UTC.
+func (s *Service) Monthly(ctx context.Context, tx pgx.Tx, collegeID, userID, month string) (*MonthlyReport, error) {
+	if month == "" {
+		month = time.Now().UTC().Format("2006-01")
+	}
+	if _, err := time.Parse("2006-01", month); err != nil {
+		return nil, phttp.NewBadRequest("month must be YYYY-MM")
+	}
+	return s.repo.MonthlyReport(ctx, tx, collegeID, userID, month)
 }
 
 func nowUTC() time.Time { return time.Now().UTC() }
