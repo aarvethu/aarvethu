@@ -201,7 +201,7 @@ func (s *stack) pay(token, appID, payType string) map[string]any {
 		"outcome":        "success",
 		"consent":        true,
 	})
-	s.expectStatus(status, http.StatusOK, body, "pay "+payType)
+	s.expectStatus(status, http.StatusCreated, body, "pay "+payType)
 	if got := s.str(body, "status"); got != "paid" {
 		s.t.Fatalf("pay %s: status = %q, want paid (body %v)", payType, got, body)
 	}

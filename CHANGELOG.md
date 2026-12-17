@@ -52,7 +52,8 @@ readers `catalog.fn_college_application_fee` / `…_admission_fee` and the
 payment path reads the college's listed fees through them: as the student
 session the payment cannot read `catalog.college_admission` for a college
 that is not yet published, so the fee silently collapsed to the ₹1 schema
-minimum (same reason 027 reads cutoffs through a definer).
+minimum (same reason 027 reads cutoffs through a definer). The e2e `pay`
+helper expects 201 Created (the handler answers 201 for a paid fee).
 
 **Why.** A database built from `cmd/migrate --local` alone could not get past
 067 or 105, so the e2e could never run; these are the minimum additions needed
