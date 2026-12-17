@@ -785,35 +785,18 @@ func (r *Repository) PlatformCharge(ctx context.Context, tx pgx.Tx, collegeID, k
 }
 
 // InsertCollegeEarning appends the college's split of a paid application fee to
-// the sandbox earnings ledger (idempotent per payment).
+// the sandbox earnings ledger. Idempotency is enforced by the payment service
+// (HasPaidPayment) and uk_earnings_payment. The INSERT is deliberately plain:
+// with ON CONFLICT (payment_id) DO NOTHING, the RLS INSERT check fails for the
+// student session (42501) whenever the speculative insert probes the unique
+// index, even though the row passes earnings_student_insert.
 func (r *Repository) InsertCollegeEarning(ctx context.Context, tx pgx.Tx, collegeID, applicationID, paymentID string, collegeAmount, platformAmount float64, txnID string) error {
-	var cu, role, email string
-	var vis bool
-	diagErr := tx.QueryRow(ctx, `SELECT current_user::text, COALESCE(current_setting('app.current_user_role', true), '<null>'), COALESCE(current_setting('app.current_user_email', true), '<null>')`).Scan(&cu, &role, &email)
-	visErr := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM admissions.applications a WHERE a.id = $1::uuid)`, applicationID).Scan(&vis)
-	var pols string
-	polErr := tx.QueryRow(ctx, `SELECT COALESCE(string_agg(policyname || ':' || permissive || ':' || cmd || ':' || COALESCE(qual,'-') || ':' || COALESCE(with_check,'-'), ' | '), '<none>') FROM pg_policies WHERE schemaname = 'catalog' AND tablename = 'college_earnings'`).Scan(&pols)
-	probe := "<none>"
-	if sp, serr := tx.Begin(ctx); serr == nil {
-		_, perr := sp.Exec(ctx, `
-			INSERT INTO catalog.college_earnings
-				(college_id, application_id, payment_id, college_amount, platform_amount, txn_id)
-			VALUES ($1::uuid, $2::uuid, gen_random_uuid(), 0, 0, 'diag-probe')`, collegeID, applicationID)
-		probe = fmt.Sprintf("%v", perr)
-		_ = sp.Rollback(ctx)
-	} else {
-		probe = fmt.Sprintf("savepoint: %v", serr)
-	}
 	_, err := tx.Exec(ctx, `
 		INSERT INTO catalog.college_earnings
 			(college_id, application_id, payment_id, college_amount, platform_amount, txn_id)
-		VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6)
-		ON CONFLICT (payment_id) DO NOTHING`,
+		VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6)`,
 		collegeID, applicationID, paymentID, collegeAmount, platformAmount, txnID)
-	if err != nil {
-		return fmt.Errorf("%w [diag user=%s role=%s email=%s application=%s college=%s payment=%s diagErr=%v visible=%v visErr=%v polErr=%v probe=%s]", err, cu, role, email, applicationID, collegeID, paymentID, diagErr, vis, visErr, polErr, probe)
-	}
-	return nil
+	return err
 }
 
 // GetCollegeName returns the college's display name (for notifications —

@@ -292,23 +292,6 @@ func TestCommercialModelEndToEnd(t *testing.T) {
 	// ── 1. Platform deduction model ─────────────────────────────────────────
 	app1 := s.newApplication("offer")
 
-	// TEMP diag: what the student session can see for app1
-	{
-		tx, err := pool.Begin(ctx)
-		if err != nil {
-			t.Fatalf("diag begin: %v", err)
-		}
-		if _, err := tx.Exec(ctx, `SELECT set_config('app.current_user_role', 'student', true), set_config('app.current_user_email', $1, true)`, studentEmail); err != nil {
-			t.Fatalf("diag config: %v", err)
-		}
-		var role, email, cu string
-		var n int
-		var vis bool
-		_ = tx.QueryRow(ctx, `SELECT current_user, current_setting('app.current_user_role', true), current_setting('app.current_user_email', true), (SELECT count(*) FROM admissions.applications), EXISTS (SELECT 1 FROM admissions.applications a WHERE a.id = $1::uuid AND a.student_email = NULLIF(current_setting('app.current_user_email', true), '')::citext)`, app1).Scan(&cu, &role, &email, &n, &vis)
-		t.Logf("DIAG user=%q role=%q email=%q visible_apps=%d app1_visible=%v", cu, role, email, n, vis)
-		_ = tx.Rollback(ctx)
-	}
-
 	feePay := s.pay(studentTok, app1, "application_fee")
 	s.expectNumber(feePay, "amount", 500, "application fee")
 	s.expectNumber(feePay, "college_fee", 250, "application fee")

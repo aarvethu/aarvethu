@@ -18,6 +18,7 @@ in GitHub CI and land the AY 2027–28 work on `main` without conflicts.
 `server/cmd/migrate/{main.go,main_test.go}`,
 `.github/workflows/{model-e2e.yml,migrations.yml}`,
 `server/internal/e2e/commercial_model_e2e_test.go`,
+`server/internal/domain/admissions/repository.go`,
 `server/internal/simulation/commercial_model_test.go`, this entry.
 
 **What.** The e2e job now applies migrations one file at a time so the fresh
@@ -41,7 +42,11 @@ instead of the previous commit of the same branch. 121 grants INSERT on
 `earnings_student_insert` policy but no migration ever granted the table
 privilege (059 granted SELECT only), so the first paid fee failed 42501 on a
 database built from the chain; `cmd/migrate` routes 121 through the owner
-pool because only the table owner may grant.
+pool because only the table owner may grant. The earnings INSERT is a plain
+INSERT without `ON CONFLICT (payment_id) DO NOTHING`: under the student's
+FORCE-RLS session that clause failed the INSERT check (42501) even though
+the new row satisfies `earnings_student_insert`; `HasPaidPayment` and
+`uk_earnings_payment` keep it idempotent.
 
 **Why.** A database built from `cmd/migrate --local` alone could not get past
 067 or 105, so the e2e could never run; these are the minimum additions needed
