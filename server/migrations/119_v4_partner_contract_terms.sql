@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS catalog.college_contract_terms (
     effective_from             DATE NOT NULL DEFAULT CURRENT_DATE,
     effective_to               DATE,
     note                       TEXT NOT NULL DEFAULT '' CHECK (char_length(note) <= 500),
-    created_by                 CITEXT,
+    created_by                 public.CITEXT,
     created_at                 TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at                 TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT ck_college_contract_window
@@ -345,7 +345,7 @@ SET search_path = catalog, platform, system, pg_temp
 AS $$
 DECLARE
     v_role  TEXT := current_setting('app.current_user_role', true);
-    v_email CITEXT := NULLIF(current_setting('app.current_user_email', true), '');
+    v_email public.CITEXT := NULLIF(current_setting('app.current_user_email', true), '');
     v_ref   TEXT := btrim(COALESCE(p_ref, ''));
     v_note  TEXT := btrim(COALESCE(p_note, ''));
     v_key   TEXT;
