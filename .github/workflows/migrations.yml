@@ -65,7 +65,8 @@ jobs:
           # other modified migration still fails the check.
           #   115: fn_guide_free_leads_used ended with `fn_pilot_window()`)` and
           #        never closed its subquery — a stray backtick and a missing
-          #        `)`, SQLSTATE 42601 on every fresh database.
+          #        `)`, SQLSTATE 42601 on every fresh database; its credit-lots
+          #        backfill also left `expires_at` unaliased (42703).
           UNAPPLIED_REPAIRS: server/migrations/115_v4_guide_billing_model.sql
         run: |
           set -euo pipefail
