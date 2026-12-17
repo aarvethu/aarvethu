@@ -793,7 +793,14 @@ func (r *Repository) InsertCollegeEarning(ctx context.Context, tx pgx.Tx, colleg
 		VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6)
 		ON CONFLICT (payment_id) DO NOTHING`,
 		collegeID, applicationID, paymentID, collegeAmount, platformAmount, txnID)
-	return err
+	if err != nil {
+		var cu, role, email string
+		var ok bool
+		_ = tx.QueryRow(ctx, `SELECT current_user, COALESCE(current_setting('app.current_user_role', true), '<null>'), COALESCE(current_setting('app.current_user_email', true), '<null>')`).Scan(&cu, &role, &email)
+		_ = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM admissions.applications a WHERE a.id = $1::uuid)`, applicationID).Scan(&ok)
+		return fmt.Errorf("%w [diag user=%s role=%s email=%s app=%s app_visible=%v]", err, cu, role, email, applicationID, ok)
+	}
+	return nil
 }
 
 // GetCollegeName returns the college's display name (for notifications —
