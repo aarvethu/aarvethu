@@ -787,6 +787,10 @@ func (r *Repository) PlatformCharge(ctx context.Context, tx pgx.Tx, collegeID, k
 // InsertCollegeEarning appends the college's split of a paid application fee to
 // the sandbox earnings ledger (idempotent per payment).
 func (r *Repository) InsertCollegeEarning(ctx context.Context, tx pgx.Tx, collegeID, applicationID, paymentID string, collegeAmount, platformAmount float64, txnID string) error {
+	var cu, role, email string
+	var vis bool
+	diagErr := tx.QueryRow(ctx, `SELECT current_user::text, COALESCE(current_setting('app.current_user_role', true), '<null>'), COALESCE(current_setting('app.current_user_email', true), '<null>')`).Scan(&cu, &role, &email)
+	visErr := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM admissions.applications a WHERE a.id = $1::uuid)`, applicationID).Scan(&vis)
 	_, err := tx.Exec(ctx, `
 		INSERT INTO catalog.college_earnings
 			(college_id, application_id, payment_id, college_amount, platform_amount, txn_id)
@@ -794,11 +798,7 @@ func (r *Repository) InsertCollegeEarning(ctx context.Context, tx pgx.Tx, colleg
 		ON CONFLICT (payment_id) DO NOTHING`,
 		collegeID, applicationID, paymentID, collegeAmount, platformAmount, txnID)
 	if err != nil {
-		var cu, role, email string
-		var ok bool
-		_ = tx.QueryRow(ctx, `SELECT current_user, COALESCE(current_setting('app.current_user_role', true), '<null>'), COALESCE(current_setting('app.current_user_email', true), '<null>')`).Scan(&cu, &role, &email)
-		_ = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM admissions.applications a WHERE a.id = $1::uuid)`, applicationID).Scan(&ok)
-		return fmt.Errorf("%w [diag user=%s role=%s email=%s app=%s app_visible=%v]", err, cu, role, email, applicationID, ok)
+		return fmt.Errorf("%w [diag user=%s role=%s email=%s diagErr=%v visible=%v visErr=%v application=%s college=%s]", err, cu, role, email, diagErr, vis, visErr, applicationID, collegeID)
 	}
 	return nil
 }
