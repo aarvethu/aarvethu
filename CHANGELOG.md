@@ -6,6 +6,34 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-17 — Fresh-database migration chain + commercial-model CI green
+
+**Request.** Get the build, the simulations and the database-backed e2e green
+in GitHub CI and land the AY 2027–28 work on `main` without conflicts.
+
+**Files.** `server/migrations/120_v4_users_display_name.sql`,
+`.github/workflows/model-e2e.yml`,
+`server/internal/simulation/commercial_model_test.go`, this entry.
+
+**What.** The e2e job now applies migrations one file at a time so the fresh
+database matches what the live one has: placeholder rows for the five demo
+colleges before the 067/070 data repairs (the seed TRUNCATEs them afterwards),
+`platform.users.display_name` before 105 (migration 120 declares it too), and
+trusted-extension/schema-privilege grants for the app role. The simulation's
+pause-at-zero assertion was corrected (the click that spends the last credit is
+the one that pauses the campaign), and the seed runs as the maintenance role
+after the migration loop.
+
+**Why.** A database built from `cmd/migrate --local` alone could not get past
+067 or 105, so the e2e could never run; these are the minimum additions needed
+for the chain to reach 119 and the seed.
+
+**Preserved.** Applied migrations 067/070/105/111/115 are never edited; 120 is
+additive and idempotent; the production schema is unchanged (the column already
+exists where those migrations applied).
+
+---
+
 ## 2026-12-15 — Founding 100 contract terms + CI (build, simulate, e2e)
 
 **Request.** Close the two blockers the 2027–28 model left open (except the

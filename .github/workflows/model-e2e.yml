@@ -169,6 +169,14 @@ jobs:
             if [ "$base" = "067_public_college_profile_backfill.sql" ]; then
               psql_su -c "$PLACEHOLDERS"
             fi
+            if [ "$base" = "105_v4_public_guide_offer_profile.sql" ]; then
+              # 105 (and 111/115) re-create crm.fn_public_guide_offers, which
+              # reads platform.users.display_name. No migration before 105
+              # creates that column (120 declares it, too late for a fresh
+              # database), so add it here — exactly as the live database
+              # carries it — before the function body is compiled.
+              psql_su -c "ALTER TABLE platform.users ADD COLUMN IF NOT EXISTS display_name TEXT;"
+            fi
             if ! /tmp/aarvethu-migrate --local --only="$base" >/tmp/migrate.log 2>&1; then
               echo "::error::migration $base failed"
               tail -n 40 /tmp/migrate.log
