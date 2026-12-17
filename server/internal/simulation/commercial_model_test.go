@@ -134,8 +134,13 @@ func TestCampaignNeverOverspends(t *testing.T) {
 	c := terms.NewCampaign("sponsored_search", 2000)
 	for i := 0; i < 80; i++ {
 		charged, status := c.Click()
-		if charged != 25 || status != "active" {
-			t.Fatalf("click %d: charged %d status %q, want 25 / active", i+1, charged, status)
+		// The 80th click spends the last ₹25, which pauses the campaign itself.
+		wantStatus := "active"
+		if i == 79 {
+			wantStatus = "paused"
+		}
+		if charged != 25 || status != wantStatus {
+			t.Fatalf("click %d: charged %d status %q, want 25 / %s", i+1, charged, status, wantStatus)
 		}
 	}
 	if charged, status := c.Click(); charged != 0 || status != "paused" {
