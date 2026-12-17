@@ -47,10 +47,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      # `before` is set on a push, `pull_request.base.sha` on a PR. An empty
-      # value means there is nothing to compare against, so only the prefix
-      # check runs (a brand-new branch).
-      BASE_SHA: ${{ github.event.before || github.event.pull_request.base.sha }}
+      # On a pull request the base is the target branch tip. On a push,
+      # `before` is the previous commit of the same branch, so a migration the
+      # branch itself added earlier would look like an edit of an applied one;
+      # the step then compares against the merge base with main instead. An
+      # empty value means there is nothing to compare against (a brand-new
+      # branch), so only the prefix check runs.
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -70,11 +73,19 @@ jobs:
           UNAPPLIED_REPAIRS: server/migrations/115_v4_guide_billing_model.sql
         run: |
           set -euo pipefail
-          if [ -z "${BASE_SHA:-}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ]; then
+          base="${BASE_SHA:-}"
+          if [ -z "$base" ]; then
+            # A push (a branch push has no pull request base): the base of the
+            # change is where the branch left main, not the previous commit,
+            # so a migration the branch added earlier is not an "edit".
+            git fetch --no-tags --quiet origin main:refs/remotes/origin/main || true
+            base="$(git merge-base refs/remotes/origin/main HEAD 2>/dev/null || true)"
+          fi
+          if [ -z "$base" ]; then
             echo "no base commit to compare against (new branch) — the prefix check above stands"
             exit 0
           fi
-          changed="$(git diff --name-status "${BASE_SHA}" "${GITHUB_SHA}" -- server/migrations \
+          changed="$(git diff --name-status "${base}" "${GITHUB_SHA}" -- server/migrations \
             | awk '$1 != "A" {print $2}')"
           # Drop the listed never-applicable repairs; anything else modified or
           # deleted is still an edit of an applied migration.

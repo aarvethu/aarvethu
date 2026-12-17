@@ -12,8 +12,10 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 in GitHub CI and land the AY 2027–28 work on `main` without conflicts.
 
 **Files.** `server/migrations/120_v4_users_display_name.sql`,
+`server/migrations/119_v4_partner_contract_terms.sql`,
 `server/migrations/115_v4_guide_billing_model.sql`,
 `.github/workflows/{model-e2e.yml,migrations.yml}`,
+`server/internal/e2e/commercial_model_e2e_test.go`,
 `server/internal/simulation/commercial_model_test.go`, this entry.
 
 **What.** The e2e job now applies migrations one file at a time so the fresh
@@ -28,6 +30,11 @@ after the migration loop. 113 (a ~50 MB data seed) gets a raised run deadline
 stray backtick and gained the missing closing parenthesis that made it a SQL
 syntax error, while its credit-lots backfill names `expires_at` in the
 subselect (the column name resolved to the target table and failed 42703).
+119 qualifies `public.CITEXT` (its function's `search_path` omits `public`),
+the e2e fixture withdraws an earlier live application before inserting one
+(`uq_apps_active` allows one live row per student/college/course), and the
+Migrations guard compares a branch push against its merge base with main
+instead of the previous commit of the same branch.
 
 **Why.** A database built from `cmd/migrate --local` alone could not get past
 067 or 105, so the e2e could never run; these are the minimum additions needed

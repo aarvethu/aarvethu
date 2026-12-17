@@ -163,11 +163,23 @@ func (s *stack) expectNumber(body map[string]any, key string, want float64, what
 }
 
 // newApplication creates a fresh application for the seeded student at the
-// seeded college in the given status and returns its id.
+// seeded college in the given status and returns its id. uq_apps_active allows
+// one live row per student, college and course, so any earlier live fixture
+// (or the seed's application) is withdrawn first.
 func (s *stack) newApplication(status string) string {
 	s.t.Helper()
 	id := uuid.NewString()
 	appNumber := "E2E-" + id[:8]
+	if _, err := s.maint.Exec(context.Background(), `
+		UPDATE admissions.applications
+		   SET status = 'withdrawn', cancelled_by = COALESCE(cancelled_by, 'student')
+		 WHERE student_email = $1
+		   AND college_id = $2::uuid
+		   AND course_id = $3::uuid
+		   AND status NOT IN ('rejected', 'withdrawn', 'offer_unavailable')`,
+		studentEmail, s.collegeID, s.courseID); err != nil {
+		s.t.Fatalf("withdraw the previous live application: %v", err)
+	}
 	_, err := s.maint.Exec(context.Background(), `
 		INSERT INTO admissions.applications
 			(id, app_number, student_id, student_email, college_id, course_id, status, created_at)
