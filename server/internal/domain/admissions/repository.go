@@ -793,6 +793,17 @@ func (r *Repository) InsertCollegeEarning(ctx context.Context, tx pgx.Tx, colleg
 	visErr := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM admissions.applications a WHERE a.id = $1::uuid)`, applicationID).Scan(&vis)
 	var pols string
 	polErr := tx.QueryRow(ctx, `SELECT COALESCE(string_agg(policyname || ':' || permissive || ':' || cmd || ':' || COALESCE(qual,'-') || ':' || COALESCE(with_check,'-'), ' | '), '<none>') FROM pg_policies WHERE schemaname = 'catalog' AND tablename = 'college_earnings'`).Scan(&pols)
+	probe := "<none>"
+	if sp, serr := tx.Begin(ctx); serr == nil {
+		_, perr := sp.Exec(ctx, `
+			INSERT INTO catalog.college_earnings
+				(college_id, application_id, payment_id, college_amount, platform_amount, txn_id)
+			VALUES ($1::uuid, $2::uuid, gen_random_uuid(), 0, 0, 'diag-probe')`, collegeID, applicationID)
+		probe = fmt.Sprintf("%v", perr)
+		_ = sp.Rollback(ctx)
+	} else {
+		probe = fmt.Sprintf("savepoint: %v", serr)
+	}
 	_, err := tx.Exec(ctx, `
 		INSERT INTO catalog.college_earnings
 			(college_id, application_id, payment_id, college_amount, platform_amount, txn_id)
@@ -800,7 +811,7 @@ func (r *Repository) InsertCollegeEarning(ctx context.Context, tx pgx.Tx, colleg
 		ON CONFLICT (payment_id) DO NOTHING`,
 		collegeID, applicationID, paymentID, collegeAmount, platformAmount, txnID)
 	if err != nil {
-		return fmt.Errorf("%w [diag user=%s role=%s email=%s diagErr=%v visible=%v visErr=%v application=%s college=%s polErr=%v policies=%s]", err, cu, role, email, diagErr, vis, visErr, applicationID, collegeID, polErr, pols)
+		return fmt.Errorf("%w [diag user=%s role=%s email=%s application=%s college=%s payment=%s diagErr=%v visible=%v visErr=%v polErr=%v probe=%s]", err, cu, role, email, applicationID, collegeID, paymentID, diagErr, vis, visErr, polErr, probe)
 	}
 	return nil
 }
