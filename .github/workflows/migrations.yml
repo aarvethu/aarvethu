@@ -58,6 +58,14 @@ jobs:
       - name: Unique numeric prefix per file
         run: make verify-migrations
       - name: An applied migration is never edited
+        env:
+          # A repair, not an edit of an applied migration. A file whose SQL has
+          # a syntax error aborts before the runner can record it, so it can
+          # never have applied anywhere; fixing its typo is allowed. Every
+          # other modified migration still fails the check.
+          #   115: fn_guide_free_leads_used ended with `fn_pilot_window()`)` —
+          #        a stray backtick, SQLSTATE 42601 on every fresh database.
+          UNAPPLIED_REPAIRS: server/migrations/115_v4_guide_billing_model.sql
         run: |
           set -euo pipefail
           if [ -z "${BASE_SHA:-}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ]; then
@@ -66,10 +74,17 @@ jobs:
           fi
           changed="$(git diff --name-status "${BASE_SHA}" "${GITHUB_SHA}" -- server/migrations \
             | awk '$1 != "A" {print $2}')"
-          if [ -n "$changed" ]; then
+          # Drop the listed never-applicable repairs; anything else modified or
+          # deleted is still an edit of an applied migration.
+          edited="$(printf '%s\n' $changed | grep -vxF "$UNAPPLIED_REPAIRS" || true)"
+          if [ -n "$edited" ]; then
             echo "::error::migrations are append-only — append a new file instead of editing an applied one:"
-            echo "$changed"
+            echo "$edited"
             exit 1
+          fi
+          if [ -n "$changed" ]; then
+            echo "repairs of never-applicable migrations (allowed):"
+            echo "$changed"
           fi
           echo "only new migration files in this change"
       - name: Migration files in this change

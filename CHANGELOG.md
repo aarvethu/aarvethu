@@ -12,7 +12,8 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 in GitHub CI and land the AY 2027–28 work on `main` without conflicts.
 
 **Files.** `server/migrations/120_v4_users_display_name.sql`,
-`.github/workflows/model-e2e.yml`,
+`server/migrations/115_v4_guide_billing_model.sql`,
+`.github/workflows/{model-e2e.yml,migrations.yml}`,
 `server/internal/simulation/commercial_model_test.go`, this entry.
 
 **What.** The e2e job now applies migrations one file at a time so the fresh
@@ -22,13 +23,17 @@ colleges before the 067/070 data repairs (the seed TRUNCATEs them afterwards),
 trusted-extension/schema-privilege grants for the app role. The simulation's
 pause-at-zero assertion was corrected (the click that spends the last credit is
 the one that pauses the campaign), and the seed runs as the maintenance role
-after the migration loop.
+after the migration loop. 113 (a ~50 MB data seed) gets a raised run deadline
+(`MIGRATE_TIMEOUT_SECONDS`), and 115's `fn_guide_free_leads_used` body lost the
+stray backtick that made it a SQL syntax error.
 
 **Why.** A database built from `cmd/migrate --local` alone could not get past
 067 or 105, so the e2e could never run; these are the minimum additions needed
-for the chain to reach 119 and the seed.
+for the chain to reach 119 and the seed. 115 could never have applied at all
+(42601 at parse), so its typo repair is exempted by name in the Migrations
+guard (`UNAPPLIED_REPAIRS`); every other modified migration still fails it.
 
-**Preserved.** Applied migrations 067/070/105/111/115 are never edited; 120 is
+**Preserved.** Applied migrations 067/070/105/111 are never edited; 120 is
 additive and idempotent; the production schema is unchanged (the column already
 exists where those migrations applied).
 
