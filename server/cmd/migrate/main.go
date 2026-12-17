@@ -747,7 +747,11 @@ func needsSuperuser(base string) bool {
 		// money readers reassigned to neondb_owner and the campaign create
 		// function, so it routes through the owner pool (same reason as
 		// 115/118).
-		base == "119_v4_partner_contract_terms.sql"
+		base == "119_v4_partner_contract_terms.sql" ||
+		// 121 grants INSERT on catalog.college_earnings to the runtime app
+		// role; only the owner of the 053-created table may grant on it, so
+		// it routes through the owner pool (same reason as 059/098).
+		base == "121_v4_college_earnings_insert_grant.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

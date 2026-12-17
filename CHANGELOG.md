@@ -12,8 +12,10 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 in GitHub CI and land the AY 2027–28 work on `main` without conflicts.
 
 **Files.** `server/migrations/120_v4_users_display_name.sql`,
+`server/migrations/121_v4_college_earnings_insert_grant.sql`,
 `server/migrations/119_v4_partner_contract_terms.sql`,
 `server/migrations/115_v4_guide_billing_model.sql`,
+`server/cmd/migrate/{main.go,main_test.go}`,
 `.github/workflows/{model-e2e.yml,migrations.yml}`,
 `server/internal/e2e/commercial_model_e2e_test.go`,
 `server/internal/simulation/commercial_model_test.go`, this entry.
@@ -34,7 +36,12 @@ subselect (the column name resolved to the target table and failed 42703).
 the e2e fixture withdraws an earlier live application before inserting one
 (`uq_apps_active` allows one live row per student/college/course), and the
 Migrations guard compares a branch push against its merge base with main
-instead of the previous commit of the same branch.
+instead of the previous commit of the same branch. 121 grants INSERT on
+`catalog.college_earnings` to the app role: 053 gave the payment path the
+`earnings_student_insert` policy but no migration ever granted the table
+privilege (059 granted SELECT only), so the first paid fee failed 42501 on a
+database built from the chain; `cmd/migrate` routes 121 through the owner
+pool because only the table owner may grant.
 
 **Why.** A database built from `cmd/migrate --local` alone could not get past
 067 or 105, so the e2e could never run; these are the minimum additions needed

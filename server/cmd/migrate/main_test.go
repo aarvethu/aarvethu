@@ -78,6 +78,9 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		// a FK to owner-owned catalog.colleges and (re)defines SECURITY
 		// DEFINER money readers reassigned to neondb_owner.
 		"119_v4_partner_contract_terms.sql",
+		// 121 grants INSERT on the owner-created catalog.college_earnings
+		// table; only its owner may grant on it.
+		"121_v4_college_earnings_insert_grant.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {
