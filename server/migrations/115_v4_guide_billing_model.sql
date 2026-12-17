@@ -352,7 +352,7 @@ FROM (
            t.kind::text AS source,
            t.created_at + make_interval(days => GREATEST(1, COALESCE(
                NULLIF(system.fn_get_app_config('pricing_master')->>'credit_validity_days', '')::int,
-               365))),
+               365))) AS expires_at,
            t.id AS txn_id,
            t.created_at
       FROM crm.wallet_txns t
