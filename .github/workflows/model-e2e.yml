@@ -141,6 +141,45 @@ jobs:
           CREATE EXTENSION IF NOT EXISTS pgcrypto;
           SQL
       - name: Apply every migration + the seed (local stack)
-        run: cd server && go run ./cmd/migrate/ --local
+        run: |
+          set -euo pipefail
+          cd server
+          go build -o /tmp/aarvethu-migrate ./cmd/migrate
+          psql_su() {
+            PGPASSWORD=aarvethu psql -h localhost -U aarvethu -d aarvethu -v ON_ERROR_STOP=1 "$@"
+          }
+
+          # The owner-pool data repairs 067 and 070 reference the five demo
+          # colleges by id, and the seed that creates them runs at the END of a
+          # --local run — so on a fresh database the repairs' INSERTs would
+          # violate their FK to catalog.colleges. Apply the files one by one
+          # and, immediately before 067, insert placeholder rows for those five
+          # ids; the seed TRUNCATEs catalog.colleges afterwards and writes the
+          # real demo data.
+          PLACEHOLDERS="INSERT INTO catalog.colleges (id, name, short_name, college_code, institution_type, ownership, state, city) VALUES
+            ('11111111-0000-0000-0000-000000000001','CI placeholder 1','CI1','ARV-CLG-00000001','Engineering College','Private','Tamil Nadu','Coimbatore'),
+            ('22222222-0000-0000-0000-000000000002','CI placeholder 2','CI2','ARV-CLG-00000002','Engineering College','Government','Tamil Nadu','Salem'),
+            ('33333333-0000-0000-0000-000000000003','CI placeholder 3','CI3','ARV-CLG-00000003','Degree College','Private','Tamil Nadu','Salem'),
+            ('44444444-0000-0000-0000-000000000004','CI placeholder 4','CI4','ARV-CLG-00000004','Degree College','Private','Tamil Nadu','Coimbatore'),
+            ('55555555-0000-0000-0000-000000000005','CI placeholder 5','CI5','ARV-CLG-00000005','Degree College','Private','Tamil Nadu','Coimbatore')
+            ON CONFLICT (id) DO NOTHING;"
+
+          for f in migrations/*.sql; do
+            base="$(basename "$f")"
+            if [ "$base" = "067_public_college_profile_backfill.sql" ]; then
+              psql_su -c "$PLACEHOLDERS"
+            fi
+            if ! /tmp/aarvethu-migrate --local --only="$base" >/tmp/migrate.log 2>&1; then
+              echo "::error::migration $base failed"
+              tail -n 40 /tmp/migrate.log
+              exit 1
+            fi
+            echo "applied $base"
+          done
+
+          # The seed (TRUNCATE + demo data) runs as the maintenance role, the
+          # same pool the runner uses for seed files.
+          psql_su -f seed/seed.sql >/dev/null
+          echo "seed applied"
       - name: End-to-end commercial model
         run: cd server && go test -tags=e2e ./internal/e2e/... -v -count=1
