@@ -284,6 +284,7 @@ AS $$
             AND a.acquired_at >= GREATEST(
                 date_trunc('month', now()),
                 (SELECT starts_at FROM crm.fn_pilot_window())
+            )
         )
     ELSE 0 END
 $$;

@@ -25,7 +25,8 @@ pause-at-zero assertion was corrected (the click that spends the last credit is
 the one that pauses the campaign), and the seed runs as the maintenance role
 after the migration loop. 113 (a ~50 MB data seed) gets a raised run deadline
 (`MIGRATE_TIMEOUT_SECONDS`), and 115's `fn_guide_free_leads_used` body lost the
-stray backtick that made it a SQL syntax error.
+stray backtick and gained the missing closing parenthesis that made it a SQL
+syntax error.
 
 **Why.** A database built from `cmd/migrate --local` alone could not get past
 067 or 105, so the e2e could never run; these are the minimum additions needed

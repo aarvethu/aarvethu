@@ -63,8 +63,9 @@ jobs:
           # a syntax error aborts before the runner can record it, so it can
           # never have applied anywhere; fixing its typo is allowed. Every
           # other modified migration still fails the check.
-          #   115: fn_guide_free_leads_used ended with `fn_pilot_window()`)` —
-          #        a stray backtick, SQLSTATE 42601 on every fresh database.
+          #   115: fn_guide_free_leads_used ended with `fn_pilot_window()`)` and
+          #        never closed its subquery — a stray backtick and a missing
+          #        `)`, SQLSTATE 42601 on every fresh database.
           UNAPPLIED_REPAIRS: server/migrations/115_v4_guide_billing_model.sql
         run: |
           set -euo pipefail
