@@ -754,7 +754,10 @@ func needsSuperuser(base string) bool {
 		base == "121_v4_college_earnings_insert_grant.sql" ||
 		// 122 creates SECURITY DEFINER readers reassigned to neondb_owner and
 		// grants them to the app role; only the owner may do both.
-		base == "122_v4_college_fee_readers.sql"
+		base == "122_v4_college_fee_readers.sql" ||
+		// 123 grants SELECT, INSERT on the owner-created
+		// catalog.college_score_events table; only its owner may grant.
+		base == "123_v4_college_score_events_grants.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

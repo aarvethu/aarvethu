@@ -84,6 +84,9 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		// 122 creates SECURITY DEFINER readers reassigned to neondb_owner
 		// and grants them to the app role; only the owner may do both.
 		"122_v4_college_fee_readers.sql",
+		// 123 grants SELECT, INSERT on the owner-created
+		// catalog.college_score_events table.
+		"123_v4_college_score_events_grants.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {

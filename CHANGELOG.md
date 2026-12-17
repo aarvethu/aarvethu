@@ -14,6 +14,7 @@ in GitHub CI and land the AY 2027–28 work on `main` without conflicts.
 **Files.** `server/migrations/120_v4_users_display_name.sql`,
 `server/migrations/121_v4_college_earnings_insert_grant.sql`,
 `server/migrations/122_v4_college_fee_readers.sql`,
+`server/migrations/123_v4_college_score_events_grants.sql`,
 `server/migrations/119_v4_partner_contract_terms.sql`,
 `server/migrations/115_v4_guide_billing_model.sql`,
 `server/cmd/migrate/{main.go,main_test.go}`,
@@ -52,8 +53,12 @@ readers `catalog.fn_college_application_fee` / `…_admission_fee` and the
 payment path reads the college's listed fees through them: as the student
 session the payment cannot read `catalog.college_admission` for a college
 that is not yet published, so the fee silently collapsed to the ₹1 schema
-minimum (same reason 027 reads cutoffs through a definer). The e2e `pay`
-helper expects 201 Created (the handler answers 201 for a paid fee).
+minimum (same reason 027 reads cutoffs through a definer). 123 grants SELECT
+and INSERT on `catalog.college_score_events` to the app role: 052 gave the
+student the INSERT policy and the SECURITY DEFINER writer, but never granted
+the table privilege, so the score dedup read after an admission payment
+failed 42501. The e2e `pay` helper expects 201 Created (the handler answers
+201 for a paid fee).
 
 **Why.** A database built from `cmd/migrate --local` alone could not get past
 067 or 105, so the e2e could never run; these are the minimum additions needed
