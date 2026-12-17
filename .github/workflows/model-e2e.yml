@@ -129,12 +129,13 @@ jobs:
               CREATE ROLE aarvethu_app LOGIN PASSWORD 'aarvethu';
             END IF;
           END $$;
-          GRANT USAGE ON SCHEMA public TO aarvethu_app;
-          -- 001_extensions.sql runs as the app role (it is not an owner-pool
-          -- migration). citext and pgcrypto are trusted extensions, so the app
-          -- role only needs CREATE on the database to install them; the
-          -- superuser installs them up front as well so the migration is a
-          -- no-op whatever role ordering the runner picks.
+          GRANT USAGE, CREATE ON SCHEMA public TO aarvethu_app;
+          -- 001_extensions.sql and 002_enums.sql run as the app role (they are
+          -- not owner-pool migrations): citext/pgcrypto are trusted extensions
+          -- needing CREATE on the database, and the enums are created in the
+          -- public schema, whose CREATE privilege PostgreSQL 15+ no longer
+          -- grants to PUBLIC. The superuser installs the extensions up front so
+          -- 001 is a no-op whatever role ordering the runner picks.
           GRANT CREATE ON DATABASE aarvethu TO aarvethu_app;
           CREATE EXTENSION IF NOT EXISTS citext;
           CREATE EXTENSION IF NOT EXISTS pgcrypto;
