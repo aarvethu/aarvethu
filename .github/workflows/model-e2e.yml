@@ -75,7 +75,7 @@ jobs:
   e2e:
     name: End-to-end (Postgres 16 + Valkey 8 + HTTP API)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     # The same images and credentials as docker-compose.yml, so the CI stack
     # is the local stack rather than a second, different one.
     services:
@@ -115,6 +115,11 @@ jobs:
       VALKEY_TLS: 'false'
       JWT_SECRET: ci-e2e-throwaway-jwt-secret-32bytes
       AARVETHU_E2E: '1'
+      # 113_v4_college_directory_seed.sql is a ~50 MB data seed that takes
+      # minutes on a fresh database; the runner's 30s whole-run deadline
+      # killed it mid-apply. The e2e stack is a throwaway CI database, so
+      # raise the deadline for these runs only.
+      MIGRATE_TIMEOUT_SECONDS: '900'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
