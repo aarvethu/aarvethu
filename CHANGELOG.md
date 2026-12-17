@@ -54,11 +54,14 @@ payment path reads the college's listed fees through them: as the student
 session the payment cannot read `catalog.college_admission` for a college
 that is not yet published, so the fee silently collapsed to the ₹1 schema
 minimum (same reason 027 reads cutoffs through a definer). 123 grants SELECT
-and INSERT on `catalog.college_score_events` to the app role: 052 gave the
+(and INSERT) on `catalog.college_score_events` to the app role: 052 gave the
 student the INSERT policy and the SECURITY DEFINER writer, but never granted
 the table privilege, so the score dedup read after an admission payment
-failed 42501. The e2e `pay` helper expects 201 Created (the handler answers
-201 for a paid fee).
+failed 42501. The same migration grants SELECT on
+`catalog.college_card_clicks` (057 created it under the owner pool and
+granted only its definer click writer), which the sponsor console aggregates.
+The e2e `pay` helper expects 201 Created (the handler answers 201 for a paid
+fee).
 
 **Why.** A database built from `cmd/migrate --local` alone could not get past
 067 or 105, so the e2e could never run; these are the minimum additions needed
