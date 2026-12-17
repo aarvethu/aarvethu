@@ -185,6 +185,10 @@ jobs:
             if ! /tmp/aarvethu-migrate --local --only="$base" >/tmp/migrate.log 2>&1; then
               echo "::error::migration $base failed"
               tail -n 40 /tmp/migrate.log
+              # The runner logs only the ERROR message; psql prints the LINE
+              # and position. The failed file rolled back, so the re-run is
+              # safe and shows where it broke.
+              psql_su -f "$f" || true
               exit 1
             fi
             echo "applied $base"
