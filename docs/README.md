@@ -1,6 +1,6 @@
 # AARVETHU Architecture Documentation
 
-> **Last verified: 2026-09-21**
+> **Last verified: 2026-12-06**
 
 This folder contains the architecture documentation for the AARVETHU college
 admissions platform. Every fact in these files was verified by reading the
@@ -23,6 +23,12 @@ actual source code, not from memory or design docs.
 | [`db-schema.md`](./db-schema.md) | Full database schema — every table, column, constraint, RLS policy, and SECURITY DEFINER function | You are adding or changing a table, migration, or RLS policy |
 | [`DEPLOYMENT.md`](./DEPLOYMENT.md) | Deployment topology — local (docker-compose) vs cloud (Vercel/Render/Neon/R2/Valkey), ports, env-var matrix, startup sequences, Neon migration/seed | You are setting up local dev, deploying, or need to know which services run where and on which ports |
 | [`TREE.md`](./TREE.md) | Complete file map of the entire monorepo — every source file, config, migration, and script with its purpose | You need to find where something lives, or want a bird's-eye view of the repository layout |
+| [`USER_FLOWS.md`](./USER_FLOWS.md) | Role-by-role user journeys: entry, frontend, API, service, tables, permission, status (VERIFIED/DOCUMENTED/UNVERIFIED) | You are changing a feature and need to know which journeys and roles it touches |
+| [`SYSTEM_FLOWS.md`](./SYSTEM_FLOWS.md) | End-to-end operation traces across client → API → database, with failure scenarios | You are tracing an operation across layers or need the request/rollback path |
+| [`API_CONTRACTS.md`](./API_CONTRACTS.md) | Cross-client contract surface: Go `/api/*`, Vercel `/api/auth/*`, web and mobile clients, contract rules | You are changing a route, DTO, status code or client type |
+| [`AUTH_AND_AUTHORIZATION.md`](./AUTH_AND_AUTHORIZATION.md) | Roles, session/cookie model, the three enforcement layers, flagged auth risks | You are touching login, roles, RLS or permissions |
+| [`RISKS.md`](./RISKS.md) | Engineering risk register (Critical → Low) with evidence and review status | You need to know what is known to be fragile before changing it |
+| [`decisions/`](./decisions/README.md) | Architecture Decision Records (ADR-0001 and later) | You are recording or checking a decision that supersedes an earlier rule |
 
 ---
 
@@ -63,11 +69,11 @@ These facts were verified by reading actual files on **2026-09-21**.
 These are real problems found in the code, not speculation. This section is a
 living list — items are removed once resolved.
 
-1. **`docs/CONTRACTS.md` does not exist**, and the cross-app contract surface
-   it was meant to capture is currently documented inline (DTOs in
+1. **Resolved 2026-12-06 — the cross-app contract surface now has a doc:
+   [`API_CONTRACTS.md`](./API_CONTRACTS.md)** (route families, contract rules
+   and drift plan; the endpoint detail stays inline in DTOs in
    `server/internal/domain/*/dto.go`, `client/web/src/lib/api-client.ts`,
-   `client/web/src/lib/auth-context.tsx`) rather than in one place. If a
-   standalone contracts doc is wanted, it needs to be created.
+   `client/web/src/lib/auth-context.tsx`).
 
 2. **`docs/frontend/ARCHITECTURE.md` does not exist.** Client architecture is
    fully covered by `./client-web-architecture.md`; the separate frontend

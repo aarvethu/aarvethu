@@ -6,6 +6,84 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-06 — Batch 1: knowledge foundation docs (USER_FLOWS, SYSTEM_FLOWS, API_CONTRACTS, AUTH, RISKS, ADRs)
+
+**Request.** Implement the three-layer engineering foundation (Batch 0 and
+Batch 1) using the existing repository: role-based user flows, end-to-end
+system flows, cross-client API contracts, auth/authorization documentation,
+ADR and risk records, and a documentation index — as additive docs with no
+application-code change.
+
+**Files.** New: `docs/USER_FLOWS.md`, `docs/SYSTEM_FLOWS.md`,
+`docs/API_CONTRACTS.md`, `docs/AUTH_AND_AUTHORIZATION.md`, `docs/RISKS.md`,
+`docs/decisions/README.md`,
+`docs/decisions/ADR-0001-three-layer-engineering-foundation.md`.
+Modified: `docs/README.md` (index rows, 2026-12-06 verified date, contracts
+discrepancy resolved), `AGENTS.md` (§8 Phase 1/5 point at the new docs), this
+entry.
+
+**What.** Every flow row carries an explicit status: VERIFIED (`file:line` read
+this session — `server/internal/router/router.go`, `client/web/src/lib/roles.ts`,
+`Makefile`, `.github/workflows/*.yml`), DOCUMENTED (dated repo docs, cited
+section) or UNVERIFIED. The docs point to `docs/server-architecture.md` §5 and
+`docs/db-schema.md` for endpoint/schema detail instead of duplicating them, and
+`docs/README.md` now indexes the whole knowledge base. Risk register flags
+the dev OTP mock and the mock payment gateway as critical items for review,
+without changing them (R-01 … R-04 critical, High/Medium/Low below).
+
+**Why.** The audit found no single place mapping a role journey to its
+component, endpoint, service and tables, no contracts doc, and no recorded
+decisions or risks — so changes could not be scoped safely.
+
+**Preserved.** No application code, migration, test or config changed. All
+existing docs kept; nothing was overwritten (the index was extended, only the
+contracts discrepancy was marked resolved).
+
+**Roadmap blocker.** The docs describe checks not yet wired: `client/web` unit
+tests have no runner, `cmd/rls_test` is manual, `make gen-types` is a no-op
+(Batch 3). The Graphify CLI graph is rebuilt in CI on `main`
+(`graphify.yml`), not on this branch.
+
+---
+
+## 2026-12-06 — Mandatory Engineering Change Protocol in the agent rules
+
+**Request.** Pull from the remote, switch to `main`, and add the six-phase
+Mandatory Engineering Change Protocol to the agent rules so every future change
+is investigated, planned, approved, validated and documented.
+
+**Files.** `AGENTS.md` (new §8 + a pointer in the header), `CLAUDE.md` (one
+pointer bullet under Claude Code specifics), this entry.
+
+**What.** `AGENTS.md` §8 records the protocol in agent-readable form:
+Phase 1 investigation (the `docs/` map, the domain/feature folders, Graphify via
+the `explore` subagent, affected tables/policies and user journeys, breaking
+change risks, read-only), Phase 2 change planning (the eleven specification
+items, **no code until the user approves**), Phase 3 controlled implementation
+(approved scope only, forward-only migrations, backward compatibility, never
+weaken a security policy, no unrelated refactoring), Phase 4 validation (the
+`make verify` gate and `make verify-probe`, e2e, the three-layer permission
+check, manual RLS and migration checks, honest reporting of failed/skipped
+tests), Phase 5 knowledge synchronization (each doc, ADRs, regression tests,
+Graphify — only when actually done), and Phase 6 release readiness (the five
+blockers and the final change report). `CLAUDE.md` keeps its single-source
+rule and only points at §8.
+
+**Why.** The audit found no recorded process for changes: docs, graphs and tests
+drift because nothing requires them to be updated together, and mock OTP/payment
+paths plus manual migrations make "done" easy to overstate.
+
+**Preserved.** Every existing rule is unchanged: V4.0 precedence (§0.0), the
+`make verify` gate (§4, §7), manual append-only migrations (§3.10), end-to-end
+type safety (§3.15), the Graphify subagent rule (§6), and the `CLAUDE.md` /
+`AGENTS.md` relationship (edit `AGENTS.md`, point from `CLAUDE.md`).
+
+**Roadmap blocker.** The protocol names checks that are still unwired: the ten
+`client/web` unit tests have no runner, `cmd/rls_test` is manual, and
+`make gen-types` is a no-op. Wiring them is a separate approved change.
+
+---
+
 ## 2026-12-17 — Fresh-database migration chain + commercial-model CI green
 
 **Request.** Get the build, the simulations and the database-backed e2e green

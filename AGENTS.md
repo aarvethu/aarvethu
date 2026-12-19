@@ -1019,6 +1019,9 @@ migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
 
  #### Phase 1 — Investigation (read only, no edits)
  1. **Read the relevant project documentation:** `docs/README.md`,
+    `docs/USER_FLOWS.md` (role journeys), `docs/SYSTEM_FLOWS.md` (operation
+    traces), `docs/API_CONTRACTS.md`, `docs/AUTH_AND_AUTHORIZATION.md`,
+    `docs/RISKS.md`, `docs/decisions/` (ADRs),
     `docs/client-web-architecture.md`, `docs/server-architecture.md`,
     `docs/db-schema.md`, `docs/DEPLOYMENT.md`, `docs/TREE.md`,
     `AARVETHU_USER_FLOW_GUIDE.md` and the V4 guide
@@ -1114,7 +1117,11 @@ migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
     format; a skipped, cancelled or unavailable check is never green.
 
  #### Phase 5 — Knowledge synchronization (only what was actually done)
- - Update all affected, in the same change:
+ - Update all affected, in the same change — the knowledge base is
+   `docs/USER_FLOWS.md` (role journey rows and their status label),
+   `docs/SYSTEM_FLOWS.md`, `docs/API_CONTRACTS.md`,
+   `docs/AUTH_AND_AUTHORIZATION.md`, `docs/RISKS.md` and
+   `docs/decisions/` (a new ADR supersedes, never edits an old one):
   - **User flow documentation:** `AARVETHU_USER_FLOW_GUIDE.md` and the V4
     flow guide when a journey changed.
   - **System flow documentation:** `docs/server-architecture.md`.
