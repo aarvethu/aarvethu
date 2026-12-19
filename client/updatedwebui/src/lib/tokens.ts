@@ -160,3 +160,56 @@ export const SHELL_THEMES: Record<ShellTheme, ShellThemeColors> = {
     sidebarHairline: 'rgba(255, 255, 255, 0.14)',
   },
 } as const;
+
+
+// ─── Craft scale (user-directed 2026-10): the five visual rules as code ──────
+// The values live as CSS vars in styles.css (`--aur-r-*`, `--aur-s-*`,
+// `--aur-elev-*`); these constants are the JS mirror so a component can read
+// the same number the stylesheet uses and the two can never drift.
+
+// Radius — OUTER edges only (rule 1, concentric). An inner element never names
+// a `rounded-*` by eye: it calls innerRadius(outer, padding).
+export const R = {
+  outer: 32, // page-level / floating content card
+  panel: 16, // dialog, section card, inset panel
+  tile: 12, // icon box, button, input, chip
+  thumb: 8, // list thumbnail
+  skeleton: 6, // skeleton
+  pill: 9999, // badge, pill, progress
+} as const;
+
+/** innerRadius — the concentric rule: inner = outer − padding, floored at 0. */
+export const innerRadius = (outer: number, padding: number): number =>
+  Math.max(0, outer - padding);
+
+// Space — the 4-point ladder (rule 2). A shared primitive pads by a step,
+// never by a half-step (10/14/18px).
+export const S = {
+  1: 4,
+  2: 8,
+  3: 12,
+  4: 16,
+  5: 20,
+  6: 24,
+  8: 32,
+  10: 40,
+  12: 48,
+} as const;
+
+// Depth — ambient + contact + edge highlight (rule 3). ELEV[n] is the CSS
+// utility class, so light and dark recipes stay in styles.css, not here.
+export const ELEV = {
+  1: 'aur-elev-1', // card at rest
+  2: 'aur-elev-2', // card raised / hovered
+  3: 'aur-elev-3', // dropdown, popover, sticky bar
+  4: 'aur-elev-4', // modal, drawer, toast
+} as const;
+
+// Motion — the spring and durations every primitive shares (rules 12/13).
+export const MOTION = {
+  press: 120,
+  fast: 180,
+  base: 320,
+  spring: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+  ease: 'cubic-bezier(0.2, 0.7, 0.2, 1)',
+} as const;
