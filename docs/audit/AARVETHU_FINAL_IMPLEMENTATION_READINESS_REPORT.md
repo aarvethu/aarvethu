@@ -1,0 +1,450 @@
+# AARVETHU — Final Pre-Implementation Engineering Readiness Report
+
+**Module under implementation:** Guide-recorded external admissions → credit charge →
+administrative review → post-approval student benefits.
+
+**Task type:** read-only assessment. No application source file, migration, schema,
+route, DTO, config, dependency or production data was changed; nothing was built,
+migrated or deployed. The only file created is this report.
+
+**Evidence basis (this pass):**
+
+| Evidence | Status |
+|---|---|
+| Full read of all six requested documents + the validation report | done |
+| Direct code reads of the external-admission chain (`v4ops/handler.go` 390–569, `v4ops/repository.go` 440–639, `migrations/107` 95–182, `credits/service.go`, `db/schema.go` 1–160, `nav-config.ts` 88–202, 428-gate call sites) | done |
+| Migration directory listing (122 files, highest `123`, gap at `024` — gaps are allowed by the Makefile rule) | done |
+| CI results for `main` @ `7a3c5cb` read from GitHub Actions (this device has no shell; the Makefile's own `verify-probe` classifies such a harness as REMOTE: "push and read the Verify run — never fake a local pass") | done |
+| Failure logs for the failing CI job read | done |
+| Local execution of builds/tests/RLS checks | **not possible** — no shell on this device; `make verify-db` and `cmd/rls_test` need a live DSN | 
+
+**Documents read and reconciled:** `docs/AARVETHU_REQUIREMENTS_AND_FLOW_ANALYSIS.md`,
+the four audit documents in `docs/audit/`, and
+`docs/audit/AARVETHU_AUDIT_DOCUMENTATION_VALIDATION.md`. Every code claim
+re-read this pass matched the audit set (K-1…K-16 hold at HEAD `7a3c5cb`). No
+conflict between documents and code was found; document-internal contradictions
+(X-1…X-7) remain open and are carried into §14.
+
+**One critical reconciliation result up front:** the requested document
+`docs/audit/AARVETHU_EXTERNAL_ADMISSION_DECISION_PACK.md` **does not exist**, and a
+repository-wide search finds **no record anywhere of approved business decisions**
+(no decision log, no answers to D-1…D-16, no closure of the C-5 vs C-12
+contradiction). The statement "the relevant business decisions have now been
+approved" exists only in the request text. Until the approved answers are
+committed to the repository (a decision pack, or answers appended to
+`AARVETHU_UNRESOLVED_BUSINESS_DECISIONS.md`), every decision-dependent work
+package is BLOCKED, and engineering must not reconstruct them from V4 or the
+brief. This is blocker B-1 in §15.
+
+---
+
+## 1. Verified current-state baseline
+
+Classification key: **VERIFIED_WORKING**, **VERIFIED_BROKEN**, **NOT_TESTED**,
+**PARTIALLY_IMPLEMENTED**, **BLOCKED**, **REQUIRES_DECISION**. "VERIFIED_WORKING"
+for runtime behaviour always means *verified by an executed CI run*, never by
+static reading.
+
+### 1.1 Repository state
+
+| Item | State | Classification |
+|---|---|---|
+| Branch `main`, HEAD `7a3c5cb` (2026-12-20), up to date with `origin/main` | clean history; last commits are the audit docs + a UI craft-scale token commit | VERIFIED_WORKING |
+| Working tree holds **uncommitted** changes | deleted public audit mirrors under `client/web/public/docs/`, modified `docs/README.md` + `docs/client-web-architecture.md`, untracked validation report | PARTIALLY_IMPLEMENTED — the audit-set relocation was never committed; the Super-Admin "Audit Docs" tab already links to routes that no longer exist in `public/` (defect D-UI-1) |
+| Next free migration number | **124** (highest applied-in-tree is `123`; `024` gap is legal) | VERIFIED_WORKING |
+| Gate | `make verify` = gen-types note → migration hygiene → `go build/vet/test ./...` → web build + `tsc --noEmit` + lint → mobile typecheck + lint + jest + bundle budget | VERIFIED_WORKING (green on `7a3c5cb`) |
+
+### 1.2 Backend (Go API, `server/`)
+
+| Area | Finding | Classification |
+|---|---|---|
+| Build/vet/unit tests (52 test files) | green in CI (`make verify`, 4m35s) | VERIFIED_WORKING |
+| Middleware chain (Recover→RequestID→Logger→CORS→CSRF→Auth→RateLimit→RLS→SecurityHeaders→BodyLimit), one pgx transaction per request, RLS context vars | code-verified call sites (`RequireMobileVerified` at `student/handler.go:65-67`, `admissions/handler.go:103-105`; 428 mapping in `phttp/authorize.go:37`) | VERIFIED_WORKING (static) / NOT_TESTED (per-route auth matrix — no integration suite exists for it) |
+| External admissions API | `GET/POST /api/guide/external-admissions` (guide role, 8 KB body, 10-digit mobile + non-empty college/course only); `GET /api/support/queues/external-admissions` (pending only, oldest first, `LIMIT 200`); `POST …/{id}/review` `{verified:bool}` → `UPDATE … WHERE status='pending'`, error "admission not pending"; no reason, no reviewer, no timestamp, no audit, no notification, **no credit movement** | VERIFIED_BROKEN *as a feature* (this is the PARTIALLY_IMPLEMENTED baseline the feature extends) — the endpoints themselves behave as coded |
+| Credits | `credits.Service` = `Wallet` + `Grant` only; **no Go debit path exists**. Only live debit is SECURITY DEFINER `crm.fn_acquire_lead`, which checks **total wallet balance** (would let bonus credits pay if copied) | VERIFIED_WORKING (as existing) / the purchased-lot check (ER-2) is not implemented anywhere |
+| Ledger kinds | `crm_wallet_kind` has 13 labels, no external-admission kind; enum labels must land in their own earlier migration (`116` precedent) | VERIFIED_WORKING |
+| Schema guard (`db/schema.go`) | **does not list** `crm.guide_external_admissions`, `crm.guide_referrals`, `crm.guide_payable_invoices`; no 107 entries; guard comments record two past production incidents exactly of the class a missing entry causes | VERIFIED_BROKEN (guard coverage gap) |
+| Migrations | append-only, manual apply (`cmd/migrate --apply-pending --confirm-host`), `--verify` read-only preflight, `cmd/rls_test` manual | NOT_TESTED (no DSN available in this pass; production schema state unknown) |
+| Payments | every money path runs the internal mock gateway (`MOCK_TXN`) | VERIFIED_BROKEN by design (R-02; standing product exception) |
+
+### 1.3 Database / RLS (verified by direct read of `107:95–182`)
+
+| Item | Finding | Classification |
+|---|---|---|
+| Table shape | `id, guide_id (FK users ON DELETE CASCADE), student_mobile TEXT, college_name TEXT, course_label TEXT, evidence_url TEXT DEFAULT '', status CHECK('pending','verified','rejected'), created_at`; only index `idx_guide_external_guide` | VERIFIED_WORKING (as coded) |
+| RLS | `ENABLE` only — **not FORCE**; single policy `guide_external_owner` `FOR ALL USING (guide_id = current_user OR role IN ('admin','support'))` — **no `WITH CHECK`, no student branch**; grants `SELECT, INSERT, UPDATE` (no DELETE) | VERIFIED_BROKEN (three security-relevant gaps; see §5) |
+| Credit lots / FIFO consume / expiry | `crm.credit_lots` (only `topup`/`sponsor_topup` create lots), `fn_consume_credit_lots`, `fn_expire_credit_lots` | NOT_TESTED (SQL functions; only exercised indirectly by the model-e2e run) |
+
+### 1.4 Frontend (`client/web`, shipped)
+
+| Area | Finding | Classification |
+|---|---|---|
+| Production build, `tsc --noEmit`, lint | green in CI | VERIFIED_WORKING |
+| Unit tests | **14 test files exist; no `test` script, no runner in `package.json`; `make verify` never runs them** | VERIFIED_BROKEN (infrastructure) — coverage is an illusion (R-05) |
+| Guide "External admissions" tab | free-text form + status list (`connect.tsx`) | PARTIALLY_IMPLEMENTED |
+| Support console | `external` tab with verify/reject only (`nav-config.ts:192`) | PARTIALLY_IMPLEMENTED |
+| Admin console | **no external-admissions tab** (verified full `ADMIN_SHELL` list); reaches the support endpoint by role gate only | PARTIALLY_IMPLEMENTED |
+| Student surface | no external-admission view anywhere; `/membership` is public marketing promising a membership that does not exist; "My Campus" unlocks only from `applications.status === 'confirmed'` | VERIFIED_BROKEN (public copy vs code) |
+| Super-Admin "Audit Docs" tab | links to `/docs/audit/<file>` — the served mirrors were deleted in the **uncommitted** working tree; the committed tree still serves them, so the link breaks the moment the relocation is committed | VERIFIED_BROKEN (pending commit; defect D-UI-1) |
+
+### 1.5 Mobile (`client/mobile`) and prototypes
+
+| Area | Finding | Classification |
+|---|---|---|
+| Jest unit tests (12 files), typecheck, lint, bundle budget | green in CI (`make verify` mobile leg) | VERIFIED_WORKING |
+| Android release APK/AAB + debug APK | green in CI (23m40s / 19m33s) | VERIFIED_WORKING |
+| iOS | no CI job; native modules exist | NOT_TESTED |
+| External-admission / membership screens | none (student-only app) | NOT_IMPLEMENTED (out of scope unless D-10 says otherwise) |
+| `client/updatedwebui` | prototype, outside the gate, drifting | PARTIALLY_IMPLEMENTED (known R-15; no action required for this feature) |
+
+### 1.6 CI/CD and deployment
+
+| Workflow | Latest result | Classification |
+|---|---|---|
+| `verify.yml` — make verify | **passed** (4m35s) | VERIFIED_WORKING |
+| `model-e2e.yml` — Build (server+web), policy simulation, End-to-end (Postgres 16 + Valkey 8 + HTTP API, migrations + seed applied, `internal/e2e` tagged suite) | **all passed** (e2e 4m12s) | VERIFIED_WORKING — this is the repo's only executed database-backed E2E harness and the natural home for the new module's tests |
+| `mobile-ci.yml` — Android release + debug | **passed** | VERIFIED_WORKING |
+| `migrations.yml` — append-only/prefix checks + read-only preflight | its jobs did **not appear** in the latest main check run; the preflight job requires a DSN/confirm-host secret and is skipped without one | NOT_TESTED on this commit; NOT_TESTED for production schema |
+| `graphify.yml` — graph + wiki | **failed**: the wiki step needs an LLM API key (`GEMINI_API_KEY`/`GOOGLE_API_KEY`/…) or `--code-only`; graph extraction itself works (8,417 nodes) | VERIFIED_BROKEN (non-gating; fix = one secret or one flag) |
+| Vercel deployment of `client/web` | **"Deployment was blocked"** on the latest main push — the web client is not deploying | VERIFIED_BROKEN (requires dashboard access; possible protection/pause/plan issue — outside the repository) |
+
+### 1.7 Commands actually available (verified from `Makefile` + workflows)
+
+`make deps`, `make verify`, `make verify-all`, `make verify-probe`, `make
+verify-migrations`, `make verify-go`, `make verify-web`, `make verify-mobile`,
+`make verify-db` (needs `DB_DSN`; "SKIPPED is not green"), `make graphify`;
+`cmd/migrate --verify|--apply-pending`, `cmd/rls_test`, `cmd/seeddev`,
+`cmd/cleanup`, `cmd/diag`, `cmd/dbfetch`, `cmd/importcolleges`; web `npm run
+build|lint|typecheck` (no `test`); mobile `npm run typecheck|lint|test` +
+`node scripts/bundle-budget.js`. A browser-E2E runner does **not** exist
+(explicitly retired earlier); the Go e2e suite (`internal/e2e`, build tag) is the
+only end-to-end harness.
+
+---
+
+## 2. Existing build/test failures (recorded separately from new risks)
+
+| # | Failure | Where | Severity for this feature | Required to fix |
+|---|---|---|---|---|
+| F-1 | Vercel deployment blocked on `main` | Vercel dashboard (link in the check run) | High — the web client cannot ship any of this feature's UI until resolved | dashboard access; cause not visible from the repository |
+| F-2 | Graphify wiki job failing — no LLM key for the `--wiki` step | `.github/workflows/graphify.yml` | Low (non-gating) | add `GEMINI_API_KEY`/`GOOGLE_API_KEY` secret, or run `--code-only` |
+| F-3 | `client/web` tests never execute (no runner) | `client/web/package.json`, `Makefile` `verify-web` | High — the module's pure-logic tests (validation, dedupe keys, credit math helpers) would be unwritable-and-unrunnable on the web side | wire a runner into `verify-web` (Phase 0) |
+| F-4 | Migration preflight (`migrations.yml`) not evidenced on the latest main commit; production migration level unknown | `migrations.yml` | Medium — the feature ships new migrations; deploying ahead of them is a known production-incident class | run `cmd/migrate --verify` (and `cmd/rls_test`) before rollout; consider running the preflight on every main push with a CI-scoped DSN |
+| F-5 | RLS checks manual and not run (`cmd/rls_test`) | `cmd/rls_test` | Medium | same as F-4 |
+
+No test, build or lint failure exists in the executed gate itself: everything the
+gate runs is green at `7a3c5cb`. Nothing in this section was assumed.
+
+---
+
+## 3. Role and permission matrix (cross-role audit)
+
+Enforcement layers, per the repo's own model: **F** frontend gate (visibility
+only — `docs/AUTH_AND_AUTHORIZATION.md` says so explicitly), **B** backend
+`require(role…)`, **D** RLS (the real gate), **SD** SECURITY DEFINER SQL,
+**SA** `requireSuperAdmin`. "V" = behaviour verified this pass by code read;
+"CI" = covered by an executed test; "—" = no dedicated test exists (NOT_TESTED).
+
+| Capability | Anonymous | Student | Guide | College | Support | Admin |
+|---|---|---|---|---|---|---|
+| Public catalog/search/profiles read | Yes (F,B,D) | Yes | Yes | Yes | Yes | Yes |
+| Login | public pages only | Google GIS mint / `/register`+Firebase / email-OTP (mobile) | email-OTP `/login` guide tab | email-OTP `/login` college tab | isolated `/supportadmin` OTP | isolated `/superadmin` OTP |
+| Session refresh / expiry | — | 15 min access + 720 h refresh, single-flight silent refresh, 401→`/login` (V static; NOT_TESTED) | same | same | same | same |
+| Student mobile gate (428) | — | enforced at `student` + `admissions` handlers (V) | n/a | n/a | n/a | n/a |
+| Student applications/pay/withdraw | — | own rows only (B,D) | — | — | — | read |
+| Application status transitions | — | — | — | own college (B,D) | no | read |
+| External admissions: submit/list | — | — | Yes (`require "guide"`, V) | — | — | — |
+| External admissions: review | — | — | — | — | Yes (B: `admin,support`, V) | Yes (same gate, V) |
+| External admissions: student read/confirm | — | **No policy exists — a student cannot read any row even about themselves** (D, V) | — | — | — | — |
+| Wallet top-up / credits | — | — | own wallet (mock gateway) | — | — | — |
+| Refund decision | — | — | — | — | recommend-class patterns elsewhere | decide |
+| Site pages publish | — | — | — | — | read | Yes (SA) |
+| Staff/audit/incidents | — | — | — | — | partial | Yes |
+| Audit row written | none anywhere in the external-admission path (V: `v4ops` writes no `audit_log`, no `notifications`) | | | | | |
+
+**Direct-URL / cross-role behaviour:** the role shells render a RoleGate denial
+with "Go to my dashboard" for a wrong role on console routes (static-verified
+pattern; NOT_TESTED at runtime). Bare staff routes (`/superadmin`,
+`/supportadmin`) are role-checked at the page level. Frontend hiding is
+explicitly *not* security; the only real gates are `require(role)`, RLS and SA.
+
+**Cross-role defect register** (each is code-verified at `7a3c5cb` unless noted):
+
+| ID | Defect | Layer | Impact | Class |
+|---|---|---|---|---|
+| CR-1 | RLS on `crm.guide_external_admissions` is `FOR ALL USING` with **no `WITH CHECK`**, and the runtime role holds `UPDATE` — the owning guide is RLS-permitted to change `status` (and any future `reviewed_by`/`decided_at`/charge columns) on their own row. The only guard is the review endpoint's role gate; any future guide-side write path becomes a self-approval hole | D | guides could self-approve and unlock benefits | VERIFIED_BROKEN |
+| CR-2 | `FORCE ROW LEVEL SECURITY` missing (107 enables only; repo convention is ENABLE+FORCE) | D | table-owner session bypasses RLS | VERIFIED_BROKEN |
+| CR-3 | No student RLS policy — the data subject cannot read, correct or contest their own record (also a privacy gap) | D | blocks D-3 confirmation and any student UI | VERIFIED_BROKEN |
+| CR-4 | No audit row and no notification anywhere in the module | B | zero accountability trail; decisions are invisible to guide/student | VERIFIED_BROKEN |
+| CR-5 | No dedupe: identical submissions accepted without limit; no idempotency; HTTP retry double-inserts (and would double-charge) | B,D | direct violation of C-9 "no double charge" | VERIFIED_BROKEN |
+| CR-6 | `evidence_url` free text, blank allowed (`DEFAULT ''`), rendered as a reviewer link — untrusted external URL, attacker-controllable | B,D | phishing / dead evidence | VERIFIED_BROKEN |
+| CR-7 | Support and admin share one endpoint/gate with no separation of duties; if a credit release lands there, support could move money | B | REQUIRES_DECISION (D-12) before the charge exists | REQUIRES_DECISION |
+| CR-8 | Guide list `LIMIT 100`, support queue `LIMIT 200`, silent truncation, no pagination | B | queue items silently invisible | VERIFIED_BROKEN |
+| CR-9 | `guide_id … ON DELETE CASCADE`: deleting a guide account deletes their submissions — and would orphan any future ledger row referencing them | D | ledger integrity | VERIFIED_BROKEN (design constraint) |
+| CR-10 | Frontend-only enforcement has no backend counterpart test anywhere: the permission matrix in §3 is enforced by code but pinned by **no integration test** | tests | regressions ship silently | NOT_TESTED |
+| CR-11 | Suspended-guide behaviour for pending submissions undefined (D-11/D-14) | B | REQUIRES_DECISION | REQUIRES_DECISION |
+| CR-12 | Wrong-role console access renders a denial but the API itself is the only true boundary; no automated check that every mounted route's role gate matches the matrix | B | NOT_TESTED | NOT_TESTED |
+
+---
+
+## 4. UI / UX quality assessment
+
+Constraint: with no shell and no running preview, this assessment is **static**
+(code + token read). A runtime pass (screenshots, contrast, responsive behaviour)
+belongs to Phase 0/5 once the web client deploys again (F-1) or a local preview
+is available. Static findings:
+
+| ID | Finding | Evidence | Recommended action | Class |
+|---|---|---|---|---|
+| UI-1 | Super-Admin "Audit Docs" tab advertises documents that no longer serve after the (uncommitted) mirror removal | `audit-docs-panel.tsx:95` | make cards non-linking (show repo path) or link the repository blob — decide with repo visibility (N-8) | VERIFIED_BROKEN |
+| UI-2 | `/membership` publicly promises a membership the code cannot grant | `membership/page.tsx:66-67` | soften copy until D-9 lands | VERIFIED_BROKEN |
+| UI-3 | Guide external-admissions form: four free-text fields, no cost display, no validation feedback beyond shape errors, no empty/error state distinct from "no submissions" | `connect.tsx:84-135` | rebuild with the feature (Phase 4), not before | PARTIALLY_IMPLEMENTED |
+| UI-4 | Support external queue: two binary buttons, no reason capture, no reviewer/time display, no confirmation of the action | `batch3-queues.tsx:95-130` | rebuild with the feature (Phase 4) | PARTIALLY_IMPLEMENTED |
+| UI-5 | Console tab-count heaviness: admin 31+, college 17, support 8–11, guide 12 — flat `?tab=` navigation, no progressive disclosure | `nav-config.ts` | do **not** restructure inside this feature; note for a later pass | PARTIALLY_IMPLEMENTED (accepted for now) |
+| UI-6 | The craft-scale token commit (`faf8bff`) recently introduced radius/space/depth/motion primitives — UI work in this feature should consume those tokens, not invent new styling | commit history | use existing tokens only | VERIFIED_WORKING |
+| UI-7 | Runtime quality (contrast, responsive, loading/empty/error states across all five role consoles) | — | assess in Phase 0 once deployable | NOT_TESTED |
+
+Design direction conformance: the shipped role shells share one navy chrome and
+the student shell is separate; the editorial kit and craft tokens are in place.
+Nothing in this feature's scope requires an indiscriminate redesign — the
+defects above are specific screens, not the system.
+
+---
+
+## 5. Test coverage and infrastructure gaps
+
+| # | Gap | Consequence | Phase |
+|---|---|---|---|
+| G-1 | No runner for `client/web` tests (F-3) | pure-logic web tests unwritable/unrunnable | 0 |
+| G-2 | No integration test pins the role/permission matrix; no contract pin on route+payload pairs (R-03: payload types hand-maintained in three clients) | contract drift ships silently | 0 |
+| G-3 | RLS checks manual (`cmd/rls_test`), not in the gate (R-09) | an over-permissive policy ships silently | 0 |
+| G-4 | No `v4ops` test file at all — the module this feature extends has zero tests | every WP-3/WP-4 change is unpinned | 0/2 |
+| G-5 | No browser E2E runner; "page loads / button exists" tests were deliberately retired; the executable E2E harness is the Go `internal/e2e` suite against a disposable stack | realistic role-journey simulation must be built in the Go harness (or a browser runner introduced — a new dependency, Phase 0 decision) | 0 |
+| G-6 | Migration preflight/RLS not evidenced per-push; production schema state unknown (F-4/F-5) | deploy-ahead-of-migration incident class repeats | 0 |
+| G-7 | `updatedwebui` outside the gate (R-15) | prototype drift is invisible (accepted; no action for this feature) | — |
+| G-8 | No test of "external admissions touch no other domain" (AT-09) — the separation is real today but pinned by nothing | the feature's core guard is unpinned | 2 |
+
+---
+
+## 6. Detailed E2E simulation plan (lifecycle)
+
+Harness: extend `internal/e2e/commercial_model_e2e_test.go` (build tag `e2e`,
+run by `model-e2e.yml` against Postgres 16 + Valkey 8 with all migrations + seed
+applied). Accounts: seeded role users for guide/student/college/support/admin
+(the seed and QA-account pattern already exist). Every scenario asserts HTTP
+status, response body, **and database effects** via direct SQL reads, and pins
+row counts on `admissions.*`, `catalog.courses`, `catalog.college_earnings`,
+`college_payouts`, `college_invoices` around the flow (AT-09).
+
+| # | Scenario | Roles | Expected |
+|---|---|---|---|
+| E-1 | Happy path: linked+consented student → guide submits with evidence → exactly 500 purchased credits moved (reserve/capture per D-1) → support/admin review approves → benefit activation exactly once | guide, student, support/admin | status transitions per approved state machine; one ledger row referencing the submission; one audit row per change; notifications to guide+student; no `admissions.*`/`catalog.*` row |
+| E-2 | Rejection path with reason; guide notified; credits per D-5 (release once; lot/expiry behaviour as decided); a rejected row cannot be re-decided | support/admin, guide | status rejected; reason stored; no benefit activation |
+| E-3 | Correction flow (if D-16 adopted): correction_requested → guide resubmits → approve; resubmission does **not** charge again | guide, admin | no second ledger row for the same submission |
+| E-4 | Insufficient purchased credits: lots < 500 while total balance ≥ 500 (bonus credits present) → refused, clean error, no ledger row, no state change | guide | the ER-2 pin — the single most important money test |
+| E-5 | Concurrent/duplicate submission: two parallel POSTs with the same idempotency key / same dedupe key → one submission, one charge | guide | AT-05; unique index fires or second call returns the stored row |
+| E-6 | Expired session mid-flow: 401 → silent refresh → retry does not double-submit | guide | one submission |
+| E-7 | Unauthorised access: student/college/anonymous call guide + review endpoints; a second guide reads another guide's row | all | 401/403; RLS denies cross-tenant read |
+| E-8 | Student confirmation (if D-3 adopted): confirm only own linked row; non-linked row denied; approval cannot precede confirmation | student, admin | state machine honoured |
+| E-9 | Benefit activation idempotency: repeated approval calls activate once; pending/rejected rows unlock nothing | admin | membership read shows one activation |
+| E-10 | Forbidden-effects pin: during every scenario above, `admissions.applications/payments`, `catalog.courses.seats_remaining`, `college_earnings/payouts/invoices` row counts are unchanged | all | AT-09/AT-10 |
+| E-11 | Failure journeys: invalid mobile shape, blank college, 8 KB overflow, malformed JSON, oversized evidence, unsupported type | guide | 4xx with the agreed error contract (N-7) |
+| E-12 | Guide suspended with pending submission (per D-11/D-14) | admin, guide | decided behaviour, no half-state |
+
+Fast PR gate runs E-1, E-4, E-7, E-11 subset; the full set runs in the scheduled/
+pre-release e2e job (§8).
+
+---
+
+## 7. Micro-function test catalogue
+
+Each operation: input → expected output → DB effect → permission → error →
+idempotency → regression risk. SQL-level operations are tested in the e2e/RLS
+harness; pure logic in Go/web unit tests.
+
+| Op | Input | Expected output | DB effect | Permission | Error behaviour | Idempotency | Regression risk |
+|---|---|---|---|---|---|---|---|
+| OP-1 Submit validation | JSON body ≤ 8 KB | 201 + row | insert pending | guide + CSRF/bearer | 400 on shape/blank/size | none (idempotency at OP-3) | low |
+| OP-2 Student link + consent | student_user_id + consent record | row carries link + consent | columns set | guide (+ student where applicable) | refuse without consent (C-2) | re-link same student = no-op | high (PII) |
+| OP-3 Charge / reserve | submission id, key | debit 500 from **purchased lots only** | wallets debit + ledger row `ref_type='external_admission'`; lots consumed FIFO | SQL fn enforces `role='guide'` + actor | ERRCODE P0001 "insufficient purchased credits" (N-7 contract) | key + `FOR UPDATE` pre-charge state | **critical** (money) |
+| OP-4 Capture on approval | decision | capture reserved | ledger capture row | admin (per D-12) | not-pending → clean error | state-guarded | critical |
+| OP-5 Release on reject/withdraw | decision | restore per D-5 | release row (sponsor_reserve/release precedent noted; no lot-restore primitive exists — M-4) | per D-12 | same | once only | critical |
+| OP-6 Review decision | `{approved, reason}` (keep `{verified}` accepted per ER-8) | status change + reviewer + time | row update + audit + notification | admin/support per D-12 | 409 "not pending" | single transition | high |
+| OP-7 Duplicate guard | dedupe key (per D-6) | reject or map | partial unique index | DB-level | defined error | by construction | high |
+| OP-8 Benefit activation | approved transition | membership row once | membership/benefit insert (per D-9) | system (fn) | refuse pre-approval | idempotent activation | high (C-8) |
+| OP-9 Notifications | every state change | one notification per party | `engagement.notifications` insert | system | none (inline tx) | one per change | medium |
+| OP-10 Audit rows | every state change | actor, role, action, resource, result | `system.audit_log` append (trigger-enforced) | system | none | one per change | medium |
+| OP-11 Evidence upload | multipart ≤ decided size | private R2 object + row | object + `evidence_key` | guide; readers per D-7 | 4xx on type/size | object tied to submission | medium |
+| OP-12 Schema guard | boot / `--verify` | loud failure on missing object | none | system | fatal at boot | n/a | medium |
+| OP-13 Queue reads | role session | own/all rows, paginated (after CR-8 fix) | select | per matrix | 401/403 | none | low |
+
+Avoided by design: no test whose only assertion is "page loads" or "button
+exists"; every web unit test targets a pure function (validation, dedupe-key
+construction, credit math, state-transition table, progress-status mapping).
+
+---
+
+## 8. GitHub CI pipeline proposal
+
+The existing setup is better than the audit documents implied: the gate already
+covers install+cache, Go build/vet/tests, web build+typecheck+lint, mobile
+typecheck+lint+tests+budget, and `model-e2e.yml` already provisions **Postgres
+16 + Valkey 8, applies every migration plus seed, and runs a tagged Go e2e
+suite over HTTP**. The proposal therefore *extends* what exists; nothing is
+invented that is already there.
+
+| Gate requirement (from the request) | Today | Proposal |
+|---|---|---|
+| 1. Install + caching | `actions/setup-go` + `setup-node` with npm cache keyed on both lockfiles | keep |
+| 2. Format/lint | `go vet`, `next lint`, mobile lint | keep |
+| 3. Backend compile + tests | `make verify-go` | keep |
+| 4. Web TS checks | `tsc --noEmit` | keep |
+| 5. Web production build | `next build` (null-fallback payloads, no DB needed) | keep |
+| 6. Unit tests | Go ✅ mobile ✅ web ❌ | **add web runner to `verify-web`** (Phase 0) |
+| 7. Integration tests | none as a class | add repository-layer tests in the disposable-DB e2e job, not a new job |
+| 8. Migration validation | `verify-migrations` (hygiene) ✅; preflight needs a DSN | run the read-only preflight on every main push with a **CI-scoped read-only DSN secret** (e.g. `MIGRATION_VERIFY_DSN`), never the maintainer DSN |
+| 9. RLS + security tests | manual `cmd/rls_test` | run `cmd/rls_test` inside the e2e job after migrations (same disposable DB) |
+| 10. Browser E2E | none | **do not introduce Playwright in this feature** unless Phase 0 decides otherwise; the Go HTTP e2e harness already exercises real role sessions end-to-end and is the repo's convention |
+| 11. Artefact verification | bundle budget (mobile); web build output implicit | keep |
+
+Structure: PRs run `Verify` (+ optional fast e2e subset: build, E-1/E-4/E-7/E-11);
+`model-e2e.yml` continues as the heavy job on `main` (it already runs the full
+migrations+seed+HTTP e2e); a scheduled weekly run (or manual dispatch) covers the
+full E-1…E-12 set and `verify-db` against a staging DSN.
+
+Secrets/services needed (no credentials stored in-repo): read-only Postgres DSN
+for the preflight (Neon branch or CI-scoped role), existing seed for the e2e
+stack, optional `GEMINI_API_KEY`/`GOOGLE_API_KEY` **or** switch graphify to
+`--code-only` (F-2). Vercel/Render deployments are dashboard-owned (F-1).
+
+Branch protection to request: required status checks = `make verify` + e2e build;
+no direct pushes to `main` (the `ai/**`/`feat/**`/`fix/**` namespace convention
+already supports this); at least one approval on `main` PRs; linear history
+optional.
+
+---
+
+## 9. Phased implementation roadmap
+
+### Phase 0 — Baseline and test infrastructure (can start immediately)
+
+- **Scope:** wire a web test runner into `verify-web`; commit the pending audit-documentation relocation **after** fixing the dead "Audit Docs" links (D-UI-1) and help copy it invalidates; add the CI-scoped migration-preflight secret and run `cmd/rls_test` in the e2e job; record the **approved business decisions in the repository** (decision pack) — the single entry requirement for Phase 2; fix F-1 (Vercel) and F-2 (graphify key or `--code-only`); create a first `v4ops` test file with characterization tests of the current endpoints (K-3/K-4 behaviour) so later change is measurable; confirm next migration number (124) by listing `server/migrations` at start.
+- **Files:** `client/web/package.json`, `Makefile` (verify-web), `.github/workflows/*`, `client/web/src/features/admin/audit-docs-panel.tsx` + `help-content.ts`, `docs/*` (pending changes), new `docs/audit/AARVETHU_EXTERNAL_ADMISSION_DECISION_PACK.md`, new `v4ops/*_test.go`.
+- **Dependencies:** none; Vercel fix needs dashboard access.
+- **Tests required:** the wired web tests pass in CI; characterization tests green; preflight/rls job green.
+- **Acceptance:** `make verify` green **including** web tests; migration preflight evidenced on main; decision pack committed; audit-docs links resolve.
+- **Risks:** the mirror relocation makes dead links visible the moment it is committed — fix in the same change. Rollback: revert the workflow/package changes; nothing touches the database.
+- **Restriction honoured:** no application feature code.
+
+### Phase 1 — Critical authentication and cross-role defects (decision-independent parts)
+
+- **Scope:** RLS hardening on `crm.guide_external_admissions`: `FORCE`, a guide-branch policy with column-restricted writes (`WITH CHECK` / column privileges / trigger) so a guide cannot set status/reviewer/charge columns (CR-1/CR-2); student read policy **only if** D-3 says a student read surface exists at launch (else defer to Phase 3); audit + notification writes on the existing submit/review endpoints (CR-4 — conventions exist, no behaviour change); queue pagination or documented-limit acceptance (CR-8). Also the guard registration for the existing table (ER-9's existing-gap half).
+- **Files:** new migration 124 (RLS only), `db/schema.go`, `v4ops/handler.go`/`repository.go`, `cmd/rls_test` cases.
+- **Dependencies:** none on decisions except the student-policy half.
+- **Tests:** `cmd/rls_test` new cases; e2e E-7; audit-row assertions.
+- **Acceptance:** guide cannot self-modify status at the RLS level even via a direct UPDATE under the runtime role; every decision writes one audit row; FORCE present.
+- **Risks:** FORCE RLS changes behaviour for the table owner — run `cmd/migrate --verify` first; Rollback: single-migration revert (append-only forwards a corrective migration, never an edit).
+- **Out of scope:** no schema extension for the feature (that is Phase 2), no UI.
+
+### Phase 2 — Backend and database foundations (BLOCKED on the decision record)
+
+- **Scope:** WP-1/WP-2 additive migrations per approved D-1/D-4/D-5/D-6/D-8/D-15: columns, state CHECK change (with repair registry if rows exist), dedupe partial unique index, ledger kind enum in its **own** migration, evidence columns per D-7, membership tables only if D-9 says so; `schema.go` registration of every object; `v4ops` test file extended.
+- **Dependencies:** decision pack committed (B-1); Phase 1 merged (guard tests exist).
+- **Tests:** migration applies cleanly on the disposable stack and is a no-op on re-run; guard test; characterization tests still green (no behaviour change yet).
+- **Acceptance:** additive-only, no handler change, old UI still works against the extended table.
+- **Risks:** CHECK constraint change vs existing rows — data-repair registry pattern; rollback = corrective forward migration.
+- **BLOCKED** until B-1.
+
+### Phase 3 — External-admission implementation (BLOCKED on Phase 2)
+
+- **Scope:** charge/reserve/release SECURITY DEFINER function(s) (WP-3) with the purchased-lot check (ER-2) and idempotency; handler/repository extension (WP-4) keeping `{verified}` accepted; evidence upload per D-7; student confirmation per D-3; benefit activation per D-9, idempotent, approved-transition-only, never via a fake application row; notifications + audit (already landing in Phase 1).
+- **Dependencies:** Phase 2 migrations applied to production **before** the binary ships (manual migration rule).
+- **Tests:** e2e E-1…E-12; acceptance tests AT-01…AT-17 from the plan (those that the final decisions leave defined); OP-3/4/5 money pins are the gate.
+- **Risks:** double-charge on retry (AT-05), bonus-credit spend (AT-04), deploy-before-migration (guard now covers the objects). Rollback: feature-flagged handler path or binary revert; migrations are additive and harmless to the old binary.
+- **BLOCKED** until Phase 2 lands.
+
+### Phase 4 — Role-specific UI integration
+
+- **Scope:** guide `connect.tsx` rebuild (pickers, declaration, cost display, status+reason), support queue panel (reason, reviewer, states), admin tab only if D-12 wants one, student confirmation/benefits views per D-3/D-9, `api-client.ts` + feature hooks in the same change (contract rule), `/membership` copy alignment.
+- **Dependencies:** Phase 3 API live.
+- **Tests:** web unit tests (now runnable) for pure logic; manual/E2E journey checks; mobile only if D-10 says so.
+- **Risks:** three-client contract drift — `api-client.ts` types updated in the same commit; rollback: UI revert is independent of the API (old fields still accepted).
+
+### Phase 5 — Design consistency and UX refinements
+
+- **Scope:** runtime UI/UX pass over the touched screens (loading/empty/error states, copy, tokens from `faf8bff`); the static register §4 items not already handled (UI-3/UI-4 rebuilt in Phase 4 get their polish here); explicit no-refactor rule for unrelated consoles.
+- **Dependencies:** F-1 resolved (deployable web client) or a preview environment.
+- **Tests:** contrast/responsive/a11y basics as a checklist; no behavioural change to APIs.
+
+### Phase 6 — Complete regression and release validation
+
+- **Scope:** full `make verify`; full e2e set E-1…E-12; `cmd/migrate --verify` + `cmd/rls_test` against production **before** the binary ships; deployment order: migrations → binary → web; post-deploy boot-guard check (schema guard now loud); monitoring via the incident pipeline + audit-based reconciliation (charged submissions without outcome; approvals without activation).
+- **Acceptance / release gates:** every AT-… test the decisions leave in force is green; F-1 resolved; §15 blockers answered; rollback plan = previous binary + additive migrations (harmless).
+
+---
+
+## 10. Acceptance criteria and release gates (consolidated)
+
+The plan's AT-01…AT-17 remain the acceptance set **for the rows the approved
+decisions define**. Gate conditions that are independent of any decision:
+
+- AT-09 (no `admissions.*`/`catalog.*` side effects) — must exist and pass before any charge code merges.
+- AT-14's cross-tenant-denial half — must exist regardless of D-3.
+- AT-15 (schema guard fails loudly) — Phase 1/2.
+- The characterization tests from Phase 0 must still pass after every phase (no silent change of existing behaviour).
+- Release gate: green `make verify` (incl. web tests) + green e2e + applied-migration evidence (`--verify`) + RLS check evidence + Vercel deploying again.
+
+---
+
+## 11. Risks and dependencies (top)
+
+| Risk | Control |
+|---|---|
+| Implementing against assumed decisions (the pack is missing) | B-1 blocker; nothing decision-dependent starts until the pack is committed |
+| Double charge | idempotency key + partial unique index + `FOR UPDATE` pre-charge state (AT-05) |
+| Bonus credits paying | purchased-lot-only check (ER-2; `fn_acquire_lead`'s total-balance check must not be copied) |
+| Lot restoration impossibility | existing primitives cannot restore to a lot (M-4); D-5 must choose new-credit vs original-lot with that constraint stated |
+| RLS self-approval (CR-1) | Phase 1 hardening before any charge column exists |
+| Deploy-before-migration | guard registration + manual preflight before rollout |
+| Support moving money | D-12 before any release/reversal path |
+| Three-client contract drift | same-commit updates; contract pin tests (Phase 0) |
+| Web client undeployable (F-1) | blocks all UI phases; dashboard access required |
+
+---
+
+## 12. Explicit blockers requiring a decision
+
+| # | Blocker | Blocks | Owner |
+|---|---|---|---|
+| B-1 | **The approved business decisions are not recorded in the repository.** `AARVETHU_EXTERNAL_ADMISSION_DECISION_PACK.md` does not exist; D-1…D-16 (esp. D-1 charge timing, D-4 who pays/exception, D-5 refunds, D-6 dedupe, D-8 vocabulary, D-9 benefits, D-3 student confirmation) have no answers anywhere; the C-5 vs C-12 contradiction (X-1) is unresolved | Phases 2–4 entirely; WP-2/WP-3 and AT-03/04/05/08/11/12/13/14 are unwritable | business/owner |
+| B-2 | N-1 (is the AARVETHU-lead free exception authoritative?), N-2 (may a guide ever set status), N-3 (receipt/GST), N-4 (guide deletion with pending charged submission), N-5 (cross-guide duplicates), N-8 (repository visibility → UI-1 fix) | ledger shape, RLS policy, UI links | business + engineering |
+| B-3 | D-10 mobile scope | mobile work in Phase 4 | business |
+| B-4 | Vercel "Deployment was blocked" — cause not visible from the repository | any web UI release | owner with dashboard access |
+| B-5 | Production migration level unknown (`--verify` not run; `migrations.yml` preflight not evidenced) | Phase 2 migration numbering and rollout | developer with DSN |
+
+---
+
+## 13. Engineering readiness verdict
+
+**The platform is in good engineering health and the module's baseline is fully
+mapped — but the engagement is not ready to implement the feature, and the
+readiness gap is documentation, not code.**
+
+- The gate is green, the e2e harness works, migrations/tooling are disciplined,
+  and every claim in the audit set verified true at HEAD.
+- The external-admission module today is a minimal evidence store with **no
+  charge, no audit, no notifications, no dedupe, a permissive RLS policy, and no
+  student visibility** — i.e., roughly the first 10% of the feature, correctly
+  separated from the normal admission flow.
+- What is missing before production code: (a) the **approved decision record**
+  committed to the repo (B-1) — without it, the credit ledger, state machine and
+  student/benefit surfaces cannot be specified; (b) Phase 0's test
+  infrastructure (web test runner, characterization tests for `v4ops`, RLS/preflight
+  evidence); (c) the RLS hardening of Phase 1, which is safe, decision-independent,
+  and should precede any charge column.
+
+**Exact first phase that can safely begin: Phase 0 — baseline and test
+infrastructure**, immediately followed by the decision-independent slice of
+Phase 1 (FORCE RLS + guide-write restriction + audit/notifications on the
+existing endpoints). Nothing in Phase 2 or beyond may start until the approved
+decisions exist in the repository.

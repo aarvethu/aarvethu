@@ -4106,27 +4106,28 @@ request was for exact current numbers only. No server, route, migration, env or
 dependency changed, and no new mock was added.
 
 
-### §6.1bp Audit Docs tab — read-only audit artefacts in the admin console
+### §6.1bp Audit Docs tab — removed (audit logs + audit docs taken out of the console UI)
 
-The four audit documents written for the external-admission verification and
-student-benefits module (`docs/audit/*.md`) are now reachable from the Super
-Admin console instead of living only in the repository:
+The Super-Admin console briefly exposed the internal audit artefacts as a
+read-only `audit-docs` tab and an `auditlogs` tab. Both have since been removed
+from the user-facing web UI (user-directed: audit logs and audit docs are
+internal engineering material and must not be shown to users/customers):
 
-- **Tab** `audit-docs` sits next to `auditlogs` in the `Safety` sidebar group
-  (`ADMIN_SHELL.nav`, `nav-config.ts`) and in `AdminArea.TABS`
-  (`admin-area.tsx`), so `/admin/dashboard?tab=audit-docs` deep-links to it.
-- **Panel** `features/admin/audit-docs-panel.tsx` (client component, no fetch,
-  no new endpoint): four `Card` entries, each with the document title, its
-  `docs/audit/<file>` path, a one-line purpose, three coverage badges, a
-  `Read-only` badge and an "Open document" link that opens the static Markdown
-  mirror in a new tab (`target="_blank" rel="noopener noreferrer"`). Header
-  carries the `InfoButton` (`admin.audit-docs`, added to `help-content.ts`);
-  the panel states that `docs/audit/` is the source of truth and that the
-  documents are planned work.
-- **Mirrors** `client/web/public/docs/audit/*.md` are byte-for-byte copies of
-  the four `docs/audit/` files (copied, not retyped), served statically so the
-  deployed web root (`client/web`) can open them without an API route or a
-  runtime read outside its root. Re-copy them whenever a document changes.
-- Nothing here reads or writes platform data; no server route, migration, env
-  var, dependency or API contract changed. The admin tab set is now 32
-  (31 + `audit-docs`).
+- **Removed tabs** `auditlogs` and `audit-docs` are gone from
+  `AdminArea.TABS` (`admin-area.tsx`), from the `Safety` sidebar group
+  (`ADMIN_SHELL.nav`, `nav-config.ts`) and from their `?tab=` deep links.
+  `client-web-architecture.md` kept the tabs out of the console entirely.
+- **Removed files** `features/admin/audit-log-panel.tsx`,
+  `features/admin/audit-docs-panel.tsx` and `features/admin/audit-detail-dialog.tsx`
+  were deleted; the unused `useAdminAuditLog` hook plus `AuditRow`/`AuditFilter`
+  types and `auditQuery` helper were removed from `features/admin/hooks.ts`, and
+  the `admin.auditlogs`, `admin.auditlogs.retention` and `admin.audit-docs`
+  help entries were removed from `help-content.ts`.
+- **No static mirrors.** `client/web/public/docs/audit/*.md` were removed
+  earlier, so the deployed web app serves no audit document at all; the only
+  copies live in the repository's `docs/audit/` directory. See
+  `docs/audit/AARVETHU_AUDIT_DOCUMENTATION_VALIDATION.md`.
+- **API untouched.** The server-side `/admin/audit-log` endpoint, the audit log
+  table and its retention job are unchanged — only the console UI was removed.
+  Nothing here reads or writes platform data; no server route, migration, env
+  var, dependency or API contract changed.

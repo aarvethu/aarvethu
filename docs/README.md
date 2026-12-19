@@ -30,6 +30,7 @@ actual source code, not from memory or design docs.
 | [`RISKS.md`](./RISKS.md) | Engineering risk register (Critical → Low) with evidence and review status | You need to know what is known to be fragile before changing it |
 | [`decisions/`](./decisions/README.md) | Architecture Decision Records (ADR-0001 and later) | You are recording or checking a decision that supersedes an earlier rule |
 | [`AARVETHU_REQUIREMENTS_AND_FLOW_ANALYSIS.md`](./AARVETHU_REQUIREMENTS_AND_FLOW_ANALYSIS.md) | Consolidated requirements and flow analysis: V4.0 target requirements, as-built flows, contracts, traceability, gap analysis and risks | You need the single overview of what the platform must do and how it currently flows; follow its citations into the per-area docs above |
+| [`audit/`](./audit/) | Internal engineering audit documents for the guide-recorded external-admission module: requirements-to-codebase mapping, external-admission impact analysis, unresolved business decisions, implementation and test plan, the validation report (`AARVETHU_AUDIT_DOCUMENTATION_VALIDATION.md`) and the final pre-implementation readiness report (`AARVETHU_FINAL_IMPLEMENTATION_READINESS_REPORT.md`). Repository-only internal documents — not served by the deployed web app and not shown in any user-facing UI | You need the requirement classifications, boundary analysis, open decisions (D-1…D-16), the planned work packages, or the verified baseline/roadmap before starting implementation of that module |
 
 ---
 

@@ -1,6 +1,6 @@
 // features/admin/admin-area.tsx — the AARVETHU Super Admin console (reference
 // AdminArea L1409–1497): overview, students, colleges, applications, payments,
-// reviews, questions, partners, analytics, auditlogs, plus the trust/growth/
+// reviews, questions, partners, analytics, plus the trust/growth/
 // schema/categories/course-catalog/incidents/staff/site-pages consoles,
 // suspend / raise-question / college-detail modals.
   // Admin-role only (reference dispatch: role === "admin" → AdminArea).
@@ -30,8 +30,6 @@ import { CategoriesPanel } from './categories-panel';
 import { CourseCatalogPanel } from './course-catalog-panel';
  import { GuideVerificationsPanel } from './guide-verifications-panel';
  import { IncidentsPanel } from './incidents-panel';
- import { AuditLogPanel } from './audit-log-panel';
- import { AuditDocsPanel } from './audit-docs-panel';
  import { UsersPanel } from './users-panel';
  import { LoginAttemptsPanel } from './login-attempts-panel';
  import { SitePagesPanel } from './site-pages/site-pages-panel';
@@ -52,7 +50,7 @@ import { ADMIN_HELP } from './help-content';
   // degree + branch + shortform vocabulary colleges pick from. It sits next to
   // 'categories' in the sidebar for the same reason: both are definition tables
   // the platform owns and a college may only choose from.
-  const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'pricing', 'contracts', 'growth', 'sponsor-campaigns', 'schema', 'categories', 'courses', 'guideverification', 'guide-routing', 'reviews', 'questions', 'partners', 'requests', 'analytics', 'incidents', 'auditlogs', 'audit-docs', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla', 'site-guide-agreement'] as const;
+  const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'pricing', 'contracts', 'growth', 'sponsor-campaigns', 'schema', 'categories', 'courses', 'guideverification', 'guide-routing', 'reviews', 'questions', 'partners', 'requests', 'analytics', 'incidents', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla', 'site-guide-agreement'] as const;
  const FUNNEL_STAGES = ['submitted', 'under_review', 'shortlisted', 'offer', 'confirmed'];
  
 export function AdminArea() {
@@ -356,11 +354,7 @@ export function AdminArea() {
          </div>
        )}
  
-        {tab === 'auditlogs' && <AuditLogPanel />}
-        {/* Audit Docs (docs/audit/*.md) — read-only requirements/impact
-            artefacts for the external-admission + student-benefits module. */}
-        {tab === 'audit-docs' && <AuditDocsPanel />}
-        {tab === 'users' && <UsersPanel />}
+       {tab === 'users' && <UsersPanel />}
         {tab === 'loginattempts' && <LoginAttemptsPanel />}
 
         {/* Site Pages (migrations 083/084) — one independent panel/canvas per

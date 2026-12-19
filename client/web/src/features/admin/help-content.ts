@@ -177,30 +177,6 @@ export const ADMIN_HELP: Record<string, HelpEntry> = {
       { portal: 'College', page: '/college/dashboard?tab=billing', effect: 'Earnings and the next payout cycle reflect the decision.' },
     ],
   },
-  'admin.auditlogs': {
-    title: 'Audit logs',
-    what: 'Who/what/when/result records for privileged actions. Rows are never edited; each row can be opened to see every stored field.',
-    impacts: [
-      { portal: 'All portals', page: '—', effect: 'Immutable accountability surface for every admin action.' },
-    ],
-    note: 'Trust rule §12 — rows are never UPDATEd. DELETE is allowed only for rows past the 7-day retention window, and only by the nightly 00:00 IST job.',
-  },
-  'admin.auditlogs.retention': {
-    title: 'Audit retention',
-    what: 'The audit log keeps a rolling 7-day window. Each night at 00:00 IST, rows older than 7 days are deleted by a single scheduled job.',
-    impacts: [
-      { portal: 'All portals', page: '—', effect: 'History older than 7 days is no longer visible in any console or report.' },
-    ],
-    note: 'Rows are never edited. The retention delete is the only path that may remove an audit row, and it runs through system.fn_prune_audit_log.',
-  },
-  'admin.audit-docs': {
-    title: 'Audit Docs',
-    what: 'Read-only requirements and impact artefacts (requirements mapping, impact analysis, unresolved business decisions, implementation and test plan) for the external-admission verification and student-benefits module.',
-    impacts: [
-      { portal: 'Admin', page: '/admin/dashboard?tab=audit-docs', effect: 'Each card opens the static Markdown mirror of a document; nothing here changes platform data.' },
-    ],
-    note: 'The repository copy in docs/audit/ is the source of truth. The documents describe planned work — no code, migration or test has been implemented from them yet.',
-  },
   'admin.suspend-modal': {
     title: 'Confirm action',
     what: 'Applies a suspension or restore. A reason is required and is recorded.',
