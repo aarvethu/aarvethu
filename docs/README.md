@@ -29,6 +29,7 @@ actual source code, not from memory or design docs.
 | [`AUTH_AND_AUTHORIZATION.md`](./AUTH_AND_AUTHORIZATION.md) | Roles, session/cookie model, the three enforcement layers, flagged auth risks | You are touching login, roles, RLS or permissions |
 | [`RISKS.md`](./RISKS.md) | Engineering risk register (Critical → Low) with evidence and review status | You need to know what is known to be fragile before changing it |
 | [`decisions/`](./decisions/README.md) | Architecture Decision Records (ADR-0001 and later) | You are recording or checking a decision that supersedes an earlier rule |
+| [`AARVETHU_REQUIREMENTS_AND_FLOW_ANALYSIS.md`](./AARVETHU_REQUIREMENTS_AND_FLOW_ANALYSIS.md) | Consolidated requirements and flow analysis: V4.0 target requirements, as-built flows, contracts, traceability, gap analysis and risks | You need the single overview of what the platform must do and how it currently flows; follow its citations into the per-area docs above |
 
 ---
 

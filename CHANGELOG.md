@@ -6,6 +6,90 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-19 — External-admission audit pack + read-only Audit Docs console tab
+
+**Request.** Produce a requirements-to-codebase mapping, impact analysis,
+unresolved-decisions file and implementation/test plan for the proposed
+external-admission verification + 500-credit student-benefits module
+(investigation only, no code changes), then surface those documents in the
+Super Admin console.
+
+**Files.** New: `docs/audit/AARVETHU_REQUIREMENTS_TO_CODEBASE_MAPPING.md`,
+`docs/audit/AARVETHU_EXTERNAL_ADMISSION_IMPACT_ANALYSIS.md`,
+`docs/audit/AARVETHU_UNRESOLVED_BUSINESS_DECISIONS.md`,
+`docs/audit/AARVETHU_IMPLEMENTATION_AND_TEST_PLAN.md`;
+`client/web/src/features/admin/audit-docs-panel.tsx`;
+`client/web/public/docs/audit/*.md` (static copies of the four documents).
+Modified: `client/web/src/features/admin/admin-area.tsx` (new `audit-docs` tab),
+`client/web/src/components/nav-config.ts` (Safety-group sidebar entry),
+`client/web/src/features/admin/help-content.ts` (`admin.audit-docs`),
+`docs/client-web-architecture.md` (§6.1bp), `docs/README.md` (index row).
+
+**What.** The four audit documents record, with `file:line` evidence and an
+explicit status per requirement, what exists today for guide-recorded external
+admissions (migration 107 table, guide/support API, no credit charge, no
+audit/notification, no membership), what must be built (purchased-lot charge,
+student linking/consent, evidence upload, review reason/state, benefits
+activation), and the open business decisions. The admin console gains an
+`audit-docs` tab that lists the four documents as cards and opens each static
+Markdown mirror in a new tab; it reads no API and writes no data.
+
+**Why.** The audit work must be discoverable in the shipped app without an API
+route or a runtime read outside the web root.
+
+**Preserved.** No server route, migration, contract, env var or dependency
+changed; the tab is read-only. The documents are planning artefacts — nothing
+has been implemented from them.
+
+**Roadmap blocker.** The decision list (charge timing, refunds, dedupe, evidence
+retention, benefit scope) must be settled before any implementation work.
+
+---
+
+## 2026-12-06 — Add the repository-wide system investigation report (documentation only)
+
+**Request.** Exhaustive read-only discovery of every user-facing and
+non-user-facing flow in AARVETHU, returned as a structured report, and then —
+per the follow-up decision — keep the report as repo documentation only, wired
+into no product view, button or navigation.
+
+**Files.** New: `aarvethu-changes/AARVETHU_System_Investigation_Report.md`
+(source-of-record copy, 683 lines), this entry. Unmodified: everything else —
+no application code, migration, test, config or Graphify output was touched.
+
+**What.** The report documents, with `file:line` evidence and an explicit
+fact/inference/unknown split: the application inventory (shipped Go API +
+Next.js web + Android student app; TanStack `updatedwebui` and the HTML
+prototype as reference-only), the six-role inventory and auth/registration
+paths per role, the complete visual catalogue (every shipped web route, all
+four console tab sets, the mobile student screens), the per-role journey
+catalogue, the non-visual system flows (middleware chain, CSRF/Auth exemption
+lists, OTP lifecycle across Vercel and the Go mint bridge, RLS transaction
+model, rate-limit classes, incident/audit/cleanup jobs, integrations), a
+UI→API→service→table traceability set, the permission matrix, the entity
+lifecycle catalogue, a flow-health classification (mock money paths, dev OTP,
+DigiLocker disabled, `updatedwebui` drift, unwired web tests), and the
+unknowns list (live dashboard env, applied-migration state, per-table RLS
+text).
+
+**Why.** Preparation for the coming product/architecture changes: the redesign
+must not overlook existing user journeys, hidden system dependencies, role
+restrictions or downstream effects. `aarvethu-changes/` is the folder the repo
+already uses for target specs and audit material, so the report lives beside
+them; the internal endpoint/permission/risk detail is deliberately **not**
+surfaced in the shipped web or mobile UI.
+
+**Preserved.** The investigation's read-only constraint for the application:
+the report records behaviour and fixes nothing; no migration was applied, no
+database touched, no Graphify configuration changed. The scratchpad copy
+remains in the producing chat's Artifacts.
+
+**Roadmap blocker.** Nothing new; the report restates the existing ones (mock
+gateway cutover, `OTP_MOCK_ENABLED` dashboard verification, web test runner,
+generated API contract).
+
+---
+
 ## 2026-12-06 — Batch 1: knowledge foundation docs (USER_FLOWS, SYSTEM_FLOWS, API_CONTRACTS, AUTH, RISKS, ADRs)
 
 **Request.** Implement the three-layer engineering foundation (Batch 0 and

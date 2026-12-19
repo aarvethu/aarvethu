@@ -193,6 +193,14 @@ export const ADMIN_HELP: Record<string, HelpEntry> = {
     ],
     note: 'Rows are never edited. The retention delete is the only path that may remove an audit row, and it runs through system.fn_prune_audit_log.',
   },
+  'admin.audit-docs': {
+    title: 'Audit Docs',
+    what: 'Read-only requirements and impact artefacts (requirements mapping, impact analysis, unresolved business decisions, implementation and test plan) for the external-admission verification and student-benefits module.',
+    impacts: [
+      { portal: 'Admin', page: '/admin/dashboard?tab=audit-docs', effect: 'Each card opens the static Markdown mirror of a document; nothing here changes platform data.' },
+    ],
+    note: 'The repository copy in docs/audit/ is the source of truth. The documents describe planned work — no code, migration or test has been implemented from them yet.',
+  },
   'admin.suspend-modal': {
     title: 'Confirm action',
     what: 'Applies a suspension or restore. A reason is required and is recorded.',
