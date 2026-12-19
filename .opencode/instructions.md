@@ -1,10 +1,13 @@
 # opencode — harness overlay
 
-**Runner: probe it.** `make verify-probe` prints `TERMINAL` when the Go/Node
-toolchain is here (run `make verify-all` before reporting done) and `REMOTE` when it
-is not (push the branch and read the `Verify` run; never fake a local pass, and
-never call a skip green). Never delegate a check this shell can run to GitHub
-Actions (root `AGENTS.md` → §7 "CI/CD gate and shell-less agent operation").
+**Shell check, every command: if there is no shell, use CI.** Before running
+any shell command, probe with `make verify-probe`. `TERMINAL` means the Go/Node
+toolchain is here (run `make verify-all` before reporting done); `REMOTE` — or
+no shell to run even the probe from — means use CI: push the branch and read
+the workflow run (`Verify`, or `mobile-ci` / `migrations` / `graphify` for their
+own work). Never fake a local pass, and never call a skip green. Never delegate
+a check this shell can run to GitHub Actions (root `AGENTS.md` → "Shell check"
+and §7 "CI/CD gate and shell-less agent operation").
 
 Push `feat/*` or `fix/*` only — never `main`, never force-push, never merge your
 own PR. `Verify` fires on every branch push, so the first push is already gated;
