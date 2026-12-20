@@ -9667,8 +9667,41 @@
       "why": "bridges separate communities; peripheral node `LandingColleges` unexpectedly reaches hub `CollegeCard`"
     }
   ],
-  "tokens": {
-    "input": 0,
-    "output": 0
-  }
+  "questions": [
+    {
+      "type": "bridge_node",
+      "question": "Why does `next` connect `StudentCard` to `api`, `index.tsx`, `Btn`, `useToast`, `StudentBadge`, `landing-view.tsx`, `ref_react`, `student/profile.tsx`, `compare.tsx`, `otp/request/route.ts`, `EdButton`, `student-feedback.tsx`, `catalogue-ui.tsx`, `learning/page.tsx`, `app/layout.tsx`, `mint/route.ts`, `contact/page.tsx`, `partner/page.tsx`, `env-report.ts`, `dependencies`, `legal-doc-page.tsx`, `public-catalog.ts`, `web/package.json`, `absoluteUrl`, `opengraph-image.tsx`, `deployment-notice.tsx`, `admin/dashboard/layout.tsx`, `applications/layout.tsx`, `apply/layout.tsx`, `careers/layout.tsx`, `college/dashboard/layout.tsx`, `onboarding/layout.tsx`, `compare/layout.tsx`, `contact/layout.tsx`, `cutoff-predictor/layout.tsx`, `app/dashboard/layout.tsx`, `faqs/layout.tsx`, `fees/layout.tsx`, `guide/dashboard/layout.tsx`, `guidelines/layout.tsx`, `guides/layout.tsx`, `how-it-works/layout.tsx`, `learning/layout.tsx`, `membership/layout.tsx`, `founding100/layout.tsx`, `partner/layout.tsx`, `privacy/layout.tsx`, `profile/layout.tsx`, `refund-policy/layout.tsx`, `register/layout.tsx`, `saved-colleges/layout.tsx`, `search/layout.tsx`, `superadmin/layout.tsx`, `support/dashboard/layout.tsx`, `support-sla/layout.tsx`, `supportadmin/layout.tsx`, `terms/layout.tsx`, `verify/layout.tsx`, `verify-mobile/layout.tsx`?",
+      "why": "High betweenness centrality (0.035) - this node is a cross-community bridge."
+    },
+    {
+      "type": "isolated_nodes",
+      "question": "What connects `-applicationdidFinishLaunchingWithOptions`, `-applicationopenURLoptions`, `.isHighPriority` to the rest of the system?",
+      "why": "276 weakly-connected nodes found - possible missing edges."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `api` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.01884570082449941 - nodes in this community are weakly interconnected."
+    },
+    {
+      "type": "bridge_node",
+      "question": "Why does `Foundation` connect `Foundation` to `Sendable`, `NetworkError`, `Key`, `NotificationPayload`, `Error`, `DeepLink`, `AnalyticsService`, `SyncStatus`, `PinnedRegistry`, `BiometricAuthManager`, `ReviewPromptManager`, `LocalizationManager`, `Action`, `AppSettings`, `MockAPIClient`, `NotificationScheduling`, `L10n`, `FirebaseAnalyticsService`, `APIEndpoint`, `AnalyticsEvent`, `SubscriptionStatus`, `TelemetryDeckAnalytics`, `OnboardingPhase`, `Notifications`, `ReviewPromptManager.swift`, `NSObject`?",
+      "why": "High betweenness centrality (0.013) - this node is a cross-community bridge."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `index.tsx` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.025745548165629694 - nodes in this community are weakly interconnected."
+    },
+    {
+      "type": "bridge_node",
+      "question": "Why does `api()` connect `api` to `index.tsx`, `Btn`, `useToast`, `StudentBadge`, `StudentCard`, `landing-view.tsx`, `ref_react`, `student/profile.tsx`, `compare.tsx`, `college-create-full-form.tsx`, `api-client.ts`, `student-feedback.tsx`, `partner/page.tsx`, `web/src/lib/realtime.ts`, `use-create-college-full.ts`?",
+      "why": "High betweenness centrality (0.011) - this node is a cross-community bridge."
+    },
+    {
+      "type": "low_cohesion",
+      "question": "Should `NewBadRequest` be split into smaller, more focused modules?",
+      "why": "Cohesion score 0.02738218094255246 - nodes in this community are weakly interconnected."
+    }
+  ]
 }
