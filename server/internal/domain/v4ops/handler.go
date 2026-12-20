@@ -20,17 +20,26 @@
 //	GET  /guide/invoices
 //	GET  /guide/external-admissions
 //	POST /guide/external-admissions
+//	GET  /student/external-admissions
 package v4ops
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 
-	"github.com/go-chi/chi/v5"
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	pmw "github.com/aarvethu/server/internal/platform/middleware"
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+var (
+	externalMobileRe = regexp.MustCompile(`^[6-9][0-9]{9}$`)
+	externalKeyRe    = regexp.MustCompile(`^[A-Za-z0-9._:-]{8,128}$`)
 )
 
 // Handler serves the batch-2 operational endpoints.
@@ -414,13 +423,28 @@ func (h *Handler) CreateExternalAdmission(w http.ResponseWriter, r *http.Request
 	in.CollegeName = strings.TrimSpace(in.CollegeName)
 	in.CourseLabel = strings.TrimSpace(in.CourseLabel)
 	in.EvidenceURL = strings.TrimSpace(in.EvidenceURL)
-	if len(in.StudentMobile) != 10 || in.CollegeName == "" || in.CourseLabel == "" {
+	bodyKey := strings.TrimSpace(in.IdempotencyKey)
+	in.IdempotencyKey = strings.TrimSpace(r.Header.Get("Idempotency-Key"))
+	if in.IdempotencyKey == "" {
+		in.IdempotencyKey = bodyKey
+	}
+	if !externalMobileRe.MatchString(in.StudentMobile) || in.CollegeName == "" || in.CourseLabel == "" ||
+		len(in.CollegeName) > 200 || len(in.CourseLabel) > 200 {
 		phttp.Error(w, http.StatusBadRequest, "mobile must be 10 digits and college/course required")
+		return
+	}
+	if in.EvidenceURL != "" && (len(in.EvidenceURL) > 500 ||
+		!(strings.HasPrefix(in.EvidenceURL, "http://") || strings.HasPrefix(in.EvidenceURL, "https://"))) {
+		phttp.Error(w, http.StatusBadRequest, "evidence_url must be an http(s) URL of at most 500 characters")
+		return
+	}
+	if !externalKeyRe.MatchString(in.IdempotencyKey) {
+		phttp.Error(w, http.StatusBadRequest, "Idempotency-Key header or idempotency_key body field is required (8-128 chars: letters, digits, . _ : -)")
 		return
 	}
 	x, err := h.repo.CreateExternalAdmission(r.Context(), pmw.GetTx(r.Context()), pmw.GetUserID(r.Context()), in)
 	if err != nil {
-		phttp.WriteError(w, err)
+		writeWorkflowError(w, err)
 		return
 	}
 	if err := h.repo.InsertAuditLog(r.Context(), pmw.GetTx(r.Context()),
@@ -436,6 +460,7 @@ func (h *Handler) CreateExternalAdmission(w http.ResponseWriter, r *http.Request
 
 // RegisterBatch3 adds moderation, disputes and routing routes.
 func (h *Handler) RegisterBatch3(r chi.Router) {
+	r.Get("/student/external-admissions", h.StudentExternalAdmissions)
 	r.Get("/support/queues/creatives", h.CreativeQueue)
 	r.Post("/support/queues/creatives/{id}/review", h.ReviewCreative)
 	r.Get("/support/queues/disputes", h.DisputeQueue)
@@ -555,18 +580,73 @@ func (h *Handler) ReviewExternal(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Verified bool   `json:"verified"`
+		Approved bool   `json:"approved"`
 		Reason   string `json:"reason"`
 	}
 	if !h.decode(w, r, &in) {
 		return
 	}
+	id := chi.URLParam(r, "id")
+	if !phttp.ValidUUID(id) {
+		phttp.Error(w, http.StatusBadRequest, "invalid admission id")
+		return
+	}
+	verified := in.Verified || in.Approved
 	if err := h.repo.ReviewExternalAdmission(r.Context(), pmw.GetTx(r.Context()),
-		chi.URLParam(r, "id"), in.Verified, strings.TrimSpace(in.Reason),
+		id, verified, strings.TrimSpace(in.Reason),
 		pmw.GetEmail(r.Context()), pmw.GetRole(r.Context())); err != nil {
-		phttp.WriteError(w, err)
+		writeWorkflowError(w, err)
 		return
 	}
 	phttp.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// StudentExternalAdmissions handles GET /student/external-admissions: the
+// decided external-admission rows linked to the signed-in student (A-2 D-3).
+func (h *Handler) StudentExternalAdmissions(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "student") {
+		return
+	}
+	rows, err := h.repo.ListStudentExternalAdmissions(r.Context(), pmw.GetTx(r.Context()), pmw.GetUserID(r.Context()))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"admissions": rows})
+}
+
+// writeWorkflowError maps the SQLSTATE codes raised by the external-admission
+// workflow functions (migration 129) to HTTP responses.
+func writeWorkflowError(w http.ResponseWriter, err error) {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case "23505":
+			switch pgErr.ConstraintName {
+			case "uq_guide_external_idempotency":
+				phttp.Error(w, http.StatusConflict, "this submission was already sent (idempotent replay)")
+			case "uq_guide_external_active":
+				phttp.Error(w, http.StatusConflict, "a pending or approved external admission already exists for this student, college and course")
+			default:
+				phttp.Error(w, http.StatusConflict, "external admission has already been reviewed")
+			}
+			return
+		case "42501":
+			phttp.Error(w, http.StatusForbidden, pgErr.Message)
+			return
+		case "22023":
+			phttp.Error(w, http.StatusBadRequest, pgErr.Message)
+			return
+		case "P0002":
+			phttp.Error(w, http.StatusNotFound, "external admission not found")
+			return
+		}
+		if strings.Contains(strings.ToLower(pgErr.Message), "insufficient") {
+			phttp.Error(w, http.StatusBadRequest, pgErr.Message)
+			return
+		}
+	}
+	phttp.WriteError(w, err)
 }
 
 // ListRouting handles GET /admin/guide-routing.

@@ -321,6 +321,16 @@ INSERT INTO student.student_preferences (user_id, preferred_college_id, course, 
 -- 'CSE' matches every B.Tech Computer Science offering, at any college.
 INSERT INTO crm.guide_profiles (user_id, display_name, headline, specialties, regions, experience_years, rating_avg, rating_count, verified, guidance_fee_default, lead_tier_pref) VALUES
      ('ffff6666-0000-0000-0000-000000000006', 'Arun Kumar', 'Engineering admissions and application mentor', ARRAY['CSE','ECE'], ARRAY['Tamil Nadu','Karnataka'], 7, 4.80, 126, true, 75, 'all');
+-- Demo guide purchased credits: the signup trigger above already created the
+-- guide's wallet (500 bonus, no lot). Add a 2,500-credit purchased top-up lot
+-- so the external-admission 500-credit hold (A-2 D-1/D-4) can be exercised in
+-- the dev stack; the wallet balance becomes 3,000 (500 bonus + 2,500 purchased).
+UPDATE crm.wallets SET balance = balance + 2500
+ WHERE user_id = 'ffff6666-0000-0000-0000-000000000006';
+INSERT INTO crm.wallet_txns (id, user_id, kind, amount, balance_after, ref_type, ref_id, note) VALUES
+    ('7d7d7d7d-0000-0000-0000-000000000001', 'ffff6666-0000-0000-0000-000000000006', 'topup', 2500, 3000, 'topup', NULL, 'Demo guide credit top-up');
+INSERT INTO crm.credit_lots (user_id, credits, remaining, source, expires_at, txn_id, created_at) VALUES
+    ('ffff6666-0000-0000-0000-000000000006', 2500, 2500, 'topup', now() + interval '365 days', '7d7d7d7d-0000-0000-0000-000000000001', now());
 
 -- The demo student receives the same 500-credit opening grant as registration,
 -- then places 100 credits into escrow for an open (unacquired) guidance request.

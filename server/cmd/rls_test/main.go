@@ -25,13 +25,23 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const (
-	// The runtime role the API server connects as (server/.env DB_DSN).
-	appDSN = "postgres://aarvethu_app:aarvethu@localhost:5432/aarvethu?sslmode=disable"
-	// Superuser maintenance DSN (server/.env DB_MAINT_DSN) — used ONLY to
-	// count ground-truth rows (RLS bypass) for comparison.
-	maintDSN = "postgres://aarvethu:aarvethu@localhost:5432/aarvethu?sslmode=disable"
+// The runtime role the API server connects as (server/.env DB_DSN); RLS_APP_DSN
+// overrides it for a throwaway local stack. The maintenance DSN (server/.env
+// DB_MAINT_DSN) is used ONLY to count ground-truth rows (RLS bypass) for
+// comparison and can be overridden with RLS_MAINT_DSN.
+var (
+	appDSN   = envOr("RLS_APP_DSN", "postgres://aarvethu_app:aarvethu@localhost:5432/aarvethu?sslmode=disable")
+	maintDSN = envOr("RLS_MAINT_DSN", "postgres://aarvethu:aarvethu@localhost:5432/aarvethu?sslmode=disable")
+)
 
+func envOr(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+const (
 	studentEmail  = "student@demo.aarvethu.com"            // seeded student
 	studentMobile = "9876543210"                           // seeded student mobile (OTP login identity, migration 033)
 	studentUserID = "aaaa1111-0000-0000-0000-000000000001" // seeded student user id
@@ -229,6 +239,16 @@ func main() {
 	//     sees none, admin sees it, the guide can update their own pending row,
 	//     and the guide CANNOT move status off 'pending' — self-approval is
 	//     blocked at the RLS WITH CHECK (124). Admin can still decide.
+	//     Leftover rows from an earlier aborted run are removed first so the
+	//     exact-count checks below start from a known state.
+	if _, err := maint.Exec(ctx, `DELETE FROM crm.guide_external_admissions WHERE college_name = 'RLS Probe College'`); err != nil {
+		fmt.Println("external-admission probe pre-cleanup err:", err)
+		os.Exit(1)
+	}
+	if _, err := maint.Exec(ctx, `DELETE FROM crm.guide_external_admissions WHERE guide_id = $1::uuid`, studentUserID); err != nil {
+		fmt.Println("external-admission probe pre-cleanup (guide) err:", err)
+		os.Exit(1)
+	}
 	var probeID string
 	if err := maint.QueryRow(ctx, `
 		INSERT INTO crm.guide_external_admissions
@@ -277,44 +297,108 @@ func main() {
 		return err
 	}
 
+	// 10a. Single write path (129, A-2 D-12): the old per-field checks are
+	//      superseded by the guard trigger — no app role may INSERT/UPDATE
+	//      crm.guide_external_admissions directly; only the workflow functions
+	//      (which open the gate with app.external_admission_fn) write rows.
 	pass = check(pass,
-		execAs(guideVars, `UPDATE crm.guide_external_admissions SET evidence_url = evidence_url WHERE id = $1`, probeID) == nil,
-		"guide can update their own pending external admission")
+		execAs(guideVars, `UPDATE crm.guide_external_admissions SET evidence_url = evidence_url WHERE id = $1`, probeID) != nil,
+		"guide cannot directly update their own external admission (129 guard)")
 	pass = check(pass,
 		execAs(guideVars, `UPDATE crm.guide_external_admissions SET reviewed_by = 'probe@example.test' WHERE id = $1`, probeID) != nil,
-		"guide cannot set reviewed_by on an external admission (126 trigger)")
+		"guide cannot set reviewed_by on an external admission (129 guard)")
 	pass = check(pass,
 		execAs(guideVars, `UPDATE crm.guide_external_admissions SET review_reason = 'probe' WHERE id = $1`, probeID) != nil,
-		"guide cannot set review_reason on an external admission (127 trigger)")
+		"guide cannot set review_reason on an external admission (129 guard)")
 	pass = check(pass,
 		execAs(guideVars, `UPDATE crm.guide_external_admissions SET status = 'verified' WHERE id = $1`, probeID) != nil,
-		"guide cannot set status=verified (self-approval blocked by RLS WITH CHECK)")
+		"guide cannot set status=verified directly (129 guard)")
 	pass = check(pass,
 		execAs(map[string]string{"app.current_user_role": "admin"},
-			`UPDATE crm.guide_external_admissions SET status = 'verified' WHERE id = $1`, probeID) == nil,
-		"admin can set status=verified")
+			`UPDATE crm.guide_external_admissions SET status = 'verified' WHERE id = $1`, probeID) != nil,
+		"admin cannot bypass the workflow with a direct UPDATE (129 guard)")
 
-	// 10b. INSERT guard (125): a guide may only create a pending row for
-	//      themselves — not one already marked verified, and not one owned by
-	//      another guide. Each probe runs in a rolled-back transaction.
+	// 10b. Direct INSERT is refused for every app role (129 guard).
 	insertAs := func(status, guideID string) error {
 		return execAs(guideVars, `
 			INSERT INTO crm.guide_external_admissions
 			       (guide_id, student_mobile, college_name, course_label, evidence_url, status)
 			VALUES ($1, '9000000092', 'Probe College', 'Probe Course', '', $2)`, guideID, status)
 	}
-	pass = check(pass, insertAs("pending", studentUserID) == nil,
-		"guide can insert their own pending external admission")
+	pass = check(pass, insertAs("pending", studentUserID) != nil,
+		"guide cannot directly insert an external admission (129 guard)")
 	pass = check(pass, insertAs("verified", studentUserID) != nil,
-		"guide cannot insert status=verified (125 insert guard)")
+		"guide cannot directly insert status=verified (129 guard)")
 	pass = check(pass, insertAs("pending", "99999999-0000-0000-0000-000000000000") != nil,
-		"guide cannot insert an external admission for another guide")
+		"guide cannot directly insert an external admission for another guide (129 guard)")
 	pass = check(pass,
 		execAs(guideVars, `
 			INSERT INTO crm.guide_external_admissions
 			       (guide_id, student_mobile, college_name, course_label, evidence_url, reviewed_by)
 			VALUES ($1, '9000000093', 'Probe College', 'Probe Course', '', 'probe@example.test')`, studentUserID) != nil,
-		"guide cannot insert reviewed_by (126 trigger)")
+		"guide cannot directly insert reviewed_by (129 guard)")
+
+	// 10c. Workflow tables (129): the app role holds SELECT only, so a guide
+	//      cannot fabricate a reservation or an active membership; RLS scopes
+	//      reads to the owning guide (reservations) or student/guide/admin.
+	//      Without any role context the tables expose nothing.
+	pass = check(pass,
+		execAs(guideVars, `
+			INSERT INTO crm.external_admission_reservations (submission_id, guide_id, amount)
+			VALUES ($1::uuid, $2::uuid, 500)`, probeID, studentUserID) != nil,
+		"guide cannot directly insert a credit reservation (SELECT-only grant)")
+	pass = check(pass,
+		execAs(guideVars, `
+			INSERT INTO crm.external_admission_memberships (submission_id, student_user_id, guide_id)
+			VALUES ($1::uuid, $2::uuid, $2::uuid)`, probeID, studentUserID) != nil,
+		"guide cannot directly insert a membership (SELECT-only grant)")
+	pass = check(pass,
+		execAs(map[string]string{"app.current_user_role": "admin"},
+			`UPDATE crm.guide_external_admissions SET credit_state = 'captured' WHERE id = $1`, probeID) != nil,
+		"admin cannot set credit_state directly (129 guard)")
+	n, _ = count(ctx, conn, "SELECT count(*) FROM crm.external_admission_reservations", nil)
+	pass = check(pass, n == 0, fmt.Sprintf("no-context reservations = %d (want 0)", n))
+	n, _ = count(ctx, conn, "SELECT count(*) FROM crm.external_admission_memberships", nil)
+	pass = check(pass, n == 0, fmt.Sprintf("no-context memberships = %d (want 0)", n))
+	// Linked student (129): a distinct student identity linked via student_user_id
+	// sees the row only once it is decided (verified/rejected), never pending.
+	// The user is reused across runs (upsert by email), but the link + probe row
+	// are always reset first so the counts below are exact.
+	var linkedStudentID string
+	if err := maint.QueryRow(ctx, `SELECT id::text FROM platform.fn_create_user(
+		'rls-probe-129-student@example.test', 'student', 'Probe 129', NULL, 'ARV-STU-PROBE129', NULL)`).Scan(&linkedStudentID); err != nil {
+		if err2 := maint.QueryRow(ctx, `SELECT id::text FROM platform.users WHERE email = 'rls-probe-129-student@example.test'`).Scan(&linkedStudentID); err2 != nil {
+			fmt.Println("linked student create err:", err)
+			os.Exit(1)
+		}
+	}
+	if _, err := maint.Exec(ctx, `UPDATE crm.guide_external_admissions SET student_user_id = NULL WHERE student_user_id = $1::uuid`, linkedStudentID); err != nil {
+		fmt.Println("unlink probe student err:", err)
+		os.Exit(1)
+	}
+	if _, err := maint.Exec(ctx, `UPDATE crm.guide_external_admissions SET student_user_id = $1::uuid WHERE id = $2::uuid`, linkedStudentID, probeID); err != nil {
+		fmt.Println("link probe student err:", err)
+		os.Exit(1)
+	}
+	n, _ = count(ctx, conn, "SELECT count(*) FROM crm.guide_external_admissions", map[string]string{
+		"app.current_user_role": "student",
+		"app.current_user_id":   linkedStudentID,
+	})
+	pass = check(pass, n == 0, fmt.Sprintf("linked student sees %d pending external admissions (want 0 — decided rows only)", n))
+	if _, err := maint.Exec(ctx, `UPDATE crm.guide_external_admissions SET status = 'verified' WHERE id = $1::uuid`, probeID); err != nil {
+		fmt.Println("decide probe row err:", err)
+		os.Exit(1)
+	}
+	n, _ = count(ctx, conn, "SELECT count(*) FROM crm.guide_external_admissions", map[string]string{
+		"app.current_user_role": "student",
+		"app.current_user_id":   linkedStudentID,
+	})
+	pass = check(pass, n == 1, fmt.Sprintf("linked student sees %d decided external admissions (want 1 — approved own row)", n))
+	n, _ = count(ctx, conn, "SELECT count(*) FROM crm.guide_external_admissions", map[string]string{
+		"app.current_user_role": "student",
+		"app.current_user_id":   "99999999-0000-0000-0000-000000000000",
+	})
+	pass = check(pass, n == 0, fmt.Sprintf("another student sees %d decided external admissions (want 0 — isolation)", n))
 
 	if _, err := maint.Exec(ctx, `DELETE FROM crm.guide_external_admissions WHERE id = $1`, probeID); err != nil {
 		fmt.Println("external-admission probe cleanup err:", err)

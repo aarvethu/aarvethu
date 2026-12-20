@@ -1537,3 +1537,41 @@ search by a secondary category uses `EXISTS` on that table.
   from the admin-managed landing rails `system.landing_partners` (§8.2).
 - **Guard.** 080 routes through the owner pool (`needsSuperuser`); the relation
   and function are registered in `internal/platform/db/schema.go`.
+
+### 16.7 External-admission workflow (migrations 128/129, decisions A-2, 2026-12-20)
+
+- **`crm_wallet_kind`** (128) gains `admission_reserve`, `admission_capture`,
+  `admission_release`.
+- **`crm.guide_external_admissions`** (129) gains `idempotency_key TEXT NOT NULL
+  DEFAULT ''`, `student_user_id UUID REFERENCES platform.users(id) ON DELETE SET
+  NULL`, `credit_state TEXT NOT NULL DEFAULT 'none' CHECK (credit_state IN
+  ('none','held','captured','released'))`, `credit_amount INTEGER NOT NULL
+  DEFAULT 0`, `credit_reserved_at`, `credit_settled_at`; partial unique indexes
+  `uq_guide_external_idempotency (guide_id, idempotency_key) WHERE
+  idempotency_key <> ''` and `uq_guide_external_active (guide_id,
+  student_mobile, lower(college_name), lower(course_label)) WHERE status IN
+  ('pending','verified')`; index `idx_guide_external_student`. RLS policy
+  `guide_external_student_read` (SELECT) lets a student read own rows with
+  `status IN ('verified','rejected')`.
+- **`crm.external_admission_reservations`** (129): `id`, `submission_id UNIQUE`
+  FK (cascade delete), `guide_id`, `amount`, `state` (`held`/`captured`/
+  `released`), `slices JSONB` (`{lot_id, amount, expires_at}`), `created_at`,
+  `settled_at`. ENABLE + FORCE RLS; SELECT-only for `aarvethu_app` (all
+  INSERT/UPDATE/DELETE via owner functions), policy `external_reservations_access`
+  (guide own or admin/support).
+- **`crm.external_admission_memberships`** (129): `id`, `submission_id UNIQUE`,
+  `student_user_id`, `guide_id`, `status` (`active`), `activated_at`,
+  `created_at`. ENABLE + FORCE RLS; SELECT-only for `aarvethu_app`; policy
+  `external_memberships_access` (student own or guide own or admin/support).
+- **Functions** (129, SECURITY DEFINER owner `neondb_owner`, EXECUTE granted to
+  `aarvethu_app`): `crm.fn_submit_external_admission(p_guide, p_student_mobile,
+  p_college, p_course, p_evidence_url, p_idempotency_key) RETURNS UUID` — debit-
+  on-reserve 500 purchased credits via FIFO lot slices and one
+  `admission_reserve` ledger row; `crm.fn_review_external_admission(p_id,
+  p_approve, p_reason, p_reviewer_email)` — lock, capture or release (restoring
+  original lot slices), one membership row on approval. Trigger
+  `crm.fn_guard_external_admission()` now requires
+  `app.external_admission_fn = 'on'` for app-role writes.
+- **Boot guard:** `internal/platform/db/schema_v4_external_admission.go`
+  registers both tables, both functions, the three enum labels, the six columns
+  and their migrations 128/129.

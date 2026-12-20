@@ -6,6 +6,87 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-20 — External-admission e2e repeat-run cleanup fix
+
+**Request.** Finish the open verification items from the external-admission implementation pass.
+
+**Files.** Modified: `server/internal/e2e/external_admission_e2e_test.go`.
+
+**What.** `TestExternalAdmissionSubmitRejectNotify` now removes the rejection/approval notification rows it creates for the seeded guide in its cleanup closure, so a second run on the same database no longer sees `rejections = 2`.
+
+**Why.** The previous combined e2e run failed only on leftover notification rows from the earlier run of that test.
+
+**Preserved.** Assertions unchanged (`rejection notifications = 1`, `approval notifications = 1`); cleanup is scoped to the guide email and the two E2E college names. Rerun on the disposable Postgres/Valkey stack: `go test -tags=e2e ./internal/e2e/... -count=1` — 4 passed, `TestCommercialModelEndToEnd` skipped (unrelated, requires its own env), and `next build` in `client/web` passed.
+
+---
+
+## 2026-12-20 — Behavioral coding guidelines added to AGENTS.md and CLAUDE.md
+
+**Request.** Add the user-supplied "Behavioral guidelines to reduce common LLM coding mistakes" (think before coding, simplicity first, surgical changes, goal-driven execution) to the agent instruction files.
+
+**Files.** Modified: `AGENTS.md`, `CLAUDE.md`.
+
+**What.** Added a "Behavioral guidelines (shared with `CLAUDE.md`)" section to `AGENTS.md` right after the shell-check section, carrying the full canonical text. Added a short "Behavioral guidelines" section to `CLAUDE.md` that points to the `AGENTS.md` section (already imported via `@AGENTS.md`) instead of duplicating it.
+
+**Why.** So every agent loads the same behavioral rules through the single-source-of-truth contract already stated in `CLAUDE.md`, with no duplicated copy to drift.
+
+**Preserved.** All existing rules and section numbering; no code, schema, API or test changes.
+
+---
+
+## 2026-12-20 — Approved external-admission workflow implemented (A-2, D-1…D-16)
+
+**Request.** Owner approval ("ok i approve start implementation and mark as approved") of the external-admission verification and student-benefits workflow baseline in `docs/audit/AARVETHU_UNRESOLVED_BUSINESS_DECISIONS.md` §7.
+
+**Files.** Added: `server/migrations/128_v4_external_admission_credit_kinds.sql`, `server/migrations/129_v4_external_admission_workflow.sql`, `server/internal/platform/db/schema_v4_external_admission.go`. Modified: `server/cmd/migrate/main.go`, `server/internal/domain/v4ops/{repository,handler,handler_test}.go`, `server/internal/domain/credits/{model,repository}.go`, `server/seed/seed.sql`, `server/cmd/rls_test/main.go`, `server/internal/e2e/external_admission_e2e_test.go`, `client/web/src/features/guide/tabs/connect.tsx`, `client/web/src/features/support/batch3-queues.tsx`, `client/web/src/features/student/{my-campus,dashboard}.tsx`, `docs/server-architecture.md`, `docs/db-schema.md`, `docs/API_CONTRACTS.md`.
+
+**What.** Submit now runs through `crm.fn_submit_external_admission`: requires an idempotency key, debits exactly 500 purchased credits from the guide wallet (debit-on-reserve) and holds FIFO lot slices; approval captures them and activates one student membership; rejection releases them back to the original lot slices and expiry. The guard trigger blocks any direct app-role write. New `GET /api/student/external-admissions` exposes decided rows to the linked student; wallet exposes `reserved`; the web guide form sends an `Idempotency-Key` and shows credit state, support can attach a reason, and the student dashboard shows verified admissions. Seed gives the demo guide a 2,500-credit purchased top-up lot.
+
+**Why.** Implements the approved D-1…D-16 decisions while preserving RLS scoping, audit rows and notifications; no fake applications, seats or payouts are created.
+
+**Preserved.** Existing guide/support endpoints, response shapes (additive fields only), role gates and audit/notification behaviour; migrations stay append-only.
+
+---
+
+## 2026-12-20 — Reviewer corrections pass 2: credit-lifecycle spec, cross-role regression, scanner record
+
+**Request.** Apply the reviewer's corrections and continue decision-independent
+implementation.
+
+**Files.** Modified: `docs/audit/AARVETHU_FINAL_IMPLEMENTATION_READINESS_REPORT.md`,
+`docs/audit/AARVETHU_IMPLEMENTATION_AND_TEST_PLAN.md`,
+`server/internal/e2e/external_admission_e2e_test.go`,
+`server/cmd/rls_test/main.go`.
+
+**What.** Added the normative credit-lifecycle specification (§14.4a) covering
+when available balance drops, displayed balance vs reserved, lot-slice
+restoration on release, expiry while held/after release (parameters pending
+D-5), all-or-nothing transitions and ledger-row rules. Added
+`TestExistingPlatformRegressionAcrossRoles` to the existing e2e file, covering
+auth, guide dashboard/wallet, student applications, college dashboard, support
+and admin consoles, notifications and the mock payment marker across roles,
+plus wrong-role 403 checks. Recorded the `npm audit --omit=dev` results for
+`client/web` (14 advisories) and `client/mobile` (37) with triage, plus the
+absence of semgrep/gitleaks/trivy/syft/grype on this machine. `cmd/rls_test`
+now honours `RLS_APP_DSN`/`RLS_MAINT_DSN` so the gate can run against a
+disposable stack; defaults are unchanged.
+
+**Why.** The reviewer required a precise credit-lifecycle spec before Phase 2,
+explicit protection of every existing role workflow, honest evidence labels and
+scanner results; implementation of Phase 2b stays blocked until the business
+decision record exists.
+
+**Preserved behavior.** No API, schema, permission or UI change; no new
+dependency; no business decision invented; CI workflows untouched.
+
+**Verified locally (throwaway Postgres 16 + Valkey, 2026-12-20).**
+`go build ./...`, `go vet ./...`, `go test -count=1 ./...` pass; `cmd/rls_test`
+PASS; `go test -tags e2e ./internal/e2e` PASS (commercial, external-admission,
+cross-role regression). Not pushed; production migration preflight and the
+`next`/`nodemailer`/mobile dependency upgrades remain open.
+
+---
+
 ## 2026-12-21 — Phase 2 preflight in CI (P2-5) + seeded catalog made public (X-6)
 
 **Request.** Continue implementation.

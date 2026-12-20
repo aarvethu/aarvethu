@@ -30,11 +30,13 @@ import (
 // validation sets row and uses QueryRow.
 type stubTx struct {
 	pgx.Tx
-	row  pgx.Row
-	exec []string
+	row     pgx.Row
+	exec    []string
+	queries []string
 }
 
-func (s *stubTx) QueryRow(_ context.Context, _ string, _ ...any) pgx.Row {
+func (s *stubTx) QueryRow(_ context.Context, sql string, _ ...any) pgx.Row {
+	s.queries = append(s.queries, sql)
 	return s.row
 }
 
@@ -97,10 +99,11 @@ func TestExternalAdmissionRoutesAreRegistered(t *testing.T) {
 	h.RegisterBatch3(r)
 
 	want := map[string]bool{
-		"GET /guide/external-admissions/":                          false,
-		"POST /guide/external-admissions/":                         false,
-		"GET /support/queues/external-admissions":                  false,
-		"POST /support/queues/external-admissions/{id}/review":      false,
+		"GET /guide/external-admissions/":                      false,
+		"POST /guide/external-admissions/":                     false,
+		"GET /student/external-admissions":                     false,
+		"GET /support/queues/external-admissions":              false,
+		"POST /support/queues/external-admissions/{id}/review": false,
 	}
 	if err := chi.Walk(r, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		key := method + " " + route
@@ -182,11 +185,13 @@ func TestCreateExternalAdmissionValidatesShape(t *testing.T) {
 	// college and course, after trimming. Each case must be rejected before the
 	// repository runs.
 	cases := map[string]string{
-		"empty body":    `{}`,
-		"short mobile":  `{"student_mobile":"900000001","college_name":"X","course_label":"Y"}`,
-		"long mobile":   `{"student_mobile":"90000000123","college_name":"X","course_label":"Y"}`,
-		"blank college": `{"student_mobile":"9000000001","college_name":"   ","course_label":"Y"}`,
-		"blank course":  `{"student_mobile":"9000000001","college_name":"X","course_label":"  "}`,
+		"empty body":             `{}`,
+		"short mobile":           `{"student_mobile":"900000001","college_name":"X","course_label":"Y"}`,
+		"long mobile":            `{"student_mobile":"90000000123","college_name":"X","course_label":"Y"}`,
+		"blank college":          `{"student_mobile":"9000000001","college_name":"   ","course_label":"Y"}`,
+		"blank course":           `{"student_mobile":"9000000001","college_name":"X","course_label":"  "}`,
+		"non-digit mobile":       `{"student_mobile":"90000abcde","college_name":"X","course_label":"Y"}`,
+		"mobile starting with 5": `{"student_mobile":"5000000000","college_name":"X","course_label":"Y"}`,
 	}
 	h := NewHandler(NewRepository())
 	for name, body := range cases {
@@ -268,21 +273,72 @@ func TestReviewExternalRejectsMalformedBody(t *testing.T) {
 	}
 }
 
-// TestCreateExternalAdmissionAcceptsTenDigitMobileWithoutDigitCheck records a
-// gap in the 107 validator: it checks only len(mobile) == 10, so a 10-character
-// alphanumeric value is accepted today. Pinned here so the Phase 3 change to a
-// digits-only rule is a deliberate, visible change rather than a silent one.
-func TestCreateExternalAdmissionAcceptsTenDigitMobileWithoutDigitCheck(t *testing.T) {
+// TestCreateExternalAdmissionRequiresIdempotencyKey pins A-2 D-6: a valid
+// submission without an Idempotency-Key header or body idempotency_key (or with
+// one outside the 8-128 char charset) is rejected before the repository runs.
+func TestCreateExternalAdmissionRequiresIdempotencyKey(t *testing.T) {
+	h := NewHandler(NewRepository())
+	good := `{"student_mobile":"9000000001","college_name":"Probe College","course_label":"Probe Course"}`
+	for _, tc := range []struct {
+		name, body, key string
+	}{
+		{"missing", good, ""},
+		{"too short", good, "short"},
+		{"bad character", good, "valid-key-but-has space"},
+		{"body key too short", `{"student_mobile":"9000000001","college_name":"P","course_label":"C","idempotency_key":"abc"}`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			req := newRequest(http.MethodPost, "/guide/external-admissions", tc.body,
+				requestContext(&stubTx{}, testUserID, "guide"))
+			if tc.key != "" {
+				req.Header.Set("Idempotency-Key", tc.key)
+			}
+			h.CreateExternalAdmission(rec, req)
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want 400 (body %s)", rec.Code, rec.Body.String())
+			}
+			if !strings.Contains(errorMessage(t, rec), "Idempotency-Key") {
+				t.Errorf("error = %q, want an Idempotency-Key message", errorMessage(t, rec))
+			}
+		})
+	}
+}
+
+func TestCreateExternalAdmissionRejectsBadEvidenceURL(t *testing.T) {
+	h := NewHandler(NewRepository())
+	for _, url := range []string{"ftp://example.com/x", "javascript:alert(1)", "https://example.com/" + strings.Repeat("a", 500)} {
+		body, _ := json.Marshal(map[string]string{
+			"student_mobile": "9000000001", "college_name": "Probe College",
+			"course_label": "Probe Course", "evidence_url": url,
+		})
+		rec := httptest.NewRecorder()
+		req := newRequest(http.MethodPost, "/guide/external-admissions", string(body),
+			requestContext(&stubTx{}, testUserID, "guide"))
+		req.Header.Set("Idempotency-Key", "probe-key-0001")
+		h.CreateExternalAdmission(rec, req)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("url %q: status = %d, want 400", url, rec.Code)
+		}
+	}
+}
+
+// TestCreateExternalAdmissionCallsWorkflowFunction pins that submission goes
+// through crm.fn_submit_external_admission (migration 129, A-2 D-1/D-12) — the
+// 500-credit debit-on-reserve happens inside the function, not in Go — and the
+// audit row is written. No database is touched.
+func TestCreateExternalAdmissionCallsWorkflowFunction(t *testing.T) {
 	row := stubRow{values: []string{
-		"22222222-2222-2222-2222-222222222222", "90000abcde", "Probe College",
+		"22222222-2222-2222-2222-222222222222", "9000000001", "Probe College",
 		"Probe Course", "", "pending", "2026-12-21",
 	}}
 	h := NewHandler(NewRepository())
 	rec := httptest.NewRecorder()
 	tx := &stubTx{row: row}
 	req := newRequest(http.MethodPost, "/guide/external-admissions",
-		`{"student_mobile":"90000abcde","college_name":"Probe College","course_label":"Probe Course"}`,
+		`{"student_mobile":"9000000001","college_name":"Probe College","course_label":"Probe Course"}`,
 		requestContext(tx, testUserID, "guide"))
+	req.Header.Set("Idempotency-Key", "probe-key-0001")
 	h.CreateExternalAdmission(rec, req)
 
 	if rec.Code != http.StatusCreated {
@@ -292,8 +348,17 @@ func TestCreateExternalAdmissionAcceptsTenDigitMobileWithoutDigitCheck(t *testin
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatalf("decode created row: %v", err)
 	}
-	if out.StudentMobile != "90000abcde" || out.Status != "pending" {
+	if out.ID != "22222222-2222-2222-2222-222222222222" || out.Status != "pending" {
 		t.Errorf("row = %+v, want the inserted row echoed back as pending", out)
+	}
+	usedFn := false
+	for _, sql := range tx.queries {
+		if strings.Contains(sql, "fn_submit_external_admission") {
+			usedFn = true
+		}
+	}
+	if !usedFn {
+		t.Errorf("create did not call fn_submit_external_admission (queries = %v)", tx.queries)
 	}
 	audited := false
 	for _, sql := range tx.exec {
@@ -303,5 +368,87 @@ func TestCreateExternalAdmissionAcceptsTenDigitMobileWithoutDigitCheck(t *testin
 	}
 	if !audited {
 		t.Errorf("create wrote no audit row (exec = %v)", tx.exec)
+	}
+}
+
+func TestStudentExternalAdmissionsRequiresStudentRole(t *testing.T) {
+	h := NewHandler(NewRepository())
+	rec := httptest.NewRecorder()
+	req := newRequest(http.MethodGet, "/student/external-admissions", "",
+		requestContext(&stubTx{}, testUserID, "guide"))
+	h.StudentExternalAdmissions(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", rec.Code)
+	}
+}
+
+func TestReviewExternalAcceptsApprovedAlias(t *testing.T) {
+	h := NewHandler(NewRepository())
+	tx := &stubTx{row: stubRow{values: []string{
+		"guide@example.com", "student@example.com", "Probe College", "Probe Course",
+	}}}
+	rec := httptest.NewRecorder()
+	ctx := requestContext(tx, testUserID, "support")
+	rctx := chi.NewRouteContext()
+	rctx.URLParams.Add("id", "22222222-2222-2222-2222-222222222222")
+	ctx = context.WithValue(ctx, chi.RouteCtxKey, rctx)
+	req := newRequest(http.MethodPost,
+		"/support/queues/external-admissions/22222222-2222-2222-2222-222222222222/review",
+		`{"approved":true,"reason":"verified in portal"}`, ctx)
+	h.ReviewExternal(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body %s)", rec.Code, rec.Body.String())
+	}
+	if len(tx.queries) == 0 || !strings.Contains(tx.queries[0], "fn_review_external_admission") {
+		t.Errorf("review did not call fn_review_external_admission (queries = %v)", tx.queries)
+	}
+}
+
+func TestReviewExternalRejectsInvalidID(t *testing.T) {
+	h := NewHandler(NewRepository())
+	rec := httptest.NewRecorder()
+	req := newRequest(http.MethodPost, "/support/queues/external-admissions/abc/review",
+		`{"verified":true}`, requestContext(&stubTx{}, testUserID, "admin"))
+	h.ReviewExternal(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", rec.Code)
+	}
+	if msg := errorMessage(t, rec); msg != "invalid admission id" {
+		t.Errorf("error = %q, want %q", msg, "invalid admission id")
+	}
+}
+
+func TestWriteWorkflowErrorMapsSQLStates(t *testing.T) {
+	cases := []struct {
+		name   string
+		pgErr  *pgconn.PgError
+		status int
+		msg    string
+	}{
+		{"idempotent replay", &pgconn.PgError{Code: "23505", ConstraintName: "uq_guide_external_idempotency"}, 409,
+			"this submission was already sent (idempotent replay)"},
+		{"duplicate active", &pgconn.PgError{Code: "23505", ConstraintName: "uq_guide_external_active"}, 409,
+			"a pending or approved external admission already exists for this student, college and course"},
+		{"already reviewed", &pgconn.PgError{Code: "23505", Message: "external admission already reviewed"}, 409,
+			"external admission has already been reviewed"},
+		{"insufficient purchased credits", &pgconn.PgError{Code: "P0001", Message: "insufficient purchased AARVETHU Credits"}, 400,
+			"insufficient purchased AARVETHU Credits"},
+		{"wrong role", &pgconn.PgError{Code: "42501", Message: "reviewer role required"}, 403,
+			"reviewer role required"},
+		{"validation", &pgconn.PgError{Code: "22023", Message: "student_mobile must be a 10-digit Indian mobile"}, 400,
+			"student_mobile must be a 10-digit Indian mobile"},
+		{"not found", &pgconn.PgError{Code: "P0002"}, 404, "external admission not found"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			writeWorkflowError(rec, tc.pgErr)
+			if rec.Code != tc.status {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.status)
+			}
+			if msg := errorMessage(t, rec); msg != tc.msg {
+				t.Errorf("error = %q, want %q", msg, tc.msg)
+			}
+		})
 	}
 }

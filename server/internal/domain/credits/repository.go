@@ -19,6 +19,12 @@ func (r *Repository) Wallet(ctx context.Context, tx pgx.Tx, userID string) (*Wal
 	if err := tx.QueryRow(ctx, `SELECT COALESCE((SELECT balance FROM crm.wallets WHERE user_id=$1),0)`, userID).Scan(&w.Balance); err != nil {
 		return nil, err
 	}
+	if err := tx.QueryRow(ctx, `
+		SELECT COALESCE(SUM(amount), 0)::int
+		  FROM crm.external_admission_reservations
+		 WHERE guide_id = $1 AND state = 'held'`, userID).Scan(&w.Reserved); err != nil {
+		return nil, err
+	}
 	rows, err := tx.Query(ctx, `SELECT id::text,kind::text,amount,balance_after,ref_type,COALESCE(ref_id::text,''),note,created_at::text FROM crm.wallet_txns WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100`, userID)
 	if err != nil {
 		return nil, err

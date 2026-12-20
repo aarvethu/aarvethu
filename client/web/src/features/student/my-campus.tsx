@@ -1,5 +1,6 @@
 // features/student/my-campus.tsx — V4.0 Batch 2 student surfaces: the original
-// certificate return tracker and the pre/post-admission My Campus split.
+// certificate return tracker, the pre/post-admission My Campus split, and the
+// verified external-admission memberships (A-2 D-3: decided rows, web only).
 'use client';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -8,6 +9,49 @@ import { EmptyState, Btn } from '@/components/ui';
 import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
 import { T, C } from '@/lib/tokens';
 import { api } from '@/lib/api-client';
+
+type ExternalAdmissionRow = {
+  id: string;
+  college_name: string;
+  course_label: string;
+  status: 'verified' | 'rejected' | string;
+  reviewed_at: string;
+  review_reason: string;
+  membership_status: string;
+};
+
+// ExternalAdmissionsCard shows the student the outcome of external-admission
+// verifications linked to their mobile (A-2 D-3/D-13). Hidden entirely when
+// nothing has been decided, so the dashboard stays uncluttered.
+export function ExternalAdmissionsCard() {
+  const { data, isLoading } = useQuery({
+    queryKey: ['student-external-admissions'],
+    queryFn: () => api<{ admissions: ExternalAdmissionRow[] }>('/student/external-admissions'),
+  });
+  const rows = data?.admissions ?? [];
+  if (isLoading) return <StudentSkeleton className="h-24 rounded-2xl" />;
+  if (rows.length === 0) return null;
+  return (
+    <StudentCard className="space-y-3">
+      <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>Verified admissions</h2>
+      <p className="text-sm" style={{ color: C.body }}>
+        Admissions a guide recorded for you and AARVETHU verified.
+      </p>
+      {rows.map((a) => (
+        <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-3" style={{ borderColor: C.border }}>
+          <div>
+            <p className="text-sm font-semibold" style={{ color: T.trust }}>{a.college_name} · {a.course_label}</p>
+            <p className="text-[11px]" style={{ color: C.faint }}>
+              {a.reviewed_at}{a.review_reason ? ` · ${a.review_reason}` : ''}
+              {a.status === 'verified' && a.membership_status === 'active' ? ' · membership active' : ''}
+            </p>
+          </div>
+          <StudentBadge variant={a.status === 'verified' ? 'success' : 'danger'}>{a.status}</StudentBadge>
+        </div>
+      ))}
+    </StudentCard>
+  );
+}
 
 type Admission = { status: string };
 

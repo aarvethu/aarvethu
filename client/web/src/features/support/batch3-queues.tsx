@@ -99,30 +99,60 @@ export function ExternalQueuePanel() {
     queryFn: () => api<{ admissions: any[] }>('/support/queues/external-admissions'),
   });
   const rows = data?.admissions ?? [];
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [error, setError] = useState('');
   const review = async (id: string, verified: boolean) => {
-    await api(`/support/queues/external-admissions/${id}/review`, {
-      method: 'POST',
-      body: JSON.stringify({ verified }),
-    });
-    await qc.invalidateQueries({ queryKey: ['support-external'] });
+    setError('');
+    try {
+      await api(`/support/queues/external-admissions/${id}/review`, {
+        method: 'POST',
+        body: JSON.stringify({ verified, reason: (reasons[id] ?? '').trim() }),
+      });
+      await qc.invalidateQueries({ queryKey: ['support-external'] });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save the review. Please try again.');
+    }
   };
   if (isLoading) return <StudentSkeleton />;
   return (
     <StudentCard className="space-y-3">
       <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>External admissions</h2>
+      {error ? (
+        <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+      ) : null}
       {rows.length === 0 ? (
         <EmptyState title="Nothing to verify" description="Guide-submitted evidence appears here." />
       ) : (
         rows.map((a) => (
-          <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3" style={{ borderColor: C.border }}>
-            <div>
-              <p className="text-sm font-semibold" style={{ color: T.trust }}>{a.college_name} · {a.course_label}</p>
-              <p className="text-[11px]" style={{ color: C.faint }}>{a.student_mobile}</p>
+          <div key={a.id} className="space-y-2 rounded-2xl border p-3" style={{ borderColor: C.border }}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold" style={{ color: T.trust }}>{a.college_name} · {a.course_label}</p>
+                <p className="text-[11px]" style={{ color: C.faint }}>{a.student_mobile} · 500 credits held</p>
+                {a.evidence_url && /^https?:\/\//i.test(a.evidence_url) ? (
+                  <a
+                    href={a.evidence_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[11px] underline"
+                    style={{ color: T.trust }}
+                  >
+                    View evidence
+                  </a>
+                ) : (
+                  <p className="text-[11px]" style={{ color: C.faint }}>No evidence link</p>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Btn size="sm" onClick={() => review(a.id, true)}>Verify</Btn>
+                <Btn size="sm" tone="danger" onClick={() => review(a.id, false)}>Reject</Btn>
+              </div>
             </div>
-            <div className="flex gap-2">
-              <Btn size="sm" onClick={() => review(a.id, true)}>Verify</Btn>
-              <Btn size="sm" tone="danger" onClick={() => review(a.id, false)}>Reject</Btn>
-            </div>
+            <TInput
+              value={reasons[a.id] ?? ''}
+              onChange={(e) => setReasons((rs) => ({ ...rs, [a.id]: e.target.value }))}
+              placeholder="Reason (optional)"
+            />
           </div>
         ))
       )}

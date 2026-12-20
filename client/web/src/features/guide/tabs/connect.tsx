@@ -81,6 +81,15 @@ export function InvoicesTab() {
   );
 }
 
+const emptyExternalForm = { student_mobile: '', college_name: '', course_label: '', evidence_url: '' };
+
+function newIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `ext-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
+}
+
 export function ExternalAdmissionsTab() {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({
@@ -88,14 +97,20 @@ export function ExternalAdmissionsTab() {
     queryFn: () => api<{ admissions: any[] }>('/guide/external-admissions'),
   });
   const rows = data?.admissions ?? [];
-  const [form, setForm] = useState({ student_mobile: '', college_name: '', course_label: '', evidence_url: '' });
+  const [form, setForm] = useState(emptyExternalForm);
+  const [idemKey, setIdemKey] = useState(newIdempotencyKey);
   const [msg, setMsg] = useState('');
 
   const submit = async () => {
     setMsg('');
     try {
-      await api('/guide/external-admissions', { method: 'POST', body: JSON.stringify(form) });
-      setForm({ student_mobile: '', college_name: '', course_label: '', evidence_url: '' });
+      await api('/guide/external-admissions', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': idemKey },
+        body: JSON.stringify(form),
+      });
+      setForm(emptyExternalForm);
+      setIdemKey(newIdempotencyKey());
       await qc.invalidateQueries({ queryKey: ['guide-external'] });
     } catch (e: any) {
       setMsg(e?.message ?? 'Could not submit');
@@ -108,15 +123,17 @@ export function ExternalAdmissionsTab() {
       <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>External admissions</h2>
       <p className="text-sm" style={{ color: C.body }}>
         Record an admission you completed outside AARVETHU. Evidence is reviewed by support.
+        Submitting holds 500 AARVETHU Credits from your purchased credits until review: approval
+        captures them, rejection releases them back to your wallet.
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
         <TInput placeholder="Student mobile (10 digits)" value={form.student_mobile} onChange={(e) => setForm({ ...form, student_mobile: e.target.value })} />
         <TInput placeholder="College name" value={form.college_name} onChange={(e) => setForm({ ...form, college_name: e.target.value })} />
         <TInput placeholder="Course" value={form.course_label} onChange={(e) => setForm({ ...form, course_label: e.target.value })} />
-        <TInput placeholder="Evidence URL" value={form.evidence_url} onChange={(e) => setForm({ ...form, evidence_url: e.target.value })} />
+        <TInput placeholder="Evidence URL (optional)" value={form.evidence_url} onChange={(e) => setForm({ ...form, evidence_url: e.target.value })} />
       </div>
       <div className="flex items-center gap-3">
-        <Btn size="sm" onClick={submit}>Submit for review</Btn>
+        <Btn size="sm" onClick={submit}>Submit for review (500 credits)</Btn>
         {msg && <p className="text-sm" style={{ color: C.danger }}>{msg}</p>}
       </div>
       {rows.length === 0 ? (
@@ -124,8 +141,13 @@ export function ExternalAdmissionsTab() {
       ) : (
         rows.map((a) => (
           <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-3" style={{ borderColor: C.border }}>
-            <p className="text-sm font-semibold" style={{ color: T.trust }}>{a.college_name} · {a.course_label}</p>
-            <p className="text-[11px]" style={{ color: C.faint }}>{a.student_mobile} · {a.created_at}</p>
+            <div>
+              <p className="text-sm font-semibold" style={{ color: T.trust }}>{a.college_name} · {a.course_label}</p>
+              <p className="text-[11px]" style={{ color: C.faint }}>
+                {a.student_mobile} · {a.created_at}
+                {a.credit_state && a.credit_state !== 'none' ? ` · ${a.credit_amount} credits ${a.credit_state}` : ''}
+              </p>
+            </div>
             <StudentBadge variant={a.status === 'verified' ? 'success' : a.status === 'rejected' ? 'danger' : 'warning'}>{a.status}</StudentBadge>
           </div>
         ))

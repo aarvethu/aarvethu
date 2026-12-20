@@ -355,7 +355,7 @@ optional.
 - **Risks:** CHECK constraint change vs existing rows — data-repair registry pattern; rollback = corrective forward migration.
 - **BLOCKED** until B-1.
 
-### Phase 3 — External-admission implementation (BLOCKED on Phase 2)
+### Phase 3 — External-admission implementation (IMPLEMENTED 2026-12-20 under approved decision A-2; local validation only)
 
 - **Scope:** charge/reserve/release SECURITY DEFINER function(s) (WP-3) with the purchased-lot check (ER-2) and idempotency; handler/repository extension (WP-4) keeping `{verified}` accepted; evidence upload per D-7; student confirmation per D-3; benefit activation per D-9, idempotent, approved-transition-only, never via a fake application row; notifications + audit (already landing in Phase 1).
 - **Dependencies:** Phase 2 migrations applied to production **before** the binary ships (manual migration rule).
@@ -502,6 +502,59 @@ state, explicitly:
 - how expiry dates behave after a release;
 - what happens if the approval or rejection transaction fails halfway through.
 
+#### 14.4a Normative credit-lifecycle specification
+
+Status: **engineering specification, not approved business policy.** Every rule
+below that names a parameter is fixed only by the named decision; Phase 2 must
+not hard-code a default (CODE VERIFIED design note; no code written yet).
+
+Terms. *Purchased-lot balance* = `SUM(remaining)` over unexpired
+`crm.credit_lots` for the guide (existing table, 115). *Reservation* = one row
+per submission in a new table (not `crm.credit_holds`, which belongs to the
+Student Connect referral flow — D-2) carrying `submission_id` (unique),
+`guide_id`, `amount = 500` (pending D-4), `state ∈ {held, captured, released}`,
+and the lot slices it holds (`lot_id`, `amount`, `expires_at` snapshot).
+
+1. **When available balance decreases.** At `reserve`, inside the same
+   transaction that inserts the submission (D-1). Never on form open, never
+   after approval. A failed validation or failed reserve creates no submission
+   and no reservation.
+2. **Displayed balance.** `GET /guide/wallet` separates `balance` (owned
+   credits), `reserved` (held by active reservations) and `available =
+   balance - reserved`. Reserve increases `reserved` and lowers `available`; it
+   does not lower `balance` until capture; capture moves the amount from
+   `reserved` to consumed; release lowers `reserved` and restores `available`.
+   Held credits are never displayed as spendable. (If D-1 instead picks
+   debit-on-reserve, `balance` drops at reserve and `reserved` is the
+   reversal record; the invariant `available = balance - reserved` still holds.)
+3. **Restoration on rejection / release.** Release restores the exact lot
+   slices held by the reservation (original `lot_id`, original `expires_at`,
+   capped at the lot's `credits`), and creates no replacement lot. Creating
+   replacement credits would need a new `credit_lots.source` value in a forward
+   migration and is only allowed if D-5 says so.
+4. **Expiry after release and during hold.** Held slices are excluded from
+   `crm.fn_expire_credit_lots`; expiry never silently consumes reserved
+   credits. After release the slice's expiry is the lot's original expiry
+   (*parameter P5-a*) unless D-5 approves a fresh expiry window
+   (*parameter P5-b*). A lot that passed its `expires_at` while held is still
+   valid for the capture it was reserved for (*parameter P5-c*, recommended) or
+   auto-releases (*P5-d*) — D-5 chooses.
+5. **Half-failed transitions.** Each lifecycle step (reserve, capture, release)
+   is one `SECURITY DEFINER` function, one transaction, all-or-nothing:
+   reservation/slices, wallet `balance`/`reserved`, ledger row, submission state
+   and audit row either all commit or all roll back. A capture whose ledger or
+   audit write fails leaves the submission pending/held; a release that fails
+   leaves it held; neither leaves money changed without the state change.
+   Idempotency: the unique `submission_id` reservation makes a retry a no-op
+   returning the stored outcome; a second reserve/capture/release on a terminal
+   state returns the documented conflict (`409`), never `500`.
+6. **Ledger rows.** `crm.wallet_txns.amount` is `CHECK (amount <> 0)`. Reserve
+   and release each write exactly one signed row (`ref_type =
+   'external_admission'`, `ref_id = submission.id`); capture writes no money
+   row (it only consumes the held slices and transitions state/audit). If D-1
+   wants a capture ledger row, a zero-amount-free representation is chosen in
+   the migration that adds the enum kinds — kinds first, function second (ER-3).
+
 ### 14.5 Three evidence labels, used everywhere
 
 - **CODE VERIFIED** — confirmed by source inspection only.
@@ -533,6 +586,21 @@ The external-admission feature must not change any of these:
 
 These are tested across roles, not only inside the new module.
 
+**Implemented (2026-12-20):** `TestExistingPlatformRegressionAcrossRoles` in
+`server/internal/e2e/external_admission_e2e_test.go` exercises every row of the
+table against the real router: `/auth/me` (authenticated 200, anonymous 401),
+guide `/guide/crm`, `/guide/profile`, `/guide/wallet` (balance equals the DB
+row, student refused 403), student `/applications/` (fresh application
+visible), college `/college/applications` + `/college/billing` (student
+refused), support `/support/queues/external-admissions` + `sla` (guide
+refused), admin `/admin/overview` + `/admin/users` (guide refused),
+`/notifications/` for student + guide, and the mock `/payments` flow returning
+`MOCK_TXN_*` with `status=paid`. TEST VERIFIED on a disposable Postgres 16 +
+Valkey stack (2026-12-20): `TestCommercialModelEndToEnd`,
+`TestExternalAdmissionSubmitRejectNotify` and the new test all PASS;
+`cmd/rls_test` PASS on the fresh seeded DB (RLS gate env-overridable via
+`RLS_APP_DSN`/`RLS_MAINT_DSN`, defaults unchanged).
+
 ### 14.7 Implemented in this slice (Phase 0 + 1a)
 
 - `client/web/package.json` — `npm test` runs the ten pure-logic test files
@@ -552,8 +620,47 @@ These are tested across roles, not only inside the new module.
   read, cross-guide isolation, guide update allowed, self-approval blocked,
   admin decision allowed.
 
-Still blocked: Phase 2 (decision record, §14.1), the production migration
-preflight (§14.3) and the credit-lifecycle specification (§14.4).
+Still blocked: Phase 2b (business decision record, §14.1) and the production
+migration preflight (§14.3). The credit-lifecycle specification is written in
+§14.4a; its open parameters (P5-a…d, reserve vs debit, refund) still await the
+approved decision record and must not be guessed.
+
+### 14.8 Security scanner results (run 2026-12-20, this slice)
+
+Executed locally on the current tree (backend unchanged dependencies; no new
+package added by any slice so far):
+
+| Tool | Scope | Result | Label |
+|---|---|---|---|
+| `go vet ./...` | `server/` | clean (exit 0) | TEST VERIFIED |
+| `npm audit --omit=dev` | `client/web` | 14 advisories: 3 critical, 10 high, 1 moderate | TEST VERIFIED (scanner run) |
+| `npm audit --omit=dev` | `client/mobile` | 37 advisories: 3 critical, 10 high, 19 moderate, 5 low | TEST VERIFIED (scanner run) |
+| `semgrep`, `gitleaks`, `trufflehog`, `trivy`, `syft`, `grype` | repo | NOT RUN — none installed on this machine | NOT TESTED |
+
+Triage by exploitability (all findings are pre-existing dependency
+advisories; none is in external-admission code and none was introduced by the
+Phase 0–2a slices):
+
+- **web, critical** — `next` (DoS via Image Optimizer remotePatterns; shipped
+  web server) and `jspdf` (ReDoS, client-only PDF export). Fix requires a
+  Next.js major upgrade → separate, scoped dependency change.
+- **web, high** — `nodemailer` (raw-message option bypasses file/URL access
+  guards; used by the Vercel OTP mailer → worthwhile before production OTP
+  resumes), `dompurify` (XSS; owned by `jspdf` chain), `sharp`,
+  `websocket-driver`, `firebase`/`@firebase/firestore*`/`@grpc/grpc-js`
+  (transitive through the Firebase browser SDK), `postcss`, `source-map-js`;
+  `xlsx` (prototype pollution, **no fix available** — only used for
+  spreadsheet import; treat uploaded files as untrusted).
+- **mobile** — criticals `cross-spawn` and `shell-quote` are CLI/build
+  toolchain packages (not shipped in the APK); highs are transitive
+  `@react-native-firebase/*`, `firebase`, `image-size`, `joi`, `ws`,
+  `node-forge`. Fixes are mostly major-version bumps → separate dependency
+  slice.
+- **Release gating (this feature):** none of these advisories blocks the
+  decision-independent Phase 0–2a slices. They do block calling the product
+  production-ready until the `next`/`nodemailer` web upgrades are scheduled;
+  they are recorded here as open work, not fixed in this slice (AGENTS.md
+  §3.15 scope discipline — no dependency changes without a dedicated request).
 
 ---
 
@@ -570,9 +677,10 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 | 1 — Security and cross-role hardening (1a) | TESTED (CI) | FORCE RLS, guide write/insert restriction, guard registration and the DB-level RLS gate are TEST VERIFIED on `f74fe57` in the disposable database |
 | 1b — Audit and notification rows on the existing endpoints | TESTED (CI on `181dfa7`) | Submit + review audit rows and the approved rejection notification (decision A-1) are TEST VERIFIED in the disposable stack: `make verify` passed, e2e job passed incl. `TestExternalAdmissionSubmitRejectNotify` (audit row on submit, audit row + one rejection notification on reject, none on approve) |
 | 1c — New workflow notifications | NOT_STARTED | Only the rejection notification is approved (A-1). Correction/approval/student-confirmation notifications still wait for the approved state machine |
+| Review pass 2 (corrections A–E + existing-platform protection) | TESTED (local, 2026-12-20) | Credit-lifecycle spec added (§14.4a), cross-role regression test added (`TestExistingPlatformRegressionAcrossRoles`), scanner results recorded (§14.8). Locally TEST VERIFIED on a throwaway Postgres 16 + Valkey stack: full `go build`/`go vet`/`go test ./...`, `cmd/rls_test` PASS, and all three e2e tests PASS. Not pushed / not CI-verified in this run; production migration preflight and `npm audit` remediation remain open |
 | 2 — Backend and database foundations | 2a TESTED (CI on `0fe3155`) / 2b BLOCKED | 2a (decision-independent): review trail (126), its guard trigger and full schema-guard coverage of the 107 ops tables are TEST VERIFIED — `make verify` passed (5m38s) and the e2e job passed (5m09s: migration 126 applied, RLS gate incl. trigger checks, review-trail assertions on submit/reject/approve). 2b — credit ledger kind, reservation/release, dedupe index, state CHECK, evidence columns, membership tables — is BLOCKED on D-1…D-16 |
-| 3 — External-admission workflow | NOT_STARTED | Depends on Phase 2 |
-| 4 — Role-specific UI integration | NOT_STARTED | Depends on Phase 3 |
+| 3 — External-admission workflow | TESTED (local, 2026-12-20) | Approved by owner as A-2 (D-1…D-16). Migrations 128/129, `crm.fn_submit_external_admission` / `crm.fn_review_external_admission` (debit-on-reserve 500 purchased credits, capture on approve, release to original lot slices on reject, membership on approve, direct-write guard), idempotency + active-dedupe indexes, student read route, wallet `reserved`. Locally TEST VERIFIED on a throwaway Postgres 16 + Valkey stack: migrations 128/129 applied clean, seed, `cmd/rls_test` PASS, e2e `TestExternalAdmissionSubmitRejectNotify`, `TestExternalAdmissionWorkflowCreditsAndStudentView`, `TestExistingPlatformRegressionAcrossRoles` PASS; `go build`/`go vet`/`go test ./...` pass. Not pushed / not CI-verified; production migration preflight open |
+| 4 — Role-specific UI integration | PARTIAL (2026-12-20) | Guide form sends `Idempotency-Key` and shows credit state/cost; support queue carries an optional reason; student dashboard shows `ExternalAdmissionsCard` (decided rows). Guided-request redesign of guide-admin credit views (§UI-1…UI-3 full spec) stays open |
 | 5 — Design consistency and UX | NOT_STARTED | Depends on Phase 4 |
 | 6 — Complete regression and release | NOT_STARTED | Depends on Phase 5 |
 

@@ -49,9 +49,12 @@ type CreditLot struct {
 }
 
 // Wallet is a user's balance plus recent ledger, escrow rows and live lots.
+// Reserved is the sum of credits held by pending external-admission reviews
+// (already debited from Balance at submission — A-2 D-1 debit-on-reserve).
 type Wallet struct {
-	Balance int          `json:"balance"`
-	Txns    []WalletTxn  `json:"txns"`
-	Holds   []CreditHold `json:"holds"`
-	Lots    []CreditLot  `json:"lots"`
+	Balance  int          `json:"balance"`
+	Reserved int          `json:"reserved"`
+	Txns     []WalletTxn  `json:"txns"`
+	Holds    []CreditHold `json:"holds"`
+	Lots     []CreditLot  `json:"lots"`
 }

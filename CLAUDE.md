@@ -8,6 +8,14 @@ when a rule changes.
 
 @AGENTS.md
 
+## Behavioral guidelines
+
+The canonical copy lives in `AGENTS.md` → "Behavioral guidelines" and is
+imported above by `@AGENTS.md`; do not duplicate or diverge from it here. In
+short: think before coding (state assumptions, surface ambiguity), keep changes
+minimal and surgical (no speculative features or refactors), and drive work
+from verifiable goals (tests or checks that prove the change).
+
 ## Claude Code specifics
 
 - **Shell check before every shell command:** probe with `make verify-probe`

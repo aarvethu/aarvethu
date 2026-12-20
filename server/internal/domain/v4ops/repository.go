@@ -433,16 +433,19 @@ func (r *Repository) ListInvoices(ctx context.Context, tx pgx.Tx, guideID string
 
 // ExternalAdmission is guide-uploaded evidence of an off-platform admission.
 type ExternalAdmission struct {
-	ID            string `json:"id"`
-	StudentMobile string `json:"student_mobile"`
-	CollegeName   string `json:"college_name"`
-	CourseLabel   string `json:"course_label"`
-	EvidenceURL   string `json:"evidence_url"`
-	Status        string `json:"status"`
-	CreatedAt     string `json:"created_at"`
-	ReviewedBy    string `json:"reviewed_by"`
-	ReviewedAt    string `json:"reviewed_at"`
-	ReviewReason  string `json:"review_reason"`
+	ID             string `json:"id"`
+	StudentMobile  string `json:"student_mobile"`
+	CollegeName    string `json:"college_name"`
+	CourseLabel    string `json:"course_label"`
+	EvidenceURL    string `json:"evidence_url"`
+	Status         string `json:"status"`
+	CreatedAt      string `json:"created_at"`
+	ReviewedBy     string `json:"reviewed_by"`
+	ReviewedAt     string `json:"reviewed_at"`
+	ReviewReason   string `json:"review_reason"`
+	CreditState    string `json:"credit_state"`
+	CreditAmount   int    `json:"credit_amount"`
+	IdempotencyKey string `json:"idempotency_key,omitempty"`
 }
 
 // ListExternalAdmissions returns this guide's submitted evidence.
@@ -452,7 +455,7 @@ func (r *Repository) ListExternalAdmissions(ctx context.Context, tx pgx.Tx, guid
 		       evidence_url, status, to_char(created_at, 'YYYY-MM-DD'),
 		       COALESCE(reviewed_by::text, ''),
 		       COALESCE(to_char(reviewed_at, 'YYYY-MM-DD HH24:MI'), ''),
-		       review_reason
+		       review_reason, credit_state, credit_amount
 		  FROM crm.guide_external_admissions
 		 WHERE guide_id = $1
 		 ORDER BY created_at DESC
@@ -466,7 +469,7 @@ func (r *Repository) ListExternalAdmissions(ctx context.Context, tx pgx.Tx, guid
 		var x ExternalAdmission
 		if err := rows.Scan(&x.ID, &x.StudentMobile, &x.CollegeName, &x.CourseLabel,
 			&x.EvidenceURL, &x.Status, &x.CreatedAt, &x.ReviewedBy, &x.ReviewedAt,
-			&x.ReviewReason); err != nil {
+			&x.ReviewReason, &x.CreditState, &x.CreditAmount); err != nil {
 			return nil, err
 		}
 		out = append(out, x)
@@ -474,22 +477,28 @@ func (r *Repository) ListExternalAdmissions(ctx context.Context, tx pgx.Tx, guid
 	return out, rows.Err()
 }
 
-// CreateExternalAdmission records one evidence row for the guide.
+// CreateExternalAdmission records one evidence row for the guide through the
+// credit-charging workflow function (500 purchased credits held, A-2 D-1/D-4).
 func (r *Repository) CreateExternalAdmission(ctx context.Context, tx pgx.Tx, guideID string, in ExternalAdmission) (ExternalAdmission, error) {
+	var id string
+	if err := tx.QueryRow(ctx, `
+		SELECT crm.fn_submit_external_admission($1::uuid, $2, $3, $4, $5, $6)::text`,
+		guideID, in.StudentMobile, in.CollegeName, in.CourseLabel,
+		in.EvidenceURL, in.IdempotencyKey).Scan(&id); err != nil {
+		return ExternalAdmission{}, err
+	}
 	var x ExternalAdmission
 	err := tx.QueryRow(ctx, `
-		INSERT INTO crm.guide_external_admissions
-		       (guide_id, student_mobile, college_name, course_label, evidence_url)
-		VALUES ($1, $2, $3, $4, $5)
-		RETURNING id::text, student_mobile, college_name, course_label,
-		          evidence_url, status, to_char(created_at, 'YYYY-MM-DD'),
-		          COALESCE(reviewed_by::text, ''),
-		          COALESCE(to_char(reviewed_at, 'YYYY-MM-DD HH24:MI'), ''),
-		          review_reason`,
-		guideID, in.StudentMobile, in.CollegeName, in.CourseLabel, in.EvidenceURL).
+		SELECT id::text, student_mobile, college_name, course_label,
+		       evidence_url, status, to_char(created_at, 'YYYY-MM-DD'),
+		       COALESCE(reviewed_by::text, ''),
+		       COALESCE(to_char(reviewed_at, 'YYYY-MM-DD HH24:MI'), ''),
+		       review_reason, credit_state, credit_amount
+		  FROM crm.guide_external_admissions
+		 WHERE id = $1::uuid`, id).
 		Scan(&x.ID, &x.StudentMobile, &x.CollegeName, &x.CourseLabel,
 			&x.EvidenceURL, &x.Status, &x.CreatedAt, &x.ReviewedBy, &x.ReviewedAt,
-			&x.ReviewReason)
+			&x.ReviewReason, &x.CreditState, &x.CreditAmount)
 	return x, err
 }
 
@@ -636,7 +645,7 @@ func (r *Repository) ListExternalForSupport(ctx context.Context, tx pgx.Tx) ([]E
 
 // InsertAuditLog appends one row to the append-only audit trail
 // (trust rule §12.8). Same shape as the other domains' InsertAuditLog, with an
-// explicit enum cast: NULLIF($2, '') resolves to text, which does not assign
+// explicit enum cast: NULLIF($2, ”) resolves to text, which does not assign
 // to the user_role column without the cast (SQLSTATE 42804).
 func (r *Repository) InsertAuditLog(ctx context.Context, tx pgx.Tx, email, role, action, resource string) error {
 	_, err := tx.Exec(ctx, `
@@ -657,49 +666,84 @@ func (r *Repository) Notify(ctx context.Context, tx pgx.Tx, userEmail, text stri
 	return err
 }
 
-// ReviewExternalAdmission verifies or rejects guide evidence, records the
-// audit row, and — on rejection — notifies the guide (approved decision A-1).
-// reason is optional: whether a rejection must carry one is still an unapproved
-// decision, so it is stored when given and left '' when not.
+// ReviewExternalAdmission approves or rejects a pending guide submission through
+// crm.fn_review_external_admission (approved decisions A-2 D-1/D-8/D-9/D-12):
+// approval captures the held 500 credits and activates the student membership;
+// rejection releases the credits back to the original lot slices. The function
+// locks the row, so a second review raises SQLSTATE 23505. reason is optional
+// (D-16) and stored when given.
 func (r *Repository) ReviewExternalAdmission(ctx context.Context, tx pgx.Tx, id string, verified bool, reason, reviewerEmail, reviewerRole string) error {
-	status := "rejected"
-	if verified {
-		status = "verified"
-	}
-	var guideID, collegeName, courseLabel string
+	var guideEmail, studentEmail, collegeName, courseLabel string
 	err := tx.QueryRow(ctx, `
-		UPDATE crm.guide_external_admissions
-		   SET status = $2,
-		       review_reason = $3,
-		       reviewed_by = NULLIF($4, '')::citext,
-		       reviewed_at = now()
-		 WHERE id = $1 AND status = 'pending'
-		RETURNING guide_id::text, college_name, course_label`,
-		id, status, reason, reviewerEmail).
-		Scan(&guideID, &collegeName, &courseLabel)
+		SELECT guide_email, student_email, college_name, course_label
+		  FROM crm.fn_review_external_admission($1::uuid, $2, $3, $4)`,
+		id, verified, reason, reviewerEmail).
+		Scan(&guideEmail, &studentEmail, &collegeName, &courseLabel)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return errors.New("admission not pending")
-		}
 		return err
 	}
-	action := "external_admission_review"
-	if err := r.InsertAuditLog(ctx, tx, reviewerEmail, reviewerRole, action,
-		"guide_external_admissions/"+id); err != nil {
+	if err := r.InsertAuditLog(ctx, tx, reviewerEmail, reviewerRole,
+		"external_admission_review", "guide_external_admissions/"+id); err != nil {
 		return err
 	}
 	if verified {
-		return nil
-	}
-	var guideEmail string
-	if err := tx.QueryRow(ctx, `SELECT email::text FROM platform.users WHERE id = $1`, guideID).Scan(&guideEmail); err != nil {
-		return err
+		if err := r.Notify(ctx, tx, guideEmail,
+			"Your external admission submission for "+collegeName+" ("+courseLabel+") was approved. 500 AARVETHU Credits have been captured."); err != nil {
+			return err
+		}
+		return r.Notify(ctx, tx, studentEmail,
+			"Your admission to "+collegeName+" ("+courseLabel+") was verified. Your AARVETHU student membership is now active.")
 	}
 	text := "Your external admission submission for " + collegeName + " (" + courseLabel + ") was rejected."
 	if reason != "" {
 		text += " Reason: " + reason
 	}
-	return r.Notify(ctx, tx, guideEmail, text)
+	if err := r.Notify(ctx, tx, guideEmail, text); err != nil {
+		return err
+	}
+	return r.Notify(ctx, tx, studentEmail,
+		"The admission verification for "+collegeName+" ("+courseLabel+") was not approved.")
+}
+
+// StudentExternalAdmission is one decided external-admission row linked to the
+// signed-in student (A-2 D-3: decided rows only, no confirmation gate).
+type StudentExternalAdmission struct {
+	ID               string `json:"id"`
+	CollegeName      string `json:"college_name"`
+	CourseLabel      string `json:"course_label"`
+	Status           string `json:"status"`
+	ReviewedAt       string `json:"reviewed_at"`
+	ReviewReason     string `json:"review_reason"`
+	MembershipStatus string `json:"membership_status"`
+}
+
+// ListStudentExternalAdmissions returns the decided external admissions linked
+// to this student by mobile at submission time (D-13).
+func (r *Repository) ListStudentExternalAdmissions(ctx context.Context, tx pgx.Tx, studentID string) ([]StudentExternalAdmission, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT a.id::text, a.college_name, a.course_label, a.status,
+		       COALESCE(to_char(a.reviewed_at, 'YYYY-MM-DD HH24:MI'), ''),
+		       a.review_reason, COALESCE(m.status, '')
+		  FROM crm.guide_external_admissions a
+		  LEFT JOIN crm.external_admission_memberships m ON m.submission_id = a.id
+		 WHERE a.student_user_id = $1::uuid
+		   AND a.status IN ('verified', 'rejected')
+		 ORDER BY a.created_at DESC
+		 LIMIT 100`, studentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []StudentExternalAdmission{}
+	for rows.Next() {
+		var x StudentExternalAdmission
+		if err := rows.Scan(&x.ID, &x.CollegeName, &x.CourseLabel, &x.Status,
+			&x.ReviewedAt, &x.ReviewReason, &x.MembershipStatus); err != nil {
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
 }
 
 // RoutingRule is a dedicated-guide routing rule.

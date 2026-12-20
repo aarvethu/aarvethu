@@ -303,3 +303,37 @@ Implemented in `server/internal/domain/v4ops/repository.go`
 Still unapproved: D-1…D-16 as listed in §1–§3 of this file; A-1 answers only
 the notification-on-rejection question and does not settle any credit,
 eligibility, refund or benefit decision.
+
+### A-2 — Owner approval of the external-admission workflow baseline (2026-12-20)
+
+The repository owner approved starting implementation of the external-admission
+verification & student-benefits workflow and marking the plan approved, in this
+project conversation: **"ok i approve start implementation and mark as
+approved"** (2026-12-20). The approved answers are the engineering
+recommendations of §3 (ER-1…ER-12), applied as follows; anything not listed
+here stays unapproved.
+
+| Ref | Approved answer |
+|---|---|
+| D-1 | **(b) V4 order, escrow-style debit-on-reserve** (house pattern of `crm.fn_hold_credits`): submission debits exactly 500 credits from the submitting guide's wallet (`crm_wallet_kind.admission_reserve`, one signed ledger row `ref_type='external_admission'`) and holds 500 purchased-credit slices in `crm.external_admission_reservations`; approval captures (no money movement — §14.4a rule 6); rejection releases (+500 `admission_release`, slices restored). Wallet `balance` is the live owned balance; `reserved` reports credits currently held against pending submissions. |
+| D-2 | **(c)** `crm.guide_referrals.credits_reserved` stays a display-only field; the admission charge is the only ledger movement. |
+| D-3 | **(b)** Admin/support review alone decides; no student confirmation gate in this release. The student (when a live student account matches the mobile) is linked at submission and notified after the decision; the student sees their own decided rows via `GET /student/external-admissions`. |
+| D-4 | **Always exactly 500 credits, purchased credits only.** Coverage is checked against non-expired `crm.credit_lots` (≥ 500) AND wallet balance (≥ 500); un-lotted signup/growth credits never satisfy the charge. |
+| D-5 | **Release restores the original lot slices with their original expiry** (no new lot); a slice whose expiry passed while held is still captured (P5-c) and on release is restored to its already-expired lot (P5-a), where the expiry sweep will zero it. Capture is final (P5-b). |
+| D-6 | **Idempotency key required** (`Idempotency-Key` header or `idempotency_key` body field, `^[A-Za-z0-9._:-]{8,128}$`): partial unique index `(guide_id, idempotency_key)`; plus one active submission per `(guide_id, student_mobile, lower(college_name), lower(course_label))` in status `pending`/`verified` (partial unique index). Both conflicts return **409**, never a second row. |
+| D-7 | **Evidence stays an optional HTTPS URL** (`evidence_url`, `^https?://\S+$`, ≤ 500 chars). No new object-storage upload in this release. |
+| D-8 | **Keep `pending`/`verified`/`rejected`** (`verified` = approved). The review API accepts `approved` as an alias of `verified`; the reason stays optional and stored on rejection. |
+| D-9 | **Membership flag only.** `crm.external_admission_memberships` (one row per approved submission, `status='active'`) is created in the approval transaction. No benefit catalogue, entitlement or coupon is invented. |
+| D-10 | **Web only.** Mobile is out of scope for this release. |
+| D-11 | **Any authenticated guide** (role gate only) may submit; no approved-guide/KYC precondition in this release. |
+| D-12 | **Admin and support both review** (unchanged gate); review of a non-pending submission returns 409. All writes go through `crm.fn_submit_external_admission` / `crm.fn_review_external_admission` (direct app-role SQL writes are refused by the guard trigger). |
+| D-13 | **Link by exact 10-digit mobile at submission** (`platform.users` student, not deleted/suspended, oldest first). No matching account → `student_user_id` stays NULL; the charge stands either way. |
+| D-14 | **No post-approval reversal/suspension automation** in this release (recorded as future policy). |
+| D-15 | **College/course stay free-text labels** (no taxonomy FK). |
+| D-16 | **Rejection reason is optional**, shown to the guide in the list and the rejection notification; no correction state or appeal flow. |
+
+Implemented by migrations `128_v4_external_admission_credit_kinds.sql` and
+`129_v4_external_admission_workflow.sql`, the `v4ops` handler/repository, the
+student `GET /student/external-admissions` route, the guide wallet
+`reserved`/`available` fields, the web guide/support/student screens, and the
+regression tests in `cmd/rls_test`, `internal/e2e` and `v4ops/handler_test.go`.

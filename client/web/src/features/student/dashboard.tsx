@@ -21,7 +21,7 @@ import { I } from '@/components/ui/icons';
 import { StudentPageShell } from '@/components/ui/student-page-shell';
 import { FlowGuide } from '@/components/flow-guide';
 import { StudentCard } from '@/components/ui/student-card';
-import { MyCampusCard, CertificateTracker } from './my-campus';
+import { MyCampusCard, CertificateTracker, ExternalAdmissionsCard } from './my-campus';
 import { StudentBadge, StudentSkeleton, studentStatusVariant } from '@/components/ui/student-feedback';
 import { PastelStatTile } from '@/components/ui/student-stats';
 import { useRoleGate } from '@/components/need-login';
@@ -345,6 +345,8 @@ export function StudentDashboard() {
         <MyCampusCard applications={myApps} />
         <CertificateTracker applications={myApps} />
       </div>
+
+      <ExternalAdmissionsCard />
 
       <div className="grid md:grid-cols-2 lg:grid-cols-8 gap-6">
         <div className="md:col-span-1 lg:col-span-5 space-y-6">

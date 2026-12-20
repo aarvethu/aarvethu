@@ -1595,3 +1595,46 @@ per-college count over the same predicate — never a mutually-exclusive bucket
 assignment.** An institution offering several levels belongs to several buckets;
 any schema that insists on one bucket per row will eventually disagree with its
 own filter.
+
+### 5.27 External-admission verification workflow (migrations 128/129, decisions A-2, 2026-12-20)
+
+The approved external-admission workflow lives in `internal/domain/v4ops` and
+the SQL functions of migration 129. Every write to
+`crm.guide_external_admissions` goes through `crm.fn_submit_external_admission`
+(guide) or `crm.fn_review_external_admission` (admin/support); the 126/127
+per-field triggers are superseded by `crm.fn_guard_external_admission`, which
+refuses any direct app-role INSERT/UPDATE unless the workflow function opened
+the gate (`app.external_admission_fn = 'on'`).
+
+- **Submit** (`POST /api/guide/external-admissions`, guide role only): requires
+  `Idempotency-Key` header or body `idempotency_key` (`^[A-Za-z0-9._:-]{8,128}$`),
+  a 10-digit mobile starting 6-9, non-empty college/course (≤200), optional
+  http(s) evidence URL ≤500. Debits exactly 500 AARVETHU Credits from the
+  submitting guide's wallet (debit-on-reserve, `crm.wallet_txns.kind =
+  'admission_reserve'`, `ref_type = 'external_admission'`) after checking both
+  the wallet balance ≥ 500 and the sum of unexpired purchased `crm.credit_lots`
+  ≥ 500 (signup bonus is not lot-backed and never counts). Holds FIFO lot
+  slices in `crm.external_admission_reservations` (state `held`). Links the
+  oldest active student with the exact mobile (`student_user_id`, nullable).
+  Duplicate idempotency key or an active (pending/verified) row for the same
+  guide + mobile + college + course → 409. Insufficient credits → 400.
+- **Review** (`POST /api/support/queues/external-admissions/{id}/review`,
+  admin/support): body `{verified | approved, reason?}`. Locks the row; a
+  non-pending row → 409. Approve sets `status='verified'`, `credit_state=
+  'captured'`, reservation `captured` (no money row), inserts one
+  `crm.external_admission_memberships` row (status `active`). Reject sets
+  `status='rejected'`, `credit_state='released'`, restores each lot slice to its
+  original lot and expiry and credits the wallet back (`admission_release`).
+  Both notify the guide and the linked student; the review writes one
+  `external_admission_review` audit row.
+- **Wallet** (`GET /api/guide/wallet`): `balance` is live after the debit;
+  `reserved` is the total currently held by `held` reservations.
+- **Student read** (`GET /api/student/external-admissions`, student role):
+  decided rows (`verified`/`rejected`) linked to the signed-in student, with
+  membership status. Pending rows are never exposed; RLS policy
+  `guide_external_student_read` enforces the same filter.
+- **Web UI**: guide `ExternalAdmissionsTab` sends an `Idempotency-Key` header
+  and shows credit state/amount; support queue carries an optional reason; the
+  student dashboard shows `ExternalAdmissionsCard` when a decided row exists.
+- **Seed** (`seed/seed.sql`, dev-only): demo guide `guide@aarvethu.com` holds a
+  2,500-credit purchased top-up lot so the hold can be exercised locally.

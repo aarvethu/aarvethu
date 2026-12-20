@@ -772,7 +772,13 @@ func needsSuperuser(base string) bool {
 		base == "126_v4_external_admission_review_trail.sql" ||
 		// 127 adds review_reason and replaces the guard trigger function;
 		// owner-only for the same reason as 126.
-		base == "127_v4_external_admission_review_reason.sql"
+		base == "127_v4_external_admission_review_reason.sql" ||
+		// 128 alters the owner-role crm_wallet_kind enum (same reason as 050/056).
+		base == "128_v4_external_admission_credit_kinds.sql" ||
+		// 129 alters the owner-created crm.guide_external_admissions table,
+		// creates FORCE-RLS tables with FKs to owner-owned platform.users, and
+		// creates SECURITY DEFINER functions reassigned to neondb_owner.
+		base == "129_v4_external_admission_workflow.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

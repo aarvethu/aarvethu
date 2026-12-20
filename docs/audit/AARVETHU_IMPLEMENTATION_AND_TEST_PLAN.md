@@ -127,6 +127,12 @@ WP-1 and from the function migration, following `116`.
 migration.
 
 ### WP-3 — Charge / release SQL function(s)
+
+The lifecycle semantics (balance vs reserved display, slice restoration,
+expiry while held/after release, all-or-nothing transitions, ledger-row
+counting) are fixed in `AARVETHU_FINAL_IMPLEMENTATION_READINESS_REPORT.md`
+§14.4a; the parameters P5-a…d stay pending D-5.
+
 Files: new migration(s) with SECURITY DEFINER function(s), modelled on
 `crm.fn_acquire_lead` (`115:447-551`):
 - Locks the submission and the guide wallet (`FOR UPDATE`).

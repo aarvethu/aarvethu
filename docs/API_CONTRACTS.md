@@ -37,6 +37,16 @@ paths in the route families below are in each handler's `Routes` function.
 | `/api/admin/*` (incl. `/admin/colleges/{id}` family) | `admin.Handler.Routes` | 287, 334 |
 | `/api/support/*` | `support.Handler.Routes` | 294 |
 | V4 ops queues / compliance / refunds | `v4ops.Handler.Routes` + `RegisterBatch3` | 299-300 |
+
+### External-admission workflow (v4ops, migrations 128/129, decisions A-2)
+
+| Endpoint | Role | Notes |
+|---|---|---|
+| `POST /api/guide/external-admissions` | guide | Requires `Idempotency-Key` header or body `idempotency_key` (`^[A-Za-z0-9._:-]{8,128}$`); mobile `^[6-9][0-9]{9}$`; college/course ≤200; optional http(s) `evidence_url` ≤500. Holds 500 credits: 201 `{id, status:"pending", credit_state:"held", credit_amount:500, ...}`; 400 invalid body/insufficient credits (`insufficient purchased AARVETHU Credits`), 409 `uq_guide_external_idempotency` (replay) or `uq_guide_external_active` (active duplicate). |
+| `GET /api/guide/external-admissions` | guide | Own rows, newest first, includes `credit_state` / `credit_amount`. |
+| `POST /api/support/queues/external-admissions/{id}/review` | admin, support | Body `{verified: bool, approved?: bool, reason?: string}` (`approved` aliases `verified`); 200 `{status:"ok"}`, 400 invalid id, 404 unknown id, 409 already reviewed. |
+| `GET /api/student/external-admissions` | student | Own decided rows (`verified`/`rejected`): `{admissions: [{id, college_name, course_label, status, reviewed_at, review_reason, membership_status}]}`. |
+| `GET /api/guide/wallet` | guide | `balance` is live after holds; `reserved` is the held total. |
 | sponsor / billing | `sponsor.Handler.Routes`, `billing.Handler.Routes` | 214, 217 |
 | incidents | `incidents.Handler.Routes` | 263 |
 
