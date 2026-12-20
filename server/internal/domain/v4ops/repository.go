@@ -440,13 +440,17 @@ type ExternalAdmission struct {
 	EvidenceURL   string `json:"evidence_url"`
 	Status        string `json:"status"`
 	CreatedAt     string `json:"created_at"`
+	ReviewedBy    string `json:"reviewed_by"`
+	ReviewedAt    string `json:"reviewed_at"`
 }
 
 // ListExternalAdmissions returns this guide's submitted evidence.
 func (r *Repository) ListExternalAdmissions(ctx context.Context, tx pgx.Tx, guideID string) ([]ExternalAdmission, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT id::text, student_mobile, college_name, course_label,
-		       evidence_url, status, to_char(created_at, 'YYYY-MM-DD')
+		       evidence_url, status, to_char(created_at, 'YYYY-MM-DD'),
+		       COALESCE(reviewed_by::text, ''),
+		       COALESCE(to_char(reviewed_at, 'YYYY-MM-DD HH24:MI'), '')
 		  FROM crm.guide_external_admissions
 		 WHERE guide_id = $1
 		 ORDER BY created_at DESC
@@ -459,7 +463,7 @@ func (r *Repository) ListExternalAdmissions(ctx context.Context, tx pgx.Tx, guid
 	for rows.Next() {
 		var x ExternalAdmission
 		if err := rows.Scan(&x.ID, &x.StudentMobile, &x.CollegeName, &x.CourseLabel,
-			&x.EvidenceURL, &x.Status, &x.CreatedAt); err != nil {
+			&x.EvidenceURL, &x.Status, &x.CreatedAt, &x.ReviewedBy, &x.ReviewedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, x)
@@ -475,10 +479,12 @@ func (r *Repository) CreateExternalAdmission(ctx context.Context, tx pgx.Tx, gui
 		       (guide_id, student_mobile, college_name, course_label, evidence_url)
 		VALUES ($1, $2, $3, $4, $5)
 		RETURNING id::text, student_mobile, college_name, course_label,
-		          evidence_url, status, to_char(created_at, 'YYYY-MM-DD')`,
+		          evidence_url, status, to_char(created_at, 'YYYY-MM-DD'),
+		          COALESCE(reviewed_by::text, ''),
+		          COALESCE(to_char(reviewed_at, 'YYYY-MM-DD HH24:MI'), '')`,
 		guideID, in.StudentMobile, in.CollegeName, in.CourseLabel, in.EvidenceURL).
 		Scan(&x.ID, &x.StudentMobile, &x.CollegeName, &x.CourseLabel,
-			&x.EvidenceURL, &x.Status, &x.CreatedAt)
+			&x.EvidenceURL, &x.Status, &x.CreatedAt, &x.ReviewedBy, &x.ReviewedAt)
 	return x, err
 }
 
@@ -598,7 +604,9 @@ func (r *Repository) ResolveDispute(ctx context.Context, tx pgx.Tx, id, status, 
 func (r *Repository) ListExternalForSupport(ctx context.Context, tx pgx.Tx) ([]ExternalAdmission, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT id::text, student_mobile, college_name, course_label,
-		       evidence_url, status, to_char(created_at, 'YYYY-MM-DD')
+		       evidence_url, status, to_char(created_at, 'YYYY-MM-DD'),
+		       COALESCE(reviewed_by::text, ''),
+		       COALESCE(to_char(reviewed_at, 'YYYY-MM-DD HH24:MI'), '')
 		  FROM crm.guide_external_admissions
 		 WHERE status = 'pending'
 		 ORDER BY created_at ASC
@@ -611,7 +619,7 @@ func (r *Repository) ListExternalForSupport(ctx context.Context, tx pgx.Tx) ([]E
 	for rows.Next() {
 		var x ExternalAdmission
 		if err := rows.Scan(&x.ID, &x.StudentMobile, &x.CollegeName, &x.CourseLabel,
-			&x.EvidenceURL, &x.Status, &x.CreatedAt); err != nil {
+			&x.EvidenceURL, &x.Status, &x.CreatedAt, &x.ReviewedBy, &x.ReviewedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, x)
@@ -653,9 +661,9 @@ func (r *Repository) ReviewExternalAdmission(ctx context.Context, tx pgx.Tx, id 
 	var guideID, collegeName, courseLabel string
 	err := tx.QueryRow(ctx, `
 		UPDATE crm.guide_external_admissions
-		   SET status = $2
+		   SET status = $2, reviewed_by = NULLIF($3, '')::citext, reviewed_at = now()
 		 WHERE id = $1 AND status = 'pending'
-		RETURNING guide_id::text, college_name, course_label`, id, status).
+		RETURNING guide_id::text, college_name, course_label`, id, status, reviewerEmail).
 		Scan(&guideID, &collegeName, &courseLabel)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

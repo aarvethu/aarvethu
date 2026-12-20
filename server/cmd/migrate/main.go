@@ -765,7 +765,11 @@ func needsSuperuser(base string) bool {
 		base == "124_v4_external_admission_rls_hardening.sql" ||
 		// 125 replaces the guide INSERT policy of that same owner-created
 		// table, so it needs the owner pool for the same reason as 124.
-		base == "125_v4_external_admission_insert_guard.sql"
+		base == "125_v4_external_admission_insert_guard.sql" ||
+		// 126 adds columns to that table and creates its guard trigger
+		// function; only the owner may ALTER the table or create objects in
+		// the owner-owned crm schema (same reason as 124/125).
+		base == "126_v4_external_admission_review_trail.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

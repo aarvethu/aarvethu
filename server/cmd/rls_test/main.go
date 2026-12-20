@@ -271,6 +271,9 @@ func main() {
 		execAs(guideVars, `UPDATE crm.guide_external_admissions SET evidence_url = evidence_url WHERE id = $1`, probeID) == nil,
 		"guide can update their own pending external admission")
 	pass = check(pass,
+		execAs(guideVars, `UPDATE crm.guide_external_admissions SET reviewed_by = 'probe@example.test' WHERE id = $1`, probeID) != nil,
+		"guide cannot set reviewed_by on an external admission (126 trigger)")
+	pass = check(pass,
 		execAs(guideVars, `UPDATE crm.guide_external_admissions SET status = 'verified' WHERE id = $1`, probeID) != nil,
 		"guide cannot set status=verified (self-approval blocked by RLS WITH CHECK)")
 	pass = check(pass,
@@ -293,6 +296,12 @@ func main() {
 		"guide cannot insert status=verified (125 insert guard)")
 	pass = check(pass, insertAs("pending", "99999999-0000-0000-0000-000000000000") != nil,
 		"guide cannot insert an external admission for another guide")
+	pass = check(pass,
+		execAs(guideVars, `
+			INSERT INTO crm.guide_external_admissions
+			       (guide_id, student_mobile, college_name, course_label, evidence_url, reviewed_by)
+			VALUES ($1, '9000000093', 'Probe College', 'Probe Course', '', 'probe@example.test')`, studentUserID) != nil,
+		"guide cannot insert reviewed_by (126 trigger)")
 
 	if _, err := maint.Exec(ctx, `DELETE FROM crm.guide_external_admissions WHERE id = $1`, probeID); err != nil {
 		fmt.Println("external-admission probe cleanup err:", err)

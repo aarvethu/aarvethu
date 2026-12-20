@@ -92,6 +92,8 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		"124_v4_external_admission_rls_hardening.sql",
 		// 125 replaces that table's guide INSERT policy.
 		"125_v4_external_admission_insert_guard.sql",
+		// 126 adds the review-trail columns and the guard trigger function.
+		"126_v4_external_admission_review_trail.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {

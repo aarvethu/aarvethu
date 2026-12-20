@@ -110,13 +110,19 @@ func TestExternalAdmissionSubmitRejectNotify(t *testing.T) {
 		t.Fatalf("created row status = %q, want pending", s.str(body, "status"))
 	}
 
-	var storedGuide, storedStatus string
-	if err := maint.QueryRow(ctx, `SELECT guide_id::text, status FROM crm.guide_external_admissions WHERE id = $1::uuid`, firstID).
-		Scan(&storedGuide, &storedStatus); err != nil {
+	var storedGuide, storedStatus, storedReviewedBy string
+	var storedReviewedAt *time.Time
+	if err := maint.QueryRow(ctx, `
+		SELECT guide_id::text, status, COALESCE(reviewed_by::text, ''), reviewed_at
+		  FROM crm.guide_external_admissions WHERE id = $1::uuid`, firstID).
+		Scan(&storedGuide, &storedStatus, &storedReviewedBy, &storedReviewedAt); err != nil {
 		t.Fatalf("read stored submission: %v", err)
 	}
 	if storedGuide != guideID || storedStatus != "pending" {
 		t.Fatalf("stored row guide=%s status=%s, want %s/pending", storedGuide, storedStatus, guideID)
+	}
+	if storedReviewedBy != "" || storedReviewedAt != nil {
+		t.Fatalf("new submission already has a review trail: by=%q at=%v", storedReviewedBy, storedReviewedAt)
 	}
 	var auditSubmit int
 	if err := maint.QueryRow(ctx, `
@@ -142,12 +148,19 @@ func TestExternalAdmissionSubmitRejectNotify(t *testing.T) {
 		adminToken, map[string]any{"verified": false})
 	s.expectStatus(status, http.StatusOK, body, "reject external admission")
 
-	var finalStatus string
-	if err := maint.QueryRow(ctx, `SELECT status FROM crm.guide_external_admissions WHERE id = $1::uuid`, firstID).Scan(&finalStatus); err != nil {
+	var finalStatus, finalReviewedBy string
+	var finalReviewedAt *time.Time
+	if err := maint.QueryRow(ctx, `
+		SELECT status, COALESCE(reviewed_by::text, ''), reviewed_at
+		  FROM crm.guide_external_admissions WHERE id = $1::uuid`, firstID).
+		Scan(&finalStatus, &finalReviewedBy, &finalReviewedAt); err != nil {
 		t.Fatalf("read rejected submission: %v", err)
 	}
 	if finalStatus != "rejected" {
 		t.Fatalf("status after reject = %q, want rejected", finalStatus)
+	}
+	if finalReviewedBy != adminEmail || finalReviewedAt == nil {
+		t.Fatalf("reject review trail = by:%q at:%v, want %s and a timestamp", finalReviewedBy, finalReviewedAt, adminEmail)
 	}
 	var auditReview int
 	if err := maint.QueryRow(ctx, `
@@ -187,6 +200,18 @@ func TestExternalAdmissionSubmitRejectNotify(t *testing.T) {
 	status, body = s.call(http.MethodPost, "/api/support/queues/external-admissions/"+secondID+"/review",
 		adminToken, map[string]any{"verified": true})
 	s.expectStatus(status, http.StatusOK, body, "approve external admission")
+
+	var approvedStatus, approvedBy string
+	var approvedAt *time.Time
+	if err := maint.QueryRow(ctx, `
+		SELECT status, COALESCE(reviewed_by::text, ''), reviewed_at
+		  FROM crm.guide_external_admissions WHERE id = $1::uuid`, secondID).
+		Scan(&approvedStatus, &approvedBy, &approvedAt); err != nil {
+		t.Fatalf("read approved submission: %v", err)
+	}
+	if approvedStatus != "verified" || approvedBy != adminEmail || approvedAt == nil {
+		t.Fatalf("approve review trail = status:%q by:%q at:%v, want verified/%s/timestamp", approvedStatus, approvedBy, approvedAt, adminEmail)
+	}
 
 	var approvedNotifs int
 	if err := maint.QueryRow(ctx, `

@@ -27,9 +27,13 @@ var requiredRelations = []string{
 	"admissions.application_drafts",
 	"admissions.application_timeline",
 	"admissions.applications",
+	"admissions.certificate_returns",
 	"admissions.payments",
 	"admissions.refund_requests",
 	"catalog.college_admission",
+	"catalog.college_compliance_items",
+	"catalog.college_compliance_status",
+	"catalog.college_waiting_list",
 	"catalog.college_bank_details",
 	"catalog.college_card_clicks",
 	"catalog.college_category_links",
@@ -67,7 +71,9 @@ var requiredRelations = []string{
 	"crm.guide_offer_decisions",
 	"crm.guide_college_mappings",
 	"crm.guide_fee_offers",
+	"crm.guide_payable_invoices",
 	"crm.guide_profiles",
+	"crm.guide_referrals",
 	"crm.guide_review_verdicts",
 	"crm.guide_reviews",
 	"crm.lead_acquisitions",
@@ -181,6 +187,11 @@ var requiredColumns = map[string][]string{
 	"crm.guide_agreements": {
 		"legal_version_id", // 101
 	},
+	// 126 adds the review trail the support/admin review writes.
+	"crm.guide_external_admissions": {
+		"reviewed_by", // 126
+		"reviewed_at", // 126
+	},
 	"catalog.college_admission": {
 		"admission_fee", // 062
 		"custom_fields", // 064
@@ -272,6 +283,7 @@ var requiredFunctions = []string{
 	"crm.fn_capture_hold",
 	"crm.fn_college_mappings",
 	"crm.fn_expire_credit_lots",
+	"crm.fn_guard_external_admission",
 	"crm.fn_guide_free_leads_used",
 	"crm.fn_guide_is_approved",
 	"crm.fn_guide_mappings",
@@ -339,6 +351,11 @@ var requiredIndexes = []string{
 	"catalog.uq_colleges_external_code",          // 112
 	"catalog.idx_colleges_norm_name_district",    // 112
 	"catalog.uq_sponsor_campaign_live",           // 117
+	// 107 creates the three operator-lookup indexes the batch-2 consoles
+	// depend on (guide list, guide invoices, support queue).
+	"crm.idx_guide_external_guide", // 107
+	"crm.idx_guide_invoices_guide", // 107
+	"crm.idx_guide_referrals_guide", // 107
 }
 
 // requiredObjectMigrations maps every object VerifySchema checks to the
@@ -357,10 +374,15 @@ var requiredObjectMigrations = map[string]string{
 	"relation admissions.applications":         "007_admissions.sql",
 	"relation admissions.payments":             "007_admissions.sql",
 	"relation admissions.refund_requests":      "007_admissions.sql",
+	"relation admissions.certificate_returns":  "107_v4_batch2_ops_tables.sql",
 	"relation catalog.college_admission":       "005_catalog.sql",
 	"relation catalog.college_bank_details":    "005_catalog.sql",
 	"relation catalog.college_card_clicks":     "057_college_sponsorship.sql",
 	"relation catalog.college_category_links":  "074_college_categories.sql",
+	// 107 batch-2 operational tables: compliance centre + college waiting list.
+	"relation catalog.college_compliance_items":  "107_v4_batch2_ops_tables.sql",
+	"relation catalog.college_compliance_status": "107_v4_batch2_ops_tables.sql",
+	"relation catalog.college_waiting_list":      "107_v4_batch2_ops_tables.sql",
 	"relation catalog.college_earnings":        "053_college_earnings.sql",
 	"relation catalog.college_food":            "005_catalog.sql",
 	"relation catalog.college_food_menu":       "005_catalog.sql",
@@ -392,6 +414,8 @@ var requiredObjectMigrations = map[string]string{
 	"relation crm.guide_profiles":              "041_crm_schema.sql",
 	"relation crm.guide_agreements":            "098_v4_guide_kyc_and_review.sql",
 	"relation crm.guide_external_admissions":   "107_v4_batch2_ops_tables.sql",
+	"relation crm.guide_payable_invoices":     "107_v4_batch2_ops_tables.sql",
+	"relation crm.guide_referrals":            "107_v4_batch2_ops_tables.sql",
 	"relation crm.guide_kyc_documents":         "098_v4_guide_kyc_and_review.sql",
 	"relation crm.guide_review_verdicts":       "098_v4_guide_kyc_and_review.sql",
 	"relation crm.guide_reviews":               "045_crm_reviews.sql",
@@ -581,6 +605,9 @@ var requiredObjectMigrations = map[string]string{
 	"index catalog.uq_colleges_external_code":          "112_v4_college_dataset_import.sql",
 	"index catalog.uq_sponsor_campaign_live":             "117_sponsor_campaigns.sql",
 	"index catalog.idx_colleges_norm_name_district":    "112_v4_college_dataset_import.sql",
+	"index crm.idx_guide_external_guide":              "107_v4_batch2_ops_tables.sql",
+	"index crm.idx_guide_invoices_guide":              "107_v4_batch2_ops_tables.sql",
+	"index crm.idx_guide_referrals_guide":             "107_v4_batch2_ops_tables.sql",
 
 	// Enum labels (split into their own files when added after the enum's
 	// creation because PostgreSQL cannot use a label in the transaction that
@@ -628,6 +655,10 @@ var requiredObjectMigrations = map[string]string{
 	// 101 publishes the guide partner agreement as its own document type.
 	"enum legal_doc_type.guide_partner_agreement":  "101_v4_guide_agreement_doc_type.sql",
 	"column crm.guide_agreements.legal_version_id": "101_v4_guide_agreement_doc_type.sql",
+	// 126 adds the external-admission review trail (+ its guard trigger).
+	"column crm.guide_external_admissions.reviewed_by": "126_v4_external_admission_review_trail.sql",
+	"column crm.guide_external_admissions.reviewed_at": "126_v4_external_admission_review_trail.sql",
+	"function crm.fn_guard_external_admission":         "126_v4_external_admission_review_trail.sql",
 
 	// V4 public listing types (097).
 	"enum college_listing_type.verified_partner":    "097_v4_college_listing_types.sql",
