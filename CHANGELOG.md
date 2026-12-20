@@ -20,7 +20,9 @@ preflight — every guard-tracked object, all ten registered data repairs
 (067…113) and the dark-catalog check — executes against the disposable
 Postgres 16 stack instead of only as a log-only boot warning. It runs before
 the seed because `seed.sql` TRUNCATEs `catalog.colleges`, which removes the
-113 AISHE directory rows the 113 data-repair predicate tracks. `seed.sql` now
+113 AISHE directory rows the 113 data-repair predicate tracks. The same step
+then runs `--apply-pending --confirm-host=localhost`, which on a current stack
+must find nothing to apply and exit 0. `seed.sql` now
 restores the 097 + 103 listing identity for its verified demo colleges
 (`listing_type = 'verified_partner'`, `listing_published = true`,
 `published_at`), and the RLS gate asserts that a verified partner is publicly
