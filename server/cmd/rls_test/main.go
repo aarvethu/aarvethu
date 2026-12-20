@@ -115,18 +115,19 @@ func main() {
 		os.Exit(1)
 	}
 	pass = check(pass, n == publicTotal, fmt.Sprintf("public colleges = %d (want %d is_published — colleges_public_read hides unpublished)", n, publicTotal))
-	// A seeded catalog must not be dark. The demo seed restores the 097 listing
-	// identity for its verified colleges (listing_type = 'verified_partner'), so at
-	// least one verified college has to be publicly visible. Without this, a seed
-	// that falls back to 097's column defaults reports only an INFO line while
-	// every public list endpoint serves 0 rows (finding X-6).
+	// A seeded catalog must not be dark. The demo seed restores the 097 + 103
+	// listing identity for its verified colleges (listing_type =
+	// 'verified_partner' + listing_published), so at least one verified college
+	// has to be publicly visible. Without this, a seed that falls back to the
+	// column defaults reports only an INFO line while every public list endpoint
+	// serves 0 rows (finding X-6).
 	var verifiedPublic int
 	if err := maint.QueryRow(ctx,
 		"SELECT count(*) FROM catalog.colleges WHERE is_published AND partner_status = 'verified'").Scan(&verifiedPublic); err != nil {
 		fmt.Println("probe err:", err)
 		os.Exit(1)
 	}
-	pass = check(pass, verifiedPublic >= 1, fmt.Sprintf("publicly visible verified partners = %d (want >=1 — seed restores the 097 listing identity)", verifiedPublic))
+	pass = check(pass, verifiedPublic >= 1, fmt.Sprintf("publicly visible verified partners = %d (want >=1 — seed restores the 097 + 103 listing identity)", verifiedPublic))
 
 	// 6. Audit log: admin-only read.
 	n, _ = count(ctx, conn, "SELECT count(*) FROM system.audit_log", nil)

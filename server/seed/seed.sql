@@ -737,19 +737,21 @@ WHERE cc.slug = 'other-higher-education-institution'
     SELECT 1 FROM catalog.college_category_links l WHERE l.college_id = c.id
 );
 
--- ═══ Listing identity (migration 097) ═══
--- 097 backfills listing_type = 'verified_partner' for every verified college,
--- but the TRUNCATE at the top of this file wipes those rows and re-inserts the
--- demo catalog with 097's column defaults (information_listing +
--- listing_published = false), so is_published is false for all five and the
--- demo public catalog reads 0 rows (finding X-6). Restore the same identity
--- 097 gives a migrated database: the four verified demo colleges are Verified
--- Partners (online Apply), NHCA stays an unpublished submitted Information
--- Listing. is_published is generated (097 §2), so it turns true for the four
--- here — their completion_percent is already 100 by now, recomputed by 063's
--- triggers as each section row above was inserted. Same fix as
--- scripts/seed_dev_roles.sql writes for its partner college.
+-- ═══ Listing identity (migrations 097 + 103) ═══
+-- 097 backfills listing_type = 'verified_partner' for every verified college
+-- and 103 adds listing_published = true on top (103 redefined is_published to
+-- AND listing_published for both branches), but the TRUNCATE at the top of this
+-- file wipes those rows and re-inserts the demo catalog with the column
+-- defaults (information_listing + listing_published = false), so is_published is
+-- false for all five and the demo public catalog reads 0 rows (finding X-6).
+-- Restore the same identity 097 + 103 give a migrated database: the four
+-- verified demo colleges are Verified Partners (online Apply), NHCA stays an
+-- unpublished submitted Information Listing. is_published is generated, so it
+-- turns true for the four here — their completion_percent is already 100 by
+-- now, recomputed by 063's triggers as each section row above was inserted.
+-- Same values scripts/seed_dev_roles.sql writes for its partner college.
 UPDATE catalog.colleges
-SET listing_type = 'verified_partner',
-    published_at  = COALESCE(published_at, now())
+SET listing_type      = 'verified_partner',
+    listing_published = true,
+    published_at      = COALESCE(published_at, now())
 WHERE partner_status = 'verified';
