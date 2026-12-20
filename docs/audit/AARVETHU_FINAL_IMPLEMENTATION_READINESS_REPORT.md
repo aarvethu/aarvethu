@@ -568,7 +568,7 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 |---|---|---|
 | 0 — Baseline and test infrastructure | TESTED (CI) | Web runner, characterization tests and the RLS CI step are TEST VERIFIED on `f74fe57`. Open: production migration preflight (P0-5) and the Vercel blocker (P0-6) |
 | 1 — Security and cross-role hardening (1a) | TESTED (CI) | FORCE RLS, guide write/insert restriction, guard registration and the DB-level RLS gate are TEST VERIFIED on `f74fe57` in the disposable database |
-| 1b — Audit and notification rows on the existing endpoints | IMPLEMENTED_NOT_TESTED (CI pending on `56e31c9`) | Submit + review audit rows, and the approved rejection notification (decision A-1); e2e scenario added in `external_admission_e2e_test.go` |
+| 1b — Audit and notification rows on the existing endpoints | IMPLEMENTED_NOT_TESTED (CI pending on `181dfa7`) | Submit + review audit rows, and the approved rejection notification (decision A-1); e2e scenario added in `external_admission_e2e_test.go` |
 | 1c — New workflow notifications | NOT_STARTED | Only the rejection notification is approved (A-1). Correction/approval/student-confirmation notifications still wait for the approved state machine |
 | 2 — Backend and database foundations | BLOCKED | Needs the approved decision record (B-1) and the credit-lifecycle spec (§14.4) |
 | 3 — External-admission workflow | NOT_STARTED | Depends on Phase 2 |
@@ -612,6 +612,7 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 | X-7 | In a fresh database the runtime app role owns `platform.users` and 088 sets NO FORCE, so the owner bypasses RLS there (the documented auth trust boundary) | RLS gate info line on `1d12fae` | RECORDED — by design per 088; the gate now states when the check is not observable |
 | X-8 | The 124 guide INSERT policy allowed a guide to insert an already-`verified` row (status is a column default, not protected) | Phase 1a review | FIXED in `f74fe57` (migration 125) |
 | X-9 | Approved decision A-1 recorded: the guide is notified when a review rejects a submission (owner, 2026-12-21) | `docs/audit/AARVETHU_UNRESOLVED_BUSINESS_DECISIONS.md` §7 | IMPLEMENTED in `56e31c9`; CI evidence pending (see §15.5) |
+| X-10 | The first audit INSERT failed: `column "role" is of type user_role but expression is of type text` (SQLSTATE 42804) — `NULLIF($2, '')` resolves to text | e2e job on `56e31c9` (new e2e scenario) | FIXED in `181dfa7` (explicit `::public.user_role` cast) |
 
 ### 15.5 Tests executed (CI on `aarvethu/aarvethu`)
 
@@ -621,6 +622,7 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 | `6f5c818` | **passed** (incl. web runner, v4ops + migrate tests) | FAILED (RLS gate: two stale assertions, X-5) | passed | passed | passed | failed (key) | blocked |
 | `1d12fae` | not awaited (superseded) | FAILED (RLS gate: platform.users policy assertion) | passed | passed | — | failed (key) | blocked |
 | `f74fe57` | **passed** | **passed** (3m22s: migrations 001–125, seed, RLS gate PASS, e2e suite PASS) | passed | passed | passed | failed (key) | blocked |
+| `56e31c9` | passed | FAILED (e2e: audit INSERT cast, X-10) | passed | passed | passed | failed (key) | blocked |
 
 Read-only schema preflight: **skipped** on every run (no `MIGRATION_VERIFY_DSN`).
 Every result above comes from an executed GitHub Actions run; no command was
@@ -651,6 +653,7 @@ Evidence by class:
 | `f74fe57` | migration 125 (guide INSERT guard) + RLS gate policy-invariant fix |
 | `5994f17` | documentation only: §15 CI evidence and review findings |
 | `56e31c9` | Phase 1b: submit/review audit rows + approved rejection notification (decision A-1); e2e scenario |
+| `181dfa7` | audit role enum cast fix; decision record A-1 + §15 updates |
 
 ### 15.7 Migration 124/125 security review
 

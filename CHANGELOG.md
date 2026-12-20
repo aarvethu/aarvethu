@@ -6,6 +6,33 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-21 — Phase 1b: audit rows, rejection notification, decision A-1
+
+**Request.** Record the approved answer "yes — notify the guide on rejection"
+and continue implementation (Phase 1b: audit and notification rows on the
+existing external-admission endpoints).
+
+**Files.** `server/internal/domain/v4ops/repository.go`, `handler.go`,
+`handler_test.go`; new `server/internal/e2e/external_admission_e2e_test.go`;
+`docs/audit/AARVETHU_UNRESOLVED_BUSINESS_DECISIONS.md` §7 (decision record);
+`docs/audit/AARVETHU_FINAL_IMPLEMENTATION_READINESS_REPORT.md` §15.
+
+**What.** A guide's submit writes one append-only `system.audit_log` row in the
+same transaction. A support/admin review writes one audit row and, on rejection
+only, one `engagement.notifications` row for the guide. Approval notifies
+nobody. Decision A-1 is recorded with owner, date and source.
+
+**Why.** Approved business decision A-1; the review endpoint had no audit trail
+and no way to tell the guide the outcome.
+
+**Behavior deliberately preserved.** Response shapes unchanged (`201` with the
+row, `200 {"status":"ok"}`); role gates, RLS policies, migration numbers and
+all other tables untouched; no credit movement.
+
+**Roadmap blockers left behind.** D-1…D-16 remain unapproved; Phase 2 blocked.
+
+---
+
 ## 2026-12-21 — Implementation start: Phase 0 test infrastructure + Phase 1 RLS hardening
 
 **Request.** Start implementation of the external-admission feature per the
