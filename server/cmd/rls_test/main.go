@@ -179,6 +179,75 @@ func main() {
 	}()
 	pass = check(pass, definerOK, "fn_create_user (SECURITY DEFINER) creates a pre-session user")
 
+	// 10. Guide-recorded external admissions (107 + 124 hardening): the table
+	//     has no public read, the guide reads only their own row, another guide
+	//     sees none, admin sees it, the guide can update their own pending row,
+	//     and the guide CANNOT move status off 'pending' — self-approval is
+	//     blocked at the RLS WITH CHECK (124). Admin can still decide.
+	var probeID string
+	if err := maint.QueryRow(ctx, `
+		INSERT INTO crm.guide_external_admissions
+		       (guide_id, student_mobile, college_name, course_label, evidence_url)
+		VALUES ($1, '9000000091', 'RLS Probe College', 'Probe Course', 'https://probe.test/evidence')
+		RETURNING id::text`, studentUserID).Scan(&probeID); err != nil {
+		fmt.Println("external-admission probe insert err:", err)
+		os.Exit(1)
+	}
+
+	n, _ = count(ctx, conn, "SELECT count(*) FROM crm.guide_external_admissions", nil)
+	pass = check(pass, n == 0, fmt.Sprintf("no-context external admissions = %d (want 0 — no public read)", n))
+
+	guideVars := map[string]string{
+		"app.current_user_role": "guide",
+		"app.current_user_id":   studentUserID,
+	}
+	n, _ = count(ctx, conn, "SELECT count(*) FROM crm.guide_external_admissions", guideVars)
+	pass = check(pass, n == 1, fmt.Sprintf("guide sees %d own external admissions (want 1 — owner select)", n))
+
+	n, _ = count(ctx, conn, "SELECT count(*) FROM crm.guide_external_admissions", map[string]string{
+		"app.current_user_role": "guide",
+		"app.current_user_id":   "99999999-0000-0000-0000-000000000000",
+	})
+	pass = check(pass, n == 0, fmt.Sprintf("another guide sees %d external admissions (want 0 — isolation)", n))
+
+	n, _ = count(ctx, conn, "SELECT count(*) FROM crm.guide_external_admissions", map[string]string{
+		"app.current_user_role": "admin",
+	})
+	pass = check(pass, n >= 1, fmt.Sprintf("admin sees %d external admissions (want >=1)", n))
+
+	// execAs runs one statement under the given session context in a
+	// rolled-back transaction, so a probe never leaves a committed change.
+	execAs := func(vars map[string]string, query string, args ...any) error {
+		tx, err := conn.Begin(ctx)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback(ctx) //nolint:errcheck
+		for k, v := range vars {
+			if _, err := tx.Exec(ctx, "SELECT set_config($1, $2, true)", k, v); err != nil {
+				return err
+			}
+		}
+		_, err = tx.Exec(ctx, query, args...)
+		return err
+	}
+
+	pass = check(pass,
+		execAs(guideVars, `UPDATE crm.guide_external_admissions SET evidence_url = evidence_url WHERE id = $1`, probeID) == nil,
+		"guide can update their own pending external admission")
+	pass = check(pass,
+		execAs(guideVars, `UPDATE crm.guide_external_admissions SET status = 'verified' WHERE id = $1`, probeID) != nil,
+		"guide cannot set status=verified (self-approval blocked by RLS WITH CHECK)")
+	pass = check(pass,
+		execAs(map[string]string{"app.current_user_role": "admin"},
+			`UPDATE crm.guide_external_admissions SET status = 'verified' WHERE id = $1`, probeID) == nil,
+		"admin can set status=verified")
+
+	if _, err := maint.Exec(ctx, `DELETE FROM crm.guide_external_admissions WHERE id = $1`, probeID); err != nil {
+		fmt.Println("external-admission probe cleanup err:", err)
+		os.Exit(1)
+	}
+
 	fmt.Println()
 	if pass {
 		fmt.Println("RLS GATE: PASS")

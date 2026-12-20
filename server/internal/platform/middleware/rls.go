@@ -87,6 +87,13 @@ func RLS(pool *pgxpool.Pool, statementTimeout time.Duration) func(http.Handler) 
 
 type txKey struct{}
 
+// WithTx attaches tx to ctx as the request transaction, the same key the RLS
+// middleware writes. Exported so handler tests can inject a stub transaction
+// without opening a database connection.
+func WithTx(ctx context.Context, tx pgx.Tx) context.Context {
+	return context.WithValue(ctx, txKey{}, tx)
+}
+
 // GetTx retrieves the pgx transaction from context (set by RLS middleware).
 func GetTx(ctx context.Context) pgx.Tx {
 	if v, ok := ctx.Value(txKey{}).(pgx.Tx); ok {

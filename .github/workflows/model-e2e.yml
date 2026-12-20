@@ -198,5 +198,7 @@ jobs:
           # same pool the runner uses for seed files.
           psql_su -f seed/seed.sql >/dev/null
           echo "seed applied"
+      - name: RLS gate (runtime role, FORCE + policies)
+        run: cd server && go run ./cmd/rls_test
       - name: End-to-end commercial model
         run: cd server && go test -tags=e2e ./internal/e2e/... -v -count=1

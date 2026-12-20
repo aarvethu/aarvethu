@@ -85,14 +85,16 @@ verify-migrations:
 verify-go:
 	cd server && go build ./... && go vet ./... && go test -count=1 ./...
 
-# Web platform build, typecheck and lint (App Router in `client/web`).
-# `next build` runs FIRST because it writes the gitignored `next-env.d.ts` that
-# declares the `*.jpg`/`*.webp` imports and the `next/*` globals; a fresh clone's
-# `tsc --noEmit` cannot resolve an asset import before that file exists.
-# Public payloads fall back to null when the API is unreachable, so the build
-# needs no database and no deployment secrets.
+# Web platform build, typecheck, lint and unit tests (App Router in
+# `client/web`). `next build` runs FIRST because it writes the gitignored
+# `next-env.d.ts` that declares the `*.jpg`/`*.webp` imports and the `next/*`
+# globals; a fresh clone's `tsc --noEmit` cannot resolve an asset import before
+# that file exists. Public payloads fall back to null when the API is
+# unreachable, so the build needs no database and no deployment secrets.
+# `npm test` is Node's built-in test runner over the pure-logic `*.test.ts`
+# files (no extra dependency); Node ≥ 22 strips their TS types.
 verify-web:
-	cd client/web && npm run build && npx tsc --noEmit && npm run lint
+	cd client/web && npm run build && npx tsc --noEmit && npm run lint && npm test
 
 # Mobile typecheck, lint, unit tests and the release JS bundle budget
 # (client/mobile). `scripts/configure.js` runs from each `pre*` hook and writes

@@ -67,7 +67,10 @@ jobs:
           cache-dependency-path: server/go.sum
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # Node 22 (>= 22.18) strips TypeScript types natively, so the web
+          # unit tests (`npm test` = node --test over src/**/*.test.ts) run
+          # without adding a test-runner dependency to client/web.
+          node-version: '22'
           cache: npm
           cache-dependency-path: |
             client/web/package-lock.json

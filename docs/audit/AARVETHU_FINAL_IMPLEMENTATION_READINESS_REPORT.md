@@ -448,3 +448,109 @@ infrastructure**, immediately followed by the decision-independent slice of
 Phase 1 (FORCE RLS + guide-write restriction + audit/notifications on the
 existing endpoints). Nothing in Phase 2 or beyond may start until the approved
 decisions exist in the repository.
+
+---
+
+## 14. Revision 1 — reviewer corrections and the first implementation slice
+
+This section records the corrections required before the report is used to
+control implementation, and what has since been done. The earlier sections are
+kept as the original assessment; where they disagree with this section, this
+section wins.
+
+### 14.1 Business approval is not repository documentation
+
+The report's blocker B-1 conflated two different facts. Business approval is
+whether the responsible people agreed the decisions; engineering record is
+whether those exact approved answers are written down where developers can read
+them. Management's approval is not repeated or re-litigated here. What remains
+open is the engineering record: the approved answers (with who approved them and
+when) must be copied into the repository — a decision pack, or answers appended
+to `AARVETHU_UNRESOLVED_BUSINESS_DECISIONS.md`. Nobody (engineer or agent)
+may reconstruct missing answers from V4 or the original brief.
+
+### 14.2 Phase 1 is split — not every part is decision-independent
+
+| Sub-phase | Scope | Decision dependency |
+|---|---|---|
+| 1a Security hardening | FORCE RLS, guide write restriction (no self-approval at the RLS level), schema-guard registration for the existing table | None |
+| 1b Existing endpoint semantics | Audit rows and notifications only where the semantics are already established (submitted / reviewed) | None for the records themselves; recipient policy still needs D-3/D-12 |
+| 1c New workflow notifications | Notifications for rejection, correction, student confirmation | Blocked on the approved state machine (B-1) |
+
+Open questions to settle before 1c: does a guide receive a notification when
+an admission is rejected, or only after an administrator records a reason? Does
+the student receive anything before confirmation?
+
+### 14.3 Migration 124 is provisional for production
+
+`124_v4_external_admission_rls_hardening.sql` consumes the next free number in
+the repository. The production migration level is still unknown; 124 must not
+be treated as the production slot until the read-only preflight
+(`go run ./cmd/migrate/ --verify`) has been executed against the production
+database and shows no conflict.
+
+### 14.4 The credit lifecycle must be specified before Phase 2
+
+The plan's OP-3/OP-4/OP-5 sketch (reserve 500 → capture on approval → release
+on rejection) is a candidate, not a specification. Before Phase 2 the spec must
+state, explicitly:
+
+- when the wallet's available balance decreases;
+- whether reserved credits are included in the displayed balance;
+- whether rejection restores the original purchased-credit lots or creates
+  replacement credits (the existing ledger has no lot-restoration primitive);
+- how expiry dates behave after a release;
+- what happens if the approval or rejection transaction fails halfway through.
+
+### 14.5 Three evidence labels, used everywhere
+
+- **CODE VERIFIED** — confirmed by source inspection only.
+- **TEST VERIFIED** — confirmed by an executed automated test.
+- **PRODUCTION VERIFIED** — confirmed against the production environment.
+
+A green Go build does not make middleware permissions TEST VERIFIED; a green
+database-backed e2e run does not make every RLS policy TEST VERIFIED; a green
+production build does not make every UI state TEST VERIFIED. The older
+classification labels in §1–§7 stay as written for this revision; from here on
+the three labels above are used.
+
+### 14.6 Protect the existing platform (AT-09 broadened)
+
+"No feature implementation is complete merely because the new workflow works."
+The external-admission feature must not change any of these:
+
+| Existing platform area | Required regression protection |
+|---|---|
+| Student login | Existing authentication and mobile verification still work |
+| Guide dashboard | Existing guide workflows still function |
+| Guide wallet | Existing top-ups, balances and credit history stay correct |
+| Student applications | Normal applications unchanged |
+| College dashboard | College application and seat management unchanged |
+| Support console | Existing queues and permissions unchanged |
+| Admin console | Existing administration and super-admin permissions unchanged |
+| Notifications | Existing notification flows still function |
+| Payments | Existing mock payment behaviour unchanged |
+
+These are tested across roles, not only inside the new module.
+
+### 14.7 Implemented in this slice (Phase 0 + 1a)
+
+- `client/web/package.json` — `npm test` runs the ten pure-logic test files
+  with Node's built-in runner (`node --test`), no new dependency.
+- `Makefile` — `verify-web` now runs the web unit tests; `.github/workflows/verify.yml`
+  uses Node 22 (≥ 22.18 strips TypeScript types natively).
+- `.github/workflows/model-e2e.yml` — runs `cmd/rls_test` against the seeded
+  disposable database before the e2e suite.
+- `server/internal/platform/middleware/rls.go` — exported `WithTx` test seam.
+- `server/internal/domain/v4ops/handler_test.go` — characterization tests of
+  the current external-admission routes, role gates and validation (no DB).
+- `server/migrations/124_v4_external_admission_rls_hardening.sql` — FORCE RLS
+  and per-command policies; a guide can no longer move status off `pending`.
+- `server/internal/platform/db/schema.go` — `crm.guide_external_admissions`
+  registered in the boot guard with its 107 mapping.
+- `server/cmd/rls_test/main.go` — RLS checks for no public read, owner-only
+  read, cross-guide isolation, guide update allowed, self-approval blocked,
+  admin decision allowed.
+
+Still blocked: Phase 2 (decision record, §14.1), the production migration
+preflight (§14.3) and the credit-lifecycle specification (§14.4).

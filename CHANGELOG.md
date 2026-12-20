@@ -6,6 +6,49 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-21 — Implementation start: Phase 0 test infrastructure + Phase 1 RLS hardening
+
+**Request.** Start implementation of the external-admission feature per the
+reviewed readiness report, applying the reviewer's corrections (split Phase 1,
+protect existing workflows, distinguish business approval from repository
+record, provisional migration number, evidence labels).
+
+**Files.** New: `server/migrations/124_v4_external_admission_rls_hardening.sql`,
+`server/internal/domain/v4ops/handler_test.go`.
+Modified: `client/web/package.json` (new `test` script), `Makefile`
+(`verify-web` runs the web tests), `.github/workflows/verify.yml` (Node 22),
+`.github/workflows/model-e2e.yml` (RLS gate step),
+`server/internal/platform/middleware/rls.go` (`WithTx`), `server/cmd/rls_test/main.go`
+(external-admission RLS checks), `server/internal/platform/db/schema.go`
+(guard registration for `crm.guide_external_admissions`),
+`docs/audit/AARVETHU_FINAL_IMPLEMENTATION_READINESS_REPORT.md` (§14).
+
+**What.** Phase 0: the web unit tests now run in `make verify` via Node's
+built-in runner (no new dependency), the model-e2e job runs `cmd/rls_test`
+against the disposable seeded database, and the v4ops external-admission
+endpoints have characterization tests (routes, role gates, validation, no
+database). Phase 1a (decision-independent): migration 124 forces RLS on
+`crm.guide_external_admissions` and replaces the single `FOR ALL` policy with
+per-command policies so the owning guide can only update their own `pending`
+row and cannot set status (self-approval blocked at the RLS layer). The boot
+schema guard now tracks the table.
+
+**Why.** The module's baseline had no executable test for the web client, no
+RLS gate in CI, and a guide-permitted status write (CR-1) with no FORCE RLS
+(CR-2).
+
+**Behavior deliberately preserved.** No API contract, DTO, response shape or
+column changed; the existing guide/support endpoints behave exactly as before
+for every caller they served; the review endpoint's `admin`/`support` decision
+still works; no other table or workflow touched.
+
+**Roadmap blockers left behind.** The approved business decisions are still not
+recorded in the repository (B-1) — Phase 2+ is blocked on them; the production
+migration level is unverified, so 124 is provisional until
+`cmd/migrate --verify` runs against production.
+
+---
+
 ## 2026-12-19 — External-admission audit pack + read-only Audit Docs console tab
 
 **Request.** Produce a requirements-to-codebase mapping, impact analysis,
