@@ -554,13 +554,14 @@ func (h *Handler) ReviewExternal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Verified bool `json:"verified"`
+		Verified bool   `json:"verified"`
+		Reason   string `json:"reason"`
 	}
 	if !h.decode(w, r, &in) {
 		return
 	}
 	if err := h.repo.ReviewExternalAdmission(r.Context(), pmw.GetTx(r.Context()),
-		chi.URLParam(r, "id"), in.Verified,
+		chi.URLParam(r, "id"), in.Verified, strings.TrimSpace(in.Reason),
 		pmw.GetEmail(r.Context()), pmw.GetRole(r.Context())); err != nil {
 		phttp.WriteError(w, err)
 		return

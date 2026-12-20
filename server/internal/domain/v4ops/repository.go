@@ -442,6 +442,7 @@ type ExternalAdmission struct {
 	CreatedAt     string `json:"created_at"`
 	ReviewedBy    string `json:"reviewed_by"`
 	ReviewedAt    string `json:"reviewed_at"`
+	ReviewReason  string `json:"review_reason"`
 }
 
 // ListExternalAdmissions returns this guide's submitted evidence.
@@ -450,7 +451,8 @@ func (r *Repository) ListExternalAdmissions(ctx context.Context, tx pgx.Tx, guid
 		SELECT id::text, student_mobile, college_name, course_label,
 		       evidence_url, status, to_char(created_at, 'YYYY-MM-DD'),
 		       COALESCE(reviewed_by::text, ''),
-		       COALESCE(to_char(reviewed_at, 'YYYY-MM-DD HH24:MI'), '')
+		       COALESCE(to_char(reviewed_at, 'YYYY-MM-DD HH24:MI'), ''),
+		       review_reason
 		  FROM crm.guide_external_admissions
 		 WHERE guide_id = $1
 		 ORDER BY created_at DESC
@@ -463,7 +465,8 @@ func (r *Repository) ListExternalAdmissions(ctx context.Context, tx pgx.Tx, guid
 	for rows.Next() {
 		var x ExternalAdmission
 		if err := rows.Scan(&x.ID, &x.StudentMobile, &x.CollegeName, &x.CourseLabel,
-			&x.EvidenceURL, &x.Status, &x.CreatedAt, &x.ReviewedBy, &x.ReviewedAt); err != nil {
+			&x.EvidenceURL, &x.Status, &x.CreatedAt, &x.ReviewedBy, &x.ReviewedAt,
+			&x.ReviewReason); err != nil {
 			return nil, err
 		}
 		out = append(out, x)
@@ -481,10 +484,12 @@ func (r *Repository) CreateExternalAdmission(ctx context.Context, tx pgx.Tx, gui
 		RETURNING id::text, student_mobile, college_name, course_label,
 		          evidence_url, status, to_char(created_at, 'YYYY-MM-DD'),
 		          COALESCE(reviewed_by::text, ''),
-		          COALESCE(to_char(reviewed_at, 'YYYY-MM-DD HH24:MI'), '')`,
+		          COALESCE(to_char(reviewed_at, 'YYYY-MM-DD HH24:MI'), ''),
+		          review_reason`,
 		guideID, in.StudentMobile, in.CollegeName, in.CourseLabel, in.EvidenceURL).
 		Scan(&x.ID, &x.StudentMobile, &x.CollegeName, &x.CourseLabel,
-			&x.EvidenceURL, &x.Status, &x.CreatedAt, &x.ReviewedBy, &x.ReviewedAt)
+			&x.EvidenceURL, &x.Status, &x.CreatedAt, &x.ReviewedBy, &x.ReviewedAt,
+			&x.ReviewReason)
 	return x, err
 }
 
@@ -606,7 +611,8 @@ func (r *Repository) ListExternalForSupport(ctx context.Context, tx pgx.Tx) ([]E
 		SELECT id::text, student_mobile, college_name, course_label,
 		       evidence_url, status, to_char(created_at, 'YYYY-MM-DD'),
 		       COALESCE(reviewed_by::text, ''),
-		       COALESCE(to_char(reviewed_at, 'YYYY-MM-DD HH24:MI'), '')
+		       COALESCE(to_char(reviewed_at, 'YYYY-MM-DD HH24:MI'), ''),
+		       review_reason
 		  FROM crm.guide_external_admissions
 		 WHERE status = 'pending'
 		 ORDER BY created_at ASC
@@ -619,7 +625,8 @@ func (r *Repository) ListExternalForSupport(ctx context.Context, tx pgx.Tx) ([]E
 	for rows.Next() {
 		var x ExternalAdmission
 		if err := rows.Scan(&x.ID, &x.StudentMobile, &x.CollegeName, &x.CourseLabel,
-			&x.EvidenceURL, &x.Status, &x.CreatedAt, &x.ReviewedBy, &x.ReviewedAt); err != nil {
+			&x.EvidenceURL, &x.Status, &x.CreatedAt, &x.ReviewedBy, &x.ReviewedAt,
+			&x.ReviewReason); err != nil {
 			return nil, err
 		}
 		out = append(out, x)
@@ -651,9 +658,10 @@ func (r *Repository) Notify(ctx context.Context, tx pgx.Tx, userEmail, text stri
 }
 
 // ReviewExternalAdmission verifies or rejects guide evidence, records the
-// audit row, and — on rejection — notifies the guide (approved decision:
-// notify the guide when a submission is rejected).
-func (r *Repository) ReviewExternalAdmission(ctx context.Context, tx pgx.Tx, id string, verified bool, reviewerEmail, reviewerRole string) error {
+// audit row, and — on rejection — notifies the guide (approved decision A-1).
+// reason is optional: whether a rejection must carry one is still an unapproved
+// decision, so it is stored when given and left '' when not.
+func (r *Repository) ReviewExternalAdmission(ctx context.Context, tx pgx.Tx, id string, verified bool, reason, reviewerEmail, reviewerRole string) error {
 	status := "rejected"
 	if verified {
 		status = "verified"
@@ -661,9 +669,13 @@ func (r *Repository) ReviewExternalAdmission(ctx context.Context, tx pgx.Tx, id 
 	var guideID, collegeName, courseLabel string
 	err := tx.QueryRow(ctx, `
 		UPDATE crm.guide_external_admissions
-		   SET status = $2, reviewed_by = NULLIF($3, '')::citext, reviewed_at = now()
+		   SET status = $2,
+		       review_reason = $3,
+		       reviewed_by = NULLIF($4, '')::citext,
+		       reviewed_at = now()
 		 WHERE id = $1 AND status = 'pending'
-		RETURNING guide_id::text, college_name, course_label`, id, status, reviewerEmail).
+		RETURNING guide_id::text, college_name, course_label`,
+		id, status, reason, reviewerEmail).
 		Scan(&guideID, &collegeName, &courseLabel)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -683,8 +695,11 @@ func (r *Repository) ReviewExternalAdmission(ctx context.Context, tx pgx.Tx, id 
 	if err := tx.QueryRow(ctx, `SELECT email::text FROM platform.users WHERE id = $1`, guideID).Scan(&guideEmail); err != nil {
 		return err
 	}
-	return r.Notify(ctx, tx, guideEmail,
-		"Your external admission submission for "+collegeName+" ("+courseLabel+") was rejected.")
+	text := "Your external admission submission for " + collegeName + " (" + courseLabel + ") was rejected."
+	if reason != "" {
+		text += " Reason: " + reason
+	}
+	return r.Notify(ctx, tx, guideEmail, text)
 }
 
 // RoutingRule is a dedicated-guide routing rule.

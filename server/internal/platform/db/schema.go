@@ -187,10 +187,12 @@ var requiredColumns = map[string][]string{
 	"crm.guide_agreements": {
 		"legal_version_id", // 101
 	},
-	// 126 adds the review trail the support/admin review writes.
+	// 126 adds the review trail the support/admin review writes; 127 adds the
+	// optional review reason.
 	"crm.guide_external_admissions": {
-		"reviewed_by", // 126
-		"reviewed_at", // 126
+		"reviewed_by",   // 126
+		"reviewed_at",   // 126
+		"review_reason", // 127
 	},
 	"catalog.college_admission": {
 		"admission_fee", // 062
@@ -658,6 +660,7 @@ var requiredObjectMigrations = map[string]string{
 	// 126 adds the external-admission review trail (+ its guard trigger).
 	"column crm.guide_external_admissions.reviewed_by": "126_v4_external_admission_review_trail.sql",
 	"column crm.guide_external_admissions.reviewed_at": "126_v4_external_admission_review_trail.sql",
+	"column crm.guide_external_admissions.review_reason": "127_v4_external_admission_review_reason.sql",
 	"function crm.fn_guard_external_admission":         "126_v4_external_admission_review_trail.sql",
 
 	// V4 public listing types (097).

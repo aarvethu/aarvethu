@@ -769,7 +769,10 @@ func needsSuperuser(base string) bool {
 		// 126 adds columns to that table and creates its guard trigger
 		// function; only the owner may ALTER the table or create objects in
 		// the owner-owned crm schema (same reason as 124/125).
-		base == "126_v4_external_admission_review_trail.sql"
+		base == "126_v4_external_admission_review_trail.sql" ||
+		// 127 adds review_reason and replaces the guard trigger function;
+		// owner-only for the same reason as 126.
+		base == "127_v4_external_admission_review_reason.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

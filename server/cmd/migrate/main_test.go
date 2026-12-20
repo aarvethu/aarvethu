@@ -94,6 +94,8 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		"125_v4_external_admission_insert_guard.sql",
 		// 126 adds the review-trail columns and the guard trigger function.
 		"126_v4_external_admission_review_trail.sql",
+		// 127 adds review_reason and replaces the guard trigger function.
+		"127_v4_external_admission_review_reason.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {

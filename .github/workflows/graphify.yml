@@ -45,7 +45,11 @@ jobs:
       - name: Cluster and report
         run: graphify cluster-only .
       - name: Generate Markdown wiki
-        run: graphify . --wiki
+        # --code-only keeps the wiki key-free: without it the wiki step needs an
+        # LLM API key (the previous failure), because 600+ doc/paper/image files
+        # would be sent for semantic extraction. The code wiki still builds from
+        # the local ASTs, so the job runs with no secret at all.
+        run: graphify . --wiki --code-only
       - name: Commit and push graphify-out
         run: |
           git config user.name 'github-actions[bot]'

@@ -143,17 +143,18 @@ func TestExternalAdmissionSubmitRejectNotify(t *testing.T) {
 		t.Fatalf("guide sees %d external admissions, want 1", len(rows))
 	}
 
-	// 3. Reject: 200, status rejected, audited, and the guide is notified.
+	// 3. Reject with an optional reason: 200, status rejected, audited, the
+	//    reason stored, and the guide notified with that reason (decision A-1).
 	status, body = s.call(http.MethodPost, "/api/support/queues/external-admissions/"+firstID+"/review",
-		adminToken, map[string]any{"verified": false})
+		adminToken, map[string]any{"verified": false, "reason": "Evidence unreadable"})
 	s.expectStatus(status, http.StatusOK, body, "reject external admission")
 
-	var finalStatus, finalReviewedBy string
+	var finalStatus, finalReviewedBy, finalReason string
 	var finalReviewedAt *time.Time
 	if err := maint.QueryRow(ctx, `
-		SELECT status, COALESCE(reviewed_by::text, ''), reviewed_at
+		SELECT status, COALESCE(reviewed_by::text, ''), reviewed_at, review_reason
 		  FROM crm.guide_external_admissions WHERE id = $1::uuid`, firstID).
-		Scan(&finalStatus, &finalReviewedBy, &finalReviewedAt); err != nil {
+		Scan(&finalStatus, &finalReviewedBy, &finalReviewedAt, &finalReason); err != nil {
 		t.Fatalf("read rejected submission: %v", err)
 	}
 	if finalStatus != "rejected" {
@@ -161,6 +162,9 @@ func TestExternalAdmissionSubmitRejectNotify(t *testing.T) {
 	}
 	if finalReviewedBy != adminEmail || finalReviewedAt == nil {
 		t.Fatalf("reject review trail = by:%q at:%v, want %s and a timestamp", finalReviewedBy, finalReviewedAt, adminEmail)
+	}
+	if finalReason != "Evidence unreadable" {
+		t.Fatalf("review_reason = %q, want %q", finalReason, "Evidence unreadable")
 	}
 	var auditReview int
 	if err := maint.QueryRow(ctx, `
@@ -176,7 +180,7 @@ func TestExternalAdmissionSubmitRejectNotify(t *testing.T) {
 	if err := maint.QueryRow(ctx, `
 		SELECT count(*) FROM engagement.notifications
 		 WHERE user_email = $1
-		   AND text LIKE 'Your external admission submission for E2E External College (E2E Course) was rejected.%'`,
+		   AND text = 'Your external admission submission for E2E External College (E2E Course) was rejected. Reason: Evidence unreadable'`,
 		guideEmail).Scan(&rejectedNotifs); err != nil {
 		t.Fatalf("count rejection notifications: %v", err)
 	}

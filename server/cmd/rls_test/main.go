@@ -274,6 +274,9 @@ func main() {
 		execAs(guideVars, `UPDATE crm.guide_external_admissions SET reviewed_by = 'probe@example.test' WHERE id = $1`, probeID) != nil,
 		"guide cannot set reviewed_by on an external admission (126 trigger)")
 	pass = check(pass,
+		execAs(guideVars, `UPDATE crm.guide_external_admissions SET review_reason = 'probe' WHERE id = $1`, probeID) != nil,
+		"guide cannot set review_reason on an external admission (127 trigger)")
+	pass = check(pass,
 		execAs(guideVars, `UPDATE crm.guide_external_admissions SET status = 'verified' WHERE id = $1`, probeID) != nil,
 		"guide cannot set status=verified (self-approval blocked by RLS WITH CHECK)")
 	pass = check(pass,
