@@ -584,7 +584,7 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 | P0-2 | Web unit-test runner inside `make verify` | `client/web/package.json` (`test`), `Makefile` (`verify-web`), `.github/workflows/verify.yml` (Node 22) | TESTED — `make verify` passed on `6f5c818` and `f74fe57`; the gate now chains `verify-web` into `npm test` |
 | P0-3 | Characterization tests for existing external-admission endpoints | `server/internal/domain/v4ops/handler_test.go` | TESTED — first run (`2b4b944`) caught a wrong assumption; corrected test passes in `make verify` on `6f5c818` and `f74fe57` |
 | P0-4 | RLS test automation | `.github/workflows/model-e2e.yml` (runs `cmd/rls_test` before the e2e suite); `cmd/rls_test/main.go` | TESTED — RLS gate passed on `f74fe57`; two stale pre-existing assertions were corrected first (X-5) |
-| P0-5 | Migration preflight automation | `.github/workflows/migrations.yml` (read-only preflight, needs `MIGRATION_VERIFY_DSN`); `cmd/migrate` owner-pool routing for 124/125 | Migration hygiene TEST VERIFIED (job passed on `f74fe57`); production preflight NOT_TESTED (job skipped — no DSN) |
+| P0-5 | Migration preflight automation | `.github/workflows/migrations.yml` (read-only preflight, needs `MIGRATION_VERIFY_DSN`); `.github/workflows/model-e2e.yml` (`cmd/migrate --verify` on the disposable stack, P2-5); `cmd/migrate` owner-pool routing for 124/125 | Migration hygiene TEST VERIFIED (job passed on `f74fe57`); disposable-stack preflight TEST VERIFIED on `7a5d61a`; production preflight NOT_TESTED (job skipped — no DSN) |
 | P0-6 | Vercel deployment blocker | Vercel dashboard (external) | BLOCKED — "Deployment was blocked" on every main push; cause not visible from the repository; requires dashboard access |
 
 ### 15.3 Phase 1a work packages
@@ -608,11 +608,12 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 | X-3 | Vercel still reports "Deployment was blocked" on `main` | check runs on `6f5c818`, `f74fe57` | BLOCKED (dashboard-owned) — pre-existing |
 | X-4 | Graphify wiki job needed an LLM key (`graphify . --wiki` without `--code-only`) | CI job 156164916674 | FIXED in `3b973ca` — the wiki step runs `graphify . --wiki --code-only` (local ASTs only, no key); TEST VERIFIED: the "Build graph + wiki" job passed on `3b973ca` (47s) with no secret |
 | X-5 | Two pre-existing `cmd/rls_test` assertions were stale for a fresh database: the public-college check compared against the pre-097 predicate (`partner_status='verified'` instead of `is_published`), and the platform.users check assumed the runtime role is not the table owner | CI job 156121953558 | FIXED in `1d12fae` / `f74fe57` (compare against `is_published`; assert no INSERT/ALL policy lacks a session predicate, run the behavioural denial only for a non-owner) |
-| X-6 | No seeded college is `is_published`, so a freshly seeded database serves 0 public colleges (the public catalog is empty until an admin publishes one) | RLS gate info line on `1d12fae`; `server/seed/seed.sql` has no `is_published` | RECORDED — data/seed issue, out of Phase 0/1a scope, not changed |
+| X-6 | No seeded college is `is_published`, so a freshly seeded database serves 0 public colleges (the public catalog is empty until an admin publishes one) | RLS gate info line on `1d12fae`; `server/seed/seed.sql` has no `is_published` | FIXED in `35bb7ef` (the seed restores the 097 + 103 listing identity for its verified demo colleges); TEST VERIFIED on `7a5d61a` — the RLS gate asserts at least one publicly visible verified partner and passed |
 | X-7 | In a fresh database the runtime app role owns `platform.users` and 088 sets NO FORCE, so the owner bypasses RLS there (the documented auth trust boundary) | RLS gate info line on `1d12fae` | RECORDED — by design per 088; the gate now states when the check is not observable |
 | X-8 | The 124 guide INSERT policy allowed a guide to insert an already-`verified` row (status is a column default, not protected) | Phase 1a review | FIXED in `f74fe57` (migration 125) |
 | X-9 | Approved decision A-1 recorded: the guide is notified when a review rejects a submission (owner, 2026-12-21) | `docs/audit/AARVETHU_UNRESOLVED_BUSINESS_DECISIONS.md` §7 | IMPLEMENTED in `56e31c9`; TEST VERIFIED on `181dfa7` (e2e: rejection notification written, approval notifies nobody) |
 | X-10 | The first audit INSERT failed: `column "role" is of type user_role but expression is of type text` (SQLSTATE 42804) — `NULLIF($2, '')` resolves to text | e2e job on `56e31c9` (new e2e scenario) | FIXED in `181dfa7` (explicit `::public.user_role` cast); TEST VERIFIED on the same run |
+| X-11 | 103 redefines `catalog.colleges.is_published` to require `listing_published` for BOTH listing branches, so the first seed fix (setting only `listing_type = 'verified_partner'`) still left every seeded college hidden | RLS gate on `d51c2ab`: `publicly visible verified partners = 0` | FIXED in `35bb7ef` (the seed also sets `listing_published = true`); TEST VERIFIED on `7a5d61a` |
 
 ### 15.5 Tests executed (CI on `aarvethu/aarvethu`)
 
@@ -626,8 +627,16 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 | `181dfa7` | **passed** (4m51s) | **passed** (5m05s: migrations, seed, RLS gate, commercial e2e, new external-admission e2e) | passed | passed | passed | failed (key) | blocked |
 | `0fe3155` | **passed** (5m38s) | **passed** (5m09s: migration 126 applied, RLS gate incl. trigger checks, review-trail e2e) | passed | passed | passed | failed (key) | blocked |
 | `3b973ca` | **passed** (4m49s) | **passed** (4m07s: migration 127, RLS gate incl. review_reason trigger, rejection-reason e2e) | passed | passed | passed | **passed** (47s, key-free `--code-only`) | blocked (pre-existing) |
+| `d51c2ab` | — | FAILED (new `cmd/migrate --verify` step passed; RLS gate failed on the new seeded-catalog assertion, X-11) | passed | passed | passed | **passed** | blocked (pre-existing) |
+| `7a5d61a` | — | **passed** (3m04s: migrations, `cmd/migrate --verify` preflight, seed, RLS gate incl. "publicly visible verified partners", commercial e2e, external-admission e2e) | **passed** | passed | passed | **passed** | blocked (pre-existing) |
 
-Read-only schema preflight: **skipped** on every run (no `MIGRATION_VERIFY_DSN`).
+Read-only schema preflight: the production preflight job in `migrations.yml`
+still runs only on manual dispatch with `MIGRATION_VERIFY_DSN`
+(**skipped** on every push). The same `cmd/migrate --verify` guard — every
+guard-tracked object, the ten registered data repairs (067…113) and the
+dark-catalog check — now runs on the disposable Postgres 16 stack inside
+`model-e2e.yml`, between the migrations and the seed, and passed on `7a5d61a`
+(P2-5 TEST VERIFIED there; production preflight still NOT TESTED).
 Every result above comes from an executed GitHub Actions run; no command was
 executed locally (no shell on this device).
 
@@ -682,13 +691,16 @@ Evidence by class:
 - **B-1** — the approved business decisions (D-1…D-16) are still not written in
   the repository; Phase 2 cannot start without them.
 - **B-4** — Vercel deployment blocked (dashboard access required).
-- **B-5** — production migration level unknown; 124/125 are provisional until
-  `go run ./cmd/migrate/ --verify` runs against production.
+- **B-5** — production migration level unknown; 124–127 are provisional until
+  `go run ./cmd/migrate/ --verify` runs against production. The same guard is
+  now TEST VERIFIED on the disposable CI stack (`7a5d61a`), so a red production
+  preflight would mean the production database is behind the migration set, not
+  that the guard is broken.
 - **Credit-lifecycle spec (§14.4)** — reserve/capture/release semantics, lot
   restoration, expiry and partial-failure behaviour must be specified before
   any ledger code.
-- **X-6** — a freshly seeded database has no `is_published` college (empty
-  public catalog); a seed/product decision, not an RLS defect.
+- ~~**X-6** — a freshly seeded database has no `is_published` college (empty
+  public catalog)~~ — CLOSED in `35bb7ef`, TEST VERIFIED on `7a5d61a`.
 
 ---
 
@@ -705,7 +717,7 @@ behind unapproved business rules.
 | P2-2 | Guides cannot write review fields in any direct SQL path | trigger `trg_guard_external_admission` + `crm.fn_guard_external_admission()` (raises on guide INSERT/UPDATE touching status/reviewed_by/reviewed_at) | TESTED — RLS gate passed on `0fe3155` incl. "guide cannot set reviewed_by (126 trigger)" and "guide cannot insert reviewed_by (126 trigger)" |
 | P2-3 | Schema-guard coverage for the whole 107 batch-2 ops set | `server/internal/platform/db/schema.go`: certificate_returns, compliance items/status, waiting list, guide referrals, guide invoices, the three 107 indexes, 126's columns and trigger function (+ mappings) | TESTED — registry-mapping unit test passed in `make verify` on `0fe3155` |
 | P2-4 | Review endpoint records the trail and list responses carry it | `server/internal/domain/v4ops/repository.go` (`reviewed_by`, `reviewed_at`; additive JSON fields) | TESTED — e2e job passed on `0fe3155` |
-| P2-5 | Schema-guard preflight on a real database | `cmd/migrate --verify` / `--apply-pending` | **NOT TESTED** in this slice — the guard's object list now includes 107+126+127; the e2e job applies every migration and the boot guard is log-only, so a red `--verify` run has not been executed |
+| P2-5 | Schema-guard preflight on a real database | `.github/workflows/model-e2e.yml` (splits the migration and seed steps, runs `cmd/migrate --verify` between them); `server/seed/seed.sql` (restores the 097 + 103 listing identity so the seeded catalog is public); `server/cmd/rls_test/main.go` (asserts a verified partner is published) | TESTED — `7a5d61a`: the preflight step passed on the disposable Postgres 16 stack (every guard-tracked object, the ten registered data repairs 067…113, the dark-catalog check), then the seed, RLS gate and e2e suite passed. It runs before the seed because `seed.sql` TRUNCATEs `catalog.colleges`, which removes the 113 AISHE rows the 113 data repair tracks — a dev-seed replacement, not a missing migration. `--apply-pending` is still NOT TESTED against a real database; the production preflight needs `MIGRATION_VERIFY_DSN` |
 | P2-6 | Optional review reason | `server/migrations/127_v4_external_admission_review_reason.sql` (owner pool; column + extended guard trigger), `v4ops/repository.go` + `handler.go` (`reason` accepted, stored, appended to the rejection notification), `schema.go` (column + mapping), `rls_test` (guide cannot set it) | TESTED — e2e job passed on `3b973ca`: migration 127 applied, RLS gate passed incl. "guide cannot set review_reason (127 trigger)", and the rejection e2e asserted the stored reason and the notification text with "Reason: Evidence unreadable". Whether a rejection MUST carry a reason is still an unapproved decision — the field and endpoint accept both |
 
 ### 16.2 Phase 2b — blocked on approved decisions
@@ -725,3 +737,5 @@ behind unapproved business rules.
 | Commit | Purpose |
 |---|---|
 | `0fe3155` | Phase 2a: migration 126 (review trail + guard trigger), schema-guard coverage, RLS + e2e assertions |
+| `a9af7e7` | P2-5: run `cmd/migrate --verify` in `model-e2e.yml` before the seed; seed restores the listing identity; RLS gate asserts a published verified partner (X-6) |
+| `35bb7ef` | X-11: also set `listing_published` for the verified demo partners (103 requires it for both listing branches) |

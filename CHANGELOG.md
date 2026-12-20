@@ -6,6 +6,42 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-21 — Phase 2 preflight in CI (P2-5) + seeded catalog made public (X-6)
+
+**Request.** Continue implementation.
+
+**Files.** Modified: `.github/workflows/model-e2e.yml`,
+`server/seed/seed.sql`, `server/cmd/rls_test/main.go`,
+`docs/audit/AARVETHU_FINAL_IMPLEMENTATION_READINESS_REPORT.md`.
+
+**What.** The e2e job now splits its migration and seed steps and runs
+`go run ./cmd/migrate --verify` between them, so the read-only release
+preflight — every guard-tracked object, all ten registered data repairs
+(067…113) and the dark-catalog check — executes against the disposable
+Postgres 16 stack instead of only as a log-only boot warning. It runs before
+the seed because `seed.sql` TRUNCATEs `catalog.colleges`, which removes the
+113 AISHE directory rows the 113 data-repair predicate tracks. `seed.sql` now
+restores the 097 + 103 listing identity for its verified demo colleges
+(`listing_type = 'verified_partner'`, `listing_published = true`,
+`published_at`), and the RLS gate asserts that a verified partner is publicly
+visible instead of printing an INFO line.
+
+**Why.** P2-5 had no executed preflight on a real database, and a freshly
+seeded database served 0 public colleges (X-6): 103 redefines
+`catalog.colleges.is_published` to require `listing_published` for both
+listing branches, so the demo catalog was dark.
+
+**Behavior deliberately preserved.** No business decision invented: the seed
+writes the same values migration 097 + 103 give a migrated database and
+`scripts/seed_dev_roles.sql` already writes for its partner college. NHCA
+stays the unpublished submitted example. Phase 2b still waits on D-1…D-16.
+
+**Roadmap blockers left behind.** Phase 2b blocked on D-1…D-16; production
+preflight still NOT TESTED (no `MIGRATION_VERIFY_DSN` secret); Vercel
+deployment blocked (dashboard-owned).
+
+---
+
 ## 2026-12-21 — Phase 2a follow-up: optional review reason (127) + key-free graphify
 
 **Request.** Use graphify without an LLM as a CLI and continue implementation.
