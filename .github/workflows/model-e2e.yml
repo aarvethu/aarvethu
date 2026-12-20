@@ -204,7 +204,17 @@ jobs:
         # pending repair. This proves the migration set alone satisfies every
         # guard-tracked object, all ten registered data repairs (067…113) and the
         # dark-catalog check.
-        run: cd server && go run ./cmd/migrate --verify
+        run: |
+          set -euo pipefail
+          cd server
+          go run ./cmd/migrate --verify
+          # --apply-pending is the self-remediation counterpart and the only
+          # other mutating entry point the runbook names. On this stack every
+          # migration and data repair is already applied, so it must find
+          # nothing to do and exit 0 without writing (its remediation branch
+          # stays NOT TESTED — no CI stack starts behind the migration set).
+          # --confirm-host is required because the run is not --local.
+          /tmp/aarvethu-migrate --apply-pending --confirm-host=localhost
 
       - name: Seed the demo data (maintenance role)
         # The seed (TRUNCATE + demo data) runs as the maintenance role, the
