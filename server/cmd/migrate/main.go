@@ -762,7 +762,10 @@ func needsSuperuser(base string) bool {
 		// crm.guide_external_admissions table (107 ran through the owner
 		// pool and reassigned it to neondb_owner); only the owner may ALTER
 		// its policies or FORCE flag (SQLSTATE 42501 otherwise).
-		base == "124_v4_external_admission_rls_hardening.sql"
+		base == "124_v4_external_admission_rls_hardening.sql" ||
+		// 125 replaces the guide INSERT policy of that same owner-created
+		// table, so it needs the owner pool for the same reason as 124.
+		base == "125_v4_external_admission_insert_guard.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

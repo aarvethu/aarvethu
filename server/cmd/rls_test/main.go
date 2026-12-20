@@ -152,21 +152,25 @@ func main() {
 		map[string]string{"app.auth_mobile": studentMobile})
 	pass = check(pass, n == 1, fmt.Sprintf("auth mobile lookup matches %d row (want 1)", n))
 
-	// 9. Pre-session identity writes (migration 088): no guest write policy
-	//    exists on platform.users, so the only unauthenticated write path is
-	//    the SECURITY DEFINER platform.fn_create_user. platform.users is
-	//    deliberately ENABLE-not-FORCE (8), so a direct INSERT is denied by
-	//    RLS only when the runtime role is not the table owner — assert the
-	//    policy invariant always, and the behavioural denial when it applies.
-	var insertPolicies int
+	// 9. Pre-session identity writes (migration 088): no policy on
+	//    platform.users grants an anonymous write (users_admin is FOR ALL but
+	//    its predicate requires the admin/support role), so the only
+	//    unauthenticated write path is the SECURITY DEFINER
+	//    platform.fn_create_user. platform.users is deliberately
+	//    ENABLE-not-FORCE (8), so a direct INSERT is denied by RLS only when
+	//    the runtime role is not the table owner — assert the policy
+	//    invariant always, and the behavioural denial when it applies.
+	var guestPolicies int
 	if err := maint.QueryRow(ctx, `
 		SELECT count(*) FROM pg_policies
 		 WHERE schemaname = 'platform' AND tablename = 'users'
-		   AND cmd IN ('INSERT', 'ALL')`).Scan(&insertPolicies); err != nil {
+		   AND cmd IN ('INSERT', 'ALL')
+		   AND COALESCE(qual, '') NOT LIKE '%current_setting%'
+		   AND COALESCE(with_check, '') NOT LIKE '%current_setting%'`).Scan(&guestPolicies); err != nil {
 		fmt.Println("probe err:", err)
 		os.Exit(1)
 	}
-	pass = check(pass, insertPolicies == 0, fmt.Sprintf("platform.users has %d INSERT/ALL policies (want 0 — no guest write)", insertPolicies))
+	pass = check(pass, guestPolicies == 0, fmt.Sprintf("platform.users has %d INSERT/ALL policies without a session predicate (want 0 — no guest write)", guestPolicies))
 
 	var usersOwner string
 	if err := maint.QueryRow(ctx, `
@@ -273,6 +277,22 @@ func main() {
 		execAs(map[string]string{"app.current_user_role": "admin"},
 			`UPDATE crm.guide_external_admissions SET status = 'verified' WHERE id = $1`, probeID) == nil,
 		"admin can set status=verified")
+
+	// 10b. INSERT guard (125): a guide may only create a pending row for
+	//      themselves — not one already marked verified, and not one owned by
+	//      another guide. Each probe runs in a rolled-back transaction.
+	insertAs := func(status, guideID string) error {
+		return execAs(guideVars, `
+			INSERT INTO crm.guide_external_admissions
+			       (guide_id, student_mobile, college_name, course_label, evidence_url, status)
+			VALUES ($1, '9000000092', 'Probe College', 'Probe Course', '', $2)`, guideID, status)
+	}
+	pass = check(pass, insertAs("pending", studentUserID) == nil,
+		"guide can insert their own pending external admission")
+	pass = check(pass, insertAs("verified", studentUserID) != nil,
+		"guide cannot insert status=verified (125 insert guard)")
+	pass = check(pass, insertAs("pending", "99999999-0000-0000-0000-000000000000") != nil,
+		"guide cannot insert an external admission for another guide")
 
 	if _, err := maint.Exec(ctx, `DELETE FROM crm.guide_external_admissions WHERE id = $1`, probeID); err != nil {
 		fmt.Println("external-admission probe cleanup err:", err)

@@ -90,6 +90,8 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		// 124 rewrites the RLS policies and the FORCE flag on the
 		// owner-created crm.guide_external_admissions table (107).
 		"124_v4_external_admission_rls_hardening.sql",
+		// 125 replaces that table's guide INSERT policy.
+		"125_v4_external_admission_insert_guard.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {
