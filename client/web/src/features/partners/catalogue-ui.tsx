@@ -61,7 +61,7 @@ export function FilterGroup({
 }) {
   return (
     <div>
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ed-muted">{label}</p>
+      <p className="mb-2 text-xs font-medium text-ed-muted">{label}</p>
       <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
         {options.map((option) => (
           <Chip key={option} active={value === option} onClick={() => onChange(option)}>
@@ -128,7 +128,7 @@ export function LearningCard({
     <article className="flex flex-col rounded-2xl border border-ed-line bg-ed-paper p-5 transition-colors hover:border-ed-ink/30">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-xs font-semibold uppercase tracking-wide text-ed-blue">
+          <p className="truncate text-xs font-medium text-ed-blue">
             {programme.provider}
           </p>
           <h3 className="mt-2 text-lg font-bold leading-snug text-ed-ink">{programme.title}</h3>
@@ -361,12 +361,12 @@ export function LearningDialog({
           </dl>
 
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-ed-muted">Eligibility</p>
+            <p className="text-xs font-medium text-ed-muted">Eligibility</p>
             <p className="mt-1 text-sm text-ed-ink">{programme.eligibility}</p>
           </div>
 
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-ed-muted">Syllabus</p>
+            <p className="text-xs font-medium text-ed-muted">Syllabus</p>
             <ul className="mt-2 grid gap-1.5 text-sm text-ed-body sm:grid-cols-2">
               {programme.syllabus.map((item) => (
                 <li key={item} className="flex gap-2">
@@ -424,7 +424,7 @@ export function OpportunityCard({
     <article className="flex flex-col rounded-2xl border border-ed-line bg-ed-paper p-5 transition-colors hover:border-ed-ink/30">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-xs font-semibold uppercase tracking-wide text-ed-blue">
+          <p className="truncate text-xs font-medium text-ed-blue">
             {company?.name ?? "Partner"}
           </p>
           <h3 className="mt-2 text-lg font-bold leading-snug text-ed-ink">{opportunity.title}</h3>
@@ -500,17 +500,17 @@ export function CareerDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-ed-muted">Eligibility</p>
+              <p className="text-xs font-medium text-ed-muted">Eligibility</p>
               <p className="mt-1 text-sm text-ed-ink">{opportunity.eligibility}</p>
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-ed-muted">Degrees</p>
+              <p className="text-xs font-medium text-ed-muted">Degrees</p>
               <p className="mt-1 text-sm text-ed-ink">{opportunity.degrees.join(", ")}</p>
             </div>
           </div>
 
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-ed-muted">Selection</p>
+            <p className="text-xs font-medium text-ed-muted">Selection</p>
             <ol className="mt-2 flex flex-wrap gap-2">
               {opportunity.process.map((step, index) => (
                 <li
@@ -560,16 +560,16 @@ export function CatalogueSkeleton({ count = 6 }: { count?: number }) {
     <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3" aria-hidden>
       {Array.from({ length: count }).map((_, index) => (
         <div key={index} className="rounded-2xl border border-ed-line bg-ed-paper p-5">
-          <div className="h-3 w-24 animate-pulse rounded bg-ed-sand" />
-          <div className="mt-3 h-5 w-3/4 animate-pulse rounded bg-ed-sand" />
+          <div className="h-3 w-24 rounded bg-lumina-muted/70" />
+          <div className="mt-3 h-5 w-3/4 rounded bg-lumina-muted/70" />
           <div className="mt-6 space-y-3">
-            <div className="h-3 w-full animate-pulse rounded bg-ed-sand" />
-            <div className="h-3 w-5/6 animate-pulse rounded bg-ed-sand" />
-            <div className="h-3 w-2/3 animate-pulse rounded bg-ed-sand" />
+            <div className="h-3 w-full rounded bg-lumina-muted/70" />
+            <div className="h-3 w-5/6 rounded bg-lumina-muted/70" />
+            <div className="h-3 w-2/3 rounded bg-lumina-muted/70" />
           </div>
           <div className="mt-6 flex items-center justify-between">
-            <div className="h-6 w-20 animate-pulse rounded bg-ed-sand" />
-            <div className="h-11 w-28 animate-pulse rounded-full bg-ed-sand" />
+            <div className="h-6 w-20 rounded bg-lumina-muted/70" />
+            <div className="h-11 w-28 rounded-lg bg-lumina-muted/70" />
           </div>
         </div>
       ))}

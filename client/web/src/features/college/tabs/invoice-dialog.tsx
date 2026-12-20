@@ -56,7 +56,7 @@ export function InvoiceDialog({
         <div className="rounded-2xl bg-lumina-secondary p-4">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="text-sm font-bold uppercase tracking-wide text-lumina-foreground">AARVETHU</p>
+              <p className="text-sm font-medium text-lumina-foreground">AARVETHU</p>
               <p className="text-xs text-lumina-muted-foreground">Sponsored placement credits</p>
             </div>
             <StudentBadge variant={invoice.status === 'paid' ? 'success' : 'warning'}>
@@ -65,11 +65,11 @@ export function InvoiceDialog({
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <div>
-              <p className="text-[11px] uppercase tracking-wide text-lumina-muted-foreground">Bill to</p>
+              <p className="text-[11px] font-medium text-lumina-muted-foreground">Bill to</p>
               <p className="text-sm font-medium text-lumina-foreground">{collegeName || 'College'}</p>
             </div>
             <div className="sm:text-right">
-              <p className="text-[11px] uppercase tracking-wide text-lumina-muted-foreground">Issued</p>
+              <p className="text-[11px] font-medium text-lumina-muted-foreground">Issued</p>
               <p className="text-sm font-medium text-lumina-foreground">{fmtDateShort(invoice.created_at)}</p>
             </div>
           </div>

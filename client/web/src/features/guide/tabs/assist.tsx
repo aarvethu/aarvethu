@@ -213,7 +213,7 @@ export function AssistTab() {
                   <StudentCardTitle>Application draft</StudentCardTitle>
                 </StudentCardHeader>
                 <StudentCardContent className="space-y-3">
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-lumina-muted-foreground">
+                  <label className="block text-xs font-medium text-lumina-muted-foreground">
                     College
                   </label>
                   <TSelect value={collegeId} onChange={(e) => setCollegeId(e.target.value)}>

@@ -325,8 +325,18 @@ function CompareBuilder({ profileData }: { profileData: ProfileResponse }) {
       onSuccess: (result) => {
         if ('full' in result && result.full) {
           notify('Up to 5 colleges can be compared.');
+        } else if (removing) {
+          // Undo re-adds through the same single mutation path.
+          notify('Removed from comparison.', 'info', {
+            actionLabel: 'Undo',
+            onAction: () =>
+              toggleCompare.mutate(id, {
+                onSuccess: () => notify('Restored to comparison.', 'success'),
+                onError: () => notify('Could not restore the college.'),
+              }),
+          });
         } else {
-          notify(removing ? 'Removed from comparison.' : 'Added to comparison.');
+          notify('Added to comparison.');
         }
       },
       onError: (error) => {
@@ -470,7 +480,7 @@ function CompareBuilder({ profileData }: { profileData: ProfileResponse }) {
                     className="text-left sticky left-0 z-20 min-w-[140px]"
                     style={{ background: C.bubble, borderTopLeftRadius: 12, borderBottomLeftRadius: 12 }}
                   >
-                    <div className="px-4 py-4 font-bold text-xs uppercase tracking-wide" style={{ color: C.body }}>
+                    <div className="px-4 py-4 font-medium text-xs" style={{ color: C.body }}>
                       Parameter
                     </div>
                   </th>

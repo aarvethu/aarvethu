@@ -123,7 +123,7 @@ function TileGrid({ rows }: { rows: Array<[string, React.ReactNode]> }) {
     <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {rows.map(([label, value]) => (
         <div key={label} className="rounded-2xl bg-lumina-muted/60 p-4">
-          <dt className="text-[10px] font-bold uppercase tracking-wide text-lumina-muted-foreground">{label}</dt>
+          <dt className="text-[10px] font-medium text-lumina-muted-foreground">{label}</dt>
           <dd className="mt-1 break-words text-sm font-semibold text-lumina-foreground">{value || '—'}</dd>
         </div>
       ))}
@@ -312,7 +312,7 @@ export function CollegeProfileEditorPage({ college, completion, arv, categories 
 
       <SectionCard id="hero" title="Hero & gallery" complete={complete('Hero & gallery')} editing={isEditing('hero')} onEdit={() => toggle('hero')}>
         <ProfileHero college={college} variant="self-edit" editableLogo={<EditableLogo college={college} />} editableCover={<EditableCoverPhoto college={college} />} />
-        {isEditing('hero') && <div className="mt-5"><h3 className="mb-3 text-sm font-bold uppercase tracking-wide">Gallery</h3><EditableGallery college={college} /></div>}
+        {isEditing('hero') && <div className="mt-5"><h3 className="mb-3 text-sm font-medium">Gallery</h3><EditableGallery college={college} /></div>}
       </SectionCard>
 
       <SectionCard id="basic" title="Basic information" complete={complete('Basic details')} editing={isEditing('basic')} onEdit={() => toggle('basic')} onSaved={closeEditor}>
@@ -321,7 +321,7 @@ export function CollegeProfileEditorPage({ college, completion, arv, categories 
             {classificationEditor}
             <BasicInfoPanel c={college} embedded classificationEditable={Boolean(classificationEditor)} />
           </div>
-        ) : <div className="space-y-5"><TileGrid rows={[["Name", college.name], ["Short name", college.short_name], ["Established", college.established_year], ["Website", college.website], ["Official email", college.official_email], ["Official phone", college.official_phone], ["Students", college.students_count]]} /><div><h3 className="text-sm font-bold uppercase tracking-wide">About</h3><p className="mt-2 whitespace-pre-line text-sm leading-7 text-lumina-muted-foreground">{college.description || 'Not provided yet.'}</p></div></div>}
+        ) : <div className="space-y-5"><TileGrid rows={[["Name", college.name], ["Short name", college.short_name], ["Established", college.established_year], ["Website", college.website], ["Official email", college.official_email], ["Official phone", college.official_phone], ["Students", college.students_count]]} /><div><h3 className="text-sm font-medium">About</h3><p className="mt-2 whitespace-pre-line text-sm leading-7 text-lumina-muted-foreground">{college.description || 'Not provided yet.'}</p></div></div>}
       </SectionCard>
 
       <SectionCard id="categories" title="Categories" complete={categories.length > 0} editing={isEditing('categories')} onEdit={() => toggle('categories')} onSaved={closeEditor}>
@@ -365,7 +365,7 @@ export function CollegeProfileEditorPage({ college, completion, arv, categories 
       </SectionCard>
 
       <SectionCard id="startup" title="Startup & career support" complete={complete('Startup & innovation') && complete('Career support')} editing={isEditing('startup')} onEdit={() => toggle('startup')} onSaved={closeEditor}>
-        {isEditing('startup') ? <div className="grid gap-4 lg:grid-cols-2"><StartupTab c={college} /><CareerTab c={college} /></div> : <div className="grid gap-5 lg:grid-cols-2"><div><h3 className="mb-3 text-sm font-bold uppercase tracking-wide">Startup support</h3><FlagBadges flags={college.startup_flags} /></div><div><h3 className="mb-3 text-sm font-bold uppercase tracking-wide">Career support</h3><FlagBadges flags={college.career_flags} /></div></div>}
+        {isEditing('startup') ? <div className="grid gap-4 lg:grid-cols-2"><StartupTab c={college} /><CareerTab c={college} /></div> : <div className="grid gap-5 lg:grid-cols-2"><div><h3 className="mb-3 text-sm font-medium">Startup support</h3><FlagBadges flags={college.startup_flags} /></div><div><h3 className="mb-3 text-sm font-medium">Career support</h3><FlagBadges flags={college.career_flags} /></div></div>}
       </SectionCard>
 
       <SectionCard id="infrastructure" title="Infrastructure" complete={complete('Infrastructure')} editing={isEditing('infrastructure')} onEdit={() => toggle('infrastructure')} onSaved={closeEditor}>
@@ -373,7 +373,7 @@ export function CollegeProfileEditorPage({ college, completion, arv, categories 
       </SectionCard>
 
       <SectionCard id="hostel" title="Hostel & food" complete={complete('Hostel') && complete('Food & mess')} editing={isEditing('hostel')} onEdit={() => toggle('hostel')} onSaved={closeEditor}>
-        {isEditing('hostel') ? <div className="grid gap-4 xl:grid-cols-2"><HostelTab c={college} /><FoodTab c={college} /></div> : college.hostel || college.food ? <div className="space-y-5"><TileGrid rows={[["Boys hostel", college.hostel?.boys_available ? 'Available' : 'Not listed'], ["Girls hostel", college.hostel?.girls_available ? 'Available' : 'Not listed'], ["Hostel fee", college.hostel?.fee ? `₹${college.hostel.fee.toLocaleString('en-IN')}` : '—'], ["Food options", college.food?.options?.join(', ') || '—']]} />{college.food?.menu?.length ? <div><p className="mb-2 text-[11px] text-lumina-muted-foreground sm:hidden">Swipe to view the full weekly menu →</p><div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-xs"><thead><tr className="border-b border-lumina-border">{['Day', 'Breakfast', 'Lunch', 'Snacks', 'Dinner'].map((label) => <th key={label} className="p-3 font-bold uppercase tracking-wide">{label}</th>)}</tr></thead><tbody>{college.food.menu.map((row) => <tr key={row.day} className="border-b border-lumina-border"><td className="p-3 font-semibold">{row.day}</td><td className="p-3">{row.breakfast || '—'}</td><td className="p-3">{row.lunch || '—'}</td><td className="p-3">{row.snacks || '—'}</td><td className="p-3">{row.dinner || '—'}</td></tr>)}</tbody></table></div></div> : null}</div> : <EmptyState title="Hostel and food details unavailable" description="Add facilities, fees and the weekly menu." icon={<I.Bed size={26} />} action={<Btn onClick={() => setSection('hostel', true)}>Add now</Btn>} />}
+        {isEditing('hostel') ? <div className="grid gap-4 xl:grid-cols-2"><HostelTab c={college} /><FoodTab c={college} /></div> : college.hostel || college.food ? <div className="space-y-5"><TileGrid rows={[["Boys hostel", college.hostel?.boys_available ? 'Available' : 'Not listed'], ["Girls hostel", college.hostel?.girls_available ? 'Available' : 'Not listed'], ["Hostel fee", college.hostel?.fee ? `₹${college.hostel.fee.toLocaleString('en-IN')}` : '—'], ["Food options", college.food?.options?.join(', ') || '—']]} />{college.food?.menu?.length ? <div><p className="mb-2 text-[11px] text-lumina-muted-foreground sm:hidden">Swipe to view the full weekly menu →</p><div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-xs"><thead><tr className="border-b border-lumina-border">{['Day', 'Breakfast', 'Lunch', 'Snacks', 'Dinner'].map((label) => <th key={label} className="p-3 font-medium">{label}</th>)}</tr></thead><tbody>{college.food.menu.map((row) => <tr key={row.day} className="border-b border-lumina-border"><td className="p-3 font-semibold">{row.day}</td><td className="p-3">{row.breakfast || '—'}</td><td className="p-3">{row.lunch || '—'}</td><td className="p-3">{row.snacks || '—'}</td><td className="p-3">{row.dinner || '—'}</td></tr>)}</tbody></table></div></div> : null}</div> : <EmptyState title="Hostel and food details unavailable" description="Add facilities, fees and the weekly menu." icon={<I.Bed size={26} />} action={<Btn onClick={() => setSection('hostel', true)}>Add now</Btn>} />}
       </SectionCard>
 
       <SectionCard id="scholarships" title="Scholarships" complete={!!college.scholarships} editing={isEditing('scholarships')} onEdit={() => toggle('scholarships')} onSaved={closeEditor}>

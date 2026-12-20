@@ -6,6 +6,46 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-20 — Merge flat-console UI pass onto latest main
+
+**Request.** Update the local codebase to `origin/main` and merge the
+`ai/main-sync-update` flat-bordered-console UI pass into `main` securely.
+
+**Files.** Conflict resolutions in `AGENTS.md`,
+`client/updatedwebui/src/styles.css`, `client/web/src/styles/globals.css`,
+`client/web/src/components/ui/index.tsx`,
+`client/web/src/components/ui/student-stats.tsx`,
+`client/web/src/features/admin/pricing-panel.tsx`,
+`client/web/src/features/college/tabs/billing.tsx`,
+`client/web/src/lib/use-spotlight.ts` and
+`client/updatedwebui/src/lib/use-spotlight.ts`; reference updates in
+`Makefile`, `server/cmd/contractgen/main.go`,
+`server/internal/platform/http/errors_test.go`,
+`server/internal/platform/middleware/auth_test.go`,
+`server/internal/integration/harness/harness.go`,
+`scripts/bootstrap-test-db.sh` and `client/web/src/lib/api-client.ts`.
+
+**What.** Kept both the Mandatory Engineering Change Protocol (§8) and the
+Verification constitution (renumbered §9, with its references updated);
+adopted main's newer craft scale primitives and elevation/spotlight vars while
+keeping the branch's opt-in `.aur-interactive` transition; preserved main's
+ref forwarding on `Btn`, `AnimatedNumber` count-ups and the newer pricing and
+fee-settlement copy while retaining the branch's medium-weight flat headings;
+kept the branch's `framer-motion` `AnimatedNumber` and hook imports together
+with main's `useBillingMonthly`.
+
+**Why.** The branch and main both added UI craft layers, documentation
+sections and billing/pricing sections; a blind side-pick would have dropped
+either the verification rules or main's newer motion/elevation primitives.
+
+**Preserved.** No payload, validation, consent, session, permission or API
+contract change. `make verify` passes after the merge (Go build/vet/tests,
+migration check, contracts check, web build/tsc/lint, mobile tsc/lint/jest and
+bundle budget). The unpushed UI commit remains on the branch history; nothing
+was pushed to `main` from this terminal.
+
+---
+
 ## 2026-12-19 — External-admission audit pack + read-only Audit Docs console tab
 
 **Request.** Produce a requirements-to-codebase mapping, impact analysis,

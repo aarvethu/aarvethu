@@ -17,6 +17,8 @@ import { StudentApplicationCard } from '@/features/student/application-card';
 import { StudentPageShell } from '@/components/ui/student-page-shell';
 import { StudentCard } from '@/components/ui/student-card';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
+import { SlidingTabStrip } from '@/components/ui/sliding-tabs';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useRoleGate } from '@/components/need-login';
 import { hasSessionCookie } from '@/lib/session-cookie';
 import { useStudentGuide } from '@/features/guide/hooks';
@@ -28,6 +30,7 @@ function groupOf(app: ApplicationListItem): string {
 }
 
 export function ApplicationsTracker() {
+  const reduceMotion = useReducedMotion();
   const gate = useRoleGate('student');
   const queryEnabled = hasSessionCookie() || gate.user?.role === 'student';
   const router = useRouter();
@@ -102,7 +105,7 @@ export function ApplicationsTracker() {
       {/* Header */}
       <div>
         <p
-          className="text-[11px] font-bold uppercase tracking-widest"
+          className="text-[11px] font-mediumst"
           style={{ color: C.muted }}
         >
           My Applications
@@ -119,7 +122,7 @@ export function ApplicationsTracker() {
         <StudentCard className="border border-green-200 bg-green-50 p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-green-800">Offer confirmed</p>
+              <p className="text-xs font-medium text-green-800">Offer confirmed</p>
               <p className="mt-1.5 text-sm text-green-900">
                 You confirmed <strong>{switchNotice.confirmed}</strong>. {switchNotice.names.join(', ')}{' '}
                 {switchNotice.verb} been automatically withdrawn.
@@ -132,7 +135,7 @@ export function ApplicationsTracker() {
 
       {guide.data?.enrollment?.stage === 'payment_pending' && (
         <StudentCard className="bg-lumina-warning/10 p-5">
-          <p className="text-sm font-bold uppercase tracking-wide">Ready for your review</p>
+          <p className="text-sm font-medium">Ready for your review</p>
           <h2 className="mt-1 text-2xl font-semibold">Your guide has completed an application</h2>
           <p className="mt-2 text-sm text-lumina-muted-foreground">Review the application below and complete the existing mock payment step yourself to lock your seat.</p>
           {guide.data.enrollment.active_application_id && (
@@ -148,25 +151,12 @@ export function ApplicationsTracker() {
 
       {/* Toolbar */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div className="aur-tab-strip gap-1 pb-1">
-          {APP_TABS.map((t) => {
-            const isActive = active === t.id;
-            return (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                className="whitespace-nowrap px-3.5 py-2 text-sm font-semibold rounded-xl"
-                style={{
-                  color: isActive ? T.trust : C.muted,
-                  background: isActive ? `${T.trust}14` : 'transparent',
-                  borderBottom: isActive ? `2px solid ${T.trust}` : '2px solid transparent',
-                }}
-              >
-                {t.label} ({counts[t.id] ?? 0})
-              </button>
-            );
-          })}
-        </div>
+        <SlidingTabStrip
+          ariaLabel="Application status"
+          active={active}
+          onChange={setTab}
+          tabs={APP_TABS.map((t) => ({ id: t.id, label: `${t.label} (${counts[t.id] ?? 0})` }))}
+        />
         <div className="flex flex-col sm:flex-row sm:items-center gap-2">
           <div className="relative flex-1 lg:w-64">
             <div className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: C.muted }}>
@@ -219,18 +209,28 @@ export function ApplicationsTracker() {
         )
       ) : (
         <div className="space-y-4">
-          {filtered.map((a) => (
-            <div key={a.id} ref={focus === a.id ? focusRef : undefined}>
-              <StudentApplicationCard
-                app={a}
-                focused={focus === a.id}
-                autoOpenFee={autoPay && focus === a.id}
-                hasConfirmedElsewhere={myApps.some(
-                  (candidate) => candidate.status === 'confirmed' && candidate.id !== a.id,
-                )}
-              />
-            </div>
-          ))}
+          <AnimatePresence initial={false}>
+            {filtered.map((a) => (
+              <motion.div
+                key={a.id}
+                layout
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.98 }}
+                transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 36 }}
+                ref={focus === a.id ? focusRef : undefined}
+              >
+                <StudentApplicationCard
+                  app={a}
+                  focused={focus === a.id}
+                  autoOpenFee={autoPay && focus === a.id}
+                  hasConfirmedElsewhere={myApps.some(
+                    (candidate) => candidate.status === 'confirmed' && candidate.id !== a.id,
+                  )}
+                />
+              </motion.div>
+            ))}
+          </AnimatePresence>
         </div>
       )}
     </StudentPageShell>

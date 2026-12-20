@@ -30,7 +30,7 @@ export function DashboardTab() {
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {stats.map(([label, value]) => (
         <StudentCard key={label} className="p-6">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-lumina-muted-foreground">
+          <p className="text-[11px] font-medium text-lumina-muted-foreground">
             {label}
           </p>
           <p className="mt-2 text-3xl font-bold">{value}</p>

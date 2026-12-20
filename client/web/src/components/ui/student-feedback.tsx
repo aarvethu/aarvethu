@@ -8,12 +8,13 @@ const TINTED_BADGES = {
   info: 'bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-300',
 } as const;
 
+// Unslop pass 2026-12-16: the gold badge is a flat amber fill (no gradient).
 const SOLID_BADGES = {
   success: 'bg-green-500 text-white',
   danger: 'bg-red-500 text-white',
   warning: 'bg-yellow-500 text-white',
   info: 'bg-blue-500 text-white',
-  gold: 'bg-gradient-to-r from-amber-400 to-yellow-500 text-white',
+  gold: 'bg-amber-500 text-white',
   purple: 'bg-purple-600 text-white',
 } as const;
 
@@ -42,7 +43,7 @@ export function StudentBadge({
     ? TINTED_BADGES[variant as keyof typeof TINTED_BADGES]
     : SOLID_BADGES[variant];
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ${badgeClass} ${className}`}>
+    <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-medium ${badgeClass} ${className}`}>
       {children}
     </span>
   );
@@ -79,7 +80,7 @@ export function StudentProgress({
 }
 
 export function StudentSkeleton({ className = '' }: { className?: string }) {
-  return <div className={`animate-pulse rounded-md bg-lumina-muted ${className}`} aria-hidden="true" />;
+  return <div className={`rounded-md bg-lumina-muted/70 ${className}`} aria-hidden="true" />;
 }
 
 export function StudentInlineError({

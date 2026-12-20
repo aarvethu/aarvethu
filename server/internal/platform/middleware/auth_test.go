@@ -74,8 +74,10 @@ func TestAuthProtectedRouteRejectsGarbageCookie(t *testing.T) {
 	if rr.Code != http.StatusUnauthorized {
 		t.Fatalf("GET /api/student/profile with garbage cookie: got %d, want 401", rr.Code)
 	}
-	if body := rr.Body.String(); body != "{\"error\":\"invalid token\"}\n" {
-		t.Fatalf("body = %q, want %q", body, "{\"error\":\"invalid token\"}\n")
+	// Envelope parity (constitution §9.3): the 401 carries the standard
+	// error/code/message body, so a client can branch on the generated code.
+	if body := rr.Body.String(); body != "{\"error\":\"invalid token\",\"code\":\"UNAUTHORIZED\",\"message\":\"invalid token\"}\n" {
+		t.Fatalf("body = %q, want the UNAUTHORIZED envelope", body)
 	}
 }
 

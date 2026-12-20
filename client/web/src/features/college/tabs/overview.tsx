@@ -52,7 +52,7 @@ function OverviewHero({ c }: { c: CollegeDetail }) {
   return (
     <Card className="p-5 sm:p-6">
       <div className="flex items-start justify-between gap-4 flex-wrap">
-        <p className="text-[11px] font-bold tracking-wide uppercase" style={{ color: T.trust }}>
+        <p className="text-[11px] font-medium" style={{ color: T.trust }}>
           Welcome to your college portal
         </p>
         {verified ? (
@@ -323,7 +323,7 @@ function ValueInsight({ c }: { c: CollegeDetail }) {
               style={{ background: `${T.growth}0f`, border: `1px solid ${T.growth}26` }}>
               <div>
                 <p className="text-[11px] font-medium" style={{ color: C.body }}>Estimated return on investment</p>
-                <p className="text-2xl font-extrabold" style={{ color: T.growth }}>
+                <p className="text-2xl font-medium" style={{ color: T.growth }}>
                   {roi.toFixed(1)}x
                   <span className="text-xs font-medium ml-1.5" style={{ color: C.muted }}>avg package vs 1-yr course cost</span>
                 </p>

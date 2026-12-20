@@ -365,10 +365,10 @@ export const StudentApplicationCard: React.FC<{
           {app.status === 'offer' || app.status === 'fee_pending' ? (
             offerEntry ? (
               <div className="rounded-2xl bg-green-50 px-3 py-2 text-right dark:bg-green-950/40">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-green-700 dark:text-green-300">
+                <p className="text-[10px] font-medium text-green-700 dark:text-green-300">
                   Offer issued on
                 </p>
-                <p className="text-sm font-extrabold text-lumina-foreground">
+                <p className="text-sm font-medium text-lumina-foreground">
                   {fmtDateShort(offerEntry.created_at)}
                 </p>
               </div>
@@ -381,10 +381,10 @@ export const StudentApplicationCard: React.FC<{
             <div
               className="min-w-0 rounded-2xl bg-lumina-secondary px-3 py-2 text-right sm:min-w-[132px]"
             >
-              <p className="flex items-center justify-end gap-1 text-[10px] font-bold uppercase tracking-wide text-lumina-primary">
+              <p className="flex items-center justify-end gap-1 text-[10px] font-medium text-lumina-primary">
                 <I.Calendar size={11} /> Application deadline
               </p>
-              <p className="text-sm font-extrabold text-lumina-foreground">
+              <p className="text-sm font-medium text-lumina-foreground">
                 {deadline ? fmtDateShort(deadline) : '—'}
               </p>
               <p className={`text-[11px] font-medium ${deadlinePassed ? 'text-red-700' : 'text-green-700'}`}>
@@ -577,7 +577,7 @@ export const StudentApplicationCard: React.FC<{
       {/* ─── View Details panel: full real timeline + payments + refunds ───── */}
       {detailsOpen && (
         <div className="mt-4 border-t border-lumina-border pt-4">
-          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
+          <p className="mb-2 text-xs font-medium text-lumina-muted-foreground">
             Application timeline
           </p>
           <div className="space-y-2">
@@ -603,7 +603,7 @@ export const StudentApplicationCard: React.FC<{
 
           {payments.length > 0 && (
             <>
-              <p className="mb-2 mt-4 text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
+              <p className="mb-2 mt-4 text-xs font-medium text-lumina-muted-foreground">
                 Payments
               </p>
               <div className="space-y-1.5">
@@ -626,7 +626,7 @@ export const StudentApplicationCard: React.FC<{
 
           {refunds.length > 0 && (
             <>
-              <p className="mb-2 mt-4 text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
+              <p className="mb-2 mt-4 text-xs font-medium text-lumina-muted-foreground">
                 Refunds
               </p>
               <div className="flex flex-wrap gap-1.5">

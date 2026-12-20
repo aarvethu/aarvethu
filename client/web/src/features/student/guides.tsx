@@ -117,7 +117,7 @@ export function StudentGuides() {
       {isStudent && (
         <StudentCard>
           <StudentCardHeader>
-            <p className="text-sm font-bold uppercase tracking-wide">
+            <p className="text-sm font-medium">
               Guidance is free
             </p>
             <p className="mt-1 text-sm text-lumina-muted-foreground">
@@ -131,7 +131,7 @@ export function StudentGuides() {
       {isStudent && (
         <StudentCard>
           <StudentCardHeader>
-            <p className="text-sm font-bold uppercase tracking-wide">
+            <p className="text-sm font-medium">
               Get guidance
             </p>
             <p className="mt-1 text-sm text-lumina-muted-foreground">
@@ -199,7 +199,7 @@ export function StudentGuides() {
             />
             {college && (
               <div className="space-y-2 rounded-2xl bg-lumina-secondary p-3">
-                <p className="text-xs font-bold uppercase tracking-wide">
+                <p className="text-xs font-medium">
                   Choose a guide (optional)
                 </p>
                 <p className="text-xs text-lumina-muted-foreground">
@@ -280,7 +280,7 @@ export function StudentGuides() {
           <StudentCardHeader>
             <div className="flex flex-wrap justify-between gap-3">
               <div>
-                <p className="text-sm font-bold uppercase tracking-wide">
+                <p className="text-sm font-medium">
                   My guide
                 </p>
                 <StudentCardTitle className="mt-1">
@@ -318,7 +318,7 @@ export function StudentGuides() {
 
       {isStudent && !!dash.data?.requests.length && (
         <section>
-          <h2 className="mb-3 text-sm font-bold uppercase tracking-wide">
+          <h2 className="mb-3 text-sm font-medium">
             My requests
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">

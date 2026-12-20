@@ -189,7 +189,7 @@ export function BasicInfoPanel({ c, embedded = false, classificationEditable = f
                 style={{ background: `${q.accent}14`, color: q.accent }}>{q.icon}</div>
               <p className="text-[11px] font-medium" style={{ color: C.body }}>{q.label}</p>
             </div>
-            <p className="text-xl font-extrabold" style={{ color: T.ink }}>{q.value}</p>
+            <p className="text-xl font-medium" style={{ color: T.ink }}>{q.value}</p>
           </div>
         ))}
       </div>}

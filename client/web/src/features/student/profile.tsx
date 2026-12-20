@@ -43,6 +43,7 @@ import { profileCompletionPct } from '@/lib/profile-completion';
 import { useTabParam } from '@/lib/use-tab-param';
 import { StudentPageShell } from '@/components/ui/student-page-shell';
 import { StudentCard } from '@/components/ui/student-card';
+import { SlidingTabStrip } from '@/components/ui/sliding-tabs';
 import { KycDocumentsCard } from '@/features/student/kyc-upload';
 
 const SECTIONS = ['personal', 'academic', 'preferences', 'kyc', 'account'] as const;
@@ -95,7 +96,7 @@ function CompletionRing({ pct }: { pct: number }) {
         />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className="text-lg font-extrabold" style={{ color: T.growth }}>{pct}%</span>
+        <span className="text-lg font-medium" style={{ color: T.growth }}>{pct}%</span>
       </div>
     </div>
   );
@@ -195,30 +196,23 @@ function ProfileBody() {
         className="sticky z-10 -mx-1 rounded-2xl border border-lumina-border bg-lumina-card/95 p-1.5 shadow-sm backdrop-blur lg:hidden"
         style={{ top: `calc(3.75rem + ${SAFE_TOP})` }}
       >
-        <div className="aur-tab-strip gap-1" role="tablist" aria-label="Profile sections">
-          {SECTIONS.map((s) => {
-            const activeSec = active === s;
-            return (
-              <button
-                key={s}
-                ref={activeSec ? activeMobileTabRef : undefined}
-                type="button"
-                role="tab"
-                aria-selected={activeSec}
-                onClick={() => setTab(s)}
-                className="flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold"
-                style={{
-                  color: activeSec ? T.trust : C.body,
-                  background: activeSec ? `${T.trust}14` : 'transparent',
-                  border: activeSec ? `1px solid ${T.trust}33` : '1px solid transparent',
-                }}
-              >
+        <SlidingTabStrip
+          ariaLabel="Profile sections"
+          active={active}
+          onChange={setTab}
+          className="gap-1"
+          buttonClassName="flex min-h-[44px] shrink-0 items-center gap-1.5 px-3 py-2 text-xs"
+          getItemRef={(id) => (id === active ? activeMobileTabRef : undefined)}
+          tabs={SECTIONS.map((s) => ({
+            id: s,
+            label: (
+              <>
                 <span aria-hidden="true">{SECTION_META[s].icon}</span>
                 {SECTION_META[s].mobileLabel}
-              </button>
-            );
-          })}
-        </div>
+              </>
+            ),
+          }))}
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -228,7 +222,7 @@ function ProfileBody() {
           <div className="grid sm:grid-cols-2 lg:grid-cols-1 gap-4">
             <StudentCard className="p-5 text-center">
               <div
-                className="h-20 w-20 rounded-full mx-auto flex items-center justify-center text-white font-extrabold text-2xl"
+                className="h-20 w-20 rounded-full mx-auto flex items-center justify-center text-white font-medium text-2xl"
                 style={{ background: HERO_BG, backgroundSize: 'cover' }}
               >
                 {initials(user?.name || '')}

@@ -20,6 +20,7 @@ import { PrimaryStatTile } from '@/components/ui/student-stats';
 import { I } from '@/components/ui/icons';
 import { STATUS_LABEL, fmtDateShort, maskMobile } from '@/lib/admissions-constants';
 import { StudentDetailsDialog } from '@/features/college/student-details-dialog';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 
 type SortKey = 'latest' | 'oldest' | 'student';
 
@@ -44,6 +45,7 @@ const STATUS_CHIPS = [
 ];
 
 export function ApplicationsTab() {
+  const reduceMotion = useReducedMotion();
   const { notify } = useToast();
   const { data, isLoading, error } = useCollegeApplications();
   const reveal = useRevealCollegeContact();
@@ -146,7 +148,7 @@ export function ApplicationsTab() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm font-bold uppercase tracking-wide text-lumina-muted-foreground">Admissions pipeline</p>
+          <p className="text-sm font-medium text-lumina-muted-foreground">Admissions pipeline</p>
           <h2 className="type-h2 mt-1 text-lumina-foreground">Applications</h2>
         </div>
         <Btn size="sm" disabled={exporting || visibleApps.length === 0} onClick={exportXlsx}>
@@ -202,13 +204,22 @@ export function ApplicationsTab() {
         <EmptyState title="No matching applications" description="Try a different student, course, or status search." icon={<I.Search size={28} />} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <AnimatePresence initial={false}>
           {visibleApps.map((app) => {
             const sla = app.sla;
             const absoluteDate = fmtDateShort(app.created_at);
             return (
-              <StudentCard
+              <motion.div
                 key={app.id}
-                className="flex min-w-0 cursor-pointer flex-col p-5"
+                layout
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.97 }}
+                transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 400, damping: 34 }}
+                className="min-w-0"
+              >
+              <StudentCard
+                className="flex h-full min-w-0 cursor-pointer flex-col p-5"
                 hover
                 onClick={() => setSelected(app.id)}
               >
@@ -270,8 +281,10 @@ export function ApplicationsTab() {
                   {app.status === 'shortlisted' && <Btn size="sm" variant="outline" onClick={() => setSelected(app.id)}>Offer</Btn>}
                 </div>
               </StudentCard>
+              </motion.div>
             );
           })}
+          </AnimatePresence>
         </div>
       )}
 
