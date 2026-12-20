@@ -570,7 +570,7 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 | 1 — Security and cross-role hardening (1a) | TESTED (CI) | FORCE RLS, guide write/insert restriction, guard registration and the DB-level RLS gate are TEST VERIFIED on `f74fe57` in the disposable database |
 | 1b — Audit and notification rows on the existing endpoints | TESTED (CI on `181dfa7`) | Submit + review audit rows and the approved rejection notification (decision A-1) are TEST VERIFIED in the disposable stack: `make verify` passed, e2e job passed incl. `TestExternalAdmissionSubmitRejectNotify` (audit row on submit, audit row + one rejection notification on reject, none on approve) |
 | 1c — New workflow notifications | NOT_STARTED | Only the rejection notification is approved (A-1). Correction/approval/student-confirmation notifications still wait for the approved state machine |
-| 2 — Backend and database foundations | IN_PROGRESS (2a) | 2a is decision-independent: the review trail (126), its guard trigger and full schema-guard coverage of the 107 ops tables (CI evidence pending on `0fe3155`). 2b — credit ledger kind, reservation/release, dedupe index, state CHECK, evidence columns, membership tables — is BLOCKED on D-1…D-16 |
+| 2 — Backend and database foundations | 2a TESTED (CI on `0fe3155`) / 2b BLOCKED | 2a (decision-independent): review trail (126), its guard trigger and full schema-guard coverage of the 107 ops tables are TEST VERIFIED — `make verify` passed (5m38s) and the e2e job passed (5m09s: migration 126 applied, RLS gate incl. trigger checks, review-trail assertions on submit/reject/approve). 2b — credit ledger kind, reservation/release, dedupe index, state CHECK, evidence columns, membership tables — is BLOCKED on D-1…D-16 |
 | 3 — External-admission workflow | NOT_STARTED | Depends on Phase 2 |
 | 4 — Role-specific UI integration | NOT_STARTED | Depends on Phase 3 |
 | 5 — Design consistency and UX | NOT_STARTED | Depends on Phase 4 |
@@ -624,6 +624,7 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 | `f74fe57` | **passed** | **passed** (3m22s: migrations 001–125, seed, RLS gate PASS, e2e suite PASS) | passed | passed | passed | failed (key) | blocked |
 | `56e31c9` | passed | FAILED (e2e: audit INSERT cast, X-10) | passed | passed | passed | failed (key) | blocked |
 | `181dfa7` | **passed** (4m51s) | **passed** (5m05s: migrations, seed, RLS gate, commercial e2e, new external-admission e2e) | passed | passed | passed | failed (key) | blocked |
+| `0fe3155` | **passed** (5m38s) | **passed** (5m09s: migration 126 applied, RLS gate incl. trigger checks, review-trail e2e) | passed | passed | passed | failed (key) | blocked |
 
 Read-only schema preflight: **skipped** on every run (no `MIGRATION_VERIFY_DSN`).
 Every result above comes from an executed GitHub Actions run; no command was
@@ -698,11 +699,11 @@ behind unapproved business rules.
 
 | WP | Scope | Files | Status |
 |---|---|---|---|
-| P2-1 | Review trail: `reviewed_by`, `reviewed_at` on `crm.guide_external_admissions` | `server/migrations/126_v4_external_admission_review_trail.sql` (owner pool via `needsSuperuser`, pinned in `main_test.go`) | Implemented in `0fe3155`; CI evidence pending |
-| P2-2 | Guides cannot write review fields in any direct SQL path | trigger `trg_guard_external_admission` + `crm.fn_guard_external_admission()` (raises on guide INSERT/UPDATE touching status/reviewed_by/reviewed_at) | Implemented in `0fe3155`; rls_test checks added |
-| P2-3 | Schema-guard coverage for the whole 107 batch-2 ops set | `server/internal/platform/db/schema.go`: certificate_returns, compliance items/status, waiting list, guide referrals, guide invoices, the three 107 indexes, 126's columns and trigger function (+ mappings) | Implemented in `0fe3155`; registry test runs in `make verify` |
-| P2-4 | Review endpoint records the trail and list responses carry it | `server/internal/domain/v4ops/repository.go` (`reviewed_by`, `reviewed_at`; additive JSON fields) | Implemented in `0fe3155`; e2e asserts empty on submit and set on reject/approve |
-| P2-5 | Schema-guard preflight on a real database | `cmd/migrate --verify` / `--apply-pending` | The guard's object list now includes 107+126; **NOT TESTED** against the disposable CI DB in this slice (e2e applies every migration and runs `VerifySchema` at boot only as a log line) |
+| P2-1 | Review trail: `reviewed_by`, `reviewed_at` on `crm.guide_external_admissions` | `server/migrations/126_v4_external_admission_review_trail.sql` (owner pool via `needsSuperuser`, pinned in `main_test.go`) | TESTED — applied on `0fe3155`; e2e asserts empty on submit, set with reviewer email + timestamp on reject and approve |
+| P2-2 | Guides cannot write review fields in any direct SQL path | trigger `trg_guard_external_admission` + `crm.fn_guard_external_admission()` (raises on guide INSERT/UPDATE touching status/reviewed_by/reviewed_at) | TESTED — RLS gate passed on `0fe3155` incl. "guide cannot set reviewed_by (126 trigger)" and "guide cannot insert reviewed_by (126 trigger)" |
+| P2-3 | Schema-guard coverage for the whole 107 batch-2 ops set | `server/internal/platform/db/schema.go`: certificate_returns, compliance items/status, waiting list, guide referrals, guide invoices, the three 107 indexes, 126's columns and trigger function (+ mappings) | TESTED — registry-mapping unit test passed in `make verify` on `0fe3155` |
+| P2-4 | Review endpoint records the trail and list responses carry it | `server/internal/domain/v4ops/repository.go` (`reviewed_by`, `reviewed_at`; additive JSON fields) | TESTED — e2e job passed on `0fe3155` |
+| P2-5 | Schema-guard preflight on a real database | `cmd/migrate --verify` / `--apply-pending` | **NOT TESTED** in this slice — the guard's object list now includes 107+126; the e2e job applies every migration and the boot guard is log-only, so a red `--verify` run has not been executed |
 
 ### 16.2 Phase 2b — blocked on approved decisions
 
