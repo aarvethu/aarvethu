@@ -19,6 +19,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	pmw "github.com/aarvethu/server/internal/platform/middleware"
 )
@@ -29,11 +30,19 @@ import (
 // validation sets row and uses QueryRow.
 type stubTx struct {
 	pgx.Tx
-	row pgx.Row
+	row  pgx.Row
+	exec []string
 }
 
 func (s *stubTx) QueryRow(_ context.Context, _ string, _ ...any) pgx.Row {
 	return s.row
+}
+
+// Exec records the statement so a characterization test can assert the audit
+// write without a database.
+func (s *stubTx) Exec(_ context.Context, sql string, _ ...any) (pgconn.CommandTag, error) {
+	s.exec = append(s.exec, sql)
+	return pgconn.CommandTag{}, nil
 }
 
 // stubRow returns the fixed values the repository would scan back, so a
@@ -270,9 +279,10 @@ func TestCreateExternalAdmissionAcceptsTenDigitMobileWithoutDigitCheck(t *testin
 	}}
 	h := NewHandler(NewRepository())
 	rec := httptest.NewRecorder()
+	tx := &stubTx{row: row}
 	req := newRequest(http.MethodPost, "/guide/external-admissions",
 		`{"student_mobile":"90000abcde","college_name":"Probe College","course_label":"Probe Course"}`,
-		requestContext(&stubTx{row: row}, testUserID, "guide"))
+		requestContext(tx, testUserID, "guide"))
 	h.CreateExternalAdmission(rec, req)
 
 	if rec.Code != http.StatusCreated {
@@ -284,5 +294,14 @@ func TestCreateExternalAdmissionAcceptsTenDigitMobileWithoutDigitCheck(t *testin
 	}
 	if out.StudentMobile != "90000abcde" || out.Status != "pending" {
 		t.Errorf("row = %+v, want the inserted row echoed back as pending", out)
+	}
+	audited := false
+	for _, sql := range tx.exec {
+		if strings.Contains(sql, "system.audit_log") {
+			audited = true
+		}
+	}
+	if !audited {
+		t.Errorf("create wrote no audit row (exec = %v)", tx.exec)
 	}
 }

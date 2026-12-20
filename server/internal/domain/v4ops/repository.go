@@ -619,23 +619,62 @@ func (r *Repository) ListExternalForSupport(ctx context.Context, tx pgx.Tx) ([]E
 	return out, rows.Err()
 }
 
-// ReviewExternalAdmission verifies or rejects guide evidence.
-func (r *Repository) ReviewExternalAdmission(ctx context.Context, tx pgx.Tx, id string, verified bool) error {
+// InsertAuditLog appends one row to the append-only audit trail
+// (trust rule §12.8). Same shape as the other domains' InsertAuditLog.
+func (r *Repository) InsertAuditLog(ctx context.Context, tx pgx.Tx, email, role, action, resource string) error {
+	_, err := tx.Exec(ctx, `
+		INSERT INTO system.audit_log (user_email, role, action, resource, result)
+		VALUES (NULLIF($1, ''), NULLIF($2, ''), $3, $4, 'success')`,
+		email, role, action, resource)
+	return err
+}
+
+// Notify writes one engagement notification for a user email.
+func (r *Repository) Notify(ctx context.Context, tx pgx.Tx, userEmail, text string) error {
+	if userEmail == "" {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `
+		INSERT INTO engagement.notifications (user_email, text)
+		VALUES ($1, $2)`, userEmail, text)
+	return err
+}
+
+// ReviewExternalAdmission verifies or rejects guide evidence, records the
+// audit row, and — on rejection — notifies the guide (approved decision:
+// notify the guide when a submission is rejected).
+func (r *Repository) ReviewExternalAdmission(ctx context.Context, tx pgx.Tx, id string, verified bool, reviewerEmail, reviewerRole string) error {
 	status := "rejected"
 	if verified {
 		status = "verified"
 	}
-	tag, err := tx.Exec(ctx, `
+	var guideID, collegeName, courseLabel string
+	err := tx.QueryRow(ctx, `
 		UPDATE crm.guide_external_admissions
 		   SET status = $2
-		 WHERE id = $1 AND status = 'pending'`, id, status)
+		 WHERE id = $1 AND status = 'pending'
+		RETURNING guide_id::text, college_name, course_label`, id, status).
+		Scan(&guideID, &collegeName, &courseLabel)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errors.New("admission not pending")
+		}
 		return err
 	}
-	if tag.RowsAffected() == 0 {
-		return errors.New("admission not pending")
+	action := "external_admission_review"
+	if err := r.InsertAuditLog(ctx, tx, reviewerEmail, reviewerRole, action,
+		"guide_external_admissions/"+id); err != nil {
+		return err
 	}
-	return nil
+	if verified {
+		return nil
+	}
+	var guideEmail string
+	if err := tx.QueryRow(ctx, `SELECT email::text FROM platform.users WHERE id = $1`, guideID).Scan(&guideEmail); err != nil {
+		return err
+	}
+	return r.Notify(ctx, tx, guideEmail,
+		"Your external admission submission for "+collegeName+" ("+courseLabel+") was rejected.")
 }
 
 // RoutingRule is a dedicated-guide routing rule.

@@ -423,6 +423,12 @@ func (h *Handler) CreateExternalAdmission(w http.ResponseWriter, r *http.Request
 		phttp.WriteError(w, err)
 		return
 	}
+	if err := h.repo.InsertAuditLog(r.Context(), pmw.GetTx(r.Context()),
+		pmw.GetEmail(r.Context()), pmw.GetRole(r.Context()),
+		"external_admission_submit", "guide_external_admissions/"+x.ID); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
 	phttp.JSON(w, http.StatusCreated, x)
 }
 
@@ -554,7 +560,8 @@ func (h *Handler) ReviewExternal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.repo.ReviewExternalAdmission(r.Context(), pmw.GetTx(r.Context()),
-		chi.URLParam(r, "id"), in.Verified); err != nil {
+		chi.URLParam(r, "id"), in.Verified,
+		pmw.GetEmail(r.Context()), pmw.GetRole(r.Context())); err != nil {
 		phttp.WriteError(w, err)
 		return
 	}
