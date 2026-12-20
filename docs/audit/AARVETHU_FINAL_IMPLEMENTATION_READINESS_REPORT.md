@@ -554,3 +554,82 @@ These are tested across roles, not only inside the new module.
 
 Still blocked: Phase 2 (decision record, §14.1), the production migration
 preflight (§14.3) and the credit-lifecycle specification (§14.4).
+
+---
+
+## 15. Implementation progress record
+
+Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
+`TESTED`, `PRODUCTION_VERIFIED`. Evidence labels as in §14.5.
+
+### 15.1 Phase status
+
+| Phase | Status | Notes |
+|---|---|---|
+| 0 — Baseline and test infrastructure | IN_PROGRESS | Web runner + characterization tests + RLS CI step landed; migration preflight on main, Vercel blocker, and CI evidence for the 2026-12-21 run still open |
+| 1 — Security and cross-role hardening | IN_PROGRESS | 1a (FORCE RLS + guide write restriction + guard registration + DB-level RLS checks) implemented; 1b/1c deferred |
+| 2 — Backend and database foundations | BLOCKED | Needs the approved decision record (B-1) and the credit-lifecycle spec (§14.4) |
+| 3 — External-admission workflow | NOT_STARTED | Depends on Phase 2 |
+| 4 — Role-specific UI integration | NOT_STARTED | Depends on Phase 3 |
+| 5 — Design consistency and UX | NOT_STARTED | Depends on Phase 4 |
+| 6 — Complete regression and release | NOT_STARTED | Depends on Phase 5 |
+
+### 15.2 Phase 0 work packages
+
+| WP | Scope | Files | Status |
+|---|---|---|---|
+| P0-1 | Broken audit-document links and stale help text | `audit-docs-panel.tsx` (removed), `help-content.ts`, `docs/README.md`, `docs/client-web-architecture.md` §6.1bp | IMPLEMENTED_NOT_TESTED (CODE VERIFIED; no test covers docs/UI removal) |
+| P0-2 | Web unit-test runner inside `make verify` | `client/web/package.json` (`test`), `Makefile` (`verify-web`), `.github/workflows/verify.yml` (Node 22) | Implemented; CI evidence pending on `6f5c818` |
+| P0-3 | Characterization tests for existing external-admission endpoints | `server/internal/domain/v4ops/handler_test.go` | Implemented; first run caught a wrong assumption (non-numeric 10-char mobile is accepted by the 107 validator) — test corrected, CI evidence pending on `6f5c818` |
+| P0-4 | RLS test automation | `.github/workflows/model-e2e.yml` (runs `cmd/rls_test` on the seeded disposable DB); `cmd/rls_test/main.go` new external-admission checks | Implemented; CI evidence pending on `6f5c818` |
+| P0-5 | Migration preflight automation | `.github/workflows/migrations.yml` (existing read-only preflight, needs `MIGRATION_VERIFY_DSN`); `cmd/migrate` owner-pool routing for 124 | Preflight exists; production preflight NOT_TESTED (no production DSN). 124 owner-pool routing fixed after CI failure `must be owner of table guide_external_admissions` |
+| P0-6 | Vercel deployment blocker | Vercel dashboard (external) | BLOCKED — "Deployment was blocked" on every main push; cause not visible from the repository; requires dashboard access |
+
+### 15.3 Phase 1a work packages
+
+| WP | Scope | Files | Status |
+|---|---|---|---|
+| P1-1 | FORCE RLS + per-command policies on `crm.guide_external_admissions` (guide cannot move status off `pending`) | `server/migrations/124_v4_external_admission_rls_hardening.sql` (owner pool via `cmd/migrate` `needsSuperuser`) | Implemented; first CI run failed on owner-pool routing, fixed; evidence pending on `6f5c818` |
+| P1-2 | Custom boot guard registration for the table | `server/internal/platform/db/schema.go` (relation + 107 mapping) | Implemented; `go test ./internal/platform/db` passed on `2b4b944` (TEST VERIFIED for the registry-mapping unit test; no runtime check) |
+| P1-3 | Database-level cross-role checks | `server/cmd/rls_test/main.go` (no public read; owner-only read; cross-guide isolation; guide update allowed; guide self-approval blocked; admin decision allowed; probe row cleaned up) | Implemented; evidence pending on `6f5c818` |
+| P1-4 | Queue pagination | `server/internal/domain/v4ops/repository.go` (`LIMIT 100` / `LIMIT 200`) | NOT_STARTED — no approved decision on page size/API contract; deliberately deferred |
+| P1-5 | Audit + notification rows on the existing endpoints | `v4ops` — not written | NOT_STARTED — semantics for the new workflow wait for the state machine (B-1); only "submitted" and "reviewed" are established |
+
+### 15.4 Findings from execution
+
+| # | Finding | Evidence | Status |
+|---|---|---|---|
+| X-1 | `cmd/migrate` ran 124 as the runtime app role; `ALTER TABLE ... FORCE ROW LEVEL SECURITY` failed with `must be owner of table guide_external_admissions` (SQLSTATE 42501) | CI job 156109171548 log | FIXED in `6f5c818` (124 routed through the maintenance pool; pinned in `main_test.go`) |
+| X-2 | The 107 validator checks only `len(student_mobile) == 10`, so a 10-character non-numeric mobile is accepted and inserted | `v4ops/handler.go:417`; CI job 156109171394 panic in the characterization test | Pinned by test (`TestCreateExternalAdmissionAcceptsTenDigitMobileWithoutDigitCheck`); the rule change is a Phase 3 decision (API contract change) |
+| X-3 | Vercel still reports "Deployment was blocked" on `main` | check run on `6f5c818` | BLOCKED (dashboard-owned) |
+| X-4 | Graphify wiki job still needs an LLM key (`--code-only` alternative documented in §2 F-2) | CI run | Not fixed — non-gating |
+
+### 15.5 Tests executed (CI on `aarvethu/aarvethu`)
+
+| Run | Commit | Result |
+|---|---|---|
+| `2b4b944` | merge + Phase 0/1a | `make verify` FAILED (Go unit test panic in the new characterization test); model-e2e FAILED (migration 124 owner-pool); Vercel blocked; migrations check passed; simulate passed |
+| `6f5c818` | fix | awaiting results (see §15.4 X-1/X-2) |
+
+No command has been executed locally in this session (no shell on this device);
+every result above comes from an executed GitHub Actions run.
+
+### 15.6 Commits
+
+| Commit | Purpose |
+|---|---|
+| `9ebb470` | remove audit logs/audit docs from the admin console UI (Phase 0 P0-1) |
+| `75ccf14` | Phase 0 test infrastructure + Phase 1a RLS hardening |
+| `2b4b944` | merge `origin/main` (CHANGELOG conflict resolved: both entries kept) |
+| `6f5c818` | 124 owner-pool routing + corrected characterization test |
+
+### 15.7 Remaining blockers
+
+- **B-1** — the approved business decisions (D-1…D-16) are still not written in
+  the repository; Phase 2 cannot start without them.
+- **B-4** — Vercel deployment blocked (dashboard access required).
+- **B-5** — production migration level unknown; 124 is provisional until
+  `go run ./cmd/migrate/ --verify` runs against production.
+- **Credit-lifecycle spec (§14.4)** — reserve/capture/release semantics, lot
+  restoration, expiry and partial-failure behaviour must be specified before
+  any ledger code.
