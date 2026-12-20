@@ -1,0 +1,202 @@
+name: Commercial model — build, simulate, e2e
+
+# The AARVETHU College Partner Commercial Model 2027–28 (migrations 118/119)
+# is proved three ways on GitHub, because this device has no shell:
+#
+#   build     Go build of the whole server + the shipped Next.js build.
+#   simulate  The pure-Go policy simulation (no database): the deduction split
+#             over every fee from ₹0 to ₹10,000, the campaign budget never
+#             overspending, the Founding 100 contract override, and a balanced
+#             month on both ledgers.
+#   e2e       A real Postgres 16 + Valkey 8 stack (the docker-compose image
+#             and credentials), every migration and the seed applied through
+#             `go run ./cmd/migrate --local`, then the real HTTP API driven
+#             as the seeded student, college and super admin.
+#
+# `make verify` stays the unit gate (.github/workflows/verify.yml); this
+# workflow adds the database-backed end-to-end evidence the unit gate cannot
+# produce.
+on:
+  pull_request:
+  push:
+    branches:
+      - 'ai/**'
+      - 'feat/**'
+      - 'fix/**'
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: model-e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+  NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api' }}
+  NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000' }}
+
+jobs:
+  build:
+    name: Build (server + web)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Go build
+        run: cd server && go build ./...
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: client/web/package-lock.json
+      - name: Web install + build
+        run: cd client/web && npm ci && npm run build
+
+  simulate:
+    name: Simulate the commercial model
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Policy simulation (no database)
+        run: cd server && go test ./internal/simulation/... -v -count=1
+
+  e2e:
+    name: End-to-end (Postgres 16 + Valkey 8 + HTTP API)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # The same images and credentials as docker-compose.yml, so the CI stack
+    # is the local stack rather than a second, different one.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: aarvethu
+          POSTGRES_PASSWORD: aarvethu
+          POSTGRES_DB: aarvethu
+          POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C.UTF-8'
+        ports:
+          - '5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U aarvethu -d aarvethu"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports:
+          - '6379:6379'
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # A development stack: ENV=development makes the external integration
+      # keys (R2, payment gateway) optional, so the mock gateway runs. The
+      # JWT secret is a throwaway literal (never a real secret) — the e2e test
+      # signs its own access tokens with it.
+      ENV: development
+      DB_DSN: postgres://aarvethu_app:aarvethu@localhost:5432/aarvethu?sslmode=disable
+      DB_MAINT_DSN: postgres://aarvethu:aarvethu@localhost:5432/aarvethu?sslmode=disable
+      VALKEY_ADDR: localhost:6379
+      VALKEY_PASSWORD: ''
+      VALKEY_TLS: 'false'
+      JWT_SECRET: ci-e2e-throwaway-jwt-secret-32bytes
+      AARVETHU_E2E: '1'
+      # 113_v4_college_directory_seed.sql is a ~50 MB data seed that takes
+      # minutes on a fresh database; the runner's 30s whole-run deadline
+      # killed it mid-apply. The e2e stack is a throwaway CI database, so
+      # raise the deadline for these runs only.
+      MIGRATE_TIMEOUT_SECONDS: '900'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Create the runtime app role
+        run: |
+          PGPASSWORD=aarvethu psql -h localhost -U aarvethu -d aarvethu -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'aarvethu_app') THEN
+              CREATE ROLE aarvethu_app LOGIN PASSWORD 'aarvethu';
+            END IF;
+          END $$;
+          GRANT USAGE, CREATE ON SCHEMA public TO aarvethu_app;
+          -- 001_extensions.sql and 002_enums.sql run as the app role (they are
+          -- not owner-pool migrations): citext/pgcrypto are trusted extensions
+          -- needing CREATE on the database, and the enums are created in the
+          -- public schema, whose CREATE privilege PostgreSQL 15+ no longer
+          -- grants to PUBLIC. The superuser installs the extensions up front so
+          -- 001 is a no-op whatever role ordering the runner picks.
+          GRANT CREATE ON DATABASE aarvethu TO aarvethu_app;
+          CREATE EXTENSION IF NOT EXISTS citext;
+          CREATE EXTENSION IF NOT EXISTS pgcrypto;
+          SQL
+      - name: Apply every migration + the seed (local stack)
+        run: |
+          set -euo pipefail
+          cd server
+          go build -o /tmp/aarvethu-migrate ./cmd/migrate
+          psql_su() {
+            PGPASSWORD=aarvethu psql -h localhost -U aarvethu -d aarvethu -v ON_ERROR_STOP=1 "$@"
+          }
+
+          # The owner-pool data repairs 067 and 070 reference the five demo
+          # colleges by id, and the seed that creates them runs at the END of a
+          # --local run — so on a fresh database the repairs' INSERTs would
+          # violate their FK to catalog.colleges. Apply the files one by one
+          # and, immediately before 067, insert placeholder rows for those five
+          # ids; the seed TRUNCATEs catalog.colleges afterwards and writes the
+          # real demo data.
+          PLACEHOLDERS="INSERT INTO catalog.colleges (id, name, short_name, college_code, institution_type, ownership, state, city) VALUES
+            ('11111111-0000-0000-0000-000000000001','CI placeholder 1','CI1','ARV-CLG-00000001','Engineering College','Private','Tamil Nadu','Coimbatore'),
+            ('22222222-0000-0000-0000-000000000002','CI placeholder 2','CI2','ARV-CLG-00000002','Engineering College','Government','Tamil Nadu','Salem'),
+            ('33333333-0000-0000-0000-000000000003','CI placeholder 3','CI3','ARV-CLG-00000003','Degree College','Private','Tamil Nadu','Salem'),
+            ('44444444-0000-0000-0000-000000000004','CI placeholder 4','CI4','ARV-CLG-00000004','Degree College','Private','Tamil Nadu','Coimbatore'),
+            ('55555555-0000-0000-0000-000000000005','CI placeholder 5','CI5','ARV-CLG-00000005','Degree College','Private','Tamil Nadu','Coimbatore')
+            ON CONFLICT (id) DO NOTHING;"
+
+          for f in migrations/*.sql; do
+            base="$(basename "$f")"
+            if [ "$base" = "067_public_college_profile_backfill.sql" ]; then
+              psql_su -c "$PLACEHOLDERS"
+            fi
+            if [ "$base" = "105_v4_public_guide_offer_profile.sql" ]; then
+              # 105 (and 111/115) re-create crm.fn_public_guide_offers, which
+              # reads platform.users.display_name. No migration before 105
+              # creates that column (120 declares it, too late for a fresh
+              # database), so add it here — exactly as the live database
+              # carries it — before the function body is compiled.
+              psql_su -c "ALTER TABLE platform.users ADD COLUMN IF NOT EXISTS display_name TEXT;"
+            fi
+            if ! /tmp/aarvethu-migrate --local --only="$base" >/tmp/migrate.log 2>&1; then
+              echo "::error::migration $base failed"
+              tail -n 40 /tmp/migrate.log
+              # The runner logs only the ERROR message; psql prints the LINE
+              # and position. The failed file rolled back, so the re-run is
+              # safe and shows where it broke.
+              psql_su -f "$f" || true
+              exit 1
+            fi
+            echo "applied $base"
+          done
+
+          # The seed (TRUNCATE + demo data) runs as the maintenance role, the
+          # same pool the runner uses for seed files.
+          psql_su -f seed/seed.sql >/dev/null
+          echo "seed applied"
+      - name: End-to-end commercial model
+        run: cd server && go test -tags=e2e ./internal/e2e/... -v -count=1

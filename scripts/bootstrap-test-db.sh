@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/bootstrap-test-db.sh — rebuild the THROWAWAY PostgreSQL database the
-# //go:build integration suites run against (AGENTS.md §8.1).
+# //go:build integration suites run against (AGENTS.md §9.1).
 #
 # It never touches a shared or production database: the target must be a
 # database whose name ends in `_verify` on a loopback host. Every object comes

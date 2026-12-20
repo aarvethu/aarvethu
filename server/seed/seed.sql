@@ -18,6 +18,7 @@
      student.student_academic, student.student_personal, student.student_profiles,
      catalog.college_food_menu, catalog.college_food, catalog.college_hostel,
      catalog.college_placement, catalog.college_admission, catalog.course_fees,
+     catalog.college_contract_terms,
      catalog.courses, catalog.reviews, catalog.college_infra, catalog.college_bank_details,
 catalog.college_representative, catalog.college_legal, catalog.colleges,
     catalog.college_card_clicks,
@@ -106,7 +107,11 @@ catalog.college_representative, catalog.college_legal, catalog.colleges,
      ('score_bonus_config', '{"rating_weight": 40, "completion_weight": 30, "engagement_weight": 10, "verified_weight": 20, "seat_update_streak": {"points": 2, "cap": 6, "expiry_days": 90}, "sla_fast_response": {"points": 1, "cap": 5, "expiry_days": 90}, "admission_secured": {"points": 5, "expiry_days": 365}}', 'AARVETHU score bonus factors'),
      ('score_cycle_reset', '{"month": 1, "day": 1}', 'Yearly cancellation-cycle reset date'),
      ('support_contact', '{"email": "support@aarvethu.com", "phone": "+91-XXXXXXXXXX"}', 'Support contact shown to suspended colleges'),
-     ('payout_cycle', '{"days": 7}', 'College payout cycle length in days');
+     ('payout_cycle', '{"days": 7}', 'College payout cycle length in days'),
+     -- AY 2027–28 College Partner Commercial Model (migration 118): the row
+     -- the TRUNCATE above wipes, seeded back so the local/CI stack runs the
+     -- same money rulebook as a migrated database.
+     ('pricing_master', '{"student_platform_fee": 0, "guidance_fee_to_student": 0, "cancellation_refund_pct": 60, "credit_validity_days": 365, "min_credit_purchase": 2000, "application_service_charge": 250, "confirmed_admission_charge": 750, "guide_free_leads_per_month": 10, "pilot_start_date": "2027-04-01", "pilot_months": 3, "settlement_days": {"application": 5, "admission": 3}, "ad_click_prices": {"sponsored_search": 25, "course_promotion": 40, "regional_promotion": 50, "homepage_featured": 75, "premium_homepage_banner": 100}, "lead_credit_tiers": {"standard": 500, "high_intent": 1000, "exclusive": 1500, "priority_exclusive": 2000}}', 'Platform pricing master: platform charges, credit purchase floor, click price card, settlement days, refund, credit validity, pilot window and lead tier prices');
  
  -- ═══ Colleges ═══
  INSERT INTO catalog.colleges (id, name, short_name, college_code, institution_type, ownership, state, city, district, locality, pin, address, website, official_email, official_phone, alt_phone, established_year, partner_status, rating, reviews_count, score, sponsored, startup_flags, career_flags, industry_flags, panorama_scenes, scholarships, correction_note, description, students_count, linkedin_url, twitter_url, instagram_url, youtube_url, facebook_url, image_url, suspend_reason, logo_url)

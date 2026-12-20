@@ -30,7 +30,9 @@ export function CtaBand({
         </p>
       )}
       <div className="mt-6">
-        <Btn onClick={onAction}>{actionLabel}</Btn>
+        {/* Primitive 5 — the band's one conversion CTA is the only magnetic
+            target on a public page: a subtle pull, never on a destructive act. */}
+        <Btn magnetic onClick={onAction}>{actionLabel}</Btn>
       </div>
       {children}
     </div>

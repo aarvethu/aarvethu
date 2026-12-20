@@ -4104,3 +4104,29 @@ shaped like the real ones, and a failed read renders `—` in each value instead
 a fabricated count. The three former fixed trust claims are gone because the
 request was for exact current numbers only. No server, route, migration, env or
 dependency changed, and no new mock was added.
+
+
+### §6.1bp Audit Docs tab — read-only audit artefacts in the admin console
+
+The four audit documents written for the external-admission verification and
+student-benefits module (`docs/audit/*.md`) are now reachable from the Super
+Admin console instead of living only in the repository:
+
+- **Tab** `audit-docs` sits next to `auditlogs` in the `Safety` sidebar group
+  (`ADMIN_SHELL.nav`, `nav-config.ts`) and in `AdminArea.TABS`
+  (`admin-area.tsx`), so `/admin/dashboard?tab=audit-docs` deep-links to it.
+- **Panel** `features/admin/audit-docs-panel.tsx` (client component, no fetch,
+  no new endpoint): four `Card` entries, each with the document title, its
+  `docs/audit/<file>` path, a one-line purpose, three coverage badges, a
+  `Read-only` badge and an "Open document" link that opens the static Markdown
+  mirror in a new tab (`target="_blank" rel="noopener noreferrer"`). Header
+  carries the `InfoButton` (`admin.audit-docs`, added to `help-content.ts`);
+  the panel states that `docs/audit/` is the source of truth and that the
+  documents are planned work.
+- **Mirrors** `client/web/public/docs/audit/*.md` are byte-for-byte copies of
+  the four `docs/audit/` files (copied, not retyped), served statically so the
+  deployed web root (`client/web`) can open them without an API route or a
+  runtime read outside its root. Re-copy them whenever a document changes.
+- Nothing here reads or writes platform data; no server route, migration, env
+  var, dependency or API contract changed. The admin tab set is now 32
+  (31 + `audit-docs`).

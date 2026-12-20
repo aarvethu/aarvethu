@@ -6,6 +6,412 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-20 — Merge flat-console UI pass onto latest main
+
+**Request.** Update the local codebase to `origin/main` and merge the
+`ai/main-sync-update` flat-bordered-console UI pass into `main` securely.
+
+**Files.** Conflict resolutions in `AGENTS.md`,
+`client/updatedwebui/src/styles.css`, `client/web/src/styles/globals.css`,
+`client/web/src/components/ui/index.tsx`,
+`client/web/src/components/ui/student-stats.tsx`,
+`client/web/src/features/admin/pricing-panel.tsx`,
+`client/web/src/features/college/tabs/billing.tsx`,
+`client/web/src/lib/use-spotlight.ts` and
+`client/updatedwebui/src/lib/use-spotlight.ts`; reference updates in
+`Makefile`, `server/cmd/contractgen/main.go`,
+`server/internal/platform/http/errors_test.go`,
+`server/internal/platform/middleware/auth_test.go`,
+`server/internal/integration/harness/harness.go`,
+`scripts/bootstrap-test-db.sh` and `client/web/src/lib/api-client.ts`.
+
+**What.** Kept both the Mandatory Engineering Change Protocol (§8) and the
+Verification constitution (renumbered §9, with its references updated);
+adopted main's newer craft scale primitives and elevation/spotlight vars while
+keeping the branch's opt-in `.aur-interactive` transition; preserved main's
+ref forwarding on `Btn`, `AnimatedNumber` count-ups and the newer pricing and
+fee-settlement copy while retaining the branch's medium-weight flat headings;
+kept the branch's `framer-motion` `AnimatedNumber` and hook imports together
+with main's `useBillingMonthly`.
+
+**Why.** The branch and main both added UI craft layers, documentation
+sections and billing/pricing sections; a blind side-pick would have dropped
+either the verification rules or main's newer motion/elevation primitives.
+
+**Preserved.** No payload, validation, consent, session, permission or API
+contract change. `make verify` passes after the merge (Go build/vet/tests,
+migration check, contracts check, web build/tsc/lint, mobile tsc/lint/jest and
+bundle budget). The unpushed UI commit remains on the branch history; nothing
+was pushed to `main` from this terminal.
+
+---
+
+## 2026-12-19 — External-admission audit pack + read-only Audit Docs console tab
+
+**Request.** Produce a requirements-to-codebase mapping, impact analysis,
+unresolved-decisions file and implementation/test plan for the proposed
+external-admission verification + 500-credit student-benefits module
+(investigation only, no code changes), then surface those documents in the
+Super Admin console.
+
+**Files.** New: `docs/audit/AARVETHU_REQUIREMENTS_TO_CODEBASE_MAPPING.md`,
+`docs/audit/AARVETHU_EXTERNAL_ADMISSION_IMPACT_ANALYSIS.md`,
+`docs/audit/AARVETHU_UNRESOLVED_BUSINESS_DECISIONS.md`,
+`docs/audit/AARVETHU_IMPLEMENTATION_AND_TEST_PLAN.md`;
+`client/web/src/features/admin/audit-docs-panel.tsx`;
+`client/web/public/docs/audit/*.md` (static copies of the four documents).
+Modified: `client/web/src/features/admin/admin-area.tsx` (new `audit-docs` tab),
+`client/web/src/components/nav-config.ts` (Safety-group sidebar entry),
+`client/web/src/features/admin/help-content.ts` (`admin.audit-docs`),
+`docs/client-web-architecture.md` (§6.1bp), `docs/README.md` (index row).
+
+**What.** The four audit documents record, with `file:line` evidence and an
+explicit status per requirement, what exists today for guide-recorded external
+admissions (migration 107 table, guide/support API, no credit charge, no
+audit/notification, no membership), what must be built (purchased-lot charge,
+student linking/consent, evidence upload, review reason/state, benefits
+activation), and the open business decisions. The admin console gains an
+`audit-docs` tab that lists the four documents as cards and opens each static
+Markdown mirror in a new tab; it reads no API and writes no data.
+
+**Why.** The audit work must be discoverable in the shipped app without an API
+route or a runtime read outside the web root.
+
+**Preserved.** No server route, migration, contract, env var or dependency
+changed; the tab is read-only. The documents are planning artefacts — nothing
+has been implemented from them.
+
+**Roadmap blocker.** The decision list (charge timing, refunds, dedupe, evidence
+retention, benefit scope) must be settled before any implementation work.
+
+---
+
+## 2026-12-06 — Add the repository-wide system investigation report (documentation only)
+
+**Request.** Exhaustive read-only discovery of every user-facing and
+non-user-facing flow in AARVETHU, returned as a structured report, and then —
+per the follow-up decision — keep the report as repo documentation only, wired
+into no product view, button or navigation.
+
+**Files.** New: `aarvethu-changes/AARVETHU_System_Investigation_Report.md`
+(source-of-record copy, 683 lines), this entry. Unmodified: everything else —
+no application code, migration, test, config or Graphify output was touched.
+
+**What.** The report documents, with `file:line` evidence and an explicit
+fact/inference/unknown split: the application inventory (shipped Go API +
+Next.js web + Android student app; TanStack `updatedwebui` and the HTML
+prototype as reference-only), the six-role inventory and auth/registration
+paths per role, the complete visual catalogue (every shipped web route, all
+four console tab sets, the mobile student screens), the per-role journey
+catalogue, the non-visual system flows (middleware chain, CSRF/Auth exemption
+lists, OTP lifecycle across Vercel and the Go mint bridge, RLS transaction
+model, rate-limit classes, incident/audit/cleanup jobs, integrations), a
+UI→API→service→table traceability set, the permission matrix, the entity
+lifecycle catalogue, a flow-health classification (mock money paths, dev OTP,
+DigiLocker disabled, `updatedwebui` drift, unwired web tests), and the
+unknowns list (live dashboard env, applied-migration state, per-table RLS
+text).
+
+**Why.** Preparation for the coming product/architecture changes: the redesign
+must not overlook existing user journeys, hidden system dependencies, role
+restrictions or downstream effects. `aarvethu-changes/` is the folder the repo
+already uses for target specs and audit material, so the report lives beside
+them; the internal endpoint/permission/risk detail is deliberately **not**
+surfaced in the shipped web or mobile UI.
+
+**Preserved.** The investigation's read-only constraint for the application:
+the report records behaviour and fixes nothing; no migration was applied, no
+database touched, no Graphify configuration changed. The scratchpad copy
+remains in the producing chat's Artifacts.
+
+**Roadmap blocker.** Nothing new; the report restates the existing ones (mock
+gateway cutover, `OTP_MOCK_ENABLED` dashboard verification, web test runner,
+generated API contract).
+
+---
+
+## 2026-12-06 — Batch 1: knowledge foundation docs (USER_FLOWS, SYSTEM_FLOWS, API_CONTRACTS, AUTH, RISKS, ADRs)
+
+**Request.** Implement the three-layer engineering foundation (Batch 0 and
+Batch 1) using the existing repository: role-based user flows, end-to-end
+system flows, cross-client API contracts, auth/authorization documentation,
+ADR and risk records, and a documentation index — as additive docs with no
+application-code change.
+
+**Files.** New: `docs/USER_FLOWS.md`, `docs/SYSTEM_FLOWS.md`,
+`docs/API_CONTRACTS.md`, `docs/AUTH_AND_AUTHORIZATION.md`, `docs/RISKS.md`,
+`docs/decisions/README.md`,
+`docs/decisions/ADR-0001-three-layer-engineering-foundation.md`.
+Modified: `docs/README.md` (index rows, 2026-12-06 verified date, contracts
+discrepancy resolved), `AGENTS.md` (§8 Phase 1/5 point at the new docs), this
+entry.
+
+**What.** Every flow row carries an explicit status: VERIFIED (`file:line` read
+this session — `server/internal/router/router.go`, `client/web/src/lib/roles.ts`,
+`Makefile`, `.github/workflows/*.yml`), DOCUMENTED (dated repo docs, cited
+section) or UNVERIFIED. The docs point to `docs/server-architecture.md` §5 and
+`docs/db-schema.md` for endpoint/schema detail instead of duplicating them, and
+`docs/README.md` now indexes the whole knowledge base. Risk register flags
+the dev OTP mock and the mock payment gateway as critical items for review,
+without changing them (R-01 … R-04 critical, High/Medium/Low below).
+
+**Why.** The audit found no single place mapping a role journey to its
+component, endpoint, service and tables, no contracts doc, and no recorded
+decisions or risks — so changes could not be scoped safely.
+
+**Preserved.** No application code, migration, test or config changed. All
+existing docs kept; nothing was overwritten (the index was extended, only the
+contracts discrepancy was marked resolved).
+
+**Roadmap blocker.** The docs describe checks not yet wired: `client/web` unit
+tests have no runner, `cmd/rls_test` is manual, `make gen-types` is a no-op
+(Batch 3). The Graphify CLI graph is rebuilt in CI on `main`
+(`graphify.yml`), not on this branch.
+
+---
+
+## 2026-12-06 — Mandatory Engineering Change Protocol in the agent rules
+
+**Request.** Pull from the remote, switch to `main`, and add the six-phase
+Mandatory Engineering Change Protocol to the agent rules so every future change
+is investigated, planned, approved, validated and documented.
+
+**Files.** `AGENTS.md` (new §8 + a pointer in the header), `CLAUDE.md` (one
+pointer bullet under Claude Code specifics), this entry.
+
+**What.** `AGENTS.md` §8 records the protocol in agent-readable form:
+Phase 1 investigation (the `docs/` map, the domain/feature folders, Graphify via
+the `explore` subagent, affected tables/policies and user journeys, breaking
+change risks, read-only), Phase 2 change planning (the eleven specification
+items, **no code until the user approves**), Phase 3 controlled implementation
+(approved scope only, forward-only migrations, backward compatibility, never
+weaken a security policy, no unrelated refactoring), Phase 4 validation (the
+`make verify` gate and `make verify-probe`, e2e, the three-layer permission
+check, manual RLS and migration checks, honest reporting of failed/skipped
+tests), Phase 5 knowledge synchronization (each doc, ADRs, regression tests,
+Graphify — only when actually done), and Phase 6 release readiness (the five
+blockers and the final change report). `CLAUDE.md` keeps its single-source
+rule and only points at §8.
+
+**Why.** The audit found no recorded process for changes: docs, graphs and tests
+drift because nothing requires them to be updated together, and mock OTP/payment
+paths plus manual migrations make "done" easy to overstate.
+
+**Preserved.** Every existing rule is unchanged: V4.0 precedence (§0.0), the
+`make verify` gate (§4, §7), manual append-only migrations (§3.10), end-to-end
+type safety (§3.15), the Graphify subagent rule (§6), and the `CLAUDE.md` /
+`AGENTS.md` relationship (edit `AGENTS.md`, point from `CLAUDE.md`).
+
+**Roadmap blocker.** The protocol names checks that are still unwired: the ten
+`client/web` unit tests have no runner, `cmd/rls_test` is manual, and
+`make gen-types` is a no-op. Wiring them is a separate approved change.
+
+---
+
+## 2026-12-17 — Fresh-database migration chain + commercial-model CI green
+
+**Request.** Get the build, the simulations and the database-backed e2e green
+in GitHub CI and land the AY 2027–28 work on `main` without conflicts.
+
+**Files.** `server/migrations/120_v4_users_display_name.sql`,
+`server/migrations/121_v4_college_earnings_insert_grant.sql`,
+`server/migrations/122_v4_college_fee_readers.sql`,
+`server/migrations/123_v4_college_score_events_grants.sql`,
+`server/migrations/119_v4_partner_contract_terms.sql`,
+`server/migrations/115_v4_guide_billing_model.sql`,
+`server/cmd/migrate/{main.go,main_test.go}`,
+`.github/workflows/{model-e2e.yml,migrations.yml}`,
+`server/internal/e2e/commercial_model_e2e_test.go`,
+`server/internal/domain/admissions/repository.go`,
+`server/internal/simulation/commercial_model_test.go`, this entry.
+
+**What.** The e2e job now applies migrations one file at a time so the fresh
+database matches what the live one has: placeholder rows for the five demo
+colleges before the 067/070 data repairs (the seed TRUNCATEs them afterwards),
+`platform.users.display_name` before 105 (migration 120 declares it too), and
+trusted-extension/schema-privilege grants for the app role. The simulation's
+pause-at-zero assertion was corrected (the click that spends the last credit is
+the one that pauses the campaign), and the seed runs as the maintenance role
+after the migration loop. 113 (a ~50 MB data seed) gets a raised run deadline
+(`MIGRATE_TIMEOUT_SECONDS`), and 115's `fn_guide_free_leads_used` body lost the
+stray backtick and gained the missing closing parenthesis that made it a SQL
+syntax error, while its credit-lots backfill names `expires_at` in the
+subselect (the column name resolved to the target table and failed 42703).
+119 qualifies `public.CITEXT` (its function's `search_path` omits `public`),
+the e2e fixture withdraws an earlier live application before inserting one
+(`uq_apps_active` allows one live row per student/college/course), and the
+Migrations guard compares a branch push against its merge base with main
+instead of the previous commit of the same branch. 121 grants INSERT on
+`catalog.college_earnings` to the app role: 053 gave the payment path the
+`earnings_student_insert` policy but no migration ever granted the table
+privilege (059 granted SELECT only), so the first paid fee failed 42501 on a
+database built from the chain; `cmd/migrate` routes 121 through the owner
+pool because only the table owner may grant. The earnings INSERT is a plain
+INSERT without `ON CONFLICT (payment_id) DO NOTHING`: under the student's
+FORCE-RLS session that clause failed the INSERT check (42501) even though
+the new row satisfies `earnings_student_insert`; `HasPaidPayment` and
+`uk_earnings_payment` keep it idempotent. 122 adds the SECURITY DEFINER
+readers `catalog.fn_college_application_fee` / `…_admission_fee` and the
+payment path reads the college's listed fees through them: as the student
+session the payment cannot read `catalog.college_admission` for a college
+that is not yet published, so the fee silently collapsed to the ₹1 schema
+minimum (same reason 027 reads cutoffs through a definer). 123 grants SELECT
+(and INSERT) on `catalog.college_score_events` to the app role: 052 gave the
+student the INSERT policy and the SECURITY DEFINER writer, but never granted
+the table privilege, so the score dedup read after an admission payment
+failed 42501. The same migration grants SELECT on
+`catalog.college_card_clicks` (057 created it under the owner pool and
+granted only its definer click writer), which the sponsor console aggregates.
+The e2e `pay` helper expects 201 Created (the handler answers 201 for a paid
+fee).
+
+**Why.** A database built from `cmd/migrate --local` alone could not get past
+067 or 105, so the e2e could never run; these are the minimum additions needed
+for the chain to reach 119 and the seed. 115 could never have applied at all
+(42601 at parse), so its typo repair is exempted by name in the Migrations
+guard (`UNAPPLIED_REPAIRS`); every other modified migration still fails it.
+
+**Preserved.** Applied migrations 067/070/105/111 are never edited; 120 is
+additive and idempotent; the production schema is unchanged (the column already
+exists where those migrations applied).
+
+---
+
+## 2026-12-15 — Founding 100 contract terms + CI (build, simulate, e2e)
+
+**Request.** Close the two blockers the 2027–28 model left open (except the
+mobile app): implement Founding 100 contractual grandfathering as real code,
+and use GitHub CI to run the end-to-end test, the policy simulations and the
+build.
+
+**Files.** `server/migrations/119_v4_partner_contract_terms.sql`,
+`server/seed/seed.sql`, `server/cmd/migrate/{main.go,main_test.go}`,
+`server/internal/admin/{contracts.go,contracts_test.go,handler.go}`,
+`server/internal/domain/admissions/{payment_service.go,repository.go}`,
+`server/internal/domain/sponsor/{model.go,repository.go,service.go}`,
+`server/internal/domain/guide/{repository.go,wallet_service.go}`,
+`server/internal/domain/billing/repository.go`,
+`server/internal/domain/catalog/college_portal_repository.go`,
+`server/internal/domain/trustscore/repository.go`,
+`server/internal/simulation/{commercial_model.go,commercial_model_test.go}`,
+`server/internal/e2e/{doc.go,commercial_model_e2e_test.go}`,
+`client/web/src/features/admin/{partner-contracts-panel.tsx,admin-area.tsx}`,
+`.github/workflows/model-e2e.yml`, this entry.
+
+**What.** Migration 119 adds `catalog.college_contract_terms` — one row per
+college partner holding only the money terms it agreed (a NULL column falls
+back to `pricing_master`) with an effective window — plus the college-aware
+money readers `crm.fn_platform_charge_for`, `crm.fn_min_credit_purchase_for`,
+`catalog.fn_ad_click_price_for`, `catalog.fn_ad_placements_for` and
+`catalog.fn_settlement_days_for`, redefines
+`catalog.fn_sponsor_campaign_create` to price from the contract, and adds the
+super-admin writers `catalog.fn_college_contract_terms_set` /
+`…_clear`. Every money reader now resolves contract → platform, so a Founding
+100 partner keeps its agreed charge, click price, minimum purchase and
+settlement lock without touching the platform price for everyone else.
+`/api/admin/partner-contracts` (GET admin/support, PUT/DELETE super admin,
+audited) and the Super Admin **Contracts** tab manage the terms; the college
+Sponsor console reports its `contract_ref`. The seed re-seeds `pricing_master`
+(its TRUNCATE wiped it) and truncates the new table. A pure-Go
+`internal/simulation` package simulates the fee sweep, campaign spend,
+contract override and a balanced month; an `e2e`-tagged test in
+`internal/e2e` drives the real router over a migrated, seeded Postgres + Valkey
+as the seeded student, college and super admin (fee split, billing console,
+monthly statement, price card, ₹2,000 floor, campaign lifecycle, contract
+apply → clear, support-role refusal). `.github/workflows/model-e2e.yml` runs
+the build (Go + Next.js), the simulations and the database-backed e2e.
+
+**Why.** The policy's last line for existing partners is a promise the code
+could not keep without a contract row; the pre-existing non-retroactivity now
+has somewhere to be recorded, and the whole model is checked in CI rather than
+by hand.
+
+**Preserved.** Nothing is re-priced retroactively (existing leads, campaigns,
+payments and earnings keep their stamped price); the platform prices, the sandbox
+mock gateway, the lead tiers, pilot window, 365-day credit validity and 60%
+refund are untouched; the mobile app is deliberately out of scope.
+
+**Roadmap blocker.** Real payment-gateway settlement, lead-pricing enforcement
+and refund authority remain the open decisions recorded in the V4 audit; the
+mobile app still runs the legacy ₹250-on-top economics.
+
+---
+
+## 2026-12-14 — College Partner Commercial Model 2027–28 (deduction model)
+
+**Request.** Implement the AARVETHU – College Partner Commercial Model 2027–28
+for the shipped web consoles, Go server and database: student pays the
+college's listed fee only, AARVETHU deducts its service charge from that fee
+(₹250 application / ₹750 admission), minimum credit purchase ₹2,000, the five
+advertisement products with their ₹25 / ₹40 / ₹50 / ₹75 / ₹100 per-click price
+card, the settlement windows swapped to 5-day application / 3-day admission,
+and a monthly consolidated billing report.
+
+**Files.** `server/migrations/118_v4_college_partner_commercial_model.sql`,
+`server/cmd/migrate/main.go`, `server/cmd/migrate/main_test.go`,
+`server/internal/admin/{pricing.go,pricing_test.go}`,
+`server/internal/domain/admissions/{payment_service.go,repository.go}`,
+`server/internal/domain/sponsor/{model.go,repository.go,service.go,service_test.go}`,
+`server/internal/domain/guide/{repository.go,wallet_service.go}`,
+`server/internal/domain/billing/{model.go,repository.go,service.go,handler.go}`,
+`server/internal/domain/catalog/college_portal_repository.go`,
+`client/web/src/features/admin/{pricing-panel.tsx,sponsor-campaigns-panel.tsx}`,
+`client/web/src/features/support/sponsor-campaigns-panel.tsx`,
+`client/web/src/features/college/{hooks.ts,tabs/billing.tsx,tabs/sponsor.tsx}`,
+`client/web/src/features/guide/tabs/wallet.tsx`,
+`client/web/src/features/student/application-card.tsx`,
+`client/web/src/components/{apply-wizard.tsx,payment-modal.tsx}`,
+`client/web/src/lib/admissions-constants.ts`,
+`client/web/src/features/college/profile/required-fields.ts`,
+`client/web/src/app/{membership/page.tsx,faqs/page.tsx,fees/layout.tsx}`, this
+entry.
+
+**What.** Migration 118 seeds `pricing_master` with `min_credit_purchase`
+(2,000), `application_service_charge` (250), `confirmed_admission_charge`
+(750), `ad_click_prices` (five products), `settlement_days`
+(application 5 / admission 3) and retires `student_platform_fee` to 0, then
+adds the SECURITY DEFINER readers `crm.fn_platform_charge(TEXT)`,
+`crm.fn_min_credit_purchase()`, `catalog.fn_ad_click_price(TEXT)`,
+`catalog.fn_ad_placements()` and `catalog.fn_settlement_days(TEXT)`. The
+campaign placement CHECK accepts the five ad products (the three V16
+placements stay readable as legacy and are no longer creatable), and
+`catalog.fn_sponsor_campaign_create` prices a campaign from the ad price card
+instead of `sponsor_config.click_price`. Payments charge the college's listed
+fee as the whole amount and split it
+`platformFee = min(charge, amount) / collegeFee = amount − platformFee` in both
+`catalog.college_earnings` rows. Both wallets enforce the configured ₹2,000
+minimum credit purchase. The settlement lock now reads
+`catalog.fn_settlement_days` in billing and the college portal. Billing gains
+`GET /api/college/billing/monthly?month=YYYY-MM` and the Billing tab renders
+the monthly consolidated statement (credits bought/spent, purchase invoices,
+college settlement, AARVETHU charges deducted, payouts) with an Excel export.
+The Super Admin Pricing panel edits the two charges, the purchase floor, the
+five click prices and the two settlement windows; the college Sponsor tab
+renders the price card from the server and its top-up floor from config. Every
+student-facing total, receipt line and the Membership/FAQ/Fees copy now state
+that the student pays the college's listed fee only and the charge is deducted
+from it.
+
+**Why.** The pasted policy's example (₹10,000 admission fee → AARVETHU deducts
+₹750, settles ₹9,250) is a deduction, not a student surcharge, so the old flat
+₹15 on-top fee was removed rather than raised; prices live in one config row so
+no change needs a deploy.
+
+**Preserved.** Migration 115/117 rows are never re-priced (every price stays
+stamped at creation, which is what keeps the Founding 100 contractual benefits
+untouched), the ₹50 campaign budget floor stays (the ₹2,000 floor is a credit
+purchase minimum), the lead tiers, pilot window, 365-day credit validity, 60%
+refund and separate credit/settlement ledgers are unchanged, the sandbox mock
+gateway still collects no money, and the mobile app's legacy V1.10 economics
+are untouched (mobile parity is a separate pass).
+
+**Roadmap blocker.** Founding 100 grandfathering is a non-re-pricing promise
+today; a partner-level price override would need a partner contract registry.
+Real payment-gateway settlement, lead-pricing enforcement and refund authority
+remain the open decisions recorded in the V4 audit.
+
+---
+
 ## 2026-12-10 — Sponsor Campaign Engine + SVG Flow Guides
 
 **Request.** Implement the V16 sponsor campaign engine (per-click budget only):

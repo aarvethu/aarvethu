@@ -735,7 +735,29 @@ func needsSuperuser(base string) bool {
 		// campaign/billing functions reassigned to neondb_owner, so both route
 		// through the owner pool (same reason as 056/057/115).
 		base == "116_sponsor_campaign_enums.sql" ||
-		base == "117_sponsor_campaigns.sql"
+		base == "117_sponsor_campaigns.sql" ||
+		// 118 (College Partner Commercial Model 2027–28) alters owner-owned
+		// system.app_config and catalog.sponsor_campaigns, creates/redefines
+		// SECURITY DEFINER money readers and campaign create reassigned to
+		// neondb_owner, so it routes through the owner pool (same reason as
+		// 115/117).
+		base == "118_v4_college_partner_commercial_model.sql" ||
+		// 119 creates the FORCE-RLS catalog.college_contract_terms table with
+		// a FK to owner-owned catalog.colleges, redefines SECURITY DEFINER
+		// money readers reassigned to neondb_owner and the campaign create
+		// function, so it routes through the owner pool (same reason as
+		// 115/118).
+		base == "119_v4_partner_contract_terms.sql" ||
+		// 121 grants INSERT on catalog.college_earnings to the runtime app
+		// role; only the owner of the 053-created table may grant on it, so
+		// it routes through the owner pool (same reason as 059/098).
+		base == "121_v4_college_earnings_insert_grant.sql" ||
+		// 122 creates SECURITY DEFINER readers reassigned to neondb_owner and
+		// grants them to the app role; only the owner may do both.
+		base == "122_v4_college_fee_readers.sql" ||
+		// 123 grants SELECT, INSERT on the owner-created
+		// catalog.college_score_events table; only its owner may grant.
+		base == "123_v4_college_score_events_grants.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

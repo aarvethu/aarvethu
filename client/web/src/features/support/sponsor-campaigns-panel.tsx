@@ -23,10 +23,17 @@ import {
   type SupportSponsorCampaign,
 } from './hooks';
 
+// AY 2027–28 advertisement products plus the legacy V16 placements a stored
+// campaign may still carry.
 const PLACEMENT_LABEL: Record<string, string> = {
-  search_top: 'Search top',
-  college_card: 'College card',
-  homepage_premium: 'Homepage',
+  sponsored_search: 'Sponsored search',
+  course_promotion: 'Course promotion',
+  regional_promotion: 'Regional promotion',
+  homepage_featured: 'Homepage featured',
+  premium_homepage_banner: 'Premium homepage banner',
+  search_top: 'Search top (legacy)',
+  college_card: 'College card (legacy)',
+  homepage_premium: 'Homepage (legacy)',
 };
 
 const STATUS: Record<string, { label: string; variant: 'success' | 'warning' | 'danger' | 'info' }> = {

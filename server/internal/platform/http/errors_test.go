@@ -36,7 +36,7 @@ func TestWriteErrorRoleMismatch(t *testing.T) {
 
 // TestWriteErrorPlainShape verifies the default error body is unchanged for an
 // APIError without a code/meta, so existing clients keep the {"error": "..."}.
-// The envelope-parity amendment (constitution §8.3) adds `code` and `message`
+// The envelope-parity amendment (constitution §9.3) adds `code` and `message`
 // additively: clients that read only `error` are unaffected, and new clients
 // get the same discriminator on every non-2xx.
 func TestWriteErrorPlainShape(t *testing.T) {

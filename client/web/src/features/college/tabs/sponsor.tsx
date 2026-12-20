@@ -34,6 +34,7 @@ import type {
   SponsorClick,
   SponsorSummary,
   SponsorCampaign,
+  SponsorPlacement,
   CreateSponsorCampaignInput,
   BillingInvoice,
 } from '@/features/college/hooks';
@@ -47,12 +48,26 @@ const SOURCE_LABEL: Record<string, string> = {
   apply_start: 'Apply start',
 };
 
-// Campaign placement choice: 2–3 word chips only.
-const PLACEMENTS: Array<{ id: string; label: string }> = [
-  { id: 'search_top', label: 'Search top' },
-  { id: 'college_card', label: 'College card' },
-  { id: 'homepage_premium', label: 'Homepage' },
-];
+// Placement labels used before the server price card arrives, or for a
+// placement a stored campaign carries that is no longer offered. The live
+// list and every click price come from the server (summary.placements, read
+// from pricing_master.ad_click_prices) — never hard-coded here.
+const PLACEMENT_FALLBACK: Record<string, string> = {
+  sponsored_search: 'Sponsored search',
+  course_promotion: 'Course promotion',
+  regional_promotion: 'Regional promotion',
+  homepage_featured: 'Homepage featured college',
+  premium_homepage_banner: 'Premium homepage banner',
+  search_top: 'Search top (legacy)',
+  college_card: 'College card (legacy)',
+  homepage_premium: 'Homepage premium (legacy)',
+};
+
+// Default top-up floor: the AY 2027–28 minimum credit purchase (₹2,000). The
+// live floor arrives in summary.min_credit_purchase.
+const FALLBACK_MIN_TOPUP = 2000;
+
+const FALLBACK_MAX_TOPUP = 10000;
 
 const CAMPAIGN_STATUS: Record<
   string,
@@ -73,8 +88,12 @@ function isoDay(offset = 0): string {
   return d.toISOString().slice(0, 10);
 }
 
-function placementLabel(id: string): string {
-  return PLACEMENTS.find((p) => p.id === id)?.label ?? id;
+function placementLabel(id: string, placements: SponsorPlacement[]): string {
+  return (
+    placements.find((p) => p.placement === id)?.label ??
+    PLACEMENT_FALLBACK[id] ??
+    id
+  );
 }
 
 function dayKey(iso: string): string {
@@ -175,14 +194,26 @@ function LedgerCard({ clicks }: { clicks: SponsorClick[] }) {
 }
 
 // CampaignWizard — placement → audience → budget & dates → review/reserve.
-function CampaignWizard({ balance, onDone }: { balance: number; onDone: () => void }) {
+// The placement list and every click price come from the server price card
+// (AY 2027–28: sponsored search ₹25, course promotion ₹40, regional
+// promotion ₹50, homepage featured ₹75, premium homepage banner ₹100).
+function CampaignWizard({
+  balance,
+  placements,
+  onDone,
+}: {
+  balance: number;
+  placements: SponsorPlacement[];
+  onDone: () => void;
+}) {
   const create = useCreateSponsorCampaign();
   const { notify } = useToast();
   const [step, setStep] = useState(0);
   const [error, setError] = useState('');
+  const buyable = useMemo(() => placements.filter((p) => !p.legacy), [placements]);
   const [form, setForm] = useState<CreateSponsorCampaignInput>({
     name: '',
-    placement: 'search_top',
+    placement: buyable[0]?.placement ?? 'sponsored_search',
     target_state: '',
     target_course: '',
     budget_credits: 300,
@@ -275,13 +306,13 @@ function CampaignWizard({ balance, onDone }: { balance: number; onDone: () => vo
             <div>
               <p className="mb-2 text-xs font-semibold text-lumina-muted-foreground">Placement</p>
               <div className="grid gap-2 sm:grid-cols-3">
-                {PLACEMENTS.map((p) => (
+                {buyable.map((p) => (
                   <button
-                    key={p.id}
+                    key={p.placement}
                     type="button"
-                    onClick={() => set('placement', p.id)}
+                    onClick={() => set('placement', p.placement)}
                     className={`rounded-2xl border p-3 text-left transition-colors ${
-                      form.placement === p.id
+                      form.placement === p.placement
                         ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30'
                         : 'border-lumina-border bg-lumina-secondary'
                     }`}
@@ -290,7 +321,7 @@ function CampaignWizard({ balance, onDone }: { balance: number; onDone: () => vo
                       {p.label}
                     </span>
                     <span className="mt-0.5 block text-[11px] text-lumina-muted-foreground">
-                      1 credit / click
+                      {p.click_price} credits / click
                     </span>
                   </button>
                 ))}
@@ -322,7 +353,7 @@ function CampaignWizard({ balance, onDone }: { balance: number; onDone: () => vo
 
         {step === 2 && (
           <>
-            <Field label="Budget (credits)" required hint={`Available: ${balance} credits · 1 credit / click`}>
+            <Field label="Budget (credits)" required hint={`Available: ${balance} credits · ${buyable.find((p) => p.placement === form.placement)?.click_price ?? '—'} credits / click`}>
               <TInput
                 type="number"
                 min={50}
@@ -355,7 +386,7 @@ function CampaignWizard({ balance, onDone }: { balance: number; onDone: () => vo
             <div className="space-y-2 rounded-2xl bg-lumina-secondary p-3 text-sm">
               {[
                 ['Campaign', form.name || '—'],
-                ['Placement', placementLabel(form.placement)],
+                ['Placement', placementLabel(form.placement, placements)],
                 ['Audience', [form.target_state, form.target_course].filter(Boolean).join(' · ') || 'All India · All courses'],
                 ['Budget', `${form.budget_credits} credits reserved`],
                 ['Dates', `${form.start_date} → ${form.end_date}`],
@@ -396,10 +427,12 @@ function CampaignWizard({ balance, onDone }: { balance: number; onDone: () => vo
 
 function CampaignRow({
   c,
+  placements,
   busy,
   onAction,
 }: {
   c: SponsorCampaign;
+  placements: SponsorPlacement[];
   busy: boolean;
   onAction: (action: 'pause' | 'resume' | 'cancel') => void;
 }) {
@@ -421,7 +454,7 @@ function CampaignRow({
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-lumina-foreground">{c.name}</p>
           <p className="mt-0.5 text-[11px] text-lumina-muted-foreground">
-            {placementLabel(c.placement)} · {c.start_date} → {c.end_date}
+            {placementLabel(c.placement, placements)} · {c.start_date} → {c.end_date}
           </p>
         </div>
         <StudentBadge variant={meta.variant} appearance="solid">{meta.label}</StudentBadge>
@@ -472,7 +505,7 @@ export function SponsorTab() {
   const campaignAction = useSponsorCampaignAction();
   const { notify } = useToast();
   const router = useRouter();
-  const [credits, setCredits] = useState('100');
+  const [credits, setCredits] = useState('2000');
   const [invoicesOpen, setInvoicesOpen] = useState(false);
   const [activeInvoice, setActiveInvoice] = useState<BillingInvoice | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -492,6 +525,9 @@ export function SponsorTab() {
 
   const summary: SponsorSummary = data;
   const campaignList = campaigns.data?.campaigns ?? [];
+  const placements = summary.placements ?? [];
+  const minTopUp = summary.min_credit_purchase ?? FALLBACK_MIN_TOPUP;
+  const maxTopUp = summary.max_credit_purchase ?? FALLBACK_MAX_TOPUP;
 
   return (
     <div className="space-y-5">
@@ -514,8 +550,9 @@ export function SponsorTab() {
           </div>
           <p className="mt-2 text-sm text-lumina-muted-foreground">
             Sponsored listings are labeled <b className="text-lumina-foreground">Sponsored</b> and may appear
-            first in Search and Recommended. Each billed click costs 1 credit; organic clicks are free
-            and unlimited. Sponsorship never affects the AARVETHU Score.
+            first in Search and Recommended. Impressions are free; each valid click costs your
+            placement&apos;s price (₹25–₹100), and organic clicks are free and unlimited.
+            Sponsorship never affects the AARVETHU Score.
           </p>
         </StudentCardHeader>
       </StudentCard>
@@ -550,7 +587,11 @@ export function SponsorTab() {
 
       {/* Campaigns */}
       {wizardOpen && (
-        <CampaignWizard balance={summary.balance} onDone={() => setWizardOpen(false)} />
+        <CampaignWizard
+          balance={summary.balance}
+          placements={placements}
+          onDone={() => setWizardOpen(false)}
+        />
       )}
 
       <StudentCard>
@@ -583,6 +624,7 @@ export function SponsorTab() {
               <CampaignRow
                 key={c.id}
                 c={c}
+                placements={placements}
                 busy={busyCampaign === c.id}
                 onAction={(act) => {
                   if (act === 'cancel') {
@@ -619,18 +661,18 @@ export function SponsorTab() {
             </StudentInlineError>
           )}
           <div className="flex flex-wrap items-end gap-3">
-            <Field label="Credits">
+            <Field label="Credits" hint={`Minimum credit purchase: ${minTopUp} credits (₹${minTopUp})`}>
               <TInput
                 type="number"
-                min={50}
-                max={10000}
+                min={minTopUp}
+                max={maxTopUp}
                 value={credits}
                 onChange={(e) => setCredits(e.target.value)}
               />
             </Field>
             <Btn
               tone="action"
-              disabled={topup.isPending}
+              disabled={topup.isPending || Number(credits) < minTopUp || Number(credits) > maxTopUp}
               onClick={() =>
                 topup.mutate(Number(credits), {
                   onSuccess: (res) => notify(

@@ -5,7 +5,7 @@
 //
 //   - server/internal/platform/http/response.go — the `Code` string type and
 //     its constants, i.e. the discriminators every non-2xx envelope carries
-//     (constitution §8.3).
+//     (constitution §9.3).
 //   - server/internal/domain/{identity,partnerreq,catalog} — the request and
 //     response structs named in dtoTypes below, plus every type they reference,
 //     resolved recursively from the same package.

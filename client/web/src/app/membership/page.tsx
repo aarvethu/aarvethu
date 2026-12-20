@@ -225,9 +225,10 @@ export default function MembershipPage() {
       <section className="border-t border-ed-line bg-ed-cream py-10">
         <EdContainer className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <h2 className="text-2xl font-bold text-ed-ink">₹15 platform fee per application</h2>
+            <h2 className="text-2xl font-bold text-ed-ink">₹250 application service charge</h2>
             <p className="mt-1 text-sm text-ed-body">
-              Charged with the college fee. Non-refundable after delivery; duplicate, failed or
+              Deducted from the college&apos;s own application fee when a student pays it — the
+              student pays the college&apos;s listed fee only. Non-refundable after delivery; duplicate, failed or
               statutory cases are refunded.
             </p>
           </div>

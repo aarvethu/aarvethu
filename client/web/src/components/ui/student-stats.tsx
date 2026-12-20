@@ -103,12 +103,8 @@ export function PastelStatTile({
     </>
   );
 
-  const className = `w-full rounded-2xl p-4 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 ${PASTELS[resolvedTone]}`;
-  return onClick ? (
-    <button type="button" onClick={onClick} className={className}>{content}</button>
-  ) : (
-    <div className={className}>{content}</div>
-  );
+  const className = `student-card-hover aur-elev-1 w-full rounded-2xl p-4 text-left outline-none hover:-translate-y-1 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 ${PASTELS[resolvedTone]}`;
+  return onClick ? <button type="button" onClick={onClick} className={className}>{content}</button> : <div className={className}>{content}</div>;
 }
 
 // PrimaryStatTile — the platform stat recipe (user-directed 2026-09-25). Same
@@ -152,7 +148,7 @@ export function PrimaryStatTile({
     </>
   );
   const className =
-    'w-full rounded-2xl border border-lumina-border bg-lumina-card p-4 text-left transition-colors outline-none hover:border-lumina-primary/40 focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2';
+    'student-card-hover aur-elev-1 w-full rounded-2xl border border-lumina-border bg-lumina-card p-4 text-left outline-none hover:-translate-y-1 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2';
   return onClick ? (
     <button type="button" onClick={onClick} className={className}>{content}</button>
   ) : (

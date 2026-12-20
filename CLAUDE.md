@@ -10,6 +10,9 @@ when a rule changes.
 
 ## Claude Code specifics
 
+- **Shell check before every shell command:** probe with `make verify-probe`
+  first (`AGENTS.md` → "Shell check"). No shell means use CI — push the branch
+  and read the workflow run — never a faked local pass.
 - **Runner: probe it.** `make verify-probe` prints `TERMINAL` when the Go/Node
   toolchain is here, so run `make verify` before reporting done; it prints
   `REMOTE` in a shell-less harness, so push the branch and read the `Verify` run
@@ -27,9 +30,19 @@ when a rule changes.
   `.opencode/scratchpad.md` up to date after every batch of reads (`file:line`
   facts only), read it first after any context compaction, and empty it once the
   thread is complete and verified. It is gitignored.
-- **Graphify first:** when `graphify-out/graph.json` exists locally, run a terse
+- **Graphify first:** read `graphify-out/GRAPH_REPORT.md` and
+  `graphify-out/wiki/index.md` first (`AGENTS.md` → §6) — the graph is
+  pre-built in CI and committed to `main`; then, when
+  `graphify-out/graph.json` exists locally, run a terse
   `graphify def|callers|callees|importers|chain|outline` lookup (capped,
-  `--budget 1500 --depth 2`) before opening a large file set, and
-  `graphify update .` after code changes.
+  `--budget 1500 --depth 2`) before opening a large file set. A shell-less
+  harness reads the pre-built files only and never runs the CLI. Refresh
+  locally with `graphify update .` after code changes.
 - **Native builds are CI-only:** never run `./gradlew` locally (root
   `AGENTS.md` → §3.13); no branch is ever created without an explicit request.
+- **Change protocol:** every feature, user flow, business action, API, database,
+  permission or UI change follows root `AGENTS.md` → §8 — investigate (docs +
+  Graphify), write the plan and **wait for the user's approval before writing
+  code**, implement only the approved scope, validate with the gate, synchronize
+  the docs/graph, then report release readiness. Never claim a test, doc update
+  or graph refresh that was not actually done.

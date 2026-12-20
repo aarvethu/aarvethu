@@ -1,6 +1,6 @@
 // Package harness boots the real HTTP router (internal/router) against a real
 // PostgreSQL database that has every server/migrations/*.sql applied and a real
-// Valkey, for the //go:build integration suites required by AGENTS.md §8.1.
+// Valkey, for the //go:build integration suites required by AGENTS.md §9.1.
 //
 // Nothing here fakes a seam: router.New builds the same handler the server
 // ships, the app pool connects as the non-BYPASSRLS `aarvethu_app` role so RLS
@@ -59,7 +59,7 @@ func requireEnv(t *testing.T, name string) string {
 	t.Helper()
 	v := strings.TrimSpace(os.Getenv(name))
 	if v == "" {
-		t.Fatalf("%s is unset: the integration suites need the throwaway database from scripts/bootstrap-test-db.sh (run `make db-verify`, AGENTS.md §8.1)", name)
+		t.Fatalf("%s is unset: the integration suites need the throwaway database from scripts/bootstrap-test-db.sh (run `make db-verify`, AGENTS.md §9.1)", name)
 	}
 	return v
 }
@@ -107,7 +107,7 @@ func (r *Response) JSON(t *testing.T, out any) {
 }
 
 // Envelope is the stable error contract every non-2xx response carries
-// (AGENTS.md §8.3): {"error","code","message"}.
+// (AGENTS.md §9.3): {"error","code","message"}.
 type Envelope struct {
 	Error   string `json:"error"`
 	Code    string `json:"code"`

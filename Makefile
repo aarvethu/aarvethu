@@ -23,7 +23,7 @@ verify-all: verify
 # 0b) Go → TypeScript contract. `cmd/contractgen` derives
 # shared/contracts/gateway-contracts.ts from the Go error codes and DTOs;
 # contracts-check regenerates into a temp copy and fails when the committed file
-# is stale (AGENTS.md §8.3). It needs no database, so it belongs to the local
+# is stale (AGENTS.md §9.3). It needs no database, so it belongs to the local
 # gate.
 contracts:
 	@cd server && go run ./cmd/contractgen
@@ -39,7 +39,7 @@ contracts-check:
 	echo "contracts-check OK"
 
 # 0c) Integration + E2E bootstrap. Both run against a THROWAWAY PostgreSQL and
-# Valkey (AGENTS.md §8.1) and never against a shared database. db-verify
+# Valkey (AGENTS.md §9.1) and never against a shared database. db-verify
 # rebuilds `aarvethu_verify` locally; in CI the same target creates it on the
 # service container.
 INTEGRATION_DB ?= aarvethu_verify

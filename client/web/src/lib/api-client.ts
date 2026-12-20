@@ -15,7 +15,7 @@ import type { GatewayErrorCode, GatewayErrorEnvelope } from '@shared/contracts/g
 // source for the error envelope. CODE_TO_STATUS is exhaustive by construction:
 // a new Go error code regenerates GatewayErrorCode, and the missing key fails
 // `tsc --noEmit` here instead of shipping a code the client cannot classify
-// (verification constitution §8.3).
+// (verification constitution §9.3).
 const CODE_TO_STATUS: Record<GatewayErrorCode, number> = {
   BAD_REQUEST: 400,
   UNAUTHORIZED: 401,
@@ -146,7 +146,7 @@ async function readErrorBody(res: Response): Promise<GatewayBody> {
   try {
     // RawErrorBody anchors the parse on the generated envelope: `error` is the
     // historical field, `code` the generated union, `fields`/`actualRole` the
-    // per-domain additions (verification constitution §8.3).
+    // per-domain additions (verification constitution §9.3).
     const body = (await res.json()) as Partial<GatewayErrorEnvelope> & {
       fields?: Record<string, string>;
       actualRole?: unknown;

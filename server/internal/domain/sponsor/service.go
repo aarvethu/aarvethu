@@ -3,6 +3,7 @@ package sponsor
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -14,10 +15,14 @@ import (
 	phttp "github.com/aarvethu/server/internal/platform/http"
 )
 
-// Top-up bounds mirror the guide wallet (and the seeded sponsor_config row);
-// kept in code so a malformed client request is rejected before the gateway.
+// Top-up bounds in credits (1 Credit = ₹1). The AY 2027–28 College Partner
+// Commercial Model sets a ₹2,000 minimum credit purchase / recharge
+// ("Minimum Credit Purchase – ₹2,000", "Minimum Recharge – ₹2,000"); the
+// live floor is pricing_master.min_credit_purchase (crm.fn_min_credit_purchase)
+// and these constants are the policy fallback the client request is rejected
+// against before the gateway is touched.
 const (
-	MinTopUp = 50
+	MinTopUp = 2000
 	MaxTopUp = 10000
 )
 
@@ -48,9 +53,18 @@ func (s *Service) Summary(ctx context.Context, tx pgx.Tx, collegeID, userID stri
 // TopUp charges the internal mock gateway, grants the credits to the college's
 // shared wallet, and turns the sponsored placement on. Exact shape of
 // guide.Service.TopUp (sandbox ledger, no money).
+//
+// The minimum is the platform's minimum credit purchase (₹2,000 by default,
+// read from pricing_master so the Super Admin changes it without a deploy).
 func (s *Service) TopUp(ctx context.Context, tx pgx.Tx, userID, collegeID string, amount int) (*TopUpResult, error) {
-	if amount < MinTopUp || amount > MaxTopUp {
-		return nil, phttp.NewBadRequest("credits must be between 50 and 10000")
+	minCredits := MinTopUp
+	if tx != nil {
+		if configured, err := s.repo.MinCreditPurchase(ctx, tx, collegeID); err == nil && configured > 0 {
+			minCredits = configured
+		}
+	}
+	if amount < minCredits || amount > MaxTopUp {
+		return nil, phttp.NewBadRequest(fmt.Sprintf("credits must be between %d and %d", minCredits, MaxTopUp))
 	}
 	result, err := s.gw.ProcessPayment(ctx, float64(amount), "Sponsorship")
 	if err != nil {

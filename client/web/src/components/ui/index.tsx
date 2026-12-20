@@ -1,10 +1,105 @@
+ 'use client';
+ // (The directive is required because Card and StatCard now run the craft hooks
+ // — useSpotlight/useMagnetic — so the barrel must be a client module. Every
+ // existing consumer already renders these from a client boundary.)
+
+
  // Shared UI components — ported from reference lines 488–506.
  // Phase 0 §0.10: theme override applied — sand→white, borders→cool gray.
  import React, { useEffect, useRef, useState } from 'react';
- import { T, C } from '@/lib/tokens';
+ import { T, C, MOTION } from '@/lib/tokens';
  import { I } from './icons';
  import { INDIA_STATES } from '@/lib/india';
- 
+
+ // ─── Craft hooks (user-directed 2026-10) ───────────────────────────────────
+ // The motion primitives, in one place, so every component below (and any
+ // screen that imports them) gets the same physics. All three write CSS custom
+ // properties instead of React state, so a pointer that moves at 120Hz never
+ // re-renders a tree — which is also what makes them interruptible: the value
+ // is a state the browser interpolates from, not a keyframe replay.
+
+ /** useMagnetic (rule 5) — the button leans toward the pointer (web only). */
+ export function useMagnetic<T extends HTMLElement>(enabled = false, pull = 0.16) {
+   const ref = useRef<T | null>(null);
+   useEffect(() => {
+     const el = ref.current;
+     if (!el || !enabled) return;
+     if (!window.matchMedia('(hover: hover)').matches) return;
+     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+     const move = (e: PointerEvent) => {
+       const rect = el.getBoundingClientRect();
+       el.style.setProperty('--mx', `${(e.clientX - rect.left - rect.width / 2) * pull}px`);
+       el.style.setProperty('--my', `${(e.clientY - rect.top - rect.height / 2) * pull}px`);
+     };
+     const reset = () => {
+       el.style.setProperty('--mx', '0px');
+       el.style.setProperty('--my', '0px');
+     };
+     el.addEventListener('pointermove', move);
+     el.addEventListener('pointerleave', reset);
+     return () => {
+       el.removeEventListener('pointermove', move);
+       el.removeEventListener('pointerleave', reset);
+     };
+   }, [enabled, pull]);
+   return ref;
+ }
+
+ /** useSpotlight (rule 6) — a radial glow that tracks the pointer (web only).
+  * The glow paints above the element's own background and below its children,
+  * so a card's text is never tinted. */
+ export function useSpotlight<T extends HTMLElement>(enabled = true) {
+   const ref = useRef<T | null>(null);
+   useEffect(() => {
+     const el = ref.current;
+     if (!el || !enabled) return;
+     if (!window.matchMedia('(hover: hover)').matches) return;
+     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+     const move = (e: PointerEvent) => {
+       const rect = el.getBoundingClientRect();
+       el.style.setProperty('--mx', `${((e.clientX - rect.left) / rect.width) * 100}%`);
+       el.style.setProperty('--my', `${((e.clientY - rect.top) / rect.height) * 100}%`);
+     };
+     el.addEventListener('pointermove', move);
+     return () => el.removeEventListener('pointermove', move);
+   }, [enabled]);
+   return ref;
+ }
+
+ // AnimatedNumber (number-counter primitive) — tweens a value with rAF, so a
+ // credit balance / KPI / cart total counts to its new figure instead of
+ // snapping. A retarget mid-flight continues from the figure on screen.
+ export const AnimatedNumber: React.FC<{
+   value: number;
+   format?: (n: number) => string;
+   duration?: number;
+   className?: string;
+ }> = ({ value, format = (n) => Math.round(n).toLocaleString('en-IN'), duration = MOTION.base, className }) => {
+   const [shown, setShown] = useState(value);
+   const done = useRef(value);
+   useEffect(() => {
+     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+     const start = done.current;
+     if (reduce || start === value) {
+       done.current = value;
+       setShown(value);
+       return;
+     }
+     let frame = 0;
+     const t0 = performance.now();
+     const tick = (now: number) => {
+       const p = Math.min(1, (now - t0) / duration);
+       const eased = 1 - Math.pow(1 - p, 3);
+       setShown(start + (value - start) * eased);
+       if (p < 1) frame = requestAnimationFrame(tick);
+       else done.current = value;
+     };
+     frame = requestAnimationFrame(tick);
+     return () => cancelAnimationFrame(frame);
+   }, [value, duration]);
+   return <span className={className}>{format(shown)}</span>;
+ };
+
  // DemoTag — "Demo / Sandbox" badge. Unchanged from reference.
  export const DemoTag: React.FC = () => (
    <span
@@ -31,16 +126,29 @@ export const Card: React.FC<{
   style?: React.CSSProperties;
   onClick?: () => void;
   hover?: boolean;
+  /** Rule 6 — cursor-tracking radial glow (web only). Opt-in per card. */
+  spotlight?: boolean;
   children: React.ReactNode;
-}> = ({ className = '', style, onClick, hover = false, children }) => (
-  <div
-    className={`aur-card rounded-2xl shadow-sm min-w-0 ${hover ? 'transition-shadow hover:shadow-lg hover:-translate-y-0.5' : ''} ${className}`}
-    style={{ background: T.surface, border: `1px solid ${C.border}`, ...style }}
-    onClick={onClick}
-  >
-    {children}
-  </div>
-);
+}> = ({ className = '', style, onClick, hover = false, spotlight = false, children }) => {
+  const spot = useSpotlight<HTMLDivElement>(spotlight);
+  return (
+    <div
+      ref={spot}
+      className={`aur-card aur-elev-1 rounded-2xl min-w-0 ${spotlight ? 'aur-spotlight' : ''} ${hover ? 'transition-all duration-300 ease-[var(--aur-spring)] hover:-translate-y-0.5 hover:shadow-lg' : ''} ${className}`}
+      style={{
+        // hsl(var(--lumina-card)) is #FFFFFF in light (identical paint) and the
+        // raised card plane in .dark — one line, so a card is never white on a
+        // dark canvas (rule 4).
+        background: 'hsl(var(--lumina-card))',
+        border: `1px solid ${C.border}`,
+        ...style,
+      }}
+      onClick={onClick}
+    >
+      {children}
+    </div>
+  );
+};
 
 // Btn — primary CTA. Reference tones: jade, copper, midnight, danger.
 // New roles (tokens.ts): trust (primary, non-conversion), growth (success),
@@ -87,6 +195,9 @@ export const Btn: React.FC<{
   variant?: Variant;
   size?: Size;
   full?: boolean;
+  /** Rule 5 — subtle pointer pull (web only). Reserve it for the one primary
+   * CTA in a view; a destructive action is never magnetic. */
+  magnetic?: boolean;
   className?: string;
   onClick?: () => void;
   disabled?: boolean;
@@ -94,7 +205,8 @@ export const Btn: React.FC<{
   type?: 'button' | 'submit' | 'reset';
   'aria-haspopup'?: React.AriaAttributes['aria-haspopup'];
   children: React.ReactNode;
-}> = ({ tone = 'trust', variant = 'solid', size = 'md', full = false, className = '', onClick, disabled, title, type, 'aria-haspopup': ariaHasPopup, children }) => {
+}> = ({ tone = 'trust', variant = 'solid', size = 'md', full = false, magnetic = false, className = '', onClick, disabled, title, type, 'aria-haspopup': ariaHasPopup, children }) => {
+  const magnet = useMagnetic<HTMLButtonElement>(magnetic);
   const bg = toneMap[tone] || '#fff';
   const style: React.CSSProperties =
     variant === 'solid'
@@ -104,7 +216,11 @@ export const Btn: React.FC<{
         : { background: C.bubble, color: T.charcoal };
   return (
     <button
-      className={`font-medium rounded-xl outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 disabled:opacity-40 ${SIZE_CLASS[size]} ${full ? 'w-full' : ''} ${className}`}
+      ref={magnet}
+      // `.aur-press` = scale to 0.96 on :active and spring back on release
+      // (primitive 1), so every button in the app is tactile without a single
+      // screen changing: this is the one wrapper they all render through.
+      className={`aur-press font-semibold rounded-xl outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-lumina-primary focus-visible:ring-offset-2 disabled:opacity-40 ${magnetic ? 'aur-magnetic' : ''} ${SIZE_CLASS[size]} ${full ? 'w-full' : ''} ${className}`}
       style={style}
       onClick={onClick}
       disabled={disabled}
@@ -136,9 +252,13 @@ export const Modal: React.FC<{
       onClick={onClose}
     >
       <div
-        className="rounded-2xl w-full overflow-hidden flex flex-col"
+        // Primitive 4: the panel expands from its own origin (scale + rise)
+        // instead of appearing, and sits on the top elevation (primitive 3's
+        // four-step scale). Backgrounds read the dark-mode surface vars, so the
+        // same markup stays correct in .dark (rule 4).
+        className="aur-expand-in aur-elev-4 rounded-2xl w-full overflow-hidden flex flex-col"
         style={{
-          background: '#fff',
+          background: 'hsl(var(--lumina-card))',
           maxWidth: wide ? '42rem' : '28rem',
           maxHeight: 'calc(100dvh - 2rem)',
         }}
@@ -146,12 +266,16 @@ export const Modal: React.FC<{
       >
         <div
           className="flex items-center justify-between px-5 py-4 border-b shrink-0"
-          style={{ background: '#fff', borderColor: C.border }}
+          style={{ background: 'hsl(var(--lumina-card))', borderColor: C.border }}
         >
-          <p className="font-medium text-sm" style={{ color: T.midnight }}>
+          <p className="font-bold text-sm" style={{ color: T.ink }}>
             {title}
           </p>
-          <button onClick={onClose} aria-label="Close dialog">
+          <button
+            onClick={onClose}
+            aria-label="Close dialog"
+            className="aur-press rounded-md"
+          >
             <I.X size={18} color={C.muted} />
           </button>
         </div>
@@ -642,20 +766,24 @@ export const CardRail: React.FC<{ children: React.ReactNode }> = ({ children }) 
 // StatCard — analytics stat tile with an accent-colored icon.
 export const StatCard: React.FC<{
   label: string;
+  /** A number counts up to its new figure (number-counter primitive); any
+   * other node renders as before. */
   value: React.ReactNode;
   icon?: React.ReactNode;
   accent?: string;
   hint?: string;
   info?: React.ReactNode;
 }> = ({ label, value, icon, accent, hint, info }) => (
-  <Card className="p-4">
+  <Card className="p-4" spotlight>
     <div className="flex items-start justify-between">
       <div>
         <div className="flex items-center gap-1">
           <p className="text-xs font-medium" style={{ color: C.body }}>{label}</p>
           {info}
         </div>
-        <p className="text-2xl font-medium mt-1" style={{ color: T.ink }}>{value}</p>
+        <p className="text-2xl font-extrabold mt-1 tabular-nums" style={{ color: T.ink }}>
+          {typeof value === 'number' ? <AnimatedNumber value={value} /> : value}
+        </p>
         {hint && <p className="text-[11px] mt-1" style={{ color: C.muted }}>{hint}</p>}
       </div>
       {icon && (

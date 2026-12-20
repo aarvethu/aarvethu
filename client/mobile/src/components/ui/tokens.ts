@@ -11,3 +11,26 @@ export const AUTH_CANVAS = '#F9F5E9';
  * exempt from the app palette (§0.1); the coloured G lives in assets/google-g.png. */
 export const GOOGLE_BRAND = {border: '#DADCE0', text: '#3C4043'} as const;
 export const BOTTOM_NAV = 56;
+
+
+/** Craft scale — parity with the web craft layer (R / S / ELEV / MOTION in
+ * client/web/src/lib/tokens.ts). Radii are OUTER edges only (rule 1): an inner
+ * element subtracts its container's padding, it never guesses. */
+export const R = {outer: 32, panel: 16, tile: 12, thumb: 8, skeleton: 6, pill: 9999} as const;
+/** innerRadius — the concentric rule: inner = outer − padding, floored at 0. */
+export const innerRadius = (outer: number, padding: number) => Math.max(0, outer - padding);
+/** Space — the 4-point ladder (rule 2). No half-steps (10/14/18px) in a shared
+ * primitive. */
+export const S = {1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32, 10: 40, 12: 48} as const;
+/** Depth — ambient + contact (rule 3). RN can compose only one shadow layer per
+ * view, so these two are the pair a card uses; the edge highlight is the 1px
+ * border ELEV includes via `borderColor`. */
+export const ELEV = {
+  1: {shadowColor: '#0F172A', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: {width: 0, height: 2}, elevation: 1},
+  2: {shadowColor: '#0F172A', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: {width: 0, height: 6}, elevation: 3},
+  3: {shadowColor: '#0F172A', shadowOpacity: 0.1, shadowRadius: 20, shadowOffset: {width: 0, height: 10}, elevation: 6},
+  4: {shadowColor: '#0F172A', shadowOpacity: 0.12, shadowRadius: 28, shadowOffset: {width: 0, height: 14}, elevation: 10},
+} as const;
+/** Rule 12 · interruptible timing: Reanimated spring config (the plugin is
+ * already wired in babel.config.js, so this needs no new dependency). */
+export const SPRING = {damping: 26, stiffness: 320, mass: 0.9} as const;

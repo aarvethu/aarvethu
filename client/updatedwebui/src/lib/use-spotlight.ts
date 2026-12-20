@@ -17,21 +17,21 @@ export function useSpotlight<T extends HTMLElement = HTMLDivElement>() {
     let y = 0;
 
     const apply = () => {
-      el.style.setProperty('--aur-mx', `${x}px`);
-      el.style.setProperty('--aur-my', `${y}px`);
+      el.style.setProperty('--mx', `${x}%`);
+      el.style.setProperty('--my', `${y}%`);
       raf = 0;
     };
 
     const onMove = (event: PointerEvent) => {
       const rect = el.getBoundingClientRect();
-      x = event.clientX - rect.left;
-      y = event.clientY - rect.top;
+      x = ((event.clientX - rect.left) / rect.width) * 100;
+      y = ((event.clientY - rect.top) / rect.height) * 100;
       if (!raf) raf = requestAnimationFrame(apply);
     };
 
     const onLeave = () => {
-      el.style.removeProperty('--aur-mx');
-      el.style.removeProperty('--aur-my');
+      el.style.removeProperty('--mx');
+      el.style.removeProperty('--my');
     };
 
     el.addEventListener('pointermove', onMove, { passive: true });

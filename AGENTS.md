@@ -1,6 +1,9 @@
 # AARVETHU — Unified AI Contribution Rules
 
 Read this file and **`client/updatedwebui/UI_CONTRIBUTING.md`** before UI work.
+Every feature, user flow, business action, API, database, permission or UI
+behaviour change follows the **Mandatory Engineering Change Protocol (§8)** —
+investigate, plan, wait for approval, then implement.
 This file owns architectural rules and their rationale; the companion holds the
 detailed design recipes.
 
@@ -8,6 +11,30 @@ This file is the **single merged guide** for the monorepo. It absorbs
 `client/updatedwebui/AGENTS.md`; where the two guides described the same fact,
 the **editorial (updatedwebui) wording wins**. The shipped architecture is still
 Next.js + Go + React Native (see below).
+
+## Shell check — before every shell command (mandatory)
+
+Before running **any** shell command, check whether a shell is available. If
+there is none (a phone/web chat, an agent with no terminal), this codebase
+tells you what to do instead: **use CI**.
+
+- **Probe first, every time.** `make verify-probe` prints `TERMINAL` when
+  `go`/`node`/`npx` are here and `REMOTE` when the harness has no shell
+  (§7). With no shell to run even the probe from, assume **REMOTE** and say so.
+- **No shell → use CI, never a faked local pass.** Push the branch
+  (`ai/<task-name>`, §7) and read the `Verify` run with the GitHub checks
+  (status, then the failing job's logs); a skipped, cancelled, queued or
+  still-running job is never green. `.github/workflows/verify.yml` is the same
+  gate as `make verify`, so a green CI run is the evidence a terminal would
+  have given.
+- **Pick the right CI workflow:** `verify.yml` for verification,
+  `mobile-ci.yml` for native builds (never `./gradlew` locally, §3.13),
+  `migrations.yml` for a read-only migration preflight (it never applies,
+  §3.10), `graphify.yml` for the graph/wiki (§6).
+- **Read the map, not a terminal.** The `Makefile` names every gate command
+  and `.github/workflows/*.yml` name every CI job; `graphify-out/` is
+  pre-built in CI (§6), so read `graphify-out/GRAPH_REPORT.md` and
+  `graphify-out/wiki/index.md` first instead of running the `graphify` CLI.
 
 ## 0.0 V4.0 is the single source of truth
 
@@ -827,7 +854,7 @@ migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
    unavailable API/auth flow was tested.
  - **Browser suite:** the retired monorepo E2E specs stay retired. The one
    automated browser suite is the Playwright project in `e2e/` (verification
-   constitution §8.5), scoped to public journeys and run with
+   constitution §9.5), scoped to public journeys and run with
    `make verify-e2e` against a throwaway database — never against a shared or
    production stack. Ad-hoc UI checks still use temporary scripts under
    `/tmp/browser/`. Never claim an unavailable API/auth flow was tested.
@@ -852,9 +879,24 @@ migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
    imported by, or copied verbatim into, the shipped client (§0, §0.1). The
    prototype stays connected to Lovable: never rewrite its pushed history.
 
- ### 6. Graphify code graph (optional accelerator, subagent-only)
- - **The graph is a cache, not the source of truth.** `graphify-out/` is
-   generated, gitignored and machine-local. `graphify . --code-only` builds it
+ ### 6. Graphify knowledge graph (pre-built in CI; read it first)
+ - **Mandatory — read the graph before any raw scan.** Every agent working in
+   this repo opens `graphify-out/GRAPH_REPORT.md` and
+   `graphify-out/wiki/index.md` **first**, before any directory listing, any
+   `search_files` sweep or any full-file read. Then traverse the relevant
+   community Markdown files under `graphify-out/wiki/` to trace dependencies,
+   architecture and key functions, and only then open the specific source files
+   the graph points to (`file:line`). The graph is a cache, not the source of
+   truth — the source wins on any conflict.
+ - **No shell, no CLI.** A shell-less agent cannot run `graphify` commands, so it
+   relies strictly on the pre-built files in `graphify-out/`.
+   `.github/workflows/graphify.yml` rebuilds them on every push to `main`
+   (`graphify extract . --code-only` → `graphify cluster-only .` →
+   `graphify . --wiki`) and pushes `graphify-out/` back to `main` with
+   `[skip ci]`; it is AST-only, key-free, and force-adds the gitignored folder.
+   `graphify-out/` stays gitignored locally, so a fresh clone has no graph until
+   that workflow has run on `main`.
+ - **Build and ignore policy.** `graphify . --code-only` builds the graph
    from local tree-sitter ASTs at zero LLM cost; `.graphifyignore` excludes
    dependencies, build output, media, machine-local agent state and the
    reference-only `client/updatedwebui/` prototype. A change to that ignore
@@ -884,11 +926,16 @@ migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
    refresh the graph without a full LLM pass.
  - **Per-machine setup.** `graphify install --platform opencode` adds the
    OpenCode skill and the first-command reminder plugin; `graphify hook
-   install` adds the local refresh hooks. Neither is committed. A fresh clone
-   needs `graphify . --code-only` before the graph exists.
+   install` adds the local refresh hooks. Neither is committed. A local graph
+   before the CI workflow has run needs `graphify . --code-only`; after that,
+   `graphify-out/` is read from `main` as CI publishes it.
 
 
  ### 7. CI/CD gate and shell-less agent operation (user-directed, 2026-12-06)
+ - **Check for a shell before every shell command.** Run `make verify-probe`
+   first; no shell (or no probe possible) means **use CI** — push the branch
+   and read the workflow run (§7 top rule). Never report a command you could
+   not run as passing, and never fake a local result.
  - **One gate: `make verify`** (root `Makefile`) = `gen-types` →
    `test-backend` (`verify-migrations` → `verify-go`) → `test-frontend`
    (`verify-web` → `verify-mobile`), i.e. §4's list plus the generated-artifact
@@ -922,6 +969,7 @@ migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
    | `verify.yml` | `pull_request`, `push` branches `['ai/**', 'feat/**', 'fix/**', main]`, `workflow_dispatch` | `${{ github.workflow }}-${{ github.ref }}`, cancel **true** | The gate, as one `verify` job: `setup-go` (`server/go.mod` + `server/go.sum` cache) → `setup-node` 20 (npm cache for both lockfiles) → `make deps` → `make verify` = `gen-types` → `test-backend` (migration prefixes → `go build` → `go vet` → `go test`) → `test-frontend` (`next build` → `tsc --noEmit` → `lint`, because the build writes the gitignored `next-env.d.ts` that declares asset imports; then mobile `tsc` → `eslint` → `jest` → release JS bundle budget) |
    | `migrations.yml` | `push` `main` and `pull_request` on paths `server/migrations/**` + self; `workflow_dispatch` (`mode` plan/verify, `confirm_host`) | `migrations-${{ github.ref }}`, cancel **false** | Append-only + unique-prefix check on a push/PR; read-only `--plan`/`--verify` preflight on dispatch. **It never applies a migration** (§3.10) |
    | `mobile-ci.yml` | `push`/`pull_request` paths `client/mobile/**` + self; `workflow_dispatch` (`target` all/debug/release) | `mobile-ci-${{ github.ref }}`, cancel **false** | The native builds only: `android` release APK + AAB, `android-debug` debug APK |
+   | `graphify.yml` | `push` `main` (paths-ignore `graphify-out/**`), `workflow_dispatch` | `graphify-${{ github.ref }}`, cancel **false** | Rebuilds the pre-built graph an agent reads first (§6): `checkout` `fetch-depth: 0` → `setup-python` 3.11 → `pip install graphifyy` → `graphify extract . --code-only` → `graphify cluster-only .` → `graphify . --wiki` → force-add `graphify-out/` and push it to `main` with `[skip ci]`. Needs no secret (`contents: write` built-in token) |
  - **Migrations never reach a database from CI.** `migrations.yml` only checks
    the files and runs the read-only preflight; the apply stays the manual
    developer-machine step of §3.10
@@ -960,9 +1008,154 @@ migrations (`095_v4_remove_legacy_guidance_escrow.sql`,
    there is verified with its own `bun run lint` / `bun run test`, and it is
    never wired into `verify.yml` or the `Makefile` without a user request.
 
- ---
 
- ### 8. Verification constitution (user-directed, 2026-12-14)
+
+---
+
+ ### 8. Mandatory Engineering Change Protocol (user-directed, 2026-12-06)
+ - **Applies to every change** — a feature, user flow, business action, API
+   change, database/schema change, permission change or UI behaviour change. A
+   change with no approved plan (Phase 2) is never implemented.
+ - **Six phases, in order, never skipped:**
+   Investigation → Change plan (no code) → Controlled implementation (after
+   approval) → Validation → Knowledge synchronization → Release readiness.
+
+ #### Phase 1 — Investigation (read only, no edits)
+ 1. **Read the relevant project documentation:** `docs/README.md`,
+    `docs/USER_FLOWS.md` (role journeys), `docs/SYSTEM_FLOWS.md` (operation
+    traces), `docs/API_CONTRACTS.md`, `docs/AUTH_AND_AUTHORIZATION.md`,
+    `docs/RISKS.md`, `docs/decisions/` (ADRs),
+    `docs/client-web-architecture.md`, `docs/server-architecture.md`,
+    `docs/db-schema.md`, `docs/DEPLOYMENT.md`, `docs/TREE.md`,
+    `AARVETHU_USER_FLOW_GUIDE.md` and the V4 guide
+    (`aarvethu-changes/AARVETHU_Complete_User_Flow_Guide_v4.md`). V4.0 wins
+    over a V1.10 deviation (§0.0).
+ 2. **Explore the existing implementation:** the Go domain package
+    (`server/internal/domain/<domain>/{handler,service,repository}.go`), its
+    migrations in `server/migrations/`, the web feature folder
+    (`client/web/src/features/<role>/`) and the mobile screens
+    (`client/mobile/src/features/student/`). `client/updatedwebui` is the
+    reference prototype only (§0) — never a shipped runtime.
+ 3. **Query the Graphify knowledge graph through the `explore` subagent**
+    (§6). `def`, `callers`, `callees`, `importers`, `chain`, `outline`,
+    `tests` or `affected` first; `graphify query … --budget 1500 --depth 2`
+    only for "how does this span files". Verify every `file:line` with Read.
+    Route strings, SQL strings, reflection and dynamic dispatch are not in
+    the graph — Grep those (§6).
+ 4. **Identify what the change touches:** frontend components and hooks,
+    backend services, handlers and DTOs, API routes, database tables,
+    relationships, constraints, functions and RLS policies
+    (`server/migrations/`), and the cross-feature dependants of each.
+ 5. **Identify the existing user journeys that depend on it** for every role
+    (student, guide, college partner, support, admin) and say which of them
+    it breaks or changes.
+ 6. **Identify breaking changes and backward compatibility:** a changed DTO
+    shape, column type, enum value, route, error code or permission is a
+    change in all three clients in the same commit (§3.15).
+ - **Output:** a short findings list of `file:line` facts. No file is edited
+   in this phase.
+
+ #### Phase 2 — Change planning (no code; approval required)
+ - Produce an implementation specification covering **every** item:
+ 1. Requirement and expected behaviour.
+ 2. Existing functionality affected.
+ 3. Proposed frontend modifications (files, components, hooks).
+ 4. Proposed backend modifications (handler, service, repository, DTO).
+ 5. Database schema and migration requirements: a new forward migration
+    with the next free numbered prefix, a `db/data_repairs.go` entry if a
+    row repair is needed, and no edit to an applied file (§3.10).
+ 6. Authentication and authorization requirements: JWT role, `RequireRole`
+    gate, RLS policy, ownership, and which layer enforces each (§3.6, §3.7).
+ 7. API contract changes, including the consumer types updated with it
+    (§3.15).
+ 8. Error and edge-case handling (status codes, empty/unknown states).
+ 9. Regression tests required.
+ 10. Documentation updates (which `docs/` file and which paragraph).
+ 11. Deployment and rollback considerations (migrations are manual and
+     never run at deploy time, §3.10).
+ - **Do not implement until the user approves the plan.** Present the plan
+   and wait.
+ - Report the phase itself honestly: Phase 4 names only the checks that
+   actually ran, and Phase 5 names only the docs and graph work that was
+   actually completed. Never claim a check, a doc update or a graph refresh
+   that was not done.
+
+ #### Phase 3 — Controlled implementation (approved scope only)
+ 1. **Implement only the approved scope** — no extra files, no extra behaviour.
+ 2. **Preserve existing business logic** unless explicitly authorized to change it.
+ 3. **Version-controlled migrations only:** a new forward file in
+    `server/migrations/` (append-only, never an edit to an applied file,
+    §3.10). A shell-less agent never runs `--apply-pending` (§3.10, §7).
+ 4. **Maintain backward compatibility** where the plan requires it.
+ 5. **Never bypass or weaken a security policy** (RLS, role gate, ownership,
+    CSRF, rate limit) to resolve an error — fix the cause, not the guard.
+ 6. **No unrelated refactoring** (§3.15 scope discipline); a "while I am
+    here" cleanup is a separate request and a separate branch.
+ 7. Branch as `ai/<task-name>`; commit, push and open a PR only as §7
+    allows; keep the client types in the same commit (§3.15).
+ 8. Add a newest-first `CHANGELOG.md` entry (§0.2) recording request,
+   files, what, why and the preserved behaviour.
+
+ #### Phase 4 — Validation (run what this harness can run; report honestly)
+ 1. **Probe the runner first:** `make verify-probe` (§7). `TERMINAL` → run
+    `make verify`; `REMOTE` → push the branch and read the `Verify` run.
+ 2. **Unit tests:** `make test-backend` (`go build`, `go vet`,
+    `go test`); mobile jest and tsc/eslint through `make test-frontend`.
+    The `client/web/src/**/*.test.ts` files have **no runner wired** into
+    the gate — never report them as run.
+ 3. **Integration and API tests:** `server/internal/e2e` (build tag `e2e`,
+    `internal/e2e/commercial_model_e2e_test.go`), exercised by
+    `model-e2e.yml` against real Postgres + Valkey.
+ 4. **Verify role-based permissions at all three levels:** the frontend route
+    gate, the Go `RequireRole` handler, and the RLS policy. `cmd/rls_test`
+    is manual and not in the gate — say "unverified" when it did not run.
+ 5. **Run the affected end-to-end user journeys.** The Playwright specs are
+    retired (§4) — a journey is a manual walkthrough against the seeded local
+    dev stack, or the HTTP suite in `model-e2e.yml`.
+ 6. **Validate database migrations:** `cd server && go run ./cmd/migrate/
+    --plan` or `--verify`. The apply is the manual, confirmed developer
+    step of §3.10.
+ 7. **Check existing functionality for regressions.**
+ 8. **Report every failed, skipped and successful check honestly** in the §7
+    format; a skipped, cancelled or unavailable check is never green.
+
+ #### Phase 5 — Knowledge synchronization (only what was actually done)
+ - Update all affected, in the same change — the knowledge base is
+   `docs/USER_FLOWS.md` (role journey rows and their status label),
+   `docs/SYSTEM_FLOWS.md`, `docs/API_CONTRACTS.md`,
+   `docs/AUTH_AND_AUTHORIZATION.md`, `docs/RISKS.md` and
+   `docs/decisions/` (a new ADR supersedes, never edits an old one):
+  - **User flow documentation:** `AARVETHU_USER_FLOW_GUIDE.md` and the V4
+    flow guide when a journey changed.
+  - **System flow documentation:** `docs/server-architecture.md`.
+  - **Database documentation:** `docs/db-schema.md` (tables, columns,
+    policies, functions).
+  - **API contracts:** the same commit as the DTO and the client types
+    (§3.15).
+  - **Role and permission documentation:** `AGENTS.md` §3.6/§3.7 paragraphs
+    and the role-shell/role notes.
+  - **Architecture Decision Records:** the §0.0 dated-deviation style — a
+    date, what superseded what.
+  - **Regression tests:** added in the same change.
+  - **Graphify knowledge graph:** `.github/workflows/graphify.yml`
+    rebuilds and commits `graphify-out/` on the push to `main` (§6); that
+    committed graph is what the next agent reads first. A shell-less agent
+    never runs `graphify update .`, so state that the CI refresh has not run
+    yet rather than claiming it did.
+ - **Never claim documentation or graph synchronization succeeded unless it
+   was actually completed.**
+
+ #### Phase 6 — Release readiness
+ - **Never declare a change production-ready when:** a critical test fails,
+   authorization is unverified, a database migration is unsafe, required
+   documentation is outdated, or a known critical regression remains open.
+ - **Final change report:** what changed, what was tested (and what failed,
+   was skipped or was unavailable), what remains unverified, and any
+   deployment risk.
+
+---
+
+### 9. Verification constitution (user-directed, 2026-12-14)
 
 These six rules are non-negotiable on every task. A change that breaks one is
 **not done**, however green the rest of the suite is.

@@ -18,7 +18,7 @@ import { AnimatedNumber } from "@/components/ui/animated-number";
 export function WalletTab() {
   const wallet = useWallet();
   const topup = useTopUp();
-  const [credits, setCredits] = useState("100");
+  const [credits, setCredits] = useState("2000");
   if (wallet.isLoading)
     return <StudentSkeleton className="h-72 rounded-[32px]" />;
   return (
@@ -106,10 +106,10 @@ export function WalletTab() {
           </p>
         </StudentCardHeader>
         <StudentCardContent>
-          <Field label="Credits">
+          <Field label="Credits" hint="Minimum credit purchase ₹2,000 (1 Credit = ₹1, valid 365 days)">
             <TInput
               type="number"
-              min={50}
+              min={2000}
               max={10000}
               value={credits}
               onChange={(e) => setCredits(e.target.value)}
@@ -119,7 +119,7 @@ export function WalletTab() {
             full
             tone="action"
             className="mt-4"
-            disabled={topup.isPending}
+            disabled={topup.isPending || Number(credits) < 2000 || Number(credits) > 10000}
             onClick={() => topup.mutate(Number(credits))}
           >
             {topup.isPending ? "Processing…" : "Add credits"}

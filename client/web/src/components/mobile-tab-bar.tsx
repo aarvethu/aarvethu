@@ -22,6 +22,19 @@ export const MobileTabBar: React.FC = () => {
 
   if (user?.role !== 'student') return null;
 
+  // Primitive 2 — ONE sliding highlight. The bar's items are equal width, so
+  // the geometry is arithmetic and needs no measuring: width = 100/tabs %,
+  // translateX = index x 100 % of that width. `.aur-tabs-highlight` eases with
+  // the shared spring (globals.css), so tapping a tab reads as the pill
+  // travelling to it rather than as two pills blinking in turn.
+  const tabCount = STUDENT_BOTTOM_TABS.length;
+  const activeIndex = Math.max(
+    0,
+    STUDENT_BOTTOM_TABS.findIndex(
+      (tab) => pathname === tab.id || pathname.startsWith(tab.id + '/'),
+    ),
+  );
+
   return (
     <nav
       className="aur-bottom-nav md:hidden"
@@ -33,7 +46,21 @@ export const MobileTabBar: React.FC = () => {
         borderTop: `1px solid ${C.border}`,
       }}
     >
-      <div className="flex items-stretch justify-around" style={{ height: BOTTOM_NAV }}>
+      <div
+        className="aur-tabs-indicator flex items-stretch justify-around"
+        style={{ height: BOTTOM_NAV }}
+      >
+        <span
+          aria-hidden
+          className="aur-tabs-highlight"
+          style={{
+            width: `${100 / tabCount}%`,
+            transform: `translateX(${activeIndex * 100}%)`,
+            top: 4,
+            bottom: 4,
+            borderRadius: 16,
+          }}
+        />
         {STUDENT_BOTTOM_TABS.map((tab) => {
           const active = pathname === tab.id || pathname.startsWith(tab.id + '/');
           const Icon = tab.icon;
@@ -42,13 +69,10 @@ export const MobileTabBar: React.FC = () => {
               key={tab.id}
               onClick={() => router.push(tab.target ?? tab.id)}
               aria-current={active ? 'page' : undefined}
-              className="flex-1 flex flex-col items-center justify-center gap-1 min-w-0"
+              className="aur-press relative flex-1 flex flex-col items-center justify-center gap-1 min-w-0"
               style={{ color: active ? T.trust : C.body }}
             >
-              <span
-                className="flex items-center justify-center rounded-full px-3 py-1"
-                style={{ background: active ? `${T.trust}14` : 'transparent' }}
-              >
+              <span className="flex items-center justify-center rounded-full px-3 py-1">
                 <Icon size={20} color={active ? T.trust : C.body} />
               </span>
               <span className="text-[10px] font-semibold leading-none truncate max-w-full">

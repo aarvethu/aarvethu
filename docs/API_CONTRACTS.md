@@ -1,0 +1,80 @@
+# API Contracts — Go API, Vercel routes, web and mobile clients
+
+> **Last verified: 2026-12-06**
+
+This is the cross-client contract surface `docs/README.md` listed as missing
+(discrepancy #1). It names the transports, the route families and the rules
+that keep them in sync. The full endpoint catalogue is
+`docs/server-architecture.md` §5 (the **API Endpoint Map**, line 111); exact
+paths in the route families below are in each handler's `Routes` function.
+
+## Surfaces
+
+| Surface | Base | Owns | Source |
+|---|---|---|---|
+| Go API (chi) | `/api/*` | all business domains | `server/internal/router/router.go` |
+| Go health | `/healthz` | dependency probe | `router.go:123-134` |
+| Web-only routes (Vercel) | `/api/auth/*` (Next App Router) | email OTP lifecycle, Google GIS mint bridge, OTP diagnostics | `client/web/src/app/api/auth/**/route.ts` |
+| Web client fetch layer | `NEXT_PUBLIC_API_URL` | session refresh, CSRF, retries | `client/web/src/lib/api-client.ts` (DOCUMENTED) |
+| Mobile transport | `gatewayTransport.ts` | same router, cookie session | `client/mobile/src/lib/transports/gatewayTransport.ts` (DOCUMENTED) |
+| Reference prototype | not shipped | — | `client/updatedwebui` (§0) |
+
+## Route families (VERIFIED mounts — `server/internal/router/router.go`)
+
+| Family | Mounted by | Verified line |
+|---|---|---|
+| `/api/ws`, `/api/ws/ticket` | `realtime.Handler.Routes` | 141 |
+| `/api/colleges*` (public catalog) | `catalog.Handler.Routes` | 149 |
+| `/api/college/*` (portal) | `catalog.PortalHandler.Routes` | 165 |
+| `/api/auth/*` (identity + mint bridges) | `identity.Handler.Routes` | 171 |
+| `/api/legal/*` | `system.Handler.Routes` | 176 |
+| `/api/partners`, `/api/landing/hero`, `/api/admin/partners*` | `partners.Handler.Routes` | 185 |
+| `/api/partner-requests`, `/api/admin/partner-requests*` | `partnerreq.Handler.Routes` | 193 |
+| `/api/student/*` | `student.Handler.Routes` | 199 |
+| `/api/guide/*` | `guide.Handler.Routes` | 228 |
+| admissions routes (applications, payments, lifecycle) | `admissions.Handler.Routes` | 240 |
+| `/api/chats`, `/api/notifications` | `engagement.Handler.Routes` | 247 |
+| `/api/admin/*` (incl. `/admin/colleges/{id}` family) | `admin.Handler.Routes` | 287, 334 |
+| `/api/support/*` | `support.Handler.Routes` | 294 |
+| V4 ops queues / compliance / refunds | `v4ops.Handler.Routes` + `RegisterBatch3` | 299-300 |
+| sponsor / billing | `sponsor.Handler.Routes`, `billing.Handler.Routes` | 214, 217 |
+| incidents | `incidents.Handler.Routes` | 263 |
+
+## Contract rules (must hold for every change)
+
+1. **One change, all consumers.** A changed DTO field, status code, enum value
+   or route updates the Go handler, the web `api-client.ts` types and
+   `client/web/src/features/**/hooks.ts`, and the mobile `client/mobile/src/lib/*`
+   transports in the **same commit** (AGENTS.md §3.15).
+2. **No silent renames.** An API response shape change or a DB column type
+   change updates every consumer, and a column change is a forward migration
+   (AGENTS.md §3.10).
+3. **Error shape is shared.** 401 = no identity, 403 = wrong role/scope, 409 =
+   conflict, 429 = rate limited, 503 = dependency missing
+   (`internal/platform/http/errors.go`, `response.go`).
+4. **Auth is cookie-first.** `aarvethu_at` / `aarvethu_rt` are httpOnly; the CSRF
+   header is double-submitted (`aarvethu_csrf` == `X-CSRF-Token`). The CSRF
+   exemption list lives in `internal/platform/middleware/csrf.go` (`isCSRFExempt`).
+5. **The mobile app and the web app share one router.** A route rename lands in
+   `router.go` and both transports; no second API exists.
+6. **No duplicate payload types.** Types are hand-maintained today because
+   `make gen-types` has no generator (`Makefile:10-11`); creating a generator
+   is a Batch 3 change, not a silent edit here.
+
+## Refresh / drift
+
+| Concern | Today | Planned (Batch 3) |
+|---|---|---|
+| Drift detection | none — `make gen-types` prints a message while `GEN_TYPES` is empty (`Makefile:26-41`) | a generator filling `GEN_TYPES`/`GENERATED` so `make gen-types` fails on a stale committed type file |
+| Client type sources | `client/web/src/lib/api-client.ts`, `client/mobile/src/lib/*`, `client/updatedwebui/src/lib/api-client.ts` | generated from one Go source |
+| Verified tests | Go handler/service tests (`server/internal/domain/*/*_test.go`) | plus a contract test that pins route + payload pairs |
+
+## Verified versus intended
+
+- **VERIFIED**: the mount points, middleware order and body limits above were
+  read in `server/internal/router/router.go` on 2026-12-06.
+- **DOCUMENTED**: individual endpoint semantics and status codes are in
+  `docs/server-architecture.md` §5 (and its client counterparts in
+  `docs/client-web-architecture.md` §6.1).
+- **UNVERIFIED**: live production payloads; no request was executed in this
+  session.
