@@ -145,7 +145,7 @@ jobs:
           CREATE EXTENSION IF NOT EXISTS citext;
           CREATE EXTENSION IF NOT EXISTS pgcrypto;
           SQL
-      - name: Apply every migration + the seed (local stack)
+      - name: Apply every migration (local stack)
         run: |
           set -euo pipefail
           cd server
@@ -194,9 +194,25 @@ jobs:
             echo "applied $base"
           done
 
-          # The seed (TRUNCATE + demo data) runs as the maintenance role, the
-          # same pool the runner uses for seed files.
-          psql_su -f seed/seed.sql >/dev/null
+      - name: Schema, data-repair and catalog preflight (cmd/migrate --verify)
+        # P2-5: the read-only preflight the deploy runbook uses, executed on the
+        # disposable stack so a red guard is visible in CI instead of only as a
+        # log-only boot warning. It runs BEFORE the seed on purpose: seed.sql
+        # TRUNCATEs catalog.colleges, which deletes the 113 AISHE directory rows
+        # the 113 data-repair predicate tracks — a dev-seed replacement, not a
+        # missing migration, so verifying after the seed would report a false
+        # pending repair. This proves the migration set alone satisfies every
+        # guard-tracked object, all ten registered data repairs (067…113) and the
+        # dark-catalog check.
+        run: cd server && go run ./cmd/migrate --verify
+
+      - name: Seed the demo data (maintenance role)
+        # The seed (TRUNCATE + demo data) runs as the maintenance role, the
+        # same pool the runner uses for seed files.
+        run: |
+          set -euo pipefail
+          cd server
+          PGPASSWORD=aarvethu psql -h localhost -U aarvethu -d aarvethu -v ON_ERROR_STOP=1 -f seed/seed.sql >/dev/null
           echo "seed applied"
       - name: RLS gate (runtime role, FORCE + policies)
         run: cd server && go run ./cmd/rls_test
