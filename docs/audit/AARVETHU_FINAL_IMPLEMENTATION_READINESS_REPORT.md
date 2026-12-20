@@ -566,8 +566,8 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 
 | Phase | Status | Notes |
 |---|---|---|
-| 0 — Baseline and test infrastructure | IN_PROGRESS | Web runner + characterization tests + RLS CI step landed; migration preflight on main, Vercel blocker, and CI evidence for the 2026-12-21 run still open |
-| 1 — Security and cross-role hardening | IN_PROGRESS | 1a (FORCE RLS + guide write restriction + guard registration + DB-level RLS checks) implemented; 1b/1c deferred |
+| 0 — Baseline and test infrastructure | TESTED (CI) | Web runner, characterization tests and the RLS CI step are TEST VERIFIED on `f74fe57`. Open: production migration preflight (P0-5) and the Vercel blocker (P0-6) |
+| 1 — Security and cross-role hardening (1a) | TESTED (CI) | FORCE RLS, guide write/insert restriction, guard registration and the DB-level RLS gate are TEST VERIFIED on `f74fe57` in the disposable database. 1b (audit/notification rows) and 1c (workflow notifications) are NOT_STARTED |
 | 2 — Backend and database foundations | BLOCKED | Needs the approved decision record (B-1) and the credit-lifecycle spec (§14.4) |
 | 3 — External-admission workflow | NOT_STARTED | Depends on Phase 2 |
 | 4 — Role-specific UI integration | NOT_STARTED | Depends on Phase 3 |
@@ -578,20 +578,21 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 
 | WP | Scope | Files | Status |
 |---|---|---|---|
-| P0-1 | Broken audit-document links and stale help text | `audit-docs-panel.tsx` (removed), `help-content.ts`, `docs/README.md`, `docs/client-web-architecture.md` §6.1bp | IMPLEMENTED_NOT_TESTED (CODE VERIFIED; no test covers docs/UI removal) |
-| P0-2 | Web unit-test runner inside `make verify` | `client/web/package.json` (`test`), `Makefile` (`verify-web`), `.github/workflows/verify.yml` (Node 22) | Implemented; CI evidence pending on `6f5c818` |
-| P0-3 | Characterization tests for existing external-admission endpoints | `server/internal/domain/v4ops/handler_test.go` | Implemented; first run caught a wrong assumption (non-numeric 10-char mobile is accepted by the 107 validator) — test corrected, CI evidence pending on `6f5c818` |
-| P0-4 | RLS test automation | `.github/workflows/model-e2e.yml` (runs `cmd/rls_test` on the seeded disposable DB); `cmd/rls_test/main.go` new external-admission checks | Implemented; CI evidence pending on `6f5c818` |
-| P0-5 | Migration preflight automation | `.github/workflows/migrations.yml` (existing read-only preflight, needs `MIGRATION_VERIFY_DSN`); `cmd/migrate` owner-pool routing for 124 | Preflight exists; production preflight NOT_TESTED (no production DSN). 124 owner-pool routing fixed after CI failure `must be owner of table guide_external_admissions` |
+| P0-1 | Broken audit-document links and stale help text | `audit-docs-panel.tsx` (removed), `help-content.ts`, `docs/README.md`, `docs/client-web-architecture.md` §6.1bp | IMPLEMENTED_NOT_TESTED — CODE VERIFIED (the panel and its help entry are gone; no automated test covers doc/UI removal) |
+| P0-2 | Web unit-test runner inside `make verify` | `client/web/package.json` (`test`), `Makefile` (`verify-web`), `.github/workflows/verify.yml` (Node 22) | TESTED — `make verify` passed on `6f5c818` and `f74fe57`; the gate now chains `verify-web` into `npm test` |
+| P0-3 | Characterization tests for existing external-admission endpoints | `server/internal/domain/v4ops/handler_test.go` | TESTED — first run (`2b4b944`) caught a wrong assumption; corrected test passes in `make verify` on `6f5c818` and `f74fe57` |
+| P0-4 | RLS test automation | `.github/workflows/model-e2e.yml` (runs `cmd/rls_test` before the e2e suite); `cmd/rls_test/main.go` | TESTED — RLS gate passed on `f74fe57`; two stale pre-existing assertions were corrected first (X-5) |
+| P0-5 | Migration preflight automation | `.github/workflows/migrations.yml` (read-only preflight, needs `MIGRATION_VERIFY_DSN`); `cmd/migrate` owner-pool routing for 124/125 | Migration hygiene TEST VERIFIED (job passed on `f74fe57`); production preflight NOT_TESTED (job skipped — no DSN) |
 | P0-6 | Vercel deployment blocker | Vercel dashboard (external) | BLOCKED — "Deployment was blocked" on every main push; cause not visible from the repository; requires dashboard access |
 
 ### 15.3 Phase 1a work packages
 
 | WP | Scope | Files | Status |
 |---|---|---|---|
-| P1-1 | FORCE RLS + per-command policies on `crm.guide_external_admissions` (guide cannot move status off `pending`) | `server/migrations/124_v4_external_admission_rls_hardening.sql` (owner pool via `cmd/migrate` `needsSuperuser`) | Implemented; first CI run failed on owner-pool routing, fixed; evidence pending on `6f5c818` |
-| P1-2 | Custom boot guard registration for the table | `server/internal/platform/db/schema.go` (relation + 107 mapping) | Implemented; `go test ./internal/platform/db` passed on `2b4b944` (TEST VERIFIED for the registry-mapping unit test; no runtime check) |
-| P1-3 | Database-level cross-role checks | `server/cmd/rls_test/main.go` (no public read; owner-only read; cross-guide isolation; guide update allowed; guide self-approval blocked; admin decision allowed; probe row cleaned up) | Implemented; evidence pending on `6f5c818` |
+| P1-1 | FORCE RLS + per-command policies on `crm.guide_external_admissions` | `server/migrations/124_v4_external_admission_rls_hardening.sql` | TESTED (CI, disposable DB) — applies on `f74fe57`; guide cannot move status off `pending` (RLS WITH CHECK rejects it) |
+| P1-1b | Guide INSERT must be a pending row only | `server/migrations/125_v4_external_admission_insert_guard.sql` | TESTED (CI, disposable DB) — guide INSERT with `status='verified'` and for another guide rejected; own pending insert allowed |
+| P1-2 | Boot guard registration for the table | `server/internal/platform/db/schema.go` (relation + 107 mapping) | TESTED — registry-mapping unit test passed in `make verify` on `6f5c818` / `f74fe57`; boot guard is log-only at runtime |
+| P1-3 | Database-level cross-role checks | `server/cmd/rls_test/main.go` | TESTED — all external-admission checks pass on `f74fe57`: no public read, owner-only read, cross-guide isolation, admin read, guide update allowed, guide self-approval blocked, admin decision allowed, insert guard, probe row cleaned up |
 | P1-4 | Queue pagination | `server/internal/domain/v4ops/repository.go` (`LIMIT 100` / `LIMIT 200`) | NOT_STARTED — no approved decision on page size/API contract; deliberately deferred |
 | P1-5 | Audit + notification rows on the existing endpoints | `v4ops` — not written | NOT_STARTED — semantics for the new workflow wait for the state machine (B-1); only "submitted" and "reviewed" are established |
 
@@ -599,37 +600,77 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 
 | # | Finding | Evidence | Status |
 |---|---|---|---|
-| X-1 | `cmd/migrate` ran 124 as the runtime app role; `ALTER TABLE ... FORCE ROW LEVEL SECURITY` failed with `must be owner of table guide_external_admissions` (SQLSTATE 42501) | CI job 156109171548 log | FIXED in `6f5c818` (124 routed through the maintenance pool; pinned in `main_test.go`) |
-| X-2 | The 107 validator checks only `len(student_mobile) == 10`, so a 10-character non-numeric mobile is accepted and inserted | `v4ops/handler.go:417`; CI job 156109171394 panic in the characterization test | Pinned by test (`TestCreateExternalAdmissionAcceptsTenDigitMobileWithoutDigitCheck`); the rule change is a Phase 3 decision (API contract change) |
-| X-3 | Vercel still reports "Deployment was blocked" on `main` | check run on `6f5c818` | BLOCKED (dashboard-owned) |
-| X-4 | Graphify wiki job still needs an LLM key (`--code-only` alternative documented in §2 F-2) | CI run | Not fixed — non-gating |
+| X-1 | `cmd/migrate` ran 124 as the runtime app role; `ALTER TABLE ... FORCE ROW LEVEL SECURITY` failed with `must be owner of table guide_external_admissions` (SQLSTATE 42501) | CI job 156109171548 | FIXED in `6f5c818` (124/125 routed through the maintenance pool; pinned in `main_test.go`) |
+| X-2 | The 107 validator checks only `len(student_mobile) == 10`, so a 10-character non-numeric mobile is accepted and inserted | `v4ops/handler.go:417`; CI job 156109171394 | Pinned by test (`TestCreateExternalAdmissionAcceptsTenDigitMobileWithoutDigitCheck`); the rule change is a Phase 3 decision (API contract change) |
+| X-3 | Vercel still reports "Deployment was blocked" on `main` | check runs on `6f5c818`, `f74fe57` | BLOCKED (dashboard-owned) — pre-existing |
+| X-4 | Graphify wiki job still needs an LLM key (`--code-only` alternative documented in §2 F-2) | CI job 156123729166 | Not fixed — non-gating, pre-existing |
+| X-5 | Two pre-existing `cmd/rls_test` assertions were stale for a fresh database: the public-college check compared against the pre-097 predicate (`partner_status='verified'` instead of `is_published`), and the platform.users check assumed the runtime role is not the table owner | CI job 156121953558 | FIXED in `1d12fae` / `f74fe57` (compare against `is_published`; assert no INSERT/ALL policy lacks a session predicate, run the behavioural denial only for a non-owner) |
+| X-6 | No seeded college is `is_published`, so a freshly seeded database serves 0 public colleges (the public catalog is empty until an admin publishes one) | RLS gate info line on `1d12fae`; `server/seed/seed.sql` has no `is_published` | RECORDED — data/seed issue, out of Phase 0/1a scope, not changed |
+| X-7 | In a fresh database the runtime app role owns `platform.users` and 088 sets NO FORCE, so the owner bypasses RLS there (the documented auth trust boundary) | RLS gate info line on `1d12fae` | RECORDED — by design per 088; the gate now states when the check is not observable |
+| X-8 | The 124 guide INSERT policy allowed a guide to insert an already-`verified` row (status is a column default, not protected) | Phase 1a review | FIXED in `f74fe57` (migration 125) |
 
 ### 15.5 Tests executed (CI on `aarvethu/aarvethu`)
 
-| Run | Commit | Result |
-|---|---|---|
-| `2b4b944` | merge + Phase 0/1a | `make verify` FAILED (Go unit test panic in the new characterization test); model-e2e FAILED (migration 124 owner-pool); Vercel blocked; migrations check passed; simulate passed |
-| `6f5c818` | fix | awaiting results (see §15.4 X-1/X-2) |
+| Run (commit) | `make verify` | e2e job (migrations + seed + RLS gate + e2e suite) | Build | Simulate | Migrations check | Graphify | Vercel |
+|---|---|---|---|---|---|---|---|
+| `2b4b944` | FAILED (Go test panic in the new characterization test) | FAILED (migration 124 owner-pool) | passed | passed | passed | failed (key) | blocked |
+| `6f5c818` | **passed** (incl. web runner, v4ops + migrate tests) | FAILED (RLS gate: two stale assertions, X-5) | passed | passed | passed | failed (key) | blocked |
+| `1d12fae` | not awaited (superseded) | FAILED (RLS gate: platform.users policy assertion) | passed | passed | — | failed (key) | blocked |
+| `f74fe57` | **passed** | **passed** (3m22s: migrations 001–125, seed, RLS gate PASS, e2e suite PASS) | passed | passed | passed | failed (key) | blocked |
 
-No command has been executed locally in this session (no shell on this device);
-every result above comes from an executed GitHub Actions run.
+Read-only schema preflight: **skipped** on every run (no `MIGRATION_VERIFY_DSN`).
+Every result above comes from an executed GitHub Actions run; no command was
+executed locally (no shell on this device).
+
+Evidence by class:
+
+- **TEST VERIFIED (CI, disposable Postgres 16):** migrations 124/125 apply
+  idempotently via the owner pool; the full RLS gate passes (FORCE binding,
+  cross-guide isolation, guide self-approval blocked on UPDATE and INSERT,
+  admin/support decision allowed, no guest write policy on platform.users); the
+  existing e2e commercial-model suite still passes (no regression); the web
+  unit tests, Go tests and the contract/mobile gates pass in `make verify`.
+- **CODE VERIFIED only:** P0-1 (audit-doc links and help text), the guide
+  web UI and console panels.
+- **NOT TESTED:** production migration state and production preflight; Vercel
+  deployment; runtime browser UI behaviour.
 
 ### 15.6 Commits
 
 | Commit | Purpose |
 |---|---|
 | `9ebb470` | remove audit logs/audit docs from the admin console UI (Phase 0 P0-1) |
-| `75ccf14` | Phase 0 test infrastructure + Phase 1a RLS hardening |
+| `75ccf14` | Phase 0 test infrastructure + Phase 1a RLS hardening (124) |
 | `2b4b944` | merge `origin/main` (CHANGELOG conflict resolved: both entries kept) |
 | `6f5c818` | 124 owner-pool routing + corrected characterization test |
+| `1d12fae` | corrected stale `cmd/rls_test` assertions; progress record §15 |
+| `f74fe57` | migration 125 (guide INSERT guard) + RLS gate policy-invariant fix |
+| (this commit) | documentation only: §15 final CI evidence and review findings |
 
-### 15.7 Remaining blockers
+### 15.7 Migration 124/125 security review
+
+| Check | Result | Class |
+|---|---|---|
+| FORCE RLS enabled on `crm.guide_external_admissions` | `ALTER TABLE ... FORCE ROW LEVEL SECURITY` in 124 | TEST VERIFIED (disposable DB) |
+| Guide cannot change status (UPDATE) | guide update policy pins `USING` and `WITH CHECK` to `status='pending'`; CI test proves `SET status='verified'` is rejected | TEST VERIFIED |
+| Guide cannot change administrative fields | no reviewer/decided columns exist yet; when Phase 2 adds them they must be added to the reviewer policy, not the guide policy (noted for Phase 2) | CODE VERIFIED (constraint to carry forward) |
+| Guide cannot create a verified row (INSERT) | 125 requires `status='pending'` for the guide branch | TEST VERIFIED |
+| Guide cannot write another guide's row | `guide_id = current_user` in INSERT and UPDATE policies | TEST VERIFIED |
+| Support/admin review still works | `admin`/`support` UPDATE policy; CI test proves admin `SET status='verified'` succeeds | TEST VERIFIED |
+| Maintenance pool restricted to migrations | the API server opens only `cfg.DB` (DB_DSN); `DB_MAINT_DSN` is read solely by `cmd/migrate`, `cmd/seeddev` and other CLIs | CODE VERIFIED |
+| Normal requests cannot use elevated privileges | one pgx pool from `cfg.DB`; no maint pool in `cmd/server` | CODE VERIFIED |
+| Existing guide access / other tables untouched | no other table altered; e2e suite and full RLS gate pass | TEST VERIFIED |
+| Migration safe for the existing deploy process | append-only, unique prefix, owner-pool routed, idempotent (`DROP POLICY IF EXISTS` + re-create); production preflight still pending | TEST VERIFIED (disposable) / NOT TESTED (production) |
+
+### 15.8 Remaining blockers
 
 - **B-1** — the approved business decisions (D-1…D-16) are still not written in
   the repository; Phase 2 cannot start without them.
 - **B-4** — Vercel deployment blocked (dashboard access required).
-- **B-5** — production migration level unknown; 124 is provisional until
+- **B-5** — production migration level unknown; 124/125 are provisional until
   `go run ./cmd/migrate/ --verify` runs against production.
 - **Credit-lifecycle spec (§14.4)** — reserve/capture/release semantics, lot
   restoration, expiry and partial-failure behaviour must be specified before
   any ledger code.
+- **X-6** — a freshly seeded database has no `is_published` college (empty
+  public catalog); a seed/product decision, not an RLS defect.
