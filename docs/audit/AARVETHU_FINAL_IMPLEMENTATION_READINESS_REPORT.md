@@ -567,7 +567,9 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 | Phase | Status | Notes |
 |---|---|---|
 | 0 — Baseline and test infrastructure | TESTED (CI) | Web runner, characterization tests and the RLS CI step are TEST VERIFIED on `f74fe57`. Open: production migration preflight (P0-5) and the Vercel blocker (P0-6) |
-| 1 — Security and cross-role hardening (1a) | TESTED (CI) | FORCE RLS, guide write/insert restriction, guard registration and the DB-level RLS gate are TEST VERIFIED on `f74fe57` in the disposable database. 1b (audit/notification rows) and 1c (workflow notifications) are NOT_STARTED |
+| 1 — Security and cross-role hardening (1a) | TESTED (CI) | FORCE RLS, guide write/insert restriction, guard registration and the DB-level RLS gate are TEST VERIFIED on `f74fe57` in the disposable database |
+| 1b — Audit and notification rows on the existing endpoints | IMPLEMENTED_NOT_TESTED (CI pending on `56e31c9`) | Submit + review audit rows, and the approved rejection notification (decision A-1); e2e scenario added in `external_admission_e2e_test.go` |
+| 1c — New workflow notifications | NOT_STARTED | Only the rejection notification is approved (A-1). Correction/approval/student-confirmation notifications still wait for the approved state machine |
 | 2 — Backend and database foundations | BLOCKED | Needs the approved decision record (B-1) and the credit-lifecycle spec (§14.4) |
 | 3 — External-admission workflow | NOT_STARTED | Depends on Phase 2 |
 | 4 — Role-specific UI integration | NOT_STARTED | Depends on Phase 3 |
@@ -594,7 +596,8 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 | P1-2 | Boot guard registration for the table | `server/internal/platform/db/schema.go` (relation + 107 mapping) | TESTED — registry-mapping unit test passed in `make verify` on `6f5c818` / `f74fe57`; boot guard is log-only at runtime |
 | P1-3 | Database-level cross-role checks | `server/cmd/rls_test/main.go` | TESTED — all external-admission checks pass on `f74fe57`: no public read, owner-only read, cross-guide isolation, admin read, guide update allowed, guide self-approval blocked, admin decision allowed, insert guard, probe row cleaned up |
 | P1-4 | Queue pagination | `server/internal/domain/v4ops/repository.go` (`LIMIT 100` / `LIMIT 200`) | NOT_STARTED — no approved decision on page size/API contract; deliberately deferred |
-| P1-5 | Audit + notification rows on the existing endpoints | `v4ops` — not written | NOT_STARTED — semantics for the new workflow wait for the state machine (B-1); only "submitted" and "reviewed" are established |
+| P1-5 | Audit + notification rows on the existing endpoints | `server/internal/domain/v4ops/repository.go`, `handler.go`, `handler_test.go`, `server/internal/e2e/external_admission_e2e_test.go` | IMPLEMENTED_NOT_TESTED (CI on `56e31c9`): submit writes one audit row; review writes one audit row; a rejected review notifies the guide (decision A-1); an approved review notifies nobody |
+| P1-6 | Approved decision record | `docs/audit/AARVETHU_UNRESOLVED_BUSINESS_DECISIONS.md` §7 | A-1 recorded (notify on rejection: yes — owner, 2026-12-21). D-1…D-16 remain open |
 
 ### 15.4 Findings from execution
 
@@ -608,6 +611,7 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 | X-6 | No seeded college is `is_published`, so a freshly seeded database serves 0 public colleges (the public catalog is empty until an admin publishes one) | RLS gate info line on `1d12fae`; `server/seed/seed.sql` has no `is_published` | RECORDED — data/seed issue, out of Phase 0/1a scope, not changed |
 | X-7 | In a fresh database the runtime app role owns `platform.users` and 088 sets NO FORCE, so the owner bypasses RLS there (the documented auth trust boundary) | RLS gate info line on `1d12fae` | RECORDED — by design per 088; the gate now states when the check is not observable |
 | X-8 | The 124 guide INSERT policy allowed a guide to insert an already-`verified` row (status is a column default, not protected) | Phase 1a review | FIXED in `f74fe57` (migration 125) |
+| X-9 | Approved decision A-1 recorded: the guide is notified when a review rejects a submission (owner, 2026-12-21) | `docs/audit/AARVETHU_UNRESOLVED_BUSINESS_DECISIONS.md` §7 | IMPLEMENTED in `56e31c9`; CI evidence pending (see §15.5) |
 
 ### 15.5 Tests executed (CI on `aarvethu/aarvethu`)
 
@@ -645,7 +649,8 @@ Evidence by class:
 | `6f5c818` | 124 owner-pool routing + corrected characterization test |
 | `1d12fae` | corrected stale `cmd/rls_test` assertions; progress record §15 |
 | `f74fe57` | migration 125 (guide INSERT guard) + RLS gate policy-invariant fix |
-| (this commit) | documentation only: §15 final CI evidence and review findings |
+| `5994f17` | documentation only: §15 CI evidence and review findings |
+| `56e31c9` | Phase 1b: submit/review audit rows + approved rejection notification (decision A-1); e2e scenario |
 
 ### 15.7 Migration 124/125 security review
 

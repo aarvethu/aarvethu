@@ -283,3 +283,23 @@ as decided:
 | 5 | D-9 | Whether membership/benefits exist at all at launch |
 | 6 | D-10, D-11, D-12, D-13, D-14, D-16 | UI reach, role gates, invite flow, lifecycle edge cases |
 | 7 | D-2 | Whether the referral table is touched |
+
+---
+
+## 7. Approved decisions record
+
+Only decisions that have actually been approved are listed here. Nothing else in
+this file is approved. Each row carries the exact approved answer, who approved
+it, when, and where the approval came from.
+
+| Ref | Question | Approved answer | Owner | Date | Source |
+|---|---|---|---|---|---|
+| A-1 | Is the guide notified when an admin/support review rejects an external-admission submission? | **Yes — notify the guide on rejection.** (Approval/rejection happens in the support/admin review; rejection sends the guide one notification. Approval does not send a notification — rejection-only was the question asked.) | Repository owner (user) | 2026-12-21 | Chat instruction in this project conversation: "For questions yes notify on rejection." |
+
+Implemented in `server/internal/domain/v4ops/repository.go`
+(`ReviewExternalAdmission` → `Notify` on rejection only) and pinned by
+`server/internal/e2e/external_admission_e2e_test.go`.
+
+Still unapproved: D-1…D-16 as listed in §1–§3 of this file; A-1 answers only
+the notification-on-rejection question and does not settle any credit,
+eligibility, refund or benefit decision.

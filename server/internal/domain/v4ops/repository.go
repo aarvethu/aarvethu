@@ -620,11 +620,13 @@ func (r *Repository) ListExternalForSupport(ctx context.Context, tx pgx.Tx) ([]E
 }
 
 // InsertAuditLog appends one row to the append-only audit trail
-// (trust rule §12.8). Same shape as the other domains' InsertAuditLog.
+// (trust rule §12.8). Same shape as the other domains' InsertAuditLog, with an
+// explicit enum cast: NULLIF($2, '') resolves to text, which does not assign
+// to the user_role column without the cast (SQLSTATE 42804).
 func (r *Repository) InsertAuditLog(ctx context.Context, tx pgx.Tx, email, role, action, resource string) error {
 	_, err := tx.Exec(ctx, `
 		INSERT INTO system.audit_log (user_email, role, action, resource, result)
-		VALUES (NULLIF($1, ''), NULLIF($2, ''), $3, $4, 'success')`,
+		VALUES (NULLIF($1, ''), NULLIF($2, '')::public.user_role, $3, $4, 'success')`,
 		email, role, action, resource)
 	return err
 }
