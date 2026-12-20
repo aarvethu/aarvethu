@@ -757,7 +757,12 @@ func needsSuperuser(base string) bool {
 		base == "122_v4_college_fee_readers.sql" ||
 		// 123 grants SELECT, INSERT on the owner-created
 		// catalog.college_score_events table; only its owner may grant.
-		base == "123_v4_college_score_events_grants.sql"
+		base == "123_v4_college_score_events_grants.sql" ||
+		// 124 rewrites the RLS policy and FORCE flag on the owner-created
+		// crm.guide_external_admissions table (107 ran through the owner
+		// pool and reassigned it to neondb_owner); only the owner may ALTER
+		// its policies or FORCE flag (SQLSTATE 42501 otherwise).
+		base == "124_v4_external_admission_rls_hardening.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

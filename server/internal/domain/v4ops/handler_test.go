@@ -24,9 +24,30 @@ import (
 )
 
 // stubTx satisfies pmw.GetTx (which type-asserts pgx.Tx) without a database.
-// Any asserted path stops before the repository, so the embedded nil interface
-// is never dereferenced; a test that reaches SQL panics loudly.
-type stubTx struct{ pgx.Tx }
+// The role-gate and validation tests stop before the repository, so the embedded
+// nil interface is never dereferenced there; a test that follows a request past
+// validation sets row and uses QueryRow.
+type stubTx struct {
+	pgx.Tx
+	row pgx.Row
+}
+
+func (s *stubTx) QueryRow(_ context.Context, _ string, _ ...any) pgx.Row {
+	return s.row
+}
+
+// stubRow returns the fixed values the repository would scan back, so a
+// characterization test can follow a request past validation without a database.
+type stubRow struct{ values []string }
+
+func (r stubRow) Scan(dest ...any) error {
+	for i, d := range dest {
+		if p, ok := d.(*string); ok && i < len(r.values) {
+			*p = r.values[i]
+		}
+	}
+	return nil
+}
 
 const testUserID = "11111111-1111-1111-1111-111111111111"
 
@@ -152,12 +173,11 @@ func TestCreateExternalAdmissionValidatesShape(t *testing.T) {
 	// college and course, after trimming. Each case must be rejected before the
 	// repository runs.
 	cases := map[string]string{
-		"empty body":        `{}`,
-		"short mobile":      `{"student_mobile":"900000001","college_name":"X","course_label":"Y"}`,
-		"long mobile":       `{"student_mobile":"90000000123","college_name":"X","course_label":"Y"}`,
-		"blank college":     `{"student_mobile":"9000000001","college_name":"   ","course_label":"Y"}`,
-		"blank course":      `{"student_mobile":"9000000001","college_name":"X","course_label":"  "}`,
-		"non-numeric mobile": `{"student_mobile":"90000abcde","college_name":"X","course_label":"Y"}`,
+		"empty body":    `{}`,
+		"short mobile":  `{"student_mobile":"900000001","college_name":"X","course_label":"Y"}`,
+		"long mobile":   `{"student_mobile":"90000000123","college_name":"X","course_label":"Y"}`,
+		"blank college": `{"student_mobile":"9000000001","college_name":"   ","course_label":"Y"}`,
+		"blank course":  `{"student_mobile":"9000000001","college_name":"X","course_label":"  "}`,
 	}
 	h := NewHandler(NewRepository())
 	for name, body := range cases {
@@ -236,5 +256,33 @@ func TestReviewExternalRejectsMalformedBody(t *testing.T) {
 	}
 	if msg := errorMessage(t, rec); msg != "invalid body" {
 		t.Errorf("error = %q, want %q", msg, "invalid body")
+	}
+}
+
+// TestCreateExternalAdmissionAcceptsTenDigitMobileWithoutDigitCheck records a
+// gap in the 107 validator: it checks only len(mobile) == 10, so a 10-character
+// alphanumeric value is accepted today. Pinned here so the Phase 3 change to a
+// digits-only rule is a deliberate, visible change rather than a silent one.
+func TestCreateExternalAdmissionAcceptsTenDigitMobileWithoutDigitCheck(t *testing.T) {
+	row := stubRow{values: []string{
+		"22222222-2222-2222-2222-222222222222", "90000abcde", "Probe College",
+		"Probe Course", "", "pending", "2026-12-21",
+	}}
+	h := NewHandler(NewRepository())
+	rec := httptest.NewRecorder()
+	req := newRequest(http.MethodPost, "/guide/external-admissions",
+		`{"student_mobile":"90000abcde","college_name":"Probe College","course_label":"Probe Course"}`,
+		requestContext(&stubTx{row: row}, testUserID, "guide"))
+	h.CreateExternalAdmission(rec, req)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201 (body %s)", rec.Code, rec.Body.String())
+	}
+	var out ExternalAdmission
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatalf("decode created row: %v", err)
+	}
+	if out.StudentMobile != "90000abcde" || out.Status != "pending" {
+		t.Errorf("row = %+v, want the inserted row echoed back as pending", out)
 	}
 }

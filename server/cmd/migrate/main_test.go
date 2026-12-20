@@ -87,6 +87,9 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		// 123 grants SELECT, INSERT on the owner-created
 		// catalog.college_score_events table.
 		"123_v4_college_score_events_grants.sql",
+		// 124 rewrites the RLS policies and the FORCE flag on the
+		// owner-created crm.guide_external_admissions table (107).
+		"124_v4_external_admission_rls_hardening.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {
