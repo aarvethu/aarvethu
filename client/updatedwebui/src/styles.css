@@ -582,6 +582,17 @@ body {
   transition-duration: var(--aur-dur-press);
 }
 
+/* Opt-in interactive transition — controls that are not `Btn` opt in here so
+   layout containers never inherit a blanket timer. */
+.aur-interactive {
+  transition-property: transform, box-shadow, background-color, border-color, color, opacity;
+  transition-duration: var(--aur-dur-fast);
+  transition-timing-function: var(--aur-ease);
+}
+.aur-interactive:active {
+  transform: scale(0.985);
+}
+
 /* 5 · Magnetic (web) — the button leans toward the pointer. --mx/--my are
    written by `useMagnetic()` in components/ui/index.tsx, off the React tree. */
 .aur-magnetic {
@@ -703,6 +714,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .aur-press,
+  .aur-interactive,
   .aur-magnetic,
   .aur-spotlight::before,
   .aur-tabs-highlight,
@@ -715,6 +727,7 @@ body {
     transition-duration: 1ms !important;
   }
   .aur-press:active,
+  .aur-interactive:active,
   .aur-magnetic:hover {
     transform: none;
   }

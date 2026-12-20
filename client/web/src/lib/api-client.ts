@@ -9,6 +9,53 @@
 // re-established — a burst of dead-session 401s produces at most one refresh.
 import { markApiAvailable, markApiUnavailable, markAuthFailure } from '@/lib/api-connectivity';
 import { newRequestId } from '@/lib/incident';
+import type { GatewayErrorCode, GatewayErrorEnvelope } from '@shared/contracts/gateway-contracts';
+
+// The generated contract (server/cmd/contractgen → shared/contracts) is the one
+// source for the error envelope. CODE_TO_STATUS is exhaustive by construction:
+// a new Go error code regenerates GatewayErrorCode, and the missing key fails
+// `tsc --noEmit` here instead of shipping a code the client cannot classify
+// (verification constitution §9.3).
+const CODE_TO_STATUS: Record<GatewayErrorCode, number> = {
+  BAD_REQUEST: 400,
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  METHOD_NOT_ALLOWED: 405,
+  CONFLICT: 409,
+  GONE: 410,
+  PAYLOAD_TOO_LARGE: 413,
+  PRECONDITION_REQUIRED: 428,
+  TOO_MANY_REQUESTS: 429,
+  INTERNAL: 500,
+  BAD_GATEWAY: 502,
+  SERVICE_UNAVAILABLE: 503,
+};
+
+// isGatewayCode narrows an arbitrary server string to the generated union;
+// server-only codes (ROLE_MISMATCH, INSTITUTIONAL_EMAIL_REQUIRED, the deployment
+// config codes) deliberately stay outside it.
+export function isGatewayCode(code: string | undefined): code is GatewayErrorCode {
+  return code !== undefined && Object.prototype.hasOwnProperty.call(CODE_TO_STATUS, code);
+}
+
+// retryableGatewayCode reports whether a generated code is transient: a 5xx or a
+// 429 may be retried, a 4xx may not.
+export function retryableGatewayCode(code: string | undefined): boolean {
+  if (!isGatewayCode(code)) return false;
+  const status = CODE_TO_STATUS[code];
+  return status >= 500 || status === 429;
+}
+
+// GatewayBody is the parsed shape shared by ApiError and RateLimitError.
+type GatewayBody = {
+  error: string;
+  fields?: Record<string, string>;
+  /** Generated envelope code, when the server sent one (GatewayErrorCode). */
+  code?: string;
+  /** Post-credential role hint (ROLE_MISMATCH) — the account's actual role. */
+  actualRole?: string;
+};
 
 const API_BASE = '/api';
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -47,13 +94,7 @@ export const MOBILE_REQUIRED_EVENT = 'aarvethu:mobile-required';
 export class ApiError extends Error {
   constructor(
     public status: number,
-    public body: {
-      error: string;
-      fields?: Record<string, string>;
-      code?: string;
-      /** Post-credential role hint (ROLE_MISMATCH) — the account's actual role. */
-      actualRole?: string;
-    },
+    public body: GatewayBody,
     /** Public incident reference (X-Incident-Id) for 5xx, when present. */
     public incidentId?: string,
     /** Correlation id (X-Request-ID) for support triage. */
@@ -75,10 +116,7 @@ export class ApiTransportError extends Error {
 // query retry policy) can wait exactly one window instead of giving up — a
 // rate-limited read is transient, not terminal.
 export class RateLimitError extends ApiError {
-  constructor(
-    public retryAfterMs: number,
-    body: { error: string; fields?: Record<string, string>; code?: string; actualRole?: string },
-  ) {
+  constructor(public retryAfterMs: number, body: GatewayBody) {
     super(429, body);
     this.name = 'RateLimitError';
   }
@@ -103,13 +141,14 @@ export type UploadProgress = { loaded: number; total: number; percent: number };
 // an empty body, malformed JSON) becomes an HTTP-status message so a stale
 // server or missing route self-diagnoses in the UI instead of the opaque
 // "request failed".
-async function readErrorBody(res: Response): Promise<{ error: string; fields?: Record<string, string>; code?: string; actualRole?: string }> {
+async function readErrorBody(res: Response): Promise<GatewayBody> {
   const fallback = { error: `Request failed (HTTP ${res.status}).` };
   try {
-    const body = (await res.json()) as {
-      error?: unknown;
+    // RawErrorBody anchors the parse on the generated envelope: `error` is the
+    // historical field, `code` the generated union, `fields`/`actualRole` the
+    // per-domain additions (verification constitution §9.3).
+    const body = (await res.json()) as Partial<GatewayErrorEnvelope> & {
       fields?: Record<string, string>;
-      code?: unknown;
       actualRole?: unknown;
     };
     if (body && typeof body === 'object' && typeof body.error === 'string') {

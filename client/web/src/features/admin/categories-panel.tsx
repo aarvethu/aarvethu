@@ -100,7 +100,7 @@ export function CategoriesPanel() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs uppercase tracking-wide" style={{ color: 'var(--lumina-muted, #64748B)' }}>
+                <tr className="text-left text-xs font-medium" style={{ color: 'var(--lumina-muted, #64748B)' }}>
                   <th className="px-4 py-3 font-bold">Category</th>
                   <th className="px-4 py-3 font-bold">Slug</th>
                   <th className="px-4 py-3 font-bold">Colleges</th>

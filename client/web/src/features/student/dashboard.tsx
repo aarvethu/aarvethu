@@ -33,7 +33,6 @@ import { profileCompletionPct } from '@/lib/profile-completion';
 import { useColleges, type CollegeCard } from '@/hooks/use-colleges';
 import { CollegePhotoCard } from '@/components/college-photo-card';
 
-const HERO_BG = `url('/images/dashboard-hero.webp')`;
 
 function fmtDate(iso: string): string {
   const d = new Date(iso);
@@ -58,22 +57,11 @@ function DashboardHero({
   return (
     <div
       className="rounded-2xl overflow-hidden relative"
-      style={{
-        backgroundImage: `${HERO_BG}`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }}
+      style={{ background: T.midnight }}
     >
-      <div
-        className="px-5 sm:px-8 py-7 sm:py-12 max-w-xl"
-        style={{
-          backgroundImage:
-            'linear-gradient(90deg, rgba(10,16,50,0.88) 0%, rgba(10,16,50,0.6) 55%, rgba(10,16,50,0) 100%)',
-        }}
-      >
-        <h1 className="type-h1" style={{ color: '#fff' }}>
+      <div className="px-5 sm:px-8 py-7 sm:py-10 max-w-xl">
+        <h1 className="type-h1 font-medium" style={{ color: '#fff' }}>
           Welcome back, {firstName || 'Student'}
-          <span className="ml-1">👋</span>
         </h1>
         <p className="text-sm mt-2" style={{ color: 'rgba(255,255,255,0.85)' }}>
           Find the right college for a brighter you — pick up where you left off.
@@ -81,10 +69,10 @@ function DashboardHero({
         <div className="flex flex-wrap gap-3 mt-6">
           <button
             onClick={() => router.push('/search')}
-            className="text-sm font-semibold rounded-xl px-5 py-2.5 min-h-[44px] flex items-center gap-2"
+            className="text-sm font-medium rounded-lg px-5 py-2.5 min-h-[44px] flex items-center gap-2"
             style={{ background: '#fff', color: T.trust }}
           >
-            Explore Colleges
+            Explore colleges
             <I.ArrowR size={15} />
           </button>
           {hasDraft ? (
@@ -92,18 +80,18 @@ function DashboardHero({
               onClick={() =>
                 router.push(`/apply?collegeId=${draftCollegeId}&courseId=${draftCourseId || ''}`)
               }
-              className="text-sm font-semibold rounded-xl px-5 py-2.5 min-h-[44px]"
+              className="text-sm font-medium rounded-lg px-5 py-2.5 min-h-[44px]"
               style={{ background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.6)' }}
             >
-              Continue Application
+              Continue application
             </button>
           ) : (
             <button
               onClick={() => router.push('/search')}
-              className="text-sm font-semibold rounded-xl px-5 py-2.5 min-h-[44px]"
+              className="text-sm font-medium rounded-lg px-5 py-2.5 min-h-[44px]"
               style={{ background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.6)' }}
             >
-              Browse Categories
+              Browse categories
             </button>
           )}
         </div>
@@ -179,7 +167,7 @@ function ApplicationsCard({ apps }: { apps: ApplicationListItem[] }) {
   return (
     <StudentCard className="p-1">
       <div className="flex items-center justify-between px-4 pt-4 pb-2">
-        <h2 className="text-lg font-extrabold" style={{ color: T.ink }}>Your Applications</h2>
+        <h2 className="text-lg font-medium" style={{ color: T.ink }}>Your Applications</h2>
         <button onClick={() => router.push('/applications')} className="text-xs font-semibold hover:opacity-80" style={{ color: T.trust }}>
           View all →
         </button>
@@ -207,7 +195,7 @@ function RecommendedGrid({ colleges }: { colleges: CollegeCard[] }) {
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-lg font-extrabold" style={{ color: T.ink }}>Recommended For You</h2>
+        <h2 className="text-lg font-medium" style={{ color: T.ink }}>Recommended For You</h2>
         <button onClick={() => router.push('/search')} className="text-xs font-semibold hover:opacity-80" style={{ color: T.trust }}>
           See more →
         </button>
@@ -244,7 +232,7 @@ function JourneyRing({ pct }: { pct: number }) {
         />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className="text-sm font-extrabold" style={{ color: T.trust }}>{pct}%</span>
+        <span className="text-sm font-medium" style={{ color: T.trust }}>{pct}%</span>
       </div>
     </div>
   );

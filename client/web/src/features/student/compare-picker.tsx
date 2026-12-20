@@ -220,7 +220,7 @@ export const CompareCollegePicker = forwardRef<HTMLInputElement, CompareCollegeP
               section.colleges.length ? (
                 <section key={section.label}>
                   <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <h3 className="text-sm font-bold uppercase tracking-wide text-lumina-foreground">
+                    <h3 className="text-sm font-medium text-lumina-foreground">
                       {section.label}
                     </h3>
                     {section.chip ? (

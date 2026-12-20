@@ -13,6 +13,7 @@ import {
   StudentSkeleton,
 } from "@/components/ui/student-feedback";
 import { useTopUp, useWallet } from "../hooks";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 
 export function WalletTab() {
   const wallet = useWallet();
@@ -24,11 +25,11 @@ export function WalletTab() {
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(320px,.55fr)]">
       <StudentCard>
         <StudentCardHeader>
-          <p className="text-sm font-bold uppercase tracking-wide">
+          <p className="text-sm font-medium">
             Available balance
           </p>
           <p className="mt-2 text-3xl font-bold">
-            {wallet.data?.balance ?? 0} credits
+            <AnimatedNumber value={wallet.data?.balance ?? 0} /> credits
           </p>
         </StudentCardHeader>
         <StudentCardContent>
@@ -60,7 +61,7 @@ export function WalletTab() {
           </div>
           {!!wallet.data?.lots?.length && (
             <div className="mt-6 space-y-3">
-              <h3 className="text-sm font-bold uppercase tracking-wide">Purchased credits</h3>
+              <h3 className="text-sm font-medium">Purchased credits</h3>
               <p className="text-xs text-lumina-muted-foreground">
                 Purchased credits are valid for 365 days. The soonest-expiring credits are used first.
               </p>
@@ -81,7 +82,7 @@ export function WalletTab() {
           )}
           {!!wallet.data?.holds.length && (
             <div className="mt-6 space-y-3">
-              <h3 className="text-sm font-bold uppercase tracking-wide">Guidance escrow</h3>
+              <h3 className="text-sm font-medium">Guidance escrow</h3>
               {wallet.data.holds.map((hold) => (
                 <div key={hold.id} className="flex items-center justify-between gap-3 rounded-2xl bg-lumina-secondary p-4">
                   <div>

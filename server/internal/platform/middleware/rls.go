@@ -9,6 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	phttp "github.com/aarvethu/server/internal/platform/http"
 )
 
 // RLS acquires a pgx connection and sets transaction-scoped session variables
@@ -46,20 +48,20 @@ func RLS(pool *pgxpool.Pool, statementTimeout time.Duration) func(http.Handler) 
 
 			conn, err := pool.Acquire(ctx)
 			if err != nil {
-				http.Error(w, `{"error":"database unavailable"}`, http.StatusServiceUnavailable)
+				phttp.Fail(w, http.StatusServiceUnavailable, phttp.CodeServiceUnavailable, "database unavailable")
 				return
 			}
 			defer conn.Release()
 
 			tx, err := conn.BeginTx(ctx, pgx.TxOptions{})
 			if err != nil {
-				http.Error(w, `{"error":"database unavailable"}`, http.StatusServiceUnavailable)
+				phttp.Fail(w, http.StatusServiceUnavailable, phttp.CodeServiceUnavailable, "database unavailable")
 				return
 			}
 
 			if err := SetRLSConfig(ctx, tx, statementTimeout); err != nil {
 				_ = tx.Rollback(ctx)
-				http.Error(w, `{"error":"rls setup failed"}`, http.StatusInternalServerError)
+				phttp.Fail(w, http.StatusInternalServerError, phttp.CodeInternal, "rls setup failed")
 				return
 			}
 

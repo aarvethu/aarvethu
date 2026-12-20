@@ -7,6 +7,7 @@
 // portal), so it never injects new content colors.
 'use client';
 import { useState, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { I } from '@/components/ui/icons';
 import { StudentBadge } from '@/components/ui/student-feedback';
 import { potentialPenalties } from '@/components/ui/score-factors';
@@ -119,29 +120,38 @@ export function ScorePill({ health, rules, className = '' }: { health: ScoreGaug
           <ScoreBattery score={health.score} zone={health.zone} />
         </span>
       </button>
-      {open && (
-        <div className="absolute right-0 top-full z-30 mt-2 w-60 rounded-2xl border border-lumina-border bg-white p-3 text-left shadow-lg">
-          <p className="text-xs font-semibold text-lumina-foreground">
-            AARVETHU Score · {scoreZoneLabel(health.zone)}
-          </p>
-          <p className="mt-1 text-[11px] text-lumina-muted-foreground">Reward base {health.base} · of 100</p>
-          {deduction > 0 ? (
-            <p className="mt-1 text-[11px] font-medium" style={{ color: ZONE_COLOR.at_risk }}>
-              −{deduction} pt{deduction === 1 ? '' : 's'}
-              {topPenalty ? `: ${topPenalty.description}` : ''}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: -4 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.97, y: -4 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+            style={{ transformOrigin: 'top right' }}
+            className="absolute right-0 top-full z-30 mt-2 w-60 rounded-2xl border border-lumina-border bg-lumina-card p-3 text-left shadow-[var(--aur-elev-2)]"
+          >
+            <p className="text-xs font-semibold text-lumina-foreground">
+              AARVETHU Score · {scoreZoneLabel(health.zone)}
             </p>
-          ) : (
-            <p className="mt-1 text-[11px] font-medium" style={{ color: ZONE_COLOR.protected }}>
-              No active deductions
-            </p>
-          )}
-          {deduction <= 0 && topRisk && (
-            <p className="mt-1 text-[11px]" style={{ color: ZONE_COLOR.needs_attention }}>
-              Avoid: {topRisk.label} −{Math.abs(topRisk.points)} pt{Math.abs(topRisk.points) === 1 ? '' : 's'}
-            </p>
-          )}
-        </div>
-      )}
+            <p className="mt-1 text-[11px] text-lumina-muted-foreground">Reward base {health.base} · of 100</p>
+            {deduction > 0 ? (
+              <p className="mt-1 text-[11px] font-medium" style={{ color: ZONE_COLOR.at_risk }}>
+                −{deduction} pt{deduction === 1 ? '' : 's'}
+                {topPenalty ? `: ${topPenalty.description}` : ''}
+              </p>
+            ) : (
+              <p className="mt-1 text-[11px] font-medium" style={{ color: ZONE_COLOR.protected }}>
+                No active deductions
+              </p>
+            )}
+            {deduction <= 0 && topRisk && (
+              <p className="mt-1 text-[11px]" style={{ color: ZONE_COLOR.needs_attention }}>
+                Avoid: {topRisk.label} −{Math.abs(topRisk.points)} pt{Math.abs(topRisk.points) === 1 ? '' : 's'}
+              </p>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

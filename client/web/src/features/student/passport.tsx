@@ -49,7 +49,7 @@ function shortDate(iso?: string | null) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="rounded-2xl bg-lumina-muted/50 p-3">
-      <p className="text-[10px] font-bold uppercase tracking-wide text-lumina-muted-foreground">{label}</p>
+      <p className="text-[10px] font-medium text-lumina-muted-foreground">{label}</p>
       <p className="mt-1 truncate text-sm font-semibold text-lumina-foreground">{children}</p>
     </div>
   );
@@ -112,7 +112,7 @@ export function AdmissionPassport() {
         <StudentCard className="p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-lumina-muted-foreground">
+              <p className="text-[11px] font-medium text-lumina-muted-foreground">
                 Admission Passport
               </p>
               <h1 className="type-h1 mt-1 truncate text-lumina-foreground">{user.name}</h1>

@@ -188,7 +188,7 @@ export function SelfieLocationCapture({ o }: { o: GuideOnboarding }) {
           </div>
         ) : (
           <label className="block text-sm">
-            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-lumina-muted-foreground">
+            <span className="mb-1 block text-[11px] font-medium text-lumina-muted-foreground">
               Why manual review
             </span>
             <input

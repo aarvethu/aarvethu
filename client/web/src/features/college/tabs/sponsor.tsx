@@ -152,7 +152,7 @@ function LedgerCard({ clicks }: { clicks: SponsorClick[] }) {
   return (
     <StudentCard>
       <StudentCardHeader>
-        <p className="text-sm font-bold uppercase tracking-wide">Click ledger</p>
+        <p className="text-sm font-medium">Click ledger</p>
         <p className="mt-1 text-sm text-lumina-muted-foreground">
           The last 30 interactions. Student identity is never shown to colleges.
         </p>
@@ -261,7 +261,7 @@ function CampaignWizard({
     <StudentCard>
       <StudentCardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide">
+          <p className="flex items-center gap-2 text-sm font-medium">
             <I.Rocket size={16} /> New campaign
           </p>
           <FlowGuide scene="college" compact />
@@ -597,7 +597,7 @@ export function SponsorTab() {
       <StudentCard>
         <StudentCardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide">
+            <p className="flex items-center gap-2 text-sm font-medium">
               <I.TrendingUp size={16} /> Campaigns
             </p>
             <Btn size="sm" tone="action" onClick={() => setWizardOpen((v) => !v)}>
@@ -649,7 +649,7 @@ export function SponsorTab() {
       {/* Add credits */}
       <StudentCard>
         <StudentCardHeader>
-          <p className="text-sm font-bold uppercase tracking-wide">Add sponsorship credits</p>
+          <p className="text-sm font-medium">Add sponsorship credits</p>
           <p className="mt-1 text-sm text-lumina-muted-foreground">
             Sandbox top-up via the internal mock gateway (MOCK_TXN). No money is charged.
           </p>
@@ -690,7 +690,7 @@ export function SponsorTab() {
       {/* 14-day mix */}
       <StudentCard>
         <StudentCardHeader>
-          <p className="text-sm font-bold uppercase tracking-wide">Clicks — last 14 days</p>
+          <p className="text-sm font-medium">Clicks — last 14 days</p>
           <p className="mt-1 flex items-center gap-3 text-[11px] text-lumina-muted-foreground">
             <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-lumina-primary" /> Organic</span>
             <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: '#FF6600' }} /> Sponsored</span>

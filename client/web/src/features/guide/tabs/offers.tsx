@@ -212,7 +212,7 @@ export function OffersTab() {
             </label>
 
             <div className="rounded-xl border border-lumina-border p-3">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-lumina-muted-foreground">
+              <p className="text-[11px] font-medium text-lumina-muted-foreground">
                 Concession shown to students
               </p>
               <p className="mt-1 text-2xl font-bold">{money(concession)}</p>
@@ -244,7 +244,7 @@ export function OffersTab() {
       </StudentCard>
 
       <section>
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide">My offers</h2>
+        <h2 className="mb-3 text-sm font-medium">My offers</h2>
         {!offers.data?.offers.length ? (
           <EmptyState
             title="No offers yet"

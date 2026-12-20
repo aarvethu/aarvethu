@@ -68,15 +68,15 @@ function OfferCard({
 
       <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wide" style={{ color: C.muted }}>Official fee</p>
+          <p className="text-[10px] font-medium" style={{ color: C.muted }}>Official fee</p>
           <p className="font-semibold" style={{ color: T.midnight }}>{rupees(offer.official_fee)}</p>
         </div>
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wide" style={{ color: C.muted }}>Concession</p>
+          <p className="text-[10px] font-medium" style={{ color: C.muted }}>Concession</p>
           <p className="font-semibold" style={{ color: T.growth }}>{rupees(offer.concession_amount)}</p>
         </div>
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wide" style={{ color: C.muted }}>Student payable</p>
+          <p className="text-[10px] font-medium" style={{ color: C.muted }}>Student payable</p>
           <p className="font-semibold" style={{ color: T.midnight }}>{rupees(offer.student_payable_fee)}</p>
         </div>
       </div>

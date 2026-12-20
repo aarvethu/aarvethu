@@ -106,7 +106,13 @@ func WriteError(w http.ResponseWriter, err error) {
 		body := map[string]any{"error": apiErr.Message}
 		if apiErr.Code != "" {
 			body["code"] = apiErr.Code
+		} else {
+			// Envelope parity (§8.3): a coded response without an explicit Code
+			// still carries the status-derived default so every client sees the
+			// same discriminator.
+			body["code"] = CodeForStatus(apiErr.Status)
 		}
+		body["message"] = apiErr.Message
 		if len(apiErr.Fields) > 0 {
 			body["fields"] = apiErr.Fields
 		}

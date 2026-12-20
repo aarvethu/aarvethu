@@ -365,7 +365,7 @@ export function DigilockerSandboxDialog({
         <div className="rounded-2xl bg-lumina-muted/60 p-4 text-sm text-lumina-muted-foreground">
           <p className="flex items-center gap-2 font-semibold text-lumina-foreground">
             Sandbox — no DigiLocker account is contacted
-            <span className="rounded-full bg-lumina-card px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+            <span className="rounded-full bg-lumina-card px-2 py-0.5 text-[10px] font-medium">
               Mock
             </span>
           </p>
@@ -400,10 +400,10 @@ export function DigilockerSandboxDialog({
 
         {step === 'fetching' && (
           <div className="space-y-3" aria-live="polite">
-            <div className="h-4 w-40 animate-pulse rounded bg-lumina-muted" />
-            <div className="h-7 w-2/3 animate-pulse rounded bg-lumina-muted" />
-            <div className="h-3 w-full animate-pulse rounded bg-lumina-muted" />
-            <div className="h-3 w-4/5 animate-pulse rounded bg-lumina-muted" />
+            <div className="h-4 w-40 rounded bg-lumina-muted/70" />
+            <div className="h-7 w-2/3 rounded bg-lumina-muted/70" />
+            <div className="h-3 w-full rounded bg-lumina-muted/70" />
+            <div className="h-3 w-4/5 rounded bg-lumina-muted/70" />
             <p className="text-xs text-lumina-muted-foreground">
               Connecting to DigiLocker (sandbox)…
             </p>
@@ -420,7 +420,7 @@ export function DigilockerSandboxDialog({
                 ['Issued for', 'UI testing only'],
               ].map(([label, value]) => (
                 <div key={label}>
-                  <dt className="text-[11px] uppercase tracking-wide text-lumina-muted-foreground">
+                  <dt className="text-[11px] font-medium text-lumina-muted-foreground">
                     {label}
                   </dt>
                   <dd className="font-semibold text-lumina-foreground">{value}</dd>
@@ -524,7 +524,7 @@ export function KycDocumentsCard() {
 
       {history.length > 0 && (
         <div className="mt-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
+          <p className="text-xs font-medium text-lumina-muted-foreground">
             Previous uploads (kept for audit)
           </p>
           <div className="mt-2 space-y-1.5">

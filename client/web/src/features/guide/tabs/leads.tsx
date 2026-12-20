@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/student-feedback";
 import { useAcquireLead, useGuideLeads, useRevealPhone } from "../hooks";
 import { useToast } from "@/lib/toast-context";
+import { motion, useReducedMotion } from "framer-motion";
 
 // AARVETHU Student Guide billing tiers (AY 2027–2028). Prices come from the
 // lead row (pricing_master.lead_credit_tiers), never from the client.
@@ -28,6 +29,7 @@ const TIER_LABEL: Record<string, string> = {
 };
 
 export function LeadsTab() {
+  const reduceMotion = useReducedMotion();
   const open = useGuideLeads();
   const owned = useGuideLeads(true);
   const acquire = useAcquireLead();
@@ -48,7 +50,7 @@ export function LeadsTab() {
       {pilotActive && (
         <StudentCard>
           <StudentCardHeader>
-            <p className="text-sm font-bold uppercase tracking-wide">Pilot Programme</p>
+            <p className="text-sm font-medium">Pilot Programme</p>
             <p className="mt-1 text-sm text-lumina-muted-foreground">
               {freeLeft} of {freeLimit} free standard leads left this month.
               {open.data?.pilot_ends_at
@@ -60,7 +62,7 @@ export function LeadsTab() {
         </StudentCard>
       )}
       <section>
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide">
+        <h2 className="mb-3 text-sm font-medium">
           Available leads
         </h2>
         {!open.data?.leads.length ? (
@@ -72,7 +74,12 @@ export function LeadsTab() {
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             {open.data.leads.map((l) => (
-              <StudentCard key={l.id}>
+              <motion.div
+                key={l.id}
+                layout
+                transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36 }}
+              >
+              <StudentCard>
                 <StudentCardHeader>
                   <div className="flex items-start justify-between gap-3">
                     <StudentCardTitle>{l.student_name}</StudentCardTitle>
@@ -135,12 +142,13 @@ export function LeadsTab() {
                   </Btn>
                 </StudentCardContent>
               </StudentCard>
+              </motion.div>
             ))}
           </div>
         )}
       </section>
       <section>
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wide">
+        <h2 className="mb-3 text-sm font-medium">
           Acquired leads
         </h2>
         {!owned.data?.leads.length ? (

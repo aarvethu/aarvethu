@@ -9,6 +9,7 @@ import { Btn, Card, Field, TInput, InfoButton } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/ui/student-feedback';
 import { PrimaryStatTile } from '@/components/ui/student-stats';
+import { AnimatedNumber } from '@/components/ui/animated-number';
 import { fmtDateShort } from '@/lib/admissions-constants';
 import { useToast } from '@/lib/toast-context';
 import { ADMIN_HELP } from './help-content';
@@ -158,7 +159,7 @@ export function TrustPanel() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm font-bold uppercase tracking-wide text-lumina-muted-foreground">Scoring configuration</p>
+          <p className="text-sm font-medium text-lumina-muted-foreground">Scoring configuration</p>
           <div className="mt-1 flex items-center gap-2">
             <h2 className="type-h2 text-lumina-foreground">Trust &amp; Payouts</h2>
             <InfoButton entry={ADMIN_HELP['trust.page']} variant="modal" />
@@ -197,7 +198,7 @@ export function TrustPanel() {
           {Object.entries(penalties).map(([key, rule]) => (
             <div key={key} className="rounded-2xl border border-lumina-border p-3">
               <div className="mb-3 flex items-center gap-1">
-                <p className="text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">
+                <p className="text-xs font-medium text-lumina-muted-foreground">
                   {PENALTY_LABELS[key] || key}
                 </p>
                 {ADMIN_HELP[`trust.penalty.${key}`] && <InfoButton entry={ADMIN_HELP[`trust.penalty.${key}`]} />}
@@ -299,7 +300,7 @@ export function TrustPanel() {
           <StudentSkeleton className="h-28 rounded-2xl" />
         ) : (payouts.data?.payouts.length || 0) === 0 ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <PrimaryStatTile icon={<I.Wallet size={18} />} value="₹0" label="No payouts recorded" hint="Cycles close hourly" />
+            <PrimaryStatTile icon={<I.Wallet size={18} />} value={<AnimatedNumber value={0} prefix="₹" />} label="No payouts recorded" hint="Cycles close hourly" />
           </div>
         ) : (
           <div className="space-y-2">

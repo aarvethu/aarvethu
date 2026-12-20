@@ -89,7 +89,17 @@ export const CollegePhotoCard: React.FC<{
   const onSave = (e: React.MouseEvent) => {
     e.stopPropagation();
     toggleSave.mutate(college.id, {
-      onSuccess: () => notify(saved ? 'Removed from saved colleges.' : 'College saved.'),
+      onSuccess: () => {
+        if (!saved) {
+          notify('College saved.');
+          return;
+        }
+        // Undo keeps the card in place instead of a silent, permanent removal.
+        notify('Removed from saved colleges.', 'info', {
+          actionLabel: 'Undo',
+          onAction: () => toggleSave.mutate(college.id),
+        });
+      },
     });
   };
 

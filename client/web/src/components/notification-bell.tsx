@@ -42,21 +42,21 @@ const [open, setOpen] = useState(false);
          <button
            onClick={toggle}
            aria-label="Notifications"
-           className="flex items-center gap-1.5 rounded-full pl-3 pr-2.5 py-1.5 border shadow-sm"
+           className="flex items-center gap-1.5 rounded-lg pl-3 pr-2.5 py-1.5 border"
            style={{ background: T.surface, borderColor: T.border, color: T.ink }}
          >
            <I.Bell size={16} color={accent || T.trust} />
-           <span className="text-xs font-bold" style={{ color: T.body }}>
+           <span className="text-xs font-medium" style={{ color: T.body }}>
              {unread > 0 ? unread : '0'}
            </span>
          </button>
           {open && (
             <div
-              className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl shadow-2xl overflow-hidden z-40"
+              className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-lumina-border overflow-hidden z-40"
               style={{ background: '#fff' }}
             >
              <p
-               className="px-4 py-2.5 text-xs font-bold border-b"
+               className="px-4 py-2.5 text-xs font-medium border-b"
                style={{ color: T.ink, borderColor: C.border }}
              >
                Notifications
