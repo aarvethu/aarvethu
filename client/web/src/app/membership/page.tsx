@@ -8,18 +8,6 @@ import { useRouter } from 'next/navigation';
 import { EdButton, EdContainer, EdHeading } from '@/components/editorial/kit';
 import { I } from '@/components/ui/icons';
 
-const MODULES: { icon: keyof typeof I; label: string; note: string }[] = [
-  { icon: 'GraduationCap', label: 'My admission', note: 'Status, reference and evidence' },
-  { icon: 'BookOpen', label: 'Learning hub', note: 'Courses matched to your year' },
-  { icon: 'Briefcase', label: 'Career hub', note: 'Internships and openings' },
-  { icon: 'Award', label: 'My benefits', note: 'Scholarships and offers' },
-  { icon: 'BadgeCheck', label: 'My certificates', note: 'Issued and publicly checkable' },
-  { icon: 'UserRound', label: 'Career profile', note: 'Résumé, skills and portfolio' },
-  { icon: 'Send', label: 'Requests', note: 'Support tickets and follow-ups' },
-  { icon: 'Bell', label: 'Notifications', note: 'Deadlines and updates' },
-  { icon: 'Headphones', label: 'Support', note: 'Named grievance officer' },
-];
-
 const GUIDE_PLANS = [
   { plan: 'Guide membership', price: '₹999 / month', detail: 'Monthly' },
   { plan: 'Guide CRM', price: '₹2,499 / quarter', detail: 'Optional team plan' },
@@ -60,18 +48,19 @@ export default function MembershipPage() {
         <EdContainer className="grid items-center gap-10 lg:grid-cols-2">
           <div>
             <h2 className="text-3xl font-bold leading-tight text-ed-ink">
-              One card. Admission to career.
+              A free record of your verified admission.
             </h2>
             <p className="mt-3 max-w-md text-ed-body">
-              Your membership starts after a direct or external admission is verified. It keeps
-              your Student ID and adds a public-safe certificate alias.
+              When a direct or external admission is verified, AARVETHU records a free student
+              membership on your account. No membership card is issued today and no paid benefit is
+              attached to it.
             </p>
             <dl className="mt-6 grid grid-cols-2 gap-4 text-sm">
               {[
-                ['Student ID', 'Permanent, unchanged'],
-                ['Membership ID', 'Issued on activation'],
-                ['Certificate alias', 'Safe to share publicly'],
-                ['Validity', 'Through your course'],
+                ['Cost', 'Free for students'],
+                ['Recorded when', 'An admission is verified'],
+                ['Status', 'Shown on your dashboard'],
+                ['Benefits', 'Not yet published'],
               ].map(([term, value]) => (
                 <div key={term}>
                   <dt className="text-xs text-ed-muted">{term}</dt>
@@ -100,15 +89,15 @@ export default function MembershipPage() {
               <p className="mt-8 text-xs uppercase tracking-widest text-ed-paper/60">
                 Student membership
               </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums">ARV-MEM-••••-••••</p>
+              <p className="mt-1 text-2xl font-bold">Recorded on verified admission</p>
               <div className="mt-6 flex items-end justify-between">
                 <div>
-                  <p className="text-[10px] uppercase tracking-widest text-ed-paper/50">Holder</p>
-                  <p className="text-sm font-medium">Your name</p>
+                  <p className="text-[10px] uppercase tracking-widest text-ed-paper/50">Cost</p>
+                  <p className="text-sm font-medium">Free</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[10px] uppercase tracking-widest text-ed-paper/50">Valid</p>
-                  <p className="text-sm font-medium tabular-nums">Course duration</p>
+                  <p className="text-[10px] uppercase tracking-widest text-ed-paper/50">Benefits</p>
+                  <p className="text-sm font-medium">Not yet published</p>
                 </div>
               </div>
             </div>
@@ -118,26 +107,12 @@ export default function MembershipPage() {
 
       <section className="border-y border-ed-line bg-ed-sand/50 py-10 md:py-14">
         <EdContainer>
-          <h2 className="text-2xl font-bold text-ed-ink">What opens after activation</h2>
-          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {MODULES.map(({ icon, label, note }) => {
-              const Icon = I[icon];
-              return (
-                <li
-                  key={label}
-                  className="flex items-start gap-3 rounded-2xl border border-ed-line bg-ed-paper p-4"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ed-sky text-ed-blue">
-                    <Icon size={20} />
-                  </span>
-                  <span>
-                    <span className="block text-sm font-semibold text-ed-ink">{label}</span>
-                    <span className="mt-0.5 block text-xs text-ed-muted">{note}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+          <h2 className="text-2xl font-bold text-ed-ink">What membership means today</h2>
+          <p className="mt-3 max-w-2xl text-ed-body">
+            A verified membership is a free record on your student account: your admission status
+            appears on your dashboard. Other student modules described in the product roadmap are
+            not live yet and are not part of any purchase or free offer.
+          </p>
           <p className="mt-5 text-sm text-ed-body">
             Internships and placements are not guaranteed. Selection is the company&apos;s decision.
           </p>

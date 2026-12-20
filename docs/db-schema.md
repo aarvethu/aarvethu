@@ -1575,3 +1575,16 @@ search by a secondary category uses `EXISTS` on that table.
 - **Boot guard:** `internal/platform/db/schema_v4_external_admission.go`
   registers both tables, both functions, the three enum labels, the six columns
   and their migrations 128/129.
+- **Pagination indexes (130):** `crm.idx_guide_ext_adm_guide_created`
+  `(guide_id, created_at DESC, id DESC)`, `crm.idx_guide_ext_adm_status_created`
+  `(status, created_at ASC, id ASC)`, `crm.idx_guide_ext_adm_student_created`
+  `(student_user_id, created_at DESC, id DESC) WHERE student_user_id IS NOT NULL`
+  — keyset pagination for the three external-admission list endpoints (P1-4).
+- **CR-9 / CR-11 guards (131):** the `guide_id` FKs on
+  `crm.guide_external_admissions`, `crm.external_admission_reservations` and
+  `crm.external_admission_memberships` are `ON DELETE RESTRICT` (credit
+  history is never cascade-deleted), and trigger
+  `trg_block_suspended_guide_submission` (`crm.fn_block_suspended_guide_submission`,
+  registered in the boot guard) refuses a new submission from a guide whose
+  `crm.guide_profiles.verification_status = 'suspended'` with SQLSTATE `42501`
+  (mapped to HTTP 403); pending claims stay reviewable.

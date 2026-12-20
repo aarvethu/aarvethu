@@ -3,7 +3,7 @@
 // external-admission evidence submitted for verification.
 'use client';
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { StudentCard } from '@/components/ui/student-card';
 import { EmptyState, Btn, TInput } from '@/components/ui';
 import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
@@ -92,11 +92,16 @@ function newIdempotencyKey(): string {
 
 export function ExternalAdmissionsTab() {
   const qc = useQueryClient();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ['guide-external'],
-    queryFn: () => api<{ admissions: any[] }>('/guide/external-admissions'),
+    initialPageParam: '',
+    queryFn: ({ pageParam }) =>
+      api<{ admissions: any[]; next_cursor?: string }>(
+        `/guide/external-admissions?limit=30${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
+      ),
+    getNextPageParam: (last) => last.next_cursor || undefined,
   });
-  const rows = data?.admissions ?? [];
+  const rows = data?.pages.flatMap((p) => p.admissions) ?? [];
   const [form, setForm] = useState(emptyExternalForm);
   const [idemKey, setIdemKey] = useState(newIdempotencyKey);
   const [msg, setMsg] = useState('');
@@ -152,6 +157,11 @@ export function ExternalAdmissionsTab() {
           </div>
         ))
       )}
+      {hasNextPage ? (
+        <Btn size="sm" variant="ghost" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
+          {isFetchingNextPage ? 'Loading…' : 'Load more'}
+        </Btn>
+      ) : null}
     </StudentCard>
   );
 }

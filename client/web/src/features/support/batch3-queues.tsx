@@ -2,7 +2,7 @@
 // guide external-admission verification.
 'use client';
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { StudentCard } from '@/components/ui/student-card';
 import { EmptyState, Btn, TInput } from '@/components/ui';
 import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
@@ -94,11 +94,16 @@ export function DisputeQueuePanel() {
 
 export function ExternalQueuePanel() {
   const qc = useQueryClient();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ['support-external'],
-    queryFn: () => api<{ admissions: any[] }>('/support/queues/external-admissions'),
+    initialPageParam: '',
+    queryFn: ({ pageParam }) =>
+      api<{ admissions: any[]; next_cursor?: string }>(
+        `/support/queues/external-admissions?limit=30${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
+      ),
+    getNextPageParam: (last) => last.next_cursor || undefined,
   });
-  const rows = data?.admissions ?? [];
+  const rows = data?.pages.flatMap((p) => p.admissions) ?? [];
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const review = async (id: string, verified: boolean) => {
@@ -156,6 +161,11 @@ export function ExternalQueuePanel() {
           </div>
         ))
       )}
+      {hasNextPage ? (
+        <Btn size="sm" variant="ghost" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
+          {isFetchingNextPage ? 'Loading…' : 'Load more'}
+        </Btn>
+      ) : null}
     </StudentCard>
   );
 }

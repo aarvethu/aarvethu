@@ -11,6 +11,7 @@ func init() {
 	requiredFunctions = append(requiredFunctions,
 		"crm.fn_submit_external_admission",
 		"crm.fn_review_external_admission",
+		"crm.fn_block_suspended_guide_submission",
 	)
 	requiredEnumValues["crm_wallet_kind"] = append(requiredEnumValues["crm_wallet_kind"],
 		"admission_reserve", "admission_capture", "admission_release",
@@ -24,8 +25,10 @@ func init() {
 	const kinds = "128_v4_external_admission_credit_kinds.sql"
 	requiredObjectMigrations["relation crm.external_admission_memberships"] = workflow
 	requiredObjectMigrations["relation crm.external_admission_reservations"] = workflow
+	const guards = "131_v4_external_admission_cr9_cr11.sql"
 	requiredObjectMigrations["function crm.fn_submit_external_admission"] = workflow
 	requiredObjectMigrations["function crm.fn_review_external_admission"] = workflow
+	requiredObjectMigrations["function crm.fn_block_suspended_guide_submission"] = guards
 	for _, col := range []string{
 		"idempotency_key", "student_user_id", "credit_state", "credit_amount",
 		"credit_reserved_at", "credit_settled_at",

@@ -9,6 +9,7 @@ package v4ops
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -448,33 +449,51 @@ type ExternalAdmission struct {
 	IdempotencyKey string `json:"idempotency_key,omitempty"`
 }
 
-// ListExternalAdmissions returns this guide's submitted evidence.
-func (r *Repository) ListExternalAdmissions(ctx context.Context, tx pgx.Tx, guideID string) ([]ExternalAdmission, error) {
+// ListExternalAdmissions returns one keyset page of this guide's submitted
+// evidence (newest first) and the opaque cursor for the next page, or "" when
+// the last page has been returned.
+func (r *Repository) ListExternalAdmissions(ctx context.Context, tx pgx.Tx, guideID string, limit int, cursor string) ([]ExternalAdmission, string, error) {
+	curTime, curID, err := cursorBounds(cursor)
+	if err != nil {
+		return nil, "", err
+	}
 	rows, err := tx.Query(ctx, `
 		SELECT id::text, student_mobile, college_name, course_label,
 		       evidence_url, status, to_char(created_at, 'YYYY-MM-DD'),
 		       COALESCE(reviewed_by::text, ''),
 		       COALESCE(to_char(reviewed_at, 'YYYY-MM-DD HH24:MI'), ''),
-		       review_reason, credit_state, credit_amount
+		       review_reason, credit_state, credit_amount, created_at
 		  FROM crm.guide_external_admissions
 		 WHERE guide_id = $1
-		 ORDER BY created_at DESC
-		 LIMIT 100`, guideID)
+		   AND ($2::timestamptz IS NULL OR (created_at, id) < ($2::timestamptz, $3::uuid))
+		 ORDER BY created_at DESC, id DESC
+		 LIMIT $4`, guideID, curTime, curID, limit+1)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer rows.Close()
 	out := []ExternalAdmission{}
+	times := []time.Time{}
 	for rows.Next() {
 		var x ExternalAdmission
+		var raw time.Time
 		if err := rows.Scan(&x.ID, &x.StudentMobile, &x.CollegeName, &x.CourseLabel,
 			&x.EvidenceURL, &x.Status, &x.CreatedAt, &x.ReviewedBy, &x.ReviewedAt,
-			&x.ReviewReason, &x.CreditState, &x.CreditAmount); err != nil {
-			return nil, err
+			&x.ReviewReason, &x.CreditState, &x.CreditAmount, &raw); err != nil {
+			return nil, "", err
 		}
 		out = append(out, x)
+		times = append(times, raw)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, "", err
+	}
+	next := ""
+	if len(out) > limit {
+		next = encodePageCursor(times[limit-1], out[limit-1].ID)
+		out = out[:limit]
+	}
+	return out, next, nil
 }
 
 // CreateExternalAdmission records one evidence row for the guide through the
@@ -614,33 +633,50 @@ func (r *Repository) ResolveDispute(ctx context.Context, tx pgx.Tx, id, status, 
 	return nil
 }
 
-// ListExternalForSupport returns guide-submitted external admissions awaiting review.
-func (r *Repository) ListExternalForSupport(ctx context.Context, tx pgx.Tx) ([]ExternalAdmission, error) {
+// ListExternalForSupport returns one keyset page of guide-submitted external
+// admissions awaiting review (oldest first) and the next-page cursor.
+func (r *Repository) ListExternalForSupport(ctx context.Context, tx pgx.Tx, limit int, cursor string) ([]ExternalAdmission, string, error) {
+	curTime, curID, err := cursorBounds(cursor)
+	if err != nil {
+		return nil, "", err
+	}
 	rows, err := tx.Query(ctx, `
 		SELECT id::text, student_mobile, college_name, course_label,
 		       evidence_url, status, to_char(created_at, 'YYYY-MM-DD'),
 		       COALESCE(reviewed_by::text, ''),
 		       COALESCE(to_char(reviewed_at, 'YYYY-MM-DD HH24:MI'), ''),
-		       review_reason
+		       review_reason, created_at
 		  FROM crm.guide_external_admissions
 		 WHERE status = 'pending'
-		 ORDER BY created_at ASC
-		 LIMIT 200`)
+		   AND ($1::timestamptz IS NULL OR (created_at, id) > ($1::timestamptz, $2::uuid))
+		 ORDER BY created_at ASC, id ASC
+		 LIMIT $3`, curTime, curID, limit+1)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer rows.Close()
 	out := []ExternalAdmission{}
+	times := []time.Time{}
 	for rows.Next() {
 		var x ExternalAdmission
+		var raw time.Time
 		if err := rows.Scan(&x.ID, &x.StudentMobile, &x.CollegeName, &x.CourseLabel,
 			&x.EvidenceURL, &x.Status, &x.CreatedAt, &x.ReviewedBy, &x.ReviewedAt,
-			&x.ReviewReason); err != nil {
-			return nil, err
+			&x.ReviewReason, &raw); err != nil {
+			return nil, "", err
 		}
 		out = append(out, x)
+		times = append(times, raw)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, "", err
+	}
+	next := ""
+	if len(out) > limit {
+		next = encodePageCursor(times[limit-1], out[limit-1].ID)
+		out = out[:limit]
+	}
+	return out, next, nil
 }
 
 // InsertAuditLog appends one row to the append-only audit trail
@@ -719,31 +755,47 @@ type StudentExternalAdmission struct {
 
 // ListStudentExternalAdmissions returns the decided external admissions linked
 // to this student by mobile at submission time (D-13).
-func (r *Repository) ListStudentExternalAdmissions(ctx context.Context, tx pgx.Tx, studentID string) ([]StudentExternalAdmission, error) {
+func (r *Repository) ListStudentExternalAdmissions(ctx context.Context, tx pgx.Tx, studentID string, limit int, cursor string) ([]StudentExternalAdmission, string, error) {
+	curTime, curID, err := cursorBounds(cursor)
+	if err != nil {
+		return nil, "", err
+	}
 	rows, err := tx.Query(ctx, `
 		SELECT a.id::text, a.college_name, a.course_label, a.status,
 		       COALESCE(to_char(a.reviewed_at, 'YYYY-MM-DD HH24:MI'), ''),
-		       a.review_reason, COALESCE(m.status, '')
+		       a.review_reason, COALESCE(m.status, ''), a.created_at
 		  FROM crm.guide_external_admissions a
 		  LEFT JOIN crm.external_admission_memberships m ON m.submission_id = a.id
 		 WHERE a.student_user_id = $1::uuid
 		   AND a.status IN ('verified', 'rejected')
-		 ORDER BY a.created_at DESC
-		 LIMIT 100`, studentID)
+		   AND ($2::timestamptz IS NULL OR (a.created_at, a.id) < ($2::timestamptz, $3::uuid))
+		 ORDER BY a.created_at DESC, a.id DESC
+		 LIMIT $4`, studentID, curTime, curID, limit+1)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer rows.Close()
 	out := []StudentExternalAdmission{}
+	times := []time.Time{}
 	for rows.Next() {
 		var x StudentExternalAdmission
+		var raw time.Time
 		if err := rows.Scan(&x.ID, &x.CollegeName, &x.CourseLabel, &x.Status,
-			&x.ReviewedAt, &x.ReviewReason, &x.MembershipStatus); err != nil {
-			return nil, err
+			&x.ReviewedAt, &x.ReviewReason, &x.MembershipStatus, &raw); err != nil {
+			return nil, "", err
 		}
 		out = append(out, x)
+		times = append(times, raw)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, "", err
+	}
+	next := ""
+	if len(out) > limit {
+		next = encodePageCursor(times[limit-1], out[limit-1].ID)
+		out = out[:limit]
+	}
+	return out, next, nil
 }
 
 // RoutingRule is a dedicated-guide routing rule.

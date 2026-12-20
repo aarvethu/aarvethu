@@ -43,9 +43,10 @@ paths in the route families below are in each handler's `Routes` function.
 | Endpoint | Role | Notes |
 |---|---|---|
 | `POST /api/guide/external-admissions` | guide | Requires `Idempotency-Key` header or body `idempotency_key` (`^[A-Za-z0-9._:-]{8,128}$`); mobile `^[6-9][0-9]{9}$`; college/course ≤200; optional http(s) `evidence_url` ≤500. Holds 500 credits: 201 `{id, status:"pending", credit_state:"held", credit_amount:500, ...}`; 400 invalid body/insufficient credits (`insufficient purchased AARVETHU Credits`), 409 `uq_guide_external_idempotency` (replay) or `uq_guide_external_active` (active duplicate). |
-| `GET /api/guide/external-admissions` | guide | Own rows, newest first, includes `credit_state` / `credit_amount`. |
-| `POST /api/support/queues/external-admissions/{id}/review` | admin, support | Body `{verified: bool, approved?: bool, reason?: string}` (`approved` aliases `verified`); 200 `{status:"ok"}`, 400 invalid id, 404 unknown id, 409 already reviewed. |
-| `GET /api/student/external-admissions` | student | Own decided rows (`verified`/`rejected`): `{admissions: [{id, college_name, course_label, status, reviewed_at, review_reason, membership_status}]}`. |
+| `GET /api/guide/external-admissions` | guide | Own rows, newest first, includes `credit_state` / `credit_amount`. Keyset pagination (migration 130, P1-4): `?limit=1..100` (default 30) and opaque `?cursor=`; response `{admissions, next_cursor}` (`next_cursor: ""` on the last page); bad limit/cursor 400. A suspended guide's submit gets 403 (CR-11). |
+| `POST /api/support/queues/external-admissions/{id}/review` | admin, support | Body `{verified: bool, approved?: bool, reason?: string}` (`approved` aliases `verified`); 200 `{status:"ok"}`, 400 invalid id, 404 unknown id, 409 already reviewed. Pending claims stay reviewable while a guide is suspended. |
+| `GET /api/student/external-admissions` | student | Own decided rows (`verified`/`rejected`), newest first, same `?limit`/`?cursor` + `next_cursor` pagination: `{admissions: [{id, college_name, course_label, status, reviewed_at, review_reason, membership_status}], next_cursor}`. |
+| `GET /api/support/queues/external-admissions` | admin, support | Pending rows, oldest first, `?limit=1..100` (default 30) + `?cursor=`; `{admissions, next_cursor}`. |
 | `GET /api/guide/wallet` | guide | `balance` is live after holds; `reserved` is the held total. |
 | sponsor / billing | `sponsor.Handler.Routes`, `billing.Handler.Routes` | 214, 217 |
 | incidents | `incidents.Handler.Routes` | 263 |

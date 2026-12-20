@@ -778,7 +778,14 @@ func needsSuperuser(base string) bool {
 		// 129 alters the owner-created crm.guide_external_admissions table,
 		// creates FORCE-RLS tables with FKs to owner-owned platform.users, and
 		// creates SECURITY DEFINER functions reassigned to neondb_owner.
-		base == "129_v4_external_admission_workflow.sql"
+		base == "129_v4_external_admission_workflow.sql" ||
+		// 130 creates indexes on that same owner-created table; only its
+		// owner may create an index on it (same reason as 124/126).
+		base == "130_v4_external_admission_pagination_indexes.sql" ||
+		// 131 alters the guide_id foreign keys on that table and creates a
+		// trigger function in the owner-owned crm schema; owner-only for the
+		// same reason as 124/126/130.
+		base == "131_v4_external_admission_cr9_cr11.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

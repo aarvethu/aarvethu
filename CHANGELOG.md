@@ -6,6 +6,20 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-21 — External-admission follow-up: UI-2, P1-4 pagination, CR-9/CR-11 guards
+
+**Request.** Work through the audit follow-ups: soften the `/membership` promise (UI-2), add keyset pagination to the external-admission lists (P1-4 / CR-8), and close the suspended-guide and guide-delete gaps (CR-11, CR-9).
+
+**Files.** `client/web/src/app/membership/page.tsx`, `client/web/src/features/guide/tabs/connect.tsx`, `client/web/src/features/support/batch3-queues.tsx`, `client/web/src/features/student/my-campus.tsx`, `server/internal/domain/v4ops/{pagination.go,pagination_test.go,handler.go,repository.go}`, `server/migrations/130_v4_external_admission_pagination_indexes.sql`, `server/migrations/131_v4_external_admission_cr9_cr11.sql`, `server/internal/platform/db/{schema.go,schema_v4_external_admission.go}`, `server/cmd/migrate/main.go`, `server/internal/e2e/{external_admission_pagination_e2e_test.go,external_admission_guards_e2e_test.go}`, `docs/{API_CONTRACTS.md,db-schema.md}`, `docs/audit/AARVETHU_FINAL_IMPLEMENTATION_READINESS_REPORT.md`.
+
+**What.** `/membership` now describes a free membership record with no card or promised benefits. The guide, support-queue and student external-admission lists accept `limit` (1–100, default 30) and an opaque keyset `cursor`, keep the existing `admissions` key and add `next_cursor`; invalid values return 400; web screens use `useInfiniteQuery` with a "Load more" button. Migration 130 adds the keyset indexes. Migration 131 sets the three guide FKs to `ON DELETE RESTRICT` and adds a BEFORE INSERT trigger blocking suspended guides; the existing submit handler maps the resulting `42501` to 403. Pending claims stay reviewable. Both migrations are routed to the owner pool in `cmd/migrate` (`needsSuperuser`) because the table is owner-created and the app role cannot create indexes or alter FKs on it.
+
+**Why.** UI-2 advertised benefits the code cannot grant; CR-8 silently truncated lists at 100/200 rows; CR-9 would cascade-delete credit history on guide deletion; CR-11 left suspended-guide submissions undefined.
+
+**Preserved.** Existing response keys and all approved A-2 workflow semantics (D-1…D-16). No production database was touched; migrations 130/131 were applied only to the disposable test stack. Production migration preflight (P0-5) and the Vercel blocker (P0-6) remain open, as do Phase 5 (full design pass) and Phase 6 release sign-off.
+
+---
+
 ## 2026-12-20 — External-admission e2e repeat-run cleanup fix
 
 **Request.** Finish the open verification items from the external-admission implementation pass.

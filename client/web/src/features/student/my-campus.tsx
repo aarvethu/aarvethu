@@ -3,7 +3,7 @@
 // verified external-admission memberships (A-2 D-3: decided rows, web only).
 'use client';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { StudentCard } from '@/components/ui/student-card';
 import { EmptyState, Btn } from '@/components/ui';
 import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
@@ -24,11 +24,16 @@ type ExternalAdmissionRow = {
 // verifications linked to their mobile (A-2 D-3/D-13). Hidden entirely when
 // nothing has been decided, so the dashboard stays uncluttered.
 export function ExternalAdmissionsCard() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ['student-external-admissions'],
-    queryFn: () => api<{ admissions: ExternalAdmissionRow[] }>('/student/external-admissions'),
+    initialPageParam: '',
+    queryFn: ({ pageParam }) =>
+      api<{ admissions: ExternalAdmissionRow[]; next_cursor?: string }>(
+        `/student/external-admissions?limit=30${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
+      ),
+    getNextPageParam: (last) => last.next_cursor || undefined,
   });
-  const rows = data?.admissions ?? [];
+  const rows = data?.pages.flatMap((p) => p.admissions) ?? [];
   if (isLoading) return <StudentSkeleton className="h-24 rounded-2xl" />;
   if (rows.length === 0) return null;
   return (
@@ -49,6 +54,11 @@ export function ExternalAdmissionsCard() {
           <StudentBadge variant={a.status === 'verified' ? 'success' : 'danger'}>{a.status}</StudentBadge>
         </div>
       ))}
+      {hasNextPage ? (
+        <Btn size="sm" variant="ghost" disabled={isFetchingNextPage} onClick={() => fetchNextPage()}>
+          {isFetchingNextPage ? 'Loading…' : 'Load more'}
+        </Btn>
+      ) : null}
     </StudentCard>
   );
 }

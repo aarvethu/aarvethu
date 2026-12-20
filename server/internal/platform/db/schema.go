@@ -358,6 +358,10 @@ var requiredIndexes = []string{
 	"crm.idx_guide_external_guide", // 107
 	"crm.idx_guide_invoices_guide", // 107
 	"crm.idx_guide_referrals_guide", // 107
+	// 130 adds the keyset-pagination indexes for the external-admission lists.
+	"crm.idx_guide_ext_adm_guide_created",   // 130
+	"crm.idx_guide_ext_adm_status_created",  // 130
+	"crm.idx_guide_ext_adm_student_created", // 130
 }
 
 // requiredObjectMigrations maps every object VerifySchema checks to the
@@ -607,8 +611,10 @@ var requiredObjectMigrations = map[string]string{
 	"index catalog.uq_colleges_external_code":          "112_v4_college_dataset_import.sql",
 	"index catalog.uq_sponsor_campaign_live":             "117_sponsor_campaigns.sql",
 	"index catalog.idx_colleges_norm_name_district":    "112_v4_college_dataset_import.sql",
-	"index crm.idx_guide_external_guide":              "107_v4_batch2_ops_tables.sql",
-	"index crm.idx_guide_invoices_guide":              "107_v4_batch2_ops_tables.sql",
+	"index crm.idx_guide_ext_adm_guide_created":       "130_v4_external_admission_pagination_indexes.sql",
+	"index crm.idx_guide_ext_adm_status_created":      "130_v4_external_admission_pagination_indexes.sql",
+	"index crm.idx_guide_ext_adm_student_created":     "130_v4_external_admission_pagination_indexes.sql",
+	"index crm.idx_guide_external_guide":              "107_v4_batch2_ops_tables.sql",	"index crm.idx_guide_invoices_guide":              "107_v4_batch2_ops_tables.sql",
 	"index crm.idx_guide_referrals_guide":             "107_v4_batch2_ops_tables.sql",
 
 	// Enum labels (split into their own files when added after the enum's

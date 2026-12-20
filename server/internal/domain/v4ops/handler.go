@@ -401,12 +401,17 @@ func (h *Handler) ListExternalAdmissions(w http.ResponseWriter, r *http.Request)
 	if !h.require(w, r, "guide") {
 		return
 	}
-	rows, err := h.repo.ListExternalAdmissions(r.Context(), pmw.GetTx(r.Context()), pmw.GetUserID(r.Context()))
+	page, err := parsePageParams(r)
+	if err != nil {
+		phttp.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	rows, next, err := h.repo.ListExternalAdmissions(r.Context(), pmw.GetTx(r.Context()), pmw.GetUserID(r.Context()), page.limit, page.cursor)
 	if err != nil {
 		phttp.WriteError(w, err)
 		return
 	}
-	phttp.JSON(w, http.StatusOK, map[string]interface{}{"admissions": rows})
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"admissions": rows, "next_cursor": next})
 }
 
 // CreateExternalAdmission handles POST /guide/external-admissions.
@@ -565,12 +570,17 @@ func (h *Handler) ExternalQueue(w http.ResponseWriter, r *http.Request) {
 	if !h.require(w, r, "admin", "support") {
 		return
 	}
-	rows, err := h.repo.ListExternalForSupport(r.Context(), pmw.GetTx(r.Context()))
+	page, err := parsePageParams(r)
+	if err != nil {
+		phttp.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	rows, next, err := h.repo.ListExternalForSupport(r.Context(), pmw.GetTx(r.Context()), page.limit, page.cursor)
 	if err != nil {
 		phttp.WriteError(w, err)
 		return
 	}
-	phttp.JSON(w, http.StatusOK, map[string]interface{}{"admissions": rows})
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"admissions": rows, "next_cursor": next})
 }
 
 // ReviewExternal handles POST /support/queues/external-admissions/{id}/review.
@@ -607,12 +617,17 @@ func (h *Handler) StudentExternalAdmissions(w http.ResponseWriter, r *http.Reque
 	if !h.require(w, r, "student") {
 		return
 	}
-	rows, err := h.repo.ListStudentExternalAdmissions(r.Context(), pmw.GetTx(r.Context()), pmw.GetUserID(r.Context()))
+	page, err := parsePageParams(r)
+	if err != nil {
+		phttp.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	rows, next, err := h.repo.ListStudentExternalAdmissions(r.Context(), pmw.GetTx(r.Context()), pmw.GetUserID(r.Context()), page.limit, page.cursor)
 	if err != nil {
 		phttp.WriteError(w, err)
 		return
 	}
-	phttp.JSON(w, http.StatusOK, map[string]interface{}{"admissions": rows})
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"admissions": rows, "next_cursor": next})
 }
 
 // writeWorkflowError maps the SQLSTATE codes raised by the external-admission
