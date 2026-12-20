@@ -6,6 +6,34 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-21 — Phase 2a follow-up: optional review reason (127) + key-free graphify
+
+**Request.** Use graphify without an LLM as a CLI and continue implementation.
+
+**Files.** New: `server/migrations/127_v4_external_admission_review_reason.sql`.
+Modified: `.github/workflows/graphify.yml`, `server/cmd/migrate/main.go` +
+`main_test.go`, `server/internal/platform/db/schema.go`,
+`server/internal/domain/v4ops/repository.go` + `handler.go`,
+`server/cmd/rls_test/main.go`,
+`server/internal/e2e/external_admission_e2e_test.go`.
+
+**What.** The graphify wiki step now runs `graphify . --wiki --code-only`, so
+the job needs no LLM API key and the last non-Vercel CI failure is removed.
+Migration 127 adds an optional `review_reason`; the 126 guard trigger protects
+it from guide writes; the review endpoint accepts an optional `reason`, stores
+it and appends it to the rejection notification; list responses carry it.
+
+**Why.** The rejection notification could not say why a submission was
+rejected; the wiki job could not run without a paid API key.
+
+**Behavior deliberately preserved.** The reason is optional — whether a
+rejection MUST carry one is still an unapproved decision, so both a reason-less
+and a reasoned review are accepted; no credit, refund or benefit logic touched.
+
+**Roadmap blockers left behind.** Phase 2b still blocked on D-1…D-16.
+
+---
+
 ## 2026-12-21 — Phase 2a: review trail, guard trigger, schema-guard coverage
 
 **Request.** Continue implementation with Phase 2.

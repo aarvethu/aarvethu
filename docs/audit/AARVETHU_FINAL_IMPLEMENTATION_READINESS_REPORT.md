@@ -606,7 +606,7 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 | X-1 | `cmd/migrate` ran 124 as the runtime app role; `ALTER TABLE ... FORCE ROW LEVEL SECURITY` failed with `must be owner of table guide_external_admissions` (SQLSTATE 42501) | CI job 156109171548 | FIXED in `6f5c818` (124/125 routed through the maintenance pool; pinned in `main_test.go`) |
 | X-2 | The 107 validator checks only `len(student_mobile) == 10`, so a 10-character non-numeric mobile is accepted and inserted | `v4ops/handler.go:417`; CI job 156109171394 | Pinned by test (`TestCreateExternalAdmissionAcceptsTenDigitMobileWithoutDigitCheck`); the rule change is a Phase 3 decision (API contract change) |
 | X-3 | Vercel still reports "Deployment was blocked" on `main` | check runs on `6f5c818`, `f74fe57` | BLOCKED (dashboard-owned) — pre-existing |
-| X-4 | Graphify wiki job still needs an LLM key (`--code-only` alternative documented in §2 F-2) | CI job 156123729166 | Not fixed — non-gating, pre-existing |
+| X-4 | Graphify wiki job needed an LLM key (`graphify . --wiki` without `--code-only`) | CI job 156164916674 | FIXED in `3b973ca` — the wiki step runs `graphify . --wiki --code-only` (local ASTs only, no key); TEST VERIFIED: the "Build graph + wiki" job passed on `3b973ca` (47s) with no secret |
 | X-5 | Two pre-existing `cmd/rls_test` assertions were stale for a fresh database: the public-college check compared against the pre-097 predicate (`partner_status='verified'` instead of `is_published`), and the platform.users check assumed the runtime role is not the table owner | CI job 156121953558 | FIXED in `1d12fae` / `f74fe57` (compare against `is_published`; assert no INSERT/ALL policy lacks a session predicate, run the behavioural denial only for a non-owner) |
 | X-6 | No seeded college is `is_published`, so a freshly seeded database serves 0 public colleges (the public catalog is empty until an admin publishes one) | RLS gate info line on `1d12fae`; `server/seed/seed.sql` has no `is_published` | RECORDED — data/seed issue, out of Phase 0/1a scope, not changed |
 | X-7 | In a fresh database the runtime app role owns `platform.users` and 088 sets NO FORCE, so the owner bypasses RLS there (the documented auth trust boundary) | RLS gate info line on `1d12fae` | RECORDED — by design per 088; the gate now states when the check is not observable |
@@ -625,6 +625,7 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 | `56e31c9` | passed | FAILED (e2e: audit INSERT cast, X-10) | passed | passed | passed | failed (key) | blocked |
 | `181dfa7` | **passed** (4m51s) | **passed** (5m05s: migrations, seed, RLS gate, commercial e2e, new external-admission e2e) | passed | passed | passed | failed (key) | blocked |
 | `0fe3155` | **passed** (5m38s) | **passed** (5m09s: migration 126 applied, RLS gate incl. trigger checks, review-trail e2e) | passed | passed | passed | failed (key) | blocked |
+| `3b973ca` | **passed** (4m49s) | **passed** (4m07s: migration 127, RLS gate incl. review_reason trigger, rejection-reason e2e) | passed | passed | passed | **passed** (47s, key-free `--code-only`) | blocked (pre-existing) |
 
 Read-only schema preflight: **skipped** on every run (no `MIGRATION_VERIFY_DSN`).
 Every result above comes from an executed GitHub Actions run; no command was
@@ -657,6 +658,7 @@ Evidence by class:
 | `56e31c9` | Phase 1b: submit/review audit rows + approved rejection notification (decision A-1); e2e scenario |
 | `181dfa7` | audit role enum cast fix; decision record A-1 + §15 updates |
 | `0fe3155` | Phase 2a: migration 126 (review trail + guard trigger), guard coverage for 107/126, RLS + e2e assertions |
+| `3b973ca` | graphify wiki `--code-only` (key-free); migration 127 (optional review reason) + endpoint/notification/e2e |
 | `6c28d98` | docs: Phase 1b progress record + changelog entry (docs only) |
 | (this commit) | docs only: Phase 1b TEST VERIFIED on `181dfa7` |
 
@@ -703,7 +705,8 @@ behind unapproved business rules.
 | P2-2 | Guides cannot write review fields in any direct SQL path | trigger `trg_guard_external_admission` + `crm.fn_guard_external_admission()` (raises on guide INSERT/UPDATE touching status/reviewed_by/reviewed_at) | TESTED — RLS gate passed on `0fe3155` incl. "guide cannot set reviewed_by (126 trigger)" and "guide cannot insert reviewed_by (126 trigger)" |
 | P2-3 | Schema-guard coverage for the whole 107 batch-2 ops set | `server/internal/platform/db/schema.go`: certificate_returns, compliance items/status, waiting list, guide referrals, guide invoices, the three 107 indexes, 126's columns and trigger function (+ mappings) | TESTED — registry-mapping unit test passed in `make verify` on `0fe3155` |
 | P2-4 | Review endpoint records the trail and list responses carry it | `server/internal/domain/v4ops/repository.go` (`reviewed_by`, `reviewed_at`; additive JSON fields) | TESTED — e2e job passed on `0fe3155` |
-| P2-5 | Schema-guard preflight on a real database | `cmd/migrate --verify` / `--apply-pending` | **NOT TESTED** in this slice — the guard's object list now includes 107+126; the e2e job applies every migration and the boot guard is log-only, so a red `--verify` run has not been executed |
+| P2-5 | Schema-guard preflight on a real database | `cmd/migrate --verify` / `--apply-pending` | **NOT TESTED** in this slice — the guard's object list now includes 107+126+127; the e2e job applies every migration and the boot guard is log-only, so a red `--verify` run has not been executed |
+| P2-6 | Optional review reason | `server/migrations/127_v4_external_admission_review_reason.sql` (owner pool; column + extended guard trigger), `v4ops/repository.go` + `handler.go` (`reason` accepted, stored, appended to the rejection notification), `schema.go` (column + mapping), `rls_test` (guide cannot set it) | TESTED — e2e job passed on `3b973ca`: migration 127 applied, RLS gate passed incl. "guide cannot set review_reason (127 trigger)", and the rejection e2e asserted the stored reason and the notification text with "Reason: Evidence unreadable". Whether a rejection MUST carry a reason is still an unapproved decision — the field and endpoint accept both |
 
 ### 16.2 Phase 2b — blocked on approved decisions
 
