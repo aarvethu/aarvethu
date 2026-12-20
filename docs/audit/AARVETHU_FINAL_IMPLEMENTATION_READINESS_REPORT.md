@@ -570,7 +570,7 @@ Statuses: `NOT_STARTED`, `IN_PROGRESS`, `BLOCKED`, `IMPLEMENTED_NOT_TESTED`,
 | 1 — Security and cross-role hardening (1a) | TESTED (CI) | FORCE RLS, guide write/insert restriction, guard registration and the DB-level RLS gate are TEST VERIFIED on `f74fe57` in the disposable database |
 | 1b — Audit and notification rows on the existing endpoints | TESTED (CI on `181dfa7`) | Submit + review audit rows and the approved rejection notification (decision A-1) are TEST VERIFIED in the disposable stack: `make verify` passed, e2e job passed incl. `TestExternalAdmissionSubmitRejectNotify` (audit row on submit, audit row + one rejection notification on reject, none on approve) |
 | 1c — New workflow notifications | NOT_STARTED | Only the rejection notification is approved (A-1). Correction/approval/student-confirmation notifications still wait for the approved state machine |
-| 2 — Backend and database foundations | BLOCKED | Needs the approved decision record (B-1) and the credit-lifecycle spec (§14.4) |
+| 2 — Backend and database foundations | IN_PROGRESS (2a) | 2a is decision-independent: the review trail (126), its guard trigger and full schema-guard coverage of the 107 ops tables (CI evidence pending on `0fe3155`). 2b — credit ledger kind, reservation/release, dedupe index, state CHECK, evidence columns, membership tables — is BLOCKED on D-1…D-16 |
 | 3 — External-admission workflow | NOT_STARTED | Depends on Phase 2 |
 | 4 — Role-specific UI integration | NOT_STARTED | Depends on Phase 3 |
 | 5 — Design consistency and UX | NOT_STARTED | Depends on Phase 4 |
@@ -655,6 +655,7 @@ Evidence by class:
 | `5994f17` | documentation only: §15 CI evidence and review findings |
 | `56e31c9` | Phase 1b: submit/review audit rows + approved rejection notification (decision A-1); e2e scenario |
 | `181dfa7` | audit role enum cast fix; decision record A-1 + §15 updates |
+| `0fe3155` | Phase 2a: migration 126 (review trail + guard trigger), guard coverage for 107/126, RLS + e2e assertions |
 | `6c28d98` | docs: Phase 1b progress record + changelog entry (docs only) |
 | (this commit) | docs only: Phase 1b TEST VERIFIED on `181dfa7` |
 
@@ -685,3 +686,38 @@ Evidence by class:
   any ledger code.
 - **X-6** — a freshly seeded database has no `is_published` college (empty
   public catalog); a seed/product decision, not an RLS defect.
+
+---
+
+## 16. Phase 2 work packages
+
+Phase 2 is split so the decision-independent database foundation is not held
+behind unapproved business rules.
+
+### 16.1 Phase 2a — decision-independent (implemented)
+
+| WP | Scope | Files | Status |
+|---|---|---|---|
+| P2-1 | Review trail: `reviewed_by`, `reviewed_at` on `crm.guide_external_admissions` | `server/migrations/126_v4_external_admission_review_trail.sql` (owner pool via `needsSuperuser`, pinned in `main_test.go`) | Implemented in `0fe3155`; CI evidence pending |
+| P2-2 | Guides cannot write review fields in any direct SQL path | trigger `trg_guard_external_admission` + `crm.fn_guard_external_admission()` (raises on guide INSERT/UPDATE touching status/reviewed_by/reviewed_at) | Implemented in `0fe3155`; rls_test checks added |
+| P2-3 | Schema-guard coverage for the whole 107 batch-2 ops set | `server/internal/platform/db/schema.go`: certificate_returns, compliance items/status, waiting list, guide referrals, guide invoices, the three 107 indexes, 126's columns and trigger function (+ mappings) | Implemented in `0fe3155`; registry test runs in `make verify` |
+| P2-4 | Review endpoint records the trail and list responses carry it | `server/internal/domain/v4ops/repository.go` (`reviewed_by`, `reviewed_at`; additive JSON fields) | Implemented in `0fe3155`; e2e asserts empty on submit and set on reject/approve |
+| P2-5 | Schema-guard preflight on a real database | `cmd/migrate --verify` / `--apply-pending` | The guard's object list now includes 107+126; **NOT TESTED** against the disposable CI DB in this slice (e2e applies every migration and runs `VerifySchema` at boot only as a log line) |
+
+### 16.2 Phase 2b — blocked on approved decisions
+
+| WP | Needs | Blocked by |
+|---|---|---|
+| Credit ledger kind label (own migration, enum labels commit before use) | the vocabulary decision | D-8 (and D-1/D-4 for who pays) |
+| Charge/reserve/capture/release SQL function(s) | exact lifecycle: available balance, reserved display, lot restore vs new credit, expiry after release, partial failure | D-1, D-4, D-5 (§14.4) |
+| Dedupe / idempotency key column + partial unique index | what the key is and who supplies it | D-6 |
+| State CHECK change (correction / resubmission states) | the approved state machine | D-6, D-15, D-16 |
+| Evidence storage metadata | accepted types, size, retention, private/public access | D-7 |
+| Student identity / consent columns and student RLS policy | whether a student surface exists at launch | D-3 |
+| Membership / benefit tables | whether benefits exist and what they are | D-9 |
+
+### 16.3 Commits (this slice)
+
+| Commit | Purpose |
+|---|---|
+| `0fe3155` | Phase 2a: migration 126 (review trail + guard trigger), schema-guard coverage, RLS + e2e assertions |

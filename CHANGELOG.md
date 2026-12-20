@@ -6,6 +6,37 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-21 — Phase 2a: review trail, guard trigger, schema-guard coverage
+
+**Request.** Continue implementation with Phase 2.
+
+**Files.** New: `server/migrations/126_v4_external_admission_review_trail.sql`.
+Modified: `server/cmd/migrate/main.go` + `main_test.go` (owner-pool routing),
+`server/internal/platform/db/schema.go` (guard coverage), `server/cmd/rls_test/main.go`,
+`server/internal/domain/v4ops/repository.go`,
+`server/internal/e2e/external_admission_e2e_test.go`,
+`docs/audit/AARVETHU_FINAL_IMPLEMENTATION_READINESS_REPORT.md` (§15–§16).
+
+**What.** Decision-independent half (2a) only: migration 126 adds
+`reviewed_by`/`reviewed_at` and a BEFORE INSERT/UPDATE trigger that rejects
+any guide write of status or review fields; the review endpoint records the
+trail; list responses carry it; the boot schema guard now tracks every 107
+batch-2 relation and index plus 126's objects.
+
+**Why.** Phase 2's decision-independent foundation can land without guessing
+any unapproved business rule; the review endpoint had no record of who decided
+or when.
+
+**Behavior deliberately preserved.** No credit movement, no refund, no
+eligibility, no benefit table, no state-machine change; response shapes only
+gain the two additive review fields; RLS policies unchanged.
+
+**Roadmap blockers left behind.** Phase 2b (ledger kind, charge/reserve/release,
+dedupe index, state CHECK, evidence columns, student consent, membership) stays
+blocked on D-1…D-16.
+
+---
+
 ## 2026-12-21 — Phase 1b: audit rows, rejection notification, decision A-1
 
 **Request.** Record the approved answer "yes — notify the guide on rejection"
