@@ -1,6 +1,6 @@
 // features/student/dashboard.tsx — student dashboard (role feature module, §6).
 //
-// Redesign mirroring the reference dashboard image (§6.1e deviation record in
+// Compact post-login dashboard: header row, KPI tiles, then content (§6.1e record in
 // docs/client-web-architecture.md). Every number is a REAL count or REAL data from a
 // traced endpoint — no fabricated figures:
 //
@@ -55,47 +55,31 @@ function DashboardHero({
 }) {
   const router = useRouter();
   return (
-    <div
-      className="rounded-2xl overflow-hidden relative"
-      style={{ background: T.midnight }}
-    >
-      <div className="px-5 sm:px-8 py-7 sm:py-10 max-w-xl">
-        <h1 className="type-h1 font-medium" style={{ color: '#fff' }}>
-          Welcome back, {firstName || 'Student'}
-        </h1>
-        <p className="text-sm mt-2" style={{ color: 'rgba(255,255,255,0.85)' }}>
-          Find the right college for a brighter you — pick up where you left off.
-        </p>
-        <div className="flex flex-wrap gap-3 mt-6">
-          <button
-            onClick={() => router.push('/search')}
-            className="text-sm font-medium rounded-lg px-5 py-2.5 min-h-[44px] flex items-center gap-2"
-            style={{ background: '#fff', color: T.trust }}
-          >
-            Explore colleges
-            <I.ArrowR size={15} />
-          </button>
-          {hasDraft ? (
-            <button
-              onClick={() =>
-                router.push(`/apply?collegeId=${draftCollegeId}&courseId=${draftCourseId || ''}`)
-              }
-              className="text-sm font-medium rounded-lg px-5 py-2.5 min-h-[44px]"
-              style={{ background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.6)' }}
-            >
-              Continue application
-            </button>
-          ) : (
-            <button
-              onClick={() => router.push('/search')}
-              className="text-sm font-medium rounded-lg px-5 py-2.5 min-h-[44px]"
-              style={{ background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,0.6)' }}
-            >
-              Browse categories
-            </button>
-          )}
-        </div>
-      </div>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h1 className="type-h1 font-medium" style={{ color: T.ink }}>
+        Welcome back, {firstName || 'Student'}
+      </h1>
+      {hasDraft ? (
+        <button
+          onClick={() =>
+            router.push(`/apply?collegeId=${draftCollegeId}&courseId=${draftCourseId || ''}`)
+          }
+          className="text-sm font-medium rounded-lg px-5 py-2.5 min-h-[44px] flex items-center gap-2"
+          style={{ background: T.action, color: '#fff' }}
+        >
+          Continue application
+          <I.ArrowR size={15} />
+        </button>
+      ) : (
+        <button
+          onClick={() => router.push('/search')}
+          className="text-sm font-medium rounded-lg px-5 py-2.5 min-h-[44px] flex items-center gap-2"
+          style={{ background: T.action, color: '#fff' }}
+        >
+          Explore colleges
+          <I.ArrowR size={15} />
+        </button>
+      )}
     </div>
   );
 }
@@ -179,7 +163,7 @@ function ApplicationsCard({ apps }: { apps: ApplicationListItem[] }) {
       ) : (
         <EmptyState
           title="No applications yet"
-          description="Explore colleges and start an application to see them here."
+          description="Start an application to track it here."
           icon={<I.File size={28} />}
           action={<Btn tone="trust" className="!text-xs" onClick={() => router.push('/search')}>Explore colleges</Btn>}
         />
@@ -188,20 +172,20 @@ function ApplicationsCard({ apps }: { apps: ApplicationListItem[] }) {
   );
 }
 
-// ─── Recommended For You ─────────────────────────────────────────────────────
+// ─── Top-rated colleges ──────────────────────────────────────────────────────
 
 function RecommendedGrid({ colleges }: { colleges: CollegeCard[] }) {
   const router = useRouter();
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-lg font-medium" style={{ color: T.ink }}>Recommended For You</h2>
+        <h2 className="text-lg font-medium" style={{ color: T.ink }}>Top-rated colleges</h2>
         <button onClick={() => router.push('/search')} className="text-xs font-semibold hover:opacity-80" style={{ color: T.trust }}>
           See more →
         </button>
       </div>
       {colleges.length ? (
-        <div className="aur-college-grid lg:max-w-[960px]">
+        <div className="aur-college-grid">
           {colleges.slice(0, 3).map((c) => (
             <CollegePhotoCard key={c.id} college={c} showHeart sizes="(max-width:768px) 100vw, 33vw" />
           ))}
@@ -341,10 +325,14 @@ export function StudentDashboard() {
 
       <StatCards activeApps={activeApps} savedCount={savedCount} offers={offers} completion={completion} />
 
-      <div className="grid md:grid-cols-2 gap-6">
-        <MyCampusCard applications={myApps} />
+      {myApps.some((a) => a.status === 'confirmed') ? (
+        <div className="grid md:grid-cols-2 gap-6 items-stretch">
+          <MyCampusCard applications={myApps} />
+          <CertificateTracker applications={myApps} />
+        </div>
+      ) : (
         <CertificateTracker applications={myApps} />
-      </div>
+      )}
 
       <ExternalAdmissionsCard />
 

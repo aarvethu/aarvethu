@@ -16,7 +16,7 @@ import {
   StudentSkeleton,
   studentStatusVariant,
 } from "@/components/ui/student-feedback";
-import { LuminaPageShell } from "@/components/ui/student-page-shell";
+import { StudentPageShell } from "@/components/ui/student-page-shell";
 import { useAuth } from "@/lib/auth-context";
 import { useColleges } from "@/hooks/use-colleges";
 import { useCollegeDetail } from "@/hooks/use-college-detail";
@@ -103,12 +103,11 @@ export function StudentGuides() {
     dash.error || request.error || access.error || cancel.error || review.error;
 
   return (
-    <LuminaPageShell className="space-y-6">
+    <StudentPageShell className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Student Guide</h1>
         <p className="mt-1 text-sm text-lumina-muted-foreground">
-          Request guidance and let a verified consultant pick up your case. Your
-          contact details stay private until you grant access.
+          Request free guidance from a verified consultant.
         </p>
       </div>
 
@@ -121,8 +120,7 @@ export function StudentGuides() {
               Guidance is free
             </p>
             <p className="mt-1 text-sm text-lumina-muted-foreground">
-              You pay nothing for guidance and contact is shared only when you
-              grant access.
+              Free for students. Contact via your consent.
             </p>
           </StudentCardHeader>
         </StudentCard>
@@ -135,8 +133,7 @@ export function StudentGuides() {
               Get guidance
             </p>
             <p className="mt-1 text-sm text-lumina-muted-foreground">
-              Tell us which college you need help with. We&apos;ll match you with
-              an available consultant.
+              Pick a college to request guidance.
             </p>
           </StudentCardHeader>
           <StudentCardContent className="space-y-3">
@@ -200,12 +197,10 @@ export function StudentGuides() {
             {college && (
               <div className="space-y-2 rounded-2xl bg-lumina-secondary p-3">
                 <p className="text-xs font-medium">
-                  Choose a guide (optional)
+                  Choose guide
                 </p>
                 <p className="text-xs text-lumina-muted-foreground">
-                  You pay nothing for guidance. A selected guide receives a
-                  Priority Exclusive lead; a broadcast request is a Standard
-                  lead that any eligible guide can pick up.
+                  Standard: any guide. Priority: one guide.
                 </p>
                 <button
                   type="button"
@@ -296,8 +291,7 @@ export function StudentGuides() {
           </StudentCardHeader>
           <StudentCardContent>
             <p className="mb-4 text-sm text-lumina-muted-foreground">
-              Your application journey is live. Payment remains under your
-              control.
+              Your application journey is live.
             </p>
             <Btn
               variant={dash.data.enrollment.access_granted ? "outline" : "solid"}
@@ -373,11 +367,15 @@ export function StudentGuides() {
                         <button
                           key={value}
                           type="button"
-                          className="text-xl"
+                          className="inline-flex items-center justify-center p-1"
                           onClick={() => setRating(value)}
                           aria-label={`${value} stars`}
                         >
-                          {value <= rating ? "★" : "☆"}
+                          <I.Star
+                            size={20}
+                            color={value <= rating ? "#F59E0B" : "#9CA3AF"}
+                            fill={value <= rating ? "#F59E0B" : "none"}
+                          />
                         </button>
                       ))}
                     </div>
@@ -418,10 +416,10 @@ export function StudentGuides() {
       {isStudent && !dash.isLoading && !dash.data?.requests.length && !dash.data?.enrollment && (
         <EmptyState
           title="No guidance requests yet"
-          description="Send a request above and a consultant will pick it up."
+          description="Send a request above."
           icon={<I.Users size={28} />}
         />
       )}
-    </LuminaPageShell>
+    </StudentPageShell>
   );
 }

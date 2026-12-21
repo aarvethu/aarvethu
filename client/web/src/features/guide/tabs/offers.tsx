@@ -130,7 +130,7 @@ export function OffersTab() {
         <StudentCardHeader>
           <StudentCardTitle>New fee concession</StudentCardTitle>
           <p className="mt-1 text-sm text-lumina-muted-foreground">
-            The college approves every concession before students see it.
+            College-approved before students see it.
           </p>
         </StudentCardHeader>
         <StudentCardContent>
@@ -230,9 +230,7 @@ export function OffersTab() {
           </label>
 
           <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-            AARVETHU does not pay guide commissions. Any remuneration for this
-            concession comes from your own separate agreement with the college or
-            the family; AARVETHU is not a party to it.
+            No guide commission; fee is outside AARVETHU.
           </p>
 
           <div className="mt-4">
@@ -248,7 +246,7 @@ export function OffersTab() {
         {!offers.data?.offers.length ? (
           <EmptyState
             title="No offers yet"
-            description="Approved concessions appear on the college profile under Student Guides."
+            description="Approved concessions appear on college profiles."
             icon={<I.Tag size={28} />}
           />
         ) : (

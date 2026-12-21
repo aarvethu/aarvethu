@@ -34,10 +34,17 @@ type DecisionInput struct {
 	GuideNote string `json:"guide_note"`
 }
 type StageInput struct {
-	Stage string `json:"stage"`
+	Stage          string `json:"stage"`
+	NextFollowUpAt string `json:"next_follow_up_at,omitempty"`
+	Reason         string `json:"reason,omitempty"`
+}
+type FollowUpInput struct {
+	NextFollowUpAt string `json:"next_follow_up_at"`
+	Reason         string `json:"reason"`
 }
 type NoteInput struct {
 	Text string `json:"text"`
+	Kind string `json:"kind,omitempty"`
 }
 type AccessInput struct {
 	Grant bool `json:"grant"`

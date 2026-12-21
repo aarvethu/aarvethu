@@ -1,15 +1,17 @@
-# Graph Report - aarvethu  (2026-12-20)
+# Graph Report - aarvethu-recovered  (2026-12-21)
 
 ## Corpus Check
-- cluster-only mode — file stats not available
+- 994 files · ~8,137,878 words
+- Verdict: corpus is large enough that graph structure adds value.
+- Unclassified: 88 file(s) not represented in the graph (top: .csv 43, (none) 20, .xml 12)
 
 ## Summary
-- 8529 nodes · 26678 edges · 342 communities (248 shown, 94 thin omitted)
-- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 2034 edges (avg confidence: 0.85)
+- 8597 nodes · 26952 edges · 335 communities (243 shown, 92 thin omitted)
+- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 2082 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `4472fa85`
+- Built from commit: `9321f292`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -17,13 +19,13 @@
 - api
 - index.tsx
 - NewBadRequest
-- Btn
+- admin/trust-panel.tsx
 - Repository
 - go_pkg_testing
 - testing.T
 - useToast
 - StudentBadge
-- StudentCard
+- student/profile.tsx
 - router.go
 - landing-view.tsx
 - context.Context
@@ -31,14 +33,14 @@
 - WriteError
 - screens.tsx
 - ref_react
-- GetRole
+- net/http.ResponseWriter
 - Sendable
 - mobile/package.json
 - Hub
 - net/http.ResponseWriter
 - react-native
 - Service
-- student/profile.tsx
+- api-client.ts
 - response.go
 - Repository
 - New
@@ -46,7 +48,7 @@
 - pull-hig.mjs
 - Service
 - request
-- compare.tsx
+- index.tsx
 - college-create-full-validation.ts
 - OnboardingStore
 - otp/request/route.ts
@@ -54,18 +56,18 @@
 - assets.mjs
 - NetworkError
 - time.Time
-- college-create-full-form.tsx
-- pgx.Tx
+- .UploadGuideOfferProof
+- guide/kyc_model.go
 - RootNavigator.tsx
 - EdButton
-- api-client.ts
+- college-profile-client.tsx
 - NewNotFound
 - draw.mjs
-- Service
+- Key
 - mobile/src/features/student/hooks.ts
-- student-feedback.tsx
+- WEBPDimensions
 - steps
-- mobile_service_test.go
+- crm.fn_review_external_admission
 - Foundation
 - with
 - auth-screens.tsx
@@ -81,9 +83,9 @@
 - Error
 - ContentTypeEntity
 - index.ts
-- ConsoleService
-- DeepLink
-- generate-icon-template.swift
+- OnboardingReadyNowBridgeView
+- OnboardingBranchView
+- AppSettings
 - View
 - auth.tsx
 - AnalyticsService
@@ -100,7 +102,7 @@
 - ReviewPromptManager
 - learning/page.tsx
 - rate-limit.ts
-- getOne
+- collegeemail_test.go
 - app-draw.mjs
 - SwiftUI
 - RepositoryError
@@ -108,7 +110,7 @@
 - otp/config.ts
 - ds_call_site_case
 - ConsoleRouteLoading
-- .UploadGuideKYC
+- time.Duration
 - app/layout.tsx
 - ref_node_assert
 - LocalizationManager
@@ -125,33 +127,33 @@
 - Action
 - .requireAdmin
 - contact/page.tsx
-- LoginPage
+- web/src/lib/auth-redirect.ts
 - compilerOptions
-- partner/page.tsx
+- guide-offers.tsx
 - web/src/lib/firebase.ts
-- .Report
+- statusWriter
 - Service
-- .requireStudent
+- SignInWithAppleManager
 - String
-- AppSettings
+- AppIconPickerView
 - Permissions
 - catalog/model.go
 - .createNativeModules
 - env-report.ts
 - pgx.Tx
-- Repository
+- dependencies
 - MockAPIClient
 - NotificationScheduling
-- DocumentPicker
-- Location
+- web/src/lib/college-email.ts
+- Device
 - dependencies
-- legal-doc-page.tsx
+- CollegeCreateFullForm
 - web/src/lib/realtime.ts
 - Realtime
 - Month
 - L10n
-- .UploadHero
-- Service
+- rls_test/main.go
+- OnboardingDateChoice
 - DocumentPickerModule.kt
 - FirebaseAnalyticsService
 - APIEndpoint
@@ -166,12 +168,11 @@
 - public-catalog.ts
 - course-definition-identity.ts
 - model-e2e.yml
-- partnerreq/repository.go
 - AnalyticsEvent
 - SubscriptionStatus
 - Schema
 - PermissionsModule.kt
-- TestCommercialModelEndToEnd
+- use-course-definitions.ts
 - with
 - htmlsanitize/sanitize.go
 - admissions/model.go
@@ -181,9 +182,9 @@
 - print_in_production
 - MainApplication.kt
 - use-create-college-full.ts
-- r2/service.go
-- WEBPDimensions
-- sponsor/model.go
+- NetworkSentinelProtocol
+- Repository
+- time.Time
 - TelemetryDeckAnalytics
 - asc.py
 - LegalDocPage
@@ -197,36 +198,30 @@
 - OnboardingPhase
 - DeviceModule.kt
 - CollegeDetail
-- Notifications
 - bundle-budget.js
-- web/package.json
+- normalizeSectionFieldsWith
 - env
 - deploy
-- ReviewPromptManager.swift
+- trustscore/model.go
 - CloudKitConfiguration
-- AppIconPickerView
+- scripts
 - NSObject
 - configure.js
 - minio
 - mode
 - steps
 - with
-- collegeemail_test.go
 - Stage
 - submit_for_review
 - with
-- ImportBoundaryTests
 - IntegrityModule.kt
 - AppDelegate
 - preflight
 - env
-- identity/dto.go
-- .VerifyStudentMobile
 - configschema/validate.go
-- SubscriptionButton
+- system/validate_test.go
 - xctest_in_unit_tests
 - billing/model.go
-- GoogleAuth
 - mobile/tsconfig.json
 - scripts
 - clean-next.js
@@ -235,34 +230,31 @@
 - env
 - .requireAdmin
 - student/model.go
-- Device
+- mailer.ts
 - hardcoded_secret_literal
 - AarvethuSecurityPackage.kt
 - MainActivity.kt
-- AarvethuNetwork
 - AarvethuMobileTests.m
 - absoluteUrl
 - minio-init
 - migrations.yml
-- User
+- .createNativeModules
 - graphify
-- ValkeyPublisher
+- PaymentService
 - steps
 - env
 - unchecked_sendable
 - services
 - healthcheck
 - valkey
-- partners/model.go
+- AuthValue
 - start-dev.sh
-- .GetPricingMaster
 - library/app.json
-- opengraph-image.tsx
+- [id]/page.tsx
 - deployment-notice.tsx
 - feature-grid.tsx
 - device-hash.ts
-- qa-accounts.ts
-- configschema/model.go
+- lib/email.test.ts
 - postgres
 - hygiene
 - on
@@ -294,8 +286,8 @@
 - CompareSelectionTrayProps
 - simulate
 - contracts_test.go
-- @types/react
-- typescript
+- metro.config.js
+- codegenConfig
 - .eslintrc.json
 - admin/dashboard/layout.tsx
 - applications/layout.tsx
@@ -336,157 +328,158 @@
 - CompareCollegePickerProps
 - SelectionSlotProps
 - utils.ts
-- student/kyc_model.go
 - ci_post_clone.sh
 - ci_pre_xcodebuild.sh
 - coverage-gate.sh
 - crap-report.sh
-- pg
+- pricing_test.go
 - graphify-mcp.sh
 - BRAND_LOGO
 - github.com/aarvethu/server
+- system/model.go
+- about/layout.tsx
 
 ## God Nodes (most connected - your core abstractions)
-1. `api()` - 277 edges
-2. `WriteError()` - 234 edges
-3. `Btn()` - 228 edges
-4. `GetTx()` - 223 edges
-5. `StudentCard()` - 159 edges
-6. `StudentBadge()` - 153 edges
-7. `TInput()` - 130 edges
-8. `StudentSkeleton()` - 129 edges
+1. `api()` - 278 edges
+2. `WriteError()` - 235 edges
+3. `Btn()` - 229 edges
+4. `GetTx()` - 224 edges
+5. `StudentCard()` - 160 edges
+6. `StudentBadge()` - 154 edges
+7. `TInput()` - 131 edges
+8. `StudentSkeleton()` - 130 edges
 9. `NewBadRequest()` - 118 edges
 10. `next` - 118 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `.productsSection` --calls--> `SubscriptionButton`  [INFERRED]
-  .agents/skills/generators/paywall-generator/templates/PaywallView.swift → .agents/skills/generators/paywall-generator/templates/SubscriptionButton.swift
-- `MintResponse` --references--> `User`  [EXTRACTED]
-  server/internal/domain/identity/dto.go → server/internal/domain/identity/model.go
-- `AuthResponse` --references--> `User`  [EXTRACTED]
-  server/internal/domain/identity/dto.go → server/internal/domain/identity/model.go
+- `TestWriteWorkflowErrorMapsSQLStates()` --calls--> `writeWorkflowError()`  [INFERRED]
+  server/internal/domain/v4ops/handler_test.go → server/internal/domain/v4ops/handler.go
+- `TestPageCursorRoundTrip()` --calls--> `encodePageCursor()`  [INFERRED]
+  server/internal/domain/v4ops/pagination_test.go → server/internal/domain/v4ops/pagination.go
+- `sortMigrationFiles()` --calls--> `migrationOrder()`  [INFERRED]
+  server/internal/platform/db/data_repairs.go → server/internal/platform/db/schema.go
+- `CreateDraft` --references--> `CollegeCredentials`  [EXTRACTED]
+  client/web/src/features/admin/use-create-college-full.ts → client/web/src/features/admin/hooks.ts
 - `.preview` --calls--> `Item`  [INFERRED]
   .agents/skills/generators/persistence-setup/templates/PersistenceController.swift → .agents/skills/generators/persistence-setup/templates/ExampleModel.swift
-- `LandingColleges` --references--> `CollegeCard`  [EXTRACTED]
-  client/web/src/lib/public-catalog.ts → client/web/src/hooks/use-colleges.ts
 
 ## Import Cycles
 - 2-file cycle: `client/web/src/components/ui/index.tsx -> client/web/src/components/ui/info-button.tsx -> client/web/src/components/ui/index.tsx`
 - 2-file cycle: `client/web/src/components/ui/friendly-error.tsx -> client/web/src/components/ui/index.tsx -> client/web/src/components/ui/friendly-error.tsx`
 
-## Communities (342 total, 94 thin omitted)
+## Communities (335 total, 92 thin omitted)
 
 ### Community 0 - "api"
 Cohesion: 0.02
-Nodes (230): Modal(), SelectMenu(), choose(), onKeyDown(), HelpBody(), HelpEntry, HelpImpact, InfoButton() (+222 more)
+Nodes (228): looksLikeHtml(), RichText(), slugifyHeading(), Modal(), SelectMenu(), choose(), onKeyDown(), InfoButton() (+220 more)
 
 ### Community 1 - "index.tsx"
 Cohesion: 0.03
-Nodes (175): LightweightPartnerForm(), EmailOtpField(), GuideRegistrationForm(), PartnerRegistrationForm(), FriendlyErrorProps, AnimatedNumber(), Card(), Field() (+167 more)
+Nodes (158): Card(), Field(), TInput(), TSelect(), CollegeClassificationEditor(), Num(), ARVLevel, ARVResult (+150 more)
 
 ### Community 2 - "NewBadRequest"
-Cohesion: 0.03
-Nodes (49): AddCourseRequest, ARVLevel, ARVResult, ARVSignals, CategoryCount, CategoryRef, CollegeCard, CourseDefinition (+41 more)
+Cohesion: 0.02
+Nodes (39): AddCourseRequest, ARVLevel, ARVResult, ARVSignals, CategoryCount, CategoryRef, CollegeCard, CollegeCompletion (+31 more)
 
-### Community 3 - "Btn"
-Cohesion: 0.03
-Nodes (131): ApplyPage(), CutoffPredictorBody(), CutoffPredictorPage(), isScoreBased(), parseThreshold(), DashboardPage(), RouteError(), NotFound() (+123 more)
+### Community 3 - "admin/trust-panel.tsx"
+Cohesion: 0.04
+Nodes (62): AnimatedNumber(), AnimatedNumberProps, activeDeductions(), BONUS_KEYS, earnBackBonuses(), EVENT_LABEL, eventLabel(), Factor (+54 more)
 
 ### Community 4 - "Repository"
 Cohesion: 0.03
-Nodes (45): RaiseQuestionRequest, AccessInput, AcquireResult, ActAsDraft, ActAsDraftInput, ActAsProfileInput, ActAsSubmission, ActAsSubmitInput (+37 more)
+Nodes (47): AccessInput, AcquireResult, ActAsDraft, ActAsDraftInput, ActAsProfileInput, ActAsSubmission, ActAsSubmitInput, ContactRequest (+39 more)
 
 ### Community 5 - "go_pkg_testing"
 Cohesion: 0.04
-Nodes (99): DBConfig, CatalogVisibility, DataRepair, DependencyProbe, HealthProbe, HiddenCollege, PoolStats, RetentionPolicy (+91 more)
+Nodes (90): CatalogVisibility, DataRepair, DependencyProbe, HealthProbe, HiddenCollege, PoolStats, RetentionPolicy, retryPolicy (+82 more)
 
 ### Community 6 - "testing.T"
 Cohesion: 0.03
-Nodes (135): Response, Server, TestTruncateRunesKeepsDescriptionUnderCheck(), truncateRunes(), forEachChunk(), slugBase(), readFile(), TestEmitSQLHeaderAndShape() (+127 more)
+Nodes (133): Response, forEachChunk(), slugBase(), readFile(), TestEmitSQLHeaderAndShape(), TestForEachChunkSplitsExactly(), TestSlugBase(), TestIsEmptyFieldValueStringSlice() (+125 more)
 
 ### Community 7 - "useToast"
 Cohesion: 0.03
-Nodes (129): ApplyWizard(), submit(), ApplyWizardAdapter, DraftData, STEPS, PaymentModal(), PayMeta, ChatInput() (+121 more)
+Nodes (137): ApplicationsPage(), PassportPage(), ApplyWizard(), submit(), ApplyWizardAdapter, DraftData, STEPS, REVEAL_EASE (+129 more)
 
 ### Community 8 - "StudentBadge"
-Cohesion: 0.04
-Nodes (119): GuidesPage(), AnimatedNumber(), AnimatedNumberProps, classes(), StudentCardContent(), StudentCardHeader(), StudentCardTitle(), StudentBadge() (+111 more)
-
-### Community 9 - "StudentCard"
 Cohesion: 0.03
-Nodes (100): metadata, CollegeProfilePage(), CollegePage(), collegeSchema(), descriptionFor(), generateMetadata(), PageProps, revalidate (+92 more)
+Nodes (203): CollegeDashboardPage(), FlowGuide(), FlowScene, LABELS, SceneProp(), TrustPanel(), TrustProof, Btn() (+195 more)
+
+### Community 9 - "student/profile.tsx"
+Cohesion: 0.04
+Nodes (86): ComparePage(), DashboardPage(), ProfilePage(), CollegeCardRow(), ComparePickerRow(), DefaultCollegeCardRow(), fmtMoney(), cardBadge() (+78 more)
 
 ### Community 10 - "router.go"
-Cohesion: 0.06
-Nodes (30): ConsoleServiceRequest, growthBand, GrowthMetric, GrowthMetricCell, GrowthNext, GrowthSummary, GrowthTierView, CreditHold (+22 more)
+Cohesion: 0.08
+Nodes (23): Valkey, growthBand, GrowthMetric, GrowthMetricCell, GrowthNext, GrowthSummary, GrowthTierView, CreditHold (+15 more)
 
 ### Community 11 - "landing-view.tsx"
 Cohesion: 0.03
-Nodes (74): LandingView(), LandingViewProps, TRENDING, AskAGuideDialog(), COURSE_LEVELS, FilterSheet(), fmtMoney(), OWNERSHIP_TYPES (+66 more)
+Nodes (82): LandingView(), LandingViewProps, TRENDING, AskAGuideDialog(), COURSE_LEVELS, FilterSheet(), fmtMoney(), OWNERSHIP_TYPES (+74 more)
 
 ### Community 12 - "context.Context"
 Cohesion: 0.05
-Nodes (19): CancelAdmissionEligibility, EligibilityCheckResult, EligibilityCourse, EligibilityStudent, LifecycleService, PayRequest, PayResult, Repository (+11 more)
+Nodes (17): CancelAdmissionEligibility, EligibilityCheckResult, EligibilityCourse, EligibilityStudent, PayRequest, PayResult, Repository, Service (+9 more)
 
 ### Community 13 - "incident/store.go"
 Cohesion: 0.05
-Nodes (50): incidentPartition, Bucket, Config, Entry, Filter, Metrics, PruneResult, Querier (+42 more)
+Nodes (54): incidentPartition, Bucket, Config, Entry, Filter, Metrics, PruneResult, Querier (+46 more)
 
 ### Community 14 - "WriteError"
 Cohesion: 0.10
-Nodes (15): Handler, TrustRulesResponse, growthSources(), writeCategoryConflict(), courseDefinitionID(), writeCourseDefinitionConflict(), writeStaffErr(), CourseDefinitionInUse() (+7 more)
+Nodes (17): Handler, growthSources(), writeCategoryConflict(), courseDefinitionID(), writeCourseDefinitionConflict(), adClickPrices(), settlementDays(), TestDeductionModelMaps() (+9 more)
 
 ### Community 15 - "screens.tsx"
 Cohesion: 0.07
-Nodes (73): College, CollegePhotoCard, styles, LuminaBadge, LuminaCard, LuminaEmpty(), LuminaLoading(), LuminaScreen() (+65 more)
+Nodes (69): College, CollegePhotoCard, styles, LuminaBadge, LuminaCard, LuminaEmpty(), LuminaLoading(), LuminaScreen() (+61 more)
 
 ### Community 16 - "ref_react"
-Cohesion: 0.05
-Nodes (63): Mode, OTP_LENGTH, PARTNER_TABS, PartnerTab, RegisterPage(), SuperAdminPage(), SupportAdminPage(), requestError() (+55 more)
+Cohesion: 0.02
+Nodes (153): ApplyPage(), CutoffPredictorBody(), CutoffPredictorPage(), isScoreBased(), parseThreshold(), LoginLegalFooter(), LoginPage(), backToStudent() (+145 more)
 
-### Community 17 - "GetRole"
-Cohesion: 0.06
-Nodes (26): Handler, Handler, NewHandler(), StatusLabel(), NewHandler(), staffIdentity(), RequireRole(), GetCollegeID() (+18 more)
+### Community 17 - "net/http.ResponseWriter"
+Cohesion: 0.12
+Nodes (10): Handler, NewHandler(), RequireMobileVerified(), RequireRole(), JSON(), NoContent(), ValidationError(), GetMobileVerified() (+2 more)
 
 ### Community 18 - "Sendable"
 Cohesion: 0.04
-Nodes (22): DeepLinkRouterKey, CrashlyticsErrorMonitoring, .isCollectionEnabled, .releaseVersion, Breadcrumb, ErrorContext, View, EnvironmentValues (+14 more)
+Nodes (21): CrashlyticsErrorMonitoring, .isCollectionEnabled, .releaseVersion, Breadcrumb, ErrorContext, View, EnvironmentValues, .errorMonitoring (+13 more)
 
 ### Community 19 - "mobile/package.json"
-Cohesion: 0.03
-Nodes (84): config, {getDefaultConfig, mergeConfig}, javaPackageName, codegenConfig, android, jsSrcsDir, name, type (+76 more)
+Cohesion: 0.08
+Nodes (36): devDependencies, @babel/core@^7.25.2, babel-jest@^29.6.3, babel-plugin-module-resolver@5.0.2, @babel/preset-env@^7.25.3, @babel/runtime@^7.25.0, jest@^29.6.3, prettier@2.8.8 (+28 more)
 
 ### Community 20 - "Hub"
-Cohesion: 0.05
-Nodes (42): WSConfig, Authorizer, conn, fakeAuthorizer, Handler, Hub, Identity, Router (+34 more)
+Cohesion: 0.08
+Nodes (23): WSConfig, Authorizer, conn, fakeAuthorizer, Handler, Hub, Identity, Router (+15 more)
 
 ### Community 21 - "net/http.ResponseWriter"
-Cohesion: 0.07
-Nodes (18): JSON(), ValidationError(), writeJSON(), CertRow, CollegeRefundRow, ComplianceItem, CreativeRow, DisputeRow (+10 more)
+Cohesion: 0.05
+Nodes (32): Handler, NewHandler(), writeWorkflowError(), cursorBounds(), encodePageCursor(), parsePageParams(), TestParsePageParams(), GetCollegeID() (+24 more)
 
 ### Community 22 - "react-native"
-Cohesion: 0.04
-Nodes (43): styles, CapabilityName, FirebaseConfig, GoogleAuthConfig, mobileConfig, OtpMockConfig, fetchTimed(), GatewayError (+35 more)
+Cohesion: 0.06
+Nodes (27): styles, CapabilityName, isMockTransport(), nativeModule(), DeviceInfo, deviceInfo(), FALLBACK, module() (+19 more)
 
 ### Community 23 - "Service"
 Cohesion: 0.05
-Nodes (19): Repository, Service, Repository, Service, ClickBiller, PaymentResult, Service, NewService() (+11 more)
+Nodes (17): Repository, Service, Repository, Service, ClickBiller, PaymentResult, Service, NewService() (+9 more)
 
-### Community 24 - "student/profile.tsx"
+### Community 24 - "api-client.ts"
 Cohesion: 0.05
-Nodes (59): ApplicationsPage(), PassportPage(), ProfilePage(), SlidingTabStrip(), useApplications(), ApplicationsTracker(), groupOf(), SortKey (+51 more)
+Nodes (55): StudentProgress(), ProgressStatRow(), AdminPartner, inspect(), LandingHeroUploadDialog(), select(), upload(), UploadStatus (+47 more)
 
 ### Community 25 - "response.go"
-Cohesion: 0.28
-Nodes (13): PublishSitePageRequest, staffUpdateRequest, staffUserRequest, trustRuleValue, decodeTarget, afterCommitKey, contextKey, reqIDKey (+5 more)
+Cohesion: 0.19
+Nodes (18): ConsoleServiceRequest, PublishSitePageRequest, staffUpdateRequest, staffUserRequest, trustRuleValue, decodeTarget, jwtClaims, afterCommitKey (+10 more)
 
 ### Community 26 - "Repository"
 Cohesion: 0.05
-Nodes (23): AuditFilter, CollegeCredentials, CollegePublishState, CollegeRow, ContractTerms, ContractTermsRequest, CreateCollegeAccountParams, CreateCollegeAccountRequest (+15 more)
+Nodes (26): AuditFilter, CollegeCredentials, CollegePublishState, CollegeRow, ContractTerms, CreateCollegeAccountParams, CreateCollegeAccountRequest, LoginAttempt (+18 more)
 
 ### Community 27 - "New"
-Cohesion: 0.04
-Nodes (54): Cache, Valkey, AuditLogConfig, Config, CORSConfig, FirebaseConfig, IncidentConfig, JWTConfig (+46 more)
+Cohesion: 0.03
+Nodes (98): AuditLogConfig, Config, CORSConfig, DBConfig, FirebaseConfig, IncidentConfig, JWTConfig, R2Config (+90 more)
 
 ### Community 28 - "importcolleges/store.go"
 Cohesion: 0.06
@@ -497,92 +490,88 @@ Cohesion: 0.07
 Nodes (65): abstractOf(), ALL_PLATFORMS, anchorEntries(), anchorMapFor(), cellText(), collapseBlankLines(), collectReferences(), coveredPlatformsLine() (+57 more)
 
 ### Community 30 - "Service"
-Cohesion: 0.07
-Nodes (18): PaymentObserver, PaymentService, StatusService, TermsProvider, Publisher, TestCorrectionReasonPersistsToTimeline(), NewPaymentService(), NewStatusService() (+10 more)
+Cohesion: 0.09
+Nodes (11): Cache, nullText(), nullUUID(), itoa(), NewService(), BreachApp, LadderResult, Repository (+3 more)
 
 ### Community 31 - "request"
-Cohesion: 0.07
-Nodes (48): Action(), admissionLetterLines(), animateListChange(), ApplicationCard(), shareAdmissionLetter(), shareReceipt(), ApplicationsScreen(), groupOf() (+40 more)
-
-### Community 32 - "compare.tsx"
 Cohesion: 0.06
-Nodes (42): ComparePage(), CollegeCardRow(), ComparePickerRow(), DefaultCollegeCardRow(), fmtMoney(), cardBadge(), CollegePhotoCard(), prefetch() (+34 more)
+Nodes (54): SlidingTabPill(), SpringPressable(), Action(), admissionLetterLines(), animateListChange(), ApplicationCard(), shareAdmissionLetter(), shareReceipt() (+46 more)
+
+### Community 32 - "index.tsx"
+Cohesion: 0.05
+Nodes (38): RouteError(), GuidelinesBody(), GuidelinesPage(), LEGAL_DOC_GUIDELINES, NotFound(), DOC_META, DOC_ORDER, DocMeta (+30 more)
 
 ### Community 33 - "college-create-full-validation.ts"
-Cohesion: 0.06
-Nodes (54): submit(), submit(), requestError(), submit(), requestError(), submit(), accountIssue(), AdmissionDraft (+46 more)
+Cohesion: 0.07
+Nodes (34): accountIssue(), AdmissionDraft, BankDraft, CareerDraft, CourseDay, CourseDraft, EMPTY_FULL_FORM, establishedYearIssue() (+26 more)
 
 ### Community 34 - "OnboardingStore"
-Cohesion: 0.05
-Nodes (25): OnboardingBranchView, .body, .hero, OnboardingOptionCard, .body, .title, OnboardingDateChoiceChip, .body (+17 more)
+Cohesion: 0.15
+Nodes (5): .confirmButton, OnboardingReminderView, .body, .nudgeFormat, OnboardingStore
 
 ### Community 35 - "otp/request/route.ts"
-Cohesion: 0.12
-Nodes (51): dynamic, POST(), runtime, seedQaOtp(), smtpFailureMessage(), consumeMessages, dynamic, POST() (+43 more)
+Cohesion: 0.14
+Nodes (43): dynamic, POST(), runtime, smtpFailureMessage(), consumeMessages, dynamic, POST(), runtime (+35 more)
 
 ### Community 36 - "net/http.Request"
-Cohesion: 0.14
-Nodes (7): Handler, parsePositiveInt(), decode(), identity(), NewHandler(), write(), clientIP()
+Cohesion: 0.13
+Nodes (8): Handler, parsePositiveInt(), incidentFilterFromQuery(), decode(), identity(), NewHandler(), write(), clientIP()
 
 ### Community 37 - "assets.mjs"
 Cohesion: 0.07
-Nodes (58): AIC_FIELDS, AIC_HEADERS, applyThumb(), ARCHIVE_LICENCE, args, argv, base(), commonsApi() (+50 more)
+Nodes (85): AIC_FIELDS, AIC_HEADERS, applyThumb(), ARCHIVE_LICENCE, args, argv, base(), clock() (+77 more)
 
 ### Community 38 - "NetworkError"
 Cohesion: 0.05
-Nodes (30): APIClient, NetworkLogger, URLSessionAPIClient, APIClientKey, APIConfiguration, APIKeyLocation, header, queryParam (+22 more)
+Nodes (32): DeepLinkRouterKey, APIClient, NetworkLogger, URLSessionAPIClient, APIClientKey, APIConfiguration, APIKeyLocation, header (+24 more)
 
 ### Community 39 - "time.Time"
-Cohesion: 0.05
-Nodes (51): SitemapEntry, RateLimitConfig, Handler, nextPayoutDate(), nowUTC(), parseTimestamp(), NewHandler(), ShouldWarnIncidentPartitions() (+43 more)
-
-### Community 40 - "college-create-full-form.tsx"
-Cohesion: 0.06
-Nodes (47): CAREER_KEYS, Check(), CollegeCreateFullForm(), addCourse(), err(), jumpTo(), mark(), path() (+39 more)
-
-### Community 41 - "pgx.Tx"
 Cohesion: 0.07
-Nodes (18): GuideAgreement, GuideAgreementInput, GuideDecisionInput, GuideKYCDocument, GuideKYCStatus, GuideLocationInput, GuideOnboarding, GuideVerdict (+10 more)
+Nodes (40): RateLimitConfig, Handler, NewHandler(), applyIPCeiling(), budgetFor(), ClientIP(), deviceKey(), effectiveCeiling() (+32 more)
+
+### Community 40 - ".UploadGuideOfferProof"
+Cohesion: 0.19
+Nodes (3): GuideOfferVerdictInput, scanGuideOffer(), isUUID()
+
+### Community 41 - "guide/kyc_model.go"
+Cohesion: 0.26
+Nodes (11): GuideAgreement, GuideAgreementInput, GuideDecisionInput, GuideKYCDocument, GuideKYCStatus, GuideOnboarding, GuideVerdict, GuideVerdictInput (+3 more)
 
 ### Community 42 - "RootNavigator.tsx"
 Cohesion: 0.06
-Nodes (43): @react-navigation/native@^7.0.14, linking, AuthStack(), Drawer, DRAWER_SCREEN, Menu(), navigateToTarget(), navigationRef (+35 more)
+Nodes (47): App(), displayName, name, scheme, @react-navigation/native@^7.0.14, linking, AuthStack(), Drawer (+39 more)
 
 ### Community 43 - "EdButton"
+Cohesion: 0.10
+Nodes (34): AboutPage(), COLLEGE_FEATURES, FeatureItem, HOW_FEATURES, STUDENT_FEATURES, TRUST_PROOFS, TrustProof, Faq (+26 more)
+
+### Community 44 - "college-profile-client.tsx"
 Cohesion: 0.09
-Nodes (38): AboutPage(), COLLEGE_FEATURES, FeatureItem, HOW_FEATURES, STUDENT_FEATURES, TRUST_PROOFS, TrustProof, Faq (+30 more)
-
-### Community 44 - "api-client.ts"
-Cohesion: 0.07
-Nodes (40): AdminPartner, inspect(), LandingHeroUploadDialog(), select(), upload(), UploadStatus, inspect(), Inspection (+32 more)
-
-### Community 45 - "NewNotFound"
-Cohesion: 0.08
-Nodes (3): NewNotFound(), Repository, Service
+Nodes (47): CollegeProfilePage(), CAMPUS_TOUR_TAB, CampusTourButton(), CampusTourSection(), coordsOf(), embedKey(), hasCampusTour(), hasKeySource() (+39 more)
 
 ### Community 46 - "draw.mjs"
 Cohesion: 0.10
 Nodes (41): adjustments(), argv, assetQueries(), ASSETS_PATH, briefStop(), briefWords(), deal(), dealHero() (+33 more)
 
-### Community 47 - "Service"
-Cohesion: 0.08
-Nodes (7): Cache, CollegeCutoff, SearchFacetCount, SearchFacets, Service, NewService(), CatalogVisibilityCountsTx()
+### Community 47 - "Key"
+Cohesion: 0.22
+Nodes (7): KeychainManager, Key, authToken, refreshToken, userEmail, userID, userName
 
 ### Community 48 - "mobile/src/features/student/hooks.ts"
 Cohesion: 0.09
-Nodes (36): Chip(), countFor(), COURSE_LEVELS, FilterSheet(), Props, Row(), SORTS, styles (+28 more)
+Nodes (35): Chip(), countFor(), COURSE_LEVELS, FilterSheet(), Props, Row(), SORTS, styles (+27 more)
 
-### Community 49 - "student-feedback.tsx"
-Cohesion: 0.07
-Nodes (34): SOLID_BADGES, StudentProgress(), TINTED_BADGES, ICON_TONES, PASTELS, PastelStatTone, ProgressStatRow(), SUBJECT_VISUALS (+26 more)
+### Community 49 - "WEBPDimensions"
+Cohesion: 0.29
+Nodes (11): parseVP8(), parseVP8L(), parseVP8X(), riffWebP(), TestWEBPDimensionsRejectsNonWebP(), TestWEBPDimensionsRejectsTruncated(), TestWEBPDimensionsVP8(), TestWEBPDimensionsVP8L() (+3 more)
 
 ### Community 50 - "steps"
 Cohesion: 0.05
 Nodes (43): default, description, required, type, concurrency, cancel-in-progress, group, name (+35 more)
 
-### Community 51 - "mobile_service_test.go"
-Cohesion: 0.08
-Nodes (26): FirebaseVerifier, NewFirebaseVerifier(), normalizeFirebasePhone(), parseJWK(), TestFirebaseVerifierUnconfigured(), TestFirebaseVerifierValidToken(), TestNormalizeFirebasePhone(), statusOf() (+18 more)
+### Community 51 - "crm.fn_review_external_admission"
+Cohesion: 0.11
+Nodes (14): crm.external_admission_memberships, crm.external_admission_reservations, crm.fn_review_external_admission(), crm.fn_submit_external_admission(), idx_external_memberships_student, idx_external_reservations_guide, idx_guide_external_student, uq_guide_external_active (+6 more)
 
 ### Community 52 - "Foundation"
 Cohesion: 0.06
@@ -606,11 +595,11 @@ Nodes (29): allow, appMode, args, asJson, dealtFonts, fails, film, HEIGHT (+21 m
 
 ### Community 57 - "ProfileScreen.tsx"
 Cohesion: 0.08
-Nodes (26): CompletionRing(), styles, useSaveProfile(), Field(), fields, Form, ProfileScreen(), detect() (+18 more)
+Nodes (25): CompletionRing(), styles, useSaveProfile(), Field(), fields, Form, ProfileScreen(), detect() (+17 more)
 
 ### Community 58 - "Handler"
 Cohesion: 0.10
-Nodes (12): Handler, NewHandler(), NewHandler(), normalizeOwnership(), NewRepository(), NewRepository(), TestGetTermsDocNotFoundIs404(), TestGetTermsDocRepositoryErrorIs500() (+4 more)
+Nodes (12): Handler, NewHandler(), NewHandler(), normalizeOwnership(), NewRepository(), NewRepository(), NewRepository(), TestGetTermsDocNotFoundIs404() (+4 more)
 
 ### Community 59 - "Service"
 Cohesion: 0.12
@@ -621,20 +610,20 @@ Cohesion: 0.07
 Nodes (3): NotificationManager, .isAuthorized, .isProvisional
 
 ### Community 61 - "scenes.mjs"
-Cohesion: 0.10
-Nodes (15): alive(), Browser, findChrome(), Page, sleep(), sweepProfiles(), args, go() (+7 more)
+Cohesion: 0.12
+Nodes (12): Browser, Page, sleep(), args, go(), only, outDir, problems (+4 more)
 
 ### Community 62 - "Key"
-Cohesion: 0.10
-Nodes (15): AuthenticatedUser, AuthenticationError, cancelled, .errorDescription, failed, invalidCredential, unknown, AuthenticationManager (+7 more)
+Cohesion: 0.16
+Nodes (8): AuthenticatedUser, AuthenticationError, cancelled, .errorDescription, failed, invalidCredential, unknown, AuthenticationManager
 
 ### Community 63 - "NotificationPayload"
 Cohesion: 0.09
 Nodes (12): NotificationDelegate, NotificationPayload, .debugDescription, .hasRichContent, .isSilent, NotificationType, message, promo (+4 more)
 
 ### Community 64 - "Error"
-Cohesion: 0.09
-Nodes (12): BiometricSignInButton, .body, ContinueWithAppleButton, .body, CustomSignInWithAppleButton, .body, SignInWithAppleButtonView, .body (+4 more)
+Cohesion: 0.12
+Nodes (11): BiometricSignInButton, .body, ContinueWithAppleButton, .body, CustomSignInWithAppleButton, .body, SignInWithAppleButtonView, .body (+3 more)
 
 ### Community 65 - "ContentTypeEntity"
 Cohesion: 0.10
@@ -644,25 +633,25 @@ Nodes (16): AppShortcuts, .appShortcuts, ContentTypeEntity, .deepLinkType, folde
 Cohesion: 0.10
 Nodes (22): admissionsFixtures, College, colleges, engagementFixtures, guideFixtures, identityFixtures, MockKYCDocument, MockUser (+14 more)
 
-### Community 67 - "ConsoleService"
-Cohesion: 0.12
-Nodes (12): ARVView, CollegeDetailView, CompletionSummary, CompletionView, ConsoleService, DataQualityCollege, PortalProvider, CollegeCompletion (+4 more)
+### Community 67 - "OnboardingReadyNowBridgeView"
+Cohesion: 0.17
+Nodes (5): OnboardingReadyNowBridgeView, .body, OnboardingRootView, .body, PreviewReminderService
 
-### Community 68 - "DeepLink"
-Cohesion: 0.08
-Nodes (26): DeepLink, category, ContentType, folder, note, reminder, task, create (+18 more)
+### Community 68 - "OnboardingBranchView"
+Cohesion: 0.18
+Nodes (5): OnboardingBranchView, .body, .hero, OnboardingOptionCard, .body
 
-### Community 69 - "generate-icon-template.swift"
-Cohesion: 0.25
-Nodes (22): color(), createCanvas(), drawCrosshair(), drawGear(), drawGradientBackground(), drawGradientCircle(), drawMonitor(), drawPersonInCircle() (+14 more)
+### Community 69 - "AppSettings"
+Cohesion: 0.20
+Nodes (8): AppSettings, .appVersion, .buildNumber, .fullVersionString, AppSettingsKey, EnvironmentValues, .appSettings, .debugSection
 
 ### Community 70 - "View"
 Cohesion: 0.10
 Nodes (23): AboutSettingsView, .appInfoSection, .appStoreURL, .body, .creditsSection, .linksSection, .supportURL, .websiteURL (+15 more)
 
 ### Community 71 - "auth.tsx"
-Cohesion: 0.10
-Nodes (18): App(), displayName, name, scheme, AuthProvider(), AuthUser, AuthValue, Context (+10 more)
+Cohesion: 0.08
+Nodes (30): AuthProvider(), AuthUser, Context, Grant, keepGrant(), FirebaseConfig, GoogleAuthConfig, mobileConfig (+22 more)
 
 ### Community 72 - "AnalyticsService"
 Cohesion: 0.08
@@ -673,20 +662,20 @@ Cohesion: 0.19
 Nodes (6): PortalHandler, extractEmailTokens(), NewPortalHandler(), registerAdminCollegeRoutes(), newAdminCollegeMux(), TestAdminCollegeRouteComposition()
 
 ### Community 74 - "String"
-Cohesion: 0.11
-Nodes (19): CategoryDestination, DeepLinkRouter, .isReady, SheetDestination, create, .id, share, Tab (+11 more)
+Cohesion: 0.04
+Nodes (53): DeepLink, category, ContentType, folder, note, reminder, task, create (+45 more)
 
 ### Community 75 - "SyncStatus"
-Cohesion: 0.08
-Nodes (15): EnvironmentValues, .syncStatus, SyncError, accountCheckFailed, .errorDescription, networkUnavailable, quotaExceeded, syncFailed (+7 more)
+Cohesion: 0.09
+Nodes (14): EnvironmentValues, .syncStatus, SyncError, accountCheckFailed, .errorDescription, networkUnavailable, quotaExceeded, syncFailed (+6 more)
 
 ### Community 76 - "PinnedRegistry"
-Cohesion: 0.08
-Nodes (11): ContractPinTests, PinnedRegistry, alpha, beta, .displayLine, gamma, .isStreaming, NetworkSentinelProtocol (+3 more)
+Cohesion: 0.10
+Nodes (10): ContractPinTests, PinnedRegistry, alpha, beta, .displayLine, gamma, .isStreaming, ImportBoundaryTests (+2 more)
 
 ### Community 77 - ".UploadImage"
-Cohesion: 0.14
-Nodes (12): Partner, Repository, rowScanner, NewRepository(), nullIfEmpty(), scanPartner(), isPartnerDimensionCheck(), normalizeWebsiteURL() (+4 more)
+Cohesion: 0.08
+Nodes (28): CreateRequest, HeroImage, ImageStore, Kind, Partner, ReorderRequest, Repository, Service (+20 more)
 
 ### Community 78 - "charts.js"
 Cohesion: 0.21
@@ -697,40 +686,40 @@ Cohesion: 0.10
 Nodes (10): StoreError, .errorDescription, productLoadFailed, purchaseFailed, verificationFailed, StoreKitManager, .lifetimeProduct, .monthlyProduct (+2 more)
 
 ### Community 80 - "catalogue-ui.tsx"
-Cohesion: 0.15
-Nodes (21): CareersPage(), MODES, MONOGRAMS, TYPES, LearningPage(), CareerDialog(), CatalogueEmpty(), CatalogueError() (+13 more)
+Cohesion: 0.16
+Nodes (25): CareersPage(), MODES, MONOGRAMS, TYPES, CATEGORIES, LearningPage(), MODES, EdButton() (+17 more)
 
 ### Community 81 - ".Decide"
-Cohesion: 0.13
-Nodes (14): CreateInput, CreateResult, DecisionInput, Kind, PartnerRequest, Repository, Service, Status (+6 more)
+Cohesion: 0.08
+Nodes (22): queuedRow, scanRowStub, CreateInput, CreateResult, DecisionInput, Kind, PartnerRequest, Repository (+14 more)
 
 ### Community 82 - "BiometricAuthManager"
 Cohesion: 0.10
 Nodes (15): BiometricAuthManager, .biometryName, .biometrySymbol, .biometryType, .isAvailable, BiometricError, authenticationFailed, cancelled (+7 more)
 
 ### Community 83 - "ReviewPromptManager"
-Cohesion: 0.10
-Nodes (10): ReviewPromptManager, .debugStats, ReviewPromptStorage, .daysSinceInstall, .daysSinceLastPrompt, .installDate, Keys, .lastPromptDate (+2 more)
+Cohesion: 0.08
+Nodes (34): color(), createCanvas(), drawCrosshair(), drawGear(), drawGradientBackground(), drawGradientCircle(), drawMonitor(), drawPersonInCircle() (+26 more)
 
 ### Community 84 - "learning/page.tsx"
-Cohesion: 0.12
-Nodes (22): CATEGORIES, MODES, SAMPLES, VerifyPage(), submit(), CertificateLookup, QueryState, useCareerOpportunities() (+14 more)
+Cohesion: 0.10
+Nodes (22): AD_RATES, GUIDE_PLANS, LEAD_RATES, SAMPLES, VerifyPage(), submit(), CertificateLookup, QueryState (+14 more)
 
 ### Community 85 - "rate-limit.ts"
-Cohesion: 0.13
-Nodes (24): requireValkeyUrl(), Bucket, buckets, check(), clear(), currentCount(), increment(), limitAll() (+16 more)
-
-### Community 86 - "getOne"
 Cohesion: 0.19
-Nodes (27): clock(), credit(), creditRequired(), creditsPath(), dims(), esc(), fits(), getAll() (+19 more)
+Nodes (18): requireValkeyUrl(), Bucket, buckets, check(), clear(), currentCount(), increment(), limitAll() (+10 more)
+
+### Community 86 - "collegeemail_test.go"
+Cohesion: 0.42
+Nodes (9): Domain(), IsExemptCollegeEmail(), IsFreeMail(), IsInstitutional(), TestDomain(), TestExemptCollegeEmailBypassesFreeMailBlock(), TestIsFreeMailBlockedProviders(), TestIsInstitutionalAllowsHostedDomains() (+1 more)
 
 ### Community 87 - "app-draw.mjs"
 Cohesion: 0.11
 Nodes (22): argv, deal(), dealScreen(), dealShell(), dealStyle(), fontLink(), HERE, kebab() (+14 more)
 
 ### Community 88 - "SwiftUI"
-Cohesion: 0.10
-Nodes (9): OnboardingModifier, View, OnboardingPage, OnboardingPageView, .body, OnboardingView, .body, PreviewReminderService (+1 more)
+Cohesion: 0.13
+Nodes (8): OnboardingModifier, View, OnboardingPage, OnboardingPageView, .body, OnboardingView, .body, SwiftUI
 
 ### Community 89 - "RepositoryError"
 Cohesion: 0.13
@@ -741,8 +730,8 @@ Cohesion: 0.12
 Nodes (19): SettingsLinkRow, .body, SettingsRow, .body, SettingsToggleRow, .body, SettingsView, .aboutSection (+11 more)
 
 ### Community 91 - "otp/config.ts"
-Cohesion: 0.12
-Nodes (20): RFC-6762, appPassword(), intEnv(), OTP_ROLES, OtpBackend, OtpConfig, OtpRole, requireStoreDsn() (+12 more)
+Cohesion: 0.16
+Nodes (23): seedQaOtp(), appPassword(), getConfig(), intEnv(), OTP_ROLES, OtpBackend, OtpRole, requireStoreDsn() (+15 more)
 
 ### Community 92 - "ds_call_site_case"
 Cohesion: 0.08
@@ -750,19 +739,19 @@ Nodes (25): custom_rules, ds_call_site_case, ds_raw_color, ds_raw_font_size, ds_
 
 ### Community 93 - "ConsoleRouteLoading"
 Cohesion: 0.15
-Nodes (13): Loading(), AdminDashboardPage(), Loading(), Loading(), CollegeDashboardPage(), CollegeOnboardingPage(), Loading(), Loading() (+5 more)
+Nodes (13): Loading(), AdminDashboardPage(), Loading(), Loading(), CollegeOnboardingPage(), Loading(), Loading(), GuideDashboardPage() (+5 more)
 
-### Community 94 - ".UploadGuideKYC"
-Cohesion: 0.13
-Nodes (4): ImageStore, KYCStore, KYCStore, stubKYCStore
+### Community 94 - "time.Duration"
+Cohesion: 0.08
+Nodes (12): Cache, ImageStore, KYCStore, Service, readMedia(), NewService(), getSignatureKey(), hmacSHA256() (+4 more)
 
 ### Community 95 - "app/layout.tsx"
-Cohesion: 0.14
-Nodes (19): GlobalError(), bricolage, inter, metadata, organizationSchema, RootLayout(), viewport, IncidentBridge() (+11 more)
+Cohesion: 0.13
+Nodes (20): GlobalError(), bricolage, inter, metadata, organizationSchema, RootLayout(), viewport, IncidentBridge() (+12 more)
 
 ### Community 96 - "ref_node_assert"
-Cohesion: 0.13
-Nodes (13): classificationInvalid(), toggleCategory(), MAX_COLLEGE_CATEGORIES, setPrimaryCategoryId(), toggleCategoryId(), shouldRetryTaxonomyRead(), ACCOUNT_ONLY_SEARCH_PATHS, accountSearchMeta() (+5 more)
+Cohesion: 0.11
+Nodes (18): classificationInvalid(), toggleCategory(), MAX_COLLEGE_CATEGORIES, setPrimaryCategoryId(), toggleCategoryId(), DEFAULT_PARTNER_TRACK, isPartnerTrack(), PARTNER_TRACKS (+10 more)
 
 ### Community 97 - "LocalizationManager"
 Cohesion: 0.11
@@ -801,8 +790,8 @@ Cohesion: 0.12
 Nodes (7): Item, .isHighPriority, .priorityLabel, .sampleItems, PersistenceController, .mainContext, .preview
 
 ### Community 108 - "Action"
-Cohesion: 0.10
-Nodes (16): NotificationCategories, Action, comment, complete, later, like, markRead, reply (+8 more)
+Cohesion: 0.07
+Nodes (17): NotificationCategories, Action, comment, complete, later, like, markRead, reply (+9 more)
 
 ### Community 109 - ".requireAdmin"
 Cohesion: 0.20
@@ -812,69 +801,69 @@ Nodes (6): Handler, NewHandler(), TestDecodeErrorMessage(), DecodeErrorMessage()
 Cohesion: 0.16
 Nodes (16): ContactPage(), ContactRow(), EdHero(), Eyebrow(), useCompanyProfile(), COMPANY_LEGAL_NAME, COMPANY_REGISTERED_OFFICE, COMPANY_SUPPORT_EMAIL (+8 more)
 
-### Community 111 - "LoginPage"
-Cohesion: 0.17
-Nodes (20): LoginLegalFooter(), LoginPage(), backToStudent(), blockedCollegeFreeMail(), clearCredentialState(), continueEmail(), enterPartner(), finish() (+12 more)
+### Community 111 - "web/src/lib/auth-redirect.ts"
+Cohesion: 0.46
+Nodes (7): clearPendingRedirect(), consumePendingRedirect(), peekPendingRedirect(), readPendingRedirect(), sanitizeRedirectPath(), setPendingRedirect(), StoredIntent
 
 ### Community 112 - "compilerOptions"
 Cohesion: 0.10
 Nodes (20): compilerOptions, allowImportingTsExtensions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib (+12 more)
 
-### Community 113 - "partner/page.tsx"
-Cohesion: 0.19
-Nodes (14): PartnerHubBody(), PartnerPage(), TRACKS, PartnerRequestInput, PartnerRequestResult, usePartnerRequest(), ORGANISATION_EMAIL_MESSAGE, ORGANISATION_EMAIL_SHORT_MESSAGE (+6 more)
+### Community 113 - "guide-offers.tsx"
+Cohesion: 0.36
+Nodes (7): GuideOffer, GuideOfferFilter, useCollegeGuideOffers(), useGuideOfferVerdict(), OfferCard(), rupees(), statusVariant()
 
 ### Community 114 - "web/src/lib/firebase.ts"
 Cohesion: 0.19
 Nodes (18): apiConnectivity(), subscribeApiConnectivity(), AuthProvider(), clearFirebasePhoneSession(), config, confirmFirebasePhoneCode(), createRecaptchaContainer(), disposeSession() (+10 more)
 
-### Community 115 - ".Report"
-Cohesion: 0.13
-Nodes (10): Severity, ReportInput, ReportMeta, statusWriter, truncate(), qualifies(), errorReason(), errorTypeForStatus() (+2 more)
+### Community 115 - "statusWriter"
+Cohesion: 0.21
+Nodes (5): statusWriter, errorReason(), errorTypeForStatus(), TestStatusWriterCapturesErrorReason(), TestStatusWriterIgnoresSuccessAndNonJSONBody()
 
 ### Community 116 - "Service"
-Cohesion: 0.18
-Nodes (8): Claimer, Service, ptrTime(), NewService(), randomAlnum(), NewInstitutionalEmailRequired(), NewRoleMismatch(), TestWriteErrorRoleMismatch()
-
-### Community 117 - ".requireStudent"
-Cohesion: 0.23
-Nodes (5): NewHandler(), RequireMobileVerified(), NoContent(), GetMobileVerified(), Handler
+Cohesion: 0.06
+Nodes (32): APIError, AuthResponse, Claimer, CollegeSeed, EmailCheckRequest, EmailCheckResponse, EmailOTPMintRequest, FirebaseVerifier (+24 more)
 
 ### Community 118 - "String"
 Cohesion: 0.19
 Nodes (8): DynamicTypeLocalePreview, .body, LocalePresets, LocalizedPreview, .body, RTLPreview, .body, View
 
-### Community 119 - "AppSettings"
-Cohesion: 0.11
-Nodes (15): AppSettings, Appearance, .colorScheme, dark, .displayName, .id, light, system (+7 more)
+### Community 119 - "AppIconPickerView"
+Cohesion: 0.29
+Nodes (5): AppearanceSettingsView, .body, AppIconPickerView, .body, .currentIconName
 
 ### Community 121 - "catalog/model.go"
 Cohesion: 0.11
 Nodes (16): College, CollegeAdmission, CollegeBankDetails, CollegeFood, CollegeFoodMenu, CollegeHostel, CollegeInfra, CollegeLegal (+8 more)
 
 ### Community 123 - "env-report.ts"
-Cohesion: 0.23
-Nodes (15): dynamic, freshTimestamp(), GET(), isNonProduction(), runtime, signatureValid(), isDevOtpEnabled(), isFlagOn() (+7 more)
+Cohesion: 0.19
+Nodes (16): dynamic, freshTimestamp(), GET(), isNonProduction(), runtime, signatureValid(), RFC-6762, isDevOtpEnabled() (+8 more)
 
 ### Community 124 - "pgx.Tx"
 Cohesion: 0.22
 Nodes (5): GuideMapping, GuideMappingInput, GuideMappingVerdictInput, PublicGuideOffer, scanMapping()
 
-### Community 125 - "Repository"
-Cohesion: 0.23
-Nodes (4): CollegeSeed, Repository, StudentSeedPrefs, nullIfEmpty()
+### Community 125 - "dependencies"
+Cohesion: 0.10
+Nodes (21): dependencies, react@18.3.1, react-native@0.76.9, @react-native-firebase/app@^22.4.0, @react-native-firebase/auth@^22.4.0, react-native-gesture-handler@2.20.2, react-native-reanimated@3.16.7, react-native-safe-area-context@4.14.0 (+13 more)
 
 ### Community 127 - "NotificationScheduling"
 Cohesion: 0.25
 Nodes (4): LiveNotificationCenter, NotificationScheduling, OnboardingReminderService, ReminderScheduling
 
-### Community 130 - "dependencies"
-Cohesion: 0.11
-Nodes (18): dependencies, firebase@^13.1.0, framer-motion@^11.18.2, ioredis@^5.11.1, jose@^6.2.12, next@^14.2.15, nodemailer@^8.0.11, react-dom@^18.3.1 (+10 more)
+### Community 128 - "web/src/lib/college-email.ts"
+Cohesion: 0.42
+Nodes (7): emailDomain(), EXEMPT_COLLEGE_EMAILS, FREE_MAIL_DOMAINS, isExemptCollegeEmail(), isFreeMailDomain(), ORGANISATION_EMAIL_MESSAGE, ORGANISATION_EMAIL_SHORT_MESSAGE
 
-### Community 131 - "legal-doc-page.tsx"
-Cohesion: 0.15
-Nodes (12): GuidelinesBody(), GuidelinesPage(), LEGAL_DOC_GUIDELINES, DOC_META, DOC_ORDER, DocMeta, LEGAL_DOC_ROUTES, looksLikeHtml() (+4 more)
+### Community 130 - "dependencies"
+Cohesion: 0.08
+Nodes (32): @tanstack/react-query@^5.59.0, author, contributors, dependencies, firebase@^13.1.0, framer-motion@^11.18.2, ioredis@^5.11.1, jose@^6.2.12 (+24 more)
+
+### Community 131 - "CollegeCreateFullForm"
+Cohesion: 0.13
+Nodes (17): Check(), CollegeCreateFullForm(), addCourse(), err(), jumpTo(), mark(), path(), setInstitutionType() (+9 more)
 
 ### Community 132 - "web/src/lib/realtime.ts"
 Cohesion: 0.12
@@ -888,13 +877,13 @@ Nodes (5): Campaign, Contract, FeeSplit, Month, Terms
 Cohesion: 0.18
 Nodes (4): L10n, Accessibility, Onboarding, Settings
 
-### Community 136 - ".UploadHero"
-Cohesion: 0.27
-Nodes (5): HeroImage, ImageStore, Service, mapNotFound(), NewService()
+### Community 136 - "rls_test/main.go"
+Cohesion: 0.38
+Nodes (4): check(), count(), main(), TestSchemaRegistryWellFormed()
 
-### Community 137 - "Service"
-Cohesion: 0.40
-Nodes (5): Service, getSignatureKey(), hmacSHA256(), parseS3Error(), sha256hex()
+### Community 137 - "OnboardingDateChoice"
+Cohesion: 0.15
+Nodes (11): .title, OnboardingDateChoiceChip, .body, OnboardingIntentionView, .body, .fineTuning, OnboardingDateChoice, custom (+3 more)
 
 ### Community 139 - "FirebaseAnalyticsService"
 Cohesion: 0.15
@@ -909,8 +898,8 @@ Cohesion: 0.21
 Nodes (6): OnboardingInstrumentation, Branch, later, readyNow, skipped, Keys
 
 ### Community 142 - "PaywallView"
-Cohesion: 0.16
-Nodes (10): FeatureRow, .body, PaywallView, .body, .featuresSection, .headerSection, .productsSection, .purchaseButton (+2 more)
+Cohesion: 0.10
+Nodes (14): FeatureRow, .body, PaywallView, .body, .featuresSection, .headerSection, .productsSection, .purchaseButton (+6 more)
 
 ### Community 143 - "LegalSettingsView"
 Cohesion: 0.16
@@ -921,8 +910,8 @@ Cohesion: 0.12
 Nodes (15): cyclomatic_complexity, error, warning, file_length, error, warning, function_body_length, error (+7 more)
 
 ### Community 147 - "devDependencies"
-Cohesion: 0.12
-Nodes (16): eslint@^8.19.0, devDependencies, autoprefixer@^10.4.20, eslint@^8.57.0, eslint-config-next@^14.2.15, postcss@^8.4.47, @types/node@^22.7.4, @types/nodemailer@^8.0.2 (+8 more)
+Cohesion: 0.08
+Nodes (24): eslint@^8.19.0, @types/react@^18.2.6, typescript@5.0.4, devDependencies, autoprefixer@^10.4.20, eslint@^8.57.0, eslint-config-next@^14.2.15, postcss@^8.4.47 (+16 more)
 
 ### Community 148 - "mobile/src/lib/college-email.ts"
 Cohesion: 0.23
@@ -940,10 +929,6 @@ Nodes (13): save(), onError(), COURSE_SHORTFORM_CONFLICT, COURSE_TRIPLE_CONFLICT
 Cohesion: 0.12
 Nodes (15): name, runs-on, timeout-minutes, concurrency, cancel-in-progress, group, env, NEXT_PUBLIC_API_URL (+7 more)
 
-### Community 152 - "partnerreq/repository.go"
-Cohesion: 0.19
-Nodes (7): queuedRow, scanRowStub, rowScanner, scanRequest(), errorRow, noRowsRow, stubRow
-
 ### Community 153 - "AnalyticsEvent"
 Cohesion: 0.13
 Nodes (12): AnalyticsEvent, appBackgrounded, appForegrounded, appLaunched, buttonTapped, custom, errorOccurred, featureUsed (+4 more)
@@ -953,12 +938,12 @@ Cohesion: 0.15
 Nodes (11): EnvironmentValues, .subscriptionStatus, SubscriptionStatus, expired, .hasAccess, inBillingRetry, inGracePeriod, notSubscribed (+3 more)
 
 ### Community 155 - "Schema"
-Cohesion: 0.25
-Nodes (11): numericFieldRule, Field, Schema, Section, customFieldsFor(), requiredKeys(), schemaEmailKeys(), schemaSectionKey() (+3 more)
+Cohesion: 0.17
+Nodes (16): numericFieldRule, Field, GrowthBand, GrowthLevel, GrowthMetric, Schema, Section, activeLevels() (+8 more)
 
-### Community 157 - "TestCommercialModelEndToEnd"
-Cohesion: 0.25
-Nodes (6): stack, TestCommercialModelEndToEnd(), truncate(), TestExternalAdmissionSubmitRejectNotify(), hostOf(), NewValkey()
+### Community 157 - "use-course-definitions.ts"
+Cohesion: 0.26
+Nodes (12): CourseDefinitionsResponse, FALLBACK_LEVEL_LABELS, FALLBACK_LEVEL_ORDER, branchesForDegree(), CourseDefinition, courseDisplayName(), CourseLevel, coursesByDegree() (+4 more)
 
 ### Community 158 - "with"
 Cohesion: 0.16
@@ -973,8 +958,8 @@ Cohesion: 0.19
 Nodes (12): ApplicantAcademic, ApplicantPersonal, ApplicantPreferences, ApplicantProfile, Application, ApplicationDraft, ApplicationListItem, CollegeAppWithSLA (+4 more)
 
 ### Community 161 - "lint.mjs"
-Cohesion: 0.14
-Nodes (13): APP_LEVEL, appMode, args, asJson, byId, EXT, files, findings (+5 more)
+Cohesion: 0.10
+Nodes (16): alive(), findChrome(), sweepProfiles(), APP_LEVEL, appMode, args, asJson, byId (+8 more)
 
 ### Community 163 - "NotificationsSettingsView"
 Cohesion: 0.18
@@ -985,20 +970,20 @@ Cohesion: 0.14
 Nodes (13): custom_rules, observable_object_legacy, print_in_production, message, name, regex, severity, opt_in_rules (+5 more)
 
 ### Community 166 - "use-create-college-full.ts"
-Cohesion: 0.29
-Nodes (13): COURSE_DAYS, CreateFullInput, CollegeCredentials, clean(), CollegeCreateFlushError, CreateDraft, flushError(), hostelPayload() (+5 more)
+Cohesion: 0.31
+Nodes (12): COURSE_DAYS, CreateFullInput, clean(), CollegeCreateFlushError, CreateDraft, flushError(), hostelPayload(), identityPayload() (+4 more)
 
-### Community 167 - "r2/service.go"
-Cohesion: 0.27
-Nodes (7): s3Error, mint(), TestVerifyAcceptsValidToken(), TestVerifyRejectsExpiredAndMalformed(), TestVerifyRejectsTamperedEmail(), TestVerifyRejectsWrongPurpose(), Verify()
+### Community 167 - "NetworkSentinelProtocol"
+Cohesion: 0.16
+Nodes (3): NetworkSentinelProtocol, .interceptedRequestCount, NetworkSentinelTests
 
-### Community 168 - "WEBPDimensions"
-Cohesion: 0.29
-Nodes (11): parseVP8(), parseVP8L(), parseVP8X(), riffWebP(), TestWEBPDimensionsRejectsNonWebP(), TestWEBPDimensionsRejectsTruncated(), TestWEBPDimensionsVP8(), TestWEBPDimensionsVP8L() (+3 more)
+### Community 168 - "Repository"
+Cohesion: 0.14
+Nodes (9): deref(), NewHandler(), NewRepository(), Guide, guideRequest, guideUpdateRequest, Handler, Repository (+1 more)
 
-### Community 169 - "sponsor/model.go"
-Cohesion: 0.20
-Nodes (13): NormalizeCampaignInput(), ValidCampaignAction(), ValidPlacement(), TestCampaignConstantsMatchSQL(), TestNormalizeCampaignInput(), AdPlacement, Campaign, Click (+5 more)
+### Community 169 - "time.Time"
+Cohesion: 0.09
+Nodes (27): SitemapEntry, parsePGTimestamp(), sinceHours(), SLAStatus(), nextPayoutDate(), nowUTC(), parseTimestamp(), NormalizeCampaignInput() (+19 more)
 
 ### Community 171 - "asc.py"
 Cohesion: 0.27
@@ -1021,8 +1006,8 @@ Cohesion: 0.15
 Nodes (12): key, value, services, dockerContext, dockerfilePath, envVars, healthCheckPath, name (+4 more)
 
 ### Community 177 - "identity"
-Cohesion: 0.31
-Nodes (3): identity(), NewHandler(), Handler
+Cohesion: 0.29
+Nodes (4): identity(), NewHandler(), staffIdentity(), Handler
 
 ### Community 178 - "fakeTx"
 Cohesion: 0.20
@@ -1036,9 +1021,9 @@ Nodes (10): OnboardingBranch, later, readyNow, OnboardingPhase, awaitingHandoffR
 Cohesion: 0.17
 Nodes (9): budget, bundle, {execFileSync}, fs, kilobytes, os, outDir, path (+1 more)
 
-### Community 185 - "web/package.json"
-Cohesion: 0.17
-Nodes (11): author, contributors, jspdf@^2.5.1, react@^18.3.1, @types/pg@^8.23.1, react, name, private (+3 more)
+### Community 185 - "normalizeSectionFieldsWith"
+Cohesion: 0.20
+Nodes (14): isEmptyString(), normalizeSectionFields(), normalizeSectionFieldsWith(), toFloat(), toFloatStrict(), toInt(), toIntStrict(), toStr() (+6 more)
 
 ### Community 186 - "env"
 Cohesion: 0.17
@@ -1048,17 +1033,17 @@ Nodes (12): env, AARVETHU_DEBUG_KEYSTORE_BASE64, AARVETHU_GOOGLE_ANDROID_CLIENT_
 Cohesion: 0.18
 Nodes (10): concurrency, cancel-in-progress, group, environment, name, runs-on, timeout-minutes, jobs (+2 more)
 
-### Community 188 - "ReviewPromptManager.swift"
-Cohesion: 0.18
-Nodes (3): View, AppKit, StoreKit
+### Community 188 - "trustscore/model.go"
+Cohesion: 0.12
+Nodes (19): Clamp(), DefaultRules(), Zone(), BuildHealth(), FinalScore(), NewStore(), BonusConfig, CycleConfig (+11 more)
 
-### Community 190 - "AppIconPickerView"
-Cohesion: 0.29
-Nodes (5): AppearanceSettingsView, .body, AppIconPickerView, .body, .currentIconName
+### Community 190 - "scripts"
+Cohesion: 0.15
+Nodes (13): scripts, android, ios, lint, preandroid, preios, prelint, prestart (+5 more)
 
 ### Community 191 - "NSObject"
-Cohesion: 0.18
-Nodes (3): DeviceIntegrity, CryptoKit, DeviceCheck
+Cohesion: 0.06
+Nodes (6): DeviceIntegrity, DocumentPicker, GoogleAuth, AarvethuNetwork, CryptoKit, DeviceCheck
 
 ### Community 192 - "configure.js"
 Cohesion: 0.24
@@ -1080,10 +1065,6 @@ Nodes (11): UNAPPLIED_REPAIRS, steps, steps, env, name, run, uses, with (+3 more
 Cohesion: 0.29
 Nodes (11): steps, steps, steps, name, run, uses, with, cache (+3 more)
 
-### Community 197 - "collegeemail_test.go"
-Cohesion: 0.42
-Nodes (9): Domain(), IsExemptCollegeEmail(), IsFreeMail(), IsInstitutional(), TestDomain(), TestExemptCollegeEmailBypassesFreeMailBlock(), TestIsFreeMailBlockedProviders(), TestIsInstitutionalAllowsHostedDomains() (+1 more)
-
 ### Community 199 - "submit_for_review"
 Cohesion: 0.20
 Nodes (10): submit_for_review, on, push, workflow_dispatch, tags, default, description, required (+2 more)
@@ -1104,21 +1085,13 @@ Nodes (10): DB_DSN, DB_MAINT_DSN, ENV, JWT_SECRET, preflight, env, if, name (+2 
 Cohesion: 0.20
 Nodes (10): env, AARVETHU_E2E, DB_DSN, DB_MAINT_DSN, ENV, JWT_SECRET, MIGRATE_TIMEOUT_SECONDS, VALKEY_ADDR (+2 more)
 
-### Community 206 - "identity/dto.go"
-Cohesion: 0.20
-Nodes (9): AuthResponse, EmailCheckRequest, EmailCheckResponse, EmailOTPMintRequest, GoogleMintRequest, MintResponse, RegisterRequest, StudentMobileRequestInput (+1 more)
-
-### Community 207 - ".VerifyStudentMobile"
-Cohesion: 0.24
-Nodes (4): Session, HashToken(), ptrStr(), NewUnauthorized()
-
 ### Community 208 - "configschema/validate.go"
-Cohesion: 0.31
+Cohesion: 0.39
 Nodes (5): TestValidateGrowthLevelsBenefits(), TestValidateGrowthLevelsRegression(), validLevels(), validateGrowthBenefits(), ValidateGrowthLevels()
 
-### Community 209 - "SubscriptionButton"
-Cohesion: 0.33
-Nodes (3): SubscriptionButton, .body, .periodText
+### Community 209 - "system/validate_test.go"
+Cohesion: 0.25
+Nodes (8): emailShape(), IsSitePageKey(), phoneShape(), TestSitePageKeysMatchAllowlist(), TestValidateCompanyProfile(), TestValidatePublish(), ValidateCompanyProfile(), ValidatePublish()
 
 ### Community 210 - "xctest_in_unit_tests"
 Cohesion: 0.22
@@ -1156,6 +1129,10 @@ Nodes (9): POSTGRES_DB, POSTGRES_INITDB_ARGS, POSTGRES_PASSWORD, POSTGRES_USER, 
 Cohesion: 0.22
 Nodes (5): AcademicInfo, ImportantDate, PersonalInfo, PreferenceInfo, StudentProfile
 
+### Community 221 - "mailer.ts"
+Cohesion: 0.29
+Nodes (8): OtpConfig, getTransport(), globalForMailer, sendOTP(), SmtpError, SmtpErrorCode, toSmtpError(), UNREACHABLE_CODES
+
 ### Community 222 - "hardcoded_secret_literal"
 Cohesion: 0.25
 Nodes (7): custom_rules, hardcoded_secret_literal, excluded, message, name, regex, severity
@@ -1180,9 +1157,9 @@ Nodes (7): concurrency, cancel-in-progress, group, jobs, name, permissions, cont
 Cohesion: 0.25
 Nodes (7): command, enabled, type, instructions, mcp, graphify, $schema
 
-### Community 232 - "ValkeyPublisher"
-Cohesion: 0.36
-Nodes (3): ValkeyPublisher, AfterCommit(), NewValkeyPublisher()
+### Community 232 - "PaymentService"
+Cohesion: 0.07
+Nodes (21): ARVView, CollegeDetailView, CompletionSummary, CompletionView, ConsoleService, DataQualityCollege, PortalProvider, LifecycleService (+13 more)
 
 ### Community 233 - "steps"
 Cohesion: 0.38
@@ -1208,25 +1185,17 @@ Nodes (7): interval, retries, test, timeout, healthcheck, healthcheck, healthche
 Cohesion: 0.29
 Nodes (7): valkey, command, container_name, image, ports, restart, volumes
 
-### Community 239 - "partners/model.go"
-Cohesion: 0.29
-Nodes (5): CreateRequest, Kind, ReorderRequest, UpdateRequest, TestKindValid()
-
 ### Community 240 - "start-dev.sh"
 Cohesion: 0.48
 Nodes (5): fail(), port_is_in_use(), start-dev.sh script, wait_for_command(), wait_for_http()
-
-### Community 241 - ".GetPricingMaster"
-Cohesion: 0.53
-Nodes (5): adClickPrices(), namedIntMap(), settlementDays(), TestDeductionModelMaps(), tierMap()
 
 ### Community 242 - "library/app.json"
 Cohesion: 0.33
 Nodes (5): about, patterns, shells, styles, version
 
-### Community 243 - "opengraph-image.tsx"
-Cohesion: 0.40
-Nodes (5): alt, contentType, OpenGraphImage(), size, getPublicCollege
+### Community 243 - "[id]/page.tsx"
+Cohesion: 0.22
+Nodes (11): alt, contentType, OpenGraphImage(), size, CollegePage(), collegeSchema(), descriptionFor(), generateMetadata() (+3 more)
 
 ### Community 244 - "deployment-notice.tsx"
 Cohesion: 0.47
@@ -1240,13 +1209,9 @@ Nodes (4): FeatureGrid(), FeatureItem, FeatureTile(), useSpotlight()
 Cohesion: 0.47
 Nodes (4): collectSignals(), DEVICE_HASH_HEADER, getDeviceHash(), sha256Hex()
 
-### Community 247 - "qa-accounts.ts"
-Cohesion: 0.40
-Nodes (5): isQaTestPhone(), normalizeQaPhone(), QA_TEST_ACCOUNTS, QA_TEST_PHONES, RFC-6762
-
-### Community 248 - "configschema/model.go"
-Cohesion: 0.40
-Nodes (5): GrowthBand, GrowthLevel, GrowthMetric, activeLevels(), activeMetrics()
+### Community 247 - "lib/email.test.ts"
+Cohesion: 0.28
+Nodes (8): isQaTestEmail(), isQaTestPhone(), isUnmailableAddress(), normalizeQaPhone(), QA_TEST_ACCOUNTS, QA_TEST_OTP, QA_TEST_PHONES, RFC-6762
 
 ### Community 249 - "postgres"
 Cohesion: 0.33
@@ -1293,8 +1258,8 @@ Cohesion: 0.40
 Nodes (5): on, pull_request, push, workflow_dispatch, branches
 
 ### Community 262 - "offer_model.go"
-Cohesion: 0.40
-Nodes (4): GuideOffer, GuideOfferInput, GuideOfferStatus, GuideOfferVerdictInput
+Cohesion: 0.50
+Nodes (3): GuideOffer, GuideOfferInput, GuideOfferStatus
 
 ### Community 263 - "builder"
 Cohesion: 0.50
@@ -1357,36 +1322,44 @@ Cohesion: 0.50
 Nodes (4): simulate, name, runs-on, timeout-minutes
 
 ### Community 281 - "contracts_test.go"
-Cohesion: 0.67
-Nodes (3): NormalizeContractRequest(), intPtr(), TestNormalizeContractRequest()
+Cohesion: 0.50
+Nodes (4): ContractTermsRequest, NormalizeContractRequest(), intPtr(), TestNormalizeContractRequest()
 
-### Community 282 - "@types/react"
-Cohesion: 0.67
-Nodes (3): @types/react@^18.2.6, @types/react@^18.3.11, @types/react
+### Community 282 - "metro.config.js"
+Cohesion: 0.33
+Nodes (4): config, {getDefaultConfig, mergeConfig}, @react-native/metro-config@0.76.9, @react-native/metro-config
 
-### Community 283 - "typescript"
-Cohesion: 0.67
-Nodes (3): typescript@5.0.4, typescript@^5.6.2, typescript
+### Community 283 - "codegenConfig"
+Cohesion: 0.33
+Nodes (6): javaPackageName, codegenConfig, android, jsSrcsDir, name, type
+
+### Community 329 - "pricing_test.go"
+Cohesion: 0.32
+Nodes (7): namedIntMap(), numberValue(), TestTierMapObjectAndLegacyArray(), TestValidatePricingMaster(), tierMap(), validateNamedMap(), validatePricingMaster()
+
+### Community 342 - "system/model.go"
+Cohesion: 0.50
+Nodes (3): AuditEntry, CompanyProfile, SitePageSummary
 
 ## Knowledge Gaps
 - **276 isolated node(s):** `-applicationdidFinishLaunchingWithOptions`, `-applicationopenURLoptions`, `.isHighPriority`, `.priorityLabel`, `.sampleItems` (+271 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 2358 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **94 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 2370 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **92 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `next` connect `StudentCard` to `api`, `index.tsx`, `Btn`, `useToast`, `StudentBadge`, `landing-view.tsx`, `ref_react`, `student/profile.tsx`, `compare.tsx`, `otp/request/route.ts`, `EdButton`, `student-feedback.tsx`, `catalogue-ui.tsx`, `learning/page.tsx`, `app/layout.tsx`, `mint/route.ts`, `contact/page.tsx`, `partner/page.tsx`, `env-report.ts`, `dependencies`, `legal-doc-page.tsx`, `public-catalog.ts`, `web/package.json`, `absoluteUrl`, `opengraph-image.tsx`, `deployment-notice.tsx`, `admin/dashboard/layout.tsx`, `applications/layout.tsx`, `apply/layout.tsx`, `careers/layout.tsx`, `college/dashboard/layout.tsx`, `onboarding/layout.tsx`, `compare/layout.tsx`, `contact/layout.tsx`, `cutoff-predictor/layout.tsx`, `app/dashboard/layout.tsx`, `faqs/layout.tsx`, `fees/layout.tsx`, `guide/dashboard/layout.tsx`, `guidelines/layout.tsx`, `guides/layout.tsx`, `how-it-works/layout.tsx`, `learning/layout.tsx`, `membership/layout.tsx`, `founding100/layout.tsx`, `partner/layout.tsx`, `privacy/layout.tsx`, `profile/layout.tsx`, `refund-policy/layout.tsx`, `register/layout.tsx`, `saved-colleges/layout.tsx`, `search/layout.tsx`, `superadmin/layout.tsx`, `support/dashboard/layout.tsx`, `support-sla/layout.tsx`, `supportadmin/layout.tsx`, `terms/layout.tsx`, `verify/layout.tsx`, `verify-mobile/layout.tsx`?**
-  _High betweenness centrality (0.035) - this node is a cross-community bridge._
+- **Why does `next` connect `ref_react` to `api`, `index.tsx`, `dependencies`, `admin/trust-panel.tsx`, `useToast`, `StudentBadge`, `student/profile.tsx`, `landing-view.tsx`, `public-catalog.ts`, `admin/dashboard/layout.tsx`, `applications/layout.tsx`, `apply/layout.tsx`, `careers/layout.tsx`, `college/dashboard/layout.tsx`, `onboarding/layout.tsx`, `otp/request/route.ts`, `compare/layout.tsx`, `contact/layout.tsx`, `cutoff-predictor/layout.tsx`, `app/dashboard/layout.tsx`, `faqs/layout.tsx`, `fees/layout.tsx`, `guide/dashboard/layout.tsx`, `EdButton`, `college-profile-client.tsx`, `guidelines/layout.tsx`, `index.tsx`, `guides/layout.tsx`, `how-it-works/layout.tsx`, `learning/layout.tsx`, `membership/layout.tsx`, `founding100/layout.tsx`, `partner/layout.tsx`, `privacy/layout.tsx`, `profile/layout.tsx`, `refund-policy/layout.tsx`, `register/layout.tsx`, `saved-colleges/layout.tsx`, `search/layout.tsx`, `superadmin/layout.tsx`, `support/dashboard/layout.tsx`, `support-sla/layout.tsx`, `supportadmin/layout.tsx`, `terms/layout.tsx`, `verify/layout.tsx`, `verify-mobile/layout.tsx`, `catalogue-ui.tsx`, `learning/page.tsx`, `about/layout.tsx`, `app/layout.tsx`, `absoluteUrl`, `mint/route.ts`, `contact/page.tsx`, `[id]/page.tsx`, `deployment-notice.tsx`, `env-report.ts`?**
+  _High betweenness centrality (0.018) - this node is a cross-community bridge._
 - **What connects `-applicationdidFinishLaunchingWithOptions`, `-applicationopenURLoptions`, `.isHighPriority` to the rest of the system?**
   _276 weakly-connected nodes found - possible missing edges._
 - **Should `api` be split into smaller, more focused modules?**
-  _Cohesion score 0.01884570082449941 - nodes in this community are weakly interconnected._
-- **Why does `Foundation` connect `Foundation` to `Sendable`, `NetworkError`, `Key`, `NotificationPayload`, `Error`, `DeepLink`, `AnalyticsService`, `SyncStatus`, `PinnedRegistry`, `BiometricAuthManager`, `ReviewPromptManager`, `LocalizationManager`, `Action`, `AppSettings`, `MockAPIClient`, `NotificationScheduling`, `L10n`, `FirebaseAnalyticsService`, `APIEndpoint`, `AnalyticsEvent`, `SubscriptionStatus`, `TelemetryDeckAnalytics`, `OnboardingPhase`, `Notifications`, `ReviewPromptManager.swift`, `NSObject`?**
-  _High betweenness centrality (0.013) - this node is a cross-community bridge._
+  _Cohesion score 0.018621925564241748 - nodes in this community are weakly interconnected._
+- **Why does `Foundation` connect `Foundation` to `L10n`, `FirebaseAnalyticsService`, `APIEndpoint`, `PaywallView`, `Sendable`, `AnalyticsEvent`, `SubscriptionStatus`, `NetworkError`, `NetworkSentinelProtocol`, `TelemetryDeckAnalytics`, `OnboardingPhase`, `Key`, `NotificationPayload`, `Error`, `NSObject`, `AppSettings`, `AnalyticsService`, `String`, `SyncStatus`, `PinnedRegistry`, `BiometricAuthManager`, `ReviewPromptManager`, `LocalizationManager`, `Action`, `MockAPIClient`, `NotificationScheduling`?**
+  _High betweenness centrality (0.016) - this node is a cross-community bridge._
 - **Should `index.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.025745548165629694 - nodes in this community are weakly interconnected._
-- **Why does `api()` connect `api` to `index.tsx`, `Btn`, `useToast`, `StudentBadge`, `StudentCard`, `landing-view.tsx`, `ref_react`, `student/profile.tsx`, `compare.tsx`, `college-create-full-form.tsx`, `api-client.ts`, `student-feedback.tsx`, `partner/page.tsx`, `web/src/lib/realtime.ts`, `use-create-college-full.ts`?**
-  _High betweenness centrality (0.011) - this node is a cross-community bridge._
+  _Cohesion score 0.029536253220463746 - nodes in this community are weakly interconnected._
+- **Why does `GetTx()` connect `WriteError` to `net/http.Request`, `Handler`, `Repository`, `.requireCollege`, `context.Context`, `.requireUser`, `.requireAdmin`, `net/http.ResponseWriter`, `identity`, `net/http.ResponseWriter`, `response.go`, `Handler`, `.requireAdmin`?**
+  _High betweenness centrality (0.007) - this node is a cross-community bridge._
 - **Should `NewBadRequest` be split into smaller, more focused modules?**
-  _Cohesion score 0.02738218094255246 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.02335922548688506 - nodes in this community are weakly interconnected._

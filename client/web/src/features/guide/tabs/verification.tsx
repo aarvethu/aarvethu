@@ -65,8 +65,8 @@ export function VerificationTab() {
   const mutationError = upload.error || accept.error || submit.error;
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(320px,.55fr)]">
-      <div className="space-y-5">
+    <div className="grid gap-5 lg:grid-cols-12 items-stretch">
+      <div className="space-y-5 lg:col-span-8">
         <StudentCard>
           <StudentCardHeader>
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -111,7 +111,7 @@ export function VerificationTab() {
 
         <StudentCard>
           <StudentCardHeader>
-            <StudentCardTitle>Selfie &amp; office location</StudentCardTitle>
+            <StudentCardTitle>Selfie &amp; office</StudentCardTitle>
           </StudentCardHeader>
           <StudentCardContent className="space-y-4">
             <SelfieLocationCapture o={o} />
@@ -161,8 +161,7 @@ export function VerificationTab() {
               </Btn>
             </div>
             <p className="text-[11px] text-lumina-muted-foreground">
-              PDF, JPG, PNG or WEBP · up to 10 MB. Re-uploading the same type
-              replaces the document under review; older versions stay on record.
+              PDF, JPG, PNG, WEBP · max 10 MB · same-type upload replaces current.
             </p>
 
             <div className="space-y-2">
@@ -256,7 +255,7 @@ export function VerificationTab() {
         </StudentCard>
       </div>
 
-      <StudentCard>
+      <StudentCard className="lg:col-span-4">
         <StudentCardHeader>
           <StudentCardTitle>Guide agreement</StudentCardTitle>
         </StudentCardHeader>

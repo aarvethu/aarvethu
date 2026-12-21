@@ -3,7 +3,10 @@ package guide
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	"github.com/aarvethu/server/internal/platform/realtime"
@@ -23,7 +26,46 @@ func (s *Service) CRM(ctx context.Context, tx pgx.Tx, guideID string) ([]CRMStud
 func (s *Service) CRMStudent(ctx context.Context, tx pgx.Tx, guideID, id string) (*CRMStudent, []CRMNote, error) {
 	return s.repo.CRMStudent(ctx, tx, guideID, id)
 }
-func (s *Service) MoveStage(ctx context.Context, tx pgx.Tx, guideID, email, id, stage string) (*CRMStudent, error) {
+const crmFollowUpGrace = 24 * time.Hour
+
+func parseFollowUpTime(raw string) (time.Time, error) {
+	if t, err := time.Parse(time.RFC3339, raw); err == nil {
+		return t, nil
+	}
+	if t, err := time.Parse("2006-01-02", raw); err == nil {
+		return t, nil
+	}
+	return time.Time{}, errors.New("invalid follow-up date")
+}
+
+func normalizeFollowUpAt(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	t, err := parseFollowUpTime(raw)
+	if err != nil {
+		return "", phttp.NewBadRequest("follow-up date is invalid")
+	}
+	if t.Before(time.Now().Add(-crmFollowUpGrace)) {
+		return "", phttp.NewBadRequest("follow-up date cannot be more than a day in the past")
+	}
+	return t.UTC().Format(time.RFC3339), nil
+}
+
+func normalizeFollowUpReason(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if utf8.RuneCountInString(raw) > 280 {
+		return "", phttp.NewBadRequest("follow-up reason must be 280 characters or fewer")
+	}
+	return raw, nil
+}
+
+func defaultFollowUpAt(now time.Time) string {
+	return now.Add(48 * time.Hour).UTC().Format(time.RFC3339)
+}
+
+func (s *Service) MoveStage(ctx context.Context, tx pgx.Tx, guideID, email, id, stage, followUpAt, reason string) (*CRMStudent, error) {
 	current, _, err := s.repo.CRMStudent(ctx, tx, guideID, id)
 	if err != nil {
 		return nil, err
@@ -31,19 +73,61 @@ func (s *Service) MoveStage(ctx context.Context, tx pgx.Tx, guideID, email, id, 
 	if !legalStages[current.Stage][stage] {
 		return nil, phttp.NewBadRequest("illegal CRM stage transition")
 	}
-	student, err := s.repo.SetStage(ctx, tx, guideID, id, stage, email)
+	reason, err = normalizeFollowUpReason(reason)
+	if err != nil {
+		return nil, err
+	}
+	var nextAt string
+	if stage == "won" || stage == "lost" {
+		nextAt, reason = "", ""
+	} else {
+		nextAt, err = normalizeFollowUpAt(followUpAt)
+		if err != nil {
+			return nil, err
+		}
+		if nextAt == "" {
+			nextAt = defaultFollowUpAt(time.Now())
+			if reason == "" {
+				reason = "Follow up after stage change"
+			}
+		}
+	}
+	student, err := s.repo.SetStage(ctx, tx, guideID, id, stage, email, nextAt, reason)
 	if err == nil && s.pub != nil {
 		s.pub.PublishAfterCommit(ctx, realtime.GuideCRMTopic(guideID), `{"reason":"stage"}`)
 		s.pub.PublishAfterCommit(ctx, realtime.NotifTopic(current.StudentEmail), `{"reason":"guide-progress"}`)
 	}
 	return student, err
 }
-func (s *Service) AddNote(ctx context.Context, tx pgx.Tx, guideID, email, id, text string) (*CRMNote, error) {
+func (s *Service) SetFollowUp(ctx context.Context, tx pgx.Tx, guideID, id, followUpAt, reason string) (*CRMStudent, error) {
+	nextAt, err := normalizeFollowUpAt(followUpAt)
+	if err != nil {
+		return nil, err
+	}
+	reason, err = normalizeFollowUpReason(reason)
+	if err != nil {
+		return nil, err
+	}
+	if nextAt == "" {
+		reason = ""
+	}
+	return s.repo.SetFollowUp(ctx, tx, guideID, id, nextAt, reason)
+}
+func (s *Service) Timeline(ctx context.Context, tx pgx.Tx, guideID, id string) ([]CRMTimelineEntry, error) {
+	return s.repo.Timeline(ctx, tx, guideID, id)
+}
+func (s *Service) AddNote(ctx context.Context, tx pgx.Tx, guideID, email, id, kind, text string) (*CRMNote, error) {
 	text = strings.TrimSpace(text)
 	if text == "" || len(text) > 2000 {
 		return nil, phttp.NewBadRequest("note must be between 1 and 2000 characters")
 	}
-	return s.repo.AddNote(ctx, tx, guideID, id, email, text)
+	if kind == "" {
+		kind = "note"
+	}
+	if kind != "note" && kind != "call" {
+		return nil, phttp.NewBadRequest("note kind must be note or call")
+	}
+	return s.repo.AddNote(ctx, tx, guideID, id, email, kind, text)
 }
 func (s *Service) StudentDashboard(ctx context.Context, tx pgx.Tx, studentID string) (*StudentGuideDashboard, error) {
 	return s.repo.StudentDashboard(ctx, tx, studentID)
@@ -114,6 +198,9 @@ func (s *Service) SubmitActAsApplication(ctx context.Context, tx pgx.Tx, guideID
 		return nil, phttp.NewBadRequest("student must be in forms stage before submission")
 	}
 	out, err := s.repo.SubmitApplication(ctx, tx, studentID, in)
+	if err == nil && crm.Stage == "forms" {
+		_, err = s.repo.SetStage(ctx, tx, guideID, crm.ID, "submitted", crm.StudentEmail, defaultFollowUpAt(time.Now()), "Application submitted")
+	}
 	if err == nil && s.pub != nil {
 		s.pub.PublishAfterCommit(ctx, realtime.GuideCRMTopic(guideID), `{"reason":"application-submitted"}`)
 		s.pub.PublishAfterCommit(ctx, realtime.NotifTopic(crm.StudentEmail), `{"reason":"application-submitted"}`)
@@ -135,7 +222,7 @@ func (s *Service) NotifyPayment(ctx context.Context, tx pgx.Tx, guideID, guideEm
 	if err != nil {
 		return err
 	}
-	_, err = s.repo.SetStage(ctx, tx, guideID, crmID, "payment_pending", guideEmail)
+	_, err = s.repo.SetStage(ctx, tx, guideID, crmID, "payment_pending", guideEmail, defaultFollowUpAt(time.Now()), "Payment handover sent")
 	if err == nil && s.pub != nil {
 		s.pub.PublishAfterCommit(ctx, realtime.NotifTopic(email), `{"reason":"payment-needed"}`)
 		s.pub.PublishAfterCommit(ctx, realtime.GuideCRMTopic(guideID), `{"reason":"payment-needed"}`)

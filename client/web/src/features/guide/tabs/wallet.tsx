@@ -22,8 +22,8 @@ export function WalletTab() {
   if (wallet.isLoading)
     return <StudentSkeleton className="h-72 rounded-[32px]" />;
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(320px,.55fr)]">
-      <StudentCard>
+    <div className="grid gap-5 lg:grid-cols-12 items-stretch">
+      <StudentCard className="lg:col-span-8">
         <StudentCardHeader>
           <p className="text-sm font-medium">
             Available balance
@@ -63,7 +63,7 @@ export function WalletTab() {
             <div className="mt-6 space-y-3">
               <h3 className="text-sm font-medium">Purchased credits</h3>
               <p className="text-xs text-lumina-muted-foreground">
-                Purchased credits are valid for 365 days. The soonest-expiring credits are used first.
+                Valid 365 days; soonest-expiring used first.
               </p>
               {wallet.data.lots.map((lot) => (
                 <div key={lot.id} className="flex items-center justify-between gap-3 rounded-2xl bg-lumina-secondary p-4">
@@ -98,15 +98,15 @@ export function WalletTab() {
           )}
         </StudentCardContent>
       </StudentCard>
-      <StudentCard>
+      <StudentCard className="lg:col-span-4">
         <StudentCardHeader>
           <StudentCardTitle>Mock top-up</StudentCardTitle>
           <p className="mt-1 text-sm text-lumina-muted-foreground">
-            Adds internal AARVETHU Credits using MOCK_TXN. No money is charged.
+            Mock credits via MOCK_TXN — no real charge.
           </p>
         </StudentCardHeader>
         <StudentCardContent>
-          <Field label="Credits" hint="Minimum credit purchase ₹2,000 (1 Credit = ₹1, valid 365 days)">
+          <Field label="Credits" hint="Min ₹2,000 · ₹1/credit · 365-day validity">
             <TInput
               type="number"
               min={2000}

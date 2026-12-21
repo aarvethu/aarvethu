@@ -9,6 +9,7 @@ import { IncidentBridge } from '@/lib/incident-bridge';
 import { AppShell } from '@/components/app-shell';
  import '@/styles/globals.css';
 import { siteUrl } from '@/lib/site-url';
+import { T } from '@/lib/tokens';
 
 // Platform-wide neo-grotesque (user-directed deviation 2026-09-24, supersedes
 // AGENTS §3.3 "system-ui, no Inter"). next/font self-hosts at build time — no
@@ -58,7 +59,7 @@ const organizationSchema = {
    width: 'device-width',
    initialScale: 1,
    viewportFit: 'cover',
-   themeColor: '#062B52',
+   themeColor: T.midnight,
  };
  
  export default function RootLayout({ children }: { children: React.ReactNode }) {

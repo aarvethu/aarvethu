@@ -124,8 +124,25 @@ function GuidelinesBody() {
             })}
            </div>
            <p className="text-xs mt-3" style={{ color: C.muted }}>
-             For account-specific help, contact support from your college&apos;s portal
-             or write to us through the platform.
+             For account-specific help, use the{' '}
+             <button
+               type="button"
+               onClick={() => router.push('/contact')}
+               className="underline font-medium"
+               style={{ color: T.trust }}
+             >
+               Contact page
+             </button>{' '}
+             or the{' '}
+             <button
+               type="button"
+               onClick={() => router.push('/faqs')}
+               className="underline font-medium"
+               style={{ color: T.trust }}
+             >
+               FAQs
+             </button>
+             .
            </p>
          </Card>
      </StudentPageShell>

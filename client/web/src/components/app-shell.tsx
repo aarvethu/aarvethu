@@ -55,6 +55,10 @@ const STUDENT_ROUTES = [
   '/cutoff-predictor',
   '/guidelines',
   '/guides',
+  '/learning',
+  '/careers',
+  '/membership',
+  '/verify',
 ];
 
 // Console route prefixes → the role whose shell owns the area.

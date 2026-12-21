@@ -425,16 +425,24 @@ func (r *Repository) CompleteRequest(ctx context.Context, tx pgx.Tx, guideID, cr
 	return &g, err
 }
 
+const crmStudentSelect = `SELECT cs.id::text,cs.guide_id::text,cs.student_id::text,cs.student_name,cs.student_email,COALESCE(cs.request_id::text,''),COALESCE(cs.active_application_id::text,''),COALESCE(a.app_number,''),cs.stage::text,cs.notes_count,COALESCE(ag.granted AND (ag.expires_at IS NULL OR ag.expires_at > now()),false),COALESCE(ag.expires_at::text,''),cs.last_activity_at::text,COALESCE(cs.next_follow_up_at::text,''),cs.next_follow_up_reason,CASE WHEN cs.next_follow_up_at IS NULL THEN 'none' WHEN (cs.next_follow_up_at AT TIME ZONE 'Asia/Kolkata')::date < (now() AT TIME ZONE 'Asia/Kolkata')::date THEN 'overdue' WHEN (cs.next_follow_up_at AT TIME ZONE 'Asia/Kolkata')::date = (now() AT TIME ZONE 'Asia/Kolkata')::date THEN 'today' ELSE 'upcoming' END,COALESCE(ev.label,''),COALESCE(ev.at::text,''),cs.created_at::text FROM crm.crm_students cs LEFT JOIN crm.access_grants ag ON ag.student_id=cs.student_id AND ag.guide_id=cs.guide_id LEFT JOIN admissions.applications a ON a.id=cs.active_application_id LEFT JOIN LATERAL (SELECT e.label,e.at FROM (SELECT CASE WHEN s.to_stage IN ('won','lost') THEN 'Marked '||s.to_stage::text ELSE 'Moved to '||replace(s.to_stage::text,'_',' ') END AS label,s.created_at AS at FROM crm.crm_stage_log s WHERE s.crm_student_id=cs.id UNION ALL SELECT CASE WHEN n.kind='call' THEN 'Call logged' ELSE 'Note added' END,n.created_at FROM crm.crm_notes n WHERE n.crm_student_id=cs.id UNION ALL SELECT CASE WHEN ap.updated_at > ap.created_at + interval '1 second' THEN 'Application '||replace(ap.status::text,'_',' ') ELSE 'Application started' END,GREATEST(ap.created_at,ap.updated_at) FROM admissions.applications ap WHERE ap.id=cs.active_application_id) e ORDER BY e.at DESC LIMIT 1) ev ON true`
+
+func scanCRMStudent(row interface{ Scan(...any) error }) (CRMStudent, error) {
+	var c CRMStudent
+	err := row.Scan(&c.ID, &c.GuideID, &c.StudentID, &c.StudentName, &c.StudentEmail, &c.RequestID, &c.ActiveApplicationID, &c.ActiveApplicationNumber, &c.Stage, &c.NotesCount, &c.AccessGranted, &c.AccessExpiresAt, &c.LastActivityAt, &c.NextFollowUpAt, &c.NextFollowUpReason, &c.Bucket, &c.LastEvent, &c.LastEventAt, &c.CreatedAt)
+	return c, err
+}
+
 func (r *Repository) ListCRM(ctx context.Context, tx pgx.Tx, guideID string) ([]CRMStudent, error) {
-	rows, err := tx.Query(ctx, `SELECT cs.id::text,cs.guide_id::text,cs.student_id::text,cs.student_name,cs.student_email,COALESCE(cs.request_id::text,''),COALESCE(cs.active_application_id::text,''),COALESCE(a.app_number,''),cs.stage::text,cs.notes_count,COALESCE(ag.granted AND (ag.expires_at IS NULL OR ag.expires_at > now()),false),COALESCE(ag.expires_at::text,''),cs.last_activity_at::text,cs.created_at::text FROM crm.crm_students cs LEFT JOIN crm.access_grants ag ON ag.student_id=cs.student_id AND ag.guide_id=cs.guide_id LEFT JOIN admissions.applications a ON a.id=cs.active_application_id WHERE cs.guide_id=$1 ORDER BY cs.last_activity_at DESC`, guideID)
+	rows, err := tx.Query(ctx, crmStudentSelect+` WHERE cs.guide_id=$1 ORDER BY cs.last_activity_at DESC`, guideID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := []CRMStudent{}
 	for rows.Next() {
-		var c CRMStudent
-		if err := rows.Scan(&c.ID, &c.GuideID, &c.StudentID, &c.StudentName, &c.StudentEmail, &c.RequestID, &c.ActiveApplicationID, &c.ActiveApplicationNumber, &c.Stage, &c.NotesCount, &c.AccessGranted, &c.AccessExpiresAt, &c.LastActivityAt, &c.CreatedAt); err != nil {
+		c, err := scanCRMStudent(rows)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -442,15 +450,14 @@ func (r *Repository) ListCRM(ctx context.Context, tx pgx.Tx, guideID string) ([]
 	return out, rows.Err()
 }
 func (r *Repository) CRMStudent(ctx context.Context, tx pgx.Tx, guideID, id string) (*CRMStudent, []CRMNote, error) {
-	var c CRMStudent
-	err := tx.QueryRow(ctx, `SELECT cs.id::text,cs.guide_id::text,cs.student_id::text,cs.student_name,cs.student_email,COALESCE(cs.request_id::text,''),COALESCE(cs.active_application_id::text,''),COALESCE(a.app_number,''),cs.stage::text,cs.notes_count,COALESCE(ag.granted AND (ag.expires_at IS NULL OR ag.expires_at > now()),false),COALESCE(ag.expires_at::text,''),cs.last_activity_at::text,cs.created_at::text FROM crm.crm_students cs LEFT JOIN crm.access_grants ag ON ag.student_id=cs.student_id AND ag.guide_id=cs.guide_id LEFT JOIN admissions.applications a ON a.id=cs.active_application_id WHERE cs.id=$1 AND cs.guide_id=$2`, id, guideID).Scan(&c.ID, &c.GuideID, &c.StudentID, &c.StudentName, &c.StudentEmail, &c.RequestID, &c.ActiveApplicationID, &c.ActiveApplicationNumber, &c.Stage, &c.NotesCount, &c.AccessGranted, &c.LastActivityAt, &c.CreatedAt)
+	c, err := scanCRMStudent(tx.QueryRow(ctx, crmStudentSelect+` WHERE cs.id=$1 AND cs.guide_id=$2`, id, guideID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, nil, err
 	}
-	rows, err := tx.Query(ctx, `SELECT id::text,author_email,text,created_at::text FROM crm.crm_notes WHERE crm_student_id=$1 ORDER BY created_at DESC`, id)
+	rows, err := tx.Query(ctx, `SELECT id::text,author_email,kind,text,created_at::text FROM crm.crm_notes WHERE crm_student_id=$1 ORDER BY created_at DESC`, id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -458,19 +465,22 @@ func (r *Repository) CRMStudent(ctx context.Context, tx pgx.Tx, guideID, id stri
 	notes := []CRMNote{}
 	for rows.Next() {
 		var n CRMNote
-		if err := rows.Scan(&n.ID, &n.AuthorEmail, &n.Text, &n.CreatedAt); err != nil {
+		if err := rows.Scan(&n.ID, &n.AuthorEmail, &n.Kind, &n.Text, &n.CreatedAt); err != nil {
 			return nil, nil, err
 		}
 		notes = append(notes, n)
 	}
 	return &c, notes, rows.Err()
 }
-func (r *Repository) SetStage(ctx context.Context, tx pgx.Tx, guideID, id, stage, email string) (*CRMStudent, error) {
+func (r *Repository) SetStage(ctx context.Context, tx pgx.Tx, guideID, id, stage, email, followUpAt, followUpReason string) (*CRMStudent, error) {
 	var old string
 	if err := tx.QueryRow(ctx, `SELECT stage::text FROM crm.crm_students WHERE id=$1 AND guide_id=$2 FOR UPDATE`, id, guideID).Scan(&old); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE crm.crm_students SET stage=$3,last_activity_at=now() WHERE id=$1 AND guide_id=$2`, id, guideID, stage); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE crm.crm_students SET stage=$3,next_follow_up_at=NULLIF($4::text,'')::timestamptz,next_follow_up_reason=CASE WHEN $4::text='' THEN '' ELSE $5::text END,last_activity_at=now() WHERE id=$1 AND guide_id=$2`, id, guideID, stage, followUpAt, followUpReason); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO crm.crm_stage_log(crm_student_id,from_stage,to_stage,changed_by) VALUES($1,$2,$3,$4)`, id, old, stage, email); err != nil {
@@ -479,14 +489,48 @@ func (r *Repository) SetStage(ctx context.Context, tx pgx.Tx, guideID, id, stage
 	c, _, err := r.CRMStudent(ctx, tx, guideID, id)
 	return c, err
 }
-func (r *Repository) AddNote(ctx context.Context, tx pgx.Tx, guideID, id, email, text string) (*CRMNote, error) {
+func (r *Repository) SetFollowUp(ctx context.Context, tx pgx.Tx, guideID, id, followUpAt, reason string) (*CRMStudent, error) {
+	tag, err := tx.Exec(ctx, `UPDATE crm.crm_students SET next_follow_up_at=NULLIF($3::text,'')::timestamptz,next_follow_up_reason=CASE WHEN $3::text='' THEN '' ELSE $4::text END WHERE id=$1 AND guide_id=$2`, id, guideID, followUpAt, reason)
+	if err != nil {
+		return nil, err
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, ErrNotFound
+	}
+	c, _, err := r.CRMStudent(ctx, tx, guideID, id)
+	return c, err
+}
+func (r *Repository) AddNote(ctx context.Context, tx pgx.Tx, guideID, id, email, kind, text string) (*CRMNote, error) {
 	var n CRMNote
-	err := tx.QueryRow(ctx, `INSERT INTO crm.crm_notes(crm_student_id,author_email,text) SELECT id,$3,$4 FROM crm.crm_students WHERE id=$1 AND guide_id=$2 RETURNING id::text,author_email,text,created_at::text`, id, guideID, email, text).Scan(&n.ID, &n.AuthorEmail, &n.Text, &n.CreatedAt)
+	err := tx.QueryRow(ctx, `INSERT INTO crm.crm_notes(crm_student_id,author_email,kind,text) SELECT id,$3,$4,$5 FROM crm.crm_students WHERE id=$1 AND guide_id=$2 RETURNING id::text,author_email,kind,text,created_at::text`, id, guideID, email, kind, text).Scan(&n.ID, &n.AuthorEmail, &n.Kind, &n.Text, &n.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
 	_, err = tx.Exec(ctx, `UPDATE crm.crm_students SET notes_count=notes_count+1,last_activity_at=now() WHERE id=$1 AND guide_id=$2`, id, guideID)
 	return &n, err
+}
+func (r *Repository) Timeline(ctx context.Context, tx pgx.Tx, guideID, id string) ([]CRMTimelineEntry, error) {
+	var one int
+	if err := tx.QueryRow(ctx, `SELECT 1 FROM crm.crm_students WHERE id=$1 AND guide_id=$2`, id, guideID).Scan(&one); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, `SELECT t.id,t.kind,t.label,t.detail,t.at::text FROM (SELECT n.id::text AS id,n.kind AS kind,CASE WHEN n.kind='call' THEN 'Call logged' ELSE 'Note added' END AS label,n.text AS detail,n.created_at AS at FROM crm.crm_notes n WHERE n.crm_student_id=$1 UNION ALL SELECT s.id::text,'stage',CASE WHEN s.to_stage IN ('won','lost') THEN 'Marked '||s.to_stage::text ELSE 'Moved to '||replace(s.to_stage::text,'_',' ') END,CASE WHEN s.from_stage IS NULL THEN '' ELSE 'From '||replace(s.from_stage::text,'_',' ') END,s.created_at FROM crm.crm_stage_log s WHERE s.crm_student_id=$1 UNION ALL SELECT a.id::text||'-created','application','Application started',COALESCE(a.app_number,''),a.created_at FROM admissions.applications a JOIN crm.crm_students cs ON cs.active_application_id=a.id WHERE cs.id=$1 AND cs.guide_id=$2 UNION ALL SELECT a.id::text||'-updated','application','Application '||replace(a.status::text,'_',' '),COALESCE(a.app_number,''),a.updated_at FROM admissions.applications a JOIN crm.crm_students cs ON cs.active_application_id=a.id WHERE cs.id=$1 AND cs.guide_id=$2 AND a.updated_at > a.created_at + interval '1 second') t ORDER BY t.at DESC LIMIT 100`, id, guideID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []CRMTimelineEntry{}
+	for rows.Next() {
+		var e CRMTimelineEntry
+		if err := rows.Scan(&e.ID, &e.Kind, &e.Label, &e.Detail, &e.At); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
 }
 
 func (r *Repository) StudentDashboard(ctx context.Context, tx pgx.Tx, studentID string) (*StudentGuideDashboard, error) {

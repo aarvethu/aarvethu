@@ -8,13 +8,42 @@ import { StudentCard } from '@/components/ui/student-card';
 import { EmptyState, Btn, TInput } from '@/components/ui';
 import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
 import { T, C } from '@/lib/tokens';
-import { api } from '@/lib/api-client';
+import { api, ApiError } from '@/lib/api-client';
+
+interface ReferralRow {
+  id: string;
+  code: string;
+  status: string;
+  credits_reserved: number;
+  created_at: string;
+}
+
+interface InvoiceRow {
+  id: string;
+  invoice_no: string;
+  period: string;
+  due_date: string;
+  amount: number;
+  status: string;
+}
+
+interface ExternalAdmissionRow {
+  id: string;
+  college_name: string;
+  course_label: string;
+  student_mobile: string;
+  created_at: string;
+  status: string;
+  credit_state?: string;
+  credit_amount?: number;
+  review_reason?: string;
+}
 
 export function ReferralsTab() {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ['guide-referrals'],
-    queryFn: () => api<{ referrals: any[] }>('/guide/referrals'),
+    queryFn: () => api<{ referrals: ReferralRow[] }>('/guide/referrals'),
   });
   const rows = data?.referrals ?? [];
 
@@ -31,8 +60,7 @@ export function ReferralsTab() {
         <Btn size="sm" onClick={mint}>Create referral code</Btn>
       </div>
       <p className="text-sm" style={{ color: C.body }}>
-        Share a code with a student you enrolled off-platform. Each code reserves credits
-        against your balance until the student joins.
+        Each code reserves credits until your student joins.
       </p>
       {rows.length === 0 ? (
         <EmptyState title="No referral codes yet" description="Mint one and share it with a student." />
@@ -52,7 +80,7 @@ export function ReferralsTab() {
 export function InvoicesTab() {
   const { data, isLoading } = useQuery({
     queryKey: ['guide-invoices'],
-    queryFn: () => api<{ invoices: any[] }>('/guide/invoices'),
+    queryFn: () => api<{ invoices: InvoiceRow[] }>('/guide/invoices'),
   });
   const rows = data?.invoices ?? [];
   if (isLoading) return <StudentSkeleton />;
@@ -60,8 +88,7 @@ export function InvoicesTab() {
     <StudentCard className="space-y-3">
       <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>Payable invoices</h2>
       <p className="text-sm" style={{ color: C.body }}>
-        Admission invoices AARVETHU issues to a Dedicated Guide. These are payable by you,
-        not a payout.
+        Invoices payable by you to AARVETHU — not a payout.
       </p>
       {rows.length === 0 ? (
         <EmptyState title="No invoices" description="Invoices appear here when AARVETHU bills your admissions." />
@@ -95,10 +122,16 @@ export function ExternalAdmissionsTab() {
   const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ['guide-external'],
     initialPageParam: '',
-    queryFn: ({ pageParam }) =>
-      api<{ admissions: any[]; next_cursor?: string }>(
-        `/guide/external-admissions?limit=30${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
-      ),
+    queryFn: async ({ pageParam }) => {
+      try {
+        return await api<{ admissions: ExternalAdmissionRow[]; next_cursor?: string }>(
+          `/guide/external-admissions?limit=30${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
+        );
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) return { admissions: [] };
+        throw e;
+      }
+    },
     getNextPageParam: (last) => last.next_cursor || undefined,
   });
   const rows = data?.pages.flatMap((p) => p.admissions) ?? [];
@@ -117,8 +150,9 @@ export function ExternalAdmissionsTab() {
       setForm(emptyExternalForm);
       setIdemKey(newIdempotencyKey());
       await qc.invalidateQueries({ queryKey: ['guide-external'] });
-    } catch (e: any) {
-      setMsg(e?.message ?? 'Could not submit');
+      await qc.invalidateQueries({ queryKey: ['guide-wallet'] });
+    } catch (e: unknown) {
+      setMsg(e instanceof Error ? e.message : 'Could not submit');
     }
   };
 
@@ -127,9 +161,7 @@ export function ExternalAdmissionsTab() {
     <StudentCard className="space-y-3">
       <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>External admissions</h2>
       <p className="text-sm" style={{ color: C.body }}>
-        Record an admission you completed outside AARVETHU. Evidence is reviewed by support.
-        Submitting holds 500 AARVETHU Credits from your purchased credits until review: approval
-        captures them, rejection releases them back to your wallet.
+        Off-platform admissions: 500 credits held until support review.
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
         <TInput placeholder="Student mobile (10 digits)" value={form.student_mobile} onChange={(e) => setForm({ ...form, student_mobile: e.target.value })} />
@@ -152,6 +184,9 @@ export function ExternalAdmissionsTab() {
                 {a.student_mobile} · {a.created_at}
                 {a.credit_state && a.credit_state !== 'none' ? ` · ${a.credit_amount} credits ${a.credit_state}` : ''}
               </p>
+              {a.status === 'rejected' && a.review_reason ? (
+                <p className="text-[11px]" style={{ color: C.danger }}>Reason: {a.review_reason}</p>
+              ) : null}
             </div>
             <StudentBadge variant={a.status === 'verified' ? 'success' : a.status === 'rejected' ? 'danger' : 'warning'}>{a.status}</StudentBadge>
           </div>

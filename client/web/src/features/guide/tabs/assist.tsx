@@ -162,21 +162,20 @@ export function AssistTab() {
                 </StudentCardHeader>
                 <StudentCardContent className="space-y-3">
                   <p className="text-xs text-lumina-muted-foreground">
-                    You can fill and save the application draft and record document notes. The
-                    student submits, accepts an offer, pays and cancels on their own account.
+                    Draft only — the student submits, accepts, pays and cancels.
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <Btn variant="ghost" disabled title="Only the student can submit.">
-                      Submit — student only
+                      Submit · Student action
                     </Btn>
                     <Btn variant="ghost" disabled title="Only the student can accept an offer.">
-                      Accept Offer — student only
+                      Accept Offer · Student action
                     </Btn>
                     <Btn variant="ghost" disabled title="Only the student can pay.">
-                      Pay — student only
+                      Pay · Student action
                     </Btn>
                     <Btn variant="ghost" disabled title="Only the student can cancel.">
-                      Cancel — student only
+                      Cancel · Student action
                     </Btn>
                   </div>
                 </StudentCardContent>

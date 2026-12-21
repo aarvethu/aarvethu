@@ -67,8 +67,7 @@ export function MyCollegesTab() {
         <StudentCardHeader>
           <StudentCardTitle>Add a college</StudentCardTitle>
           <p className="mt-1 text-sm text-lumina-muted-foreground">
-            Declared colleges are self-attested and active immediately. A
-            college-authorised entry sends an approval request to the college.
+            Declared: active now. Authorised: needs college approval.
           </p>
         </StudentCardHeader>
         <StudentCardContent>

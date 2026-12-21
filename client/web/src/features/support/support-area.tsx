@@ -39,7 +39,7 @@
            <button
              key={t}
              onClick={() => setTab(t)}
-             className="px-3 py-2 text-sm font-semibold capitalize whitespace-nowrap"
+             className="shrink-0 px-3 py-2 text-sm font-semibold capitalize whitespace-nowrap"
              style={{
                color: tab === t ? T.growth : C.faint,
                borderBottom: tab === t ? `2px solid ${T.growth}` : '2px solid transparent',

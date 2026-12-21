@@ -164,26 +164,26 @@ export default function MembershipPage() {
             </div>
           </div>
 
-          <div className="mt-5 overflow-hidden rounded-2xl border border-ed-line bg-ed-paper">
+          <div className="mt-5 overflow-x-auto rounded-2xl border border-ed-line bg-ed-paper">
             <table className="w-full text-left text-sm">
-              <caption className="border-b border-ed-line px-5 py-3 text-left text-sm font-semibold text-ed-ink">
+              <caption className="border-b border-ed-line px-3 py-3 text-left text-sm font-semibold text-ed-ink sm:px-5">
                 Qualified lead rates
               </caption>
               <thead className="bg-ed-cream text-xs uppercase tracking-wide text-ed-muted">
                 <tr>
-                  <th scope="col" className="px-5 py-3 font-semibold">Partner</th>
-                  <th scope="col" className="px-5 py-3 text-right font-semibold">Standard</th>
-                  <th scope="col" className="px-5 py-3 text-right font-semibold">Priority</th>
-                  <th scope="col" className="px-5 py-3 text-right font-semibold">Premium</th>
+                  <th scope="col" className="px-3 py-3 font-semibold sm:px-5">Partner</th>
+                  <th scope="col" className="px-3 py-3 text-right font-semibold sm:px-5">Standard</th>
+                  <th scope="col" className="px-3 py-3 text-right font-semibold sm:px-5">Priority</th>
+                  <th scope="col" className="px-3 py-3 text-right font-semibold sm:px-5">Premium</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ed-line">
                 {LEAD_RATES.map(([partner, standard, priority, premium]) => (
                   <tr key={partner}>
-                    <th scope="row" className="px-5 py-3 font-medium text-ed-ink">{partner}</th>
-                    <td className="px-5 py-3 text-right tabular-nums text-ed-body">{standard}</td>
-                    <td className="px-5 py-3 text-right tabular-nums text-ed-body">{priority}</td>
-                    <td className="px-5 py-3 text-right tabular-nums text-ed-body">{premium}</td>
+                    <th scope="row" className="px-3 py-3 font-medium text-ed-ink sm:px-5">{partner}</th>
+                    <td className="px-3 py-3 text-right tabular-nums text-ed-body sm:px-5">{standard}</td>
+                    <td className="px-3 py-3 text-right tabular-nums text-ed-body sm:px-5">{priority}</td>
+                    <td className="px-3 py-3 text-right tabular-nums text-ed-body sm:px-5">{premium}</td>
                   </tr>
                 ))}
               </tbody>

@@ -53,10 +53,6 @@ export function LeadsTab() {
             <p className="text-sm font-medium">Pilot Programme</p>
             <p className="mt-1 text-sm text-lumina-muted-foreground">
               {freeLeft} of {freeLimit} free standard leads left this month.
-              {open.data?.pilot_ends_at
-                ? ` Pilot window ends ${new Date(open.data.pilot_ends_at).toLocaleDateString("en-IN")}.`
-                : ""}{" "}
-              No monthly subscription is required.
             </p>
           </StudentCardHeader>
         </StudentCard>

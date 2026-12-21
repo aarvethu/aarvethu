@@ -105,7 +105,7 @@ export function ApplicationsTracker() {
       {/* Header */}
       <div>
         <p
-          className="text-[11px] font-mediumst"
+          className="text-[11px] font-medium"
           style={{ color: C.muted }}
         >
           My Applications
@@ -113,9 +113,7 @@ export function ApplicationsTracker() {
         <h1 className="mt-1 text-2xl font-bold text-lumina-foreground sm:text-3xl">
           Track your progress
         </h1>
-        <p className="mt-1.5 text-sm text-lumina-muted-foreground">
-          Stay on top of all your college applications in one place.
-        </p>
+        <p className="mt-1.5 text-sm text-lumina-muted-foreground">All your applications in one place.</p>
       </div>
 
       {switchNotice && !noticeDismissed && (
@@ -123,9 +121,9 @@ export function ApplicationsTracker() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-medium text-green-800">Offer confirmed</p>
-              <p className="mt-1.5 text-sm text-green-900">
-                You confirmed <strong>{switchNotice.confirmed}</strong>. {switchNotice.names.join(', ')}{' '}
-                {switchNotice.verb} been automatically withdrawn.
+              <p className="mt-1 text-sm text-green-900">
+                <strong>{switchNotice.confirmed}</strong> · {switchNotice.names.join(', ')}{' '}
+                {switchNotice.verb} automatically withdrawn.
               </p>
             </div>
             <Btn variant="outline" onClick={() => setNoticeDismissed(true)}>Dismiss</Btn>
@@ -135,9 +133,9 @@ export function ApplicationsTracker() {
 
       {guide.data?.enrollment?.stage === 'payment_pending' && (
         <StudentCard className="bg-lumina-warning/10 p-5">
-          <p className="text-sm font-medium">Ready for your review</p>
-          <h2 className="mt-1 text-2xl font-semibold">Your guide has completed an application</h2>
-          <p className="mt-2 text-sm text-lumina-muted-foreground">Review the application below and complete the existing mock payment step yourself to lock your seat.</p>
+          <p className="text-sm font-medium">Ready to pay</p>
+          <h2 className="mt-1 text-2xl font-semibold">Application ready</h2>
+          <p className="mt-2 text-sm text-lumina-muted-foreground">Pay the mock fee to confirm your seat.</p>
           {guide.data.enrollment.active_application_id && (
             <Btn
               className="mt-4"
@@ -155,6 +153,7 @@ export function ApplicationsTracker() {
           ariaLabel="Application status"
           active={active}
           onChange={setTab}
+          wrap
           tabs={APP_TABS.map((t) => ({ id: t.id, label: `${t.label} (${counts[t.id] ?? 0})` }))}
         />
         <div className="flex flex-col sm:flex-row sm:items-center gap-2">
@@ -192,7 +191,7 @@ export function ApplicationsTracker() {
         myApps.length === 0 ? (
           <EmptyState
             title="No applications yet"
-            description="Explore colleges and start an application to track its progress here."
+            description="Start with Explore colleges."
             icon={<I.File size={28} />}
             action={
               <Btn tone="trust" onClick={() => router.push('/search')}>

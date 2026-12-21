@@ -1,11 +1,12 @@
  // saved-colleges/page.tsx — Saved Colleges (student shell sidebar item).
- // Built on the exact real pattern the dashboard already uses:
- // profileData.saved_colleges + GET /colleges?limit=100 + useToggleSave/useToggleCompare.
+ // Built on profileData.saved_colleges + direct GET /colleges/{id} detail reads
+ // for saved ids outside the first catalog page + useToggleSave/useToggleCompare.
  // No new backend.
  'use client';
  import { useRouter } from 'next/navigation';
- import { useQuery } from '@tanstack/react-query';
+ import { useQueries, useQuery } from '@tanstack/react-query';
  import { api } from '@/lib/api-client';
+ import { fetchCollegeDetail, type CollegeDetail } from '@/hooks/use-college-detail';
  import { useAuth } from '@/lib/auth-context';
  import { Btn, EmptyState } from '@/components/ui';
  import { I } from '@/components/ui/icons';
@@ -27,9 +28,44 @@
      queryKey: ['colleges', { limit: 100 }],
      queryFn: () => api(`/colleges?limit=100`),
    });
-   const savedColleges = (collegesData?.colleges || []).filter((c) =>
-     savedCollegeIds.includes(c.id),
-   );
+   const cardById = new Map<string, CollegeCardType>();
+   for (const c of collegesData?.colleges || []) cardById.set(c.id, c);
+   const missingIds = savedCollegeIds.filter((id) => !cardById.has(id));
+   const missingQueries = useQueries({
+     queries: missingIds.map((id) => ({
+       queryKey: ['college', id],
+       queryFn: () => fetchCollegeDetail(id),
+       staleTime: 5 * 60_000,
+     })),
+   });
+   const missingLoading = missingQueries.some((q) => q.isLoading);
+   for (const q of missingQueries) {
+     const d = q.data as CollegeDetail | undefined;
+     if (!d) continue;
+     cardById.set(d.id, {
+       id: d.id,
+       seo_slug: d.seo_slug,
+       name: d.name,
+       short_name: d.short_name,
+       city: d.city,
+       state: d.state,
+       ownership: d.ownership,
+       institution_type: d.institution_type,
+       listing_type: d.listing_type,
+       is_published: d.is_published,
+       rating: d.rating,
+       reviews_count: d.reviews_count,
+       score: d.score,
+       sponsored: d.sponsored,
+       min_tuition: d.min_tuition,
+       image_url: d.image_url,
+       logo_url: d.logo_url,
+       updated_at: d.updated_at,
+     });
+   }
+   const savedColleges = savedCollegeIds
+     .map((id) => cardById.get(id))
+     .filter((c): c is CollegeCardType => !!c);
  
    return (
      <StudentPageShell className="space-y-6">
@@ -42,7 +78,7 @@
        </p>
        </div>
  
-       {(isLoading || collegesLoading) && !savedColleges.length ? (
+       {(isLoading || collegesLoading || missingLoading) && !savedColleges.length ? (
          <div className="aur-college-grid">
            {[0, 1, 2].map((i) => (
              <StudentSkeleton key={i} className="h-[340px] rounded-2xl" />

@@ -1,42 +1,24 @@
 import type { ReactNode } from "react";
-import type { CRMStage } from "../hooks";
 
 export function PipelineColumn({
-  stage,
+  label,
+  count,
   children,
-  isOver,
-  onHover,
-  onLeave,
-  onDrop,
 }: {
-  stage: CRMStage;
+  label: string;
+  count: number;
   children: ReactNode;
-  isOver?: boolean;
-  onHover?: (stage: CRMStage) => void;
-  onLeave?: (stage: CRMStage) => void;
-  onDrop: (stage: CRMStage, id: string) => void;
 }) {
-  // Drop target (user-directed 2026-12-14): the column answers drag-over with a
-  // tinted ring so the destination is legible mid-drag.
   return (
     <section
-      className={`min-h-56 w-72 shrink-0 rounded-2xl p-[var(--aur-s-3)] transition-colors ${
-        isOver ? "bg-lumina-primary/10 ring-2 ring-lumina-primary/40" : "bg-lumina-secondary"
-      }`}
-      onDragOver={(e) => {
-        e.preventDefault();
-        onHover?.(stage);
-      }}
-      onDragLeave={() => onLeave?.(stage)}
-      onDrop={(e) => {
-        e.preventDefault();
-        onDrop(stage, e.dataTransfer.getData("text/crm-id"));
-      }}
+      aria-label={`${label}, ${count} ${count === 1 ? "student" : "students"}`}
+      className="flex w-72 shrink-0 flex-col rounded-2xl border border-lumina-border bg-lumina-secondary p-3"
     >
-      <h3 className="mb-[var(--aur-s-3)] text-[11px] font-medium">
-        {stage.replaceAll("_", " ")}
-      </h3>
-      <div className="space-y-[var(--aur-s-3)]">{children}</div>
+      <header className="mb-2 flex items-baseline justify-between px-1">
+        <h3 className="text-xs font-bold uppercase tracking-wide text-lumina-muted-foreground">{label}</h3>
+        <span className="text-xs font-medium text-lumina-muted-foreground">{count}</span>
+      </header>
+      <div className="flex-1 space-y-2 overflow-y-auto">{children}</div>
     </section>
   );
 }

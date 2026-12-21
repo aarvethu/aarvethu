@@ -57,7 +57,6 @@ export function RoleShell({
   bottomNav,
   headerExtra,
   navBadges,
-  headerMode = 'band',
   headerSearch,
   children,
 }: {
@@ -79,11 +78,8 @@ export function RoleShell({
   // Optional per-nav-item counts, rendered as a pill on the matching row
   // (the admin Partner Requests row uses this for its pending intake count).
   navBadges?: Record<string, number>;
-  // 'band' (default, student): the sticky top band renders on all sizes and, on
-  // desktop, is filled by headerSearch (left) + the bell cluster (right).
-  // 'floating' (consoles): the band renders on <md only; on ≥md it is replaced
-  // by an absolutely-positioned bell/headerExtra cluster that overlays the
-  // content card's top padding zone, so the empty band no longer reserves space.
+  // Retained for call-site compatibility. Both modes now render the inline
+  // sticky top row at every viewport size (no absolute overlay cluster).
   headerMode?: 'band' | 'floating';
   // Optional search control rendered inside the sticky band (student search box).
   headerSearch?: React.ReactNode;
@@ -167,6 +163,7 @@ export function RoleShell({
   const isMobileDrawer = isMobile && mobileNavOpen;
 
   function select(item: ShellNavItem) {
+    if (isMobile) setMobileNavOpen(false);
     if (navMode === 'route') {
       router.push(item.target ?? item.id);
     } else {
@@ -186,7 +183,7 @@ export function RoleShell({
       <motion.aside
         id="role-navigation-drawer"
         aria-label={`${roleLabel} navigation`}
-        inert={isMobile && !mobileNavOpen ? true : undefined}
+        inert={isMobile && !mobileNavOpen ? ('' as unknown as boolean) : undefined}
         className={`flex fixed inset-y-0 left-0 flex-col transition-[width] duration-300 ease-in-out overflow-hidden z-50 md:z-30 ${mounted ? '' : 'hidden md:flex'} ${isMobile && !mobileNavOpen ? 'pointer-events-none' : ''}`}
         initial={false}
         animate={{ x: isMobile && !mobileNavOpen ? '-100%' : 0 }}
@@ -328,17 +325,18 @@ export function RoleShell({
       >
         <div className="min-h-full flex flex-col">
           {/* Sticky top row: mobile hamburger (left) + headerSearch (student) +
-              notification pill (right). In 'floating' mode this row is <md-only
-              and desktop uses the overlay cluster below instead. */}
+              notification pill / headerExtra (right). Rendered inline at every
+              viewport size so it never overlays a page heading and does not
+              scroll away; --role-header-h exposes its height to sticky content. */}
           <div
-            className={`sticky top-0 z-20 items-center gap-3 px-4 pt-3 pb-2 ${headerMode === 'band' ? 'flex' : 'flex md:hidden'}`}
+            className="sticky top-0 z-20 flex items-center gap-3 px-4 pt-3 pb-2"
             style={{
               // Opaque so page content never shows through behind the Menu and
               // notification controls; safe-area top keeps it clear of notches.
               // Matches the portal tint so the sticky row melts into the shell.
-              background: isMobile ? th.backdrop : 'transparent',
-              backdropFilter: isMobile ? 'blur(6px)' : undefined,
-              WebkitBackdropFilter: isMobile ? 'blur(6px)' : undefined,
+              background: th.backdrop,
+              backdropFilter: 'blur(6px)',
+              WebkitBackdropFilter: 'blur(6px)',
               paddingTop: `calc(0.75rem + ${SAFE_TOP})`,
             }}
           >
@@ -361,15 +359,9 @@ export function RoleShell({
               <NotificationBell variant="pill" accent={th.primary} />
             </div>
           </div>
-          {/* 'floating' desktop cluster (consoles): overlays the card's top-right
-              padding zone; reserves no vertical space so the h1 rises. */}
-          {headerMode === 'floating' && (
-            <div className="hidden md:flex absolute top-3 right-4 z-30 items-center gap-2">
-              {headerExtra}
-              <NotificationBell variant="pill" accent={th.primary} />
-            </div>
-          )}
-          <div className="role-content-flush flex-1">{children}</div>
+          <div className="role-content-flush flex-1" style={{ ['--role-header-h' as string]: `calc(3.75rem + ${SAFE_TOP})` }}>
+            {children}
+          </div>
         </div>
       </main>
 

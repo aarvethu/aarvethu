@@ -17,7 +17,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { T, C, HERO_BG, SAFE_TOP } from '@/lib/tokens';
+import { T, C, HERO_BG } from '@/lib/tokens';
 import { Btn, Field, TInput, TSelect, SearchSelect } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentBadge, studentStatusVariant } from '@/components/ui/student-feedback';
@@ -138,8 +138,8 @@ function ProfileBody() {
   const completion = profileCompletionPct(profile);
   const missingAcademic = !profile?.academic?.tenth || !profile?.academic?.twelfth;
   const completionHint = missingAcademic
-    ? 'Add academic details to get better college recommendations.'
-    : 'Looks great! Add preferences to get more tailored recommendations.';
+    ? 'Add academic details for better matches.'
+    : 'Add preferences for better matches.';
 
   function save(section: 'personal' | 'academic' | 'preferences') {
     const mutation =
@@ -194,7 +194,7 @@ function ProfileBody() {
           vertical nav (hidden below lg). */}
       <div
         className="sticky z-10 -mx-1 rounded-2xl border border-lumina-border bg-lumina-card/95 p-1.5 shadow-sm backdrop-blur lg:hidden"
-        style={{ top: `calc(3.75rem + ${SAFE_TOP})` }}
+        style={{ top: 'var(--role-header-h, calc(3.75rem + env(safe-area-inset-top)))' }}
       >
         <SlidingTabStrip
           ariaLabel="Profile sections"
@@ -287,7 +287,12 @@ function ProfileBody() {
             />
           )}
           {active === 'academic' && (
-            <AcademicSection academic={academic} setAcademic={setAcademic} onSave={() => save('academic')} />
+            <AcademicSection
+              academic={academic}
+              setAcademic={setAcademic}
+              onSave={() => save('academic')}
+              onCancel={() => profile && setAcademic(profile.academic || {})}
+            />
           )}
           {active === 'preferences' && (
             <PreferencesSection
@@ -297,15 +302,16 @@ function ProfileBody() {
               prefCourseOptions={prefCourseOptions}
               definitions={definitions}
               onSave={() => save('preferences')}
+              onCancel={() => profile && setPrefs(profile.preferences || {})}
             />
           )}
           {active === 'kyc' && <KycDocumentsCard />}
           {active === 'account' && <AccountSection />}
         </div>
 
-        {/* ═══ Right rail (3 cols) — order 3; two-up on tablet, stacked desktop ═══ */}
+        {/* ═══ Right rail (3 cols) — stacked in the same order at every size ═══ */}
         <div className="lg:col-span-3 order-3">
-          <div className="grid sm:grid-cols-2 lg:block lg:space-y-4 gap-4">
+          <div className="space-y-4">
             <LocationCard onResolve={(loc) => setPersonal((p) => ({ ...p, ...loc }))} />
             <WhyImportant />
             <DataSafe />
@@ -339,7 +345,7 @@ function PersonalSection({
     <StudentCard className="p-5">
       <h2 className="text-lg font-bold" style={{ color: T.ink }}>Personal Information</h2>
       <p className="text-sm mt-0.5" style={{ color: C.body }}>
-        This information helps colleges and counselors understand you better.
+        Used for applications and communication.
       </p>
 
       <div className="grid md:grid-cols-2 gap-3 mt-5">
@@ -438,17 +444,17 @@ function AcademicSection({
   academic,
   setAcademic,
   onSave,
+  onCancel,
 }: {
   academic: AcademicInfo;
   setAcademic: React.Dispatch<React.SetStateAction<AcademicInfo>>;
   onSave: () => void;
+  onCancel: () => void;
 }) {
   return (
     <StudentCard className="p-5">
       <h2 className="text-lg font-bold" style={{ color: T.ink }}>Academic Information</h2>
-      <p className="text-sm mt-0.5" style={{ color: C.body }}>
-        Add your academic details to get better college recommendations.
-      </p>
+      <p className="text-sm mt-0.5" style={{ color: C.body }}>Add academic details for better matches.</p>
       <div className="grid md:grid-cols-2 gap-3 mt-5">
         <Field label="10th percentage (%)">
           <TInput
@@ -508,7 +514,7 @@ function AcademicSection({
       <div className="flex items-center justify-between gap-3 flex-wrap mt-5 pt-4" style={{ borderTop: `1px solid ${C.border}` }}>
         <div className="flex gap-2">
           <Btn tone="trust" onClick={onSave}>Save changes</Btn>
-          <Btn variant="outline" tone="trust" onClick={onSave}>Cancel</Btn>
+          <Btn variant="outline" tone="trust" onClick={onCancel}>Cancel</Btn>
         </div>
       </div>
     </StudentCard>
@@ -523,6 +529,7 @@ function PreferencesSection({
   prefCourseOptions,
   definitions,
   onSave,
+  onCancel,
 }: {
   prefs: PreferenceInfo;
   setPrefs: React.Dispatch<React.SetStateAction<PreferenceInfo>>;
@@ -531,6 +538,7 @@ function PreferencesSection({
   /** Live taxonomy rows powering the degree → course cascade (migration 086). */
   definitions: CourseDefinition[];
   onSave: () => void;
+  onCancel: () => void;
 }) {
   // Discipline → degree → course (migrations 086 + 109). The stored value may
   // predate the discipline column, so an unknown one reads as unset.
@@ -548,9 +556,7 @@ function PreferencesSection({
   return (
     <StudentCard className="p-5">
       <h2 className="text-lg font-bold" style={{ color: T.ink }}>Preferences</h2>
-      <p className="text-sm mt-0.5" style={{ color: C.body }}>
-        Tell us what you&apos;re looking for so we can recommend the right colleges.
-      </p>
+      <p className="text-sm mt-0.5" style={{ color: C.body }}>Set your study preferences for better matches.</p>
       <div className="mt-5 space-y-4">
         <div>
           <p className="text-xs font-semibold mb-2" style={{ color: T.trust }}>Academic interest</p>
@@ -759,7 +765,7 @@ function PreferencesSection({
       <div className="flex items-center justify-between gap-3 flex-wrap mt-5 pt-4" style={{ borderTop: `1px solid ${C.border}` }}>
         <div className="flex gap-2">
           <Btn tone="trust" onClick={onSave}>Save changes</Btn>
-          <Btn variant="outline" tone="trust" onClick={onSave}>Cancel</Btn>
+          <Btn variant="outline" tone="trust" onClick={onCancel}>Cancel</Btn>
         </div>
       </div>
     </StudentCard>
@@ -853,7 +859,7 @@ function LocationCard({ onResolve }: { onResolve: (loc: { state: string; distric
           <I.LocateFixed size={18} />
         </span>
         <div>
-          <p className="font-bold text-sm" style={{ color: T.ink }}>Use my current location</p>
+          <p className="font-bold text-sm" style={{ color: T.ink }}>Current location</p>
           <p className="text-xs mt-1" style={{ color: C.body }}>
             Automatically fill your city, state and PIN code.
           </p>
@@ -875,7 +881,7 @@ function WhyImportant() {
   ];
   return (
     <StudentCard className="p-5">
-      <p className="font-bold text-sm mb-3" style={{ color: T.ink }}>Why is this important?</p>
+      <p className="font-bold text-sm mb-3" style={{ color: T.ink }}>Why it matters</p>
       <div className="space-y-3">
         {items.map((it, i) => (
           <div key={i} className="flex items-center gap-3">
@@ -899,9 +905,9 @@ function DataSafe() {
           <I.BadgeCheck size={18} />
         </span>
         <div>
-          <p className="font-bold text-sm" style={{ color: T.ink }}>Your data is safe</p>
+          <p className="font-bold text-sm" style={{ color: T.ink }}>Data safety</p>
           <p className="text-xs mt-1" style={{ color: C.body }}>
-            We use industry-standard security measures to protect your information.
+            We protect your information with standard safeguards.
           </p>
           <button onClick={() => router.push('/terms')} className="text-xs font-semibold mt-2 hover:opacity-80" style={{ color: T.trust }}>
             Learn more →

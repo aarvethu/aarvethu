@@ -6,6 +6,64 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-21 — Role shell mobile drawer `inert` attribute warning
+
+**Request.** Fix the remaining browser-console issue from the Part 1 UI audit pass.
+
+**Files.** `client/web/src/components/role-shell.tsx`.
+
+**What.** The closed mobile nav drawer passes `inert=""` (string) instead of boolean `true`, so React 18 no longer logs "Received `true` for a non-boolean attribute `inert`".
+
+**Why.** Browser QA showed the warning on every portal page; `inert={true}` is invalid for React 18's DOM property handling.
+
+**Preserved.** Drawer behaviour (inert only when mobile and closed), all session guards and API calls are unchanged.
+
+---
+
+## 2026-12-21 — Student portal 390px findings: stat labels, application tabs, external-admissions 404
+
+**Request.** Close the remaining student-portal findings from the browser QA pass.
+
+**Files.** `client/web/src/components/ui/student-stats.tsx`, `client/web/src/components/ui/sliding-tabs.tsx`, `client/web/src/styles/globals.css`, `client/web/src/features/student/applications.tsx`, `client/web/src/features/student/my-campus.tsx`, `client/web/src/features/guide/tabs/connect.tsx`.
+
+**What.** Stat-tile labels (`PastelStatTile`/`PrimaryStatTile`) wrap onto two lines instead of truncating at 390px. `SlidingTabStrip` gains a `wrap` option (`.aur-tab-strip-wrap`) that wraps tabs onto extra lines on mobile instead of clipping the edge under the scroll mask; `/applications` uses it, all four status tabs stay fully visible at 390px and remain one row on desktop. Student and guide external-admissions queries treat a 404 from an older deployed API as an empty list rather than an error.
+
+**Why.** QA at 390px showed truncated dashboard labels ("Active Appli…"), the "Withdrawn (0)" tab clipped, and a 404 from `/api/student/external-admissions` on the remote API.
+
+**Preserved.** All API paths, auth guards, payloads and sandbox/demo tags are unchanged; no backend or migration changes.
+
+---
+
+## 2026-12-21 — Guide Students (CRM) console redesign
+
+**Request.** Redesign the guide CRM into a simpler, accessible, minimal layout that works on phone and desktop.
+
+**Files.** `server/migrations/132_guide_crm_followups.sql`, `server/internal/domain/guide/{crm_service.go,repository.go,handler.go,dto.go,model.go}`, `client/web/src/features/guide/hooks.ts`, `client/web/src/features/guide/tabs/crm.tsx`, `client/web/src/features/guide/crm/{helpers.ts,student-list.tsx,student-lead-row.tsx,student-detail.tsx,pipeline-column.tsx}`, `client/web/src/components/nav-config.ts`.
+
+**What.** The guide tab is renamed "Students" and switches between Today (`?view=today`, default), All students (`?view=all`) and Pipeline (`?view=pipeline`) views. Student detail is a page with quick follow-up chips, log call/note, timeline, and the existing wizard/payment/complete actions. Migration 132 adds `next_follow_up_at`, follow-up reason and note kind; the guide API adds follow-up set/clear and timeline endpoints, defaults a 2-day follow-up on stage moves, and auto-advances stage on application submit. The 9 DB stages render as 5 display-only phase cards; DB stage values are unchanged.
+
+**Why.** The 9-column Kanban was phone-unusable and gave no answer to "who do I call tonight"; there was no follow-up tracking or timeline.
+
+**Preserved.** Existing stage values, wizard, payment handover, complete-and-capture behavior, and all existing `/guide/crm` endpoints. Migration 132 is manual and has not been applied.
+
+**Browser-test fixes.** CRM mutations now also invalidate `guide-crm-timeline` so a new note/call/stage move appears in the Timeline immediately; the Next step line no longer repeats the date when the due label already includes it.
+
+---
+
+## 2026-12-21 — External-admission browser-walkthrough UI fixes
+
+**Request.** Fix the UI issues found during the Playwright walkthrough of the external-admission workflow.
+
+**Files.** `client/web/src/app/membership/page.tsx`, `client/web/src/components/role-shell.tsx`, `client/web/src/features/guide/tabs/connect.tsx`, `client/web/src/features/support/support-area.tsx`.
+
+**What.** `/membership` lead-rates card now uses `overflow-x-auto` and tighter cell padding on small screens so all four columns fit at 390px. Support dashboard tab buttons get `shrink-0` so labels no longer overlap in the mobile strip. The role shell closes the mobile navigation drawer when a tab is selected. The guide external-admission submit mutation also invalidates `guide-wallet` so the wallet balance updates without a reload. Rejected guide rows display `reason: <review_reason>`.
+
+**Why.** Playwright testing at 390px showed the Premium column clipped, support tab labels overlapping, the drawer staying open after tab selection, a stale wallet balance after submit, and the rejection reason only visible in notifications.
+
+**Preserved.** No API, payload, validation, credit or workflow changes; desktop layouts unchanged.
+
+---
+
 ## 2026-12-21 — External-admission follow-up: UI-2, P1-4 pagination, CR-9/CR-11 guards
 
 **Request.** Work through the audit follow-ups: soften the `/membership` promise (UI-2), add keyset pagination to the external-admission lists (P1-4 / CR-8), and close the suspended-guide and guide-delete gaps (CR-11, CR-9).

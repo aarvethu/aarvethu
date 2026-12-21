@@ -785,7 +785,10 @@ func needsSuperuser(base string) bool {
 		// 131 alters the guide_id foreign keys on that table and creates a
 		// trigger function in the owner-owned crm schema; owner-only for the
 		// same reason as 124/126/130.
-		base == "131_v4_external_admission_cr9_cr11.sql"
+		base == "131_v4_external_admission_cr9_cr11.sql" ||
+		// 132 alters the owner-owned crm tables and creates an index on
+		// crm.crm_students; only the table owner may run those statements.
+		base == "132_guide_crm_followups.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

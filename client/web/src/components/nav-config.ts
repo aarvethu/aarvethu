@@ -77,7 +77,7 @@ export const GUIDE_SHELL: RoleShellConfig = {
     { id: 'offers', label: 'Offers', icon: I.Tag },
     { id: 'my-colleges', label: 'My Colleges', icon: I.MapPin },
     { id: 'wallet', label: 'Wallet', icon: I.Wallet },
-    { id: 'crm', label: 'CRM', icon: I.Columns },
+    { id: 'crm', label: 'Students', icon: I.Users },
     { id: 'assist', label: 'Assist Workspace', icon: I.Bookmark },
     { id: 'verification', label: 'Verification', icon: I.Shield },
     { id: 'profile', label: 'Profile', icon: I.Users },

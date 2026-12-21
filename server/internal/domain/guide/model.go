@@ -105,14 +105,28 @@ type CRMStudent struct {
 	AccessGranted           bool   `json:"access_granted"`
 	AccessExpiresAt         string `json:"access_expires_at,omitempty"`
 	LastActivityAt          string `json:"last_activity_at"`
+	NextFollowUpAt          string `json:"next_follow_up_at,omitempty"`
+	NextFollowUpReason      string `json:"next_follow_up_reason"`
+	Bucket                  string `json:"bucket"`
+	LastEvent               string `json:"last_event"`
+	LastEventAt             string `json:"last_event_at,omitempty"`
 	CreatedAt               string `json:"created_at"`
 }
 
 type CRMNote struct {
 	ID          string `json:"id"`
 	AuthorEmail string `json:"author_email"`
+	Kind        string `json:"kind"`
 	Text        string `json:"text"`
 	CreatedAt   string `json:"created_at"`
+}
+
+type CRMTimelineEntry struct {
+	ID     string `json:"id"`
+	Kind   string `json:"kind"`
+	Label  string `json:"label"`
+	Detail string `json:"detail,omitempty"`
+	At     string `json:"at"`
 }
 
 type StudentGuideDashboard struct {

@@ -105,7 +105,7 @@ const DISPLAY_ROWS: CompareRow[] = [
   {
     label: 'Rating',
     icon: ROW_ICONS['Rating'],
-    text: (c) => (c.rating ? `${c.rating} ★ (${c.reviews_count})` : NA),
+    text: (c) => (c.rating ? `${c.rating} / 5 (${c.reviews_count} reviews)` : NA),
     node: (c) =>
       c.rating ? (
         <span className="flex items-center gap-1 font-bold" style={{ color: T.ink }}>
@@ -286,12 +286,6 @@ function CompareBuilder({ profileData }: { profileData: ProfileResponse }) {
   const toggleCompare = useToggleCompare();
   const { notify } = useToast();
   const searchInputRef = useRef<HTMLInputElement>(null);
-  // The "Choose colleges" picker is the initial default UI at every selection
-  // count (user-directed 2026-10-08): the old load-collapsed-for-2+ state made
-  // the page open short and then expand vertically on the first "+", which read
-  // as inconsistent. It stays expanded; the compact collapsed branch is no
-  // longer reachable from this page.
-  const [pickerExpanded, setPickerExpanded] = useState(true);
   const [mutationError, setMutationError] = useState<string | null>(null);
 
   const compareList = profileData.compare_list;
@@ -347,12 +341,10 @@ function CompareBuilder({ profileData }: { profileData: ProfileResponse }) {
   }
 
   function remove(id: string) {
-    if (compareList.length <= 2) setPickerExpanded(true);
     addOrRemove(id);
   }
 
   function expandPicker() {
-    setPickerExpanded(true);
     window.requestAnimationFrame(() => {
       searchInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       searchInputRef.current?.focus({ preventScroll: true });
@@ -441,7 +433,7 @@ function CompareBuilder({ profileData }: { profileData: ProfileResponse }) {
           onAdd={addOrRemove}
           mutationError={mutationError}
           pendingId={pendingId}
-          expanded={pickerExpanded}
+          expanded
           onExpand={expandPicker}
         />
         <aside className="sticky top-4 hidden lg:block">
@@ -478,7 +470,7 @@ function CompareBuilder({ profileData }: { profileData: ProfileResponse }) {
                 <tr>
                   <th
                     className="text-left sticky left-0 z-20 min-w-[140px]"
-                    style={{ background: C.bubble, borderTopLeftRadius: 12, borderBottomLeftRadius: 12 }}
+                    style={{ background: C.bubble, borderTopLeftRadius: 12 }}
                   >
                     <div className="px-4 py-4 font-medium text-xs" style={{ color: C.body }}>
                       Parameter
@@ -515,7 +507,10 @@ function CompareBuilder({ profileData }: { profileData: ProfileResponse }) {
                   </tr>
                 ))}
                 <tr>
-                  <td className="sticky left-0 z-10" style={{ background: C.bubble, borderBottomLeftRadius: 12 }} />
+                  <td
+                    className="sticky left-0 z-10 p-3"
+                    style={{ background: C.bubble, borderBottomLeftRadius: 12 }}
+                  />
                   {colleges.map((c) => (
                     <td key={c.id} className="p-3 align-bottom">
                       <div className="flex flex-col gap-2">

@@ -93,7 +93,7 @@ export function PastelStatTile({
         <span className="min-w-0">
           <span className="block text-2xl font-medium leading-none text-lumina-foreground">{value}</span>
           <span className="mt-1 flex items-center gap-1 text-[11px] font-medium text-lumina-muted-foreground sm:text-xs">
-            <span className="truncate">{label}</span>
+            <span className="min-w-0 leading-tight tracking-tight">{label}</span>
             {info}
           </span>
           {hint && <span className="mt-1 block text-[10px] text-lumina-muted-foreground">{hint}</span>}
@@ -138,7 +138,7 @@ export function PrimaryStatTile({
         <span className="min-w-0">
           <span className="block text-2xl font-medium leading-none text-lumina-foreground">{value}</span>
           <span className="mt-1 flex items-center gap-1 text-[11px] font-medium text-lumina-muted-foreground sm:text-xs">
-            <span className="truncate">{label}</span>
+            <span className="min-w-0 leading-tight tracking-tight">{label}</span>
             {info}
           </span>
           {hint && <span className="mt-1 block text-[10px] text-lumina-muted-foreground">{hint}</span>}

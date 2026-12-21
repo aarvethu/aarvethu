@@ -48,6 +48,8 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Get("/crm", h.CRM)
 		r.Get("/crm/{id}", h.CRMStudent)
 		r.Post("/crm/{id}/stage", h.Stage)
+		r.Patch("/crm/{id}/follow-up", h.FollowUp)
+		r.Get("/crm/{id}/timeline", h.CRMTimeline)
 		r.Post("/crm/{id}/notes", h.Note)
 		r.Get("/crm/{id}/profile", h.CRMProfile)
 		r.Post("/crm/{id}/notify-payment", h.NotifyPayment)
@@ -362,8 +364,28 @@ func (h *Handler) Stage(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	v, err := h.svc.MoveStage(r.Context(), tx, id, email, chi.URLParam(r, "id"), in.Stage)
+	v, err := h.svc.MoveStage(r.Context(), tx, id, email, chi.URLParam(r, "id"), in.Stage, in.NextFollowUpAt, in.Reason)
 	write(w, 200, v, err)
+}
+func (h *Handler) FollowUp(w http.ResponseWriter, r *http.Request) {
+	tx, id, _, _, ok := identity(w, r, "guide")
+	if !ok {
+		return
+	}
+	var in FollowUpInput
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := h.svc.SetFollowUp(r.Context(), tx, id, chi.URLParam(r, "id"), in.NextFollowUpAt, in.Reason)
+	write(w, 200, v, err)
+}
+func (h *Handler) CRMTimeline(w http.ResponseWriter, r *http.Request) {
+	tx, id, _, _, ok := identity(w, r, "guide")
+	if !ok {
+		return
+	}
+	v, err := h.svc.Timeline(r.Context(), tx, id, chi.URLParam(r, "id"))
+	write(w, 200, map[string]any{"entries": v}, err)
 }
 func (h *Handler) Note(w http.ResponseWriter, r *http.Request) {
 	tx, id, email, _, ok := identity(w, r, "guide")
@@ -374,7 +396,7 @@ func (h *Handler) Note(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	v, err := h.svc.AddNote(r.Context(), tx, id, email, chi.URLParam(r, "id"), in.Text)
+	v, err := h.svc.AddNote(r.Context(), tx, id, email, chi.URLParam(r, "id"), in.Kind, in.Text)
 	write(w, 201, v, err)
 }
 func (h *Handler) CRMProfile(w http.ResponseWriter, r *http.Request) {

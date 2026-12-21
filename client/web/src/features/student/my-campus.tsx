@@ -2,13 +2,23 @@
 // certificate return tracker, the pre/post-admission My Campus split, and the
 // verified external-admission memberships (A-2 D-3: decided rows, web only).
 'use client';
-import { useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { StudentCard } from '@/components/ui/student-card';
 import { EmptyState, Btn } from '@/components/ui';
 import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
 import { T, C } from '@/lib/tokens';
-import { api } from '@/lib/api-client';
+import { api, ApiError } from '@/lib/api-client';
+
+// Older deployed APIs predate the V4 external-admissions route; a 404 means
+// the feature is unavailable there, not that the read failed.
+async function readExternalAdmissions<T>(path: string, fallback: T): Promise<T> {
+  try {
+    return await api<T>(path);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return fallback;
+    throw e;
+  }
+}
 
 type ExternalAdmissionRow = {
   id: string;
@@ -28,8 +38,9 @@ export function ExternalAdmissionsCard() {
     queryKey: ['student-external-admissions'],
     initialPageParam: '',
     queryFn: ({ pageParam }) =>
-      api<{ admissions: ExternalAdmissionRow[]; next_cursor?: string }>(
+      readExternalAdmissions<{ admissions: ExternalAdmissionRow[]; next_cursor?: string }>(
         `/student/external-admissions?limit=30${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
+        { admissions: [] },
       ),
     getNextPageParam: (last) => last.next_cursor || undefined,
   });
@@ -39,9 +50,7 @@ export function ExternalAdmissionsCard() {
   return (
     <StudentCard className="space-y-3">
       <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>Verified admissions</h2>
-      <p className="text-sm" style={{ color: C.body }}>
-        Admissions a guide recorded for you and AARVETHU verified.
-      </p>
+      <p className="text-sm" style={{ color: C.body }}>Guide-recorded admissions verified by AARVETHU.</p>
       {rows.map((a) => (
         <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-3" style={{ borderColor: C.border }}>
           <div>
@@ -65,22 +74,27 @@ export function ExternalAdmissionsCard() {
 
 type Admission = { status: string };
 
+type CertificateRow = {
+  id: string;
+  app_number: string;
+  courier_ref?: string;
+  status: string;
+};
+
 export function CertificateTracker({ applications }: { applications: Admission[] }) {
   const { data, isLoading } = useQuery({
     queryKey: ['student-certificates'],
-    queryFn: () => api<{ certificates: any[] }>('/student/certificates'),
+    queryFn: () => api<{ certificates: CertificateRow[] }>('/student/certificates'),
   });
   const rows = data?.certificates ?? [];
   if (isLoading) return <StudentSkeleton className="h-24 rounded-2xl" />;
   if (rows.length === 0 && applications.length === 0) return null;
   return (
     <StudentCard className="space-y-3">
-      <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>Original certificate returns</h2>
-      <p className="text-sm" style={{ color: C.body }}>
-        Where your originals are: held by the college, dispatched, or received back.
-      </p>
+      <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>Certificate returns</h2>
+      <p className="text-sm" style={{ color: C.body }}>Track originals held or returned.</p>
       {rows.length === 0 ? (
-        <EmptyState title="No documents in transit" description="Returns appear here once a college records your originals." />
+        <EmptyState title="No documents in transit" description="Returns appear once recorded." />
       ) : (
         rows.map((c) => (
           <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-3" style={{ borderColor: C.border }}>
@@ -100,30 +114,14 @@ export function CertificateTracker({ applications }: { applications: Admission[]
 
 export function MyCampusCard({ applications }: { applications: Admission[] }) {
   const admitted = applications.some((a) => a.status === 'confirmed');
-  const [mode, setMode] = useState<'pre' | 'post'>(admitted ? 'post' : 'pre');
+  if (!admitted) return null;
   return (
     <StudentCard className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>My Campus</h2>
-        <div className="flex gap-2">
-          <Btn size="sm" variant={mode === 'pre' ? 'solid' : 'outline'} onClick={() => setMode('pre')}>Before admission</Btn>
-          <Btn size="sm" variant={mode === 'post' ? 'solid' : 'outline'} disabled={!admitted} onClick={() => setMode('post')}>After admission</Btn>
-        </div>
+        <StudentBadge variant="success">Admitted</StudentBadge>
       </div>
-      {mode === 'pre' ? (
-        <p className="text-sm" style={{ color: C.body }}>
-          Compare colleges, shortlist courses and track applications from the dashboard and search.
-        </p>
-      ) : admitted ? (
-        <p className="text-sm" style={{ color: C.body }}>
-          You are enrolled: fee schedule, hostel and campus guides are in your college profile,
-          and original documents are tracked above.
-        </p>
-      ) : (
-        <p className="text-sm" style={{ color: C.body }}>
-          This view unlocks once an application is confirmed.
-        </p>
-      )}
+      <p className="text-sm" style={{ color: C.body }}>Enrolled — campus guides are in your college profile.</p>
     </StudentCard>
   );
 }

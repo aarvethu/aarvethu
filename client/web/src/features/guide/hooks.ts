@@ -141,12 +141,25 @@ export type CRMStudent = {
   access_granted: boolean;
   access_expires_at?: string;
   last_activity_at: string;
+  next_follow_up_at?: string;
+  next_follow_up_reason: string;
+  bucket: "overdue" | "today" | "upcoming" | "none";
+  last_event: string;
+  last_event_at?: string;
 };
 export type CRMNote = {
   id: string;
   author_email: string;
+  kind: "note" | "call";
   text: string;
   created_at: string;
+};
+export type CRMTimelineEntry = {
+  id: string;
+  kind: "note" | "call" | "stage" | "application";
+  label: string;
+  detail?: string;
+  at: string;
 };
 export type StudentGuideDashboard = {
   enrollment?: CRMStudent;
@@ -347,7 +360,7 @@ export function useCompleteRequest() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (crmID: string) => api(`/guide/crm/${crmID}/complete`, { method: "POST", body: "{}" }),
-    onSuccess: () => invalidate(qc, "guide-crm", "guide-crm-student", "guide-wallet"),
+    onSuccess: () => invalidate(qc, "guide-crm", "guide-crm-student", "guide-crm-timeline", "guide-wallet"),
   });
 }
 export function useCRM() {
@@ -365,24 +378,50 @@ export function useCRMStudent(id?: string) {
 }
 export function useMoveStage() {
   const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, stage }: { id: string; stage: CRMStage }) =>
+  return useMutation<
+    CRMStudent,
+    Error,
+    { id: string; stage: CRMStage; next_follow_up_at?: string; reason?: string }
+  >({
+    mutationFn: ({ id, stage, next_follow_up_at, reason }) =>
       api(`/guide/crm/${id}/stage`, {
         method: "POST",
-        body: JSON.stringify({ stage }),
+        body: JSON.stringify({ stage, next_follow_up_at, reason }),
       }),
-    onSuccess: () => invalidate(qc, "guide-crm", "guide-crm-student"),
+    onSuccess: () => invalidate(qc, "guide-crm", "guide-crm-student", "guide-crm-timeline"),
+  });
+}
+export function useSetFollowUp() {
+  const qc = useQueryClient();
+  return useMutation<
+    CRMStudent,
+    Error,
+    { id: string; next_follow_up_at?: string; reason?: string }
+  >({
+    mutationFn: ({ id, next_follow_up_at, reason }) =>
+      api(`/guide/crm/${id}/follow-up`, {
+        method: "PATCH",
+        body: JSON.stringify({ next_follow_up_at: next_follow_up_at ?? "", reason: reason ?? "" }),
+      }),
+    onSuccess: () => invalidate(qc, "guide-crm", "guide-crm-student", "guide-crm-timeline"),
+  });
+}
+export function useCRMTimeline(id?: string) {
+  return useQuery<{ entries: CRMTimelineEntry[] }>({
+    queryKey: ["guide-crm-timeline", id],
+    queryFn: () => api(`/guide/crm/${id}/timeline`),
+    enabled: !!id,
   });
 }
 export function useAddCRMNote() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, text }: { id: string; text: string }) =>
+    mutationFn: ({ id, text, kind }: { id: string; text: string; kind?: "note" | "call" }) =>
       api(`/guide/crm/${id}/notes`, {
         method: "POST",
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, kind: kind ?? "note" }),
       }),
-    onSuccess: () => invalidate(qc, "guide-crm", "guide-crm-student"),
+    onSuccess: () => invalidate(qc, "guide-crm", "guide-crm-student", "guide-crm-timeline"),
   });
 }
 export function useNotifyPayment() {
@@ -399,7 +438,7 @@ export function useNotifyPayment() {
         method: "POST",
         body: JSON.stringify({ application_id: applicationId }),
       }),
-    onSuccess: () => invalidate(qc, "guide-crm", "guide-crm-student"),
+    onSuccess: () => invalidate(qc, "guide-crm", "guide-crm-student", "guide-crm-timeline"),
   });
 }
 export function useCRMProfile(id?: string) {
@@ -471,7 +510,7 @@ export function useActAsSubmit() {
         method: "POST",
         body: JSON.stringify({ draft_id: draftId, form_data: formData }),
       }),
-    onSuccess: () => invalidate(qc, "guide-crm", "guide-crm-student"),
+    onSuccess: () => invalidate(qc, "guide-crm", "guide-crm-student", "guide-crm-timeline"),
   });
 }
 export function useCreateGuidanceRequest() {

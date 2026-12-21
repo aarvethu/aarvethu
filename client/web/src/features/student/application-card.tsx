@@ -408,8 +408,8 @@ export const StudentApplicationCard: React.FC<{
               </button>
               {menuOpen && (
                 <>
-                  <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-                  <div className="absolute right-0 z-20 mt-1 w-56 rounded-xl border border-lumina-border bg-lumina-card py-1 shadow-2xl">
+                  <div className="fixed inset-0 z-30" onClick={() => setMenuOpen(false)} />
+                  <div className="absolute right-0 z-40 mt-1 w-56 rounded-xl border border-lumina-border bg-lumina-card py-1 shadow-2xl">
                     {menuItems.map((m, i) => (
                       <button
                         key={i}
@@ -435,17 +435,17 @@ export const StudentApplicationCard: React.FC<{
         <div className="mt-3 flex items-center gap-2 rounded-2xl bg-green-50 px-3 py-2 text-green-800 dark:bg-green-950/40 dark:text-green-200">
           <I.PartyPopper size={16} color={T.growth} />
           <p className="text-sm font-semibold">
-            Congratulations! You&apos;ve received an offer.
+            Offer received.
           </p>
         </div>
       )}
 
       {app.status === 'correction_required' && (
         <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-          <p className="text-sm font-semibold">The college has requested changes.</p>
+          <p className="text-sm font-semibold">Changes requested.</p>
           {latestCorrection?.note && <p className="mt-1 text-xs">{latestCorrection.note}</p>}
           <p className="mt-1 text-xs">
-            Use Contact College to respond — the college will re-review your application.
+            Respond via Contact College for re-review.
           </p>
         </div>
       )}
@@ -553,7 +553,7 @@ export const StudentApplicationCard: React.FC<{
             <Btn
               variant="outline"
               tone="danger"
-              className="!text-xs !py-2 !min-h-[40px] hidden sm:inline-flex"
+              className="!text-xs !py-2 !min-h-[40px] inline-flex"
               disabled={withdraw.isPending}
               onClick={() => setConfirmAction('withdraw')}
             >
@@ -564,7 +564,7 @@ export const StudentApplicationCard: React.FC<{
             <Btn
               variant="outline"
               tone="trust"
-              className="!text-xs !py-2 !min-h-[40px] hidden sm:inline-flex"
+              className="!text-xs !py-2 !min-h-[40px] inline-flex"
               disabled={cancelAdmission.isPending}
               onClick={() => setConfirmAction('cancel')}
             >
@@ -662,8 +662,8 @@ export const StudentApplicationCard: React.FC<{
                 {!chat && <p className="font-semibold text-lumina-foreground">Start a conversation</p>}
                 <p className={!chat ? 'mt-1' : ''}>
                 {chat
-                  ? 'No messages yet — ask the college a question.'
-                  : 'Send your first message and a college chat thread will be created.'}
+                  ? 'No messages yet — ask a question.'
+                  : 'Send a message to start a chat.'}
                 </p>
               </div>
             )}
@@ -678,8 +678,10 @@ export const StudentApplicationCard: React.FC<{
         title="Withdraw application?"
       >
         <p className="text-sm text-lumina-muted-foreground">
-          Withdraw this application and request a refund of the application fee (60% per AARVETHU
-          policy)? This cannot be undone.
+          Cannot be undone.
+        </p>
+        <p className="mt-2 inline-flex rounded-full bg-lumina-secondary px-3 py-1 text-xs font-medium text-lumina-foreground">
+          60% application-fee refund
         </p>
         <div className="mt-5 flex justify-end gap-2">
           <Btn variant="ghost" onClick={() => setConfirmAction(null)}>Keep application</Btn>
@@ -695,9 +697,10 @@ export const StudentApplicationCard: React.FC<{
         title="Cancel admission?"
       >
         <p className="text-sm text-lumina-muted-foreground">
-          Request admission cancellation within the college&apos;s{' '}
-          {cancelEligibility?.cancellation_days ?? 'configured'}-day window? The admission-fee
-          refund request will follow the college policy.
+          Cancel within {cancelEligibility?.cancellation_days ?? 'the configured'}-day window?
+        </p>
+        <p className="mt-2 inline-flex rounded-full bg-lumina-secondary px-3 py-1 text-xs font-medium text-lumina-foreground">
+          College refund policy applies
         </p>
         <div className="mt-5 flex justify-end gap-2">
           <Btn variant="ghost" onClick={() => setConfirmAction(null)}>Keep admission</Btn>
@@ -750,8 +753,7 @@ export const StudentApplicationCard: React.FC<{
           {!hasCurrentKyc && (
             <p className="flex items-start gap-1.5 border-t border-lumina-border pt-2 text-xs text-amber-700">
               <I.Alert size={13} className="mt-0.5 shrink-0" />
-              You haven&apos;t uploaded a KYC document yet. You can upload it next; the college needs
-              it to verify your admission.
+              KYC missing — upload next; required for admission.
             </p>
           )}
         </div>
@@ -767,12 +769,10 @@ export const StudentApplicationCard: React.FC<{
       <Modal open={kycGateOpen} onClose={() => setKycGateOpen(false)} title="KYC document needed">
         <div className="space-y-3 text-sm text-lumina-muted-foreground">
           <p className="text-lumina-foreground">
-            The college needs a government-issued ID to verify your admission. Upload it now, or
-            continue and add it later from your profile.
+            Government ID is required for admission.
           </p>
           <p className="text-xs">
-            Accepted without a document? You can still upload it any time from{' '}
-            <b>Profile → KYC Documents</b>.
+            Upload later from <b>Profile → KYC Documents</b>.
           </p>
         </div>
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
