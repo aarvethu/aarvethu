@@ -8,6 +8,7 @@ package support
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -36,6 +37,66 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Patch("/guides/{id}", h.UpdateGuide)
 		r.Delete("/guides/{id}", h.DeleteGuide)
 	})
+	r.Get("/student/support/tickets", h.ListStudentTickets)
+	r.Post("/student/support/tickets", h.CreateStudentTicket)
+}
+
+func (h *Handler) requireStudent(w http.ResponseWriter, r *http.Request) bool {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return false
+	}
+	return phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), "student")
+}
+
+// ListStudentTickets handles GET /student/support/tickets.
+func (h *Handler) ListStudentTickets(w http.ResponseWriter, r *http.Request) {
+	if !h.requireStudent(w, r) {
+		return
+	}
+	tickets, err := h.repo.ListMyTickets(r.Context(), pmw.GetTx(r.Context()), pmw.GetEmail(r.Context()))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"tickets": tickets})
+}
+
+// CreateStudentTicket handles POST /student/support/tickets.
+func (h *Handler) CreateStudentTicket(w http.ResponseWriter, r *http.Request) {
+	if !h.requireStudent(w, r) {
+		return
+	}
+	var in struct {
+		Subject  string `json:"subject"`
+		Category string `json:"category"`
+		Message  string `json:"message"`
+	}
+	if err := phttp.Decode(r, &in); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	in.Subject = strings.TrimSpace(in.Subject)
+	in.Category = strings.TrimSpace(in.Category)
+	in.Message = strings.TrimSpace(in.Message)
+	if in.Subject == "" || len(in.Subject) > 200 {
+		phttp.Error(w, http.StatusBadRequest, "subject must be 1 to 200 characters")
+		return
+	}
+	if in.Category == "" {
+		in.Category = "General"
+	}
+	if len(in.Category) > 80 || len(in.Message) > 4000 {
+		phttp.Error(w, http.StatusBadRequest, "category or message too long")
+		return
+	}
+	t, err := h.repo.CreateTicket(r.Context(), pmw.GetTx(r.Context()), pmw.GetEmail(r.Context()), in.Subject, in.Category, in.Message)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusCreated, map[string]interface{}{"ticket": t})
 }
 
 // requireSupport verifies the caller is admin or support (same role gate as

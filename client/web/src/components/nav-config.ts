@@ -113,6 +113,7 @@ export const COLLEGE_SHELL: RoleShellConfig = {
     { id: 'questions', label: 'Questions', icon: I.Chat, group: 'Operations' },
     { id: 'guide-offers', label: 'Guide Offers', icon: I.Users, group: 'Operations' },
     { id: 'guide-requests', label: 'Guide Requests', icon: I.Shield, group: 'Operations' },
+    { id: 'external-admissions', label: 'External Admissions', icon: I.Bookmark, group: 'Operations' },
     { id: 'compliance', label: 'Compliance', icon: I.Shield, group: 'Compliance' },
     { id: 'certificate-returns', label: 'Certificate Returns', icon: I.Send, group: 'Compliance' },
     { id: 'refund-centre', label: 'Refund Centre', icon: I.Wallet, group: 'Compliance' },
@@ -164,6 +165,9 @@ export const ADMIN_SHELL: RoleShellConfig = {
 
     { id: 'reviews', label: 'Reviews', icon: I.Star, group: 'Engagement' },
     { id: 'questions', label: 'Questions', icon: I.Chat, group: 'Engagement' },
+    { id: 'external-approvals', label: 'External Approvals', icon: I.Bookmark, group: 'Engagement' },
+    { id: 'external-disputes', label: 'External Disputes', icon: I.Alert, group: 'Engagement' },
+    { id: 'nila-unanswered', label: 'NILA Unanswered Queries', icon: I.Lightbulb, group: 'Engagement' },
 
     { id: 'incidents', label: 'Incidents', icon: I.Alert, group: 'Safety' },
     { id: 'audit-log', label: 'Audit Log', icon: I.Clipboard, group: 'Safety' },
@@ -204,6 +208,7 @@ export const SUPPORT_SHELL: RoleShellConfig = {
     { id: 'creatives', label: 'Creatives', icon: I.Camera },
     { id: 'disputes', label: 'Credit Disputes', icon: I.Wallet },
     { id: 'external', label: 'External Admissions', icon: I.Bookmark },
+    { id: 'external-disputes', label: 'External Disputes', icon: I.Alert },
     { id: 'grievances', label: 'Academic Grievances', icon: I.Scale },
     { id: 'nila', label: 'NILA Review', icon: I.Lightbulb },
   ],

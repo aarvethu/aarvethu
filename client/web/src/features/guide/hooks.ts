@@ -74,7 +74,7 @@ export type CreditLot = {
   txn_id?: string;
   created_at: string;
 };
-export type Wallet = { balance: number; txns: WalletTxn[]; holds: CreditHold[]; lots?: CreditLot[] };
+export type Wallet = { balance: number; reserved?: number; txns: WalletTxn[]; holds: CreditHold[]; lots?: CreditLot[] };
 export type GuidanceRequest = {
   id: string;
   student_id: string;

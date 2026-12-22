@@ -120,9 +120,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const isStudent = user?.role === 'student';
-  const isStudentRoute = STUDENT_ROUTES.some((p) => pathname === p || pathname.startsWith(p));
+  const isStudentRoute = pathname === '/support' || STUDENT_ROUTES.some((p) => pathname === p || pathname.startsWith(p));
   const consoleMatch = CONSOLE_ROUTES.find(
-    (r) => pathname === r.prefix || pathname.startsWith(r.prefix + '/')
+    (r) => !(r.prefix === '/support' && pathname === '/support') &&
+      (pathname === r.prefix || pathname.startsWith(r.prefix + '/'))
   );
   const isAuthGatedArea = !!consoleMatch || isStudentRoute;
 

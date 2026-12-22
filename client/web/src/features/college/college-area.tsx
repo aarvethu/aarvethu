@@ -39,10 +39,11 @@ import { BillingTab } from './tabs/billing';
 import { ComplianceTab, RefundCentreTab, WaitingListTab, CertificateReturnsTab } from './compliance-panel';
 import { GuideOffersTab } from './tabs/guide-offers';
 import { GuideRequestsTab } from './tabs/guide-requests';
+import { ExternalAdmissionsTab } from '@/features/guide/tabs/connect';
 import { I } from '@/components/ui/icons';
 
 const TABS = [
-  'overview', 'profile', 'applications', 'admissions', 'seats', 'reviews', 'questions', 'guide-offers', 'guide-requests', 'analytics', 'growth', 'sponsor', 'billing', 'compliance', 'refund-centre', 'waiting-list', 'certificate-returns',
+  'overview', 'profile', 'applications', 'admissions', 'seats', 'reviews', 'questions', 'guide-offers', 'guide-requests', 'external-admissions', 'analytics', 'growth', 'sponsor', 'billing', 'compliance', 'refund-centre', 'waiting-list', 'certificate-returns',
 ] as const;
 
 export function CollegeArea() {
@@ -175,6 +176,7 @@ export function CollegeArea() {
       {tab === 'questions' && <QuestionsTab />}
       {tab === 'guide-offers' && <GuideOffersTab notify={notify} />}
       {tab === 'guide-requests' && <GuideRequestsTab notify={notify} />}
+      {tab === 'external-admissions' && <ExternalAdmissionsTab role="college" />}
       {tab === 'analytics' && (
         <AnalyticsTab
           analytics={analytics}

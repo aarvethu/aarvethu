@@ -304,7 +304,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		v4opsHandler.SetObjectStore(r2Svc)
 		v4opsHandler.RegisterDec31(r)
 		v4opsHandler.RegisterSecondDashboard(r)
-		go v4ops.RunExternalSweep(context.Background(), pool, 15*time.Minute)
+		go v4ops.RunExternalSweep(context.Background(), pool, r2Svc, 15*time.Minute)
 	})
 
 	// Graceful shutdown: drain the incident writer before the realtime hub so

@@ -204,7 +204,10 @@ export function LegalAcceptanceGate({
                 checked={!!checked[a.id]}
                 onChange={(e) => {
                   if (e.target.checked) void accept(a);
-                  else setChecked((c) => ({ ...c, [a.id]: false }));
+                  else {
+                    setChecked((c) => ({ ...c, [a.id]: false }));
+                    if (a.id === acceptId) onAccepted?.(false);
+                  }
                 }}
                 className="mt-0.5"
               />
@@ -267,7 +270,7 @@ export function ExternalAdmissionsTab({ role = 'guide' }: { role?: 'guide' | 'co
     queryFn: async ({ pageParam }) => {
       try {
         const res = await api<{ admissions?: ExternalAdmissionRow[]; next_cursor?: string } | ExternalAdmissionRow[]>(
-          `/college/external-admissions?limit=30${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
+          `/${role}/external-admissions?limit=30${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
         );
         if (Array.isArray(res)) return { admissions: res, next_cursor: undefined };
         return { admissions: res.admissions ?? [], next_cursor: res.next_cursor };
@@ -283,6 +286,7 @@ export function ExternalAdmissionsTab({ role = 'guide' }: { role?: 'guide' | 'co
   const [idemKey, setIdemKey] = useState(newIdempotencyKey);
   const [proof, setProof] = useState<File | null>(null);
   const [declared, setDeclared] = useState(false);
+  const [g09Accepted, setG09Accepted] = useState(false);
   const [msg, setMsg] = useState('');
   const [okMsg, setOkMsg] = useState('');
   const [proofFor, setProofFor] = useState<string | null>(null);
@@ -298,10 +302,14 @@ export function ExternalAdmissionsTab({ role = 'guide' }: { role?: 'guide' | 'co
   const uploadProof = async (claimId: string, file: File) => {
     setMsg('');
     setOkMsg('');
+    if (file.size > 5 * 1024 * 1024) {
+      setMsg('Proof must be at most 5 MB (PDF, JPG or PNG).');
+      return;
+    }
     const fd = new FormData();
     fd.append('proof', file);
     try {
-      await api(`/college/external-admissions/${claimId}/proof`, { method: 'POST', body: fd });
+      await api(`/${role}/external-admissions/${claimId}/proof`, { method: 'POST', body: fd });
       setProofFor(null);
       setProofFile(null);
       setOkMsg('Proof uploaded — the claim is back in review.');
@@ -314,7 +322,7 @@ export function ExternalAdmissionsTab({ role = 'guide' }: { role?: 'guide' | 'co
   const submit = async () => {
     setMsg('');
     setOkMsg('');
-    if (!declared) {
+    if (!declared || !g09Accepted) {
       setMsg('Tick the G09 declaration checkbox before submitting.');
       return;
     }
@@ -330,7 +338,7 @@ export function ExternalAdmissionsTab({ role = 'guide' }: { role?: 'guide' | 'co
     fd.append('idempotency_key', idemKey);
     if (proof) fd.append('proof', proof);
     try {
-      await api('/college/external-admissions/submit', {
+      await api(`/${role}/external-admissions/submit`, {
         method: 'POST',
         headers: { 'Idempotency-Key': idemKey },
         body: fd,
@@ -338,6 +346,7 @@ export function ExternalAdmissionsTab({ role = 'guide' }: { role?: 'guide' | 'co
       setForm(emptyExternalForm);
       setProof(null);
       setDeclared(false);
+      setG09Accepted(false);
       setIdemKey(newIdempotencyKey());
       setOkMsg('Submitted — 500 credits are held under review.');
       await refresh();
@@ -359,7 +368,7 @@ export function ExternalAdmissionsTab({ role = 'guide' }: { role?: 'guide' | 'co
         </p>
       </div>
 
-      <LegalAcceptanceGate acceptId="G09" />
+      <LegalAcceptanceGate acceptId="G09" onAccepted={setG09Accepted} />
 
       <div className="grid gap-2 sm:grid-cols-3">
         <TInput placeholder="Student mobile (10 digits)" value={form.student_mobile} onChange={(e) => setForm({ ...form, student_mobile: e.target.value })} />
@@ -374,7 +383,23 @@ export function ExternalAdmissionsTab({ role = 'guide' }: { role?: 'guide' | 'co
           id="external-proof"
           type="file"
           accept="application/pdf,image/jpeg,image/png"
-          onChange={(e) => setProof(e.target.files?.[0] ?? null)}
+          onChange={(e) => {
+            const f = e.target.files?.[0] ?? null;
+            if (f && f.size > 5 * 1024 * 1024) {
+              setProof(null);
+              setMsg('Proof must be at most 5 MB (PDF, JPG or PNG).');
+              e.currentTarget.value = '';
+              return;
+            }
+            if (f && !['application/pdf', 'image/jpeg', 'image/png'].includes(f.type)) {
+              setProof(null);
+              setMsg('Proof must be PDF, JPG or PNG.');
+              e.currentTarget.value = '';
+              return;
+            }
+            setMsg('');
+            setProof(f);
+          }}
           className="text-[11px]"
         />
         {proof ? <p className="text-[11px]" style={{ color: C.faint }}>{proof.name} · {(proof.size / 1024).toFixed(0)} KB</p> : null}
@@ -393,7 +418,7 @@ export function ExternalAdmissionsTab({ role = 'guide' }: { role?: 'guide' | 'co
         </span>
       </label>
       <div className="flex flex-wrap items-center gap-3">
-        <Btn size="sm" onClick={submit} disabled={!declared}>Submit for review (500 credits)</Btn>
+        <Btn size="sm" onClick={submit} disabled={!declared || !g09Accepted}>Submit for review (500 credits)</Btn>
         {msg && <p className="text-sm" style={{ color: C.danger }}>{msg}</p>}
         {okMsg && <p className="text-sm" style={{ color: T.growth }}>{okMsg}</p>}
       </div>
@@ -434,6 +459,11 @@ export function ExternalAdmissionsTab({ role = 'guide' }: { role?: 'guide' | 'co
                   className="text-[11px]"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
+                    if (f && (f.size > 5 * 1024 * 1024 || !['application/pdf', 'image/jpeg', 'image/png'].includes(f.type))) {
+                      setMsg('Proof must be PDF, JPG or PNG, at most 5 MB.');
+                      e.currentTarget.value = '';
+                      return;
+                    }
                     if (f) {
                       setProofFor(a.id);
                       setProofFile(f);

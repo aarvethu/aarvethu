@@ -15,6 +15,8 @@ import { api } from '@/lib/api-client';
 
 type KBMatch = { id: number; question: string; answer: string; category?: string };
 type AskResponse = {
+  emergency?: boolean;
+  language?: string;
   matched: boolean;
   answer: string;
   match?: KBMatch;
@@ -30,10 +32,11 @@ export function NilaAssistant() {
   const [question, setQuestion] = useState('');
   const [result, setResult] = useState<AskResponse | null>(null);
   const [error, setError] = useState('');
+  const [language, setLanguage] = useState<'auto' | 'en' | 'ta' | 'tanglish'>('auto');
 
   const ask = useMutation({
     mutationFn: (q: string) =>
-      api<AskResponse>('/student/nila/ask', { method: 'POST', body: JSON.stringify({ question: q }) }),
+      api<AskResponse>('/student/nila/ask', { method: 'POST', body: JSON.stringify({ question: q, language }) }),
     onSuccess: (data) => {
       setResult(data);
       setError('');
@@ -66,6 +69,20 @@ export function NilaAssistant() {
       </div>
 
       <StudentCard className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wide" style={{ color: C.faint }}>Language</span>
+          {([['auto', 'Auto'], ['en', 'English'], ['ta', 'தமிழ்'], ['tanglish', 'Tanglish']] as const).map(([code, label]) => (
+            <button
+              key={code}
+              type="button"
+              onClick={() => setLanguage(code)}
+              className="rounded-full px-3 py-1 text-xs font-semibold"
+              style={{ background: language === code ? T.action : 'var(--lumina-muted)', color: language === code ? '#fff' : T.trust }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <form
           className="flex flex-col gap-2 sm:flex-row"
           onSubmit={(e) => {
@@ -98,13 +115,36 @@ export function NilaAssistant() {
         <StudentCard className="mt-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold" style={{ color: T.trust }}>{result.question}</p>
-            {result.matched ? (
+            {result.emergency ? (
+              <StudentBadge variant="danger">Emergency support</StudentBadge>
+            ) : result.matched ? (
               <StudentBadge variant="success">Verified answer</StudentBadge>
             ) : (
               <StudentBadge variant="warning">Sent for review</StudentBadge>
             )}
           </div>
-          <p className="whitespace-pre-line text-sm" style={{ color: C.body }}>{result.answer}</p>
+          {result.emergency ? (
+            <div className="space-y-2 rounded-2xl border-2 border-red-300 bg-red-50 p-4" role="alert">
+              <p className="text-sm font-bold text-red-800">Emergency help — call now</p>
+              <p className="text-sm font-semibold text-red-700">{result.answer}</p>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href="tel:112"
+                  className="rounded-xl bg-red-600 px-3 py-2 text-sm font-bold text-white"
+                >
+                  Call 112 — Emergency
+                </a>
+                <a
+                  href="tel:18001805522"
+                  className="rounded-xl bg-red-600 px-3 py-2 text-sm font-bold text-white"
+                >
+                  Call 1800-180-5522 — Tele-MANAS
+                </a>
+              </div>
+            </div>
+          ) : (
+            <p className="whitespace-pre-line text-sm" style={{ color: C.body }}>{result.answer}</p>
+          )}
           {result.related.length > 0 && (
             <div className="space-y-2">
               <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: C.faint }}>

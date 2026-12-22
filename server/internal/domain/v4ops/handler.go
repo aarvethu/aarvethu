@@ -593,7 +593,16 @@ func (h *Handler) ExternalQueue(w http.ResponseWriter, r *http.Request) {
 		phttp.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	rows, next, err := h.repo.ListExternalForSupport(r.Context(), pmw.GetTx(r.Context()), page.limit, page.cursor)
+	status := strings.TrimSpace(r.URL.Query().Get("status"))
+	switch status {
+	case "":
+		status = "active"
+	case "all", "pending", "needs_proof", "support_verified":
+	default:
+		phttp.Error(w, http.StatusBadRequest, "status must be pending, needs_proof, support_verified or all")
+		return
+	}
+	rows, next, err := h.repo.ListExternalForSupport(r.Context(), pmw.GetTx(r.Context()), page.limit, page.cursor, status)
 	if err != nil {
 		phttp.WriteError(w, err)
 		return

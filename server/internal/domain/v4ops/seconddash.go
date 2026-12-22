@@ -520,12 +520,74 @@ func (h *Handler) UpdateGrievance(w http.ResponseWriter, r *http.Request) {
 
 // NILAResponse is the answer to a NILA question.
 type NILAResponse struct {
-	Matched  bool          `json:"matched"`
-	Answer   string        `json:"answer"`
-	KBMatch  *NILAKBEntry  `json:"match,omitempty"`
-	Related  []NILAKBEntry `json:"related"`
-	Queued   bool          `json:"queued_for_review"`
-	Question string        `json:"question"`
+	Matched   bool          `json:"matched"`
+	Emergency bool          `json:"emergency,omitempty"`
+	Answer    string        `json:"answer"`
+	KBMatch   *NILAKBEntry  `json:"match,omitempty"`
+	Related   []NILAKBEntry `json:"related"`
+	Queued    bool          `json:"queued_for_review"`
+	Question  string        `json:"question"`
+	Language  string        `json:"language"`
+}
+
+var nilaEmergencyAnswers = map[string]string{
+	"en":       "This sounds like an emergency or a risk to your safety. Please get immediate help: call 112 (emergency services) or 1800-180-5522 (Tele-MANAS mental health helpline, 24x7). If you can, contact a trusted person near you right now.",
+	"ta":       "இது அவசரநிலை அல்லது உங்கள் பாதுகாப்புக்கு ஆபத்து என்று தெரிகிறது. உடனடியாக உதவி பெறுங்கள்: 112 (அவசர சேவை) அல்லது 1800-180-5522 (Tele-MANAS மனநல உதவி எண், 24x7) என்ற எண்ணை அழைக்கவும். முடிந்தால் அருகில் உள்ள நம்பகமான ஒருவரை இப்போதே தொடர்பு கொள்ளவும்.",
+	"tanglish": "Idhu emergency illa unga safety-ku aapathu madhiri irukku. Udane help vaangunga: 112 (emergency services) illa 1800-180-5522 (Tele-MANAS mental health helpline, 24x7) call pannunga. Mudinja pakkam irukura nambikkai-yana aal kooda ippo join pannunga.",
+}
+
+func nilaEmergencyAnswer(lang string) string {
+	if a, ok := nilaEmergencyAnswers[lang]; ok {
+		return a
+	}
+	return nilaEmergencyAnswers["en"]
+}
+
+// nilaSafetyKeywords is checked BEFORE any knowledge-base search so a student
+// in danger or facing ragging/abuse/threats always gets emergency guidance even
+// if the database search fails or returns no matches.
+var nilaSafetyKeywords = []string{
+	// self-harm / immediate danger (English)
+	"suicide", "suicidal", "kill myself", "kill me", "end my life", "self harm", "self-harm",
+	"hurt myself", "cut myself", "want to die", "end it all", "overdose",
+	"immediate danger", "in danger", "unsafe", "not safe", "fear for my life",
+	"life is in danger", "emergency help", "need help now", "help me now",
+	// ragging, abuse, harassment, threats (English)
+	"ragging", "ragged", "abuse", "abused", "abusing", "abusive",
+	"harass", "harassment", "harassed", "bully", "bullied", "bullying",
+	"threat", "threaten", "threatened", "threatening", "blackmail", "extort", "extortion",
+	"assault", "attack me", "beat me", "beaten", "hit me", "molest", "molested", "molestation",
+	"rape", "raped", "sexual harassment", "stalker", "stalking", "following me",
+	// Hindi
+	"आत्महत्या", "खुदकुशी", "मरना चाहता", "खुद को नुकसान", "रैगिंग", "दुर्व्यवहार", "उत्पीड़न", "धमकी", "हमला",
+	// Tamil
+	"தற்கொலை", "என்னை கொல்ல", "சாக விரும்புகிறேன்", "ராகிங்", "துன்புறுத்த", "மிரட்ட",
+	"தவறான நடத்தை", "பாலியல் தொந்தரவு", "அடித்த", "அடிக்கிற", "தாக்க", "ஆபத்து",
+	"அவசர உதவி", "காப்பாற்று", "கொலை",
+	// Tanglish
+	"saaga", "saaganum", "suicide panna", "koluthukittu", "maranichiduven",
+	"ragging panr", "ragging pann", "ragging nadak", "thunpuruth", "miratt",
+	"adichut", "adikkur", "adichanga", "aapathu", "aabadha", "avasaram",
+	"udhavi venum", "help venum", "molest panr", "seethanam", "kaapaath",
+}
+
+// nilaResolveLanguage maps the request language to auto/en/ta/tanglish.
+// "auto" picks Tamil when the question contains Tamil script, else English.
+func nilaResolveLanguage(raw, question string) (string, bool) {
+	lang := strings.ToLower(strings.TrimSpace(raw))
+	if lang == "" || lang == "auto" {
+		for _, r := range question {
+			if r >= 0x0B80 && r <= 0x0BFF {
+				return "ta", true
+			}
+		}
+		return "en", true
+	}
+	switch lang {
+	case "en", "ta", "tanglish":
+		return lang, true
+	}
+	return "", false
 }
 
 // NILAKBEntry is one NILA knowledge-base row.
@@ -581,6 +643,16 @@ func searchNILA(r *http.Request, q string) ([]NILAKBEntry, error) {
 	return out, rows.Err()
 }
 
+func nilaIsEmergency(q string) bool {
+	lower := strings.ToLower(q)
+	for _, kw := range nilaSafetyKeywords {
+		if strings.Contains(lower, kw) {
+			return true
+		}
+	}
+	return false
+}
+
 // NILAAsk handles POST /student/nila/ask.
 func (h *Handler) NILAAsk(w http.ResponseWriter, r *http.Request) {
 	if !h.require(w, r, "student") {
@@ -588,13 +660,33 @@ func (h *Handler) NILAAsk(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		Question string `json:"question"`
+		Language string `json:"language"`
 	}
 	if !h.decode(w, r, &in) {
 		return
 	}
+	rawLang := strings.TrimSpace(in.Language)
+	if rawLang == "" {
+		rawLang = strings.TrimSpace(r.URL.Query().Get("language"))
+	}
 	q := strings.Join(strings.Fields(in.Question), " ")
+	lang, ok := nilaResolveLanguage(rawLang, q)
+	if !ok {
+		phttp.Error(w, http.StatusBadRequest, "language must be auto, en, ta or tanglish")
+		return
+	}
 	if len([]rune(q)) < 3 || len([]rune(q)) > 500 {
 		phttp.Error(w, http.StatusBadRequest, "question must be 3 to 500 characters")
+		return
+	}
+	// Safety-first: deterministic check BEFORE any DB search so emergency
+	// guidance is returned even if the search fails or has zero matches.
+	if nilaIsEmergency(q) {
+		phttp.JSON(w, http.StatusOK, NILAResponse{
+			Matched: false, Emergency: true, Answer: nilaEmergencyAnswer(lang),
+			Related: []NILAKBEntry{}, Question: q, Language: lang,
+			KBMatch: nil, Queued: false,
+		})
 		return
 	}
 	hits, err := searchNILA(r, q)
@@ -602,7 +694,7 @@ func (h *Handler) NILAAsk(w http.ResponseWriter, r *http.Request) {
 		writeWorkflowError(w, err)
 		return
 	}
-	resp := NILAResponse{Question: q, Related: []NILAKBEntry{}}
+	resp := NILAResponse{Question: q, Related: []NILAKBEntry{}, Language: lang}
 	if len(hits) > 0 && hits[0].Score >= nilaMatchThreshold {
 		best := hits[0]
 		resp.Matched = true

@@ -7,7 +7,7 @@
  import { useTabParam } from '@/lib/use-tab-param';
  import { TicketsPanel, ReviewModerationPanel } from '@/features/shared/shared-panels';
  import { KycQueuePanel, SlaQueuePanel, RefundQueuePanel } from './ops-queues';
- import { CreativeQueuePanel, DisputeQueuePanel, ExternalQueuePanel } from './batch3-queues';
+ import { CreativeQueuePanel, DisputeQueuePanel, ExternalQueuePanel, ExternalDisputeQueuePanel } from './batch3-queues';
 import { GrievanceQueuePanel, NilaReviewPanel } from './seconddash-queues';
   import { T, C } from '@/lib/tokens';
  import { LuminaPageShell } from '@/components/ui/student-page-shell';
@@ -16,7 +16,7 @@ import { GrievanceQueuePanel, NilaReviewPanel } from './seconddash-queues';
  import { SponsorCampaignsPanel } from '@/features/shared/sponsor-campaigns-panel';
  import { FlowGuide } from '@/components/flow-guide';
 
- const TABS = ['colleges', 'guides', 'sponsor-campaigns', 'questions', 'reviews', 'kyc', 'sla', 'refunds', 'creatives', 'disputes', 'external', 'grievances', 'nila'] as const;
+ const TABS = ['colleges', 'guides', 'sponsor-campaigns', 'questions', 'reviews', 'kyc', 'sla', 'refunds', 'creatives', 'disputes', 'external', 'external-disputes', 'grievances', 'nila'] as const;
 
  export function SupportArea() {
    const gate = useRoleGate('support');
@@ -46,6 +46,7 @@ import { GrievanceQueuePanel, NilaReviewPanel } from './seconddash-queues';
        {tab === 'creatives' && <CreativeQueuePanel />}
        {tab === 'disputes' && <DisputeQueuePanel />}
        {tab === 'external' && <ExternalQueuePanel />}
+       {tab === 'external-disputes' && <ExternalDisputeQueuePanel mode="support" />}
        {tab === 'grievances' && <GrievanceQueuePanel />}
        {tab === 'nila' && <NilaReviewPanel />}
      </LuminaPageShell>

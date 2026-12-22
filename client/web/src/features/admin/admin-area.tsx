@@ -38,6 +38,8 @@ import { CourseCatalogPanel } from './course-catalog-panel';
  import { CollegeManagementPanel } from './college-management-panel';
 import { SponsorCampaignsPanel } from '@/features/shared/sponsor-campaigns-panel';
 import { FlowGuide } from '@/components/flow-guide';
+import { ExternalQueuePanel, ExternalDisputeQueuePanel } from '@/features/support/batch3-queues';
+import { NilaReviewPanel } from '@/features/support/seconddash-queues';
  import { useSupportTickets } from '../support/hooks';
 import { Card, Btn, Modal, TInput, InfoButton } from '@/components/ui';
 import { I } from '@/components/ui/icons';
@@ -52,7 +54,7 @@ import { ADMIN_HELP } from './help-content';
   // degree + branch + shortform vocabulary colleges pick from. It sits next to
   // 'categories' in the sidebar for the same reason: both are definition tables
   // the platform owns and a college may only choose from.
-  const TABS = ['overview', 'students', 'colleges', 'catalog', 'applications', 'payments', 'trust', 'pricing', 'contracts', 'growth', 'sponsor-campaigns', 'schema', 'categories', 'courses', 'guideverification', 'guide-routing', 'reviews', 'questions', 'partners', 'requests', 'analytics', 'incidents', 'audit-log', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla', 'site-guide-agreement'] as const;
+  const TABS = ['overview', 'students', 'colleges', 'catalog', 'applications', 'payments', 'trust', 'pricing', 'contracts', 'growth', 'sponsor-campaigns', 'schema', 'categories', 'courses', 'guideverification', 'guide-routing', 'reviews', 'questions', 'partners', 'requests', 'analytics', 'incidents', 'audit-log', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla', 'site-guide-agreement', 'external-approvals', 'external-disputes', 'nila-unanswered'] as const;
   // Legacy flat ?tab= ids → hub { tab, sub } destinations (College Hub and
   // Catalog & Schema). Kept in TABS so deep links resolve before redirect.
   const LEGACY_TAB_REDIRECT: Record<string, { tab: string; sub: string }> = {
@@ -283,6 +285,10 @@ export function AdminArea() {
           </div>
         )}
  
+        {tab === 'external-approvals' && <ExternalQueuePanel mode="admin" />}
+        {tab === 'external-disputes' && <ExternalDisputeQueuePanel />}
+        {tab === 'nila-unanswered' && <NilaReviewPanel />}
+
         {tab === 'payments' && (
           <div className="space-y-5">
             <div className="flex items-center gap-1">

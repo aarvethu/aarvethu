@@ -59,25 +59,36 @@ func agreementsWithHash() []LegalAgreement {
 	return out
 }
 
-// guideAgreements binds G01–G13 identifiers. Full text/version hashes are
-// recorded per acceptance; the PDF itself is not committed in this repo.
+// guideAgreements binds G01–G13 identifiers to the Guide_Terms.pdf (v1.0)
+// titles and mandatory declaration wording. Every checkbox starts unchecked;
+// text/version hashes are recorded per acceptance.
 var guideAgreements = []LegalAgreement{
-	{ID: "G01", Title: "Guide Terms G01", Version: "v1"},
-	{ID: "G02", Title: "Guide Terms G02", Version: "v1"},
-	{ID: "G03", Title: "Guide Terms G03", Version: "v1"},
-	{ID: "G04", Title: "Guide Terms G04", Version: "v1"},
-	{ID: "G05", Title: "Guide Terms G05", Version: "v1"},
-	{ID: "G06", Title: "Guide Terms G06", Version: "v1"},
-	{ID: "G07", Title: "Guide Terms G07", Version: "v1"},
-	{ID: "G08", Title: "Guide Terms G08", Version: "v1"},
-	{ID: "G09", Title: "External admission declaration", Version: "v1", Required: true,
-		Note: "Mandatory before submitting an external admission."},
-	{ID: "G10", Title: "Guide Terms G10", Version: "v1"},
-	{ID: "G11", Title: "Guide Terms G11", Version: "v1",
-		Note: "Optional marketing consent is recorded separately and never bundled."},
-	{ID: "G12", Title: "Guide Terms G12", Version: "v1"},
-	{ID: "G13", Title: "Acceptance history and records", Version: "v1",
-		Note: "Downloadable acceptance history."},
+	{ID: "G01", Title: "Partnership enquiry", Version: "v1",
+		Note: "I confirm the accuracy and authority of my submission and consent to contact concerning this enquiry."},
+	{ID: "G02", Title: "Registration and account security", Version: "v1",
+		Note: "I accept the Student Guide Terms and Conditions. I acknowledge the Privacy Notice."},
+	{ID: "G03", Title: "KYC and data protection undertaking", Version: "v1",
+		Note: "I certify that my submitted information and documents are genuine. I authorise verification for the stated purposes. I accept the Student Data Protection and Legal Responsibility Undertaking."},
+	{ID: "G04", Title: "Guide engagement and code of conduct", Version: "v1",
+		Note: "I accept the Guide Engagement Agreement and Code of Conduct. I accept the separately displayed, approved commercial schedule."},
+	{ID: "G05", Title: "College mapping and authorisation", Version: "v1",
+		Note: "I certify the accuracy of this mapping and will not misrepresent institutional authorisation."},
+	{ID: "G06", Title: "Payment, credits and refunds", Version: "v1",
+		Note: "I have reviewed and accept the displayed price, validity, payment and refund conditions. I authorise this specific payment."},
+	{ID: "G07", Title: "Student lead confidentiality and restricted use", Version: "v1",
+		Note: "I will use this student’s permitted information solely for authorised admission assistance. I accept the confidentiality, restricted-use and legal responsibility obligations. I accept the displayed credit deduction, if applicable."},
+	{ID: "G08", Title: "Student invitations and assisted applications", Version: "v1",
+		Note: "I confirm that I will act only within the student’s recorded authorisation. I will not submit final consent, acceptance or payment on behalf of the student."},
+	{ID: "G09", Title: "External admission claim", Version: "v1", Required: true,
+		Note: "I certify that the admission and uploaded proof are genuine and not knowingly duplicated. I confirm that the student has authorised linking to the correct account. I accept the displayed claim-specific credit reservation and reversal rules."},
+	{ID: "G10", Title: "Offers, quotes and promotions", Version: "v1",
+		Note: "I certify that the offer is accurate, authorised and not misleading."},
+	{ID: "G11", Title: "Staff access and confidentiality", Version: "v1",
+		Note: "Guide owner: I accept responsibility for authorised staff access and compliance. Staff member: I accept the confidentiality, restricted-use and conduct obligations applicable to my access."},
+	{ID: "G12", Title: "Dedicated Guide assignment", Version: "v1",
+		Note: "I accept the displayed Dedicated Guide scope, duration, service obligations and commercial schedule."},
+	{ID: "G13", Title: "Enforcement, suspension and legal remedies", Version: "v1",
+		Note: "I accept the Suspension, Termination, Dispute and Legal Remedies Policy."},
 }
 
 func validAgreement(id string) (LegalAgreement, bool) {
@@ -338,7 +349,7 @@ func (r *Repository) ExternalProofKey(ctx context.Context, tx pgx.Tx, id string)
 
 // RunExternalSweep runs the Day 3/6 reminders and Day 7 auto-reject sweep on a
 // fixed interval. Safe to run repeatedly.
-func RunExternalSweep(ctx context.Context, pool *pgxpool.Pool, every time.Duration) {
+func RunExternalSweep(ctx context.Context, pool *pgxpool.Pool, store objectStore, every time.Duration) {
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
@@ -351,6 +362,16 @@ func RunExternalSweep(ctx context.Context, pool *pgxpool.Pool, every time.Durati
 				continue
 			}
 			_, _ = tx.Exec(ctx, `SELECT * FROM crm.fn_sweep_external_admissions()`)
+			if store != nil {
+				repo := NewRepository()
+				if expired, qerr := repo.ListExpiredProofs(ctx, tx); qerr == nil {
+					for _, e := range expired {
+						if store.Delete(ctx, e.Key) == nil {
+							_, _ = repo.PurgeExternalProof(ctx, tx, e.ID)
+						}
+					}
+				}
+			}
 			_ = tx.Commit(ctx)
 		}
 	}
@@ -362,6 +383,11 @@ func (h *Handler) RegisterDec31(r chi.Router) {
 	r.Get("/college/external-admissions", h.ListCollegeExternalAdmissions)
 	r.Post("/college/external-admissions/{id}/proof", h.UploadExternalProof)
 	r.Get("/college/external-admissions/{id}/proof-url", h.PayerProofURL)
+
+	r.Post("/guide/external-admissions/submit", h.SubmitExternalAdmissionV2)
+	r.Get("/guide/external-admissions", h.ListPayerExternalAdmissions)
+	r.Post("/guide/external-admissions/{id}/proof", h.UploadExternalProof)
+	r.Get("/guide/external-admissions/{id}/proof-url", h.PayerProofURL)
 
 	r.Post("/student/external-admissions/{id}/confirm-link", h.ConfirmExternalLink)
 	r.Post("/student/external-admissions/{id}/dispute", h.DisputeExternalLink)
@@ -638,6 +664,17 @@ func (h *Handler) ListCollegeExternalAdmissions(w http.ResponseWriter, r *http.R
 	if !h.require(w, r, "college") {
 		return
 	}
+	h.listPayerExternalAdmissions(w, r)
+}
+
+func (h *Handler) ListPayerExternalAdmissions(w http.ResponseWriter, r *http.Request) {
+	if !h.require(w, r, "guide", "college") {
+		return
+	}
+	h.listPayerExternalAdmissions(w, r)
+}
+
+func (h *Handler) listPayerExternalAdmissions(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.repo.ListPayerExternalAdmissions(r.Context(), pmw.GetTx(r.Context()), pmw.GetUserID(r.Context()))
 	if err != nil {
 		phttp.WriteError(w, err)

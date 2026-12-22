@@ -31,6 +31,11 @@ export function WalletTab() {
           <p className="mt-2 text-3xl font-bold">
             <AnimatedNumber value={wallet.data?.balance ?? 0} /> credits
           </p>
+          {(wallet.data?.reserved ?? 0) > 0 && (
+            <p className="mt-2 text-sm font-semibold text-amber-700">
+              +{wallet.data?.reserved} Under Review (reserved for external admission claim)
+            </p>
+          )}
         </StudentCardHeader>
         <StudentCardContent>
           {(wallet.error || topup.error) && (
@@ -51,6 +56,14 @@ export function WalletTab() {
                   <p className="text-[11px] text-lumina-muted-foreground">
                     {new Date(t.created_at).toLocaleString()}
                   </p>
+                  {(() => {
+                    const m = /revised expiry (\d{4}-\d{2}-\d{2})/.exec(t.note ?? "");
+                    return m ? (
+                      <p className="text-[11px] font-medium text-lumina-foreground">
+                        Revised expiry: {m[1]}
+                      </p>
+                    ) : null;
+                  })()}
                 </div>
                 <StudentBadge variant={t.amount > 0 ? "success" : "warning"}>
                   {t.amount > 0 ? "+" : ""}

@@ -642,7 +642,7 @@ func (r *Repository) ResolveDispute(ctx context.Context, tx pgx.Tx, id, status, 
 
 // ListExternalForSupport returns one keyset page of guide-submitted external
 // admissions awaiting review (oldest first) and the next-page cursor.
-func (r *Repository) ListExternalForSupport(ctx context.Context, tx pgx.Tx, limit int, cursor string) ([]ExternalAdmission, string, error) {
+func (r *Repository) ListExternalForSupport(ctx context.Context, tx pgx.Tx, limit int, cursor, status string) ([]ExternalAdmission, string, error) {
 	curTime, curID, err := cursorBounds(cursor)
 	if err != nil {
 		return nil, "", err
@@ -654,10 +654,14 @@ func (r *Repository) ListExternalForSupport(ctx context.Context, tx pgx.Tx, limi
 		       COALESCE(to_char(reviewed_at, 'YYYY-MM-DD HH24:MI'), ''),
 		       review_reason, created_at
 		  FROM crm.guide_external_admissions
-		 WHERE status = 'pending'
+		 WHERE (
+		        $4::text = 'all'
+		        OR ($4::text = 'active' AND status IN ('pending', 'needs_proof', 'support_verified'))
+		        OR status = $4::text
+		       )
 		   AND ($1::timestamptz IS NULL OR (created_at, id) > ($1::timestamptz, $2::uuid))
 		 ORDER BY created_at ASC, id ASC
-		 LIMIT $3`, curTime, curID, limit+1)
+		 LIMIT $3`, curTime, curID, limit+1, status)
 	if err != nil {
 		return nil, "", err
 	}
