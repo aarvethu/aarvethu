@@ -1,5 +1,14 @@
 # AARVETHU — Unresolved Business Decisions (External Admission Verification & Student Benefits)
 
+> **Superseded 2026-12-31 (ADR-0003).** D-3, D-5, D-7 and D-9 below are resolved and
+> the loose/optional readings no longer apply. Canonical rules live in
+> `docs/decisions/ADR-0003-dec31-external-admission-and-guide-terms.md`: pre-link
+> student authorization (7-day timeout, Day 3/6 reminders, Day 7 auto-reject +
+> refund); refunds restore `GREATEST(original_expiry, refund_date + 30 days)`;
+> mandatory proof (PDF/JPG/PNG ≤ 5 MB, private R2, declaration `v1` unchecked);
+> all 13 Second Dashboard modules, zero sample data, separate Academic Grievance,
+> 11 verified `.gov.in` links and zero-ML NILA AI from `NILA_500.xlsx`.
+
 **Purpose:** separate what is confirmed, what the code currently does, what
 engineering recommends, and what management must decide before implementation.
 

@@ -277,12 +277,15 @@ func (h *Handler) SearchColleges(w http.ResponseWriter, r *http.Request) {
 			f.Limit = n
 		}
 	}
-	// If no limit specified, default to 100 (search page shows all verified colleges).
-	if f.Limit == 0 {
-		f.Limit = 100
+	if v := q.Get("offset"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			f.Offset = n
+		}
 	}
+	// Limit clamps to 1..100 (default 100), offset >= 0.
+	f = NormalizeSearchFilters(f)
 
-	cards, err := h.svc.SearchColleges(r.Context(), tx, f)
+	cards, total, err := h.svc.SearchColleges(r.Context(), tx, f)
 	if err != nil {
 		phttp.WriteError(w, err)
 		return
@@ -292,10 +295,23 @@ func (h *Handler) SearchColleges(w http.ResponseWriter, r *http.Request) {
 		cards = []CollegeCard{}
 	}
 	phttp.PublicCache(w)
-	phttp.JSON(w, http.StatusOK, map[string]interface{}{
-		"colleges": cards,
-		"count":    len(cards),
+	phttp.JSON(w, http.StatusOK, SearchCollegesResponse{
+		Colleges: cards,
+		Count:    len(cards),
+		Total:    total,
+		Limit:    f.Limit,
+		Offset:   f.Offset,
 	})
+}
+
+// SearchCollegesResponse is the GET /colleges JSON envelope. total counts every
+// college matching the filters before limit/offset, for pagination.
+type SearchCollegesResponse struct {
+	Colleges []CollegeCard `json:"colleges"`
+	Count    int           `json:"count"`
+	Total    int           `json:"total"`
+	Limit    int           `json:"limit"`
+	Offset   int           `json:"offset"`
 }
 
 // normalizeOwnership maps the search-sidebar "Ownership" labels (lib/india.ts

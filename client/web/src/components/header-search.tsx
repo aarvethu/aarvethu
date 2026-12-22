@@ -40,19 +40,20 @@ export function HeaderSearch() {
     >
       <I.Search size={16} color={T.muted} className="shrink-0" />
       <input
+        type="search"
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && submit()}
         placeholder="Search colleges, courses or cities…"
         aria-label="Search colleges"
-        className="flex-1 min-w-0 bg-transparent text-sm outline-none"
+        className="flex-1 min-w-0 truncate bg-transparent text-sm outline-none"
         style={{ color: T.ink }}
       />
       <button
         type="button"
         onClick={submit}
         aria-label="Search"
-        className="shrink-0"
+        className="shrink-0 inline-flex h-7 w-7 items-center justify-center rounded-lg"
         style={{ color: T.action }}
       >
         <I.ArrowR size={15} />

@@ -70,6 +70,12 @@
   padding-top: 0;
 }
 
+/* Student dock shell (role-has-bottom-nav): the mobile tab bar covers the
+   shell's bottom padding, so docked consoles trim to pb-6 (§3.8a box model). */
+.role-has-bottom-nav .lumina-page-shell {
+  padding-bottom: 1.5rem;
+}
+
 /* Landing "How it works" band (user-directed 2026-10-04): scoped royal-blue
    content palette, mirroring T.trust (#0052CC = 216 100% 40%) exactly as
    `.college-canvas` scopes its own. Applied to the section root so every

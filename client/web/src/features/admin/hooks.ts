@@ -32,6 +32,24 @@ export interface CollegeRow {
   rating: number;
   score: number;
   completion: number;
+  listing_type?: 'verified_partner' | 'information_listing';
+  source_provenance?: string;
+  is_published?: boolean;
+  completion_percent?: number;
+}
+
+export interface AdminCollegesParams {
+  q?: string;
+  listing_type?: 'verified_partner' | 'information_listing';
+  partner_status?: string;
+  published?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+export interface AdminCollegesResponse {
+  colleges: CollegeRow[];
+  total: number;
 }
  
  export interface StudentRow {
@@ -77,10 +95,22 @@ export interface CollegeRow {
    });
  }
  
-export function useAdminColleges(enabled = true) {
-   return useQuery<{ colleges: CollegeRow[] }>({
-     queryKey: ['admin-colleges'],
-     queryFn: () => api(`/admin/colleges`),
+export function adminCollegesQuery(params: AdminCollegesParams = {}): string {
+   const qs = new URLSearchParams();
+   if (params.q) qs.set('q', params.q);
+   if (params.listing_type) qs.set('listing_type', params.listing_type);
+   if (params.partner_status) qs.set('partner_status', params.partner_status);
+   if (params.published !== undefined) qs.set('published', String(params.published));
+   if (params.limit !== undefined) qs.set('limit', String(params.limit));
+   if (params.offset !== undefined && params.offset > 0) qs.set('offset', String(params.offset));
+   const s = qs.toString();
+   return s ? `/admin/colleges?${s}` : `/admin/colleges`;
+ }
+
+export function useAdminColleges(params: AdminCollegesParams = {}, enabled = true) {
+   return useQuery<AdminCollegesResponse>({
+     queryKey: ['admin-colleges', params],
+     queryFn: () => api(adminCollegesQuery(params)),
      enabled,
    });
  }
@@ -204,6 +234,10 @@ export interface CreateCollegeInput {
   rep_designation?: string;
   rep_email?: string;
   rep_mobile?: string;
+  listing_type?: 'verified_partner' | 'information_listing';
+  source_provenance?: string;
+  last_checked_at?: string;
+  publish?: boolean;
 }
 
 export function useCreateCollegeAccount() {
@@ -1238,5 +1272,47 @@ export function useModerateSponsorCampaign() {
       qc.invalidateQueries({ queryKey: ['college-sponsor-campaigns'] });
       qc.invalidateQueries({ queryKey: ['college-sponsor'] });
     },
+  });
+}
+
+export interface AdminAuditRow {
+  id: string;
+  user_email: string | null;
+  role: string | null;
+  action: string;
+  resource: string;
+  result: string;
+  created_at: string;
+}
+
+export function useAdminAuditLog(filter: { q?: string; role?: string; result?: string } = {}, enabled = true) {
+  const params = new URLSearchParams();
+  if (filter.q) params.set('q', filter.q);
+  if (filter.role) params.set('role', filter.role);
+  if (filter.result) params.set('result', filter.result);
+  const qs = params.toString();
+  return useQuery<{ audit_log: AdminAuditRow[]; total: number }>({
+    queryKey: ['admin-audit-log', qs],
+    queryFn: () => api(`/admin/audit-log${qs ? `?${qs}` : ''}`),
+    enabled,
+  });
+}
+
+export interface AdminQuestionRow {
+  id: string;
+  from_email: string;
+  to_user_email: string;
+  to_college_id: string;
+  subject: string;
+  message: string;
+  status: string;
+  created_at: string;
+}
+
+export function useAdminQuestions(enabled = true) {
+  return useQuery<{ questions: AdminQuestionRow[] }>({
+    queryKey: ['admin-questions'],
+    queryFn: () => api('/admin/questions'),
+    enabled,
   });
 }

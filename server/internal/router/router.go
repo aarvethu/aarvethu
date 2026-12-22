@@ -298,6 +298,13 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		v4opsHandler := v4ops.NewHandler(v4ops.NewRepository())
 		v4opsHandler.Routes(r)
 		v4opsHandler.RegisterBatch3(r)
+
+		// Dec 31 external-admission workflow (ADR-0003): proof upload to
+		// private R2, two-step review, pre-link consent, G01–G13 register.
+		v4opsHandler.SetObjectStore(r2Svc)
+		v4opsHandler.RegisterDec31(r)
+		v4opsHandler.RegisterSecondDashboard(r)
+		go v4ops.RunExternalSweep(context.Background(), pool, 15*time.Minute)
 	})
 
 	// Graceful shutdown: drain the incident writer before the realtime hub so

@@ -179,21 +179,16 @@ function ProfileBody() {
       {/* Header band */}
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
+          <p className="mb-1 text-xs font-medium text-lumina-muted-foreground">Dashboard / Profile</p>
           <h1 className="text-2xl font-bold text-lumina-foreground">My Profile</h1>
-          <p className="mt-0.5 text-sm text-lumina-muted-foreground">
-            Manage your details, preferences and account settings.
-          </p>
         </div>
-        <p className="text-xs font-medium" style={{ color: C.body }}>
-          Dashboard <span style={{ color: C.body }}>/</span> Profile
-        </p>
       </div>
 
       {/* Mobile section chips (<lg) — the horizontal chip-strip pattern every
           mobile app uses for section switching (G10). Desktop keeps the left-rail
           vertical nav (hidden below lg). */}
       <div
-        className="sticky z-10 -mx-1 rounded-2xl border border-lumina-border bg-lumina-card/95 p-1.5 shadow-sm backdrop-blur lg:hidden"
+        className="sticky z-10 -mx-1 rounded-2xl border border-lumina-border bg-lumina-card/95 p-2 shadow-sm backdrop-blur lg:hidden"
         style={{ top: 'var(--role-header-h, calc(3.75rem + env(safe-area-inset-top)))' }}
       >
         <SlidingTabStrip

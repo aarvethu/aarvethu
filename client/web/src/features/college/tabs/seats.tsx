@@ -49,10 +49,10 @@ function SeatsRow({ co, onSave, readOnly = false, pending = false }: { co: Cours
     <Card className="p-4">
       <p className="font-semibold text-sm mb-3">{co.name}</p>
       <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 md:grid-cols-4">
-        <Field label="Total seats"><TInput type="number" inputMode="numeric" disabled={readOnly} value={total} onChange={(e) => setTotal(e.target.value)} /></Field>
-        <Field label="Remaining"><TInput type="number" inputMode="numeric" disabled={readOnly} value={remaining} onChange={(e) => setRemaining(e.target.value)} /></Field>
+        <Field label="Total seats"><TInput size="sm" type="number" inputMode="numeric" disabled={readOnly} value={total} onChange={(e) => setTotal(e.target.value)} /></Field>
+        <Field label="Remaining"><TInput size="sm" type="number" inputMode="numeric" disabled={readOnly} value={remaining} onChange={(e) => setRemaining(e.target.value)} /></Field>
         <Field label="Status">
-          <TSelect value={status} disabled={readOnly} onChange={(e) => setStatus(e.target.value)}>
+          <TSelect size="sm" value={status} disabled={readOnly} onChange={(e) => setStatus(e.target.value)}>
             <option value="live_verified">Live verified</option>
             <option value="recently_verified">Recently verified</option>
             <option value="information_only">Information only</option>

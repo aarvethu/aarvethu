@@ -12,7 +12,7 @@
 // The college cards are reused verbatim (Grid = CollegePhotoCard, List =
 // CollegeCardRow) — neither is modified (college-card constraint).
 'use client';
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { T, C } from '@/lib/tokens';
 import { I } from '@/components/ui/icons';
@@ -35,6 +35,8 @@ function fmtMoney(n: number | null | undefined): string {
 
 type View = 'grid' | 'list';
 
+const PAGE_SIZE = 24;
+
 export function StudentSearch() {
   const router = useRouter();
   const sp = useSearchParams();
@@ -42,11 +44,9 @@ export function StudentSearch() {
   const [query, setQuery] = useState(sp.get('query') ?? '');
   const [state, setState] = useState(sp.get('state') ?? '');
   const [ownership, setOwnership] = useState('');
-  // `type` now carries the taxonomy slug (?category=); `legacyType` preserves an
-  // old ?institutionType= deep link (the server still matches the derived
-  // primary mirror). Both ship to the API only when set.
+  // `type` carries the taxonomy slug (?category=); the legacy institutionType
+  // param was redundant with it and is no longer sent.
   const [type, setType] = useState(sp.get('category') ?? '');
-  const [legacyType, setLegacyType] = useState(sp.get('institutionType') ?? '');
   const [courseLevel, setCourseLevel] = useState('');
   // Discipline → degree → branch (migrations 086 + 109). Read from the URL on
   // first load so a search is shareable and a stale link degrades to an empty
@@ -55,7 +55,8 @@ export function StudentSearch() {
   const [discipline, setDiscipline] = useState(sp.get('discipline') ?? '');
   const [degree, setDegree] = useState(sp.get('degree') ?? '');
   const [branch, setBranch] = useState(sp.get('branch') ?? '');
-  const [sort, setSort] = useState('relevance');
+  const [sort, setSort] = useState(sp.get('sort') ?? 'relevance');
+  const [page, setPage] = useState(() => Math.max(1, Number(sp.get('page')) || 1));
   const [minFee, setMinFee] = useState(0);
   const [maxFee, setMaxFee] = useState(FEE_MAX);
   const [hostel, setHostel] = useState(false);
@@ -86,7 +87,6 @@ export function StudentSearch() {
     state: state || undefined,
     ownership: ownership || undefined,
     category: type || undefined,
-    institutionType: legacyType || undefined,
     courseLevel: courseLevel || undefined,
     discipline: discipline || undefined,
     degree: degree || undefined,
@@ -97,17 +97,31 @@ export function StudentSearch() {
     hostel: hostel || undefined,
     openOnly: openOnly || undefined,
     availOnly: availOnly || undefined,
-    limit: 100,
+    limit: PAGE_SIZE,
+    offset: (page - 1) * PAGE_SIZE,
   };
   const { data, isLoading, error } = useColleges(filters);
   const results = data?.colleges ?? [];
+  const total = data?.total ?? data?.count ?? results.length;
+
+  // Keep sort + page shareable in the URL; any filter change resets to page 1.
+  useEffect(() => {
+    const next = new URLSearchParams(sp.toString());
+    if (sort && sort !== 'relevance') next.set('sort', sort); else next.delete('sort');
+    if (page > 1) next.set('page', String(page)); else next.delete('page');
+    const qs = next.toString();
+    if (qs !== sp.toString()) router.replace(`/search${qs ? `?${qs}` : ''}`, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sort, page]);
+  useEffect(() => {
+    setPage(1);
+  }, [query, state, ownership, type, courseLevel, discipline, degree, branch, minFee, maxFee, hostel, openOnly, availOnly]);
 
   const activeCount =
     (query ? 1 : 0) +
     (state ? 1 : 0) +
     (ownership ? 1 : 0) +
     (type ? 1 : 0) +
-    (legacyType ? 1 : 0) +
     (courseLevel ? 1 : 0) +
     (discipline ? 1 : 0) +
     (degree ? 1 : 0) +
@@ -122,7 +136,6 @@ export function StudentSearch() {
   if (state) chips.push({ label: state, clear: () => setState('') });
   if (ownership) chips.push({ label: ownership, clear: () => setOwnership('') });
   if (type) chips.push({ label: type, clear: () => setType('') });
-  if (legacyType) chips.push({ label: legacyType, clear: () => setLegacyType('') });
   if (courseLevel) chips.push({ label: `Course: ${COURSE_LEVELS.find((l) => l.toLowerCase() === courseLevel) ?? courseLevel}`, clear: () => setCourseLevel('') });
   if (discipline) chips.push({ label: discipline, clear: () => { setDiscipline(''); setDegree(''); setBranch(''); } });
   if (degree) chips.push({ label: degree, clear: () => { setDegree(''); setBranch(''); } });
@@ -133,7 +146,7 @@ export function StudentSearch() {
   if (availOnly) chips.push({ label: 'Seats available', clear: () => setAvailOnly(false) });
 
   const clearAll = () => {
-    setQuery(''); setState(''); setOwnership(''); setType(''); setLegacyType('');
+    setQuery(''); setState(''); setOwnership(''); setType('');
     setCourseLevel(''); setDiscipline(''); setDegree(''); setBranch('');
     setMinFee(0); setMaxFee(FEE_MAX);
     setHostel(false); setOpenOnly(false); setAvailOnly(false);
@@ -238,7 +251,7 @@ export function StudentSearch() {
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <p className="text-lg sm:text-xl font-medium" style={{ color: T.ink }}>
-            {isLoading ? '…' : <AnimatedNumber value={results.length} />}{' '}
+            {isLoading ? '…' : <AnimatedNumber value={total} />}{' '}
             <span className="font-medium" style={{ color: C.muted }}>colleges found</span>
           </p>
         </div>
@@ -339,6 +352,16 @@ export function StudentSearch() {
               ))}
             </div>
           )}
+          {!isLoading && !error && total > PAGE_SIZE ? (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm" style={{ color: T.body }}>
+              <span>Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} of {total}</span>
+              <div className="flex items-center gap-2">
+                <Btn variant="outline" disabled={page <= 1} onClick={() => { setPage(page - 1); window.scrollTo({ top: 0 }); }}>Previous</Btn>
+                <span>Page {page} of {Math.max(1, Math.ceil(total / PAGE_SIZE))}</span>
+                <Btn variant="outline" disabled={page * PAGE_SIZE >= total} onClick={() => { setPage(page + 1); window.scrollTo({ top: 0 }); }}>Next</Btn>
+              </div>
+            </div>
+          ) : null}
         </div>
       </div>
 

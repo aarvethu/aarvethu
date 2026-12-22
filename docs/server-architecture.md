@@ -380,7 +380,7 @@ the REST endpoints above remain the fetch/fallback/mutation path.
  | GET | `/admin/questions` | Admin | `?page&limit` | `{questions[], total, page}` | `admin_service.ListQuestions` | Admin questions tab. Paginated. |
  | GET | `/questions/:id` | Student/College/Admin | — | `Question` (with responses) | `question_service.Get` | Target user/college views the question + existing responses |
  | POST | `/questions/:id/responses` | Student/College | `{text}` | `QuestionResponse` | `question_service.Respond` | Target user/college responds to an admin question. Writes to `engagement.question_responses`. |
-  | GET | `/admin/audit-log` | Admin | `?limit&offset&q&role&result` | `{audit_log[], total}` | `admin_repo.ListAuditLog` | §14.5 SA-2 auditlogs. Newest first; `limit` clamped 1–500 (default 100); `q` matches action/resource/actor; `role`/`result` are exact enum matches. The 7-day retention window is enforced by the nightly prune (§5.20). |
+  | GET | `/admin/audit-log` | Admin | `?limit&offset&q&role&result` | `{audit_log[], total}` | `admin_repo.ListAuditLog` | §14.5 SA-2 auditlogs. Newest first; `limit` clamped 1–500 (default 100); `q` matches action/resource/actor; `role`/`result` are exact enum matches. Audit retention follows V4.0 §13 / migration 096: financial, consent, credit, moderation and authentication rows are retained permanently (DELETE refused); non-sensitive operational rows prune only after `AUDIT_LOG_RETENTION_DAYS` (default 1 year, min 30) via the nightly prune (§5.20). |
  | GET | `/support/tickets` | Support/Admin | `?page&limit` | `{tickets[], total, page}` | `support_service.ListTickets` | §14.5 SA-1. Paginated. |
   | POST | `/support/tickets/:id/resolve` | Support/Admin | — | `Ticket` | `support_service.ResolveTicket` | §14.5 SA-1 |
 
@@ -1294,7 +1294,7 @@ drops the retired Clerk `clerk_id` column.
     actualRole}` (user-directed 2026-10-13) so the web Student tab routes the
     user to that role's portal. `MintGoogleSession` resolves by
     `platform.users.google_sub` then the verified email, auto-provisions a
-    student (unusable `!` password marker + 500 credits), links `google_sub`
+    student (unusable `!` password marker; students start at 0 credits, V4.0 §13), links `google_sub`
     (`078_google_student_identity.sql`), sets `email_verified_at`, claims landing
     requests, writes the `Login` audit row (resource `google`), issues cookies and
     returns `{user, access_token, refresh_token}`. Mobile keeps the email-OTP flow
@@ -1304,8 +1304,10 @@ drops the retired Clerk `clerk_id` column.
     shape. Verify has two paths: the primary Firebase path proves the ID token
     against Google's public JWKS (`securetoken@system.gserviceaccount.com`,
     `sign_in_provider='phone'`) and normalizes E.164 to 10 digits; the dev-mock
-    path (user-directed 2026-10-29) accepts a `{mobile, otp}` body when
-    `OTP_MOCK_ENABLED=true` (default, all environments) and `otp` equals
+    path accepts a `{mobile, otp}` body when `OTP_MOCK_ENABLED=true` (default
+    in non-production; production forces it off — `config.go:351`,
+    `mobile_service.go:60`) or when `QA_TEST_ACCOUNTS_ENABLED=true` allows the
+    five seeded QA accounts (`config.go:355,444`), and `otp` equals
     `OTP_DEV_CODE` (default `123456`), stamping the shape-valid mobile directly.
     Both paths then call `fn_stamp_mobile_verified` and re-issue tokens with
     `mv=true`. `FIREBASE_PROJECT_ID` is the only credential; empty → 503 (Firebase

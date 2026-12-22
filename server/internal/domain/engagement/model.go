@@ -32,6 +32,7 @@
  	Text      string `json:"text"`
  	Read      bool   `json:"read"`
  	CreatedAt string `json:"created_at"`
+ 	EventCode string `json:"event_code,omitempty"`
  }
  
  // ChatThread is a chat plus its messages (for both student and college views).

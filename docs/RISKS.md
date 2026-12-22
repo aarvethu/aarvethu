@@ -11,7 +11,7 @@ dated doc that records it.
 
 | ID | Risk | Evidence | Impact | Status |
 |---|---|---|---|---|
-| R-01 | `OTP_MOCK_ENABLED` / `OTP_DEV_CODE=123456` accepted by the student mobile gate, documented as active in all environments | `AGENTS.md` §0.0 / §3.2; `server/internal/domain/identity/mobile_service.go` (DOCUMENTED) | a production student can stamp any shape-valid mobile without SMS | flagged for security review |
+| R-01 | `OTP_MOCK_ENABLED` / `OTP_DEV_CODE=123456` accepted by the student mobile gate; production forces the mock off, except the explicit `QA_TEST_ACCOUNTS_ENABLED` allowlist for five seeded QA accounts | `server/internal/platform/config/config.go:351,355,444`; `server/internal/domain/identity/mobile_service.go:49-60`; `AGENTS.md` §0.0 | dev OTP only in non-production, or for five QA accounts when `QA_TEST_ACCOUNTS_ENABLED=true`; keep the QA flag off after visual QA | mitigated in code; flagged for QA-flag review |
 | R-02 | Checkout, wallet top-up and settlement all run the internal mock gateway (`MOCK_TXN`, no money) | `server/internal/router/router.go:203` `payment.New()` | no real payment; mock data must not be mistaken for real revenue | flagged for production readiness |
 | R-03 | No generated API contract — payload types hand-maintained in all clients; `gen-types` only prints | `Makefile:10-11`, `Makefile:26-41` | a silent DTO rename breaks a client at runtime | Batch 3 |
 | R-04 | Migrations are manual; boot guard is log-only | `Makefile` target note, `docs/DEPLOYMENT.md` §5 (DOCUMENTED) | schema drift reaches production and 500s | documented process, not enforced |

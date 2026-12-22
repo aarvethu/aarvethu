@@ -1,0 +1,150 @@
+'use client';
+// features/student/nila.tsx — NILA AI (Dec 31 Second Dashboard): zero-ML
+// Postgres knowledge-base search. Unmatched questions are scrubbed of PII,
+// queued for support review and listed under "Your pending questions".
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Btn, TInput } from '@/components/ui';
+import { I } from '@/components/ui/icons';
+import { StudentCard } from '@/components/ui/student-card';
+import { StudentPageShell } from '@/components/ui/student-page-shell';
+import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
+import { useRoleGate } from '@/components/need-login';
+import { C, T } from '@/lib/tokens';
+import { api } from '@/lib/api-client';
+
+type KBMatch = { id: number; question: string; answer: string; category?: string };
+type AskResponse = {
+  matched: boolean;
+  answer: string;
+  match?: KBMatch;
+  related: KBMatch[];
+  queued_for_review: boolean;
+  question: string;
+};
+type PendingRow = { id: number; question: string; status: string; created_at: string };
+
+export function NilaAssistant() {
+  const gate = useRoleGate('student');
+  const qc = useQueryClient();
+  const [question, setQuestion] = useState('');
+  const [result, setResult] = useState<AskResponse | null>(null);
+  const [error, setError] = useState('');
+
+  const ask = useMutation({
+    mutationFn: (q: string) =>
+      api<AskResponse>('/student/nila/ask', { method: 'POST', body: JSON.stringify({ question: q }) }),
+    onSuccess: (data) => {
+      setResult(data);
+      setError('');
+      void qc.invalidateQueries({ queryKey: ['nila-unanswered'] });
+    },
+    onError: (e: Error) => setError(e.message || 'Could not ask NILA right now.'),
+  });
+
+  const pending = useQuery({
+    queryKey: ['nila-unanswered'],
+    queryFn: () => api<{ items: PendingRow[] }>('/student/nila/unanswered'),
+    enabled: gate.ready,
+  });
+
+  if (!gate.ready) return gate.gateNode;
+  const rows = pending.data?.items ?? [];
+
+  return (
+    <StudentPageShell>
+      <div className="mb-4 flex items-center gap-2">
+        <span className="rounded-xl bg-lumina-muted p-2" style={{ color: T.trust }}>
+          <I.Lightbulb size={20} />
+        </span>
+        <div>
+          <h1 className="type-h1" style={{ color: T.trust }}>NILA AI</h1>
+          <p className="text-sm" style={{ color: C.body }}>
+            Answers come only from verified AARVETHU knowledge entries. Unmatched questions go to Support.
+          </p>
+        </div>
+      </div>
+
+      <StudentCard className="space-y-3">
+        <form
+          className="flex flex-col gap-2 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const q = question.trim();
+            if (q.length < 3) {
+              setError('Type at least 3 characters.');
+              return;
+            }
+            ask.mutate(q);
+          }}
+        >
+          <TInput
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Ask about admissions, fees, documents or scholarships"
+            maxLength={500}
+            aria-label="Your question"
+          />
+          <Btn type="submit" disabled={ask.isPending} className="shrink-0">
+            {ask.isPending ? 'Asking…' : 'Ask NILA'}
+          </Btn>
+        </form>
+        {error && (
+          <p className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>
+        )}
+      </StudentCard>
+
+      {result && (
+        <StudentCard className="mt-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold" style={{ color: T.trust }}>{result.question}</p>
+            {result.matched ? (
+              <StudentBadge variant="success">Verified answer</StudentBadge>
+            ) : (
+              <StudentBadge variant="warning">Sent for review</StudentBadge>
+            )}
+          </div>
+          <p className="whitespace-pre-line text-sm" style={{ color: C.body }}>{result.answer}</p>
+          {result.related.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: C.faint }}>
+                Related
+              </p>
+              {result.related.map((r) => (
+                <details key={r.id} className="rounded-2xl bg-lumina-muted/50 p-3">
+                  <summary className="cursor-pointer text-sm font-semibold" style={{ color: T.trust }}>
+                    {r.question}
+                  </summary>
+                  <p className="mt-2 whitespace-pre-line text-sm" style={{ color: C.body }}>{r.answer}</p>
+                </details>
+              ))}
+            </div>
+          )}
+        </StudentCard>
+      )}
+
+      <StudentCard className="mt-4 space-y-3">
+        <h2 className="text-sm font-bold uppercase tracking-wide" style={{ color: C.faint }}>
+          Your pending questions
+        </h2>
+        {pending.isLoading ? (
+          <StudentSkeleton className="h-20 rounded-2xl" />
+        ) : rows.length === 0 ? (
+          <p className="text-sm" style={{ color: C.body }}>No questions are waiting for review.</p>
+        ) : (
+          rows.map((r) => (
+            <div key={r.id} className="space-y-1 rounded-2xl bg-lumina-muted/50 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold" style={{ color: T.trust }}>{r.question}</p>
+                <StudentBadge variant={r.status === 'approved' ? 'success' : r.status === 'rejected' ? 'warning' : 'info'}>
+                  {r.status}
+                </StudentBadge>
+              </div>
+              <p className="text-[11px]" style={{ color: C.faint }}>{r.created_at}</p>
+            </div>
+          ))
+        )}
+      </StudentCard>
+    </StudentPageShell>
+  );
+}

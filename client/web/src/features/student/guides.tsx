@@ -25,6 +25,7 @@ import {
   useCreateGuidanceRequest,
   usePublicGuideOffers,
   useReviewGuide,
+  useGuideVerdict,
   useSetGuideAccess,
   useStudentGuide,
   useSwitchGuide,
@@ -50,6 +51,9 @@ export function StudentGuides() {
   const cancel = useCancelGuidanceRequest();
   const switchGuide = useSwitchGuide();
   const review = useReviewGuide();
+  const verdict = useGuideVerdict();
+  const [verdictRequest, setVerdictRequest] = useState<string>();
+  const [verdictNote, setVerdictNote] = useState("");
 
   const [collegeQuery, setCollegeQuery] = useState("");
   const [college, setCollege] = useState<{ id: string; name: string } | null>(
@@ -350,6 +354,63 @@ export function StudentGuides() {
                   >
                     Switch guide
                   </Btn>
+                )}
+                {r.status === "completed" && r.guide_id && (
+                  verdictRequest === r.id ? (
+                    <div className="mt-3 space-y-2 rounded-2xl bg-lumina-secondary p-3">
+                      <TInput
+                        size="sm"
+                        value={verdictNote}
+                        onChange={(event) => setVerdictNote(event.target.value)}
+                        placeholder="Reason for rejection"
+                      />
+                      <div className="flex gap-2">
+                        <Btn
+                          size="sm"
+                          tone="danger"
+                          disabled={verdict.isPending || !verdictNote.trim()}
+                          onClick={() =>
+                            verdict.mutate(
+                              { guideId: r.guide_id!, verdict: "reject", notes: verdictNote },
+                              {
+                                onSuccess: () => {
+                                  setVerdictRequest(undefined);
+                                  setVerdictNote("");
+                                },
+                              },
+                            )
+                          }
+                        >
+                          Submit reject
+                        </Btn>
+                        <Btn size="sm" variant="ghost" onClick={() => setVerdictRequest(undefined)}>
+                          Cancel
+                        </Btn>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-3 flex gap-2">
+                      <Btn
+                        size="sm"
+                        variant="outline"
+                        disabled={verdict.isPending}
+                        onClick={() =>
+                          verdict.mutate({ guideId: r.guide_id!, verdict: "approve", notes: "" })
+                        }
+                      >
+                        Accept
+                      </Btn>
+                      <Btn
+                        size="sm"
+                        variant="outline"
+                        tone="danger"
+                        disabled={verdict.isPending}
+                        onClick={() => setVerdictRequest(r.id)}
+                      >
+                        Reject
+                      </Btn>
+                    </div>
+                  )
                 )}
                 {r.status === "completed" && r.guide_id && reviewRequest !== r.id && (
                   <Btn

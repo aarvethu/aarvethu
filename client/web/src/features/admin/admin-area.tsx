@@ -6,7 +6,7 @@
   // Admin-role only (reference dispatch: role === "admin" → AdminArea).
   // Reviews/questions reuse shared panels — single source, no duplication (§6.3a).
  'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useRoleGate } from '@/components/need-login';
 import { useTabParam } from '@/lib/use-tab-param';
@@ -30,11 +30,13 @@ import { CategoriesPanel } from './categories-panel';
 import { CourseCatalogPanel } from './course-catalog-panel';
  import { GuideVerificationsPanel } from './guide-verifications-panel';
  import { IncidentsPanel } from './incidents-panel';
+ import { AuditLogPanel } from './audit-log-panel';
+ import { SentQuestionsPanel } from './sent-questions-panel';
  import { UsersPanel } from './users-panel';
  import { LoginAttemptsPanel } from './login-attempts-panel';
  import { SitePagesPanel } from './site-pages/site-pages-panel';
  import { CollegeManagementPanel } from './college-management-panel';
-import { SponsorCampaignsPanel } from './sponsor-campaigns-panel';
+import { SponsorCampaignsPanel } from '@/features/shared/sponsor-campaigns-panel';
 import { FlowGuide } from '@/components/flow-guide';
  import { useSupportTickets } from '../support/hooks';
 import { Card, Btn, Modal, TInput, InfoButton } from '@/components/ui';
@@ -50,7 +52,17 @@ import { ADMIN_HELP } from './help-content';
   // degree + branch + shortform vocabulary colleges pick from. It sits next to
   // 'categories' in the sidebar for the same reason: both are definition tables
   // the platform owns and a college may only choose from.
-  const TABS = ['overview', 'students', 'colleges', 'applications', 'payments', 'trust', 'pricing', 'contracts', 'growth', 'sponsor-campaigns', 'schema', 'categories', 'courses', 'guideverification', 'guide-routing', 'reviews', 'questions', 'partners', 'requests', 'analytics', 'incidents', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla', 'site-guide-agreement'] as const;
+  const TABS = ['overview', 'students', 'colleges', 'catalog', 'applications', 'payments', 'trust', 'pricing', 'contracts', 'growth', 'sponsor-campaigns', 'schema', 'categories', 'courses', 'guideverification', 'guide-routing', 'reviews', 'questions', 'partners', 'requests', 'analytics', 'incidents', 'audit-log', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla', 'site-guide-agreement'] as const;
+  // Legacy flat ?tab= ids → hub { tab, sub } destinations (College Hub and
+  // Catalog & Schema). Kept in TABS so deep links resolve before redirect.
+  const LEGACY_TAB_REDIRECT: Record<string, { tab: string; sub: string }> = {
+    requests: { tab: 'colleges', sub: 'requests' },
+    'guide-routing': { tab: 'colleges', sub: 'guide-routing' },
+    categories: { tab: 'catalog', sub: 'categories' },
+    courses: { tab: 'catalog', sub: 'courses' },
+    schema: { tab: 'catalog', sub: 'schema' },
+    'sponsor-campaigns': { tab: 'catalog', sub: 'sponsor-campaigns' },
+  };
  const FUNNEL_STAGES = ['submitted', 'under_review', 'shortlisted', 'offer', 'confirmed'];
  
 export function AdminArea() {
@@ -59,6 +71,15 @@ export function AdminArea() {
   // ?tab= is the single source of truth — the role-shell sidebar (navMode
   // 'tab') pushes ?tab=<id>, and the in-page tab bar writes the same param.
   const { active: tab, setTab } = useTabParam(TABS, 'overview');
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const sub = searchParams.get('sub') ?? '';
+  useEffect(() => {
+    const dest = LEGACY_TAB_REDIRECT[tab];
+    if (dest) {
+      router.replace(`?tab=${dest.tab}&sub=${dest.sub}`, { scroll: false });
+    }
+  }, [tab, router]);
  
    // Modals
    const [suspendTarget, setSuspendTarget] = useState<{ type: string; email?: string; id?: string } | null>(null);
@@ -74,7 +95,7 @@ export function AdminArea() {
    const { data: overview } = useAdminOverview(queryEnabled);
    const { data: funnel } = useAdminFunnel(queryEnabled);
    const { data: recent } = useAdminRecentApps(queryEnabled);
-   const { data: colleges } = useAdminColleges(queryEnabled);
+   const { data: colleges } = useAdminColleges({ limit: 200 }, queryEnabled);
    const { data: students } = useAdminStudents(queryEnabled);
    const { data: applications } = useAdminApplications(queryEnabled);
    const { data: payments } = useAdminPayments(queryEnabled);
@@ -124,7 +145,7 @@ export function AdminArea() {
        {pendingColleges.length > 0 && (
          <div className="mb-4 flex items-center gap-2">
            <button
-             onClick={() => setTab('colleges')}
+             onClick={() => router.push('?tab=colleges&sub=directory', { scroll: false })}
              className="flex-1 text-left rounded-xl p-3 flex items-center gap-2"
              style={{ background: '#E11D4814', border: '1px solid #E11D4844' }}
            >
@@ -224,7 +245,7 @@ export function AdminArea() {
          </div>
        )}
  
-       {tab === 'colleges' && (
+       {tab === 'colleges' && (sub === '' || sub === 'directory') && (
          <div className="space-y-3">
            <div className="flex flex-wrap items-center gap-1">
              <p className="text-sm font-bold">Colleges</p>
@@ -317,9 +338,17 @@ export function AdminArea() {
        {tab === 'trust' && <TrustPanel />}
       {tab === 'pricing' && <PricingPanel />}
       {tab === 'contracts' && <PartnerContractsPanel />}
+      {/* College Hub sub-tabs + legacy flat ids (redirected above) */}
+      {tab === 'colleges' && sub === 'requests' && <PartnerRequestsPanel />}
+      {tab === 'colleges' && sub === 'guide-routing' && <GuideRoutingPanel />}
       {tab === 'guide-routing' && <GuideRoutingPanel />}
       {tab === 'growth' && <GrowthPanel />}
-       {tab === 'sponsor-campaigns' && <SponsorCampaignsPanel enabled={queryEnabled} />}
+      {/* Catalog & Schema sub-tabs + legacy flat ids (redirected above) */}
+      {tab === 'catalog' && sub === 'categories' && <CategoriesPanel />}
+      {tab === 'catalog' && sub === 'courses' && <CourseCatalogPanel enabled={queryEnabled} />}
+      {tab === 'catalog' && sub === 'schema' && <ProfileSchemaPanel />}
+      {tab === 'catalog' && sub === 'sponsor-campaigns' && <SponsorCampaignsPanel />}
+       {tab === 'sponsor-campaigns' && <SponsorCampaignsPanel />}
       {tab === 'schema' && <ProfileSchemaPanel />}
       {tab === 'categories' && <CategoriesPanel />}
       {tab === 'courses' && <CourseCatalogPanel enabled={queryEnabled} />}
@@ -327,10 +356,11 @@ export function AdminArea() {
         <GuideVerificationsPanel enabled={queryEnabled} />
       )}
       {tab === 'reviews' && <ReviewModerationPanel />}
-       {tab === 'questions' && <TicketsPanel />}
+       {tab === 'questions' && (<><TicketsPanel /><SentQuestionsPanel /></>)}
        {tab === 'partners' && <PartnersPanel />}
        {tab === 'requests' && <PartnerRequestsPanel />}
        {tab === 'incidents' && <IncidentsPanel />}
+       {tab === 'audit-log' && <AuditLogPanel />}
        {tab === 'analytics' && (
          <div className="space-y-3">
            <div className="flex items-center gap-1">

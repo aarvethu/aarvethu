@@ -555,6 +555,17 @@ export function useReviewGuide() {
     onSuccess: () => invalidate(qc, "student-guide"),
   });
 }
+export function useGuideVerdict() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ guideId, verdict, notes }: { guideId: string; verdict: "approve" | "reject"; notes: string }) =>
+      api(`/student/guides/${guideId}/verdict`, {
+        method: "POST",
+        body: JSON.stringify({ verdict, notes }),
+      }),
+    onSuccess: () => invalidate(qc, "student-guide"),
+  });
+}
 export function useStudentGuide(enabled = true) {
   return useQuery<StudentGuideDashboard>({
     queryKey: ["student-guide"],

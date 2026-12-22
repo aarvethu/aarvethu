@@ -325,18 +325,23 @@ export const Modal: React.FC<{
 // trust-blue focus ring (the reported "mingles with bg" bug — never render an
 // input the same color as the page). className is merged so callers can extend
 // instead of clobbering the base styles (props spread last only for value/onChange).
-export const TInput: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = ({ className = '', style, ...props }) => (
+// `size` — 'md' (default, 44px touch target) or 'sm' (compact, dense rows,
+// toolbars, inline tables).
+type TFieldSize = 'sm' | 'md';
+const fieldSize = (s?: TFieldSize) => (s === 'sm' ? 'px-3 py-1.5 min-h-9' : 'px-3 py-2.5 min-h-[44px]');
+
+export const TInput: React.FC<Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> & { size?: TFieldSize }> = ({ className = '', style, size, ...props }) => (
   <input
-    className={`aur-input w-full rounded-xl px-3 py-2.5 text-sm outline-none min-h-[44px] ${className}`}
+    className={`aur-input w-full rounded-xl text-sm outline-none ${fieldSize(size)} ${className}`}
     style={style}
     {...props}
   />
 );
 
 // TSelect — select dropdown. Same Phase A fix as TInput.
-export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = ({ className = '', style, children, ...props }) => (
+export const TSelect: React.FC<Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'size'> & { size?: TFieldSize }> = ({ className = '', style, size, children, ...props }) => (
   <select
-    className={`aur-input w-full rounded-xl px-3 py-2.5 text-sm outline-none min-h-[44px] ${className}`}
+    className={`aur-input w-full rounded-xl text-sm outline-none ${fieldSize(size)} ${className}`}
     style={style}
     {...props}
   >
@@ -677,10 +682,11 @@ export const TSelect: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = 
    return (
      <div className="flex gap-2">
        <TInput
+         size="sm"
          value={v}
          onChange={(e) => setV(e.target.value)}
          placeholder="Type a message…"
-         className="flex-1 !py-2 !text-xs"
+         className="flex-1"
          disabled={disabled}
          onKeyDown={(e) => {
            if (e.key === 'Enter' && v.trim()) send();

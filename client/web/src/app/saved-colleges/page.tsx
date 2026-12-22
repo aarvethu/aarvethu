@@ -5,17 +5,18 @@
  'use client';
  import { useRouter } from 'next/navigation';
  import { useQueries, useQuery } from '@tanstack/react-query';
- import { api } from '@/lib/api-client';
+ import { api, ApiError } from '@/lib/api-client';
  import { fetchCollegeDetail, type CollegeDetail } from '@/hooks/use-college-detail';
  import { useAuth } from '@/lib/auth-context';
  import { Btn, EmptyState } from '@/components/ui';
  import { I } from '@/components/ui/icons';
  import { RoleGate } from '@/components/need-login';
- import { useStudentProfile } from '@/features/student/hooks';
+ import { useStudentProfile, useToggleSave } from '@/features/student/hooks';
  import type { CollegeCard as CollegeCardType } from '@/hooks/use-colleges';
  import { CollegePhotoCard } from '@/components/college-photo-card';
+ import { StudentCard } from '@/components/ui/student-card';
  import { StudentPageShell } from '@/components/ui/student-page-shell';
- import { StudentSkeleton } from '@/components/ui/student-feedback';
+ import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
  
  function SavedCollegesBody() {
    const router = useRouter();
@@ -39,6 +40,11 @@
      })),
    });
    const missingLoading = missingQueries.some((q) => q.isLoading);
+   // Saved ids whose detail returned 404 are unpublished/removed: keep them
+   // visible with a one-tap Remove instead of silently dropping them.
+   const unpublishedIds = missingQueries
+     .map((q, index) => (q.error instanceof ApiError && q.error.status === 404 ? missingIds[index] : null))
+     .filter((id): id is string => id !== null);
    for (const q of missingQueries) {
      const d = q.data as CollegeDetail | undefined;
      if (!d) continue;
@@ -66,6 +72,7 @@
    const savedColleges = savedCollegeIds
      .map((id) => cardById.get(id))
      .filter((c): c is CollegeCardType => !!c);
+   const toggleSave = useToggleSave();
  
    return (
      <StudentPageShell className="space-y-6">
@@ -84,11 +91,33 @@
              <StudentSkeleton key={i} className="h-[340px] rounded-2xl" />
            ))}
          </div>
-       ) : savedColleges.length ? (
-         <div className="aur-college-grid">
-           {savedColleges.map((c) => (
-             <CollegePhotoCard key={c.id} college={c} showHeart />
-           ))}
+       ) : savedColleges.length || unpublishedIds.length ? (
+         <div className="space-y-4">
+           {savedColleges.length ? (
+             <div className="aur-college-grid">
+               {savedColleges.map((c) => (
+                 <CollegePhotoCard key={c.id} college={c} showHeart />
+               ))}
+             </div>
+           ) : null}
+           {unpublishedIds.length ? (
+             <div className="space-y-2">
+               <p className="text-sm font-semibold text-lumina-muted-foreground">Unpublished or removed colleges</p>
+               {unpublishedIds.map((id) => (
+                 <StudentCard key={id} className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+                   <div className="flex flex-wrap items-center gap-2">
+                     <StudentBadge variant="warning">Unpublished</StudentBadge>
+                     <span className="text-sm text-lumina-muted-foreground">
+                       This college is no longer published or has been removed.
+                     </span>
+                   </div>
+                   <Btn variant="outline" tone="danger" size="sm" disabled={toggleSave.isPending} onClick={() => toggleSave.mutate(id)}>
+                     Remove
+                   </Btn>
+                 </StudentCard>
+               ))}
+             </div>
+           ) : null}
          </div>
        ) : (
          <EmptyState

@@ -22,11 +22,12 @@ import { StudentPageShell } from '@/components/ui/student-page-shell';
 import { FlowGuide } from '@/components/flow-guide';
 import { StudentCard } from '@/components/ui/student-card';
 import { MyCampusCard, CertificateTracker, ExternalAdmissionsCard } from './my-campus';
+import { CAMPUS_MODULES, isCampusModuleLive, type CampusModule } from '@/lib/campus-modules';
 import { StudentBadge, StudentSkeleton, studentStatusVariant } from '@/components/ui/student-feedback';
 import { PastelStatTile } from '@/components/ui/student-stats';
 import { useRoleGate } from '@/components/need-login';
 import { hasSessionCookie } from '@/lib/session-cookie';
-import { useStudentProfile } from '@/features/student/hooks';
+import { useStudentProfile, useImportantDates } from '@/features/student/hooks';
 import { useApplications, type ApplicationListItem, useDrafts } from '@/features/admissions/hooks';
 import { STATUS_LABEL } from '@/lib/admissions-constants';
 import { profileCompletionPct } from '@/lib/profile-completion';
@@ -228,6 +229,32 @@ interface JourneyStep {
   href: string;
 }
 
+function DeadlinesCard() {
+  const { data } = useImportantDates();
+  const dates = (data?.important_dates ?? [])
+    .filter((d) => !Number.isNaN(new Date(d.due_date).getTime()) && new Date(d.due_date).getTime() >= Date.now() - 86400000)
+    .sort((a, b) => new Date(a.due_date).getTime() - new Date(b.due_date).getTime())
+    .slice(0, 4);
+  if (dates.length === 0) return null;
+  return (
+    <StudentCard className="p-6">
+      <h2 className="text-sm font-bold uppercase tracking-wide">Key dates</h2>
+      <ul className="mt-3 divide-y divide-lumina-border">
+        {dates.map((d) => (
+          <li key={d.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+            <span className="min-w-0 truncate">
+              {d.link ? (
+                <a href={d.link} className="underline-offset-2 hover:underline">{d.title}</a>
+              ) : d.title}
+            </span>
+            <span className="shrink-0 text-xs" style={{ color: C.faint }}>{fmtDate(d.due_date)}</span>
+          </li>
+        ))}
+      </ul>
+    </StudentCard>
+  );
+}
+
 function JourneyCard({ steps }: { steps: JourneyStep[] }) {
   const router = useRouter();
   const pct = Math.round((steps.filter((s) => s.done).length / steps.length) * 100);
@@ -259,6 +286,48 @@ function JourneyCard({ steps }: { steps: JourneyStep[] }) {
             </button>
           ))}
         </div>
+      </div>
+    </StudentCard>
+  );
+}
+
+function CampusModulesCard() {
+  const router = useRouter();
+  const iconFor = (m: CampusModule) => I[m.icon];
+  return (
+    <StudentCard className="p-5 space-y-4">
+      <div>
+        <h2 className="text-base font-bold" style={{ color: T.ink }}>Student Modules</h2>
+        <p className="text-xs mt-0.5" style={{ color: C.body }}>Everything your AARVETHU student account unlocks</p>
+      </div>
+      <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        {CAMPUS_MODULES.map((m) => {
+          const live = isCampusModuleLive(m);
+          const Icon = iconFor(m);
+          return (
+            <button
+              key={m.key}
+              type="button"
+              disabled={!live}
+              onClick={() => live && m.href && router.push(m.href)}
+              className={`text-left rounded-2xl border p-3 transition-opacity ${live ? 'hover:opacity-80' : 'cursor-default opacity-60'}`}
+              style={{ borderColor: C.border }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="rounded-xl p-2 inline-flex" style={{ backgroundColor: C.bubble }}>
+                  <Icon size={18} color={live ? T.trust : C.muted} />
+                </span>
+                {live ? (
+                  <I.ChevronRight size={14} color={C.faint} />
+                ) : (
+                  <span className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: C.muted }}>Coming soon</span>
+                )}
+              </div>
+              <p className="text-sm font-semibold mt-2" style={{ color: live ? T.ink : C.body }}>{m.label}</p>
+              <p className="text-[11px] mt-0.5" style={{ color: C.faint }}>{m.description}</p>
+            </button>
+          );
+        })}
       </div>
     </StudentCard>
   );
@@ -336,12 +405,15 @@ export function StudentDashboard() {
 
       <ExternalAdmissionsCard />
 
+      <CampusModulesCard />
+
       <div className="grid md:grid-cols-2 lg:grid-cols-8 gap-6">
         <div className="md:col-span-1 lg:col-span-5 space-y-6">
           <ApplicationsCard apps={myApps} />
         </div>
         <div className="md:col-span-1 lg:col-span-3 space-y-6">
           <JourneyCard steps={journeySteps} />
+          <DeadlinesCard />
         </div>
       </div>
       <RecommendedGrid colleges={recommended} />

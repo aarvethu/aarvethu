@@ -79,7 +79,7 @@ Visitor → registration/phone verification → preferences → explore → part
 
 Self-created college → free guidance → external admission outside portal → evidence + student confirmation → admin verification → membership. No internal admission fee, receipt or college admission number is generated for this path.
 
-Own guide referral → student creates own account → referral attribution → partner direct application OR external admission evidence → verification. AARVETHU-sourced external admission has no additional activation fee; independently acquired external student costs 500 guide credits.
+Own guide referral → student creates own account → referral attribution → partner direct application OR external admission evidence → verification. Every external admission activation (AARVETHU-sourced lead, the guide's own student, or College Partner activation) costs 500 credits once from the payer's wallet (guide or college) — never the student (ADR-0003).
 
 
 ## Shared engines
@@ -210,7 +210,7 @@ Non-partner listing: no platform application, seat booking, fee receipt, admissi
 
 ## External admission verification
 
-Guide enters scoped student ID, institution/course/year, admission date, external admission reference if available, fee receipt/admission letter and declaration. Student confirms independently. Admin verifies evidence, checks duplicates and institution identity, requests correction or rejects with reason. Status: submitted → evidence review → student confirmation → approved/rejected. Approved creates verified external admission record (not a fabricated college admission number) and activates membership. AARVETHU-sourced lead: no extra activation fee. Own external student: reserve 500 credits at submission, consume on approval; release on rejection/withdrawal before approval, reverse fraud under policy. Student must already have own account. No external fee refund by AARVETHU; direct to institution.
+Guide or College Partner enters scoped student ID, institution/course/year, admission date, external admission reference if available, mandatory proof (PDF/JPG/PNG ≤ 5 MB, private R2, 3-year retention) and an unchecked declaration (`v1`). Student confirms the link before approval (7-day window; Day 3 and Day 6 reminders; Day 7 auto-reject + refund). Support Admin verifies proof first, then Super Admin decides. Status: pending / needs_proof → support_verified → approved (`verified`) or rejected; Wrong Link / Dispute revokes the wrong link and membership, restores 500 credits to the payer, and never auto-relinks. Approved creates a verified external admission record (not a fabricated college admission number) and activates membership. Every external activation costs 500 credits once, borne by the Guide or College Partner wallet (never the student): AARVETHU-sourced lead, own external student and College Partner activation share this rule (ADR-0003). Rejected/expired refunds restore `GREATEST(original_expiry, refund_date + 30 days)` and show refund + revised expiry in wallet history. Direct AARVETHU admission is free (₹0, auto-membership on confirm). Student must already have own account. No external fee refund by AARVETHU; direct to institution.
 
 
 ## College-specific guide offers
@@ -260,7 +260,8 @@ All amounts INR or equivalent service credits (1 credit = INR 1 service value); 
 | Dedicated guide | Custom college/department agreement; lead/admission/hybrid/package |
 | Student guide request / counselling | Free |
 | Student direct platform fee | INR 15, disclosed at checkout |
-| Own external student activation | 500 credits; AARVETHU lead external activation free |
+| Own external student activation | 500 credits |
+| AARVETHU-sourced / College Partner external activation | 500 credits once, borne by Guide or College Partner (never student; supersedes the free-lead clause; ADR-0003) |
 | Learning registration / listing | Free |
 | Learning standard / high / exclusive | 100 / 250 / 500 credits |
 | Student-selected learning partner | 500 credits |
@@ -783,7 +784,7 @@ Gets / inputs: Student ID, college/course/year, fee receipt, enrolment proof, co
 
 Shows / screen output: External verification status, evidence checklist, student confirmation, admin reason.
 
-Rules / exception handling: Tracked AARVETHU lead activation free; no platform admission letter or external fee refund; stop admission transaction workflow at verification.
+Rules / exception handling: Every external activation costs 500 credits once from the payer's wallet (guide or college), never the student; reject/expire refunds restore each lot slice at `GREATEST(original_expiry, refund_date + 30 days)`; no platform admission letter or external fee refund; stop admission transaction workflow at verification (ADR-0003).
 
 Acceptance: each transition is authorised server-side; failure preserves prior valid state and shows a recoverable status. Record actor, timestamp and correlation ID.
 

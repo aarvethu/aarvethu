@@ -12,6 +12,7 @@ func init() {
 		"crm.fn_submit_external_admission",
 		"crm.fn_review_external_admission",
 		"crm.fn_block_suspended_guide_submission",
+		"crm.fn_activate_direct_membership",
 	)
 	requiredEnumValues["crm_wallet_kind"] = append(requiredEnumValues["crm_wallet_kind"],
 		"admission_reserve", "admission_capture", "admission_release",
@@ -38,4 +39,19 @@ func init() {
 	requiredObjectMigrations["enum crm_wallet_kind.admission_reserve"] = kinds
 	requiredObjectMigrations["enum crm_wallet_kind.admission_capture"] = kinds
 	requiredObjectMigrations["enum crm_wallet_kind.admission_release"] = kinds
+
+	const launchAudit = "134_v4_launch_audit_membership_notifications.sql"
+	requiredColumns["crm.external_admission_memberships"] = append(
+		requiredColumns["crm.external_admission_memberships"],
+		"college_id", "college_name", "source",
+	)
+	requiredColumns["engagement.notifications"] = append(
+		requiredColumns["engagement.notifications"],
+		"event_code",
+	)
+	requiredObjectMigrations["function crm.fn_activate_direct_membership"] = launchAudit
+	for _, col := range []string{"college_id", "college_name", "source"} {
+		requiredObjectMigrations["column crm.external_admission_memberships."+col] = launchAudit
+	}
+	requiredObjectMigrations["column engagement.notifications.event_code"] = launchAudit
 }

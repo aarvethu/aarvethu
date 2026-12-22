@@ -132,3 +132,28 @@ func TestCorrectionReasonPersistsToTimeline(t *testing.T) {
 		t.Fatalf("unexpected notification %q", got)
 	}
 }
+
+func TestConfirmedApplicationActivatesDirectMembership(t *testing.T) {
+	tx := &fakeTx{}
+	repo := NewRepository()
+	if err := repo.UpdateApplicationStatus(context.Background(), tx, "app-1", "confirmed"); err != nil {
+		t.Fatal(err)
+	}
+	if len(tx.execs) != 2 {
+		t.Fatalf("expected status update + direct membership activation; got %d writes", len(tx.execs))
+	}
+	if got := tx.execs[1].args[0]; got != "app-1" {
+		t.Fatalf("membership activation got application %v, want app-1", got)
+	}
+}
+
+func TestNonConfirmedApplicationSkipsMembershipActivation(t *testing.T) {
+	tx := &fakeTx{}
+	repo := NewRepository()
+	if err := repo.UpdateApplicationStatus(context.Background(), tx, "app-1", "under_review"); err != nil {
+		t.Fatal(err)
+	}
+	if len(tx.execs) != 1 {
+		t.Fatalf("expected only the status update for a non-confirmed status; got %d writes", len(tx.execs))
+	}
+}

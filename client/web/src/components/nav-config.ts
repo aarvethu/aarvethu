@@ -21,6 +21,9 @@ export type ShellNavItem = {
   // Optional navigation target for route-mode shells; defaults to id. (Student
   // Profile routes to /profile?tab=personal while its active-id stays /profile.)
   target?: string;
+  // Tab-mode hub sub-tab: the sidebar pushes ?tab=<id>&sub=<sub> and the row is
+  // active only when &sub= matches (RoleShell subDefaults fills the default).
+  sub?: string;
 };
 
 export type RoleShellConfig = {
@@ -29,6 +32,7 @@ export type RoleShellConfig = {
   roleLabel: string;
   homePath: string;
   storageKey: string;
+  subDefaults?: Record<string, string>;
 };
 
 export const STUDENT_SHELL: RoleShellConfig = {
@@ -126,34 +130,43 @@ export const ADMIN_SHELL: RoleShellConfig = {
   roleLabel: 'Super Admin',
   homePath: '/admin/dashboard',
   storageKey: 'sidebar-collapsed:admin',
+  subDefaults: { colleges: 'directory', catalog: 'categories' },
   nav: [
     { id: 'overview', label: 'Overview', icon: I.Home, group: 'Overview' },
     { id: 'analytics', label: 'Analytics', icon: I.TrendingUp, group: 'Overview' },
 
     { id: 'students', label: 'Students', icon: I.Users, group: 'Pipeline' },
-    { id: 'colleges', label: 'Colleges', icon: I.Building, group: 'Pipeline' },
     { id: 'applications', label: 'Applications', icon: I.Send, group: 'Pipeline' },
     { id: 'payments', label: 'Payments', icon: I.Wallet, group: 'Pipeline' },
     { id: 'trust', label: 'Trust & Payouts', icon: I.Shield, group: 'Pipeline' },
     { id: 'pricing', label: 'Pricing Master', icon: I.IndianRupee, group: 'Pipeline' },
-    { id: 'guide-routing', label: 'Guide Routing', icon: I.Send, group: 'Pipeline' },
+    { id: 'contracts', label: 'Partner Contracts', icon: I.File, group: 'Pipeline' },
 
-    { id: 'growth', label: 'Growth', icon: I.Award, group: 'Growth & Catalog' },
-    { id: 'sponsor-campaigns', label: 'Sponsor Campaigns', icon: I.Rocket, group: 'Growth & Catalog' },
-    { id: 'schema', label: 'Profile Schema', icon: I.Layers, group: 'Growth & Catalog' },
-    { id: 'categories', label: 'Categories', icon: I.Layers, group: 'Growth & Catalog' },
+    // College Hub — one tab id (`colleges`) with sub-tabs; legacy ?tab= ids
+    // (colleges, requests, guide-routing) router.replace into these.
+    { id: 'colleges', sub: 'directory', label: 'College Directory', icon: I.Building, group: 'Colleges Hub' },
+    { id: 'colleges', sub: 'requests', label: 'College Requests', icon: I.Clipboard, group: 'Colleges Hub' },
+    { id: 'colleges', sub: 'guide-routing', label: 'Guide Routing', icon: I.Send, group: 'Colleges Hub' },
+
+    // Catalog & Schema — one tab id (`catalog`) with sub-tabs; legacy ?tab= ids
+    // (categories, courses, schema, sponsor-campaigns) router.replace here.
+    { id: 'catalog', sub: 'categories', label: 'Categories', icon: I.Layers, group: 'Catalog & Schema' },
     // Course Catalog (migration 086) — the platform-owned degree + branch +
     // shortform vocabulary. It lives beside Categories because it plays the same
     // role: colleges PICK from what this screen defines, they never invent it.
-    { id: 'courses', label: 'Course Catalog', icon: I.BookOpen, group: 'Growth & Catalog' },
-    { id: 'guideverification', label: 'Guide Verification', icon: I.Shield, group: 'Growth & Catalog' },
-    { id: 'partners', label: 'Landing Page', icon: I.Globe, group: 'Growth & Catalog' },
-    { id: 'requests', label: 'Partner Requests', icon: I.Clipboard, group: 'Growth & Catalog' },
+    { id: 'catalog', sub: 'courses', label: 'Course Catalog', icon: I.BookOpen, group: 'Catalog & Schema' },
+    { id: 'catalog', sub: 'schema', label: 'Profile Schema', icon: I.Layers, group: 'Catalog & Schema' },
+    { id: 'catalog', sub: 'sponsor-campaigns', label: 'Sponsor Campaigns', icon: I.Rocket, group: 'Catalog & Schema' },
+
+    { id: 'growth', label: 'Growth', icon: I.Award, group: 'Growth & Landing' },
+    { id: 'guideverification', label: 'Guide Verification', icon: I.Shield, group: 'Growth & Landing' },
+    { id: 'partners', label: 'Landing Page', icon: I.Globe, group: 'Growth & Landing' },
 
     { id: 'reviews', label: 'Reviews', icon: I.Star, group: 'Engagement' },
     { id: 'questions', label: 'Questions', icon: I.Chat, group: 'Engagement' },
 
     { id: 'incidents', label: 'Incidents', icon: I.Alert, group: 'Safety' },
+    { id: 'audit-log', label: 'Audit Log', icon: I.Clipboard, group: 'Safety' },
 
     { id: 'users', label: 'Staff', icon: I.Users, group: 'Access' },
     { id: 'loginattempts', label: 'Login Attempts', icon: I.Alert, group: 'Access' },
@@ -185,9 +198,14 @@ export const SUPPORT_SHELL: RoleShellConfig = {
     { id: 'sponsor-campaigns', label: 'Sponsor Campaigns', icon: I.Rocket },
     { id: 'questions', label: 'Questions', icon: I.Chat },
     { id: 'reviews', label: 'Reviews', icon: I.Star },
+    { id: 'kyc', label: 'KYC Queue', icon: I.Shield },
+    { id: 'sla', label: 'SLA Queue', icon: I.Clipboard },
+    { id: 'refunds', label: 'Refund Queue', icon: I.IndianRupee },
     { id: 'creatives', label: 'Creatives', icon: I.Camera },
     { id: 'disputes', label: 'Credit Disputes', icon: I.Wallet },
     { id: 'external', label: 'External Admissions', icon: I.Bookmark },
+    { id: 'grievances', label: 'Academic Grievances', icon: I.Scale },
+    { id: 'nila', label: 'NILA Review', icon: I.Lightbulb },
   ],
 };
 

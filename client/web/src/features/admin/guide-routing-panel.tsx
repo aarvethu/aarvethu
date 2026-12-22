@@ -5,10 +5,11 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { StudentCard } from '@/components/ui/student-card';
-import { EmptyState, Btn, TInput } from '@/components/ui';
+import { EmptyState, Btn, TInput, TSelect } from '@/components/ui';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
 import { T, C } from '@/lib/tokens';
 import { api, apiErrorMessage } from '@/lib/api-client';
+import { useAdminColleges } from './hooks';
 
 export function GuideRoutingPanel() {
   const qc = useQueryClient();
@@ -16,8 +17,11 @@ export function GuideRoutingPanel() {
     queryKey: ['admin-guide-routing'],
     queryFn: () => api<{ rules: any[] }>('/admin/guide-routing'),
   });
+  const { data: collegesData } = useAdminColleges();
+  const colleges = collegesData?.colleges ?? [];
   const rules = data?.rules ?? [];
   const [guideEmail, setGuideEmail] = useState('');
+  const [collegeId, setCollegeId] = useState('');
   const [state, setState] = useState('');
   const [msg, setMsg] = useState('');
 
@@ -26,9 +30,10 @@ export function GuideRoutingPanel() {
     try {
       await api('/admin/guide-routing', {
         method: 'POST',
-        body: JSON.stringify({ guide_email: guideEmail, state }),
+        body: JSON.stringify({ guide_email: guideEmail, college_id: collegeId, state }),
       });
       setGuideEmail('');
+      setCollegeId('');
       setState('');
       await qc.invalidateQueries({ queryKey: ['admin-guide-routing'] });
     } catch (e) {
@@ -44,13 +49,14 @@ export function GuideRoutingPanel() {
   if (isLoading) return <StudentSkeleton />;
   return (
     <StudentCard className="space-y-3">
-      <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>Dedicated-guide routing</h2>
-      <p className="text-sm" style={{ color: C.body }}>
-        Route a state to a Dedicated Guide. Unrouted leads stay on the open marketplace.
-      </p>
+      <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>Routing Rules</h2>
       <div className="flex flex-wrap gap-2">
-        <TInput placeholder="Guide email" value={guideEmail} onChange={(e) => setGuideEmail(e.target.value)} />
-        <TInput placeholder="State (e.g. Tamil Nadu)" value={state} onChange={(e) => setState(e.target.value)} />
+        <TInput size="sm" className="!w-auto flex-1" placeholder="Guide email" value={guideEmail} onChange={(e) => setGuideEmail(e.target.value)} />
+        <TSelect size="sm" className="!w-auto flex-1" aria-label="College" value={collegeId} onChange={(e) => { setCollegeId(e.target.value); if (e.target.value) setState(''); }}>
+          <option value="">Any college</option>
+          {colleges.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </TSelect>
+        <TInput size="sm" className="!w-auto flex-1" placeholder="State" value={state} disabled={!!collegeId} onChange={(e) => setState(e.target.value)} />
         <Btn size="sm" onClick={add}>Add rule</Btn>
       </div>
       {msg && <p className="text-sm" style={{ color: C.danger }}>{msg}</p>}

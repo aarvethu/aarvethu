@@ -313,3 +313,7 @@ noted):
 - No invented credit price, refund rule, retention period, review SLA or
   benefit catalogue — those are in the decisions file.
 - No claim about live database or dashboard state.
+
+---
+
+> **Superseded 2026-12-31 (ADR-0003).** The open decisions marked D-3, D-5, D-7 and D-9 in this plan are now closed: mandatory pre-link student consent with 7-day timeout; refund expiry `GREATEST(original_expiry, refund_date + 30 days)`; mandatory PDF/JPG/PNG proof ≤ 5 MB + `v1` declaration; Academic Grievance separate from support tickets, 13-module Second Dashboard with no sample data. See `docs/decisions/ADR-0003-dec31-external-admission-and-guide-terms.md`.

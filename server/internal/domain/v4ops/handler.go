@@ -24,12 +24,15 @@
 package v4ops
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"regexp"
 	"strings"
+	"time"
 
 	phttp "github.com/aarvethu/server/internal/platform/http"
 	pmw "github.com/aarvethu/server/internal/platform/middleware"
@@ -42,13 +45,25 @@ var (
 	externalKeyRe    = regexp.MustCompile(`^[A-Za-z0-9._:-]{8,128}$`)
 )
 
+// objectStore is the subset of internal/integration/r2.Service used for
+// external-admission and grievance attachments.
+type objectStore interface {
+	Put(ctx context.Context, key string, body io.Reader, contentType string) error
+	Delete(ctx context.Context, key string) error
+	PresignGet(ctx context.Context, key string, expiry time.Duration) (string, error)
+}
+
 // Handler serves the batch-2 operational endpoints.
 type Handler struct {
-	repo *Repository
+	repo  *Repository
+	store objectStore
 }
 
 // NewHandler creates the handler.
 func NewHandler(repo *Repository) *Handler { return &Handler{repo: repo} }
+
+// SetObjectStore wires private object storage (R2 in production, MinIO locally).
+func (h *Handler) SetObjectStore(s objectStore) { h.store = s }
 
 // Routes registers all batch-2 routes on the API router.
 func (h *Handler) Routes(r chi.Router) {
@@ -77,6 +92,9 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Route("/guide/external-admissions", func(r chi.Router) {
 		r.Get("/", h.ListExternalAdmissions)
 		r.Post("/", h.CreateExternalAdmission)
+		r.Post("/submit", h.SubmitExternalAdmissionV2)
+		r.Post("/{id}/proof", h.UploadExternalProof)
+		r.Get("/{id}/proof-url", h.PayerProofURL)
 	})
 }
 

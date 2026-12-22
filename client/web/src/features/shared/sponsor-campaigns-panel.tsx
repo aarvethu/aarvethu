@@ -1,7 +1,8 @@
 'use client';
-// features/admin/sponsor-campaigns-panel.tsx — Super Admin sponsor campaign
-// moderation queue (V16, migration 117). Approve makes the campaign scheduled
-// or live; reject returns the reserved budget to the college wallet.
+// features/shared/sponsor-campaigns-panel.tsx — shared Super Admin / Support
+// sponsor campaign moderation queue (V16, migration 117). Approve makes the
+// campaign scheduled or live; reject returns the reserved budget to the
+// college wallet. One component for both consoles (scope picks the hook set).
 import { useState } from 'react';
 import { Btn, EmptyState, Field, Modal, TInput } from '@/components/ui';
 import { I } from '@/components/ui/icons';
@@ -21,7 +22,11 @@ import {
   useAdminSponsorCampaigns,
   useModerateSponsorCampaign,
   type AdminSponsorCampaign,
-} from './hooks';
+} from '@/features/admin/hooks';
+import {
+  useSupportSponsorCampaigns,
+  useSupportModerateCampaign,
+} from '@/features/support/hooks';
 
 // AY 2027–28 advertisement products plus the legacy V16 placements a stored
 // campaign may still carry.
@@ -46,14 +51,24 @@ const STATUS: Record<string, { label: string; variant: 'success' | 'warning' | '
   cancelled: { label: 'Cancelled', variant: 'info' },
 };
 
-export function SponsorCampaignsPanel({ enabled }: { enabled: boolean }) {
+export function SponsorCampaignsPanel({
+  enabled = true,
+  scope = 'admin',
+}: {
+  enabled?: boolean;
+  scope?: 'admin' | 'support';
+}) {
   const { notify } = useToast();
   const [filter, setFilter] = useState<'pending_moderation' | 'all'>('pending_moderation');
   const [target, setTarget] = useState<AdminSponsorCampaign | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
-  const queue = useAdminSponsorCampaigns(enabled, filter);
-  const moderate = useModerateSponsorCampaign();
+  const adminQueue = useAdminSponsorCampaigns(enabled, filter);
+  const supportQueue = useSupportSponsorCampaigns(enabled, filter);
+  const queue = scope === 'support' ? supportQueue : adminQueue;
+  const adminModerate = useModerateSponsorCampaign();
+  const supportModerate = useSupportModerateCampaign();
+  const moderate = scope === 'support' ? supportModerate : adminModerate;
   const rows = queue.data?.campaigns ?? [];
 
   function decide(decision: 'approve' | 'reject') {

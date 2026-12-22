@@ -3,6 +3,8 @@ import type { CollegeDetail } from "@/hooks/use-college-detail";
 import { EdContainer, EdButton, EdDefinitions } from "@/components/editorial/kit";
 import { I } from "@/components/ui/icons";
 import { ProfileTabs, PROFILE_TABS } from "./profile-tabs";
+import { StudentGuidesTab } from "./student-guides-tab";
+import { courseLabel } from "./profile-tab-content";
 import { ProfileGallery } from "./profile-gallery";
 import { CAMPUS_TOUR_TAB, CampusTourButton, CampusTourSection, hasCampusTour } from "./campus-tour";
 import {
@@ -27,6 +29,7 @@ export function PublicCollegeProfile({
   onApply,
   onSupport,
   breadcrumb,
+  signedIn = false,
 }: {
   college: CollegeDetail;
   active: string;
@@ -38,6 +41,7 @@ export function PublicCollegeProfile({
   onApply: () => void;
   onSupport: () => void;
   breadcrumb: ReactNode;
+  signedIn?: boolean;
 }) {
   const cover = college.image_url || college.photos?.[0]?.url;
   const courses = college.courses || [];
@@ -65,7 +69,7 @@ export function PublicCollegeProfile({
                     course name that disagrees with the one it was filtered on.
                     The second line is the branch + study mode. */}
                 <h3 className="font-display text-xl font-semibold">
-                  {course.degree} {course.shortform}
+                  {courseLabel(course)}
                 </h3>
                 <p className="mt-1 text-sm text-ed-body">
                   {[course.branch, course.study_mode]
@@ -189,7 +193,7 @@ export function PublicCollegeProfile({
           <ProfileTabs
             active={active}
             onChange={onTab}
-            tabs={hasCampusTour(college) ? PROFILE_TABS : PROFILE_TABS.filter((tab) => tab !== CAMPUS_TOUR_TAB)}
+            tabs={(hasCampusTour(college) ? PROFILE_TABS : PROFILE_TABS.filter((tab) => tab !== CAMPUS_TOUR_TAB)).filter((tab) => signedIn || tab !== "guides")}
           />
         </div>
         <div className="grid items-start gap-10 pb-14 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-14">
@@ -224,7 +228,7 @@ export function PublicCollegeProfile({
                 {courses.length ? (
                   courses.map((course) => (
                     <section key={course.id} className="border-t border-ed-line py-6">
-                      <h3 className="font-display text-xl font-semibold">{course.name}</h3>
+                      <h3 className="font-display text-xl font-semibold">{courseLabel(course)}</h3>
                       <EdDefinitions
                         items={[
                           { title: "Tuition", description: money(course.fees?.tuition) },
@@ -247,6 +251,7 @@ export function PublicCollegeProfile({
             {active === "reviews" && <ReviewsTab college={college} />}
             {active === "scholarships" && <ScholarshipsTab college={college} />}
             {active === "gallery" && <ProfileGallery photos={college.photos || []} />}
+            {active === "guides" && signedIn && <StudentGuidesTab collegeID={college.id} />}
           </main>
           <aside className="border-t border-ed-line pt-5 lg:sticky lg:top-28">
             <p className="text-xs font-semibold uppercase text-ed-blue">College at a glance</p>

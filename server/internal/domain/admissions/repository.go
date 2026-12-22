@@ -654,6 +654,13 @@ func (r *Repository) UpdateApplicationStatus(ctx context.Context, tx pgx.Tx, app
 	_, err := tx.Exec(ctx, `
  		UPDATE admissions.applications SET status = $2 WHERE id = $1::uuid`,
 		applicationID, status)
+	if err != nil {
+		return err
+	}
+	if status == "confirmed" {
+		_, err = tx.Exec(ctx, `
+			SELECT crm.fn_activate_direct_membership($1::uuid)`, applicationID)
+	}
 	return err
 }
 

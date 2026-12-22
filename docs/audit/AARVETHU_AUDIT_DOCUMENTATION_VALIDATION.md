@@ -1,5 +1,11 @@
 # AARVETHU — Audit Documentation Validation Report
 
+> **Superseded 2026-12-31 (ADR-0003):** findings about D-3, D-5, D-7 and D-9
+> are resolved by `docs/decisions/ADR-0003-dec31-external-admission-and-guide-terms.md`
+> (pre-link student authorization, 30-day refund expiry floor, mandatory proof
+> + unchecked declaration, 13 Second Dashboard modules with verified `.gov.in`
+> links and zero-ML NILA AI).
+
 **Task type:** documentation relocation and validation only. No application source
 file, migration, schema, route, DTO, config, test or dependency was changed;
 nothing was built, migrated, tested or deployed; nothing was committed or pushed.
@@ -409,3 +415,7 @@ restriction, error contract) are made.
 **Could not be checked:** no build, test or migration was run (no shell on this
 device); repository visibility, production schema state and V4's status as
 deployed behaviour remain unverified.
+
+---
+
+> **Superseded 2026-12-31 (ADR-0003).** D-3, D-5, D-7, D-9 conflicts resolved: pre-link student consent is mandatory (7 days), Support verifies then Super Admin decides, refunds get a 30-day expiry floor, proof upload is mandatory, and the Second Dashboard scope is fixed at 13 modules. See `docs/decisions/ADR-0003-dec31-external-admission-and-guide-terms.md`.

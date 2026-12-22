@@ -15,7 +15,8 @@ import { StudentBadge } from '@/components/ui/student-feedback';
 import { useRoleGate } from '@/components/need-login';
 import { useAuth } from '@/lib/auth-context';
 import { STATUS_LABEL } from '@/lib/admissions-constants';
-import { useApplications } from '@/features/admissions/hooks';
+import { useApplications, useTimeline } from '@/features/admissions/hooks';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { C } from '@/lib/tokens';
@@ -87,12 +88,32 @@ function StatusLine({
   );
 }
 
+function ApplicationTimeline({ id }: { id: string }) {
+  const { data, isLoading } = useTimeline(id);
+  const entries = data?.timeline ?? [];
+  if (isLoading) return <p className="mt-2 text-xs text-lumina-muted-foreground">Loading…</p>;
+  if (entries.length === 0) return <p className="mt-2 text-xs text-lumina-muted-foreground">No stages yet.</p>;
+  return (
+    <ol className="mt-2 space-y-1 border-l border-lumina-border pl-3">
+      {entries.map((e) => (
+        <li key={e.id} className="text-xs text-lumina-muted-foreground">
+          <span className="font-medium text-lumina-foreground">{STATUS_LABEL[e.status] || e.status}</span>
+          {' · '}
+          {shortDate(e.created_at)}
+          {e.note ? ` · ${e.note}` : ''}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function AdmissionPassport() {
   const { user, ready, gateNode } = useRoleGate('student');
   const router = useRouter();
   const profile = useStudentProfile(ready);
   const kyc = useKYCDocuments(ready);
   const apps = useApplications(ready);
+  const [openTimelineId, setOpenTimelineId] = useState<string | null>(null);
 
   if (!ready || !user) return <>{gateNode}</>;
 
@@ -222,19 +243,31 @@ export function AdmissionPassport() {
           ) : (
             <div className="mt-4 divide-y divide-lumina-border">
               {applications.map((a) => (
-                <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-lumina-foreground">
-                      {a.college_name}
-                    </p>
-                    <p className="mt-0.5 truncate text-[11px] text-lumina-muted-foreground">
-                      {a.course_name} · {a.app_number}
-                      {a.admission_number ? ` · Admission ${a.admission_number}` : ''}
-                    </p>
+                <div key={a.id} className="py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-lumina-foreground">
+                        {a.college_name}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-lumina-muted-foreground">
+                        {a.course_name} · {a.app_number}
+                        {a.admission_number ? ` · Admission ${a.admission_number}` : ''}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Btn
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setOpenTimelineId((cur) => (cur === a.id ? null : a.id))}
+                      >
+                        {openTimelineId === a.id ? 'Hide timeline' : 'Timeline'}
+                      </Btn>
+                      <StudentBadge variant={a.status === 'confirmed' ? 'success' : 'info'}>
+                        {STATUS_LABEL[a.status] || a.status}
+                      </StudentBadge>
+                    </div>
                   </div>
-                  <StudentBadge variant={a.status === 'confirmed' ? 'success' : 'info'}>
-                    {STATUS_LABEL[a.status] || a.status}
-                  </StudentBadge>
+                  {openTimelineId === a.id && <ApplicationTimeline id={a.id} />}
                 </div>
               ))}
             </div>

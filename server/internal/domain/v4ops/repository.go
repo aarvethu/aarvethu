@@ -518,7 +518,14 @@ func (r *Repository) CreateExternalAdmission(ctx context.Context, tx pgx.Tx, gui
 		Scan(&x.ID, &x.StudentMobile, &x.CollegeName, &x.CourseLabel,
 			&x.EvidenceURL, &x.Status, &x.CreatedAt, &x.ReviewedBy, &x.ReviewedAt,
 			&x.ReviewReason, &x.CreditState, &x.CreditAmount)
-	return x, err
+	if err != nil {
+		return ExternalAdmission{}, err
+	}
+	if err := r.NotifySupportAdmins(ctx, tx,
+		"External admission claim submitted for "+x.CollegeName+" ("+x.CourseLabel+") awaiting verification."); err != nil {
+		return ExternalAdmission{}, err
+	}
+	return x, nil
 }
 
 // ── Batch 3: moderation, disputes, routing ────────────────────────────────
@@ -691,14 +698,68 @@ func (r *Repository) InsertAuditLog(ctx context.Context, tx pgx.Tx, email, role,
 	return err
 }
 
-// Notify writes one engagement notification for a user email.
-func (r *Repository) Notify(ctx context.Context, tx pgx.Tx, userEmail, text string) error {
+// Typed external-claim notification event codes (launch audit #7).
+const (
+	EventExternalClaimSubmitted       = "external_claim.submitted"
+	EventExternalClaimSupportVerified = "external_claim.support_verified"
+	EventExternalClaimApproved        = "external_claim.approved"
+	EventExternalClaimRejected        = "external_claim.rejected"
+)
+
+// Notify writes one typed engagement notification for a user email.
+func (r *Repository) Notify(ctx context.Context, tx pgx.Tx, userEmail, eventCode, text string) error {
 	if userEmail == "" {
 		return nil
 	}
 	_, err := tx.Exec(ctx, `
-		INSERT INTO engagement.notifications (user_email, text)
-		VALUES ($1, $2)`, userEmail, text)
+		INSERT INTO engagement.notifications (user_email, text, event_code)
+		VALUES ($1, $2, $3)`, userEmail, text, eventCode)
+	return err
+}
+
+// NotifyRole inserts one typed notification for every active user holding role.
+func (r *Repository) NotifyRole(ctx context.Context, tx pgx.Tx, role, eventCode, text string) error {
+	_, err := tx.Exec(ctx, `
+		INSERT INTO engagement.notifications (user_email, text, event_code)
+		SELECT u.email, $2, $3
+		  FROM platform.users u
+		 WHERE u.role = $1
+		   AND NOT EXISTS (
+		       SELECT 1 FROM engagement.notifications n
+		        WHERE n.user_email = u.email
+		          AND n.event_code = $3
+		          AND n.text = $2
+		   )`, role, text, eventCode)
+	return err
+}
+
+// NotifySupportAdmins alerts the Support Admin queue on a new external claim.
+func (r *Repository) NotifySupportAdmins(ctx context.Context, tx pgx.Tx, text string) error {
+	return r.NotifyRole(ctx, tx, "support", EventExternalClaimSubmitted, text)
+}
+
+// NotifySuperAdminEscalation alerts Super Admins once the two-step
+// Support -> Super Admin review split lands (event hook ready, not wired yet).
+func (r *Repository) NotifySuperAdminEscalation(ctx context.Context, tx pgx.Tx, text string) error {
+	return r.NotifyRole(ctx, tx, "admin", EventExternalClaimSupportVerified, text)
+}
+
+// NotifyLinkedCollegePartner alerts the partner college's contact when the
+// submitted college_name resolves to a college row.
+func (r *Repository) NotifyLinkedCollegePartner(ctx context.Context, tx pgx.Tx, admissionID, eventCode, text string) error {
+	_, err := tx.Exec(ctx, `
+		INSERT INTO engagement.notifications (user_email, text, event_code)
+		SELECT DISTINCT contact, $2, $3
+		  FROM (
+		      SELECT COALESCE(NULLIF(btrim(c.official_email), ''), u.email) AS contact
+		        FROM crm.guide_external_admissions a
+		        JOIN catalog.colleges c ON lower(c.name) = lower(a.college_name)
+		        LEFT JOIN platform.users u
+		               ON u.college_id = c.id AND u.role = 'college'
+		       WHERE a.id = $1::uuid
+		  ) linked
+		 WHERE contact IS NOT NULL`,
+		admissionID, text, eventCode)
 	return err
 }
 
@@ -723,22 +784,30 @@ func (r *Repository) ReviewExternalAdmission(ctx context.Context, tx pgx.Tx, id 
 		return err
 	}
 	if verified {
-		if err := r.Notify(ctx, tx, guideEmail,
+		if err := r.Notify(ctx, tx, guideEmail, EventExternalClaimApproved,
 			"Your external admission submission for "+collegeName+" ("+courseLabel+") was approved. 500 AARVETHU Credits have been captured."); err != nil {
 			return err
 		}
-		return r.Notify(ctx, tx, studentEmail,
-			"Your admission to "+collegeName+" ("+courseLabel+") was verified. Your AARVETHU student membership is now active.")
+		if err := r.Notify(ctx, tx, studentEmail, EventExternalClaimApproved,
+			"Your admission to "+collegeName+" ("+courseLabel+") was verified. Your AARVETHU student membership is now active."); err != nil {
+			return err
+		}
+		return r.NotifyLinkedCollegePartner(ctx, tx, id, EventExternalClaimApproved,
+			"External admission claim for "+collegeName+" ("+courseLabel+") was verified.")
 	}
 	text := "Your external admission submission for " + collegeName + " (" + courseLabel + ") was rejected."
 	if reason != "" {
 		text += " Reason: " + reason
 	}
-	if err := r.Notify(ctx, tx, guideEmail, text); err != nil {
+	if err := r.Notify(ctx, tx, guideEmail, EventExternalClaimRejected, text); err != nil {
 		return err
 	}
-	return r.Notify(ctx, tx, studentEmail,
-		"The admission verification for "+collegeName+" ("+courseLabel+") was not approved.")
+	if err := r.Notify(ctx, tx, studentEmail, EventExternalClaimRejected,
+		"The admission verification for "+collegeName+" ("+courseLabel+") was not approved."); err != nil {
+		return err
+	}
+	return r.NotifyLinkedCollegePartner(ctx, tx, id, EventExternalClaimRejected,
+		"External admission claim for "+collegeName+" ("+courseLabel+") was rejected.")
 }
 
 // StudentExternalAdmission is one decided external-admission row linked to the

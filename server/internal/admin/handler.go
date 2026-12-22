@@ -315,8 +315,13 @@ func (h *Handler) Colleges(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.requireAdmin(w, r); !ok {
 		return
 	}
+	filter, err := ParseCollegeListFilter(r.URL.Query())
+	if err != nil {
+		phttp.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	tx := pmw.GetTx(r.Context())
-	cols, err := h.repo.ListColleges(r.Context(), tx)
+	cols, total, err := h.repo.ListColleges(r.Context(), tx, filter)
 	if err != nil {
 		phttp.WriteError(w, err)
 		return
@@ -333,7 +338,10 @@ func (h *Handler) Colleges(w http.ResponseWriter, r *http.Request) {
 	for i := range cols {
 		cols[i].Completion = completions[cols[i].ID]
 	}
-	phttp.JSON(w, http.StatusOK, map[string]interface{}{"colleges": cols})
+	if cols == nil {
+		cols = []CollegeRow{}
+	}
+	phttp.JSON(w, http.StatusOK, CollegesResponse{Colleges: cols, Total: total})
 }
 
 func (h *Handler) VerifyCollege(w http.ResponseWriter, r *http.Request) {

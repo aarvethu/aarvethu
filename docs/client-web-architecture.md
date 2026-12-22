@@ -207,9 +207,10 @@ moves from a hardcoded role home to a **validated internal redirect intent**:
   gate dev mock restored 2026-10-29):** the student registration requires a valid
   10-digit Indian mobile (Aadhaar removed) but **no OTP** (the mandatory
   registration OTP was removed 2026-10-29). The post-login `/verify-mobile` gate
-  is primarily Firebase Phone Auth; when `OTP_MOCK_ENABLED` is true (default,
-  every environment including production — user-directed) it also accepts the
-  configured `OTP_DEV_CODE` (default `123456`). The web mirrors the flag via
+  is primarily Firebase Phone Auth; when `OTP_MOCK_ENABLED` is true (default
+  in non-production; production forces it off, with an optional
+  `QA_TEST_ACCOUNTS_ENABLED` allowlist for five seeded QA accounts) it also
+  accepts the configured `OTP_DEV_CODE` (default `123456`). The web mirrors the flag via
   `NEXT_PUBLIC_OTP_MOCK_ENABLED`/`NEXT_PUBLIC_OTP_DEV_CODE` (`lib/otp-mock.ts`,
   because the browser cannot read server env). The former document-verification
   integration is fully removed; only the historical `document_verification` enum
@@ -2186,13 +2187,15 @@ message for a 5xx.
 ### 6.1aj Audit console + rail removal (user-directed, 2026-10-01)
 
 The Super-Admin audit tab was a plain, non-clickable card list hard-capped at 100
-rows with no filters — at any real traffic the 7-day retention window would be
+rows with no filters — at any real traffic the retention window would be
 invisible (the first page would cover minutes). It now mirrors the incidents
 console.
 
 - **Panel** `features/admin/audit-log-panel.tsx`: header + `InfoButton`
-  (`admin.auditlogs`), a one-line retention note ("7-day rolling window · cleared
-  nightly at 00:00 IST"), a compact filter card (`TInput` search over
+  (`admin.auditlogs`), a one-line retention note (originally "7-day rolling
+  window · cleared nightly at 00:00 IST"; superseded by migration 096 —
+  protected classes are permanent and only non-sensitive operational rows prune
+  after the configured window; see `docs/db-schema.md` §1.5), a compact filter card (`TInput` search over
   action/resource/email, Role and Result `TSelect`s), a feed of clickable cards
   (`Card hover`, `StudentBadge` for result/role, long values truncated with
   `min-w-0`), `EmptyState` and `StudentSkeleton` loading. No KPI tiles — the

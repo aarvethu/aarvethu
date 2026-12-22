@@ -57,13 +57,13 @@ export function ComplianceTab() {
           </div>
           {editing === i.code && (
             <div className="mt-2 flex flex-wrap gap-2">
-              <TSelect value={status} onChange={(e) => setStatus(e.target.value)}>
+              <TSelect size="sm" value={status} onChange={(e) => setStatus(e.target.value)}>
                 <option value="pending">Pending</option>
                 <option value="submitted">Submitted</option>
                 <option value="verified">Verified</option>
                 <option value="rejected">Rejected</option>
               </TSelect>
-              <TInput value={note} onChange={(e) => setNote(e.target.value)} placeholder="Evidence reference" />
+              <TInput size="sm" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Evidence reference" />
               <Btn size="sm" onClick={() => save(i.code)}>Save</Btn>
             </div>
           )}
@@ -133,7 +133,8 @@ export function WaitingListTab() {
             {c.course_label} · {c.waiting_count} waiting
           </p>
           <div className="flex gap-2">
-            <TInput
+                        <TInput
+              size="sm"
               className="w-24"
               inputMode="numeric"
               value={draft[c.course_id] ?? ''}
@@ -180,7 +181,7 @@ export function CertificateReturnsTab() {
           <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-3" style={{ borderColor: C.border }}>
             <p className="text-sm font-semibold" style={{ color: T.trust }}>{c.app_number}</p>
             <div className="flex flex-wrap gap-2">
-              <TSelect
+              <TSelect size="sm"
                 value={(form[c.application_id]?.status ?? c.status)}
                 onChange={(e) => setForm((f) => ({ ...f, [c.application_id]: { status: e.target.value, courier_ref: f[c.application_id]?.courier_ref ?? c.courier_ref } }))}
               >
@@ -188,7 +189,8 @@ export function CertificateReturnsTab() {
                 <option value="dispatched">Dispatched</option>
                 <option value="received">Received</option>
               </TSelect>
-              <TInput
+                            <TInput
+                size="sm"
                 value={form[c.application_id]?.courier_ref ?? c.courier_ref}
                 onChange={(e) => setForm((f) => ({ ...f, [c.application_id]: { status: f[c.application_id]?.status ?? c.status, courier_ref: e.target.value } }))}
                 placeholder="Courier ref"

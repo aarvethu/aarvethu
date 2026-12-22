@@ -30,9 +30,10 @@ import (
 // validation sets row and uses QueryRow.
 type stubTx struct {
 	pgx.Tx
-	row     pgx.Row
-	exec    []string
-	queries []string
+	row      pgx.Row
+	exec     []string
+	execArgs [][]any
+	queries  []string
 }
 
 func (s *stubTx) QueryRow(_ context.Context, sql string, _ ...any) pgx.Row {
@@ -42,8 +43,9 @@ func (s *stubTx) QueryRow(_ context.Context, sql string, _ ...any) pgx.Row {
 
 // Exec records the statement so a characterization test can assert the audit
 // write without a database.
-func (s *stubTx) Exec(_ context.Context, sql string, _ ...any) (pgconn.CommandTag, error) {
+func (s *stubTx) Exec(_ context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
 	s.exec = append(s.exec, sql)
+	s.execArgs = append(s.execArgs, args)
 	return pgconn.CommandTag{}, nil
 }
 
@@ -450,5 +452,64 @@ func TestWriteWorkflowErrorMapsSQLStates(t *testing.T) {
 				t.Errorf("error = %q, want %q", msg, tc.msg)
 			}
 		})
+	}
+}
+
+func TestReviewExternalAdmissionSendsTypedNotifications(t *testing.T) {
+	row := stubRow{values: []string{"guide@example.com", "student@example.com", "Example College", "B.Tech CSE"}}
+	cases := []struct {
+		name      string
+		verified  bool
+		eventCode string
+	}{
+		{"approve", true, EventExternalClaimApproved},
+		{"reject", false, EventExternalClaimRejected},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tx := &stubTx{row: row}
+			repo := NewRepository()
+			if err := repo.ReviewExternalAdmission(context.Background(), tx, testUserID, tc.verified, "", "admin@example.com", "admin"); err != nil {
+				t.Fatal(err)
+			}
+			// audit + guide + student + linked college partner
+			if len(tx.execArgs) != 4 {
+				t.Fatalf("expected 4 writes (audit, guide, student, college), got %d", len(tx.execArgs))
+			}
+			for i, email := range []string{"guide@example.com", "student@example.com"} {
+				args := tx.execArgs[i+1]
+				if args[0] != email || args[2] != tc.eventCode {
+					t.Fatalf("notification %d = (%v, %v), want (%s, %s)", i, args[0], args[2], email, tc.eventCode)
+				}
+			}
+			collegeArgs := tx.execArgs[3]
+			if collegeArgs[0] != testUserID || collegeArgs[2] != tc.eventCode {
+				t.Fatalf("college partner notification = (%v, %v), want (%s, %s)", collegeArgs[0], collegeArgs[2], testUserID, tc.eventCode)
+			}
+		})
+	}
+}
+
+func TestExternalClaimReviewerNotificationsUseTypedRoles(t *testing.T) {
+	tx := &stubTx{}
+	repo := NewRepository()
+	if err := repo.NotifySupportAdmins(context.Background(), tx, "new claim"); err != nil {
+		t.Fatal(err)
+	}
+	if len(tx.execArgs) != 1 {
+		t.Fatalf("expected one notification write, got %d", len(tx.execArgs))
+	}
+	args := tx.execArgs[0]
+	if args[0] != "support" || args[2] != EventExternalClaimSubmitted {
+		t.Fatalf("support notification = (%v, %v), want (support, %s)", args[0], args[2], EventExternalClaimSubmitted)
+	}
+
+	tx = &stubTx{}
+	if err := repo.NotifySuperAdminEscalation(context.Background(), tx, "verify claim"); err != nil {
+		t.Fatal(err)
+	}
+	args = tx.execArgs[0]
+	if args[0] != "admin" || args[2] != EventExternalClaimSupportVerified {
+		t.Fatalf("super admin notification = (%v, %v), want (admin, %s)", args[0], args[2], EventExternalClaimSupportVerified)
 	}
 }

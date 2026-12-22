@@ -50,17 +50,18 @@ export const MobileTabBar: React.FC = () => {
         className="aur-tabs-indicator flex items-stretch justify-around"
         style={{ height: BOTTOM_NAV }}
       >
-        <span
-          aria-hidden
-          className="aur-tabs-highlight"
-          style={{
-            width: `${100 / tabCount}%`,
-            transform: `translateX(${activeIndex * 100}%)`,
-            top: 4,
-            bottom: 4,
-            borderRadius: 16,
-          }}
-        />
+        <div aria-hidden className="pointer-events-none absolute inset-x-1 inset-y-0">
+          <span
+            className="aur-tabs-highlight"
+            style={{
+              width: `${100 / tabCount}%`,
+              transform: `translateX(${activeIndex * 100}%)`,
+              top: 4,
+              bottom: 4,
+              borderRadius: 16,
+            }}
+          />
+        </div>
         {STUDENT_BOTTOM_TABS.map((tab) => {
           const active = pathname === tab.id || pathname.startsWith(tab.id + '/');
           const Icon = tab.icon;

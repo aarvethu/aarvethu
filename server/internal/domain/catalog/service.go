@@ -122,13 +122,14 @@ func (s *Service) ListColleges(ctx context.Context, tx pgx.Tx, limit int) ([]Col
 	return cards, nil
 }
 
-// SearchColleges returns verified colleges matching the search filters.
+// SearchColleges returns verified colleges matching the search filters plus
+// the total count matching the same filters (before LIMIT/OFFSET).
 // Mirrors the reference SearchPage (lines 948–991).
 // RLS enforces the verified filter server-side (trust rule §12.2).
-func (s *Service) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilters) ([]CollegeCard, error) {
-	cards, err := s.repo.SearchColleges(ctx, tx, f)
+func (s *Service) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilters) ([]CollegeCard, int, error) {
+	cards, total, err := s.repo.SearchColleges(ctx, tx, f)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	for i := range cards {
 		cards[i].ImageURL = s.presignImageURL(ctx, cards[i].ImageURL)
@@ -137,7 +138,7 @@ func (s *Service) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilters
 	if len(cards) == 0 {
 		s.noteEmptyPublicRead(ctx, tx, "/api/colleges")
 	}
-	return cards, nil
+	return cards, total, nil
 }
 
 // GetCollegeByID returns the full read-side profile of a single verified college.

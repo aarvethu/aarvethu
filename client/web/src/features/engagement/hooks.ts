@@ -7,12 +7,19 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 import { realtime, realtimeHealthy } from '@/lib/realtime';
 
+export type NotificationEventCode =
+  | 'external_claim.submitted'
+  | 'external_claim.support_verified'
+  | 'external_claim.approved'
+  | 'external_claim.rejected';
+
 export interface Notification {
   id: string;
   user_email: string;
   text: string;
   read: boolean;
   created_at: string;
+  event_code?: NotificationEventCode | string;
 }
 
 export interface Chat {

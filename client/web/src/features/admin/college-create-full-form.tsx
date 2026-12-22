@@ -50,6 +50,20 @@ const SECTION_IDS = [
 ] as const;
 type SectionId = (typeof SECTION_IDS)[number];
 
+// Verified-partner wizard chunks: identity → contacts/account → full profile.
+const WIZARD_STEPS: Array<{ title: string; sections: SectionId[] }> = [
+  { title: 'Identity & Classification', sections: ['basic', 'categories', 'legal'] },
+  { title: 'Contacts & Account', sections: ['representative', 'location', 'bank'] },
+  {
+    title: 'Profile & Media',
+    sections: ['courses', 'admission', 'placement', 'startup', 'infrastructure', 'hostel', 'scholarships', 'hero'],
+  },
+];
+
+function StepPane({ active, children }: { active: boolean; children: React.ReactNode }) {
+  return <div className={active ? 'space-y-5' : 'hidden'}>{children}</div>;
+}
+
 const SECTION_TITLES: Record<SectionId, string> = {
   hero: 'Hero & gallery',
   basic: 'Basic information',
@@ -180,9 +194,13 @@ function Check({
 export function CollegeCreateFullForm({
   onCreated,
   onCancel,
+  presetListingType,
+  wizard = false,
 }: {
   onCreated: (credentials: CollegeCredentials) => void;
   onCancel: () => void;
+  presetListingType?: 'verified_partner' | 'information_listing';
+  wizard?: boolean;
 }) {
   const create = useCreateCollegeFull();
   const { data: categoryData, isLoading: categoriesLoading } = useCollegeCategories();
@@ -192,9 +210,13 @@ export function CollegeCreateFullForm({
   const degrees = useMemo(() => degreesIn(definitions), [definitions]);
   const disciplines = useMemo(() => disciplinesIn(definitions), [definitions]);
 
-  const [form, setForm] = useState<CreateFullInput>(EMPTY_FULL_FORM);
+  const [form, setForm] = useState<CreateFullInput>(() => (
+    presetListingType ? { ...EMPTY_FULL_FORM, listing_type: presetListingType } : EMPTY_FULL_FORM
+  ));
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [attempted, setAttempted] = useState(false);
+  const [step, setStep] = useState(0);
+  const stepSections: readonly SectionId[] = wizard ? WIZARD_STEPS[step].sections : SECTION_IDS;
   const headerRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<Record<SectionId, boolean>>(
     () => Object.fromEntries(SECTION_IDS.map((id) => [id, true])) as Record<SectionId, boolean>,
@@ -289,6 +311,7 @@ export function CollegeCreateFullForm({
 
   const missingCount = (section: SectionId) => validation.missingBySection[SECTION_MISSING_KEY[section]]?.length ?? 0;
   const totalMissing = new Set([...validation.missing, ...Object.keys(validation.errors)]).size;
+  const stepMissing = (index: number) => WIZARD_STEPS[index].sections.reduce((sum, id) => sum + missingCount(id), 0);
 
   function jumpTo(section: SectionId) {
     setOpen((prev) => ({ ...prev, [section]: true }));
@@ -350,12 +373,44 @@ export function CollegeCreateFullForm({
                 <span className="text-xs text-lumina-muted-foreground">No courses — you can add them later.</span>
               ) : null}
             </div>
-            <Btn type="submit" tone="trust" disabled={!validation.valid || create.isPending}>
-              {create.isPending ? 'Creating college…' : 'Create college'}
-            </Btn>
+            {!wizard || step === WIZARD_STEPS.length - 1 ? (
+              <Btn type="submit" tone="trust" disabled={!validation.valid || create.isPending}>
+                {create.isPending ? 'Creating college…' : 'Create college'}
+              </Btn>
+            ) : null}
           </div>
+          {wizard ? (
+            <div className="mt-3 space-y-2">
+              <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Verified partner creation steps">
+                {WIZARD_STEPS.map((s, i) => (
+                  <button
+                    key={s.title}
+                    type="button"
+                    role="tab"
+                    aria-selected={step === i}
+                    onClick={() => setStep(i)}
+                    className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${step === i ? 'border-lumina-trust bg-lumina-trust text-white' : 'border-lumina-border bg-white text-lumina-foreground hover:bg-lumina-muted/60'}`}
+                  >
+                    {i + 1}. {s.title}
+                    {stepMissing(i) > 0 ? <StudentBadge variant="warning">{stepMissing(i)}</StudentBadge> : <I.Check size={11} className={step === i ? 'text-white' : 'text-emerald-600'} />}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-lumina-muted-foreground">
+                  Readiness: {totalMissing === 0 ? 'all mandatory fields pass' : `${totalMissing} mandatory field${totalMissing === 1 ? '' : 's'} missing`}. You can switch steps any time before creating.
+                </span>
+                <div className="flex gap-2">
+                  <Btn type="button" size="sm" variant="outline" disabled={step === 0} onClick={() => setStep(step - 1)}>Previous step</Btn>
+                  {step < WIZARD_STEPS.length - 1 ? (
+                    <Btn type="button" size="sm" onClick={() => setStep(step + 1)}>Next step</Btn>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          ) : null}
           <div className="mt-3 flex flex-wrap gap-2">
-            {SECTION_IDS.map((id) => {
+            {stepSections.map((id) => {
               const count = missingCount(id);
               return (
                 <button
@@ -384,18 +439,27 @@ export function CollegeCreateFullForm({
         </StudentCard>
       </div>
 
+      <StepPane active={!wizard || step === 0}>
       <Section id="basic" title="Basic information" description="Core public details, contact numbers and social links." open={open.basic} onToggle={() => setOpen((prev) => ({ ...prev, basic: !prev.basic }))} missingCount={missingCount('basic')} error={err('basic', 'name')}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Listing type" required error={err('basic', 'listing_type')}>
-            <select
-              className="w-full rounded-xl border border-lumina-border bg-white p-3 text-sm"
-              value={form.listing_type}
-              onChange={(e) => set('listing_type', e.target.value as CreateFullInput['listing_type'])}
-            >
-              <option value="information_listing">AARVETHU Information Listing</option>
-              <option value="verified_partner">Verified College Partner</option>
-            </select>
-          </Field>
+          {presetListingType ? (
+            <Field label="Listing type" required>
+              <p className="rounded-xl border border-lumina-border bg-lumina-muted/40 p-3 text-sm font-medium">
+                {presetListingType === 'verified_partner' ? 'Verified College Partner' : 'AARVETHU Information Listing'}
+              </p>
+            </Field>
+          ) : (
+            <Field label="Listing type" required error={err('basic', 'listing_type')}>
+              <select
+                className="w-full rounded-xl border border-lumina-border bg-white p-3 text-sm"
+                value={form.listing_type}
+                onChange={(e) => set('listing_type', e.target.value as CreateFullInput['listing_type'])}
+              >
+                <option value="information_listing">AARVETHU Information Listing</option>
+                <option value="verified_partner">Verified College Partner</option>
+              </select>
+            </Field>
+          )}
           {form.listing_type === 'information_listing' && (
             <>
               <Field label="Source" required error={err('basic', 'source_provenance')}>
@@ -521,7 +585,9 @@ export function CollegeCreateFullForm({
           ))}
         </div>
       </Section>
+      </StepPane>
 
+      <StepPane active={!wizard || step === 1}>
       <Section id="representative" title="Official representative" description="The point of contact for admission and portal enquiries." open={open.representative} onToggle={() => setOpen((prev) => ({ ...prev, representative: !prev.representative }))} missingCount={missingCount('representative')}>
         <div className="grid gap-3 sm:grid-cols-2">
           {text('Name', form.rep_name, (v) => set('rep_name', v), { section: 'representative', key: 'name', required: true })}
@@ -577,7 +643,9 @@ export function CollegeCreateFullForm({
           {text('IFSC', form.bank.ifsc, (v) => setSection('bank', 'ifsc', v.toUpperCase().slice(0, 11)), { section: 'bank', key: 'ifsc', required: true })}
         </div>
       </Section>
+      </StepPane>
 
+      <StepPane active={!wizard || step === 2}>
       <Section id="courses" title="Courses" description="Pick from the AARVETHU catalogue; add intake, fees, eligibility and exam. Optional at create." open={open.courses} onToggle={() => setOpen((prev) => ({ ...prev, courses: !prev.courses }))} missingCount={missingCount('courses')}>
         <div className="space-y-3">
           {form.courses.map((course, index) => {
@@ -878,6 +946,7 @@ export function CollegeCreateFullForm({
           {form.galleryFiles.length > 0 ? <p className="mt-1 text-xs text-lumina-muted-foreground">{form.galleryFiles.length} photo(s) selected</p> : null}
         </div>
       </Section>
+      </StepPane>
 
       <StudentCard className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
         <div>
@@ -895,9 +964,13 @@ export function CollegeCreateFullForm({
           >
             Cancel
           </Btn>
-          <Btn type="submit" tone="trust" disabled={!validation.valid || create.isPending}>
-            {create.isPending ? 'Creating college…' : 'Create college'}
-          </Btn>
+          {!wizard || step === WIZARD_STEPS.length - 1 ? (
+            <Btn type="submit" tone="trust" disabled={!validation.valid || create.isPending}>
+              {create.isPending ? 'Creating college…' : 'Create college'}
+            </Btn>
+          ) : (
+            <Btn type="button" tone="trust" onClick={() => setStep(step + 1)}>Next step</Btn>
+          )}
         </div>
       </StudentCard>
     </form>

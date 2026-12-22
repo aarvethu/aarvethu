@@ -37,6 +37,9 @@ export interface CollegeCard {
  interface CollegesResponse {
    colleges: CollegeCard[];
    count: number;
+   total?: number;
+   limit?: number;
+   offset?: number;
  }
 
  export interface UseCollegesOptions {
@@ -68,6 +71,7 @@ export interface CollegeCard {
     openOnly?: boolean;
     availOnly?: boolean;
     limit?: number;
+    offset?: number;
   }
  
  function buildQueryParams(filters?: SearchFilters): string {
@@ -89,6 +93,7 @@ export interface CollegeCard {
    if (filters.openOnly) params.set('openOnly', '1');
    if (filters.availOnly) params.set('availOnly', '1');
    if (filters.limit) params.set('limit', String(filters.limit));
+   if (filters.offset) params.set('offset', String(filters.offset));
    const s = params.toString();
    return s ? `?${s}` : '';
  }

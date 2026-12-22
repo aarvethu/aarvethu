@@ -57,6 +57,7 @@ export function RoleShell({
   bottomNav,
   headerExtra,
   navBadges,
+  subDefaults,
   headerSearch,
   children,
 }: {
@@ -75,9 +76,12 @@ export function RoleShell({
   // Optional node rendered in the sticky top row, left of the notification bell
   // (used by the college shell for the AARVETHU Score pill).
   headerExtra?: React.ReactNode;
-  // Optional per-nav-item counts, rendered as a pill on the matching row
-  // (the admin Partner Requests row uses this for its pending intake count).
+  // Optional per-nav-item counts, rendered as a pill on the matching row.
+  // Keys are `${id}` or `${id}:${sub}` for hub sub-tabs (admin College Hub).
   navBadges?: Record<string, number>;
+  // Optional default sub-tab per hub id (?tab=colleges with no &sub= resolves
+  // to subDefaults.colleges for active-row matching).
+  subDefaults?: Record<string, string>;
   // Retained for call-site compatibility. Both modes now render the inline
   // sticky top row at every viewport size (no absolute overlay cluster).
   headerMode?: 'band' | 'floating';
@@ -109,6 +113,11 @@ export function RoleShell({
     navMode === 'route'
       ? pathname
       : (searchParams.get('tab') ?? nav[0]?.id ?? '');
+  // Hub sub-tab resolution: an item with `sub` is active only when the URL's
+  // &sub= matches, falling back to the hub's default sub (nav-config).
+  const activeSub = searchParams.get('sub') ?? subDefaults?.[activeId] ?? '';
+  const isActive = (item: ShellNavItem) =>
+    activeId === item.id && (!item.sub || item.sub === activeSub);
 
   // Hydration-flash guard: keep SSR/first-paint on today's desktop-only flex,
   // then (post-hydration) drive the single aside's transform from JS state.
@@ -167,7 +176,8 @@ export function RoleShell({
     if (navMode === 'route') {
       router.push(item.target ?? item.id);
     } else {
-      router.push(`?tab=${item.id}`, { scroll: false });
+      const qs = item.sub ? `?tab=${item.id}&sub=${item.sub}` : `?tab=${item.id}`;
+      router.push(qs, { scroll: false });
     }
   }
 
@@ -241,11 +251,11 @@ export function RoleShell({
             static per-item tint, so the active row glides between sections. */}
         <nav className="flex-1 overflow-y-auto py-3 px-2">
           {nav.map((n, i) => {
-            const active = activeId === n.id;
-            const badgeCount = navBadges?.[n.id] ?? 0;
+            const active = isActive(n);
+            const badgeCount = navBadges?.[n.sub ? `${n.id}:${n.sub}` : n.id] ?? 0;
             const showGroup = !sidebarCollapsed && n.group && nav[i - 1]?.group !== n.group;
             return (
-              <div key={n.id} className="mb-1">
+              <div key={n.sub ? `${n.id}:${n.sub}` : n.id} className="mb-1">
                 {showGroup && (
                   <p className="px-3 pt-2 pb-1 text-[11px] font-medium" style={{ color: navMuted }}>
                     {n.group}
@@ -342,14 +352,14 @@ export function RoleShell({
           >
             <button
               onClick={() => setMobileNavOpen(true)}
-              className="md:hidden flex items-center gap-1.5 rounded-lg px-3 py-2 border shrink-0"
+              className="md:hidden flex h-10 w-10 items-center justify-center rounded-lg border shrink-0 sm:w-auto sm:h-auto sm:gap-1.5 sm:px-3 sm:py-2"
               style={{ background: 'hsl(var(--lumina-card))', color: 'hsl(var(--lumina-foreground))', borderColor: 'hsl(var(--lumina-border))' }}
               aria-label="Open menu"
               aria-controls="role-navigation-drawer"
               aria-expanded={mobileNavOpen}
             >
               <I.Menu size={16} />
-              <span className="text-sm font-medium">Menu</span>
+              <span className="hidden text-sm font-medium sm:inline">Menu</span>
             </button>
             {headerSearch && (
               <div className="flex-1 min-w-0 max-w-md mr-auto">{headerSearch}</div>
@@ -359,7 +369,10 @@ export function RoleShell({
               <NotificationBell variant="pill" accent={th.primary} />
             </div>
           </div>
-          <div className="role-content-flush flex-1" style={{ ['--role-header-h' as string]: `calc(3.75rem + ${SAFE_TOP})` }}>
+          <div
+            className={`role-content-flush flex-1 ${bottomNav ? 'role-has-bottom-nav' : ''}`}
+            style={{ ['--role-header-h' as string]: `calc(3.75rem + ${SAFE_TOP})` }}
+          >
             {children}
           </div>
         </div>

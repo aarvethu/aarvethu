@@ -48,7 +48,7 @@ function FieldEditor({ f, onSaved }: { f: SchemaField; onSaved: (msg: string) =>
           />
         </Field>
         <Field label="Max length" info={<InfoButton entry={ADMIN_HELP['schema.field.max_length']} />}>
-          <TInput type="number" value={draft.max_length == null ? '' : String(draft.max_length)}
+          <TInput type="number" size="sm" value={draft.max_length == null ? '' : String(draft.max_length)}
             onChange={(e) => patch({ max_length: e.target.value === '' ? undefined : Number(e.target.value) })} />
         </Field>
       </div>
@@ -59,11 +59,11 @@ function FieldEditor({ f, onSaved }: { f: SchemaField; onSaved: (msg: string) =>
         <InfoButton entry={ADMIN_HELP['schema.field.completion']} />
         <label className="flex items-center gap-1.5"><input type="checkbox" checked={draft.has_min} onChange={(e) => patch({ has_min: e.target.checked })} /> has minimum limit</label>
         <InfoButton entry={ADMIN_HELP['schema.field.has_min']} />
-        {draft.has_min && <TInput type="number" className="!w-24" value={draft.min_value == null ? '' : String(draft.min_value)} onChange={(e) => patch({ min_value: e.target.value === '' ? undefined : Number(e.target.value) })} />}
+        {draft.has_min && <TInput type="number" size="sm" className="!w-24" value={draft.min_value == null ? '' : String(draft.min_value)} onChange={(e) => patch({ min_value: e.target.value === '' ? undefined : Number(e.target.value) })} />}
         {draft.has_min && <InfoButton entry={ADMIN_HELP['schema.field.min_value']} />}
         <label className="flex items-center gap-1.5"><input type="checkbox" checked={draft.has_max} onChange={(e) => patch({ has_max: e.target.checked })} /> has maximum limit</label>
         <InfoButton entry={ADMIN_HELP['schema.field.has_max']} />
-        {draft.has_max && <TInput type="number" className="!w-24" value={draft.max_value == null ? '' : String(draft.max_value)} onChange={(e) => patch({ max_value: e.target.value === '' ? undefined : Number(e.target.value) })} />}
+        {draft.has_max && <TInput type="number" size="sm" className="!w-24" value={draft.max_value == null ? '' : String(draft.max_value)} onChange={(e) => patch({ max_value: e.target.value === '' ? undefined : Number(e.target.value) })} />}
         {draft.has_max && <InfoButton entry={ADMIN_HELP['schema.field.max_value']} />}
         <span className="ml-auto flex items-center gap-1 font-mono text-[11px]">
           {draft.source === 'column' ? `${draft.source_table}.${draft.source_column}` : 'custom'}

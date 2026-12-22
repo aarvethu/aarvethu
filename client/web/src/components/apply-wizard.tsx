@@ -224,6 +224,20 @@
    if (!college) {
      return <StudentPageShell><p className="py-20 text-center">College not found.</p></StudentPageShell>;
    }
+   if (college.listing_type === 'information_listing') {
+     return (
+       <StudentPageShell className="space-y-4 text-center">
+         <p className="text-lg font-bold" style={{ color: T.trust }}>Information Listing — Guidance Only</p>
+         <p className="mx-auto max-w-xl text-sm" style={{ color: C.body }}>
+           This college is an AARVETHU Information Listing, not a verified partner. Online admission applications are not available here — ask a guide for free, consent-based guidance instead.
+         </p>
+         <div className="flex flex-wrap justify-center gap-2">
+           <Btn onClick={() => router.push(`/guides?collegeId=${college.id}`)}>Get free guidance</Btn>
+           <Btn variant="outline" onClick={() => router.push(`/colleges/${collegeId}`)}>Back to college profile</Btn>
+         </div>
+       </StudentPageShell>
+     );
+   }
    if (!course) {
      return (
        <StudentPageShell className="text-center">
@@ -303,6 +317,10 @@
    // ─── Submit (reference L1124–1152): clear draft + navigate ───────────────
    async function submit() {
      if (submitting) return;
+     if (college?.listing_type === 'information_listing') {
+       notify('Information Listing — guidance only. Applications are not accepted for this college.');
+       return;
+     }
      setSubmitting(true);
      try {
        if (adapter) {

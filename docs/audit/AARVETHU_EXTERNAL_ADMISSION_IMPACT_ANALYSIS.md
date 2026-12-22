@@ -311,3 +311,7 @@ The order that minimises regression risk:
 
 Nothing in this analysis was executed; the only evidence is the files cited.
 Open decisions are listed in `AARVETHU_UNRESOLVED_BUSINESS_DECISIONS.md`.
+
+---
+
+> **Superseded 2026-12-31 (ADR-0003).** D-5 (refund expiry floor), D-7 (mandatory ≤ 5 MB proof upload, 3-year retention), D-9 (benefits/second dashboard scope) are closed; the 500-credit activation applies to every external activation, including AARVETHU-sourced leads and College Partner activation. See `docs/decisions/ADR-0003-dec31-external-admission-and-guide-terms.md`.

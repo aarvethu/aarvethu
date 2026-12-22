@@ -157,6 +157,7 @@ export default function CollegeProfilePage({
         onApply={apply}
         onSupport={() => router.push(`/guides?collegeId=${college.id}`)}
         breadcrumb={breadcrumb}
+        signedIn={Boolean(user)}
       />
     );
 

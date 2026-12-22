@@ -11,7 +11,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { StudentCard } from '@/components/ui/student-card';
-import { Btn } from '@/components/ui';
+import { Btn, TInput } from '@/components/ui';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
 import { T, C } from '@/lib/tokens';
 import { api, apiErrorMessage } from '@/lib/api-client';
@@ -150,9 +150,8 @@ export function PricingPanel() {
             <p className="text-sm font-semibold" style={{ color: T.trust }}>{f.label}</p>
             <p className="text-[11px]" style={{ color: C.faint }}>{f.hint}</p>
           </div>
-          <input
-            className="rounded-xl border px-3 py-2 text-sm"
-            style={{ borderColor: C.border, color: T.trust }}
+          <TInput
+            size="sm"
             inputMode="numeric"
             value={draft[f.key] ?? ''}
             onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
@@ -166,10 +165,9 @@ export function PricingPanel() {
             Platform-wide pilot begins here. Empty turns the pilot off (every standard lead is priced).
           </p>
         </div>
-        <input
+        <TInput
           type="date"
-          className="rounded-xl border px-3 py-2 text-sm"
-          style={{ borderColor: C.border, color: T.trust }}
+          size="sm"
           value={pilotStart}
           onChange={(e) => setPilotStart(e.target.value)}
         />
@@ -187,9 +185,8 @@ export function PricingPanel() {
             <p className="text-sm font-semibold" style={{ color: T.trust }}>{p.label}</p>
             <p className="text-[11px]" style={{ color: C.faint }}>{p.hint}</p>
           </div>
-          <input
-            className="rounded-xl border px-3 py-2 text-sm"
-            style={{ borderColor: C.border, color: T.trust }}
+          <TInput
+            size="sm"
             inputMode="numeric"
             value={prices[p.key] ?? ''}
             onChange={(e) => setPrices((v) => ({ ...v, [p.key]: e.target.value }))}

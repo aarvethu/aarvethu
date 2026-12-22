@@ -8,6 +8,7 @@ than editing the old one (the same discipline as `server/migrations/`, AGENTS.md
 
 | ADR | Date | Decision | Status |
 |---|---|---|---|
+| [ADR-0002](./ADR-0002-agents-guide-refactor-and-truth-audit.md) | 2026-12-21 | Agents guide refactor and code-truth audit (AGENTS.md ≤200 lines, archived incident history, stale-doc fixes) | Accepted |
 | [ADR-0001](./ADR-0001-three-layer-engineering-foundation.md) | 2026-12-06 | Three-layer engineering foundation: knowledge base, Graphify structural intelligence, automated verification | Accepted |
 
 ## Template

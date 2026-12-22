@@ -265,7 +265,7 @@ export function BillingTab() {
           {filteredLedger.length === 0 ? (
             <EmptyState title="No credits activity yet" description="Top up credits or unlock a student contact to see ledger rows here." icon={<I.Wallet size={28} />} />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="aur-scroll-x aur-scroll-fade overflow-x-auto">
               <table className="w-full min-w-[720px] text-sm">
                 <thead>
                   <tr className="border-b border-lumina-border text-left text-[11px] font-medium text-lumina-muted-foreground">
@@ -299,7 +299,7 @@ export function BillingTab() {
           {invoices.length === 0 ? (
             <EmptyState title="No invoices yet" description="Credits purchases appear here." icon={<I.File size={28} />} />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="aur-scroll-x aur-scroll-fade overflow-x-auto">
               <table className="w-full min-w-[720px] text-sm">
                 <thead>
                   <tr className="border-b border-lumina-border text-left text-[11px] font-medium text-lumina-muted-foreground">
@@ -355,7 +355,7 @@ export function BillingTab() {
           {earningsRows.length === 0 ? (
             <EmptyState title="No earnings yet" description="Application-fee shares appear here once students pay." icon={<I.Wallet size={28} />} />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="aur-scroll-x aur-scroll-fade overflow-x-auto">
               <table className="w-full min-w-[640px] text-sm">
                 <thead>
                   <tr className="border-b border-lumina-border text-left text-[11px] font-medium text-lumina-muted-foreground">
@@ -403,7 +403,7 @@ export function BillingTab() {
           {payouts.length === 0 ? (
             <EmptyState title="No payout cycles yet" description="The first weekly cycle creates a pending payout here." icon={<I.Award size={28} />} />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="aur-scroll-x aur-scroll-fade overflow-x-auto">
               <table className="w-full min-w-[640px] text-sm">
                 <thead>
                   <tr className="border-b border-lumina-border text-left text-[11px] font-medium text-lumina-muted-foreground">

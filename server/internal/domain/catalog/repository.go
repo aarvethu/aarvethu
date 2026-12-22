@@ -146,37 +146,31 @@ type SearchFilters struct {
 	Degree      string
 	Branch      string
 	Limit       int
+	Offset      int
 }
 
-// SearchColleges returns published colleges (both V4 listing types) matching
-// the given filters. RLS policy colleges_public_read (§11.2) and the explicit
-// is_published filter both follow migration 097: a verified_partner is public
-// at 100% completion, an information_listing when an admin publishes it.
-// Sponsored listings are disclosed via the sponsored flag and sorted first as
-// paid placements; the flag never affects the AARVETHU Score (trust rule §12.3).
-func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilters) ([]CollegeCard, error) {
+// NormalizeSearchFilters clamps limit to 1..100 (default 100) and offset >= 0.
+func NormalizeSearchFilters(f SearchFilters) SearchFilters {
 	if f.Limit <= 0 || f.Limit > 100 {
 		f.Limit = 100
 	}
+	if f.Offset < 0 {
+		f.Offset = 0
+	}
+	return f
+}
 
-	// Base query — defense-in-depth: explicitly filter is_published in addition
-	// to RLS (colleges_public_read, §11.2; migration 097 makes the generated
-	// is_published column the single public predicate for both listing types).
-	// The table owner bypasses RLS unless FORCE ROW LEVEL SECURITY is set, so
-	// this WHERE clause is the authoritative filter. A verified_partner is
-	// published at 100% completion; an information_listing when an admin
-	// publishes the curated record (V4.0 §0.0 §13).
-	// min_tuition is a denormalized column maintained by trigger (db-schema.md §12.4).
-	// naac is joined from catalog.college_legal (optional 1:1, DISTINCT-safe via
-	// LEFT JOIN on the PK) — the home page shows a real NAAC grade pill per card.
-	query := `SELECT c.id, coalesce(c.seo_slug, ''), c.name, coalesce(c.short_name, ''), c.city, c.state,
-	                c.ownership, c.institution_type, c.listing_type::text, c.is_published,
-	                c.rating, c.reviews_count,
-	                c.score, c.sponsored, c.min_tuition, coalesce(l.naac, ''),
-	                coalesce(c.image_url, ''), coalesce(c.logo_url, ''), c.updated_at
-	         FROM catalog.colleges c
-	         LEFT JOIN catalog.college_legal l ON l.college_id = c.id
-	         WHERE c.deleted_at IS NULL AND c.is_published`
+// BuildSearchWhere returns the WHERE clause (leading " WHERE ") and its
+// positional args. Shared by the page query and the total-count query so both
+// apply identical filters. Defense-in-depth: explicitly filters is_published in
+// addition to RLS (colleges_public_read, §11.2; migration 097 makes the
+// generated is_published column the single public predicate for both listing
+// types). The table owner bypasses RLS unless FORCE ROW LEVEL SECURITY is set,
+// so this WHERE clause is the authoritative filter. A verified_partner is
+// published at 100% completion; an information_listing when an admin publishes
+// the curated record (V4.0 §0.0 §13).
+func BuildSearchWhere(f SearchFilters) (string, []interface{}) {
+	query := " WHERE c.deleted_at IS NULL AND c.is_published"
 	args := []interface{}{}
 	argIdx := 1
 
@@ -279,32 +273,63 @@ func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilt
 			WHERE co3.college_id = c.id AND NOT co3.archived
 			AND co3.seats_remaining > 0)`
 	}
+	return query, args
+}
 
-	// Ordering — sponsored first as disclosed paid placements (trust rule §12.3),
-	// then by the chosen sort within sponsored/non-sponsored groups.
-	switch f.Sort {
+// SearchOrderBy returns the ORDER BY clause for the requested sort — sponsored
+// first as disclosed paid placements (trust rule §12.3), then by the chosen
+// sort within sponsored/non-sponsored groups.
+func SearchOrderBy(sortKey string) string {
+	switch sortKey {
 	case "rating":
-		query += " ORDER BY sponsored DESC, rating DESC, name ASC"
+		return " ORDER BY sponsored DESC, rating DESC, name ASC"
 	case "fees_low":
-		query += " ORDER BY sponsored DESC, min_tuition ASC NULLS LAST, name ASC"
+		return " ORDER BY sponsored DESC, min_tuition ASC NULLS LAST, name ASC"
 	case "fees_high":
-		query += " ORDER BY sponsored DESC, min_tuition DESC NULLS LAST, name ASC"
+		return " ORDER BY sponsored DESC, min_tuition DESC NULLS LAST, name ASC"
 	case "score":
-		query += " ORDER BY sponsored DESC, score DESC, name ASC"
+		return " ORDER BY sponsored DESC, score DESC, name ASC"
 	case "placement":
-		query += ` ORDER BY sponsored DESC, (
+		return ` ORDER BY sponsored DESC, (
 			SELECT cp.percentage FROM catalog.college_placement cp
 			WHERE cp.college_id = c.id) DESC NULLS LAST, name ASC`
 	default: // relevance
-		query += " ORDER BY sponsored DESC, rating DESC, name ASC"
+		return " ORDER BY sponsored DESC, rating DESC, name ASC"
+	}
+}
+
+// SearchColleges returns published colleges (both V4 listing types) matching
+// the given filters, plus the total count matching the same filters before
+// LIMIT/OFFSET. RLS policy colleges_public_read (§11.2) and the explicit
+// is_published filter both follow migration 097: a verified_partner is public
+// at 100% completion, an information_listing when an admin publishes it.
+func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilters) ([]CollegeCard, int, error) {
+	f = NormalizeSearchFilters(f)
+	where, args := BuildSearchWhere(f)
+
+	var total int
+	if err := tx.QueryRow(ctx, "SELECT COUNT(*) FROM catalog.colleges c"+where, args...).Scan(&total); err != nil {
+		return nil, 0, err
 	}
 
-	query += fmt.Sprintf(" LIMIT $%d", argIdx)
-	args = append(args, f.Limit)
+	// min_tuition is a denormalized column maintained by trigger (db-schema.md §12.4).
+	// naac is joined from catalog.college_legal (optional 1:1, DISTINCT-safe via
+	// LEFT JOIN on the PK) — the home page shows a real NAAC grade pill per card.
+	query := `SELECT c.id, coalesce(c.seo_slug, ''), c.name, coalesce(c.short_name, ''), c.city, c.state,
+	                c.ownership, c.institution_type, c.listing_type::text, c.is_published,
+	                c.rating, c.reviews_count,
+	                c.score, c.sponsored, c.min_tuition, coalesce(l.naac, ''),
+	                coalesce(c.image_url, ''), coalesce(c.logo_url, ''), c.updated_at
+	         FROM catalog.colleges c
+	         LEFT JOIN catalog.college_legal l ON l.college_id = c.id` + where + SearchOrderBy(f.Sort)
+
+	argIdx := len(args) + 1
+	query += fmt.Sprintf(" LIMIT $%d OFFSET $%d", argIdx, argIdx+1)
+	args = append(args, f.Limit, f.Offset)
 
 	rows, err := tx.Query(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer rows.Close()
 
@@ -315,17 +340,17 @@ func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilt
 			&c.Ownership, &c.InstitutionType, &c.ListingType, &c.IsPublished,
 			&c.Rating, &c.ReviewsCount,
 			&c.Score, &c.Sponsored, &c.MinTuition, &c.Naac, &c.ImageURL, &c.LogoURL, &c.UpdatedAt); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		cards = append(cards, c)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if err := r.hydrateCardMetrics(ctx, tx, cards); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return cards, nil
+	return cards, total, nil
 }
 
 // hydrateCardMetrics fills the Phase C social-proof aggregates
@@ -372,7 +397,8 @@ func (r *Repository) hydrateCardMetrics(ctx context.Context, tx pgx.Tx, cards []
 // ListColleges returns verified colleges for the landing page "Popular colleges" section.
 // Mirrors the reference's featured = db.colleges.filter(c => c.partnerStatus === "verified").slice(0, 4).
 func (r *Repository) ListColleges(ctx context.Context, tx pgx.Tx, limit int) ([]CollegeCard, error) {
-	return r.SearchColleges(ctx, tx, SearchFilters{Limit: limit})
+	cards, _, err := r.SearchColleges(ctx, tx, SearchFilters{Limit: limit})
+	return cards, err
 }
 
 // ListSitemapEntries returns every published public college — both listing

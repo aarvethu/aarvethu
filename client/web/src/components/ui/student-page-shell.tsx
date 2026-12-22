@@ -15,11 +15,11 @@ export function LuminaPageShell({
   children,
 }: LuminaPageShellProps) {
   const widthClass = maxWidth === 'page' ? 'max-w-[1536px]' : 'max-w-[1760px]';
-  const dockClass = dock ? 'pb-28 sm:pb-32 md:pb-36' : '';
+  const dockClass = dock ? 'lumina-page-shell--dock' : '';
   return (
     <div className="student-page-canvas lumina-page-canvas min-h-full px-3 py-3 sm:px-4 sm:py-4 md:px-5 md:py-6 lg:px-6 2xl:px-10 2xl:py-8">
       <div
-        className={`student-page-shell lumina-page-shell mx-auto w-full ${widthClass} rounded-xl p-3 sm:p-4 md:p-6 ${dockClass} ${className}`}
+        className={`student-page-shell lumina-page-shell mx-auto w-full ${widthClass} rounded-xl p-3 pb-8 sm:p-4 md:p-6 md:pb-10 ${dockClass} ${className}`}
       >
         {children}
       </div>

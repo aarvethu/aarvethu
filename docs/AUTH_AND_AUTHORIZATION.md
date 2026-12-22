@@ -66,7 +66,7 @@ by `middleware.RLS` (`server/internal/router/router.go:111`).
 
 | Item | Why flagged | Status |
 |---|---|---|
-| `OTP_MOCK_ENABLED` / `OTP_DEV_CODE=123456` | documented as active in all environments (`AGENTS.md` §3.2; `identity/mobile_service.go`) — a production student could verify a mobile without SMS | flagged (R-01 in `docs/RISKS.md`) |
+| `OTP_MOCK_ENABLED` / `OTP_DEV_CODE=123456` | production forces `OTP_MOCK_ENABLED` off (`config.go:351`) and `isProduction` guards `mobile_service.go:60`; `QA_TEST_ACCOUNTS_ENABLED` (`config.go:355,444`) allows the dev OTP only for five seeded QA accounts in any environment | reduced (R-01 in `docs/RISKS.md`) |
 | Mock payment gateway (`MOCK_TXN`) | checkout, wallet top-up and settlement all use the internal mock gateway (`router.go:203`) | flagged (R-02) |
 | Institutional-email grandfathering | deliberate fail-open probe (`college-guard.ts` → fail-open; Go mint authoritative) | accepted, documented |
 

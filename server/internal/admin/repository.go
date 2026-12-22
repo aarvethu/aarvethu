@@ -39,15 +39,19 @@ func NewRepository() *Repository { return &Repository{} }
 
 // CollegeRow is a college list item for the admin colleges tab.
 type CollegeRow struct {
-	ID             string  `json:"id"`
-	Name           string  `json:"name"`
-	City           string  `json:"city"`
-	State          string  `json:"state"`
-	Status         string  `json:"partner_status"`
-	CorrectionNote string  `json:"correction_note,omitempty"`
-	Rating         float64 `json:"rating"`
-	Score          int     `json:"score"`
-	Completion     int     `json:"completion"`
+	ID                string  `json:"id"`
+	Name              string  `json:"name"`
+	City              string  `json:"city"`
+	State             string  `json:"state"`
+	Status            string  `json:"partner_status"`
+	CorrectionNote    string  `json:"correction_note,omitempty"`
+	Rating            float64 `json:"rating"`
+	Score             int     `json:"score"`
+	Completion        int     `json:"completion"`
+	ListingType       string  `json:"listing_type"`
+	SourceProvenance  string  `json:"source_provenance"`
+	IsPublished       bool    `json:"is_published"`
+	CompletionPercent int     `json:"completion_percent"`
 }
 
 // CreateCollegeAccountParams is the persistence shape for a support-provisioned
@@ -210,28 +214,33 @@ func (r *Repository) SetStudentSuspended(ctx context.Context, tx pgx.Tx, userID 
 	return err
 }
 
-// ListColleges returns all colleges with status (admin colleges tab).
-func (r *Repository) ListColleges(ctx context.Context, tx pgx.Tx) ([]CollegeRow, error) {
-	rows, err := tx.Query(ctx, `
-		SELECT c.id::text, c.name, COALESCE(c.city,''), COALESCE(c.state,''),
-		       c.partner_status::text, COALESCE(c.correction_note,''),
-		       c.rating, c.score
-		FROM catalog.colleges c
-		WHERE c.deleted_at IS NULL ORDER BY c.created_at`)
+// ListColleges returns one filtered, paginated page of colleges for the admin
+// colleges tab, plus the total count matching the same filters.
+func (r *Repository) ListColleges(ctx context.Context, tx pgx.Tx, f CollegeListFilter) ([]CollegeRow, int, error) {
+	listSQL, listArgs, countSQL, countArgs := CollegeListPageSQL(f)
+	var total int
+	if err := tx.QueryRow(ctx, countSQL, countArgs...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	rows, err := tx.Query(ctx, listSQL, listArgs...)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer rows.Close()
 	out := []CollegeRow{}
 	for rows.Next() {
 		var c CollegeRow
 		if err := rows.Scan(&c.ID, &c.Name, &c.City, &c.State, &c.Status,
-			&c.CorrectionNote, &c.Rating, &c.Score); err != nil {
-			return nil, err
+			&c.CorrectionNote, &c.Rating, &c.Score,
+			&c.ListingType, &c.SourceProvenance, &c.IsPublished, &c.CompletionPercent); err != nil {
+			return nil, 0, err
 		}
 		out = append(out, c)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	return out, total, nil
 }
 
 // ListStudents returns all student users with application counts.

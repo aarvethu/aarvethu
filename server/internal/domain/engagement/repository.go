@@ -21,7 +21,7 @@
  // after a given ID (for long-polling delta).
  func (r *Repository) ListNotifications(ctx context.Context, tx pgx.Tx, userEmail, afterID string, limit int) ([]Notification, error) {
  	query := `
- 		SELECT id::text, user_email, text, read, created_at::text
+ 		SELECT id::text, user_email, text, read, created_at::text, COALESCE(event_code, '')
  		FROM engagement.notifications
  		WHERE user_email = $1`
  	args := []interface{}{userEmail}
@@ -42,7 +42,7 @@
  	out := []Notification{}
  	for rows.Next() {
  		var n Notification
- 		if err := rows.Scan(&n.ID, &n.UserEmail, &n.Text, &n.Read, &n.CreatedAt); err != nil {
+ 		if err := rows.Scan(&n.ID, &n.UserEmail, &n.Text, &n.Read, &n.CreatedAt, &n.EventCode); err != nil {
  			return nil, err
  		}
  		out = append(out, n)

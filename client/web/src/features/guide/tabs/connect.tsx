@@ -1,6 +1,7 @@
 // features/guide/tabs/connect.tsx — V4.0 Batch 2 guide surfaces:
 // Student Connect referral codes, payable invoices (guide → AARVETHU) and
-// external-admission evidence submitted for verification.
+// external-admission evidence submitted for verification (Dec 31, ADR-0003:
+// private proof upload, unchecked G09 declaration, needs_proof, legal history).
 'use client';
 import { useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -29,6 +30,7 @@ interface InvoiceRow {
 
 interface ExternalAdmissionRow {
   id: string;
+  payer_role?: string;
   college_name: string;
   course_label: string;
   student_mobile: string;
@@ -36,7 +38,31 @@ interface ExternalAdmissionRow {
   status: string;
   credit_state?: string;
   credit_amount?: number;
+  proof_mime?: string;
+  proof_uploaded?: boolean;
+  needs_proof_deadline?: string;
+  refund_expiry_at?: string;
   review_reason?: string;
+  dispute_status?: string;
+}
+
+interface LegalAgreement {
+  id: string;
+  title: string;
+  version: string;
+  required?: boolean;
+  note?: string;
+  text_hash?: string;
+}
+
+interface LegalAcceptance {
+  id: string;
+  agreement_id: string;
+  version: string;
+  action: string;
+  ref_id?: string;
+  outcome?: string;
+  accepted_at: string;
 }
 
 export function ReferralsTab() {
@@ -108,8 +134,6 @@ export function InvoicesTab() {
   );
 }
 
-const emptyExternalForm = { student_mobile: '', college_name: '', course_label: '', evidence_url: '' };
-
 function newIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -117,18 +141,138 @@ function newIdempotencyKey(): string {
   return `ext-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
 }
 
-export function ExternalAdmissionsTab() {
+function statusVariant(status: string): 'success' | 'danger' | 'warning' | 'info' {
+  if (status === 'approved' || status === 'verified') return 'success';
+  if (status === 'rejected') return 'danger';
+  if (status === 'needs_proof' || status === 'disputed' || status === 'pending') return 'warning';
+  return 'info';
+}
+
+function statusLabel(status: string): string {
+  return status.replace(/_/g, ' ');
+}
+
+const emptyExternalForm = { student_mobile: '', college_name: '', course_label: '' };
+
+// LegalAcceptanceGate — reusable G01–G13 register: every checkbox starts
+// unchecked and links to its agreement text; acceptance posts the server hash.
+export function LegalAcceptanceGate({
+  onAccepted,
+  acceptId = 'G09',
+}: {
+  onAccepted?: (accepted: boolean) => void;
+  acceptId?: string;
+}) {
+  const qc = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ['legal-agreements'],
+    queryFn: () => api<{ agreements: LegalAgreement[] }>('/guide/legal/agreements'),
+  });
+  const agreements = data?.agreements ?? [];
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const [msg, setMsg] = useState('');
+
+  const accept = async (a: LegalAgreement) => {
+    setMsg('');
+    try {
+      await api('/guide/legal/accept', {
+        method: 'POST',
+        body: JSON.stringify({ agreement_id: a.id, version: a.version, text_hash: a.text_hash, action: 'external_admission_submit' }),
+      });
+      await qc.invalidateQueries({ queryKey: ['legal-acceptances'] });
+      setChecked((c) => ({ ...c, [a.id]: true }));
+      if (a.id === acceptId) onAccepted?.(true);
+    } catch (e: unknown) {
+      setMsg(e instanceof Error ? e.message : 'Could not record acceptance');
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border p-3 space-y-2" style={{ borderColor: C.border }}>
+      <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: C.muted }}>
+        Guide Terms — accept before acting
+      </p>
+      {agreements.length === 0 ? (
+        <p className="text-[11px]" style={{ color: C.faint }}>Loading agreement register…</p>
+      ) : (
+        <ul className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+          {agreements.map((a) => (
+            <li key={a.id} className="flex items-start gap-2 text-[11px]" style={{ color: C.body }}>
+              <input
+                type="checkbox"
+                id={`legal-${a.id}`}
+                checked={!!checked[a.id]}
+                onChange={(e) => {
+                  if (e.target.checked) void accept(a);
+                  else setChecked((c) => ({ ...c, [a.id]: false }));
+                }}
+                className="mt-0.5"
+              />
+              <label htmlFor={`legal-${a.id}`} className="cursor-pointer">
+                <span className="font-semibold" style={{ color: T.ink }}>{a.id} · {a.title}</span> ({a.version})
+                {a.note ? <span style={{ color: C.faint }}> — {a.note}</span> : null}
+                {a.required ? <span style={{ color: C.danger }}> · required</span> : null}
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {msg ? <p className="text-[11px]" style={{ color: C.danger }}>{msg}</p> : null}
+    </div>
+  );
+}
+
+// LegalAcceptanceHistory — G13 downloadable acceptance history.
+function LegalAcceptanceHistory() {
+  const { data, isLoading } = useQuery({
+    queryKey: ['legal-acceptances'],
+    queryFn: () => api<{ acceptances: LegalAcceptance[] }>('/guide/legal/acceptances'),
+  });
+  const rows = data?.acceptances ?? [];
+  const download = () => {
+    const blob = new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'aarvethu-legal-acceptances.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: C.muted }}>G13 — Acceptance history</p>
+        {rows.length > 0 ? <Btn size="sm" variant="ghost" onClick={download}>Download</Btn> : null}
+      </div>
+      {isLoading ? (
+        <p className="text-[11px]" style={{ color: C.faint }}>Loading…</p>
+      ) : rows.length === 0 ? (
+        <p className="text-[11px]" style={{ color: C.faint }}>No acceptances recorded yet.</p>
+      ) : (
+        rows.slice(0, 8).map((a) => (
+          <p key={a.id} className="text-[11px]" style={{ color: C.body }}>
+            <span className="font-semibold" style={{ color: T.ink }}>{a.agreement_id} {a.version}</span> · {a.action} · {a.accepted_at}
+          </p>
+        ))
+      )}
+    </div>
+  );
+}
+
+export function ExternalAdmissionsTab({ role = 'guide' }: { role?: 'guide' | 'college' }) {
   const qc = useQueryClient();
   const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
-    queryKey: ['guide-external'],
+    queryKey: [`${role}-external`],
     initialPageParam: '',
     queryFn: async ({ pageParam }) => {
       try {
-        return await api<{ admissions: ExternalAdmissionRow[]; next_cursor?: string }>(
-          `/guide/external-admissions?limit=30${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
+        const res = await api<{ admissions?: ExternalAdmissionRow[]; next_cursor?: string } | ExternalAdmissionRow[]>(
+          `/college/external-admissions?limit=30${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
         );
+        if (Array.isArray(res)) return { admissions: res, next_cursor: undefined };
+        return { admissions: res.admissions ?? [], next_cursor: res.next_cursor };
       } catch (e) {
-        if (e instanceof ApiError && e.status === 404) return { admissions: [] };
+        if (e instanceof ApiError && e.status === 404) return { admissions: [], next_cursor: undefined };
         throw e;
       }
     },
@@ -137,20 +281,66 @@ export function ExternalAdmissionsTab() {
   const rows = data?.pages.flatMap((p) => p.admissions) ?? [];
   const [form, setForm] = useState(emptyExternalForm);
   const [idemKey, setIdemKey] = useState(newIdempotencyKey);
+  const [proof, setProof] = useState<File | null>(null);
+  const [declared, setDeclared] = useState(false);
   const [msg, setMsg] = useState('');
+  const [okMsg, setOkMsg] = useState('');
+  const [proofFor, setProofFor] = useState<string | null>(null);
+  const [proofFile, setProofFile] = useState<File | null>(null);
+
+  const refresh = async () => {
+    await qc.invalidateQueries({ queryKey: [`${role}-external`] });
+    await qc.invalidateQueries({ queryKey: ['legal-acceptances'] });
+    await qc.invalidateQueries({ queryKey: ['guide-wallet'] });
+    await qc.invalidateQueries({ queryKey: ['college-wallet'] });
+  };
+
+  const uploadProof = async (claimId: string, file: File) => {
+    setMsg('');
+    setOkMsg('');
+    const fd = new FormData();
+    fd.append('proof', file);
+    try {
+      await api(`/college/external-admissions/${claimId}/proof`, { method: 'POST', body: fd });
+      setProofFor(null);
+      setProofFile(null);
+      setOkMsg('Proof uploaded — the claim is back in review.');
+      await refresh();
+    } catch (e: unknown) {
+      setMsg(e instanceof Error ? e.message : 'Could not upload proof');
+    }
+  };
 
   const submit = async () => {
     setMsg('');
+    setOkMsg('');
+    if (!declared) {
+      setMsg('Tick the G09 declaration checkbox before submitting.');
+      return;
+    }
+    if (proof && proof.size > 5 * 1024 * 1024) {
+      setMsg('Proof must be at most 5 MB (PDF, JPG or PNG).');
+      return;
+    }
+    const fd = new FormData();
+    fd.append('student_mobile', form.student_mobile);
+    fd.append('college_name', form.college_name);
+    fd.append('course_label', form.course_label);
+    fd.append('declaration_version', 'v1');
+    fd.append('idempotency_key', idemKey);
+    if (proof) fd.append('proof', proof);
     try {
-      await api('/guide/external-admissions', {
+      await api('/college/external-admissions/submit', {
         method: 'POST',
         headers: { 'Idempotency-Key': idemKey },
-        body: JSON.stringify(form),
+        body: fd,
       });
       setForm(emptyExternalForm);
+      setProof(null);
+      setDeclared(false);
       setIdemKey(newIdempotencyKey());
-      await qc.invalidateQueries({ queryKey: ['guide-external'] });
-      await qc.invalidateQueries({ queryKey: ['guide-wallet'] });
+      setOkMsg('Submitted — 500 credits are held under review.');
+      await refresh();
     } catch (e: unknown) {
       setMsg(e instanceof Error ? e.message : 'Could not submit');
     }
@@ -158,37 +348,102 @@ export function ExternalAdmissionsTab() {
 
   if (isLoading) return <StudentSkeleton />;
   return (
-    <StudentCard className="space-y-3">
-      <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>External admissions</h2>
-      <p className="text-sm" style={{ color: C.body }}>
-        Off-platform admissions: 500 credits held until support review.
-      </p>
-      <div className="grid gap-2 sm:grid-cols-2">
+    <StudentCard className="space-y-4">
+      <div>
+        <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>
+          {role === 'college' ? 'External activations' : 'External admissions'}
+        </h2>
+        <p className="text-sm" style={{ color: C.body }}>
+          Off-platform admission activation: 500 credits held from your wallet until verified. Every external
+          activation costs 500 credits once — never charged to the student.
+        </p>
+      </div>
+
+      <LegalAcceptanceGate acceptId="G09" />
+
+      <div className="grid gap-2 sm:grid-cols-3">
         <TInput placeholder="Student mobile (10 digits)" value={form.student_mobile} onChange={(e) => setForm({ ...form, student_mobile: e.target.value })} />
         <TInput placeholder="College name" value={form.college_name} onChange={(e) => setForm({ ...form, college_name: e.target.value })} />
         <TInput placeholder="Course" value={form.course_label} onChange={(e) => setForm({ ...form, course_label: e.target.value })} />
-        <TInput placeholder="Evidence URL (optional)" value={form.evidence_url} onChange={(e) => setForm({ ...form, evidence_url: e.target.value })} />
       </div>
-      <div className="flex items-center gap-3">
-        <Btn size="sm" onClick={submit}>Submit for review (500 credits)</Btn>
+      <div className="space-y-1">
+        <label className="text-[11px] font-semibold" style={{ color: C.body }} htmlFor="external-proof">
+          Admission proof (required) — PDF, JPG or PNG, max 5 MB
+        </label>
+        <input
+          id="external-proof"
+          type="file"
+          accept="application/pdf,image/jpeg,image/png"
+          onChange={(e) => setProof(e.target.files?.[0] ?? null)}
+          className="text-[11px]"
+        />
+        {proof ? <p className="text-[11px]" style={{ color: C.faint }}>{proof.name} · {(proof.size / 1024).toFixed(0)} KB</p> : null}
+      </div>
+      <label className="flex items-start gap-2 text-[11px]" style={{ color: C.body }} htmlFor="g09-declaration">
+        <input
+          id="g09-declaration"
+          type="checkbox"
+          checked={declared}
+          onChange={(e) => setDeclared(e.target.checked)}
+          className="mt-0.5"
+        />
+        <span>
+          I confirm this admission is genuine, I have the student&apos;s consent to submit it, and I accept the
+          Guide Terms declaration (G09 v1). Unchecked by default — you must tick it.
+        </span>
+      </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <Btn size="sm" onClick={submit} disabled={!declared}>Submit for review (500 credits)</Btn>
         {msg && <p className="text-sm" style={{ color: C.danger }}>{msg}</p>}
+        {okMsg && <p className="text-sm" style={{ color: T.growth }}>{okMsg}</p>}
       </div>
+
       {rows.length === 0 ? (
         <EmptyState title="Nothing submitted" description="Your evidence rows appear here with review status." />
       ) : (
         rows.map((a) => (
-          <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-3" style={{ borderColor: C.border }}>
-            <div>
-              <p className="text-sm font-semibold" style={{ color: T.trust }}>{a.college_name} · {a.course_label}</p>
-              <p className="text-[11px]" style={{ color: C.faint }}>
-                {a.student_mobile} · {a.created_at}
-                {a.credit_state && a.credit_state !== 'none' ? ` · ${a.credit_amount} credits ${a.credit_state}` : ''}
-              </p>
-              {a.status === 'rejected' && a.review_reason ? (
-                <p className="text-[11px]" style={{ color: C.danger }}>Reason: {a.review_reason}</p>
-              ) : null}
+          <div key={a.id} className="rounded-2xl border p-3 space-y-2" style={{ borderColor: C.border }}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold" style={{ color: T.trust }}>{a.college_name} · {a.course_label}</p>
+                <p className="text-[11px]" style={{ color: C.faint }}>
+                  {a.student_mobile} · {a.created_at}
+                  {a.credit_state && a.credit_state !== 'none' ? ` · ${a.credit_amount} credits ${a.credit_state}` : ''}
+                  {a.proof_uploaded ? ' · proof on file' : ' · no proof yet'}
+                </p>
+                {a.needs_proof_deadline ? (
+                  <p className="text-[11px]" style={{ color: C.danger }}>Proof required by {a.needs_proof_deadline}</p>
+                ) : null}
+                {a.refund_expiry_at ? (
+                  <p className="text-[11px]" style={{ color: C.muted }}>Refund expiry: {a.refund_expiry_at}</p>
+                ) : null}
+                {a.status === 'rejected' && a.review_reason ? (
+                  <p className="text-[11px]" style={{ color: C.danger }}>Reason: {a.review_reason}</p>
+                ) : null}
+                {a.dispute_status && a.dispute_status !== 'none' ? (
+                  <p className="text-[11px]" style={{ color: C.danger }}>Dispute: {statusLabel(a.dispute_status)}</p>
+                ) : null}
+              </div>
+              <StudentBadge variant={statusVariant(a.status)}>{statusLabel(a.status)}</StudentBadge>
             </div>
-            <StudentBadge variant={a.status === 'verified' ? 'success' : a.status === 'rejected' ? 'danger' : 'warning'}>{a.status}</StudentBadge>
+            {(a.status === 'needs_proof' || (!a.proof_uploaded && a.status === 'pending')) && (
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="file"
+                  accept="application/pdf,image/jpeg,image/png"
+                  className="text-[11px]"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) {
+                      setProofFor(a.id);
+                      setProofFile(f);
+                      void uploadProof(a.id, f);
+                    }
+                  }}
+                />
+                {proofFor === a.id && proofFile ? <span className="text-[11px]" style={{ color: C.faint }}>Uploading {proofFile.name}…</span> : null}
+              </div>
+            )}
           </div>
         ))
       )}
@@ -197,6 +452,8 @@ export function ExternalAdmissionsTab() {
           {isFetchingNextPage ? 'Loading…' : 'Load more'}
         </Btn>
       ) : null}
+
+      <LegalAcceptanceHistory />
     </StudentCard>
   );
 }

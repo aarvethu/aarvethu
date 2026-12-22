@@ -49,6 +49,8 @@ const STUDENT_ROUTES = [
   '/applications',
   '/apply',
   '/passport',
+  '/nila',
+  '/academic-grievance',
   '/profile',
   '/colleges/',
   '/saved-colleges',
@@ -174,7 +176,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             headerExtra={consoleMatch.role === 'college' ? <CollegeScoreBadge /> : undefined}
             navBadges={
               consoleMatch.role === 'admin' && pendingPartnerRequests > 0
-                ? { requests: pendingPartnerRequests }
+                ? { 'colleges:requests': pendingPartnerRequests }
                 : undefined
             }
           >
