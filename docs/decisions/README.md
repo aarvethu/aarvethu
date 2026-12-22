@@ -6,23 +6,18 @@ An ADR is append-only — a later decision supersedes it with a new record rathe
 than editing the old one (the same discipline as `server/migrations/`, AGENTS.md
 §3.10).
 
-| ADR | Date | Decision | Status |
-|---|---|---|---|
-| [ADR-0002](./ADR-0002-agents-guide-refactor-and-truth-audit.md) | 2026-12-21 | Agents guide refactor and code-truth audit (AGENTS.md ≤200 lines, archived incident history, stale-doc fixes) | Accepted |
-| [ADR-0001](./ADR-0001-three-layer-engineering-foundation.md) | 2026-12-06 | Three-layer engineering foundation: knowledge base, Graphify structural intelligence, automated verification | Accepted |
+| ADR | Date | Decision | Status | Supersedes |
+|---|---|---|---|---|
+| [ADR-0003](./ADR-0003-dec31-external-admission-and-guide-terms.md) | 2026-12-31 | Dec 31 external-admission workflow and Guide Terms (G01–G13) | Accepted | D-3/D-5/D-7/D-9 loose readings in `docs/audit/*`; V4 §09 activation-fee exemption; V4 §11 free-lead row for external activations |
+| [ADR-0002](./ADR-0002-agents-guide-refactor-and-truth-audit.md) | 2026-12-21 | Agents guide refactor and code-truth audit (AGENTS.md ≤200 lines, archived incident history, stale-doc fixes) | Accepted | — |
+| [ADR-0001](./ADR-0001-three-layer-engineering-foundation.md) | 2026-12-06 | Three-layer engineering foundation: knowledge base, Graphify structural intelligence, automated verification | Accepted | — |
+
+## Rules
+
+- Newest first. A new ADR must name what it supersedes (or `—`) in the
+  `Supersedes` column of this index and in its own `**Supersedes.**` line.
+- Use `ADR-TEMPLATE.md` for new records; never edit an accepted ADR.
 
 ## Template
 
-```
-# ADR-NNNN — <decision in one line>
-
-**Date.** YYYY-MM-DD
-**Status.** Proposed | Accepted | Superseded by ADR-NNNN
-
-**Context.** What the code does today and what problem that causes, with
-`file:line` evidence.
-**Decision.** What changes, and where (files).
-**Consequences.** What becomes true, what stays untouched.
-**Superseded.** Any earlier rule or deviation this replaces.
-**Not permission for.** What this ADR deliberately does not decide.
-```
+See [`ADR-TEMPLATE.md`](./ADR-TEMPLATE.md).

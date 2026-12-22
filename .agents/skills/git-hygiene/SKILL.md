@@ -10,9 +10,9 @@ rules supersede looser Git wording elsewhere in `AGENTS.md`.
 
 ## Non-negotiables
 
-- Never commit or push directly to `main`. If `git branch --show-current` is
-  `main`, branch first as `<type>/<short-kebab-description>` or
-  `ai/<task-name>`.
+- Never commit or push directly to `main` or `master`. If
+  `git branch --show-current` is `main`/`master`, branch first as
+  `<type>/<short-kebab-description>` or `ai/<task-name>`.
 - Never rewrite pushed history, and never amend/rebase/squash
   `client/updatedwebui` (Lovable-connected).
 - Never push automatically — ask for explicit confirmation before `git push`
@@ -21,7 +21,7 @@ rules supersede looser Git wording elsewhere in `AGENTS.md`.
 ## 5-step checklist
 
 1. **Branch check.** Run `git status` and `git branch --show-current`. If on
-   `main`, create and switch to `<type>/<short-kebab-description>` (or
+   `main`/`master`, create and switch to `<type>/<short-kebab-description>` (or
    `ai/<task-name>`) before staging anything.
 2. **Secret & junk audit.** Inspect what will be staged (`git status`,
    `git diff --cached --stat`). Refuse to stage `.env` files, credentials, keys,
@@ -45,6 +45,8 @@ rules supersede looser Git wording elsewhere in `AGENTS.md`.
 5. **Pre-push verification.** Probe first with `make verify-probe`; on
    `TERMINAL` run `make verify` (or the relevant Make target/CI workflow per
    `AGENTS.md`), on `REMOTE` push the feature branch and read the workflow run.
+   Wrap local runtime/API/DB/E2E commands in `scripts/verify-local.sh` so
+   `.env` files cannot route QA to hosted/production services.
    Never fake a pass or call a skipped/cancelled/running job green. Push the
    feature branch only (after explicit user confirmation), never `main`, and
    configure/expect the PR to merge via **Squash and Merge**.

@@ -13,8 +13,24 @@ Read this file and **`client/updatedwebui/UI_CONTRIBUTING.md`** before UI work. 
 3. **Surgical changes.** Touch only what the request needs; match existing style; clean only your own orphans; mention unrelated dead code, don't delete it.
 4. **Goal-driven execution.** Define verifiable success criteria and loop until verified: plan → verify → fix → re-verify.
 
+## Execution Loop Guardrails (Strict)
+- **Task-size gate:** If a request touches >3 files or spans 2+ layers (e.g., DB + API + types + UI), STOP. Run `/plan-slices` to decompose it into atomic vertical slices in `.planning/STATE.md` and wait for approval before editing code.
+- **One slice per session:** Execute ONLY the first unchecked `[ ]` row in `.planning/STATE.md` (unless the user explicitly names a single row ID). Never start a second row in the same run.
+- **Impact trace first:** Before editing, list affected callers across layers (DB -> API -> shared types -> UI/tests) in 1–4 bullets.
+- **Hard exit-code gate:** Never flip `[ ]` to `[x]` or claim "done" unless the row's exact Verify Command exited `0` in this session. Never weaken, skip, or comment out assertions/tests to pass.
+- **Cap retries & ban status essays:** On failure, diagnose, fix, and re-run up to 3 times. If still failing, stop immediately, keep the row `[ ]`, and output ONLY the failing command, concise error lines, and suspected cause.
+- **Env safety gate:** Run all local runtime/API/DB/E2E checks through `scripts/verify-local.sh` so `.env` files can never route QA to hosted/production services.
+
+## Spec-Anchored Behavior Guardrails (Strict)
+- **Four layers, four jobs:** `AGENTS.md` (guardrails) → `docs/decisions/` (append-only ADRs: why rules changed) → `docs/flows/` (small living flow specs, ≤150 lines each, backed by acceptance tests) → `.planning/STATE.md` (disposable task queue). Never put a task row in a flow spec.
+- **Spec-first behaviour changes:** read `docs/flows/<slug>.md` before changing a user flow; update it in the same change via `/spec-delta` (proposal → approval → archive under `docs/flows/changes/archive/`). `/spec-sync` reports drift.
+- **No giant master docs in context:** treat `AARVETHU_USER_FLOW_GUIDE.md` as a read-only historical baseline, not current behaviour (AGENTS.md §0.0; V4 target is `aarvethu-changes/AARVETHU_Complete_User_Flow_Guide_v4.md`). Read `docs/flows/` and `docs/decisions/` instead.
+- **ADRs are append-only:** a changed decision gets a new `ADR-NNNN` from `docs/decisions/ADR-TEMPLATE.md`, indexed in `docs/decisions/README.md` with a `Supersedes` value; never edit an old ADR.
+- **Traceability is honest:** every spec names real acceptance-test files (`docs/flows/TRACEABILITY.md`); no coverage claim without a test on disk, no `PASS` claim without a run that exited `0` in that session.
+- **Specs never authorise bypasses:** payments, credits, permissions, consent, masked identity and scores stay server-owned; a spec edit never weakens RLS, role gates, consent, CSRF or rate limits.
+
 ## Git & Branching Guardrails (Strict)
-- **Never commit or push directly to `main`.** Check `git branch --show-current` first; if on `main`, branch as `<type>/<short-kebab-description>` (or `ai/<task-name>`).
+- **Never commit or push directly to `main` or `master`.** Check `git branch --show-current` first; if on `main`/`master`, branch as `<type>/<short-kebab-description>` (or `ai/<task-name>`).
 - **Zero noisy commits.** Do NOT create separate commits for lint fixes, typos, debugging, or follow-up tweaks to the same task.
 - **Amend instead of stacking WIP commits.** If the previous unpushed commit on the current branch belongs to the same task, stage and run `git commit --amend --no-edit` (or update the message) instead of adding a new commit.
 - **Conventional Commits only.** Subject must match `<type>(<scope>): <imperative summary>` under 50 chars (`feat`, `fix`, `refactor`, `test`, `docs`, `chore`), no trailing period.
