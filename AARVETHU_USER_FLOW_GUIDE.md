@@ -1,5 +1,8 @@
 # AARVETHU — How the Product Actually Works, Step by Step
 
+> **Historical baseline (non-normative).** Current behaviour specs live in
+> `docs/flows/INDEX.md`; this V1.10 guide is kept for reference only.
+
 *A plain-English guide to every journey a person can take through AARVETHU — on the website, on the phone app, and behind the scenes — including the parts that are finished, the parts that are half-done, the parts that are practice mode, and the parts that do not exist yet.*
 
 ## About this guide

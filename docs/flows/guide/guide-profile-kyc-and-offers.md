@@ -6,12 +6,34 @@ status: Draft
 coverage: PARTIAL
 mismatch: none
 roles: [guide, admin, support]
-sources:
-  - server/internal/domain/guide/kyc_service.go
-  - server/internal/domain/guide/offer_service.go
+entities:
+  - crm.guide_profiles
+  - crm.guide_kyc_documents
+  - crm.guide_agreements
+  - crm.guide_reviews
+  - crm.guide_review_verdicts
+  - crm.guide_fee_offers
+  - crm.guide_offer_decisions
+  - crm.guide_college_mappings
+  - crm.guide_routing_rules
+statuses_events:
+  - pending
+  - approved
+  - rejected
+  - verified
+source_globs:
+  - server/internal/domain/guide/**
+  - server/internal/admin/guides.go
   - server/migrations/098_v4_guide_kyc_and_review.sql
   - server/migrations/101_v4_guide_agreement_doc_type.sql
   - server/migrations/111_v4_guide_offer_languages_savings_order.sql
+  - client/web/src/features/guide/**
+  - client/web/src/features/admin/guide-verifications-panel.tsx
+  - client/web/src/features/college/tabs/guide-offers.tsx
+  - client/web/src/features/college/guide-offers-hooks.ts
+  - client/web/src/components/guide-registration-form.tsx
+  - client/web/src/app/guide/**
+  - client/web/src/app/guides/**
 tests:
   - server/internal/domain/guide/service_test.go
 adrs: []

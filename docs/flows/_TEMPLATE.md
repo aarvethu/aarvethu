@@ -2,12 +2,18 @@
 flow_id: <domain>/<flow-id>
 domain: <domain>
 tier: spine | leaf
-status: Draft | Active | Superseded
+status: Draft | Active | Superseded | VERIFIED
 coverage: COVERED | PARTIAL | MISSING_TEST
 mismatch: none | MISMATCH_FOUND
 roles: [student, guide, college, support, admin]
-sources:
+entities:
+  - <schema>.<table>
+statuses_events:
+  - <status-or-event-literal>
+source_globs:
   - server/internal/domain/<domain>/<file>.go
+contracts:
+  - shared/contracts/<file>
 tests:
   - server/internal/<path>/<file>_test.go
 adrs:
@@ -15,6 +21,18 @@ adrs:
 last_verified: null
 verify: <exact command that proves the flow>
 ---
+
+Frontmatter rules enforced by `node scripts/check-flows.mjs`:
+- `flow_id` must equal `<domain>/<file-name-without-.md>`; `domain` matches the folder.
+- `entities` are `schema.table` identifiers that must exist as a `CREATE TABLE/VIEW`
+  in `server/migrations/*.sql`; prose is rejected. `statuses_events` must appear
+  literally in repo source or migrations. Both drive transitive `--impact` linking.
+- `source_globs` (globs or file paths) must each match at least one real file.
+- `contracts` is optional; every listed path must exist. Every `tests` path must
+  exist and be named in `## Verification` together with the `verify` command.
+- `status: VERIFIED` or `coverage: COVERED` needs at least one real test file;
+  `MISMATCH_FOUND` needs a non-empty `## Mismatches and open gaps` section.
+- Line budget: spine ≤150, leaf ≤100 (warn >180, fail >300).
 
 # Flow: <domain>/<flow-id>
 

@@ -6,12 +6,22 @@ status: Draft
 coverage: PARTIAL
 mismatch: none
 roles: [college, admin]
-sources:
-  - server/internal/domain/billing/repository.go
-  - server/internal/domain/billing/model.go
+entities:
+  - catalog.college_invoices
+  - catalog.college_earnings
+  - catalog.college_payouts
+  - crm.wallet_txns
+  - crm.wallets
+statuses_events:
+  - paid
+  - pending
+source_globs:
+  - server/internal/domain/billing/**
   - server/migrations/059_college_invoices.sql
   - server/migrations/118_v4_college_partner_commercial_model.sql
   - server/migrations/121_v4_college_earnings_insert_grant.sql
+  - client/web/src/features/college/tabs/billing.tsx
+  - client/web/src/features/college/tabs/invoice-dialog.tsx
 tests:
   - server/internal/e2e/commercial_model_e2e_test.go
   - server/internal/simulation/commercial_model_test.go
@@ -56,3 +66,7 @@ cross-college access refused by RLS.
 ## Out of scope / not permission for
 Does not permit editing ledger history, skipping settlement locks, or adding
 another payment path.
+
+## Change history
+- 2026-12-23: reconciled against disk — added `entities`, `statuses_events` and
+  `source_globs` (previously a `sources` list); behaviour unchanged.

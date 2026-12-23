@@ -6,14 +6,42 @@ status: Active
 coverage: PARTIAL
 mismatch: none
 roles: [college, student, admin, support]
-sources:
-  - server/internal/domain/catalog/college_portal_handler.go
-  - server/internal/domain/catalog/college_portal_service.go
-  - server/internal/domain/catalog/repository.go
-  - server/internal/domain/catalog/handler.go
-  - server/internal/domain/catalog/course_definitions.go
+entities:
+  - catalog.colleges
+  - catalog.college_photos
+  - catalog.courses
+  - catalog.course_fees
+  - catalog.college_admission
+  - catalog.college_legal
+  - catalog.college_representative
+  - catalog.college_bank_details
+  - catalog.college_food
+  - catalog.college_hostel
+  - catalog.college_infra
+  - catalog.college_placement
+  - catalog.college_compliance_items
+  - catalog.college_compliance_status
+  - catalog.reviews
+statuses_events:
+  - draft
+  - published
+  - verified
+  - rejected
+  - pending
+source_globs:
+  - server/internal/domain/catalog/**
   - server/internal/domain/configschema/model.go
   - server/internal/domain/trustscore/service.go
+  - client/web/src/features/college/**
+  - client/web/src/app/college/**
+  - client/web/src/components/college-profile/**
+  - client/web/src/components/college-card.tsx
+  - client/web/src/components/college-photo-card.tsx
+  - client/web/src/lib/campus-modules.ts
+  - client/web/src/lib/campus-photo.ts
+  - client/web/src/lib/company.ts
+  - client/web/src/lib/india.ts
+  - client/web/src/lib/website-url.ts
 tests:
   - server/internal/domain/catalog/college_portal_required_test.go
   - server/internal/domain/catalog/college_portal_ownership_test.go

@@ -4,37 +4,35 @@ Machine-checked registry of every flow spec. `spine` flows are deep-traced in
 full; `leaf` flows are compact `DRAFT` stubs kept discoverable via `glob` and
 expanded only when touched or audited. Validate with `node scripts/check-flows.mjs`.
 
-| Flow ID | Domain | Tier | Status | Coverage | Mismatch | Spec |
-|---|---|---|---|---|---|---|
-| `external-admissions/activation-and-refund` | external-admissions | spine | Active | PARTIAL | MISMATCH_FOUND | [spec](./external-admissions/activation-and-refund.md) |
-| `identity/session-and-role-auth` | identity | spine | Active | PARTIAL | none | [spec](./identity/session-and-role-auth.md) |
-| `admissions/application-payment-refund` | admissions | spine | Active | PARTIAL | none | [spec](./admissions/application-payment-refund.md) |
-| `catalog/college-profile-publish-trust` | catalog | spine | Active | PARTIAL | none | [spec](./catalog/college-profile-publish-trust.md) |
-| `billing/credit-ledger-and-refund` | billing | spine | Active | PARTIAL | none | [spec](./billing/credit-ledger-and-refund.md) |
-| `governance/audit-retention-and-incident` | governance | spine | Active | PARTIAL | none | [spec](./governance/audit-retention-and-incident.md) |
-| `external-admissions/guide-terms-and-agreements` | external-admissions | leaf | Draft | PARTIAL | none | [spec](./external-admissions/guide-terms-and-agreements.md) |
-| `external-admissions/second-dashboard-nila-grievance` | external-admissions | leaf | Draft | PARTIAL | none | [spec](./external-admissions/second-dashboard-nila-grievance.md) |
-| `identity/student-mobile-and-qa-accounts` | identity | leaf | Draft | PARTIAL | none | [spec](./identity/student-mobile-and-qa-accounts.md) |
-| `admissions/guide-act-as-and-crm` | admissions | leaf | Draft | PARTIAL | none | [spec](./admissions/guide-act-as-and-crm.md) |
-| `catalog/college-search-and-sponsored-placement` | catalog | leaf | Draft | PARTIAL | none | [spec](./catalog/college-search-and-sponsored-placement.md) |
-| `catalog/course-taxonomy-and-definitions` | catalog | leaf | Draft | PARTIAL | none | [spec](./catalog/course-taxonomy-and-definitions.md) |
-| `billing/college-invoicing-and-payouts` | billing | leaf | Draft | PARTIAL | none | [spec](./billing/college-invoicing-and-payouts.md) |
-| `billing/guide-lead-tiers-and-wallet` | billing | leaf | Draft | PARTIAL | none | [spec](./billing/guide-lead-tiers-and-wallet.md) |
-| `governance/incident-console-and-error-codes` | governance | leaf | Draft | PARTIAL | none | [spec](./governance/incident-console-and-error-codes.md) |
-| `governance/site-pages-legal-versions` | governance | leaf | Draft | PARTIAL | none | [spec](./governance/site-pages-legal-versions.md) |
-| `platform/growth-engine-and-profile-form-builder` | platform | leaf | Draft | PARTIAL | none | [spec](./platform/growth-engine-and-profile-form-builder.md) |
-| `student/kyc-and-digital-id` | student | leaf | Draft | PARTIAL | none | [spec](./student/kyc-and-digital-id.md) |
-| `guide/guide-profile-kyc-and-offers` | guide | leaf | Draft | PARTIAL | none | [spec](./guide/guide-profile-kyc-and-offers.md) |
-| `partners/partner-registration-and-landing-assets` | partners | leaf | Draft | PARTIAL | none | [spec](./partners/partner-registration-and-landing-assets.md) |
-| `trustscore/aarvethu-score` | trustscore | leaf | Draft | MISSING_TEST | none | [spec](./trustscore/aarvethu-score.md) |
-| `engagement/notifications-and-chats` | engagement | leaf | Draft | MISSING_TEST | none | [spec](./engagement/notifications-and-chats.md) |
+`entities` are real `schema.table` names from `server/migrations`; `statuses_events`
+are exact literals that exist in code or migrations. Both are shared across flows
+so `--impact` can link writers and readers transitively.
 
-## Conventions
-
-- Flow path is `<domain>/<flow-id>.md`; `flow_id` in frontmatter equals the path
-  without `.md`.
-- Status: `Draft` (stub/untraced), `Active` (current), `Superseded`.
-- Coverage: `COVERED`, `PARTIAL`, `MISSING_TEST`; `last_verified` stays `null`
-  until a real run on the spec's verify command.
-- `mismatch: MISMATCH_FOUND` requires a non-empty `## Mismatches and open gaps`
-  section and blocks a "no gaps" claim until a forward fix lands.
+| Flow ID | Domain | Tier | Status | Coverage | Mismatch | Entities | Statuses/events | Spec |
+|---|---|---|---|---|---|---|---|---|
+| `external-admissions/activation-and-refund` | external-admissions | spine | Active | PARTIAL | MISMATCH_FOUND | `crm.external_admission_memberships`, `crm.external_admission_events`, `crm.external_admission_reservations`, `crm.guide_external_admissions`, `engagement.notifications`, `system.audit_log` | `external_claim.submitted`, `external_claim.support_verified`, `external_claim.proof_uploaded`, `external_claim.approved`, `external_claim.rejected`, `external_claim.auto_rejected`, `external_claim.disputed`, `external_claim.dispute_upheld`, `external_claim.dispute_dismissed`, `external_claim.link_confirmed` | [spec](./external-admissions/activation-and-refund.md) |
+| `identity/session-and-role-auth` | identity | spine | Active | PARTIAL | none | `platform.users`, `platform.sessions`, `platform.email_otps`, `platform.login_attempts` | `student`, `guide`, `college`, `admin`, `support`, `OTP_MOCK_ENABLED`, `QA_TEST_ACCOUNTS_ENABLED` | [spec](./identity/session-and-role-auth.md) |
+| `admissions/application-payment-refund` | admissions | spine | Active | PARTIAL | none | `admissions.applications`, `admissions.application_timeline`, `admissions.payments`, `admissions.refund_requests`, `admissions.application_documents`, `admissions.application_drafts`, `crm.guidance_requests` | `submitted`, `under_review`, `approved`, `rejected`, `paid`, `withdrawn`, `confirmed` | [spec](./admissions/application-payment-refund.md) |
+| `catalog/college-profile-publish-trust` | catalog | spine | Active | PARTIAL | none | `catalog.colleges`, `catalog.college_photos`, `catalog.courses`, `catalog.course_fees`, `catalog.college_admission`, `catalog.college_legal`, `catalog.college_representative`, `catalog.college_bank_details`, `catalog.college_food`, `catalog.college_hostel`, `catalog.college_infra`, `catalog.college_placement`, `catalog.college_compliance_items`, `catalog.college_compliance_status`, `catalog.reviews` | `draft`, `published`, `verified`, `rejected`, `pending` | [spec](./catalog/college-profile-publish-trust.md) |
+| `billing/credit-ledger-and-refund` | billing | spine | Active | PARTIAL | none | `crm.wallet_txns`, `crm.wallets`, `crm.credit_lots`, `crm.credit_holds`, `admissions.refund_requests`, `admissions.credit_disputes`, `catalog.contact_reveals`, `crm.contact_unlocks` | `MOCK_TXN`, `external_claim.auto_rejected`, `pending`, `approved` | [spec](./billing/credit-ledger-and-refund.md) |
+| `governance/audit-retention-and-incident` | governance | spine | Active | PARTIAL | none | `system.audit_log`, `system.incident_log`, `system.incident_log_default`, `platform.login_attempts` | `unresolved`, `resolved`, `ignored` | [spec](./governance/audit-retention-and-incident.md) |
+| `admin/superadmin-console` | admin | leaf | Draft | PARTIAL | none | `system.app_config`, `platform.users`, `platform.login_attempts`, `system.audit_log`, `system.college_categories`, `catalog.colleges` | `approved`, `suspended`, `published` | [spec](./admin/superadmin-console.md) |
+| `admissions/guide-act-as-and-crm` | admissions | leaf | Draft | PARTIAL | none | `crm.leads`, `crm.crm_students`, `crm.crm_notes`, `crm.crm_stage_log`, `crm.lead_events`, `crm.guidance_requests`, `crm.access_grants` | `new`, `contacted`, `profile`, `forms`, `submitted`, `payment_pending`, `locked`, `won`, `lost` | [spec](./admissions/guide-act-as-and-crm.md) |
+| `billing/college-invoicing-and-payouts` | billing | leaf | Draft | PARTIAL | none | `catalog.college_invoices`, `catalog.college_earnings`, `catalog.college_payouts`, `crm.wallet_txns`, `crm.wallets` | `paid`, `pending` | [spec](./billing/college-invoicing-and-payouts.md) |
+| `billing/guide-lead-tiers-and-wallet` | billing | leaf | Draft | PARTIAL | none | `crm.lead_acquisitions`, `crm.lead_events`, `crm.wallets`, `crm.wallet_txns`, `crm.credit_lots`, `system.app_config` | `standard`, `high_intent`, `exclusive`, `college_authorised` | [spec](./billing/guide-lead-tiers-and-wallet.md) |
+| `catalog/college-search-and-sponsored-placement` | catalog | leaf | Draft | PARTIAL | none | `catalog.colleges`, `catalog.sponsor_campaigns`, `catalog.sponsor_campaign_clicks`, `catalog.college_card_clicks`, `catalog.college_profile_views`, `student.saved_colleges`, `student.compare_list` | `Sponsored`, `published` | [spec](./catalog/college-search-and-sponsored-placement.md) |
+| `catalog/course-taxonomy-and-definitions` | catalog | leaf | Draft | PARTIAL | none | `catalog.course_definitions`, `catalog.courses`, `catalog.course_fees` | `published` | [spec](./catalog/course-taxonomy-and-definitions.md) |
+| `catalog/learning-partner-catalogue` | catalog | leaf | Draft | MISSING_TEST | MISMATCH_FOUND | (none) | (none) | [spec](./catalog/learning-partner-catalogue.md) |
+| `engagement/notifications-and-chats` | engagement | leaf | Draft | MISSING_TEST | MISMATCH_FOUND | `engagement.notifications`, `engagement.chats`, `engagement.chat_messages`, `engagement.questions`, `engagement.question_responses`, `engagement.support_tickets`, `engagement.academic_grievances` | `open`, `closed`, `resolved` | [spec](./engagement/notifications-and-chats.md) |
+| `external-admissions/guide-terms-and-agreements` | external-admissions | leaf | Draft | PARTIAL | none | `crm.guide_agreements`, `crm.guide_profiles`, `system.terms_documents`, `system.legal_acceptances`, `catalog.college_contract_terms` | `approved`, `published` | [spec](./external-admissions/guide-terms-and-agreements.md) |
+| `external-admissions/second-dashboard-nila-grievance` | external-admissions | leaf | Draft | PARTIAL | none | `engagement.nila_kb`, `engagement.nila_unanswered_queries`, `engagement.academic_grievances`, `engagement.government_connect_links`, `engagement.student_id_tokens`, `crm.external_admission_memberships` | `open`, `under_review`, `escalated`, `resolved`, `closed` | [spec](./external-admissions/second-dashboard-nila-grievance.md) |
+| `governance/incident-console-and-error-codes` | governance | leaf | Draft | PARTIAL | none | `system.incident_log`, `system.incident_log_default` | `unresolved`, `resolved`, `ignored` | [spec](./governance/incident-console-and-error-codes.md) |
+| `governance/site-pages-legal-versions` | governance | leaf | Draft | PARTIAL | none | `system.terms_documents`, `system.app_config`, `system.creative_assets` | `is_current`, `published` | [spec](./governance/site-pages-legal-versions.md) |
+| `guide/guide-profile-kyc-and-offers` | guide | leaf | Draft | PARTIAL | none | `crm.guide_profiles`, `crm.guide_kyc_documents`, `crm.guide_agreements`, `crm.guide_reviews`, `crm.guide_review_verdicts`, `crm.guide_fee_offers`, `crm.guide_offer_decisions`, `crm.guide_college_mappings`, `crm.guide_routing_rules` | `pending`, `approved`, `rejected`, `verified` | [spec](./guide/guide-profile-kyc-and-offers.md) |
+| `identity/student-mobile-and-qa-accounts` | identity | leaf | Draft | PARTIAL | none | `platform.users`, `platform.sessions`, `platform.email_otps` | `OTP_MOCK_ENABLED`, `QA_TEST_ACCOUNTS_ENABLED`, `student` | [spec](./identity/student-mobile-and-qa-accounts.md) |
+| `mobile/student-app` | mobile | leaf | Draft | PARTIAL | none | `platform.users`, `platform.sessions`, `catalog.colleges`, `admissions.applications` | (none) | [spec](./mobile/student-app.md) |
+| `partners/partner-registration-and-landing-assets` | partners | leaf | Draft | PARTIAL | none | `system.landing_partners`, `system.landing_assets`, `system.partner_requests`, `system.creative_assets` | `pending`, `contacted`, `approved`, `rejected` | [spec](./partners/partner-registration-and-landing-assets.md) |
+| `platform/growth-engine-and-profile-form-builder` | platform | leaf | Draft | PARTIAL | none | `system.growth_levels`, `system.growth_metrics`, `system.profile_sections`, `system.profile_fields`, `catalog.college_growth_unlocks` | `confirmed_admissions`, `total_leads`, `aarvethu_score`, `profile_completion`, `admission_conversion` | [spec](./platform/growth-engine-and-profile-form-builder.md) |
+| `student/kyc-and-digital-id` | student | leaf | Draft | PARTIAL | MISMATCH_FOUND | `student.student_kyc_documents`, `student.student_profiles`, `student.student_personal`, `student.student_academic`, `student.student_preferences`, `student.saved_colleges`, `student.compare_list`, `engagement.student_id_tokens`, `engagement.government_connect_links`, `crm.external_admission_memberships` | `pending`, `verified`, `rejected`, `approved`, `active`, `not_member` | [spec](./student/kyc-and-digital-id.md) |
+| `support/support-console` | support | leaf | Draft | MISSING_TEST | none | `engagement.support_tickets`, `crm.guide_profiles`, `catalog.colleges`, `platform.users` | `open`, `closed`, `approved` | [spec](./support/support-console.md) |
+| `trustscore/aarvethu-score` | trustscore | leaf | Draft | MISSING_TEST | none | `catalog.colleges`, `catalog.college_score_events`, `catalog.college_admission`, `catalog.courses`, `catalog.reviews` | `seat_update_stale`, `sla_breach`, `paid_application_rejected`, `admission_cancelled`, `seat_update_streak`, `sla_fast_response`, `admission_secured`, `protected`, `stable`, `needs_attention`, `at_risk` | [spec](./trustscore/aarvethu-score.md) |

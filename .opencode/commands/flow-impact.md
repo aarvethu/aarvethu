@@ -12,8 +12,9 @@ or `--git-diff` to use the current working-tree changes.
 
 Steps (read-only):
 1. Run `node scripts/check-flows.mjs --impact <paths>` (or `--git-diff`).
-2. Present the impacted flow list with tier/status/coverage/mismatch, roles,
-   verify command and shared `domain.table` state touched.
+2. Present the direct impacts and the transitive sibling flows (sharing an
+   `entities` or `statuses_events` literal) with tier/status/coverage/mismatch,
+   roles, verify command and shared `domain.table` state touched.
 3. For each impacted flow, name whether it is a deep spine or a `DRAFT` leaf
    (a touched leaf should be deepened), cite its spec path, and state the
    spec-delta requirement before behaviour changes.

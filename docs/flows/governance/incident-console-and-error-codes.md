@@ -6,11 +6,26 @@ status: Draft
 coverage: PARTIAL
 mismatch: none
 roles: [admin, support]
-sources:
-  - server/internal/domain/incidents/handler.go
-  - server/internal/platform/incident/fingerprint.go
-  - server/internal/platform/incident/sanitize.go
-  - server/internal/platform/incident/recorder.go
+entities:
+  - system.incident_log
+  - system.incident_log_default
+statuses_events:
+  - unresolved
+  - resolved
+  - ignored
+source_globs:
+  - server/internal/domain/incidents/**
+  - server/internal/platform/incident/**
+  - server/internal/admin/incidents.go
+  - shared/contracts/gateway-contracts.ts
+  - client/web/src/features/admin/incidents-panel.tsx
+  - client/web/src/features/admin/incident-detail-dialog.tsx
+  - client/web/src/features/admin/incident-trend-chart.tsx
+  - client/web/src/lib/incident.ts
+  - client/web/src/lib/incident-bridge.tsx
+  - client/web/src/app/error.tsx
+  - client/web/src/app/global-error.tsx
+  - client/web/src/components/ui/friendly-error.tsx
 tests:
   - server/internal/platform/incident/fingerprint_test.go
   - server/internal/platform/incident/sanitize_test.go

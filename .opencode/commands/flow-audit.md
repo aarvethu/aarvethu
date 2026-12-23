@@ -18,8 +18,9 @@ Steps (read-only):
    gaps` section, confirm the cited ADR rule and current writer/reader
    `file:line` evidence with Read/Grep, and confirm the gap has not been fixed
    silently (if fixed, propose closing with a delta).
-4. For each `Active` spine, confirm every `sources` path exists and every
-   `tests` path exists, and spot-check the main rule against the current code.
+4. For each `Active` spine, confirm every `source_globs` pattern matches real
+   files and every `tests` / `contracts` path exists, and spot-check the main
+   rule against the current code. Report `--unmapped` coverage when asked.
    Report honestly what was not re-run (DB-backed/e2e/real external services).
 5. Output a short audit report: totals, failing checks, mismatches, missing
    tests, stale `last_verified`, and the next smallest flow slice to fix. Do

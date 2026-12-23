@@ -13,8 +13,8 @@ Steps (read-only; report only):
    (frontmatter, required sections, line budget, real source/test/ADR paths,
    registry/traceability links, mismatch gaps, delta hygiene).
 2. For the requested flow id (or all `Active` spines when omitted), verify each
-   `sources` path still exists and still implements the documented business
-   rule; check each ADR in `adrs` is still `Accepted`/not superseded and that
+   `source_globs` pattern matches real files that still implement the documented
+   business rule; check each ADR in `adrs` is still `Accepted`/not superseded and that
    the spec does not contradict it.
 3. Cross-check `TRACEABILITY.md`: tests on disk exist, coverage label matches
    (`COVERED` needs a real test + recorded run; `MISSING_TEST` has none), and

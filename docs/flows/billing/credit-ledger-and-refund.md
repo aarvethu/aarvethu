@@ -6,9 +6,22 @@ status: Active
 coverage: PARTIAL
 mismatch: none
 roles: [guide, college, student, admin]
-sources:
-  - server/internal/domain/credits/service.go
-  - server/internal/domain/credits/repository.go
+entities:
+  - crm.wallet_txns
+  - crm.wallets
+  - crm.credit_lots
+  - crm.credit_holds
+  - admissions.refund_requests
+  - admissions.credit_disputes
+  - catalog.contact_reveals
+  - crm.contact_unlocks
+statuses_events:
+  - MOCK_TXN
+  - external_claim.auto_rejected
+  - pending
+  - approved
+source_globs:
+  - server/internal/domain/credits/**
   - server/internal/domain/billing/model.go
   - server/internal/domain/billing/repository.go
   - server/internal/integration/payment/service.go
@@ -17,6 +30,8 @@ sources:
   - server/migrations/095_v4_remove_legacy_guidance_escrow.sql
   - server/migrations/115_v4_guide_billing_model.sql
   - server/migrations/135_v4_dec31_external_admission_workflow.sql
+  - server/internal/domain/guide/wallet_service.go
+  - client/web/src/features/guide/tabs/wallet.tsx
 tests:
   - server/internal/simulation/commercial_model_test.go
   - server/internal/e2e/commercial_model_e2e_test.go
@@ -75,7 +90,7 @@ fee settles; the weekly payout cycle closes.
    FIFO order; the lead row records the tier and dedicated guide (migration 115).
 3. External-admission claim: 500 purchased credits are held against a lot;
    approval captures, rejection/dispute releases back to the original payer
-   (`.../135_v4_dec31_external_admission_workflow.sql:507-566,712-830,936-1006`).
+   (migration 135).
 4. Paid application/admission fees create `catalog.college_earnings` rows with
    platform/college split; settled amounts accumulate into the weekly payout
    cycle (`billing/model.go`, `billing/repository.go`).
@@ -100,7 +115,7 @@ fee settles; the weekly payout cycle closes.
 
 `crm.credit_lots`, `crm.wallet_txns` (credit ledger), `catalog.college_invoices`,
 `catalog.college_earnings`, `catalog.college_payouts`, `crm.leads`,
-`crm.guide_external_admissions`, `crm.college_contact_reveals`, sponsorship
+`crm.guide_external_admissions`, `crm.contact_unlocks`, sponsorship
 click ledger, and `system.audit_log` (credit/financial rows permanent per
 migration 096).
 
@@ -126,4 +141,5 @@ server-owned.
 
 ## Change history
 
-- 2026-12-23 — initial deep-traced spine spec.
+- 2026-12-23 — initial deep-traced spine spec; line refs removed from the
+  contract sections.

@@ -6,13 +6,49 @@ status: Draft
 coverage: PARTIAL
 mismatch: none
 roles: [student, college, admin]
-sources:
-  - server/internal/domain/sponsor/service.go
+entities:
+  - catalog.colleges
+  - catalog.sponsor_campaigns
+  - catalog.sponsor_campaign_clicks
+  - catalog.college_card_clicks
+  - catalog.college_profile_views
+  - student.saved_colleges
+  - student.compare_list
+statuses_events:
+  - Sponsored
+  - published
+source_globs:
+  - server/internal/domain/sponsor/**
   - server/internal/domain/catalog/repository.go
+  - server/internal/domain/catalog/handler.go
+  - server/internal/domain/catalog/service.go
   - server/migrations/056_sponsor_enums.sql
   - server/migrations/057_college_sponsorship.sql
   - server/migrations/116_sponsor_campaign_enums.sql
   - server/migrations/117_sponsor_campaigns.sql
+  - client/web/src/features/catalog/**
+  - client/web/src/features/shared/sponsor-campaigns-panel.tsx
+  - client/web/src/features/student/search.tsx
+  - client/web/src/features/student/search-filters.tsx
+  - client/web/src/features/student/compare.tsx
+  - client/web/src/features/student/compare-picker.tsx
+  - client/web/src/features/student/compare-tray.tsx
+  - client/web/src/features/student/hooks.ts
+  - client/web/src/app/search/**
+  - client/web/src/app/colleges/**
+  - client/web/src/app/compare/**
+  - client/web/src/app/saved-colleges/**
+  - client/web/src/app/cutoff-predictor/**
+  - client/web/src/components/filter-sheet.tsx
+  - client/web/src/components/header-search.tsx
+  - client/web/src/lib/public-catalog.ts
+  - client/web/src/lib/search-policy.ts
+  - client/web/src/lib/utm.ts
+  - client/web/src/hooks/use-colleges.ts
+  - client/web/src/hooks/use-college-detail.ts
+  - client/web/src/hooks/use-college-categories.ts
+  - client/web/src/hooks/use-search-facets.ts
+  - client/web/src/hooks/use-platform-stats.ts
 tests:
   - server/internal/domain/sponsor/service_test.go
 adrs: []

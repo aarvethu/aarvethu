@@ -6,10 +6,24 @@ status: Draft
 coverage: PARTIAL
 mismatch: none
 roles: [student, guide, college]
-sources:
+entities:
+  - platform.users
+  - platform.sessions
+  - platform.email_otps
+statuses_events:
+  - OTP_MOCK_ENABLED
+  - QA_TEST_ACCOUNTS_ENABLED
+  - student
+source_globs:
   - server/internal/domain/identity/mobile_service.go
   - server/internal/domain/identity/qa_accounts.go
   - server/internal/platform/config/config.go
+  - client/web/src/lib/otp/qa-accounts.ts
+  - client/mobile/src/lib/auth.tsx
+  - client/mobile/src/lib/auth-form.ts
+  - client/mobile/src/lib/auth-redirect.ts
+  - client/mobile/src/lib/firebase.ts
+  - client/mobile/src/features/student/auth-screens.tsx
 tests:
   - server/internal/domain/identity/mobile_service_test.go
   - server/internal/domain/identity/qa_accounts_test.go

@@ -6,10 +6,35 @@ status: Draft
 coverage: PARTIAL
 mismatch: none
 roles: [guide, student]
-sources:
+entities:
+  - crm.leads
+  - crm.crm_students
+  - crm.crm_notes
+  - crm.crm_stage_log
+  - crm.lead_events
+  - crm.guidance_requests
+  - crm.access_grants
+statuses_events:
+  - new
+  - contacted
+  - profile
+  - forms
+  - submitted
+  - payment_pending
+  - locked
+  - won
+  - lost
+source_globs:
   - server/internal/domain/guide/handler.go
   - server/internal/domain/guide/crm_service.go
+  - server/internal/domain/guide/contact_service.go
+  - server/internal/domain/guide/mappings.go
   - server/internal/domain/admissions/service.go
+  - client/web/src/features/guide/crm/**
+  - client/web/src/features/guide/tabs/crm.tsx
+  - client/web/src/features/guide/tabs/connect.tsx
+  - client/web/src/features/guide/tabs/assist.tsx
+  - client/web/src/features/guide/tabs/leads.tsx
 tests:
   - server/internal/domain/guide/service_test.go
 adrs: []
@@ -27,20 +52,36 @@ A guide creates/tracks an application on behalf of a consented student.
 ## Actors and permissions
 Guide acts only for its own acquired/consented students; student consent is
 required and server-checked. Student retains ownership of the application.
+Guide routes (`/api/guide/*` in `guide/handler.go`): CRM
+(`/crm`, `/crm/{id}/stage`, `/crm/{id}/follow-up`, `/crm/{id}/notes`,
+`/crm/{id}/timeline`, `/crm/{id}/profile`, `/crm/{id}/notify-payment`,
+`/crm/{id}/complete`) and act-as (`PATCH /act-as/{studentId}/profile`,
+`POST /act-as/{studentId}/eligibility`, draft/application
+`/act-as/{studentId}/applications[/submit]`).
 
 ## Preconditions
-Guide is verified/active with a valid plan; student consent exists.
+The student must be present in the guide's CRM row with an active access grant
+(`crm.AccessGranted`); submission is refused with 403 otherwise. Eligibility
+delegates to the single admissions implementation
+(`admissions.CheckEligibility`). CRM stages are the 9 `crm_stage` enum values
+(`new, contacted, profile, forms, submitted, payment_pending, locked, won,
+lost`, migration 041).
 
 ## Main path
-Guide submits the application via the admissions service using the student's
-identity; the resulting application follows the normal admissions lifecycle.
+Guide updates the student's profile/draft (step 0–5) via act-as endpoints; on
+submit the student's CRM stage must be `forms`, `submitted` or
+`payment_pending` (400 otherwise); `SubmitActAsApplication` creates the
+application through the admissions service, advances `forms → submitted`,
+records the stage log, and publishes guide-CRM and student notification events.
 
 ## Edge cases and refusals
-Missing consent, wrong role, or cross-guide access is refused; no silent
+Missing consent/grant (`active student access grant required`), wrong stage,
+crm row absent, wrong role, or cross-guide access is refused; no silent
 ownership transfer.
 
 ## Data and side effects
-`admissions.applications`, `crm.leads`, guide CRM rows, notifications, audit.
+`admissions.applications`, `crm.leads`, `crm.crm_students`,
+`crm.crm_stage_log`, guide CRM rows, notifications, audit.
 
 ## Verification
 - Tests on disk: `server/internal/domain/guide/service_test.go`.
@@ -52,3 +93,5 @@ Does not permit acting without recorded consent or bypassing ownership/RLS.
 
 ## Change history
 - 2026-12-23 — registered as DRAFT leaf stub.
+- 2026-12-23 — reconciled CRM stage list and act-as preconditions against
+  migration 041 and `guide/crm_service.go`.

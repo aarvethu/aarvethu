@@ -6,7 +6,16 @@ status: Active
 coverage: PARTIAL
 mismatch: none
 roles: [support, admin, system]
-sources:
+entities:
+  - system.audit_log
+  - system.incident_log
+  - system.incident_log_default
+  - platform.login_attempts
+statuses_events:
+  - unresolved
+  - resolved
+  - ignored
+source_globs:
   - server/internal/platform/db/audit_retention.go
   - server/migrations/096_v4_audit_log_retention.sql
   - server/internal/platform/incident/fingerprint.go
@@ -16,6 +25,7 @@ sources:
   - server/internal/platform/middleware/ratelimit.go
   - server/internal/domain/incidents/handler.go
   - server/internal/platform/config/config.go
+  - server/cmd/cleanup/**
 tests:
   - server/internal/platform/db/audit_retention_test.go
   - server/internal/platform/db/schema_test.go
@@ -47,9 +57,9 @@ or a client reports a crash.
 
 - **System/cleanup job:** the only path allowed to DELETE non-permanent audit
   rows, via `system.fn_prune_audit_log` gated by GUC/definer
-  (`server/migrations/096_v4_audit_log_retention.sql:72-85`).
+  (migration 096).
 - **Any user:** cannot UPDATE or DELETE audit rows; UPDATE always raises
-  (`096_v4_audit_log_retention.sql:51-66`).
+  (migration 096 triggers).
 - **Admin/Super Admin:** reads the Incidents console
   (`server/internal/domain/incidents/handler.go`); incident writes come from
   the middleware recorder, never directly from client-supplied severity.
@@ -59,8 +69,8 @@ or a client reports a crash.
 ## Preconditions
 
 - Migration 096 applied; migration 071 is superseded (no 7-day purge).
-- `AUDIT_LOG_RETENTION_DAYS` >= 30 (`server/internal/platform/config/config.go:434`),
-  default 1 year; IST fixed zone (`audit_retention.go:35`).
+- `AUDIT_LOG_RETENTION_DAYS` >= 30 (`server/internal/platform/config/config.go`),
+  default 1 year; IST fixed zone (`audit_retention.go`).
 - Incident capture configured (`INCIDENT_CAPTURE_ENABLED`, queue size, flush
   interval, sample rate); partitions exist (migration 068 and appended months).
 - Request ID present or generated; `X-Request-ID` regex validated.
@@ -68,18 +78,17 @@ or a client reports a crash.
 ## Main path
 
 1. A mutation writes `system.audit_log`; the trigger refuses UPDATE and
-   protected-class DELETE (`096_v4_audit_log_retention.sql:50-69`).
+   protected-class DELETE (migration 096).
 2. Nightly `audit_retention.go` computes the next run at 00:00 IST
-   (`NextPruneRun`, `audit_retention.go:56`) and calls
-   `system.fn_prune_audit_log(cutoff)` (`PruneAuditLog`,
-   `audit_retention.go:84`); only non-permanent rows older than the window are
+   (`NextPruneRun`) and calls `system.fn_prune_audit_log(cutoff)`
+   (`PruneAuditLog`); only non-permanent rows older than the window are
    deleted.
 3. Middleware builds an `incident.Entry`; `incident.Recorder` enqueues on a
    bounded channel and batches to `system.incident_log` off the request tx
    (`server/internal/platform/incident/recorder.go`).
 4. Sanitiser strips emails/mobiles/JWTs/tokens/cookies/DSNs before storage
    (`server/internal/platform/incident/sanitize.go`); fingerprint dedupes
-   repeated client/panic events (`fingerprint.go:25`).
+   repeated client/panic events (`fingerprint.go`).
 5. 5xx responses mint a stable public code `ERR-XXXXXXXX` in
    `X-Incident-Id`; clients surface it and report via `POST /api/incidents`.
 6. Admin Incidents tab lists/investigates and changes status
@@ -91,8 +100,8 @@ or a client reports a crash.
 | Case | Documented response | Where enforced |
 |---|---|---|
 | UPDATE any audit row | exception, refused | migration 096 trigger |
-| DELETE protected class (financial/consent/credit/moderation/auth) | exception, refused | `fn_audit_row_is_permanent` (096:21,63-66) |
-| DELETE non-permanent inside window | refused | 096 guard lines 56-61 |
+| DELETE protected class (financial/consent/credit/moderation/auth) | exception, refused | `fn_audit_row_is_permanent` in migration 096 |
+| DELETE non-permanent inside window | refused | migration 096 guard |
 | incident queue full | dropped with counter; never blocks request | `incident/recorder.go` |
 | duplicate client crash fingerprint | deduped, not re-inserted | `incident/fingerprint.go` |
 | sensitive data in message | sanitised before store | `incident/sanitize.go` |
@@ -129,4 +138,5 @@ PII, or weakening RLS/rate limits. Incident records are not the audit trail.
 
 ## Change history
 
-- 2026-12-23 — initial deep-traced spine spec.
+- 2026-12-23 — initial deep-traced spine spec; line refs removed from the
+  contract sections.

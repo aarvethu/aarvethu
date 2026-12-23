@@ -6,15 +6,41 @@ status: Active
 coverage: PARTIAL
 mismatch: none
 roles: [student, college, support, admin]
-sources:
-  - server/internal/domain/admissions/handler.go
-  - server/internal/domain/admissions/service.go
-  - server/internal/domain/admissions/payment_service.go
-  - server/internal/domain/admissions/status_service.go
-  - server/internal/domain/admissions/lifecycle_service.go
-  - server/internal/domain/admissions/repository.go
+entities:
+  - admissions.applications
+  - admissions.application_timeline
+  - admissions.payments
+  - admissions.refund_requests
+  - admissions.application_documents
+  - admissions.application_drafts
+  - crm.guidance_requests
+statuses_events:
+  - submitted
+  - under_review
+  - approved
+  - rejected
+  - paid
+  - withdrawn
+  - confirmed
+source_globs:
+  - server/internal/domain/admissions/**
   - server/internal/integration/payment/service.go
   - server/migrations/094_refund_pct_check.sql
+  - client/web/src/features/admissions/**
+  - client/web/src/features/student/application-card.tsx
+  - client/web/src/features/student/applications.tsx
+  - client/web/src/app/applications/**
+  - client/web/src/app/apply/**
+  - client/web/src/components/apply-wizard.tsx
+  - client/web/src/components/payment-modal.tsx
+  - client/web/src/lib/admissions-constants.ts
+  - client/web/src/lib/pdf.ts
+  - client/web/src/features/college/tabs/applications.tsx
+  - client/web/src/features/college/tabs/admission.tsx
+  - client/web/src/features/college/tabs/admissions-trends.tsx
+  - client/web/src/features/college/tabs/analytics.tsx
+  - client/web/src/features/college/tabs/seats.tsx
+  - client/web/src/features/college/student-details-dialog.tsx
 tests:
   - server/internal/domain/admissions/integrity_test.go
   - server/internal/e2e/commercial_model_e2e_test.go
@@ -45,7 +71,7 @@ is raised.
 - **College:** reviews and changes application/offer status for its own college
   (`status_service.go`); never sees another tenant's applications.
 - **Admin/Support:** lists and decides refund requests
-  (`handler.go:549-597` `ListAllRefunds` / `DecideRefund`).
+  (`handler.go` `ListAllRefunds` / `DecideRefund`).
 - All mutations run in the per-request RLS transaction (single mutation path).
 
 ## Preconditions
@@ -53,10 +79,10 @@ is raised.
 - Application exists and is in a valid state (`draft`/`submitted`/`offer`/
   `confirmed` plus terminal states) for the requested transition.
 - Consent to current terms + refund policy is present before payment
-  (`payment_service.go:161`).
+  (`payment_service.go`).
 - College has published valid listed fees: application fee within schema
   bounds (default ₹0–₹750) and admission fee (default ₹1–₹10,000)
-  (`payment_service.go:63-78,180-215`).
+  (`payment_service.go`).
 - Payment gateway is `MOCK_TXN` in code today, marked as sandbox; live cutover
   is a V4 target, not this spec.
 
@@ -67,37 +93,37 @@ is raised.
 2. Application fee payment: student pays the college's listed fee; AARVETHU's
    service charge is deducted from it (`platformFee = min(charge, amount)`)
    and the college share is written to `catalog.college_earnings`
-   (`payment_service.go:180-215`). A second payment returns 409
-   (`payment_service.go:177`).
+   (`payment_service.go`). A second payment returns 409
+   (`payment_service.go`).
 3. College issues an offer; student accepts. Admission fee requires `offer`
    (`payment_service.go` `admission_fee` case).
 4. Admission-fee success confirms the application (`ARV-ADM-…`), decrements
    seats, marks other offers `offer_unavailable`, and creates a 60%
    application-fee refund request for those other apps when eligible
-   (`payment_service.go:28-43`).
+   (`payment_service.go`).
 5. Withdrawal/cancellation or another admission creates a refund row with
    `pct = 60` only when an application-fee payment exists and no refund does
-   (`lifecycle_service.go:86-98`).
-6. Admin approves or rejects the refund request (`handler.go:567-597`); the
+   (`lifecycle_service.go`).
+6. Admin approves or rejects the refund request (`handler.go`); the
    notification records the decision.
 
 ## Edge cases and refusals
 
 | Case | Documented response | Where enforced |
 |---|---|---|
-| duplicate fee payment | 409 "This fee has already been paid." | `payment_service.go:177` |
+| duplicate fee payment | 409 "This fee has already been paid." | `payment_service.go` |
 | admission fee without offer | 400 | `payment_service.go` admission case |
-| missing terms/refund consent | 403 | `payment_service.go:161` |
+| missing terms/refund consent | 403 | `payment_service.go` |
 | failed simulated payment | persists nothing | `payment_service.go` `outcome == failure` |
 | second confirmed admission | 409 block | `payment_service.go` confirm cascade |
 | refund pct outside 0–100 | DB CHECK rejects | `server/migrations/094_refund_pct_check.sql` |
-| duplicate refund request | no second row (`HasRefundOfType`) | `lifecycle_service.go:92-98` |
-| unset/invalid college fee | offer blocked, API rejects | `payment_service.go:63-78` |
+| duplicate refund request | no second row (`HasRefundOfType`) | `lifecycle_service.go` |
+| unset/invalid college fee | offer blocked, API rejects | `payment_service.go` |
 
 ## Data and side effects
 
 `admissions.applications`, `admissions.payments`, `admissions.refund_requests`,
-`admissions.timelines`, `catalog.college_earnings`, seat counters, and
+`admissions.application_timeline`, `catalog.college_earnings`, seat counters, and
 `engagement.notifications`. Financial rows in `system.audit_log` are retained
 permanently (migration 096).
 
@@ -122,4 +148,6 @@ activation credits (see `external-admissions/activation-and-refund`).
 
 ## Change history
 
-- 2026-12-23 — initial deep-traced spine spec.
+- 2026-12-23 — initial deep-traced spine spec; line refs removed from the
+  contract sections and stale `admissions.timelines` corrected to
+  `admissions.application_timeline`.

@@ -6,11 +6,35 @@ status: Active
 coverage: PARTIAL
 mismatch: MISMATCH_FOUND
 roles: [guide, college, student, support, admin]
-sources:
+entities:
+  - crm.external_admission_memberships
+  - crm.external_admission_events
+  - crm.external_admission_reservations
+  - crm.guide_external_admissions
+  - engagement.notifications
+  - system.audit_log
+statuses_events:
+  - external_claim.submitted
+  - external_claim.support_verified
+  - external_claim.proof_uploaded
+  - external_claim.approved
+  - external_claim.rejected
+  - external_claim.auto_rejected
+  - external_claim.disputed
+  - external_claim.dispute_upheld
+  - external_claim.dispute_dismissed
+  - external_claim.link_confirmed
+source_globs:
   - server/migrations/135_v4_dec31_external_admission_workflow.sql
   - server/migrations/134_v4_launch_audit_membership_notifications.sql
   - server/internal/domain/v4ops/dec31.go
+  - server/internal/domain/v4ops/repository.go
+  - server/internal/domain/v4ops/handler.go
+  - server/internal/domain/v4ops/pagination.go
   - client/web/src/features/engagement/hooks.ts
+  - client/web/src/features/support/ops-queues.tsx
+  - client/web/src/features/support/batch3-queues.tsx
+  - client/web/src/features/support/seconddash-queues.tsx
 tests:
   - server/internal/e2e/external_admission_e2e_test.go
   - server/internal/e2e/external_admission_guards_e2e_test.go
@@ -22,7 +46,7 @@ tests:
 adrs:
   - docs/decisions/ADR-0003-dec31-external-admission-and-guide-terms.md
 last_verified: null
-verify: cd server && go test -tags=e2e ./internal/e2e -run TestExternalAdmission
+verify: cd server && go test ./internal/domain/v4ops
 ---
 
 # Flow: external-admissions/activation-and-refund
@@ -63,13 +87,12 @@ may raise a wrong-link dispute.
 
 1. Payer submits the external claim; the RPC holds 500 credits and creates a
    `pending` (proof present) or `needs_proof` claim with a 7-day deadline
-   (`server/migrations/135_v4_dec31_external_admission_workflow.sql:516-566`).
-2. An external event row and typed notifications are written
-   (`.../135_v4_dec31_external_admission_workflow.sql:566-578`).
+   (migration 135 submit RPC).
+2. An external event row and typed notifications are written (migration 135).
 3. Payer attaches/replaces proof while `pending` or `needs_proof`; support is
-   notified (`.../135_v4_dec31_external_admission_workflow.sql:584-640`).
+   notified (migration 135 proof RPC).
 4. Support verifies proof → `support_verified`; the event and notification are
-   written (`.../135_v4_dec31_external_admission_workflow.sql:676-697`).
+   written (migration 135 verify RPC).
 5. Super Admin approves (`verified`, credits captured, membership linked) or
    rejects (500 credits released/refunded).
 6. A wrong-link dispute revokes only the disputed membership and restores the
@@ -85,12 +108,12 @@ may raise a wrong-link dispute.
 | payer role/identity mismatch | `42501` refusal | `.../135_v4_dec31_external_admission_workflow.sql` |
 | proof past 7-day deadline | `needs_proof` auto-reject + refund | nightly/expiry RPC in migration 135 |
 | student never consents in 7 days | auto-reject + refund on Day 7 | migration 135, consent expiry RPC |
-| dispute while approved | membership revoked, 500 credits restored, audit retained | `.../135_v4_dec31_external_admission_workflow.sql:936-1006` |
+| dispute while approved | membership revoked, 500 credits restored, audit retained | migration 135 dispute RPC |
 | non-owner payer reads | RLS hides the row | `server/internal/integration/colleges/admission_rls_test.go` |
 
 ## Data and side effects
 
-`crm.guide_external_admissions`, `crm.guide_external_events`,
+`crm.guide_external_admissions`, `crm.external_admission_events`,
 `crm.credit_lots`, `engagement.notifications`, `system.audit_log`, membership
 rows, R2 proof object keys, and legal acceptance rows. Credits are server-owned;
 this spec never authorises another mock money path.
@@ -105,10 +128,12 @@ this spec never authorises another mock money path.
   - `server/internal/domain/v4ops/seconddash_test.go`
   - `server/internal/domain/v4ops/pagination_test.go`
   - `server/internal/domain/admissions/integrity_test.go`
-- **Verify command:** `cd server && go test -tags=e2e ./internal/e2e -run TestExternalAdmission`
-- **Not verified:** the full e2e command needs throwaway Postgres + Valkey;
-  it was not executed for this docs change (`last_verified: null`). Targeted
-  unit packages passed in the session baseline on 2026-12-23.
+- **Verify command:** `cd server && go test ./internal/domain/v4ops`
+  (runnable unit set; the e2e file above needs throwaway Postgres + Valkey:
+  `cd server && go test -tags=e2e ./internal/e2e -run TestExternalAdmission`).
+- **Not verified:** the e2e command needs throwaway Postgres + Valkey; it was
+  not executed for this docs change (`last_verified: null`). Targeted unit
+  packages passed in the session baseline on 2026-12-23.
 
 ## Mismatches and open gaps
 

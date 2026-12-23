@@ -6,11 +6,27 @@ status: Draft
 coverage: PARTIAL
 mismatch: none
 roles: [guide, admin]
-sources:
+entities:
+  - crm.lead_acquisitions
+  - crm.lead_events
+  - crm.wallets
+  - crm.wallet_txns
+  - crm.credit_lots
+  - system.app_config
+statuses_events:
+  - standard
+  - high_intent
+  - exclusive
+  - college_authorised
+source_globs:
   - server/internal/domain/guide/wallet_service.go
   - server/internal/domain/guide/service.go
   - server/migrations/115_v4_guide_billing_model.sql
   - server/migrations/128_v4_external_admission_credit_kinds.sql
+  - server/internal/admin/pricing.go
+  - client/web/src/features/college/tabs/guide-requests.tsx
+  - client/web/src/features/admin/guide-routing-panel.tsx
+  - client/web/src/features/admin/pricing-panel.tsx
 tests:
   - server/internal/domain/guide/service_test.go
   - server/internal/simulation/commercial_model_test.go
