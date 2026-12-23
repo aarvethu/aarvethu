@@ -1,26 +1,39 @@
-# Flow → Acceptance Test Traceability
+# Flow → Test Traceability
 
-Static map from flow area to real test files on disk (verified 2026-12-22 by
-file listing; **not executed** as part of this docs change). No flow spec files
-exist yet (`SEED_FLOWS = auto` proposed the six areas below).
+Static map from each flow to real test files on disk. Paths are validated by
+`node scripts/check-flows.mjs`; a run is not claimed until `last_verified` is
+set from a real passing run. Verify commands that need Postgres/Valkey are
+marked `(DB-backed)`.
 
-Coverage labels:
+| Flow ID | Tests on disk | Coverage | Verify command |
+|---|---|---|---|
+| `external-admissions/activation-and-refund` | `server/internal/e2e/external_admission_e2e_test.go`, `server/internal/e2e/external_admission_guards_e2e_test.go`, `server/internal/e2e/external_admission_pagination_e2e_test.go`, `server/internal/domain/v4ops/handler_test.go`, `server/internal/domain/v4ops/seconddash_test.go`, `server/internal/domain/v4ops/pagination_test.go`, `server/internal/domain/admissions/integrity_test.go` | PARTIAL | `cd server && go test -tags=e2e ./internal/e2e -run TestExternalAdmission` (DB-backed) |
+| `identity/session-and-role-auth` | `server/internal/domain/identity/cookies_test.go`, `server/internal/domain/identity/otp_service_test.go`, `server/internal/domain/identity/mobile_service_test.go`, `server/internal/domain/identity/firebase_test.go`, `server/internal/domain/identity/qa_accounts_test.go`, `server/internal/domain/identity/register_mobile_test.go`, `server/internal/domain/identity/repository_test.go`, `server/internal/platform/middleware/auth_test.go`, `server/internal/platform/middleware/csrf_test.go`, `server/internal/platform/middleware/rls_test.go`, `server/internal/platform/qaaccounts/qaaccounts_test.go` | PARTIAL | `cd server && go test ./internal/domain/identity ./internal/platform/middleware ./internal/platform/qaaccounts` |
+| `admissions/application-payment-refund` | `server/internal/domain/admissions/integrity_test.go`, `server/internal/e2e/commercial_model_e2e_test.go`, `server/internal/e2e/external_admission_e2e_test.go` | PARTIAL | `cd server && go test ./internal/domain/admissions` (e2e DB-backed separately) |
+| `catalog/college-profile-publish-trust` | `server/internal/domain/catalog/college_portal_required_test.go`, `server/internal/domain/catalog/college_portal_ownership_test.go`, `server/internal/domain/catalog/college_portal_arrays_test.go`, `server/internal/domain/catalog/college_portal_service_test.go`, `server/internal/domain/catalog/course_definitions_test.go`, `server/internal/platform/db/catalog_visibility_test.go` | PARTIAL | `cd server && go test ./internal/domain/catalog ./internal/platform/db` |
+| `billing/credit-ledger-and-refund` | `server/internal/simulation/commercial_model_test.go`, `server/internal/e2e/commercial_model_e2e_test.go`, `server/internal/domain/sponsor/service_test.go`, `server/internal/domain/admissions/integrity_test.go`, `server/internal/admin/pricing_test.go` | PARTIAL | `cd server && go test ./internal/simulation ./internal/domain/sponsor ./internal/admin` |
+| `governance/audit-retention-and-incident` | `server/internal/platform/db/audit_retention_test.go`, `server/internal/platform/db/schema_test.go`, `server/internal/platform/db/data_repairs_test.go`, `server/internal/platform/incident/fingerprint_test.go`, `server/internal/platform/incident/recorder_test.go`, `server/internal/platform/incident/sanitize_test.go`, `server/internal/platform/incident/store_test.go`, `server/internal/platform/middleware/ratelimit_test.go` | PARTIAL | `cd server && go test ./internal/platform/db ./internal/platform/incident ./internal/platform/middleware` |
+| `external-admissions/guide-terms-and-agreements` | `server/internal/e2e/external_admission_e2e_test.go`, `server/internal/domain/v4ops/handler_test.go` | PARTIAL | `make verify` |
+| `external-admissions/second-dashboard-nila-grievance` | `server/internal/domain/v4ops/seconddash_test.go`, `server/internal/domain/v4ops/handler_test.go` | PARTIAL | `make verify` |
+| `identity/student-mobile-and-qa-accounts` | `server/internal/domain/identity/mobile_service_test.go`, `server/internal/domain/identity/qa_accounts_test.go`, `server/internal/platform/qaaccounts/qaaccounts_test.go` | PARTIAL | `make verify` |
+| `admissions/guide-act-as-and-crm` | `server/internal/domain/guide/service_test.go` | PARTIAL | `make verify` |
+| `catalog/college-search-and-sponsored-placement` | `server/internal/domain/sponsor/service_test.go` | PARTIAL | `make verify` |
+| `catalog/course-taxonomy-and-definitions` | `server/internal/domain/catalog/course_definitions_test.go` | PARTIAL | `make verify` |
+| `billing/college-invoicing-and-payouts` | `server/internal/e2e/commercial_model_e2e_test.go`, `server/internal/simulation/commercial_model_test.go` | PARTIAL | `make verify` |
+| `billing/guide-lead-tiers-and-wallet` | `server/internal/domain/guide/service_test.go`, `server/internal/simulation/commercial_model_test.go` | PARTIAL | `make verify` |
+| `governance/incident-console-and-error-codes` | `server/internal/platform/incident/fingerprint_test.go`, `server/internal/platform/incident/sanitize_test.go`, `server/internal/platform/incident/recorder_test.go` | PARTIAL | `make verify` |
+| `governance/site-pages-legal-versions` | `server/internal/domain/system/legal_test.go` | PARTIAL | `make verify` |
+| `platform/growth-engine-and-profile-form-builder` | `server/internal/domain/configschema/validate_test.go`, `server/internal/domain/catalog/college_portal_required_test.go` | PARTIAL | `make verify` |
+| `student/kyc-and-digital-id` | `server/internal/domain/student/kyc_service_test.go` | PARTIAL | `make verify` |
+| `guide/guide-profile-kyc-and-offers` | `server/internal/domain/guide/service_test.go` | PARTIAL | `make verify` |
+| `partners/partner-registration-and-landing-assets` | `server/internal/domain/partnerreq/service_test.go`, `server/internal/domain/partners/service_test.go` | PARTIAL | `make verify` |
+| `trustscore/aarvethu-score` | nearest: `server/internal/domain/catalog/college_portal_service_test.go`, `server/internal/admin/pricing_test.go` (no dedicated trustscore test) | MISSING_TEST | `make verify` |
+| `engagement/notifications-and-chats` | nearest: `server/internal/e2e/external_admission_e2e_test.go` (no dedicated engagement test) | MISSING_TEST | `make verify` |
 
-- **COVERED** — spec exists and named tests exercise the main path.
-- **PARTIAL** — tests exist for part of the area; spec or scenarios missing.
-- **NO SPEC** — no `docs/flows/<slug>.md` yet (all rows today).
+## Notes
 
-| Flow area | Spec | Acceptance tests on disk | Label | Notes |
-|---|---|---|---|---|
-| external-admission-activation | not created | `server/internal/e2e/external_admission_e2e_test.go` (tag `e2e`), `server/internal/e2e/external_admission_guards_e2e_test.go`, `server/internal/e2e/external_admission_pagination_e2e_test.go`, `server/internal/integration/colleges/admission_rls_test.go` (tag `integration`), `server/internal/integration/colleges/seconddash_rls_test.go`, `server/internal/domain/v4ops/handler_test.go`, `server/internal/domain/v4ops/pagination_test.go`, `server/internal/domain/v4ops/seconddash_test.go`, `server/internal/domain/admissions/integrity_test.go` | NO SPEC | ADR-0003 rules G01–G13; activation, consent, proof, dispute/refund, role gates. |
-| college-profile-completion | not created | `server/internal/domain/catalog/college_portal_required_test.go`, `college_portal_ownership_test.go`, `college_portal_arrays_test.go`, `college_portal_service_test.go`, `course_definitions_test.go` | NO SPEC | AGENTS.md §3.8e completion/required fields/ownership. |
-| auth-session-otp | not created | `server/internal/domain/identity/cookies_test.go`, `otp_service_test.go`, `mobile_service_test.go`, `firebase_test.go`, `qa_accounts_test.go`, `register_mobile_test.go`, `repository_test.go`, `server/internal/platform/middleware/auth_test.go`, `csrf_test.go`, `rls_test.go`, `server/internal/platform/qaaccounts/qaaccounts_test.go` | NO SPEC | Real Google/SMS/OTP flows stay manual "not verified" (AGENTS.md §9.5). |
-| commercial-model-billing | not created | `server/internal/e2e/commercial_model_e2e_test.go` (tag `e2e`), `server/internal/simulation/commercial_model_test.go`, `server/internal/domain/sponsor/service_test.go`, `server/internal/domain/partners/service_test.go`, `server/internal/domain/partnerreq/service_test.go`, `server/internal/admin/pricing_test.go` | NO SPEC | Partner fee split, campaigns, payouts (migrations 118/119). |
-| audit-log-retention | not created | `server/internal/platform/db/audit_retention_test.go`, `server/internal/platform/db/schema_test.go`, `server/internal/platform/db/data_repairs_test.go` | NO SPEC | Migration 096 protected classes permanent; prune window. |
-| incident-capture | not created | `server/internal/platform/incident/fingerprint_test.go`, `recorder_test.go`, `sanitize_test.go`, `store_test.go`, `server/internal/platform/middleware/ratelimit_test.go` | NO SPEC | AGENTS.md §3.11; sanitisation, dedupe, rate limiting. |
-
-## Maintenance
-
-Update this table when a flow spec is created or its tests change. A test path
-must exist on disk before it appears here; never claim a passing run that was
-not executed in the same session.
+- `COVERED` requires at least one real test file and a recorded green run;
+  `PARTIAL` means some behaviour is covered; `MISSING_TEST` means no dedicated
+  test file exists yet.
+- Never claim `PASS` from a `last_verified: null` spec; set the date only after
+  the exact verify command exited `0`.

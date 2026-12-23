@@ -3,41 +3,37 @@
 **Date.** YYYY-MM-DD
 **Status.** Proposed | Approved | Rejected | Archived
 **Requested by.** <person / request reference>
-**Affected flows.** `docs/flows/<flow-slug>.md`
-**Affected ADRs.** new `ADR-NNNN` or existing (never edit an old ADR)
+**Affected flows.** `docs/flows/<domain>/<flow-id>.md` (list every touched spec)
 
 ## What changes
 
-Expected behaviour after the change, in plain terms.
+Business-visible behaviour before → after, including permissions and error
+codes. No internal call-graph detail.
 
 ## Why
 
-Problem or requirement, with `file:line` evidence of current behaviour.
+User request, incident, ADR or compliance reason. Link the ADR that bounds it.
 
-## Spec edits (before → after)
+## Spec edits
 
-- `<flow-slug>` §`<section>`: BEFORE → AFTER.
-- Keep every resulting spec <= 150 lines.
+Exact section(s) of each affected flow spec that will change, and any
+`INDEX.md` / `TRACEABILITY.md` / ADR updates needed.
 
 ## Acceptance tests
 
-Tests to add or update (real paths only):
-
-- `path/to/test.go` — scenario.
+New or updated test files (real paths) and the verify command(s) that must
+exit 0 before `last_verified` is set.
 
 ## Impact
 
-- **Migration:** new forward file `NNN_...sql` (never edit an applied file) or none.
-- **API contract + client types:** updated together when response shapes change (AGENTS.md §3.15).
-- **AuthZ / RLS / consent:** what stays enforced; never weakened.
-- **Roles affected:** student / guide / college / support / admin.
+Affected roles, shared tables/policies, client surfaces (web/mobile) and
+breaking contract changes. Run `node scripts/check-flows.mjs --impact <path>`.
 
 ## Rollback
 
-How to revert safely without rewriting applied migrations or pushed history.
+How to revert safely (forward migration vs code revert; never rewrite history).
 
 ## Approval
 
-- [ ] Human approved spec + test plan
-- [ ] Implementation merged and verify command exited 0
-- [ ] Archived to `docs/flows/changes/archive/YYYY-MM-DD-<slug>.md`
+Approver, date, and decision. Move to `docs/flows/changes/archive/YYYY-MM-DD-<slug>.md`
+after the spec edit lands.

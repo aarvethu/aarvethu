@@ -23,7 +23,8 @@ Read this file and **`client/updatedwebui/UI_CONTRIBUTING.md`** before UI work. 
 
 ## Spec-Anchored Behavior Guardrails (Strict)
 - **Four layers, four jobs:** `AGENTS.md` (guardrails) → `docs/decisions/` (append-only ADRs: why rules changed) → `docs/flows/` (small living flow specs, ≤150 lines each, backed by acceptance tests) → `.planning/STATE.md` (disposable task queue). Never put a task row in a flow spec.
-- **Spec-first behaviour changes:** read `docs/flows/<slug>.md` before changing a user flow; update it in the same change via `/spec-delta` (proposal → approval → archive under `docs/flows/changes/archive/`). `/spec-sync` reports drift.
+- **Spec-first behaviour changes:** read `docs/flows/<domain>/<flow-id>.md` (see `docs/flows/INDEX.md`) before changing a user flow; update it in the same change via `/spec-delta` (proposal → approval → archive under `docs/flows/changes/archive/`). `/spec-sync`, `/flow-audit`, `/flow-impact` and `node scripts/check-flows.mjs` (with `--impact <path>` / `--git-diff`) report drift.
+- **Flow index + mismatch honesty:** every flow is registered in `docs/flows/INDEX.md` (spine deep, leaf `DRAFT`) and mapped to real tests in `docs/flows/TRACEABILITY.md`; `mismatch: MISMATCH_FOUND` needs a non-empty `## Mismatches and open gaps` section.
 - **No giant master docs in context:** treat `AARVETHU_USER_FLOW_GUIDE.md` as a read-only historical baseline, not current behaviour (AGENTS.md §0.0; V4 target is `aarvethu-changes/AARVETHU_Complete_User_Flow_Guide_v4.md`). Read `docs/flows/` and `docs/decisions/` instead.
 - **ADRs are append-only:** a changed decision gets a new `ADR-NNNN` from `docs/decisions/ADR-TEMPLATE.md`, indexed in `docs/decisions/README.md` with a `Supersedes` value; never edit an old ADR.
 - **Traceability is honest:** every spec names real acceptance-test files (`docs/flows/TRACEABILITY.md`); no coverage claim without a test on disk, no `PASS` claim without a run that exited `0` in that session.

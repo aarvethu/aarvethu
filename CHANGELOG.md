@@ -6,6 +6,18 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-23 — Enterprise spec-driven flow documentation system
+
+**Request.** Set up a universal, zero-assumption spec-driven flow system with thin per-flow specs, registries, a zero-dependency validator and OpenCode playbooks (leaves all changes unstaged; no commits).
+
+**Files.** `docs/flows/{INDEX.md,TRACEABILITY.md,README.md,_TEMPLATE.md}`, `docs/flows/changes/_DELTA_TEMPLATE.md`, `docs/flows/{external-admissions,identity,admissions,catalog,billing,governance,platform,student,guide,partners,trustscore,engagement}/*.md` (6 spine + 16 leaf specs), `docs/decisions/ADR-TEMPLATE.md`, `.opencode/commands/{spec-delta.md,spec-sync.md,flow-audit.md,flow-impact.md}`, `scripts/check-flows.mjs`, `AGENTS.md`, `CHANGELOG.md`.
+
+**What.** Added a machine-checked flow registry with deep-traced spine specs (external admission activation/refund, session/role auth, application payment/refund, college profile publish/trust, credit ledger/refund, audit retention/incident), compact `DRAFT` leaf stubs for the remaining discovered domains, real test traceability, mismatch honesty enforcement, and a zero-dependency Node validator (`--impact`, `--git-diff`, frontmatter/section/path/line-budget/delta/ADR checks). Recorded `MISMATCH_FOUND` for ADR-0003 five-role external-admission notifications (migration 135 writers vs `client/web/src/features/engagement/hooks.ts` union). Updated flow command playbooks and `AGENTS.md` under the 200-line limit.
+
+**Why.** Prevent spec/code drift and make every flow discoverable without stale master prose; closest code/ADR contradiction is surfaced rather than hidden.
+
+**Preserved.** No application code, migrations, tests, CI workflows or committed history changed; existing ADRs 0001–0003 remain untouched; all referenced source/test/ADR paths validated on disk; `last_verified` stays `null` everywhere until real runs.
+
 ## 2026-12-22 — Prod migrations 135–137 applied from local runner; verified and pushed to `main`
 
 **Request.** Run pending migrations locally against the configured prod database, simulate/verify the changes, then push everything to `main`.

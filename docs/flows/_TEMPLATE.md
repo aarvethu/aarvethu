@@ -1,50 +1,70 @@
-# Flow: <flow-slug>
+---
+flow_id: <domain>/<flow-id>
+domain: <domain>
+tier: spine | leaf
+status: Draft | Active | Superseded
+coverage: COVERED | PARTIAL | MISSING_TEST
+mismatch: none | MISMATCH_FOUND
+roles: [student, guide, college, support, admin]
+sources:
+  - server/internal/domain/<domain>/<file>.go
+tests:
+  - server/internal/<path>/<file>_test.go
+adrs:
+  - docs/decisions/ADR-NNNN-<slug>.md
+last_verified: null
+verify: <exact command that proves the flow>
+---
 
-**Status.** Draft | Active | Superseded by ...
-**Last verified.** YYYY-MM-DD (commit `<sha>`, `<exact verify command>`)
-**ADRs.** `docs/decisions/ADR-NNNN-...md` (what decision bounds this flow)
-**Surfaces.** Go API / web (`client/web`) / mobile (`client/mobile`)
+# Flow: <domain>/<flow-id>
 
-<!-- Keep this file <= 150 lines. Crisp rules, not essays. No task queue here. -->
+One short paragraph stating the flow's purpose and the ADR that bounds it.
 
 ## Trigger
 
-What the user or system does that starts this flow.
+What user/system event starts the flow.
 
 ## Actors and permissions
 
-Who may act, which role gate and RLS/ownership rule applies (cite `file:line`).
+Each role's allowed action and the enforcing layer (role gate, RLS, ownership,
+server-side policy). Never describe client-only enforcement as permission.
 
 ## Preconditions
 
-Required state, entitlements, consent, session or feature flag.
+Required state, consent, credits, configuration or migrations.
 
 ## Main path
 
-1. Step — outcome (`path/to/file.go:NN`).
-2. ...
+Numbered business path (not a call graph); cite the files/tables that own each
+step. Keep internal function names out unless they are the stable contract.
 
 ## Edge cases and refusals
 
-| Case | Documented response | Where enforced |
-|---|---|---|
-| duplicate submit | 409 `<CODE>` | `path:line` |
-| stale / unauthenticated | 401/403 `<CODE>` | `path:line` |
+Table of duplicate/retry, concurrent submit, stale replay, permission refusal
+and the documented status/error code.
 
 ## Data and side effects
 
-Tables, ledgers, audit rows, notifications, retention rules.
+Tables/entities, audit rows, notifications, storage objects and money/credit
+movement. Use `domain.table` names so `--impact` can list shared state.
 
 ## Verification
 
-- **Acceptance tests:** `path/to/test_file.go` — scenario covered (COVERED | PARTIAL).
-- **Verify command:** exact command that exits `0` only when the flow holds.
-- **Not verified:** flows needing real credentials/devices (say so plainly).
+- **Acceptance tests (`COVERAGE`):** every path listed under `tests`.
+- **Verify command:** the exact `verify` value above.
+- **Not verified:** name anything not run, and keep `last_verified: null`.
+
+## Mismatches and open gaps
+
+Required only when `mismatch: MISMATCH_FOUND`; otherwise omit or state none.
+Cite ADR/rule, the expected behaviour, current writer/reader evidence and the
+forward fix (never edit an applied migration).
 
 ## Out of scope / not permission for
 
-What this spec does not decide and must not be cited for.
+What this spec must not be cited to allow (RLS, role gates, consent, CSRF,
+rate limits, mocks, pricing/policy changes).
 
 ## Change history
 
-- YYYY-MM-DD — summary (`docs/flows/changes/archive/YYYY-MM-DD-<slug>.md`)
+- YYYY-MM-DD — initial spec.

@@ -4,21 +4,23 @@ agent: plan
 ---
 Config (repo-relative paths):
 - `FLOW_SPECS_DIR = docs/flows`
+- `FLOW_INDEX = docs/flows/INDEX.md`
+- `FLOW_TRACEABILITY = docs/flows/TRACEABILITY.md`
 - `ACTIVE_ADR_DIR = docs/decisions`
-- `VERIFY_ENV_WRAPPER = scripts/verify-local.sh`
 
-Specs on disk:
-!`ls docs/flows/*.md docs/flows/changes/*.md 2>/dev/null | head -50 || echo "no specs yet"`
-
-Recent changes:
-!`git diff --name-only HEAD 2>/dev/null | head -40; echo '---'; git log --oneline -5`
-
-Scope override (optional): $ARGUMENTS
-
-Instructions (read-only — never edit files, never run migrations or `--apply-pending`):
-1. List every `docs/flows/*.md` (excluding `_TEMPLATE.md`) and check it is <= 150 lines.
-2. For each spec, extract the acceptance-test paths and verify each exists on disk; cross-check `docs/flows/TRACEABILITY.md` for missing or stale rows.
-3. Verify `file:line` references inside specs still point at plausible code with Grep/Read; flag stale line numbers.
-4. Map recently changed source/test files (`git diff --name-only`, `$ARGUMENTS`) to the specs that mention them; flag specs whose behaviour likely changed without a delta in `docs/flows/changes/`.
-5. Check ADR index rows in `docs/decisions/README.md` match files in `docs/decisions/` and every ADR has a `Supersedes` value.
-6. Output ONLY a compact table: `Flow | Spec | Issue | Suggested action` plus any unverified items. Never claim a test passed; report executed commands only if I ask you to run them.
+Steps (read-only; report only):
+1. Run `node scripts/check-flows.mjs` and report its errors/warnings
+   (frontmatter, required sections, line budget, real source/test/ADR paths,
+   registry/traceability links, mismatch gaps, delta hygiene).
+2. For the requested flow id (or all `Active` spines when omitted), verify each
+   `sources` path still exists and still implements the documented business
+   rule; check each ADR in `adrs` is still `Accepted`/not superseded and that
+   the spec does not contradict it.
+3. Cross-check `TRACEABILITY.md`: tests on disk exist, coverage label matches
+   (`COVERED` needs a real test + recorded run; `MISSING_TEST` has none), and
+   `last_verified` is `null` unless the exact `verify` command exited `0` in
+   that session.
+4. Report a compact table: flow, drift type (`MISMATCH_FOUND`, stale path,
+   missing test, stale `last_verified`, ADR supersession), evidence
+   `file:line`, and recommended fix (new delta + forward migration; never edit
+   applied migrations or old ADRs). Do not edit files in this command.

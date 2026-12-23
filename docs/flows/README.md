@@ -1,58 +1,39 @@
 # Flow Specs (Spec-Anchored Development)
 
-Small, living product-behaviour specs, each backed by executable acceptance
-tests. This folder is the behaviour layer; it is deliberately separate from:
-
-- `AGENTS.md` — always-on guardrails and pointers.
-- `docs/decisions/` — immutable ADRs (`why` a rule changed, what it supersedes).
-- `.planning/STATE.md` — disposable task queue (execution state, never policy).
+Small, living product-behaviour specs backed by executable acceptance tests.
+This folder is the behaviour layer — separate from `AGENTS.md` (guardrails),
+`docs/decisions/` (append-only ADRs: why rules changed) and `.planning/STATE.md`
+(disposable task queue). `docs/flows/INDEX.md` is the machine-checked registry.
 
 ## Layout
 
-- `docs/flows/<flow-slug>.md` — one flow spec, **max 150 lines**, copy `_TEMPLATE.md`.
-- `docs/flows/changes/YYYY-MM-DD-<slug>.md` — in-review delta proposals (`_DELTA_TEMPLATE.md`).
-- `docs/flows/changes/archive/` — approved + verified deltas, kept as change history.
-- `docs/flows/TRACEABILITY.md` — flow → acceptance-test map with honest coverage labels.
+- `INDEX.md` — every flow (`spine` deep-traced, `leaf` compact `DRAFT`).
+- `TRACEABILITY.md` — real test files per flow + coverage + verify command.
+- `_TEMPLATE.md` — frontmatter + required sections for new specs.
+- `<domain>/<flow-id>.md` — one spec per flow, ≤150 lines, never a task list.
+- `changes/` — in-review spec deltas (template `_DELTA_TEMPLATE.md`);
+  approved/archived deltas live in `changes/archive/`.
+
+## Edit loop
+
+1. Find affected flows:
+   `node scripts/check-flows.mjs --impact <changed-path>` or `--git-diff`.
+2. Read the flow spec(s) and `docs/decisions/` ADRs before changing behaviour.
+3. For behaviour changes, draft a delta from `changes/_DELTA_TEMPLATE.md`
+   (`/spec-delta`) → approval → edit the spec + archive the delta.
+4. Deepen a `DRAFT` leaf when its behaviour is touched; keep the index,
+   traceability rows and spec frontmatter in sync.
+5. Run `node scripts/check-flows.mjs`; it checks frontmatter, sections, real
+   paths, registry/traceability links, line budget, mismatch gaps and deltas.
+6. Set `last_verified: YYYY-MM-DD` only after the spec's exact `verify` command
+   exited `0` in that session; otherwise keep `null`.
 
 ## Rules
 
-1. **One flow = one user-visible behaviour or business rule.** Not an
-   architecture essay, not a task list, not a copy of a legacy master doc.
-2. **Read the spec before changing behaviour; update it in the same change.**
-   Use `/spec-delta` to propose the change and wait for approval before editing.
-3. **Every spec names real test files** and the verify command that proves it.
-   No test on disk → mark `PARTIAL`, never claim coverage; no `PASS` without a
-   run that exited `0` in that session.
-4. **ADRs stay append-only.** A changed decision gets a new `ADR-NNNN` from
-   `docs/decisions/ADR-TEMPLATE.md`, indexed with a `Supersedes` value.
-5. **Specs never authorise bypasses.** Payments, credits, permissions, consent,
-   masked identity and scores stay server-owned; a spec edit never weakens RLS,
-   role gates, consent, CSRF or rate limits.
-6. **Legacy master docs are historical only** (`AARVETHU_USER_FLOW_GUIDE.md`).
-   The V4 target guide is `aarvethu-changes/AARVETHU_Complete_User_Flow_Guide_v4.md`
-   (AGENTS.md §0.0). Do not load the legacy doc into context unless asked.
-
-## Commands
-
-- `/spec-delta <request>` — read-only: draft the delta, spec edits and test plan;
-  writes nothing until approved.
-- `/spec-sync` — read-only: report drift between specs, ADRs, code refs and tests.
-
-## Proposed seed flows (not yet written)
-
-`SEED_FLOWS = auto` — these are proposals only; create a spec with `_TEMPLATE.md`
-after approval.
-
-| Slug | Scope | Primary sources |
-|---|---|---|
-| `external-admission-activation` | 500-credit activation, consent, proof, dispute/refund, role gates | ADR-0003, `server/internal/e2e/external_admission_*_test.go` |
-| `college-profile-completion` | Profile completion, required fields, ownership, courses | AGENTS.md §3.8e, `server/internal/domain/catalog/college_portal_*_test.go` |
-| `auth-session-otp` | Session cookies, CSRF, OTP/mobile gating, QA accounts | AGENTS.md §0.0/§3.2/§5.24, `server/internal/domain/identity/*_test.go` |
-| `commercial-model-billing` | Partner fee split, campaigns, payouts | migrations 118/119, `server/internal/e2e/commercial_model_e2e_test.go` |
-| `audit-log-retention` | Permanent protected classes, prune window | migration 096, `server/internal/platform/db/audit_retention_test.go` |
-| `incident-capture` | Sanitisation, fingerprint dedupe, rate limiting | AGENTS.md §3.11, `server/internal/platform/incident/*_test.go` |
-
-## Verify wrapper
-
-All local runtime/API/DB/E2E checks run through `scripts/verify-local.sh`
-(AGENTS.md Execution Loop Guardrails). The repo gate remains `make verify`.
+- Business rules, invariants, permissions and cross-role handoffs live here;
+  fragile internal call names belong in code comments, not the spec.
+- `mismatch: MISMATCH_FOUND` requires a non-empty `## Mismatches and open gaps`
+  section and names the evidence; never silently mark a gap closed.
+- Specs never authorise bypasses of payments, credits, consent, permissions,
+  RLS/role gates, CSRF or rate limits.
+- CI snippet (not wired yet): `- name: Validate flow specs` / `run: node scripts/check-flows.mjs`.
