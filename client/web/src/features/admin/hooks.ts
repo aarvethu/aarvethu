@@ -1316,3 +1316,37 @@ export function useAdminQuestions(enabled = true) {
     enabled,
   });
 }
+
+export interface AdminModuleRelease {
+  key: string;
+  enabled: boolean;
+  reason: string;
+  updated_by: string | null;
+  updated_by_email: string | null;
+  updated_at: string;
+}
+
+export function useAdminModuleReleases(enabled = true) {
+  return useQuery<{ modules: AdminModuleRelease[] }>({
+    queryKey: ['admin-module-releases'],
+    queryFn: () => api('/admin/module-releases'),
+    enabled,
+  });
+}
+
+export function useToggleModuleRelease() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, enabled, reason }: { key: string; enabled: boolean; reason: string }) =>
+      api(`/admin/module-releases/${encodeURIComponent(key)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled, reason }),
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['admin-module-releases'] }),
+        qc.invalidateQueries({ queryKey: ['module-flags'] }),
+      ]);
+    },
+  });
+}

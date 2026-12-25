@@ -1,4 +1,4 @@
-@flow:ADM-RELEASE-FLAG @role:admin @missing-ui
+@flow:ADM-RELEASE-FLAG @role:admin @ui-verified
 Feature: Enable a tested module
   Background:
     Given I am signed in with the authorised admin role and open Feature controls

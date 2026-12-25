@@ -172,6 +172,7 @@ export const ADMIN_SHELL: RoleShellConfig = {
     { id: 'incidents', label: 'Incidents', icon: I.Alert, group: 'Safety' },
     { id: 'audit-log', label: 'Audit Log', icon: I.Clipboard, group: 'Safety' },
 
+    { id: 'releases', label: 'Feature controls', icon: I.Rocket, group: 'Access' },
     { id: 'users', label: 'Staff', icon: I.Users, group: 'Access' },
     { id: 'loginattempts', label: 'Login Attempts', icon: I.Alert, group: 'Access' },
 

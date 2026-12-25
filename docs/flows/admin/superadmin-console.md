@@ -13,6 +13,7 @@ entities:
   - system.audit_log
   - system.college_categories
   - catalog.colleges
+  - system.module_releases
 statuses_events:
   - approved
   - suspended
@@ -23,10 +24,14 @@ source_globs:
   - client/web/src/features/shared/**
   - client/web/src/app/admin/**
   - client/web/src/app/superadmin/**
+  - server/internal/domain/v4ops/releases.go
+  - client/web/src/features/admin/module-releases-panel.tsx
 tests:
   - server/internal/admin/pricing_test.go
   - server/internal/admin/service_test.go
   - server/internal/admin/contracts_test.go
+  - server/internal/integration/v4ops/module_releases_test.go
+  - client/web/src/lib/campus-modules.test.ts
 adrs: []
 last_verified: null
 verify: cd server && go test ./internal/admin
@@ -62,7 +67,14 @@ colleges, categories, audit history or login attempts.
 
 ## Data and side effects
 - Tables: `system.app_config`, `platform.users`, `platform.login_attempts`,
-  `system.audit_log`, `system.college_categories`, `catalog.colleges`.
+  `system.audit_log`, `system.college_categories`, `catalog.colleges`,
+  `system.module_releases`.
+- Feature controls (`?tab=releases`, `client/web/src/features/admin/module-releases-panel.tsx`):
+  `GET /api/admin/module-releases` lists every module with its reason/actor;
+  `PATCH /api/admin/module-releases/{key}` toggles `enabled` (optional `reason`),
+  rejects unknown keys (`404`) and non-admin roles (`403`), and writes a
+  `module_release.toggle` audit row in the same transaction. Any signed-in role
+  reads enabled flags only from `GET /api/modules` (no admin notes).
 - Feature-specific panels (site pages, incidents, trust rules, pricing, growth
   config, guide verification) live in their own flows and are linked through
   shared `system.*` entities.
@@ -70,8 +82,11 @@ colleges, categories, audit history or login attempts.
 ## Verification
 - Tests: `server/internal/admin/pricing_test.go`,
   `server/internal/admin/service_test.go`,
-  `server/internal/admin/contracts_test.go`.
-- Verify command: `cd server && go test ./internal/admin`.
+  `server/internal/admin/contracts_test.go`,
+  `server/internal/integration/v4ops/module_releases_test.go`,
+  `client/web/src/lib/campus-modules.test.ts`.
+- Verify command: `cd server && go test ./internal/admin`; DB-backed module
+  toggles: `cd server && go test -tags=integration -count=1 ./internal/integration/v4ops -run TestModuleReleasesToggle`.
 
 ## Out of scope / not permission for
 Does not permit bypassing the admin role gate, editing audit rows, or changing

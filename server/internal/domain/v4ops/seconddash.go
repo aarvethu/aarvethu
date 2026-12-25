@@ -36,24 +36,24 @@ var allowedGrievanceTransitions = map[string]map[string]bool{
 
 // RegisterSecondDashboard mounts the Dec 31 Second Dashboard routes.
 func (h *Handler) RegisterSecondDashboard(r chi.Router) {
-	r.Get("/student/academic-grievances", h.ListMyGrievances)
-	r.Post("/student/academic-grievances", h.CreateGrievance)
-	r.Post("/student/academic-grievances/{id}/attachment", h.UploadGrievanceAttachment)
-	r.Get("/student/academic-grievances/{id}/attachment-url", h.GrievanceAttachmentURL)
+	r.Get("/student/academic-grievances", h.gated("academic_grievance", h.ListMyGrievances))
+	r.Post("/student/academic-grievances", h.gated("academic_grievance", h.CreateGrievance))
+	r.Post("/student/academic-grievances/{id}/attachment", h.gated("academic_grievance", h.UploadGrievanceAttachment))
+	r.Get("/student/academic-grievances/{id}/attachment-url", h.gated("academic_grievance", h.GrievanceAttachmentURL))
 
-	r.Get("/support/academic-grievances", h.StaffGrievanceQueue)
-	r.Patch("/support/academic-grievances/{id}", h.UpdateGrievance)
+	r.Get("/support/academic-grievances", h.gated("academic_grievance", h.StaffGrievanceQueue))
+	r.Patch("/support/academic-grievances/{id}", h.gated("academic_grievance", h.UpdateGrievance))
 
-	r.Post("/student/nila/ask", h.NILAAsk)
-	r.Get("/student/nila/unanswered", h.MyNILAUnanswered)
-	r.Get("/support/nila/unanswered", h.StaffNILAQueue)
-	r.Post("/support/nila/unanswered/{id}/approve", h.NILAApprove)
-	r.Post("/support/nila/unanswered/{id}/reject", h.NILAReject)
-	r.Get("/admin/nila/kb", h.AdminNILAKB)
-	r.Post("/admin/nila/kb", h.AdminNILAUpsert)
+	r.Post("/student/nila/ask", h.gated("nila_ai", h.NILAAsk))
+	r.Get("/student/nila/unanswered", h.gated("nila_ai", h.MyNILAUnanswered))
+	r.Get("/support/nila/unanswered", h.gated("nila_ai", h.StaffNILAQueue))
+	r.Post("/support/nila/unanswered/{id}/approve", h.gated("nila_ai", h.NILAApprove))
+	r.Post("/support/nila/unanswered/{id}/reject", h.gated("nila_ai", h.NILAReject))
+	r.Get("/admin/nila/kb", h.gated("nila_ai", h.AdminNILAKB))
+	r.Post("/admin/nila/kb", h.gated("nila_ai", h.AdminNILAUpsert))
 
-	r.Get("/student/government-connect", h.ListGovernmentConnect)
-	r.Get("/student/digital-id", h.GetDigitalStudentID)
+	r.Get("/student/government-connect", h.gated("government_connect", h.ListGovernmentConnect))
+	r.Get("/student/digital-id", h.gated("digital_student_id", h.GetDigitalStudentID))
 }
 
 // GovernmentConnectLink is one verified .gov.in destination.
