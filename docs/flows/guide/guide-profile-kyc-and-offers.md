@@ -4,7 +4,7 @@ domain: guide
 tier: leaf
 status: Draft
 coverage: PARTIAL
-mismatch: MISMATCH_FOUND
+mismatch: none
 roles: [guide, admin, support]
 entities:
   - crm.guide_profiles
@@ -36,6 +36,7 @@ source_globs:
   - client/web/src/app/guides/**
 tests:
   - server/internal/domain/guide/service_test.go
+  - client/web/src/features/guide/dashboard-stats.test.ts
 adrs: []
 last_verified: null
 verify: make verify
@@ -68,8 +69,9 @@ refused by ownership/RLS.
 Guide profile/KYC/offer rows, media objects, notifications, audit rows.
 
 ## Verification
-- Tests on disk: `server/internal/domain/guide/service_test.go`.
-- Verify command: `make verify`.
+- Tests on disk: `server/internal/domain/guide/service_test.go`,
+  `client/web/src/features/guide/dashboard-stats.test.ts`.
+- Verify command: `cd client/web && node --test src/features/guide/dashboard-stats.test.ts && make verify`.
 - Not verified: deep trace and run pending (`last_verified: null`).
 
 ## Out of scope / not permission for
@@ -77,9 +79,11 @@ Does not permit self-approval of KYC, bypassing agreement consent, or exposing
 internal reviewer data.
 
 ## Mismatches and open gaps
-- Contract (ADR-0003): every external admission activation costs 500 credits
-  across all external sources; there is no free leads allowance.
-- Actual: `client/web/src/features/guide/tabs/dashboard.tsx:15` still renders a
-  hardcoded "Free leads used" stat card bound to `free_leads_used` /
-  `free_leads_limit`. The UI copy and the free-lead counter need to be removed
-  or replaced to match the 500-credit rule.
+- Resolved 2026-12-25: the hardcoded "Free leads used" card was removed from
+  `client/web/src/features/guide/tabs/dashboard.tsx`; the Credits card shows the
+  real wallet balance. No open code-vs-spec mismatch in this flow.
+- Follow-up (separate ADR-0003 check): `client/web/src/features/guide/tabs/leads.tsx`
+  still renders the Pilot Programme free standard-lead banner; backend
+  `crm.fn_acquire_lead` grants free standard platform leads only during the
+  pilot window (default 2027-04-01 + 3 months), separate from 500-credit
+  external admission activations.
