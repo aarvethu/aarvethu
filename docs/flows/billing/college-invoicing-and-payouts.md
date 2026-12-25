@@ -66,7 +66,3 @@ cross-college access refused by RLS.
 ## Out of scope / not permission for
 Does not permit editing ledger history, skipping settlement locks, or adding
 another payment path.
-
-## Change history
-- 2026-12-23: reconciled against disk — added `entities`, `statuses_events` and
-  `source_globs` (previously a `sources` list); behaviour unchanged.

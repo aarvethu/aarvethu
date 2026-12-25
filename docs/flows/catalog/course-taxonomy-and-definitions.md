@@ -71,8 +71,3 @@ rows.
 ## Out of scope / not permission for
 Does not permit deleting courses with linked applications or inventing taxonomy
 in client code.
-
-## Change history
-- 2026-12-23 — registered as DRAFT leaf stub.
-- 2026-12-23 — documented the admin delete path and its 409 guard against
-  `admin/course_definitions.go`.

@@ -90,8 +90,3 @@ ownership transfer.
 
 ## Out of scope / not permission for
 Does not permit acting without recorded consent or bypassing ownership/RLS.
-
-## Change history
-- 2026-12-23 — registered as DRAFT leaf stub.
-- 2026-12-23 — reconciled CRM stage list and act-as preconditions against
-  migration 041 and `guide/crm_service.go`.

@@ -4127,9 +4127,10 @@ internal engineering material and must not be shown to users/customers):
   the `admin.auditlogs`, `admin.auditlogs.retention` and `admin.audit-docs`
   help entries were removed from `help-content.ts`.
 - **No static mirrors.** `client/web/public/docs/audit/*.md` were removed
-  earlier, so the deployed web app serves no audit document at all; the only
-  copies live in the repository's `docs/audit/` directory. See
-  `docs/audit/AARVETHU_AUDIT_DOCUMENTATION_VALIDATION.md`.
+  earlier, so the deployed web app serves no audit document at all. The
+  superseded `docs/audit/` reports were removed on 2026-12-25; open code-vs-spec
+  defects now live only in each flow spec's `## Mismatches and open gaps`
+  section and decisions live in `docs/decisions/`.
 - **API untouched.** The server-side `/admin/audit-log` endpoint, the audit log
   table and its retention job are unchanged — only the console UI was removed.
   Nothing here reads or writes platform data; no server route, migration, env

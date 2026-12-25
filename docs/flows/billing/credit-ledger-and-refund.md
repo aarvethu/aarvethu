@@ -88,9 +88,13 @@ fee settles; the weekly payout cycle closes.
    exclusive ₹1,500, priority_exclusive ₹2,000 from `pricing_master`; first 10
    standard leads/month free for the 3-month pilot) is debited from lots in
    FIFO order; the lead row records the tier and dedicated guide (migration 115).
-3. External-admission claim: 500 purchased credits are held against a lot;
-   approval captures, rejection/dispute releases back to the original payer
-   (migration 135).
+3. External-admission claim: 500 purchased credits are held against a lot
+   from the payer's (Guide or College Partner) wallet, never the student;
+   approval captures, rejection/expiry/dispute restores each original lot
+   slice to the original payer with expiry
+   `GREATEST(original_expiry, refund_date + interval '30 days')` and records
+   the revised expiry in the wallet ledger note (migration 135, ADR-0003
+   rule 4). There is no annual or duplicate charge.
 4. Paid application/admission fees create `catalog.college_earnings` rows with
    platform/college split; settled amounts accumulate into the weekly payout
    cycle (`billing/model.go`, `billing/repository.go`).
@@ -107,6 +111,7 @@ fee settles; the weekly payout cycle closes.
 | expired lot | not spendable; expired by prune function | migration 115 |
 | duplicate submit/idempotency | existing claim/payment reused, never second row | migration 135 / payment service |
 | payer role/identity mismatch | `42501` refusal | migration 135 |
+| refunded slice would expire within 30 days | expiry raised to `max(original_expiry, refund_date + 30 days)` | migration 135 refund path (ADR-0003 rule 4) |
 | student trying to buy credits | no student top-up path | AGENTS.md §0.0, billing routes |
 | payout before settlement clears | locked amount excluded from next payout | `billing/repository.go` selection |
 | zero sponsorship balance | auto-pause, organic clicks stay free | sponsor service |
@@ -138,8 +143,3 @@ Does not permit adding student top-ups/escrow, reintroducing paid contact
 reveal, adding another mock money path, changing prices without
 `pricing_master`, or editing ledger rows directly. Financial policy is
 server-owned.
-
-## Change history
-
-- 2026-12-23 — initial deep-traced spine spec; line refs removed from the
-  contract sections.

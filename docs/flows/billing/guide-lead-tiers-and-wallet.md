@@ -69,6 +69,3 @@ expired lots unspendable.
 ## Out of scope / not permission for
 Does not permit hardcoding prices, adding student wallets, or adding mock
 money paths.
-
-## Change history
-- 2026-12-23 — registered as DRAFT leaf stub.

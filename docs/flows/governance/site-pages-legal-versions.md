@@ -94,7 +94,3 @@ refused; history can republish an older version.
 ## Out of scope / not permission for
 Does not permit inventing content, editing published versions in place, or
 storing legal acceptances here.
-
-## Change history
-- 2026-12-23 — registered as DRAFT leaf stub; reconciled against
-  `admin/sitepages.go` and `system/{validate,legal}.go`.

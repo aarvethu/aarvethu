@@ -65,6 +65,3 @@ Non-QA account with dev OTP in production is refused; replay is refused.
 ## Out of scope / not permission for
 Does not permit adding QA accounts, enabling OTP mock in production, or
 automating real SMS/Firebase in tests.
-
-## Change history
-- 2026-12-23 — registered as DRAFT leaf stub.

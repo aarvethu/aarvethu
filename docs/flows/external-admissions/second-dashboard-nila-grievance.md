@@ -51,6 +51,19 @@ support/admin; `/admin/nila/kb` requires admin. Rows are RLS-scoped; migration
 136 lets a student attach/replace a proof only on their own grievance in
 `open` or `under_review`.
 
+## Second Dashboard research module (13 modules)
+
+`client/web/src/lib/campus-modules.ts` is the single source of truth for all
+13 Second Dashboard modules (ADR-0003 rules 6–7). Live modules: My Admission
+(`/applications`), My Campus (`/passport`), Digital Student ID (`/student-id`),
+Certificates (`/passport`), NILA AI (`/nila`), Academic Grievance
+(`/academic-grievance`), Government Connect (`/government-connect`), AARVETHU
+Support (`/support`), Notifications (bell on `/dashboard`) and Profile &
+Settings (`/profile`). Coming-soon modules — Learning Hub, Career Hub and
+Student Benefits — show a disabled badge, never link to a route and never
+present sample data as live. The earlier "Services & Benefits" idea is resolved
+into these 13 modules — no separate module page exists.
+
 ## Preconditions
 Authenticated role, migrations 135–137 applied, body within handler caps.
 
@@ -59,21 +72,26 @@ Authenticated role, migrations 135–137 applied, body within handler caps.
   /student/academic-grievances/{id}/attachment`, `GET
   /student/academic-grievances/{id}/attachment-url`; staff `GET
   /support/academic-grievances`, `PATCH /support/academic-grievances/{id}`.
+  Grievances use their own tables (`engagement.academic_grievances`, migration
+  136) and evidence column and never `engagement.support_tickets`.
   `allowedGrievanceTransitions`: `open → under_review|resolved|closed`,
   `under_review → escalated|resolved|closed`, `escalated →
   under_review|resolved|closed`, `resolved → closed`.
 - **NILA** — `POST /student/nila/ask`: identity markers scrubbed
   (`ScrubNILAQuestion`), language resolved (`nilaResolveLanguage`: English,
   Tamil, Tanglish), safety check (`nilaIsEmergency`: self-harm, ragging,
-  abuse, threats) before KB search, always answering 112 / Tele-MANAS even if
-  the KB fails; else search `engagement.nila_kb` (`searchNILA`), no match
-  queues in `engagement.nila_unanswered_queries`. `GET
-  /student/nila/unanswered` lists own pending questions.
+  abuse, threats) before KB search, always answering `112` and
+  `1800-180-5522` even if the KB fails; else search `engagement.nila_kb`
+  (`searchNILA`, zero-ML Postgres `pg_trgm` + `tsvector` + Tanglish aliases),
+  no match queues in `engagement.nila_unanswered_queries`. `GET
+  /student/nila/unanswered` lists own pending questions. KB seeding from
+  `NILA_500.xlsx` rejects blank answers, duplicates and non-student rows.
 - **NILA moderation** — `GET /support/nila/unanswered`, `POST
   /support/nila/unanswered/{id}/approve` (promotes into `nila_kb`), `POST
   /support/nila/unanswered/{id}/reject`; admin `GET/POST /admin/nila/kb`.
-- **Government connect** — `GET /student/government-connect` (verified
-  `.gov.in` links); **digital ID** — `GET /student/digital-id` (see
+- **Government connect** — `GET /student/government-connect` (the 11 verified
+  `.gov.in` links seeded from the Sources sheet of `NILA_500.xlsx`, migration
+  137); **digital ID** — `GET /student/digital-id` (see
   `student/kyc-and-digital-id`).
 
 ## Edge cases and refusals
@@ -93,8 +111,5 @@ Grievance rows/transitions, attachments, `nila_kb` entries,
 
 ## Out of scope / not permission for
 No weakening of RLS; no unmoderated write paths; NILA gives no legal/medical
-advice beyond the emergency override and KB answers.
-
-## Change history
-- 2026-12-23 — registered as DRAFT leaf stub; expanded from
-  `v4ops/seconddash.go` (routes, status machine, NILA scrub/safety/language).
+advice beyond the emergency override and KB answers; no unverified or
+third-party links in NILA/Government Connect; no sample data shown as live.

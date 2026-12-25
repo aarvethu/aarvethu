@@ -66,6 +66,3 @@ INFO/DEBUG never captured; 4xx counters only; queue-full drops counted.
 
 ## Out of scope / not permission for
 Does not permit storing request bodies/PII or bypassing dedupe/rate limits.
-
-## Change history
-- 2026-12-23 — registered as DRAFT leaf stub.

@@ -7,9 +7,13 @@ Feature: View the guide dashboard
 
   Scenario: Guide sees the dashboard
     Then I see "Guide Dashboard"
-    And I see "Free leads used", "Leads acquired" and "Active students"
+    And I see "Credits", "Leads acquired" and "Active students"
     And I see "Open guidance leads" with the latest guidance requests
     And I see new guidance requests appear in real time
+
+  Scenario: External admission pricing
+    Then I see that each external admission activation costs 500 credits
+    And I do not see a free leads allowance
 
   Scenario: Guide opens a guidance lead
     When I choose one of the guidance requests

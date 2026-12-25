@@ -88,9 +88,3 @@ trust rules, audit rows.
 ## Out of scope / not permission for
 Does not permit client-side scoring, sponsorship influence, or approving score
 changes without an ADR.
-
-## Change history
-- 2026-12-23 — registered as DRAFT leaf stub (`MISSING_TEST`).
-- 2026-12-23 — reconciled against `trustscore/model.go` and `admin/trust.go`:
-  corrected event/zone literals and moved the weight-sum validation out of the
-  growth flow into this flow.

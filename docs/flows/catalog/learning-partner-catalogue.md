@@ -62,6 +62,3 @@ Actual Code Today vs. Contract:
   holds that sample; `client/web/src/app/learning/page.tsx:4-6` states the lead
   form is a sandbox that stores nothing (no API call, no table in
   `server/migrations/`).
-
-## Change history
-- 2026-12-23: created; records the sample-catalogue / sandbox-lead mismatch.

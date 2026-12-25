@@ -101,6 +101,12 @@ is raised.
    seats, marks other offers `offer_unavailable`, and creates a 60%
    application-fee refund request for those other apps when eligible
    (`payment_service.go`).
+   - **Direct AARVETHU admission (ADR-0003 rule 1):** on `confirmed` for a
+     direct application (not external), the student receives free membership
+     automatically — ₹0, 0 credits, 0 wallet debits — deduplicated on
+     `(student_user_id, college_id, academic_year,
+     verified_admission_record)`. No activation charge, proof upload or
+     declaration applies to this path.
 5. Withdrawal/cancellation or another admission creates a refund row with
    `pct = 60` only when an application-fee payment exists and no refund does
    (`lifecycle_service.go`).
@@ -144,10 +150,5 @@ permanently (migration 096).
 Does not authorise adding another mock payment path, changing fee/refund
 policy without an ADR, bypassing consent, editing migration 094, or weakening
 college/student ownership isolation. Does not cover external-admission
-activation credits (see `external-admissions/activation-and-refund`).
-
-## Change history
-
-- 2026-12-23 — initial deep-traced spine spec; line refs removed from the
-  contract sections and stale `admissions.timelines` corrected to
-  `admissions.application_timeline`.
+activation credits (see `external-admissions/activation-and-refund`), which
+never route direct admissions through the paid external flow.

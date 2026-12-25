@@ -17,7 +17,7 @@ Steps (read-only):
 3. For each `mismatch: MISMATCH_FOUND` flow, read its `## Mismatches and open
    gaps` section, confirm the cited ADR rule and current writer/reader
    `file:line` evidence with Read/Grep, and confirm the gap has not been fixed
-   silently (if fixed, propose closing with a delta).
+   silently (if fixed, propose closing it in place in the canonical spec).
 4. For each `Active` spine, confirm every `source_globs` pattern matches real
    files and every `tests` / `contracts` path exists, and spot-check the main
    rule against the current code. Report `--unmapped` coverage when asked.

@@ -135,8 +135,3 @@ retention config, and queue counters. Audit protection never weakens RLS.
 Does not permit shortening retention below 30 days, editing/deleting audit
 history, adding a direct incident write path, storing request bodies or card
 PII, or weakening RLS/rate limits. Incident records are not the audit trail.
-
-## Change history
-
-- 2026-12-23 — initial deep-traced spine spec; line refs removed from the
-  contract sections.

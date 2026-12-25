@@ -91,6 +91,3 @@ organic clicks are free.
 ## Out of scope / not permission for
 Does not permit unlabeled sponsorship, score manipulation, exposing student
 identity in the click ledger, or adding a mock billing path.
-
-## Change history
-- 2026-12-23 — registered as DRAFT leaf stub.

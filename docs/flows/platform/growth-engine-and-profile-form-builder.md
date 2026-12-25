@@ -83,9 +83,3 @@ level/field named.
 
 ## Out of scope / not permission for
 Does not permit hardcoding schema in UI or widening write access beyond admin.
-
-## Change history
-- 2026-12-23 — registered as DRAFT leaf stub.
-- 2026-12-23 — reconciled against `configschema/validate.go` and
-  `admin/config.go`; corrected validation/route claims and moved trust-rule
-  weight validation to `trustscore/aarvethu-score`.

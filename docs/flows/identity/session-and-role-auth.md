@@ -161,10 +161,3 @@ session, CSRF and role/RLS middleware.
 Does not permit credential sharing, bypassing role/RLS gates, or enabling mock
 OTP in production; exceptions are the documented QA allowlist and
 non-production settings (`AGENTS.md` §0.0).
-
-## Change history
-
-- 2026-12-23: reconciled roles against the `user_role` enum (migrations 002,
-  040): partner requests are unauthenticated intake, not a platform role.
-- 2026-12-23: mapped previously unmapped login/register/verify pages, auth
-  proxy routes and role-shell components into the identity flow.

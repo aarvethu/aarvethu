@@ -21,6 +21,11 @@ Feature: Save profile changes
     And I choose "Save changes"
     Then I see "Profile saved."
 
+  Scenario: Student skips optional preferences
+    When I leave optional preferences blank and choose "Save changes"
+    Then no paid lead is created
+    And I can still explore colleges and guides
+
   Scenario: Saving fails
     Given the details cannot be saved
     When I choose "Save changes"

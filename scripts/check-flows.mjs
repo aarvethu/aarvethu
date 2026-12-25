@@ -25,13 +25,9 @@ const REQUIRED_META = [
 const REQUIRED_SECTIONS = [
   'Trigger', 'Actors and permissions', 'Preconditions', 'Main path',
   'Edge cases and refusals', 'Data and side effects', 'Verification',
-  'Out of scope / not permission for', 'Change history',
+  'Out of scope / not permission for',
 ];
-const DELTA_SECTIONS = [
-  'What changes', 'Why', 'Spec edits', 'Acceptance tests', 'Impact',
-  'Rollback', 'Approval',
-];
-const ROOT_FLOW_FILES = new Set(['README.md', 'INDEX.md', 'TRACEABILITY.md', '_TEMPLATE.md', 'INVENTORY.md']);
+const ROOT_FLOW_FILES = new Set(['README.md', 'INDEX.md', 'TRACEABILITY.md', '_TEMPLATE.md']);
 const PLACEHOLDERS = /^(?:—|-|–|n\/a|na|none|tbd|todo|fixme|\.\.\.|…|pending)$/i;
 
 // Source roots audited by --unmapped and used to expand source_globs.
@@ -205,7 +201,7 @@ let _repoFiles = null;
 function repoSourceFiles() {
   if (_repoFiles) return _repoFiles;
   const files = [];
-  const skipTop = new Set(['.git', 'node_modules', 'graphify-out', '.opencode', '.claude', '.agents', '.planning', 'docs', 'reference', 'aarvethu-changes', 'scripts']);
+  const skipTop = new Set(['.git', 'node_modules', 'graphify-out', '.opencode', '.claude', '.agents', '.planning', 'docs', 'reference', 'scripts']);
   for (const name of readdirSync(ROOT).sort()) {
     if (skipTop.has(name)) continue;
     const full = path.join(ROOT, name);
@@ -293,7 +289,7 @@ function loadFlows() {
   const flows = [];
   for (const full of walkMd(FLOWS_DIR)) {
     const relFromFlows = rel(full).replace(/^docs\/flows\//, '');
-    if (ROOT_FLOW_FILES.has(relFromFlows) || relFromFlows.startsWith('changes/')) continue;
+    if (ROOT_FLOW_FILES.has(relFromFlows)) continue;
     const src = readFileSync(full, 'utf8');
     const flow = { full, rel: rel(full), relFromFlows, src, ...parseFrontmatter(src) };
     flow.matchedFiles = new Set();
@@ -503,6 +499,47 @@ function tokensInCell(cell) {
   return [...String(cell || '').matchAll(/`([^`]+)`/g)].map((m) => m[1]).sort();
 }
 
+function sectionBody(src, title) {
+  const start = src.search(new RegExp(`^## ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'm'));
+  if (start === -1) return null;
+  const rest = src.slice(start);
+  const next = rest.slice(1).search(/^## /m);
+  return next === -1 ? rest : rest.slice(0, next + 1);
+}
+
+function checkFeatureInventory(src) {
+  const body = sectionBody(src, 'Action Inventory (.feature)');
+  if (body === null) {
+    warnings.push('docs/flows/INDEX.md: missing "## Action Inventory (.feature)" section');
+    return;
+  }
+  const { rows } = parseTableRows(body);
+  const listed = new Set();
+  for (const row of rows) {
+    const cell = row.Feature || row.Path || row.File || '';
+    const m = cell.match(/`([^`]+\.feature)`/);
+    if (!m) continue;
+    const p = m[1].replace(/^\.\//, '').replace(/^docs\/flows\//, '');
+    listed.add(p);
+    if (!exists(`docs/flows/${p}`)) {
+      errors.push(`docs/flows/INDEX.md: action inventory lists missing feature "${m[1]}"`);
+    }
+  }
+  const features = [];
+  const walkFeatures = (dir) => {
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      if (ent.name.startsWith('.')) continue;
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) walkFeatures(full);
+      else if (ent.name.endsWith('.feature')) features.push(rel(full).replace(/^docs\/flows\//, ''));
+    }
+  };
+  walkFeatures(FLOWS_DIR);
+  for (const f of features) {
+    if (!listed.has(f)) warnings.push(`docs/flows/INDEX.md: .feature not listed in Action Inventory: ${f}`);
+  }
+}
+
 function checkIndex(flows) {
   const file = path.join(FLOWS_DIR, 'INDEX.md');
   if (!existsSync(file)) {
@@ -510,7 +547,9 @@ function checkIndex(flows) {
     return;
   }
   const src = readFileSync(file, 'utf8');
-  const { header, rows } = parseTableRows(src);
+  const specsBody = sectionBody(src, 'Flow Specs');
+  const { header, rows } = parseTableRows(specsBody ?? src);
+  checkFeatureInventory(src);
   const needed = ['Flow ID', 'Domain', 'Tier', 'Status', 'Coverage', 'Mismatch', 'Entities', 'Statuses/events', 'Spec'];
   for (const col of needed) {
     if (!header || !header.includes(col)) errors.push(`docs/flows/INDEX.md: missing table column "${col}"`);
@@ -609,30 +648,6 @@ function checkADRs() {
     }
     if (!indexSrc.includes(`./${name}`)) {
       errors.push(`docs/decisions/README.md: ADR file ${name} is not indexed`);
-    }
-  }
-}
-
-function checkDeltas() {
-  const changesDir = path.join(FLOWS_DIR, 'changes');
-  for (const full of walkMd(changesDir)) {
-    const name = path.basename(full);
-    if (name === '_DELTA_TEMPLATE.md') continue;
-    const src = readFileSync(full, 'utf8');
-    const sections = sectionsOf(src);
-    for (const nameReq of DELTA_SECTIONS) {
-      if (!(nameReq in sections)) errors.push(`${rel(full)}: missing section "## ${nameReq}"`);
-      else if (!nonEmptySection(sections[nameReq])) errors.push(`${rel(full)}: section "## ${nameReq}" is empty or placeholder-only`);
-    }
-    const statusMatch = src.match(/\*\*Status\.\*\*\s*([A-Za-z]+)/);
-    if (!statusMatch || !['Proposed', 'Approved', 'Rejected', 'Archived'].includes(statusMatch[1])) {
-      errors.push(`${rel(full)}: Status must be Proposed|Approved|Rejected|Archived`);
-    }
-    const affected = src.match(/\*\*Affected flows\.\*\*(.*)/);
-    if (affected) {
-      for (const m of affected[1].matchAll(/`([^`]+)`/g)) {
-        if (!exists(m[1])) errors.push(`${rel(full)}: affected flow path does not exist: ${m[1]}`);
-      }
     }
   }
 }
@@ -803,7 +818,6 @@ validateFlows(flows, schema);
 checkIndex(flows);
 checkTraceability(flows);
 checkADRs();
-checkDeltas();
 
 for (const w of warnings) console.log(`WARN ${w}`);
 for (const e of errors) console.log(`ERROR ${e}`);
