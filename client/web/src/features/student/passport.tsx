@@ -11,14 +11,20 @@ import { Btn } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentCard } from '@/components/ui/student-card';
 import { StudentPageShell } from '@/components/ui/student-page-shell';
-import { StudentBadge } from '@/components/ui/student-feedback';
+import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
 import { useRoleGate } from '@/components/need-login';
 import { useAuth } from '@/lib/auth-context';
 import { STATUS_LABEL } from '@/lib/admissions-constants';
 import { useApplications, useTimeline } from '@/features/admissions/hooks';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api-client';
+import { api, apiErrorMessage } from '@/lib/api-client';
+import {
+  certificateOwnerLine,
+  certificateStatusLabel,
+  certificateStatusVariant,
+  parseCertificatesResponse,
+} from '@/lib/certificate-flow';
 import { C } from '@/lib/tokens';
 import { useStudentProfile } from '@/features/student/hooks';
 import { KycDocumentsCard, useKYCDocuments } from '@/features/student/kyc-upload';
@@ -104,6 +110,86 @@ function ApplicationTimeline({ id }: { id: string }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+function CertificatesCard({
+  ready,
+  name,
+  studentCode,
+}: {
+  ready: boolean;
+  name?: string;
+  studentCode?: string;
+}) {
+  const query = useQuery({
+    queryKey: ['student-certificates'],
+    queryFn: async () => parseCertificatesResponse(await api<unknown>('/student/certificates')),
+    enabled: ready,
+  });
+  const rows = query.data ?? [];
+  const owner = certificateOwnerLine(name, studentCode);
+
+  return (
+    <section id="certificates">
+      <StudentCard className="p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-2xl font-semibold text-lumina-foreground">Certificates</h2>
+            <p className="mt-1 text-sm text-lumina-muted-foreground">
+              Earned certificates and original returns linked to {owner}. Only records issued to
+              your account are shown.
+            </p>
+          </div>
+          <StudentBadge variant="success">Your record</StudentBadge>
+        </div>
+        {query.isLoading ? (
+          <div className="mt-4 space-y-2">
+            <StudentSkeleton className="h-16 rounded-2xl" />
+            <StudentSkeleton className="h-16 rounded-2xl" />
+          </div>
+        ) : query.isError ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <span>{apiErrorMessage(query.error, 'Could not load your certificates.')}</span>
+            <Btn size="sm" variant="ghost" onClick={() => query.refetch()}>
+              Retry
+            </Btn>
+          </div>
+        ) : rows.length === 0 ? (
+          <p className="mt-4 rounded-2xl bg-lumina-muted/60 p-4 text-sm text-lumina-muted-foreground">
+            No certificates yet. Earned certificates and original returns appear here once your
+            college records them.
+          </p>
+        ) : (
+          <div className="mt-4 divide-y divide-lumina-border">
+            {rows.map((cert) => (
+              <div key={cert.id} className="py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold tabular-nums text-lumina-foreground">
+                      Application {cert.app_number}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-lumina-muted-foreground">
+                      Verified record for {owner}
+                    </p>
+                  </div>
+                  <StudentBadge variant={certificateStatusVariant(cert.status)}>
+                    {certificateStatusLabel(cert.status)}
+                  </StudentBadge>
+                </div>
+                {(cert.courier_ref || cert.note) && (
+                  <p className="mt-2 text-xs text-lumina-muted-foreground">
+                    {cert.courier_ref ? `Courier ref ${cert.courier_ref}` : ''}
+                    {cert.courier_ref && cert.note ? ' · ' : ''}
+                    {cert.note || ''}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </StudentCard>
+    </section>
   );
 }
 
@@ -273,6 +359,8 @@ export function AdmissionPassport() {
             </div>
           )}
         </StudentCard>
+
+        <CertificatesCard ready={ready} name={user.name} studentCode={user.student_id} />
       </div>
     </StudentPageShell>
   );
