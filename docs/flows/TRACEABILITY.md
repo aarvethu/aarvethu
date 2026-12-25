@@ -25,7 +25,7 @@ marked `(DB-backed)`.
 | `external-admissions/second-dashboard-nila-grievance` | `server/internal/domain/v4ops/seconddash_test.go`, `server/internal/domain/v4ops/handler_test.go` | PARTIAL | `make verify` |
 | `governance/incident-console-and-error-codes` | `server/internal/platform/incident/fingerprint_test.go`, `server/internal/platform/incident/sanitize_test.go`, `server/internal/platform/incident/recorder_test.go` | PARTIAL | `make verify` |
 | `governance/site-pages-legal-versions` | `server/internal/domain/system/legal_test.go` | PARTIAL | `make verify` |
-| `guide/guide-profile-kyc-and-offers` | `server/internal/domain/guide/service_test.go` | PARTIAL | `make verify` |
+| `guide/guide-profile-kyc-and-offers` | `server/internal/domain/guide/service_test.go`, `client/web/src/features/guide/dashboard-stats.test.ts` | PARTIAL | `cd client/web && node --test src/features/guide/dashboard-stats.test.ts && make verify` |
 | `identity/student-mobile-and-qa-accounts` | `server/internal/domain/identity/mobile_service_test.go`, `server/internal/domain/identity/qa_accounts_test.go`, `server/internal/platform/qaaccounts/qaaccounts_test.go` | PARTIAL | `make verify` |
 | `mobile/student-app` | `client/mobile/__tests__/auth-form.test.ts`, `client/mobile/__tests__/kyc.test.ts` | PARTIAL | `cd client/mobile && npx jest` |
 | `partners/partner-registration-and-landing-assets` | `server/internal/domain/partnerreq/service_test.go`, `server/internal/domain/partners/service_test.go` | PARTIAL | `make verify` |
