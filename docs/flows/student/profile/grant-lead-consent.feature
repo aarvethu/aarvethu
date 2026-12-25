@@ -1,4 +1,4 @@
-@flow:STU-CONSENT-GRANT @role:student @missing-ui
+@flow:STU-CONSENT-GRANT @role:student @ui-verified
 Feature: Authorise specific assistance
   Background:
     Given I am signed in with the authorised student role and open Guidance request → consent

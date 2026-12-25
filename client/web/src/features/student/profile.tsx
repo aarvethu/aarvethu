@@ -45,8 +45,9 @@ import { StudentPageShell } from '@/components/ui/student-page-shell';
 import { StudentCard } from '@/components/ui/student-card';
 import { SlidingTabStrip } from '@/components/ui/sliding-tabs';
 import { KycDocumentsCard } from '@/features/student/kyc-upload';
+import { ConsentCentreSection } from '@/features/student/consent-centre';
 
-const SECTIONS = ['personal', 'academic', 'preferences', 'kyc', 'account'] as const;
+const SECTIONS = ['personal', 'academic', 'preferences', 'kyc', 'consent', 'account'] as const;
 type Section = (typeof SECTIONS)[number];
 
 const SECTION_META: Record<Section, { label: string; mobileLabel: string; icon: React.ReactNode }> = {
@@ -54,6 +55,7 @@ const SECTION_META: Record<Section, { label: string; mobileLabel: string; icon: 
   academic: { label: 'Academic Information', mobileLabel: 'Academic', icon: <I.GraduationCap size={18} /> },
   preferences: { label: 'Preferences', mobileLabel: 'Preferences', icon: <I.Sliders size={18} /> },
   kyc: { label: 'KYC Documents', mobileLabel: 'KYC', icon: <I.ShieldCheck size={18} /> },
+  consent: { label: 'Consent centre', mobileLabel: 'Consent', icon: <I.ShieldCheck size={18} /> },
   account: { label: 'Account Settings', mobileLabel: 'Account', icon: <I.Settings size={18} /> },
 };
 
@@ -301,6 +303,7 @@ function ProfileBody() {
             />
           )}
           {active === 'kyc' && <KycDocumentsCard />}
+          {active === 'consent' && <ConsentCentreSection />}
           {active === 'account' && <AccountSection />}
         </div>
 

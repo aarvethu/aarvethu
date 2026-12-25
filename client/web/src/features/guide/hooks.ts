@@ -577,11 +577,11 @@ export function useSetGuideAccess() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ guideId, grant }: { guideId: string; grant: boolean }) =>
-      api(`/student/guides/${guideId}/access`, {
+      api(grant ? "/student/consents/grant" : "/student/consents/revoke", {
         method: "POST",
-        body: JSON.stringify({ grant }),
+        body: JSON.stringify({ guide_id: guideId }),
       }),
-    onSuccess: () => invalidate(qc, "student-guide"),
+    onSuccess: () => invalidate(qc, "student-guide", "student-consents"),
   });
 }
 export function useFireLead() {

@@ -49,6 +49,9 @@
 		r.Get("/important-dates", h.ImportantDates)
 		r.Get("/kyc", h.GetKYC)
 		r.Post("/kyc", h.UploadKYC)
+		r.Get("/consents", h.ListConsents)
+		r.Post("/consents/grant", h.GrantConsent)
+		r.Post("/consents/revoke", h.RevokeConsent)
 	})
  }
  
