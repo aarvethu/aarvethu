@@ -1,4 +1,4 @@
-@flow:STU-HUB-CERTS @role:student @missing-ui
+@flow:STU-HUB-CERTS @role:student @ui-verified
 Feature: View earned certificates
   Background:
     Given I am signed in with the authorised student role and open My Campus → Certificates
