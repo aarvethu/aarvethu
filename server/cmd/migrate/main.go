@@ -806,7 +806,11 @@ func needsSuperuser(base string) bool {
 		base == "139_v4_typed_notification_fanout.sql" ||
 		// 140 creates a FORCE-RLS table with a FK in the owner-owned system
 		// schema, writes and reassigns it to neondb_owner (same reason as 137).
-		base == "140_v4_module_releases.sql"
+		base == "140_v4_module_releases.sql" ||
+		// 141 replaces the owner-owned SECURITY DEFINER function
+		// crm.fn_guide_reveal_contact (defined in 095); only its owner may
+		// replace it.
+		base == "141_v4_revoke_blocks_guidance_reveal.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters
