@@ -562,8 +562,8 @@ func TestGuidanceRequestRevokeBlocksContactReveal(t *testing.T) {
 		t.Fatalf("revoke status = %d body=%s", res.Status, res.Body)
 	}
 	unlocksAfterRevoke := contactUnlocks()
-	if res := revealContact(guideTok); res.Status == http.StatusOK || strings.Contains(string(res.Body), studentMobile) {
-		t.Fatalf("guidance lead after revoke status=%d body=%s, want refusal without mobile", res.Status, res.Body)
+	if res := revealContact(guideTok); res.Status != http.StatusForbidden || strings.Contains(string(res.Body), studentMobile) {
+		t.Fatalf("guidance lead after revoke status=%d body=%s, want 403 forbidden without mobile", res.Status, res.Body)
 	}
 	if n := contactUnlocks(); n != unlocksAfterRevoke {
 		t.Fatalf("contact unlocks after revoked reveal = %d, want %d", n, unlocksAfterRevoke)
@@ -582,8 +582,8 @@ func TestGuidanceRequestRevokeBlocksContactReveal(t *testing.T) {
 
 	// 4. Cross-tenant: an unrelated guide cannot reveal this lead, and an
 	// unrelated student's non-guidance lead with no grant stays refused.
-	if res := revealContact(guide2Tok); res.Status == http.StatusOK || strings.Contains(string(res.Body), studentMobile) {
-		t.Fatalf("unrelated guide reveal status=%d body=%s, want refusal", res.Status, res.Body)
+	if res := revealContact(guide2Tok); res.Status != http.StatusForbidden || strings.Contains(string(res.Body), studentMobile) {
+		t.Fatalf("unrelated guide reveal status=%d body=%s, want 403 forbidden", res.Status, res.Body)
 	}
 	var leadB string
 	if err := s.Pool.QueryRow(ctx, `
@@ -597,8 +597,8 @@ func TestGuidanceRequestRevokeBlocksContactReveal(t *testing.T) {
 		leadB, guideID); err != nil {
 		t.Fatalf("insert student B lead acquisition: %v", err)
 	}
-	if res := call(t, s, http.MethodPost, "/api/guide/leads/"+leadB+"/contact", guideTok, contactBody); res.Status == http.StatusOK {
-		t.Fatalf("ungranted unrelated lead reveal status=%d body=%s, want refusal", res.Status, res.Body)
+	if res := call(t, s, http.MethodPost, "/api/guide/leads/"+leadB+"/contact", guideTok, contactBody); res.Status != http.StatusNotFound && res.Status != http.StatusForbidden {
+		t.Fatalf("ungranted unrelated lead reveal status=%d body=%s, want 403/404 refusal", res.Status, res.Body)
 	}
 	// Student B cannot revoke or grant on Student A's consent.
 	if res := call(t, s, http.MethodPost, revokePath, tokB, revokeBody); res.Status != http.StatusNotFound {
