@@ -23,12 +23,12 @@ export function KycQueuePanel() {
   });
   const docs = data?.documents ?? [];
 
-  const act = async (id: string, verified: boolean) => {
+  const act = async (id: string, kind: string, verified: boolean) => {
     setBusy(id);
     try {
       await api(`/support/queues/kyc/${id}/verify`, {
         method: 'POST',
-        body: JSON.stringify({ verified, notes: '' }),
+        body: JSON.stringify({ kind, verified, notes: '' }),
       });
       await qc.invalidateQueries({ queryKey: ['support-kyc-queue'] });
     } finally {
@@ -54,8 +54,8 @@ export function KycQueuePanel() {
               </p>
             </div>
             <div className="flex gap-2">
-              <Btn size="sm" disabled={busy === d.id} onClick={() => act(d.id, true)}>Verify</Btn>
-              <Btn size="sm" tone="danger" disabled={busy === d.id} onClick={() => act(d.id, false)}>Reject</Btn>
+              <Btn size="sm" disabled={busy === d.id} onClick={() => act(d.id, d.kind, true)}>Verify</Btn>
+              <Btn size="sm" tone="danger" disabled={busy === d.id} onClick={() => act(d.id, d.kind, false)}>Reject</Btn>
             </div>
           </div>
         ))

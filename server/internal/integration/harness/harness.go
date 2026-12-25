@@ -37,7 +37,9 @@ import (
 // Fixed test credentials. They exist only for the throwaway verify database and
 // the local Valkey; nothing here is read from or written to a real environment.
 const (
-	jwtSecret  = "integration-test-jwt-secret-0123456789abcdef"
+	jwtSecret = "integration-test-jwt-secret-0123456789abcdef"
+	// JWTSecret is exported so suites can mint access tokens for seeded users.
+	JWTSecret  = jwtSecret
 	otpSecret  = "integration-test-otp-email-secret-0123456789"
 	otpDevCode = "123456"
 )
