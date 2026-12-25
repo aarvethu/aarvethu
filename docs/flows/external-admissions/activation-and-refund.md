@@ -71,10 +71,12 @@ may raise a wrong-link dispute.
 
 ## Actors and permissions
 
-- **Payer (Guide / College Partner):** creates the claim, attaches proof,
-  raises a wrong-link dispute. Requires the payer role and its own claim only.
-- **Student:** pre-link authorization/consent, or auto-reject + refund when
-  consent is unanswered for 7 days (ADR-0003 rule 3).
+- **Payer (Guide / College Partner):** creates the claim, attaches proof, and
+  receives any restored credits upon resolution. Requires the payer role and
+  its own claim only.
+- **Student:** raises a wrong-link dispute on their own claim only
+  (`crm.fn_student_dispute_link`), pre-link authorization/consent, or
+  auto-reject + refund when consent is unanswered for 7 days (ADR-0003 rule 3).
 - **Support Admin:** verifies or rejects proof (`support_verified`), never
   makes the final approve/reject decision.
 - **Super Admin:** approves or rejects after proof verification (ADR-0003 r3).
