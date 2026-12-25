@@ -726,7 +726,13 @@ func (h *Handler) DisputeExternalLink(w http.ResponseWriter, r *http.Request) {
 	if !h.decode(w, r, &in) {
 		return
 	}
-	if err := h.repo.DisputeExternalLink(r.Context(), pmw.GetTx(r.Context()), id, strings.TrimSpace(in.Reason)); err != nil {
+	tx := pmw.GetTx(r.Context())
+	if err := h.repo.DisputeExternalLink(r.Context(), tx, id, strings.TrimSpace(in.Reason)); err != nil {
+		writeDec31Error(w, err)
+		return
+	}
+	if err := h.repo.InsertAuditLog(r.Context(), tx, pmw.GetEmail(r.Context()), "student",
+		"external_admission.dispute", "external_admission:"+id); err != nil {
 		writeDec31Error(w, err)
 		return
 	}
