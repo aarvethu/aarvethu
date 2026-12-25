@@ -1,4 +1,4 @@
-@flow:SUP-GRV-TRIAGE @role:support @missing-ui
+@flow:SUP-GRV-TRIAGE @role:support @ui-verified
 Feature: Triage a sensitive report
   Background:
     Given I am signed in with the authorised support role and open Restricted grievances

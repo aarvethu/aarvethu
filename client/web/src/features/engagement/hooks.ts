@@ -30,7 +30,11 @@ export type NotificationEventCode =
   | 'external_claim.needs_proof_reminder'
   | 'external_claim.auto_rejected'
   | 'external_claim.approved'
-  | 'external_claim.rejected';
+  | 'external_claim.rejected'
+  | 'support.grievance_escalated'
+  | 'support.grievance_reopened'
+  | 'support.grievance_triaged'
+  | 'support.nila_human_requested';
 
 export interface Notification {
   id: string;

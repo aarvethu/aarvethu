@@ -13,6 +13,15 @@ import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback'
 import { useRoleGate } from '@/components/need-login';
 import { C, T } from '@/lib/tokens';
 import { api } from '@/lib/api-client';
+import {
+  ESCALATION_DESTINATIONS,
+  ESCALATION_LABELS,
+  type EscalationDestination,
+  canEscalate,
+  canReopen,
+  escalationPreviewPath,
+  reopenReasonError,
+} from '@/lib/grievance-flow';
 
 type GrievanceRow = {
   id: string;
@@ -36,6 +45,158 @@ const STATUS_TONE: Record<string, 'info' | 'warning' | 'success'> = {
   resolved: 'success',
   closed: 'success',
 };
+
+// Student controls for the escalate + reopen flows (Slice 6): preview first,
+// then confirm the request; reopen needs a written reason after resolution.
+function GrievanceEscalateAndReopen({ id, status }: { id: string; status: string }) {
+  const qc = useQueryClient();
+  const [destination, setDestination] = useState<EscalationDestination>('mediation');
+  const [preview, setPreview] = useState<{ guidance: string } | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [reason, setReason] = useState('');
+  const [reopenConfirm, setReopenConfirm] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const previewMutation = useMutation({
+    mutationFn: () =>
+      api<{ allowed: boolean; guidance: string }>(escalationPreviewPath(id, destination)),
+    onSuccess: (data) => {
+      setError('');
+      setPreview({ guidance: data.guidance });
+      setConfirming(true);
+    },
+    onError: (e: Error) => {
+      setPreview(null);
+      setConfirming(false);
+      setError(
+        e.message ||
+          'Government forwarding is not enabled. Use the official portal guidance or ask Support for a referral.',
+      );
+    },
+  });
+
+  const escalate = useMutation({
+    mutationFn: () =>
+      api<{ id: string }>(`/student/academic-grievances/${id}/escalate`, {
+        method: 'POST',
+        body: JSON.stringify({ destination }),
+      }),
+    onSuccess: () => {
+      setError('');
+      setNotice(`Escalation requested via ${ESCALATION_LABELS[destination]}.`);
+      setConfirming(false);
+      void qc.invalidateQueries({ queryKey: ['academic-grievances'] });
+    },
+    onError: (e: Error) => setError(e.message || 'Could not request escalation.'),
+  });
+
+  const reopen = useMutation({
+    mutationFn: () =>
+      api<{ id: string; status: string }>(`/student/academic-grievances/${id}/reopen`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: reason.trim() }),
+      }),
+    onSuccess: () => {
+      setError('');
+      setReason('');
+      setReopenConfirm(false);
+      setNotice('Grievance reopened for review.');
+      void qc.invalidateQueries({ queryKey: ['academic-grievances'] });
+    },
+    onError: (e: Error) => setError(e.message || 'Could not reopen the grievance.'),
+  });
+
+  const reasonError = reopenReasonError(reason);
+
+  return (
+    <div className="space-y-2 border-t pt-2" style={{ borderColor: C.border }}>
+      {error && <p className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {notice && (
+        <p className="rounded-2xl bg-lumina-muted/50 p-3 text-sm" style={{ color: C.body }}>{notice}</p>
+      )}
+      {canEscalate(status) && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={destination}
+              onChange={(e) => {
+                setDestination(e.target.value as EscalationDestination);
+                setPreview(null);
+                setConfirming(false);
+              }}
+              aria-label="Escalation destination"
+              className="rounded-xl border bg-white px-3 py-2 text-sm"
+              style={{ borderColor: C.border, color: T.trust }}
+            >
+              {ESCALATION_DESTINATIONS.map((d) => (
+                <option key={d} value={d}>{ESCALATION_LABELS[d]}</option>
+              ))}
+            </select>
+            <Btn
+              size="sm"
+              variant="ghost"
+              disabled={previewMutation.isPending}
+              onClick={() => previewMutation.mutate()}
+            >
+              {previewMutation.isPending ? 'Checking…' : 'Preview escalation'}
+            </Btn>
+          </div>
+          {preview && (
+            <p className="rounded-2xl bg-lumina-muted/50 p-3 text-sm" style={{ color: C.body }}>
+              {preview.guidance}
+            </p>
+          )}
+          {confirming && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Btn size="sm" disabled={escalate.isPending} onClick={() => escalate.mutate()}>
+                {escalate.isPending ? 'Requesting…' : 'Confirm escalation request'}
+              </Btn>
+              <Btn size="sm" variant="ghost" onClick={() => setConfirming(false)}>Cancel</Btn>
+            </div>
+          )}
+        </div>
+      )}
+      {canReopen(status) && (
+        <div className="space-y-2">
+          <textarea
+            value={reason}
+            onChange={(e) => {
+              setReason(e.target.value);
+              setReopenConfirm(false);
+            }}
+            placeholder="Why are you reopening? (10–2000 characters)"
+            rows={2}
+            maxLength={2000}
+            aria-label="Reopen reason"
+            className="w-full rounded-xl border bg-white p-3 text-sm outline-none"
+            style={{ borderColor: C.border, color: T.trust }}
+          />
+          {reason.trim().length > 0 && reasonError && (
+            <p className="text-xs text-red-700">{reasonError}</p>
+          )}
+          {reopenConfirm ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Btn size="sm" disabled={reopen.isPending || !!reasonError} onClick={() => reopen.mutate()}>
+                {reopen.isPending ? 'Reopening…' : 'Confirm reopen'}
+              </Btn>
+              <Btn size="sm" variant="ghost" onClick={() => setReopenConfirm(false)}>Cancel</Btn>
+            </div>
+          ) : (
+            <Btn
+              size="sm"
+              variant="ghost"
+              disabled={!!reasonError}
+              onClick={() => setReopenConfirm(true)}
+            >
+              Reopen grievance
+            </Btn>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const MAX_ATTACHMENT = 5 * 1024 * 1024;
 const ALLOWED_MIME = ['application/pdf', 'image/jpeg', 'image/png'];
@@ -200,6 +361,7 @@ export function GrievanceTracker() {
                   </label>
                 )}
               </div>
+              <GrievanceEscalateAndReopen id={g.id} status={g.status} />
             </StudentCard>
           ))
         )}

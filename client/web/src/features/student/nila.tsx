@@ -12,6 +12,7 @@ import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback'
 import { useRoleGate } from '@/components/need-login';
 import { C, T } from '@/lib/tokens';
 import { api } from '@/lib/api-client';
+import { nilaHumanReferenceLabel } from '@/lib/grievance-flow';
 
 type KBMatch = { id: number; question: string; answer: string; category?: string };
 type AskResponse = {
@@ -24,7 +25,77 @@ type AskResponse = {
   queued_for_review: boolean;
   question: string;
 };
-type PendingRow = { id: number; question: string; status: string; created_at: string };
+type PendingRow = {
+  id: number;
+  question: string;
+  status: string;
+  created_at: string;
+  human_request_id?: number;
+  human_reference?: string;
+};
+
+// Consent-first handoff to the Support review queue (Slice 6). Nothing is sent
+// until the student ticks consent and confirms.
+function NilaHumanHandoff({ row }: { row: PendingRow }) {
+  const qc = useQueryClient();
+  const [consent, setConsent] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState('');
+
+  const request = useMutation({
+    mutationFn: () =>
+      api<{ id: number; reference: string }>(`/student/nila/unanswered/${row.id}/request-human`, {
+        method: 'POST',
+        body: JSON.stringify({ consent: true }),
+      }),
+    onSuccess: () => {
+      setError('');
+      setConfirming(false);
+      void qc.invalidateQueries({ queryKey: ['nila-unanswered'] });
+    },
+    onError: (e: Error) => setError(e.message || 'Could not send the question for human review.'),
+  });
+
+  if (row.human_reference) {
+    return (
+      <p className="text-xs font-medium" style={{ color: T.trust }}>
+        {nilaHumanReferenceLabel(row.human_reference)}
+      </p>
+    );
+  }
+  if (row.status !== 'pending') return null;
+
+  return (
+    <div className="space-y-2">
+      <label className="flex items-start gap-2 text-xs" style={{ color: C.body }}>
+        <input
+          type="checkbox"
+          checked={consent}
+          onChange={(e) => {
+            setConsent(e.target.checked);
+            setConfirming(false);
+          }}
+          className="mt-0.5"
+          aria-label={`Consent to human review for ${row.question}`}
+        />
+        <span>I agree to send this redacted question to AARVETHU Support for human review.</span>
+      </label>
+      {error && <p className="rounded-2xl border border-red-200 bg-red-50 p-2 text-xs text-red-700">{error}</p>}
+      {confirming ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Btn size="sm" disabled={request.isPending} onClick={() => request.mutate()}>
+            {request.isPending ? 'Sending…' : 'Confirm request'}
+          </Btn>
+          <Btn size="sm" variant="ghost" onClick={() => setConfirming(false)}>Cancel</Btn>
+        </div>
+      ) : (
+        <Btn size="sm" variant="ghost" disabled={!consent} onClick={() => setConfirming(true)}>
+          Request human review
+        </Btn>
+      )}
+    </div>
+  );
+}
 
 export function NilaAssistant() {
   const gate = useRoleGate('student');
@@ -181,6 +252,7 @@ export function NilaAssistant() {
                 </StudentBadge>
               </div>
               <p className="text-[11px]" style={{ color: C.faint }}>{r.created_at}</p>
+              <NilaHumanHandoff row={r} />
             </div>
           ))
         )}

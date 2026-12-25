@@ -1,4 +1,4 @@
-@flow:STU-GRV-REOPEN @role:student @missing-ui
+@flow:STU-GRV-REOPEN @role:student @ui-verified
 Feature: Request follow-up
   Background:
     Given I am signed in with the authorised student role and open Academic Grievance → ticket

@@ -69,7 +69,7 @@ present sample data as live. The earlier "Services & Benefits" idea is resolved
 into these 13 modules — no separate module page exists.
 
 ## Preconditions
-Authenticated role, migrations 135–137 applied, body within handler caps.
+Authenticated role, migrations 135–137 and 142 applied, body within handler caps.
 
 ## Main path
 - **Grievances** — `GET/POST /student/academic-grievances`, `POST
@@ -93,6 +93,11 @@ Authenticated role, migrations 135–137 applied, body within handler caps.
 - **NILA moderation** — `GET /support/nila/unanswered`, `POST
   /support/nila/unanswered/{id}/approve` (promotes into `nila_kb`), `POST
   /support/nila/unanswered/{id}/reject`; admin `GET/POST /admin/nila/kb`.
+  Slice 6: `POST /student/nila/unanswered/{id}/request-human` (requires
+  `consent: true`, stores the scrubbed question in
+  `engagement.nila_human_requests`, idempotent pending row, reference
+  `NILA-HR-<id>`, typed `support.nila_human_requested`) and `GET
+  /support/nila/human-requests` (support/admin queue, scrubbed question only).
 - **Government connect** — `GET /student/government-connect` (the 11 verified
   `.gov.in` links seeded from the Sources sheet of `NILA_500.xlsx`, migration
   137); **digital ID** — `GET /student/digital-id` (see
@@ -114,7 +119,13 @@ enabled flags from `GET /api/modules`.
 ## Verification
 - Tests on disk: `server/internal/domain/v4ops/seconddash_test.go`,
   `server/internal/domain/v4ops/handler_test.go`,
-  `server/internal/integration/v4ops/module_releases_test.go`.
+  `server/internal/integration/v4ops/module_releases_test.go`,
+  `server/internal/integration/v4ops/grievance_triage_test.go`,
+  `client/web/src/lib/grievance-flow.test.ts`.
+- UI routes: `client/web/src/app/academic-grievance/page.tsx` →
+  `features/student/grievances.tsx`; `client/web/src/app/nila/page.tsx` →
+  `features/student/nila.tsx`; support panels in
+  `features/support/seconddash-queues.tsx`.
 - Verify command: `cd server && go test ./internal/domain/v4ops`; module
   gating DB-backed: `cd server && go test -tags=integration -count=1 ./internal/integration/v4ops -run TestModuleReleasesToggle`.
 - Not verified: deep trace and run pending (`last_verified: null`).

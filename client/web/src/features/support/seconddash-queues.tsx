@@ -9,6 +9,12 @@ import { EmptyState, Btn, TInput } from '@/components/ui';
 import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
 import { C, T } from '@/lib/tokens';
 import { api } from '@/lib/api-client';
+import {
+  TRIAGE_ACTIONS,
+  TRIAGE_LABELS,
+  type TriageAction,
+  triageNoteError,
+} from '@/lib/grievance-flow';
 
 type GrievanceRow = {
   id: string;
@@ -29,18 +35,100 @@ const NEXT_STATUS: Record<string, string[]> = {
   closed: [],
 };
 
+// Staff-only restricted triage controls (Slice 6): notes stay server-side in
+// the restricted queue, and the student only receives a safe notice.
+function GrievanceTriageControls({ id }: { id: string }) {
+  const qc = useQueryClient();
+  const [action, setAction] = useState<TriageAction>('flag_sensitive');
+  const [note, setNote] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const triage = useMutation({
+    mutationFn: () =>
+      api<{ id: string }>(`/support/academic-grievances/${id}/triage`, {
+        method: 'POST',
+        body: JSON.stringify({ action, note: note.trim(), sensitive: action === 'flag_sensitive' }),
+      }),
+    onSuccess: () => {
+      setError('');
+      setNote('');
+      setConfirming(false);
+      setNotice('Triage note recorded. The student receives a safe notice.');
+      void qc.invalidateQueries({ queryKey: ['support-grievances'] });
+      void qc.invalidateQueries({ queryKey: ['support-grievance-triage', id] });
+    },
+    onError: (e: Error) => setError(e.message || 'Could not record the triage note.'),
+  });
+
+  const noteError = triageNoteError(note);
+
+  return (
+    <div className="space-y-2 border-t pt-2" style={{ borderColor: C.border }}>
+      <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: C.faint }}>
+        Restricted triage (Support / Admin only)
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          value={action}
+          onChange={(e) => {
+            setAction(e.target.value as TriageAction);
+            setConfirming(false);
+          }}
+          aria-label={`Triage action for ${id}`}
+          className="rounded-xl border bg-white px-3 py-2 text-sm"
+          style={{ borderColor: C.border, color: T.trust }}
+        >
+          {TRIAGE_ACTIONS.map((a) => (
+            <option key={a} value={a}>{TRIAGE_LABELS[a]}</option>
+          ))}
+        </select>
+        <TInput
+          value={note}
+          onChange={(e) => {
+            setNote(e.target.value);
+            setConfirming(false);
+          }}
+          placeholder="Triage note (required, 3–2000 characters)"
+          aria-label={`Triage note for ${id}`}
+        />
+      </div>
+      {note.trim().length > 0 && noteError && <p className="text-xs text-red-700">{noteError}</p>}
+      {error && <p className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {notice && <p className="text-xs" style={{ color: C.body }}>{notice}</p>}
+      {confirming ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Btn size="sm" disabled={triage.isPending || !!noteError} onClick={() => triage.mutate()}>
+            {triage.isPending ? 'Saving…' : 'Confirm triage note'}
+          </Btn>
+          <Btn size="sm" variant="ghost" onClick={() => setConfirming(false)}>Cancel</Btn>
+        </div>
+      ) : (
+        <Btn size="sm" variant="ghost" disabled={!!noteError} onClick={() => setConfirming(true)}>
+          Record restricted triage
+        </Btn>
+      )}
+    </div>
+  );
+}
+
 export function GrievanceQueuePanel() {
   const qc = useQueryClient();
   const [statusFilter, setStatusFilter] = useState('');
+  const [restrictedOnly, setRestrictedOnly] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
 
   const { data, isLoading } = useQuery({
-    queryKey: ['support-grievances', statusFilter],
-    queryFn: () =>
-      api<{ items: GrievanceRow[] }>(
-        `/support/academic-grievances${statusFilter ? `?status=${statusFilter}` : ''}`,
-      ),
+    queryKey: ['support-grievances', statusFilter, restrictedOnly],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (statusFilter) params.set('status', statusFilter);
+      if (restrictedOnly) params.set('restricted', '1');
+      const qs = params.toString();
+      return api<{ items: GrievanceRow[] }>(`/support/academic-grievances${qs ? `?${qs}` : ''}`);
+    },
   });
 
   const update = useMutation({
@@ -76,6 +164,18 @@ export function GrievanceQueuePanel() {
             {s || 'all'}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => setRestrictedOnly((v) => !v)}
+          aria-pressed={restrictedOnly}
+          className="rounded-full px-3 py-1 text-xs font-semibold"
+          style={{
+            background: restrictedOnly ? T.action : 'var(--lumina-muted)',
+            color: restrictedOnly ? '#fff' : T.trust,
+          }}
+        >
+          Restricted only
+        </button>
       </div>
       {error && <p className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {isLoading ? (
@@ -124,6 +224,7 @@ export function GrievanceQueuePanel() {
                 </div>
               </div>
             )}
+            <GrievanceTriageControls id={g.id} />
           </StudentCard>
         ))
       )}
@@ -149,6 +250,13 @@ export function NilaReviewPanel() {
   const kb = useQuery({
     queryKey: ['support-nila-kb'],
     queryFn: () => api<{ items: KBEntry[] }>('/admin/nila/kb'),
+  });
+  const humanQueue = useQuery({
+    queryKey: ['support-nila-human-requests'],
+    queryFn: () =>
+      api<{ items: { id: number; reference: string; question: string; status: string; created_at: string }[] }>(
+        '/support/nila/human-requests',
+      ),
   });
 
   const approve = useMutation({
@@ -199,6 +307,27 @@ export function NilaReviewPanel() {
   return (
     <div className="space-y-4">
       {error && <p className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+
+      <h2 className="text-sm font-bold uppercase tracking-wide" style={{ color: C.faint }}>
+        Human review requests (student consented)
+      </h2>
+      {humanQueue.isLoading ? (
+        <StudentSkeleton className="h-24 rounded-[32px]" />
+      ) : (humanQueue.data?.items ?? []).length === 0 ? (
+        <EmptyState
+          title="No human review requests"
+          description="Redacted questions students asked to send to Support appear here."
+        />
+      ) : (
+        (humanQueue.data?.items ?? []).map((h) => (
+          <StudentCard key={h.id} className="space-y-1">
+            <p className="text-sm font-semibold" style={{ color: T.trust }}>{h.question}</p>
+            <p className="text-[11px]" style={{ color: C.faint }}>
+              {h.reference} · {h.status === 'pending' ? 'Waiting for review' : 'In review'} · {h.created_at}
+            </p>
+          </StudentCard>
+        ))
+      )}
 
       <h2 className="text-sm font-bold uppercase tracking-wide" style={{ color: C.faint }}>
         Pending student questions

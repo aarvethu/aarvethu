@@ -1,4 +1,4 @@
-@flow:STU-GRV-ESCALATE @role:student @missing-ui
+@flow:STU-GRV-ESCALATE @role:student @ui-verified
 Feature: Request grievance escalation
   Background:
     Given I am signed in with the authorised student role and open Academic Grievance → ticket
