@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/aarvethu/server/internal/platform/notify"
 )
 
 // Repository handles the batch-2 operational SQL.
@@ -176,20 +178,40 @@ var ErrKYCDocumentNotFound = errors.New("document not found")
 // state. Student KYC rows have no review_notes column, so notes are accepted
 // only by the guide path.
 func (r *Repository) VerifyStudentKYC(ctx context.Context, tx pgx.Tx, id, reviewerID string, verified bool) error {
-	tag, err := tx.Exec(ctx, `
+	var (
+		wasState bool
+		email    string
+	)
+	err := tx.QueryRow(ctx, `
+		SELECT d.is_verified, COALESCE(u.email, '')
+		  FROM student.student_kyc_documents d
+		  LEFT JOIN platform.users u ON u.id = d.user_id
+		 WHERE d.id = $1
+		   FOR UPDATE OF d`, id).Scan(&wasState, &email)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrKYCDocumentNotFound
+		}
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
 		UPDATE student.student_kyc_documents
 		   SET is_verified = $2,
 		       verified_at = CASE WHEN $2 THEN now() ELSE NULL END,
 		       verified_by = $3,
 		       updated_at = now()
-		 WHERE id = $1`, id, verified, reviewerID)
-	if err != nil {
+		 WHERE id = $1`, id, verified, reviewerID); err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
-		return ErrKYCDocumentNotFound
+	if wasState == verified {
+		return nil
 	}
-	return nil
+	if verified {
+		return notify.Insert(ctx, tx, email, notify.EventStudentKYCVerified,
+			"Your KYC document has been verified. Your student digital ID is now active.")
+	}
+	return notify.Insert(ctx, tx, email, notify.EventStudentKYCRejected,
+		"Your KYC document could not be verified. Please re-upload a clear document.")
 }
 
 // ── College ──────────────────────────────────────────────────────────────
@@ -545,10 +567,8 @@ func (r *Repository) CreateExternalAdmission(ctx context.Context, tx pgx.Tx, gui
 	if err != nil {
 		return ExternalAdmission{}, err
 	}
-	if err := r.NotifySupportAdmins(ctx, tx,
-		"External admission claim submitted for "+x.CollegeName+" ("+x.CourseLabel+") awaiting verification."); err != nil {
-		return ExternalAdmission{}, err
-	}
+	// The SQL submit function fans out the typed external_claim notifications
+	// to every eligible recipient; Go must not insert a duplicate row.
 	return x, nil
 }
 
@@ -726,23 +746,18 @@ func (r *Repository) InsertAuditLog(ctx context.Context, tx pgx.Tx, email, role,
 	return err
 }
 
-// Typed external-claim notification event codes (launch audit #7).
+// Typed external-claim notification event codes (launch audit #7), aliased to
+// the shared platform/notify constants.
 const (
-	EventExternalClaimSubmitted       = "external_claim.submitted"
-	EventExternalClaimSupportVerified = "external_claim.support_verified"
-	EventExternalClaimApproved        = "external_claim.approved"
-	EventExternalClaimRejected        = "external_claim.rejected"
+	EventExternalClaimSubmitted       = string(notify.EventExternalClaimSubmitted)
+	EventExternalClaimSupportVerified = string(notify.EventExternalClaimSupportVerified)
+	EventExternalClaimApproved        = string(notify.EventExternalClaimApproved)
+	EventExternalClaimRejected        = string(notify.EventExternalClaimRejected)
 )
 
 // Notify writes one typed engagement notification for a user email.
 func (r *Repository) Notify(ctx context.Context, tx pgx.Tx, userEmail, eventCode, text string) error {
-	if userEmail == "" {
-		return nil
-	}
-	_, err := tx.Exec(ctx, `
-		INSERT INTO engagement.notifications (user_email, text, event_code)
-		VALUES ($1, $2, $3)`, userEmail, text, eventCode)
-	return err
+	return notify.Insert(ctx, tx, userEmail, notify.EventCode(eventCode), text)
 }
 
 // NotifyRole inserts one typed notification for every active user holding role.
@@ -807,35 +822,10 @@ func (r *Repository) ReviewExternalAdmission(ctx context.Context, tx pgx.Tx, id 
 	if err != nil {
 		return err
 	}
-	if err := r.InsertAuditLog(ctx, tx, reviewerEmail, reviewerRole,
-		"external_admission_review", "guide_external_admissions/"+id); err != nil {
-		return err
-	}
-	if verified {
-		if err := r.Notify(ctx, tx, guideEmail, EventExternalClaimApproved,
-			"Your external admission submission for "+collegeName+" ("+courseLabel+") was approved. 500 AARVETHU Credits have been captured."); err != nil {
-			return err
-		}
-		if err := r.Notify(ctx, tx, studentEmail, EventExternalClaimApproved,
-			"Your admission to "+collegeName+" ("+courseLabel+") was verified. Your AARVETHU student membership is now active."); err != nil {
-			return err
-		}
-		return r.NotifyLinkedCollegePartner(ctx, tx, id, EventExternalClaimApproved,
-			"External admission claim for "+collegeName+" ("+courseLabel+") was verified.")
-	}
-	text := "Your external admission submission for " + collegeName + " (" + courseLabel + ") was rejected."
-	if reason != "" {
-		text += " Reason: " + reason
-	}
-	if err := r.Notify(ctx, tx, guideEmail, EventExternalClaimRejected, text); err != nil {
-		return err
-	}
-	if err := r.Notify(ctx, tx, studentEmail, EventExternalClaimRejected,
-		"The admission verification for "+collegeName+" ("+courseLabel+") was not approved."); err != nil {
-		return err
-	}
-	return r.NotifyLinkedCollegePartner(ctx, tx, id, EventExternalClaimRejected,
-		"External admission claim for "+collegeName+" ("+courseLabel+") was rejected.")
+	// fn_review_external_admission fans out the typed approved/rejected rows to
+	// every eligible recipient; Go records the audit trail only.
+	return r.InsertAuditLog(ctx, tx, reviewerEmail, reviewerRole,
+		"external_admission_review", "guide_external_admissions/"+id)
 }
 
 // StudentExternalAdmission is one decided external-admission row linked to the

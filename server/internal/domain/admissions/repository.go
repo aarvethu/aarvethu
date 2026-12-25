@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/aarvethu/server/internal/platform/notify"
 )
 
 var ErrNotFound = errors.New("admissions: not found")
@@ -675,11 +677,8 @@ func (r *Repository) InsertTimeline(ctx context.Context, tx pgx.Tx, applicationI
 
 // InsertNotification creates a student notification (reference record shape:
 // {userEmail, text, read:false}, L1142/L1237).
-func (r *Repository) InsertNotification(ctx context.Context, tx pgx.Tx, userEmail, text string) error {
-	_, err := tx.Exec(ctx, `
- 		INSERT INTO engagement.notifications (user_email, text) VALUES ($1, $2)`,
-		userEmail, text)
-	return err
+func (r *Repository) InsertNotification(ctx context.Context, tx pgx.Tx, userEmail string, code notify.EventCode, text string) error {
+	return notify.Insert(ctx, tx, userEmail, code, text)
 }
 
 // InsertPayment records a completed payment with the consent snapshot

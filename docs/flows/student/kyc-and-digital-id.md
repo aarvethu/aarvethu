@@ -81,19 +81,16 @@ race → 409 and the new object is deleted; other students' rows hidden by RLS.
 `student.student_kyc_documents` rows, R2 objects, presigned URLs.
 
 ## Verification
-Tests: `server/internal/domain/student/kyc_service_test.go`, `server/internal/integration/v4ops/kyc_verify_test.go`.
+Tests: `server/internal/domain/student/kyc_service_test.go`, `server/internal/integration/v4ops/kyc_verify_test.go`, `server/internal/integration/v4ops/notifications_fanout_test.go`.
 Commands: `cd server && go test ./internal/domain/student ./internal/domain/v4ops`; DB-backed (after `make db-verify`, migration 138 in the snapshot source, `INTEGRATION_DB_DSN`/`INTEGRATION_DB_OWNER_DSN` on `aarvethu_verify`, `INTEGRATION_VALKEY_ADDR=127.0.0.1:6379`): `go test -tags=integration -count=1 ./internal/integration/v4ops -run TestVerifyKYCStudentAndGuide`.
 Verified 2026-12-25: student verify/reject persists, guide verify keeps notes, concurrent double-submit, idempotent retry, student/guide role denial, missing/invalid `kind`, bad UUID, unknown id, cross-kind id.
 Not verified in this slice: digital ID / DigiLocker / government-connect reads (unchanged), so `coverage` stays `PARTIAL`.
 
 ## Mismatches and open gaps
-- None open for verification. `VerifyStudentKYC` updates
-  `student.student_kyc_documents` (`is_verified`, `verified_at`,
-  `verified_by`, `updated_at`) behind migration 138's admin/support update
-  policies.
-- Notification gap: student verify/reject does not yet emit a typed
-  `student.kyc_verified` / `student.kyc_rejected` row (tracked in
-  `docs/flows/engagement/notifications-and-chats.md`).
+- None open. `VerifyStudentKYC` now emits `student.kyc_verified` /
+  `student.kyc_rejected` via `platform/notify.Insert`, only on an actual
+  `is_verified` state change (row locked `FOR UPDATE`), covering
+  `TestStudentKYCNotificationsOnStateChangeOnly`.
 
 ## Out of scope / not permission for
 No client-owned verification, mocked media uploads, or leaking document URLs.

@@ -30,6 +30,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/aarvethu/server/internal/platform/notify"
 )
 
 // Repository handles all admin SQL.
@@ -174,12 +176,12 @@ func (r *Repository) GetCollegeStatus(ctx context.Context, tx pgx.Tx, collegeID 
 // CollegePublishState is the minimum data needed to decide whether a record may
 // be published.
 type CollegePublishState struct {
-	Status        string
-	ListingType   string
-	Completion    int
-	Source        string
-	HasCheckedAt  bool
-	Published     bool
+	Status       string
+	ListingType  string
+	Completion   int
+	Source       string
+	HasCheckedAt bool
+	Published    bool
 }
 
 // GetCollegePublishState reads the approval/publish fields for one college.
@@ -587,10 +589,7 @@ func (r *Repository) InsertQuestion(ctx context.Context, tx pgx.Tx, fromEmail, t
 // InsertNotification creates a student notification (reference L1440, exact
 // template). Same pattern as the existing admissions refund decision flow.
 func (r *Repository) InsertNotification(ctx context.Context, tx pgx.Tx, userEmail, text string) error {
-	_, err := tx.Exec(ctx, `
-		INSERT INTO engagement.notifications (user_email, text) VALUES ($1, $2)`,
-		userEmail, text)
-	return err
+	return notify.Insert(ctx, tx, userEmail, notify.EventAdminQuestion, text)
 }
 
 // ListQuestions returns all admin/support questions, newest first.

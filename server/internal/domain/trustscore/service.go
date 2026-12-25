@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/aarvethu/server/internal/platform/notify"
 )
 
 // RecordParams is one event to append.
@@ -374,7 +376,7 @@ func (s *Service) EvaluateCancellationLadder(ctx context.Context, tx pgx.Tx, col
 
 	if rule.WarnThreshold > 0 && count == rule.WarnThreshold {
 		if email, err := s.repo.CollegeUserEmail(ctx, tx, collegeID); err == nil && email != "" {
-			_ = s.repo.InsertNotification(ctx, tx, email,
+			_ = s.repo.InsertNotification(ctx, tx, email, notify.EventTrustscoreCollegeWarning,
 				"1 more cancellation this cycle triggers suspension review.")
 		}
 		res.Warned = true
@@ -390,7 +392,7 @@ func (s *Service) EvaluateCancellationLadder(ctx context.Context, tx pgx.Tx, col
 			"Auto-suspend: college", "college:"+collegeID)
 		if admins, err := s.repo.AdminEmails(ctx, tx); err == nil {
 			for _, a := range admins {
-				_ = s.repo.InsertNotification(ctx, tx, a,
+				_ = s.repo.InsertNotification(ctx, tx, a, notify.EventTrustscoreCollegeAutoSuspended,
 					"College auto-suspended by the trust score engine: "+reason)
 			}
 		}

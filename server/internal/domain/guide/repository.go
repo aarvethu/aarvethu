@@ -7,6 +7,8 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/aarvethu/server/internal/platform/notify"
 )
 
 var ErrNotFound = errors.New("guide: not found")
@@ -302,8 +304,7 @@ func (r *Repository) ShareGuideContact(ctx context.Context, tx pgx.Tx, guideID, 
 	return
 }
 func (r *Repository) InsertNotification(ctx context.Context, tx pgx.Tx, email, message string) error {
-	_, err := tx.Exec(ctx, `INSERT INTO engagement.notifications(user_email,text) VALUES($1,$2)`, email, message)
-	return err
+	return notify.Insert(ctx, tx, email, notify.EventGuideContactShared, message)
 }
 func (r *Repository) StudentIdentity(ctx context.Context, tx pgx.Tx, id string) (name, email string, err error) {
 	err = tx.QueryRow(ctx, `SELECT name,email FROM platform.users WHERE id=$1 AND role='student'`, id).Scan(&name, &email)
@@ -605,7 +606,7 @@ func (r *Repository) NotifyPayment(ctx context.Context, tx pgx.Tx, guideID, crmI
 		return "", err
 	}
 	text := fmt.Sprintf("Your guide completed application %s for %s — review and pay to lock your seat.", number, college)
-	if _, err = tx.Exec(ctx, `INSERT INTO engagement.notifications(user_email,text) VALUES($1,$2)`, email, text); err != nil {
+	if err = notify.Insert(ctx, tx, email, notify.EventGuidePaymentRequested, text); err != nil {
 		return "", err
 	}
 	return email, nil

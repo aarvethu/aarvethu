@@ -3,8 +3,8 @@ flow_id: engagement/notifications-and-chats
 domain: engagement
 tier: leaf
 status: Draft
-coverage: MISSING_TEST
-mismatch: MISMATCH_FOUND
+coverage: PARTIAL
+mismatch: none
 roles: [student, guide, college, support, admin]
 entities:
   - engagement.notifications
@@ -18,10 +18,23 @@ statuses_events:
   - open
   - closed
   - resolved
+  - admin.question
+  - guide.contact_shared
+  - guide.payment_requested
+  - admissions.application_confirmed
+  - admissions.status_changed
+  - admissions.refund_decided
+  - trustscore.college_warning
+  - trustscore.college_auto_suspended
+  - student.kyc_verified
+  - student.kyc_rejected
+  - external_claim.needs_proof
 source_globs:
   - server/internal/domain/engagement/**
   - client/web/src/features/engagement/**
   - server/migrations/134_v4_launch_audit_membership_notifications.sql
+  - server/migrations/139_v4_typed_notification_fanout.sql
+  - server/internal/platform/notify/notify.go
   - client/web/src/components/notification-bell.tsx
   - client/web/src/lib/realtime.ts
   - client/web/src/lib/realtime-bridge.tsx
@@ -31,9 +44,10 @@ source_globs:
   - client/web/src/features/student/guides-public.tsx
   - client/web/src/features/student/grievances.tsx
   - client/web/src/app/support/page.tsx
-tests: []
+tests:
+  - server/internal/integration/v4ops/notifications_fanout_test.go
 adrs: []
-last_verified: null
+last_verified: 2026-12-25
 verify: make verify
 ---
 
@@ -65,30 +79,32 @@ WS reconnect fails fast offline.
 Notification and chat tables, WS pub/sub, `engagement.hooks.ts` typed union.
 
 ## Verification
-- **Tests on disk:** none mapped for this domain (coverage `MISSING_TEST`);
-  external-admission recipient tests in
-  `server/internal/e2e/external_admission_e2e_test.go` cover part of the
-  notification path.
-- Verify command: `make verify`.
-- Not verified: no dedicated engagement test file mapped (`last_verified: null`).
+- **Tests on disk:** `server/internal/integration/v4ops/notifications_fanout_test.go`
+  (tag `integration`) covers the external-admission 5-role fan-out per
+  transition and the student KYC verify/reject `event_code` rows.
+- Verify command:
+  `cd server && go test -tags=integration -count=1 ./internal/integration/v4ops -run 'TestExternalAdmissionFiveRoleFanout|TestStudentKYCNotificationsOnStateChangeOnly'`
+  (DB-backed; passed 2026-12-25 on throwaway `aarvethu_slice2_verify` with 139 applied).
+- `make verify` covers the Go unit packages and web type check.
 
 ## Mismatches and open gaps
 
-**MISMATCH_FOUND — most notification writers omit the typed `event_code`.**
-Migration `134_v4_launch_audit_membership_notifications.sql:164` adds
-`engagement.notifications.event_code`, but only
-`server/internal/domain/v4ops/repository.go:719,727,755` write it. Five other
-writers insert `(user_email, text)` only, so those notifications carry
-`event_code = NULL` and cannot be matched by `idx_notif_event_code` or the
-typed web hook union:
-- `server/internal/admin/repository.go:591`
-- `server/internal/domain/guide/repository.go:305` and `:608`
-- `server/internal/domain/admissions/repository.go:680`
-- `server/internal/domain/trustscore/repository.go:138`
+No open `MISMATCH_FOUND`. All notification writers now go through
+`server/internal/platform/notify/notify.go`, which always writes a non-null
+`event_code`:
+- `admin.question` — `server/internal/admin/repository.go`
+- `guide.contact_shared`, `guide.payment_requested` — `server/internal/domain/guide/repository.go`
+- `admissions.application_confirmed`, `admissions.status_changed`, `admissions.refund_decided` — `server/internal/domain/admissions/{repository,payment_service,status_service,lifecycle_service}.go`
+- `trustscore.college_warning`, `trustscore.college_auto_suspended` — `server/internal/domain/trustscore/{repository,service}.go`
+- `student.kyc_verified`, `student.kyc_rejected` — `server/internal/domain/v4ops/repository.go`
+  (emitted only when the verify state actually changes, so retries/concurrent
+  calls do not duplicate).
+- External-claim transitions — `server/migrations/139_v4_typed_notification_fanout.sql`
+  (`crm.fn_notify_external_claim`).
 
-Fix by routing these writers through one typed notification helper (or adding
-`event_code` in each insert) and adding a test that every notification row has
-a non-null code.
+Remaining gap: only the external-admission fan-out and student KYC writers are
+asserted by a DB-backed test; the admin/guide/admissions/trustscore writers
+share the same helper but are not individually integration-tested.
 
 ## Out of scope / not permission for
 Does not permit bypassing RLS, sending fabricated notifications, or weakening

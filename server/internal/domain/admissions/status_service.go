@@ -32,6 +32,7 @@ import (
 
 	"github.com/aarvethu/server/internal/domain/trustscore"
 	phttp "github.com/aarvethu/server/internal/platform/http"
+	"github.com/aarvethu/server/internal/platform/notify"
 	"github.com/aarvethu/server/internal/platform/realtime"
 )
 
@@ -162,7 +163,7 @@ func (s *StatusService) ChangeStatus(ctx context.Context, tx pgx.Tx, collegeID, 
 	if newStatus == "correction_required" {
 		notifText = fmt.Sprintf("%s needs changes to your application.", collegeName)
 	}
-	if err := s.repo.InsertNotification(ctx, tx, app.StudentEmail, notifText); err != nil {
+	if err := s.repo.InsertNotification(ctx, tx, app.StudentEmail, notify.EventAdmissionsStatusChanged, notifText); err != nil {
 		return nil, err
 	}
 	// Push a notif hint so the student's badge/list refresh in realtime.

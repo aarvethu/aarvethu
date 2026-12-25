@@ -8,8 +8,27 @@ import { api } from '@/lib/api-client';
 import { realtime, realtimeHealthy } from '@/lib/realtime';
 
 export type NotificationEventCode =
+  | 'admin.question'
+  | 'guide.contact_shared'
+  | 'guide.payment_requested'
+  | 'admissions.application_confirmed'
+  | 'admissions.status_changed'
+  | 'admissions.refund_decided'
+  | 'trustscore.college_warning'
+  | 'trustscore.college_auto_suspended'
+  | 'student.kyc_verified'
+  | 'student.kyc_rejected'
   | 'external_claim.submitted'
+  | 'external_claim.needs_proof'
+  | 'external_claim.proof_uploaded'
   | 'external_claim.support_verified'
+  | 'external_claim.link_confirmed'
+  | 'external_claim.disputed'
+  | 'external_claim.dispute_upheld'
+  | 'external_claim.dispute_dismissed'
+  | 'external_claim.consent_reminder'
+  | 'external_claim.needs_proof_reminder'
+  | 'external_claim.auto_rejected'
   | 'external_claim.approved'
   | 'external_claim.rejected';
 

@@ -38,6 +38,7 @@ import (
 
 	"github.com/aarvethu/server/internal/domain/trustscore"
 	phttp "github.com/aarvethu/server/internal/platform/http"
+	"github.com/aarvethu/server/internal/platform/notify"
 	"github.com/aarvethu/server/internal/platform/realtime"
 )
 
@@ -243,7 +244,7 @@ func (s *LifecycleService) SetTrustScore(t *trustscore.Service) { s.trust = t }
  		typeLabel = "admission cancellation"
  	}
 	notifText := fmt.Sprintf("Your refund/cancellation request (%s) has been %s.", typeLabel, decision)
-	if err := s.repo.InsertNotification(ctx, tx, rr.StudentEmail, notifText); err != nil {
+	if err := s.repo.InsertNotification(ctx, tx, rr.StudentEmail, notify.EventAdmissionsRefundDecided, notifText); err != nil {
 		return nil, err
 	}
 	// Push a notif hint so the student's badge/list refresh in realtime.
