@@ -140,7 +140,3 @@ Media keys use stable UUID folders and R2 through the shared media panel.
 Does not permit bypassing verification, inventing trust/score policy in the
 client, making sponsorship affect the score, editing applied migrations, or
 weakening RLS. Public editorial styling is governed separately (AGENTS.md §0.1).
-
-## Change history
-
-- 2026-12-23 — initial deep-traced spine spec.

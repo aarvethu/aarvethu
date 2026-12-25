@@ -94,7 +94,3 @@ rejected; unpublished assets are not public.
 ## Out of scope / not permission for
 Does not permit inventing partner content, bypassing admin review, or editing
 published rows in place.
-
-## Change history
-- 2026-12-23: reconciled against disk — removed the non-existent `partner`
-  role and aligned request statuses with `partnerreq/model.go`.

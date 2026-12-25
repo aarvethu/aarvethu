@@ -82,7 +82,3 @@ forward fix (never edit an applied migration).
 
 What this spec must not be cited to allow (RLS, role gates, consent, CSRF,
 rate limits, mocks, pricing/policy changes).
-
-## Change history
-
-- YYYY-MM-DD — initial spec.

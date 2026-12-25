@@ -24,9 +24,9 @@ established from the repo are in §I (unknowns). Nothing was executed.
   (`RootNavigator.tsx`, `gatewayTransport.ts`, `screens.tsx`), test inventories
   and `client/web/package.json`.
 - Everything else carries its source: the dated docs in `docs/` (which the repo
-  keeps in same-session sync with code), `AGENTS.md`, and the V4 target spec
-  (`aarvethu-changes/AARVETHU_Complete_User_Flow_Guide_v4.md`) which is
-  explicitly **intended, not implemented**.
+  keeps in same-session sync with code), `AGENTS.md`, and the finalized
+  decisions in `docs/decisions/` (superseded snapshots are kept out of the
+  repo; Git history preserves them).
 - No execution was possible (no shell, no database); `graphify-out/` is a
   grep-built module graph, not a symbol graph, and was used only as an index.
 
@@ -43,7 +43,7 @@ established from the repo are in §I (unknowns). Nothing was executed.
 | 3 | **React Native app** `client/mobile/` | RN + native Swift/Kotlin modules | **Shipped, student-only, Android-only** (CI builds release APK/AAB + debug APK in `.github/workflows/mobile-ci.yml`; no iOS job exists) | Student console on Android; no guide/college/admin/support screens |
 | 4 | **TanStack Start web UI** `client/updatedwebui/` | TanStack Start + Vite, Bun | **Prototype only — not shipped** (AGENTS.md §0, §0.1; excluded from `verify.yml`; Lovable-connected; `legacy-next-server/` holds archived OTP handlers) | Editorial reference whose public design was ported into `client/web` |
 | 5 | **Static HTML prototype** `reference/aarvethu-app-v8.html` | HTML | Reference only | Source of legacy parity (referenced by code comments throughout) |
-| 6 | **`aarvethu-changes/`** | Docs + CSV dataset | Target spec + data | V4.0 target workflows V01–V39; college dataset consumed by `server/cmd/importcolleges` |
+| 6 | **`docs/assets/reference/`** | Docs + CSV dataset | Reference data | College dataset consumed by `server/cmd/importcolleges`; historical diagrams/workflows |
 | 7 | CLI tools | `server/cmd/{migrate,cleanup,seeddev,diag,dbfetch,rls_test,importcolleges}` | Ops | Migrations (manual, developer machine), nightly cleanup, seed, diagnostics |
 
 Which app is the source of truth per feature:
@@ -93,7 +93,8 @@ role ∈ {student, guide, college, support, admin} + ownership (RLS) +
 Production: Go API, `client/web`, Android student app. Prototypes:
 `updatedwebui`, `reference/*.html`, the mobile `src/data`/`mockTransport`
 fixtures, `server/seed/seed.sql` (dev-only, TRUNCATE-first, never on Neon),
-`cmd/seeddev`. V4.0 (`aarvethu-changes/…v4.md`) is a **target**, not behaviour.
+`cmd/seeddev`. Finalized decisions live in `docs/decisions/`; historical
+snapshots are not behaviour.
 
 ---
 

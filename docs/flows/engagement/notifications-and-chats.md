@@ -93,7 +93,3 @@ a non-null code.
 ## Out of scope / not permission for
 Does not permit bypassing RLS, sending fabricated notifications, or weakening
 the Typed hook contract (`client/web/src/features/engagement/hooks.ts`).
-
-## Change history
-- 2026-12-23 — registered as DRAFT leaf stub (`MISSING_TEST`); recorded
-  `event_code` writer mismatch.

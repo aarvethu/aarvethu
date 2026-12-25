@@ -80,8 +80,17 @@ may raise a wrong-link dispute.
 - Authenticated role with a `platform.users` row; 500 purchased AARVETHU
   credits available in lots (`crm.credit_lots`), held when the claim is made.
 - Declaration v1 accepted and stored (`declaration_version`,
-  `declaration_accepted_at`); legal acceptance is server-owned.
-- Proof only via the controlled upload path; 7-day `needs_proof` deadline.
+  `declaration_accepted_at`, unchecked by default); legal acceptance is
+  server-owned.
+- Mandatory admission proof: PDF, JPG or PNG, maximum 5 MB, uploaded only via
+  the controlled path to private R2 under `external-admissions/{claim_id}/…`;
+  7-day `needs_proof` deadline. No approval without both verified proof and the
+  accepted declaration (ADR-0003 rule 5).
+- Proof is retained 3 years from the final decision (`proof_purge_after`) and
+  securely deleted afterwards (ADR-0003 rule 5).
+- Direct AARVETHU admissions (confirmed direct application, ₹0, 0 credits) are
+  handled by `admissions/application-payment-refund.md` and are never routed
+  through this paid external claim.
 
 ## Main path
 
@@ -91,10 +100,12 @@ may raise a wrong-link dispute.
 2. An external event row and typed notifications are written (migration 135).
 3. Payer attaches/replaces proof while `pending` or `needs_proof`; support is
    notified (migration 135 proof RPC).
-4. Support verifies proof → `support_verified`; the event and notification are
-   written (migration 135 verify RPC).
+4. **Two-step review:** Support Admin verifies proof → `support_verified`; the
+   event and notification are written (migration 135 verify RPC). Support never
+   makes the final approve/reject decision.
 5. Super Admin approves (`verified`, credits captured, membership linked) or
-   rejects (500 credits released/refunded).
+   rejects (500 credits refunded). Approval is blocked unless proof is
+   `support_verified` and declaration v1 is accepted (ADR-0003 rules 3, 5).
 6. A wrong-link dispute revokes only the disputed membership and restores the
    500 credits to the original payer; the audit trail is preserved and
    auto-relink is forbidden (ADR-0003 rule 3).
@@ -106,9 +117,11 @@ may raise a wrong-link dispute.
 | duplicate submission / retry | idempotency key returns the existing claim, never a second row | `.../135_v4_dec31_external_admission_workflow.sql` submit RPC |
 | insufficient credits | stored-procedure rejection, transaction rolls back | `.../135_v4_dec31_external_admission_workflow.sql` (`55000`) |
 | payer role/identity mismatch | `42501` refusal | `.../135_v4_dec31_external_admission_workflow.sql` |
-| proof past 7-day deadline | `needs_proof` auto-reject + refund | nightly/expiry RPC in migration 135 |
-| student never consents in 7 days | auto-reject + refund on Day 7 | migration 135, consent expiry RPC |
-| dispute while approved | membership revoked, 500 credits restored, audit retained | migration 135 dispute RPC |
+| proof past 7-day deadline | reminders on Day 3 and Day 6, then `needs_proof` auto-reject + refund on Day 7 (measured from the `needs_proof` deadline start; a retry never resets it) | scheduled sweep in migration 135 (`fn_external_admission_sweep`) |
+| student never consents in 7 days | reminders on Day 3 and Day 6, then auto-reject + refund on Day 7 (measured from submission) | scheduled sweep in migration 135 (`fn_external_admission_sweep`) |
+| rejected / expired refund | each original lot slice restored with expiry `GREATEST(original_expiry, refund_date + interval '30 days')`; revised expiry recorded in the wallet ledger note | migration 135 refund path |
+| proof missing or declaration unchecked | approval blocked; claim stays `needs_proof` / unverified | migration 135 approve RPC |
+| disputed / wrong link | membership revoked, 500 credits restored to the original payer after verification, audit retained, auto-relink forbidden | migration 135 dispute RPC |
 | non-owner payer reads | RLS hides the row | `server/internal/integration/colleges/admission_rls_test.go` |
 
 ## Data and side effects
@@ -159,7 +172,3 @@ test asserting recipient roles per transition.
 Does not permit weakening RLS, role gates, consent, credit ownership or the
 500-credit hold/refund rules. Does not authorise `MOCK_TXN` or dev OTP in
 production, and does not decide the V4 live payment-gateway cutover.
-
-## Change history
-
-- 2026-12-23 — initial deep-traced spine spec (`mismatch: MISMATCH_FOUND`).

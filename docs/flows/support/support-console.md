@@ -93,8 +93,3 @@ queue tabs (`colleges`, `guides`, `sponsor-campaigns`, `questions`, `reviews`,
 ## Out of scope / not permission for
 Does not permit reading credentials, resetting another user's password without
 the documented support flow, or editing audit rows.
-
-## Change history
-- 2026-12-23: created to map previously unmapped support console files.
-- 2026-12-23: reconciled endpoint and tab lists against `server/internal/support`,
-  `server/internal/domain/v4ops` and `client/web/src/features/support/support-area.tsx`.

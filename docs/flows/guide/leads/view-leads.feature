@@ -20,6 +20,11 @@ Feature: Browse available leads
     When a lead is a "Guidance request" and I choose "Accept guidance — free under pilot"
     Then the guidance request is accepted and the student appears in my students list
 
+  Scenario: Acquiring a lead is charged or counted once
+    When I acquire an eligible lead
+    Then one successful assignment consumes the approved amount or quota once
+    And a double click, missing balance or expired consent creates no duplicate charge or disclosure
+
   Scenario: No leads match
     Given no lead matches my preferences
     Then I see "No matched leads" with "New student intent appears here in real time."

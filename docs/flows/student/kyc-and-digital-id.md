@@ -95,6 +95,3 @@ which updates only `crm.guide_kyc_documents`; a student document id returns
 
 ## Out of scope / not permission for
 No client-owned verification, mocked media uploads, or leaking document URLs.
-
-## Change history
-- 2026-12-23 — registered as DRAFT leaf; expanded from code; recorded mismatch.

@@ -17,7 +17,8 @@ Steps (read-only):
    roles, verify command and shared `domain.table` state touched.
 3. For each impacted flow, name whether it is a deep spine or a `DRAFT` leaf
    (a touched leaf should be deepened), cite its spec path, and state the
-   spec-delta requirement before behaviour changes.
+   requirement to update the canonical spec in place in the same change before
+   behaviour changes (no delta folder; Git history records it).
 4. Remind which verification applies: `make verify` for the local gate; the
    spec's exact verify command; DB-backed/e2e only when Postgres + Valkey are
    available. Do not claim a run that did not happen.

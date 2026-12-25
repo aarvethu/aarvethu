@@ -76,6 +76,3 @@ colleges, categories, audit history or login attempts.
 ## Out of scope / not permission for
 Does not permit bypassing the admin role gate, editing audit rows, or changing
 pricing/trust rules outside their owning flows.
-
-## Change history
-- 2026-12-23: created to map previously unmapped admin console files.

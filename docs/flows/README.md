@@ -18,49 +18,49 @@ holds plain-English Gherkin flow files written for non-technical stakeholders.
   `client/web/src` and confirmed against the Go handlers in `server/internal`.
 - **No engineering jargon in the body.** No table or column names, endpoints,
   HTTP methods/status codes, file paths or framework terms. Only clean Gherkin
-  tags at the top (`@flow:... @role:... @ui-verified`, or `@missing-ui` /
-  `@conflict`). Paths, endpoints, tables and test links live only in
+  tags at the top (`@flow:... @role:... @ui-verified`, or `@missing-ui`).
+  Paths, endpoints, tables and test links live only in
   `docs/flows/TRACEABILITY.md`.
 - **Depth per file:** `Feature:` + who/what/where, `Background:` with the exact
   role and click path, happy path, validation/refusal cases, wrong-role or
   signed-out case, and side effects (audit entry, status badge, notification).
-- **Inventory:** `docs/flows/INVENTORY.md` lists every row (Flow ID, role, area,
-  screen path, single action, planned file, UI status, done). Pick batches from
-  unchecked rows, cap each run with `MAX_FILES_RUN`, and flip `Done` to `[x]` only
-  after the file and its traceability row exist.
+- **Inventory:** the `## Action Inventory (.feature)` table in `docs/flows/INDEX.md`
+  lists every `.feature` file on disk (Flow ID, role, status tag, one-line
+  summary) and is validated against the folder by `scripts/check-flows.mjs`.
+  Update canonical files directly in place; Git history records the change.
 - **Missing screen or mismatch:** a backend ability with no screen gets a
-  `@missing-ui` scenario; a screen that contradicts the server rule gets
-  `@conflict` and a plain note in `TRACEABILITY.md`.
+  `@missing-ui` scenario; a screen that contradicts the server rule is recorded
+  in the affected `.md` spec's `## Mismatches and open gaps` section with
+  `mismatch: MISMATCH_FOUND`.
 - These `.feature` files are standalone Gherkin today and can later be run with a
   BDD runner such as `playwright-bdd` without rewriting them.
 
-Status (2026-12-23): `INVENTORY.md` is complete — 268 single-action rows across
-public (57), student (40), guide (24), college (33), support (29) and admin (85),
-all 268 written (every row ticked in `INVENTORY.md`); `ADM-EXTERNAL-SWEEP` is
-`MISSING-UI` and its file states that no Admin button exists and the sweep runs
-automatically every 15 minutes.
+Status (2026-12-25): `INDEX.md` lists all 325 `.feature` files (269
+`@ui-verified`, 56 `@missing-ui`); `ADM-EXTERNAL-SWEEP` is `MISSING-UI` and its
+file states that no Admin button exists and the sweep runs automatically every
+15 minutes.
 
 ## Layout
 
-- `INDEX.md` — every flow (`spine` deep-traced, `leaf` compact `DRAFT`).
+- `INDEX.md` — single registry: every flow spec (`spine` deep-traced, `leaf`
+  compact `DRAFT`) plus the Action Inventory of every `.feature` file.
 - `TRACEABILITY.md` — real test files per flow + coverage + verify command.
 - `_TEMPLATE.md` — frontmatter + required sections for new specs.
 - `<domain>/<flow-id>.md` — one spec per flow, ≤150 lines, never a task list.
-- `changes/` — in-review spec deltas (template `_DELTA_TEMPLATE.md`);
-  approved/archived deltas live in `changes/archive/`.
+- `<role>/<area>/<single-action>.feature` — one plain-English action per file.
 
 ## Edit loop
 
 1. Find affected flows:
    `node scripts/check-flows.mjs --impact <changed-path>` or `--git-diff`.
 2. Read the flow spec(s) and `docs/decisions/` ADRs before changing behaviour.
-3. For behaviour changes, draft a delta from `changes/_DELTA_TEMPLATE.md`
-   (`/spec-delta`) → approval → edit the spec + archive the delta.
+3. For behaviour changes, edit the canonical spec in place; Git history records
+   the change.
 4. Deepen a `DRAFT` leaf when its behaviour is touched; keep the index,
    traceability rows and spec frontmatter in sync.
 5. Run `node scripts/check-flows.mjs`; it checks frontmatter, sections, real
    paths and `source_globs`, entity/status literals against code + migrations,
-   registry/traceability links, line budget, mismatch gaps and deltas.
+   registry/traceability links, line budget and mismatch gaps.
    `--unmapped` lists domain source files not covered by any `source_globs`;
    `--impact` reports direct flows plus transitive siblings sharing entities
    or status/event literals.

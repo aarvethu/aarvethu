@@ -71,8 +71,3 @@ apply wizard, reads guides or completes KYC.
 ## Out of scope / not permission for
 Does not permit client-side pricing, eligibility or trust decisions, or adding
 a new native capability without the documented boundary.
-
-## Change history
-- 2026-12-23: created to map previously unmapped mobile app files.
-- 2026-12-23: reconciled transport/auth paths against `client/mobile/src/lib`
-  and replaced the role literal in `statuses_events` with an empty list.

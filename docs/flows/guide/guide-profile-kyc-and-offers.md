@@ -4,7 +4,7 @@ domain: guide
 tier: leaf
 status: Draft
 coverage: PARTIAL
-mismatch: none
+mismatch: MISMATCH_FOUND
 roles: [guide, admin, support]
 entities:
   - crm.guide_profiles
@@ -76,5 +76,10 @@ Guide profile/KYC/offer rows, media objects, notifications, audit rows.
 Does not permit self-approval of KYC, bypassing agreement consent, or exposing
 internal reviewer data.
 
-## Change history
-- 2026-12-23 — registered as DRAFT leaf stub.
+## Mismatches and open gaps
+- Contract (ADR-0003): every external admission activation costs 500 credits
+  across all external sources; there is no free leads allowance.
+- Actual: `client/web/src/features/guide/tabs/dashboard.tsx:15` still renders a
+  hardcoded "Free leads used" stat card bound to `free_leads_used` /
+  `free_leads_limit`. The UI copy and the free-lead counter need to be removed
+  or replaced to match the 500-credit rule.
