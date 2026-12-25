@@ -35,8 +35,8 @@ holds plain-English Gherkin flow files written for non-technical stakeholders.
 - These `.feature` files are standalone Gherkin today and can later be run with a
   BDD runner such as `playwright-bdd` without rewriting them.
 
-Status (2026-12-25): `INDEX.md` lists all 325 `.feature` files (269
-`@ui-verified`, 56 `@missing-ui`); `ADM-EXTERNAL-SWEEP` is `MISSING-UI` and its
+Status (2026-12-26): `INDEX.md` lists all 325 `.feature` files (277
+`@ui-verified`, 48 `@missing-ui`); `ADM-EXTERNAL-SWEEP` is `MISSING-UI` and its
 file states that no Admin button exists and the sweep runs automatically every
 15 minutes.
 
