@@ -41,12 +41,20 @@ func (h *Handler) RegisterSecondDashboard(r chi.Router) {
 	r.Post("/student/academic-grievances/{id}/attachment", h.gated("academic_grievance", h.UploadGrievanceAttachment))
 	r.Get("/student/academic-grievances/{id}/attachment-url", h.gated("academic_grievance", h.GrievanceAttachmentURL))
 
+	r.Get("/student/academic-grievances/{id}/escalation-preview", h.gated("academic_grievance", h.EscalationPreview))
+	r.Post("/student/academic-grievances/{id}/escalate", h.gated("academic_grievance", h.EscalateGrievance))
+	r.Post("/student/academic-grievances/{id}/reopen", h.gated("academic_grievance", h.ReopenGrievance))
+
 	r.Get("/support/academic-grievances", h.gated("academic_grievance", h.StaffGrievanceQueue))
 	r.Patch("/support/academic-grievances/{id}", h.gated("academic_grievance", h.UpdateGrievance))
+	r.Get("/support/academic-grievances/{id}/triage-notes", h.gated("academic_grievance", h.TriageNotes))
+	r.Post("/support/academic-grievances/{id}/triage", h.gated("academic_grievance", h.TriageSensitiveGrievance))
 
 	r.Post("/student/nila/ask", h.gated("nila_ai", h.NILAAsk))
 	r.Get("/student/nila/unanswered", h.gated("nila_ai", h.MyNILAUnanswered))
+	r.Post("/student/nila/unanswered/{id}/request-human", h.gated("nila_ai", h.RequestHumanReview))
 	r.Get("/support/nila/unanswered", h.gated("nila_ai", h.StaffNILAQueue))
+	r.Get("/support/nila/human-requests", h.gated("nila_ai", h.StaffNILAHumanQueue))
 	r.Post("/support/nila/unanswered/{id}/approve", h.gated("nila_ai", h.NILAApprove))
 	r.Post("/support/nila/unanswered/{id}/reject", h.gated("nila_ai", h.NILAReject))
 	r.Get("/admin/nila/kb", h.gated("nila_ai", h.AdminNILAKB))
@@ -428,15 +436,23 @@ func (h *Handler) StaffGrievanceQueue(w http.ResponseWriter, r *http.Request) {
 		phttp.Error(w, http.StatusBadRequest, "invalid status filter")
 		return
 	}
+	restricted := strings.TrimSpace(r.URL.Query().Get("restricted"))
+	if restricted != "" && restricted != "0" && restricted != "1" {
+		phttp.Error(w, http.StatusBadRequest, "invalid restricted filter")
+		return
+	}
 	rows, err := pmw.GetTx(r.Context()).Query(r.Context(), `
 		SELECT g.student_user_id::text, u.email::text, `+grievanceCols+`
 		  FROM engagement.academic_grievances g
 		  JOIN platform.users u ON u.id = g.student_user_id
 		 WHERE ($1 = '' OR g.status = $1)
+		   AND ($2 <> '1' OR EXISTS (
+		       SELECT 1 FROM engagement.grievance_triage_notes tn
+		        WHERE tn.grievance_id = g.id AND tn.sensitive))
 		 ORDER BY CASE g.status WHEN 'open' THEN 0 WHEN 'under_review' THEN 1
 		                         WHEN 'escalated' THEN 2 ELSE 3 END,
 		          g.created_at ASC
-		 LIMIT 200`, status)
+		 LIMIT 200`, status, restricted)
 	if err != nil {
 		writeWorkflowError(w, err)
 		return
@@ -730,11 +746,14 @@ func (h *Handler) MyNILAUnanswered(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := pmw.GetTx(r.Context()).Query(r.Context(), `
-		SELECT id, scrubbed_question, status,
-		       to_char(created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD HH24:MI')
-		  FROM engagement.nila_unanswered_queries
-		 WHERE student_user_id = $1
-		 ORDER BY created_at DESC
+		SELECT q.id, q.scrubbed_question, q.status,
+		       to_char(q.created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD HH24:MI'),
+		       hr.id
+		  FROM engagement.nila_unanswered_queries q
+		  LEFT JOIN engagement.nila_human_requests hr
+		         ON hr.unanswered_id = q.id AND hr.status = 'pending'
+		 WHERE q.student_user_id = $1
+		 ORDER BY q.created_at DESC
 		 LIMIT 50`, pmw.GetUserID(r.Context()))
 	if err != nil {
 		writeWorkflowError(w, err)
@@ -742,17 +761,22 @@ func (h *Handler) MyNILAUnanswered(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	type item struct {
-		ID        int64  `json:"id"`
-		Question  string `json:"question"`
-		Status    string `json:"status"`
-		CreatedAt string `json:"created_at"`
+		ID              int64  `json:"id"`
+		Question        string `json:"question"`
+		Status          string `json:"status"`
+		CreatedAt       string `json:"created_at"`
+		HumanRequestID  *int64 `json:"human_request_id,omitempty"`
+		HumanReference  string `json:"human_reference,omitempty"`
 	}
 	items := []item{}
 	for rows.Next() {
 		var it item
-		if err := rows.Scan(&it.ID, &it.Question, &it.Status, &it.CreatedAt); err != nil {
+		if err := rows.Scan(&it.ID, &it.Question, &it.Status, &it.CreatedAt, &it.HumanRequestID); err != nil {
 			writeWorkflowError(w, err)
 			return
+		}
+		if it.HumanRequestID != nil {
+			it.HumanReference = fmt.Sprintf("NILA-HR-%d", *it.HumanRequestID)
 		}
 		items = append(items, it)
 	}

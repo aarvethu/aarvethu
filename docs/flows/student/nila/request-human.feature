@@ -1,4 +1,4 @@
-@flow:STU-NILA-HUMAN @role:student @missing-ui
+@flow:STU-NILA-HUMAN @role:student @ui-verified
 Feature: Send an unanswered question for review
   Background:
     Given I am signed in with the authorised student role and open NILA AI

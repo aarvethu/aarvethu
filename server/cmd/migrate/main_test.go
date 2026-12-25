@@ -105,6 +105,8 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		"138_v4_kyc_review_update_policies.sql",
 		"139_v4_typed_notification_fanout.sql",
 		"140_v4_module_releases.sql",
+		// 142 creates FORCE-RLS tables in the owner-owned engagement schema.
+		"142_v4_grievance_triage_and_nila_handoff.sql",
 		// 141 replaces the owner-owned SECURITY DEFINER function
 		// crm.fn_guide_reveal_contact; only its owner may replace it.
 		"141_v4_revoke_blocks_guidance_reveal.sql",

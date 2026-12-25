@@ -36,6 +36,10 @@ const (
 	EventExternalClaimAutoRejected       EventCode = "external_claim.auto_rejected"
 	EventExternalClaimApproved           EventCode = "external_claim.approved"
 	EventExternalClaimRejected           EventCode = "external_claim.rejected"
+	EventSupportGrievanceEscalated       EventCode = "support.grievance_escalated"
+	EventSupportGrievanceReopened        EventCode = "support.grievance_reopened"
+	EventSupportGrievanceTriaged         EventCode = "support.grievance_triaged"
+	EventSupportNilaHumanRequested       EventCode = "support.nila_human_requested"
 )
 
 // Insert writes one notification row with its typed event code. An empty
