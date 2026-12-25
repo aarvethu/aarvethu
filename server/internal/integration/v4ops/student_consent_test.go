@@ -580,6 +580,21 @@ func TestGuidanceRequestRevokeBlocksContactReveal(t *testing.T) {
 		t.Fatalf("contact unlocks after re-grant = %d, want %d", n, unlocksAfterRevoke+1)
 	}
 
+	// 3b. An expired grant is treated as inactive on the guidance-request
+	// branch; re-granting restores reveal.
+	if _, err := s.Pool.Exec(ctx, `UPDATE crm.access_grants SET expires_at = now() - interval '1 minute' WHERE student_id = $1 AND guide_id = $2`, studentA, guideID); err != nil {
+		t.Fatalf("expire grant: %v", err)
+	}
+	if res := revealContact(guideTok); res.Status != http.StatusForbidden || strings.Contains(string(res.Body), studentMobile) {
+		t.Fatalf("guidance lead after grant expiry status=%d body=%s, want 403 forbidden without mobile", res.Status, res.Body)
+	}
+	if res := call(t, s, http.MethodPost, grantPath, tokA, grantBody); res.Status != http.StatusOK {
+		t.Fatalf("grant after expiry status = %d body=%s", res.Status, res.Body)
+	}
+	if res := revealContact(guideTok); res.Status != http.StatusOK || !strings.Contains(string(res.Body), studentMobile) {
+		t.Fatalf("guidance lead after fresh grant status=%d body=%s, want 200 with mobile", res.Status, res.Body)
+	}
+
 	// 4. Cross-tenant: an unrelated guide cannot reveal this lead, and an
 	// unrelated student's non-guidance lead with no grant stays refused.
 	if res := revealContact(guide2Tok); res.Status != http.StatusForbidden || strings.Contains(string(res.Body), studentMobile) {

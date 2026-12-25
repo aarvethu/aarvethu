@@ -813,7 +813,10 @@ func needsSuperuser(base string) bool {
 		// 141 replaces the owner-owned SECURITY DEFINER function
 		// crm.fn_guide_reveal_contact (defined in 095); only its owner may
 		// replace it.
-		base == "141_v4_revoke_blocks_guidance_reveal.sql"
+		base == "141_v4_revoke_blocks_guidance_reveal.sql" ||
+		// 143 replaces the same owner-owned SECURITY DEFINER function
+		// crm.fn_guide_reveal_contact to enforce consent expiry.
+		base == "143_v4_enforce_consent_expiry.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

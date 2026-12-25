@@ -127,6 +127,7 @@ func TestFunctionOnlyMigrationsRegistered(t *testing.T) {
 	for _, file := range []string{
 		"138_v4_kyc_review_update_policies.sql",
 		"141_v4_revoke_blocks_guidance_reveal.sql",
+		"143_v4_enforce_consent_expiry.sql",
 	} {
 		found := false
 		for _, repair := range dataRepairs {
