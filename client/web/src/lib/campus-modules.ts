@@ -153,6 +153,7 @@ export function isCampusModuleLive(m: CampusModule): boolean {
 // Accepted module keys are governed by the server (system.module_releases,
 // migration 140). A missing flag fails closed.
 export const LEARNING_CATALOGUE_MODULE_KEY = 'learning_catalogue';
+export const CAREER_HUB_MODULE_KEY = 'career_hub';
 
 export type ModuleFlagMap = Record<string, boolean>;
 
@@ -162,4 +163,8 @@ export function isCampusModuleEnabled(m: CampusModule, flags?: ModuleFlagMap): b
 
 export function isLearningCatalogueEnabled(flags?: ModuleFlagMap): boolean {
   return flags?.[LEARNING_CATALOGUE_MODULE_KEY] === true;
+}
+
+export function isCareerHubEnabled(flags?: ModuleFlagMap): boolean {
+  return flags?.[CAREER_HUB_MODULE_KEY] === true;
 }

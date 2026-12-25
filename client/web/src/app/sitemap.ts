@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { getPublicCollegeSitemap } from '@/lib/public-catalog';
+import { getPublicCareerHubEnabled, getPublicCollegeSitemap } from '@/lib/public-catalog';
 import { absoluteUrl } from '@/lib/site-url';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -17,7 +17,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl('/partner'), changeFrequency: 'monthly', priority: 0.8 },
     { url: absoluteUrl('/partner/founding100'), changeFrequency: 'monthly', priority: 0.7 },
     { url: absoluteUrl('/learning'), changeFrequency: 'weekly', priority: 0.8 },
-    { url: absoluteUrl('/careers'), changeFrequency: 'weekly', priority: 0.8 },
     { url: absoluteUrl('/membership'), changeFrequency: 'monthly', priority: 0.7 },
     { url: absoluteUrl('/verify'), changeFrequency: 'monthly', priority: 0.5 },
     { url: absoluteUrl('/how-it-works'), changeFrequency: 'monthly', priority: 0.7 },
@@ -30,9 +29,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl('/support-sla'), changeFrequency: 'yearly', priority: 0.2 },
     { url: absoluteUrl('/guide-agreement'), changeFrequency: 'yearly', priority: 0.2 },
   ];
-  const colleges = await getPublicCollegeSitemap();
+  const [colleges, careerHubEnabled] = await Promise.all([
+    getPublicCollegeSitemap(),
+    getPublicCareerHubEnabled(),
+  ]);
   return [
     ...staticPages,
+    ...(careerHubEnabled
+      ? [{ url: absoluteUrl('/careers'), changeFrequency: 'weekly' as const, priority: 0.8 }]
+      : []),
     ...colleges.map((college) => ({
       url: absoluteUrl(`/colleges/${college.seo_slug}`),
       lastModified: new Date(college.updated_at),

@@ -19,6 +19,8 @@ import {
   SearchBox,
 } from '@/features/partners/catalogue-ui';
 import { useCareerOpportunities } from '@/features/partners/use-catalogue';
+import { isCareerHubEnabled } from '@/lib/campus-modules';
+import { useModuleFlags } from '@/lib/use-module-flags';
 import {
   CAREER_COMPANIES,
   companyById,
@@ -37,6 +39,7 @@ const MONOGRAMS = [
 
 export default function CareersPage() {
   const router = useRouter();
+  const { data: moduleFlags } = useModuleFlags();
   const { data, loading, error, retry } = useCareerOpportunities();
   const [query, setQuery] = useState('');
   const [type, setType] = useState('All');
@@ -69,6 +72,29 @@ export default function CareersPage() {
     setType('All');
     setMode('All modes');
   };
+
+  if (!isCareerHubEnabled(moduleFlags)) {
+    return (
+      <>
+        <EdHeading
+          label="Career partners"
+          title="Career opportunities are not open yet."
+          lead="The career partner hub is being prepared and is not available right now."
+        >
+          <EdButton variant="secondary" onClick={() => router.push('/partner')}>
+            Become a career partner
+          </EdButton>
+        </EdHeading>
+        <section className="py-10 md:py-14">
+          <EdContainer>
+            <p className="text-sm text-ed-body">
+              Check back soon. Students can keep browsing colleges and guidance on AARVETHU in the meantime.
+            </p>
+          </EdContainer>
+        </section>
+      </>
+    );
+  }
 
   return (
     <>
