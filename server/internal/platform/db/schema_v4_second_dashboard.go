@@ -109,4 +109,17 @@ func init() {
 				LIKE '%NOT g.granted OR g.revoked_at IS NOT NULL%',
 			false)`,
 	})
+
+	// 143 replaces the same function body to enforce access_grants.expires_at
+	// on both consent branches; the installed body proves it ran.
+	dataRepairs = append(dataRepairs, DataRepair{
+		File: "143_v4_enforce_consent_expiry.sql",
+		Name: "contact reveal enforces consent grant expiry",
+		Applied: `SELECT COALESCE(
+			pg_get_functiondef(to_regprocedure('crm.fn_guide_reveal_contact(uuid,text)'))
+				LIKE '%g.expires_at > now()%'
+			AND pg_get_functiondef(to_regprocedure('crm.fn_guide_reveal_contact(uuid,text)'))
+				LIKE '%g.expires_at <= now()%',
+			false)`,
+	})
 }

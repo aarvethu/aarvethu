@@ -110,6 +110,8 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		// 141 replaces the owner-owned SECURITY DEFINER function
 		// crm.fn_guide_reveal_contact; only its owner may replace it.
 		"141_v4_revoke_blocks_guidance_reveal.sql",
+		// 143 replaces the same owner-owned function to enforce consent expiry.
+		"143_v4_enforce_consent_expiry.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {

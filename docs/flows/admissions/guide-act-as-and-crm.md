@@ -93,7 +93,7 @@ crm row, wrong role or cross-guide access is refused; no silent ownership transf
 ## Open gaps
 - College permission consent has no table or gate; only guide grants exist.
 - `access_grants` stores no scope metadata; duration is the fixed 7-day window.
-- `crm.fn_guide_reveal_contact` checks explicit revocation (`granted = false` or `revoked_at IS NOT NULL`) only and does not read `access_grants.expires_at`, so the 7-day consent window is not enforced at reveal time.
+- Resolved 2026-12-26: migration `143_v4_enforce_consent_expiry.sql` makes `crm.fn_guide_reveal_contact` require `expires_at IS NULL OR expires_at > now()` on both consent branches, matching `guide/repository.go`, so an expired 7-day grant no longer reveals contact.
 
 ## Out of scope / not permission for
 Does not permit acting without recorded consent or bypassing ownership/RLS.
