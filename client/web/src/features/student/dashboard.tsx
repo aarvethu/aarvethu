@@ -22,7 +22,8 @@ import { StudentPageShell } from '@/components/ui/student-page-shell';
 import { FlowGuide } from '@/components/flow-guide';
 import { StudentCard } from '@/components/ui/student-card';
 import { MyCampusCard, CertificateTracker, ExternalAdmissionsCard } from './my-campus';
-import { CAMPUS_MODULES, isCampusModuleLive, type CampusModule } from '@/lib/campus-modules';
+import { CAMPUS_MODULES, isCampusModuleEnabled, type CampusModule } from '@/lib/campus-modules';
+import { useModuleFlags } from '@/lib/use-module-flags';
 import { StudentBadge, StudentSkeleton, studentStatusVariant } from '@/components/ui/student-feedback';
 import { PastelStatTile } from '@/components/ui/student-stats';
 import { useRoleGate } from '@/components/need-login';
@@ -293,6 +294,7 @@ function JourneyCard({ steps }: { steps: JourneyStep[] }) {
 
 function CampusModulesCard() {
   const router = useRouter();
+  const { data: moduleFlags } = useModuleFlags();
   const iconFor = (m: CampusModule) => I[m.icon];
   return (
     <StudentCard className="p-5 space-y-4">
@@ -302,7 +304,7 @@ function CampusModulesCard() {
       </div>
       <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {CAMPUS_MODULES.map((m) => {
-          const live = isCampusModuleLive(m);
+          const live = isCampusModuleEnabled(m, moduleFlags);
           const Icon = iconFor(m);
           return (
             <button

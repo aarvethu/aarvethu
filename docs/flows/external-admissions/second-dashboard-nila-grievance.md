@@ -13,12 +13,15 @@ entities:
   - engagement.government_connect_links
   - engagement.student_id_tokens
   - crm.external_admission_memberships
+  - system.module_releases
 statuses_events: [open, under_review, escalated, resolved, closed]
 source_globs:
   - server/internal/domain/v4ops/seconddash.go
   - server/internal/domain/v4ops/handler.go
   - server/migrations/136_v4_second_dashboard_policies.sql
   - server/migrations/137_v4_second_dashboard_gov_and_digital_id.sql
+  - server/migrations/140_v4_module_releases.sql
+  - server/internal/domain/v4ops/releases.go
   - client/web/src/features/student/nila.tsx
   - client/web/src/features/student/grievances.tsx
   - client/web/src/features/student/government-connect.tsx
@@ -29,6 +32,7 @@ source_globs:
 tests:
   - server/internal/domain/v4ops/seconddash_test.go
   - server/internal/domain/v4ops/handler_test.go
+  - server/internal/integration/v4ops/module_releases_test.go
 adrs: []
 last_verified: null
 verify: cd server && go test ./internal/domain/v4ops
@@ -102,11 +106,17 @@ queue.
 ## Data and side effects
 Grievance rows/transitions, attachments, `nila_kb` entries,
 `nila_unanswered_queries` rows, audit rows on staff transitions.
+Every v4ops Second Dashboard handler is wrapped by the release gate
+(`system.module_releases`, migration 140, seeded live ON); a disabled module
+returns `403 FORBIDDEN` server-side (fail closed) and the dashboard reads
+enabled flags from `GET /api/modules`.
 
 ## Verification
 - Tests on disk: `server/internal/domain/v4ops/seconddash_test.go`,
-  `server/internal/domain/v4ops/handler_test.go`.
-- Verify command: `cd server && go test ./internal/domain/v4ops`.
+  `server/internal/domain/v4ops/handler_test.go`,
+  `server/internal/integration/v4ops/module_releases_test.go`.
+- Verify command: `cd server && go test ./internal/domain/v4ops`; module
+  gating DB-backed: `cd server && go test -tags=integration -count=1 ./internal/integration/v4ops -run TestModuleReleasesToggle`.
 - Not verified: deep trace and run pending (`last_verified: null`).
 
 ## Out of scope / not permission for

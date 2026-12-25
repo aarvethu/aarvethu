@@ -149,3 +149,17 @@ export const CAMPUS_MODULES: readonly CampusModule[] = [
 export function isCampusModuleLive(m: CampusModule): boolean {
   return m.readiness === 'live' && !!m.href;
 }
+
+// Accepted module keys are governed by the server (system.module_releases,
+// migration 140). A missing flag fails closed.
+export const LEARNING_CATALOGUE_MODULE_KEY = 'learning_catalogue';
+
+export type ModuleFlagMap = Record<string, boolean>;
+
+export function isCampusModuleEnabled(m: CampusModule, flags?: ModuleFlagMap): boolean {
+  return isCampusModuleLive(m) && flags?.[m.key] === true;
+}
+
+export function isLearningCatalogueEnabled(flags?: ModuleFlagMap): boolean {
+  return flags?.[LEARNING_CATALOGUE_MODULE_KEY] === true;
+}

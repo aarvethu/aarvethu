@@ -19,6 +19,8 @@ import {
   SearchBox,
 } from '@/features/partners/catalogue-ui';
 import { useLearningProgrammes } from '@/features/partners/use-catalogue';
+import { isLearningCatalogueEnabled } from '@/lib/campus-modules';
+import { useModuleFlags } from '@/lib/use-module-flags';
 import type { LearningProgramme } from '@/lib/partner-catalogue';
 
 const CATEGORIES = ['All', 'Technology', 'Test prep', 'Design', 'Language', 'Business', 'Vocational'];
@@ -26,6 +28,7 @@ const MODES = ['All modes', 'Online', 'Classroom', 'Hybrid'];
 
 export default function LearningPage() {
   const router = useRouter();
+  const { data: moduleFlags } = useModuleFlags();
   const { data, loading, error, retry } = useLearningProgrammes();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
@@ -51,6 +54,29 @@ export default function LearningPage() {
     setCategory('All');
     setMode('All modes');
   };
+
+  if (!isLearningCatalogueEnabled(moduleFlags)) {
+    return (
+      <>
+        <EdHeading
+          label="Learning partners"
+          title="Learning partners are not open yet."
+          lead="The learning partner catalogue is being prepared and is not available right now."
+        >
+          <EdButton variant="secondary" onClick={() => router.push('/partner')}>
+            Become a learning partner
+          </EdButton>
+        </EdHeading>
+        <section className="py-10 md:py-14">
+          <EdContainer>
+            <p className="text-sm text-ed-body">
+              Check back soon. Students can keep browsing colleges and guidance on AARVETHU in the meantime.
+            </p>
+          </EdContainer>
+        </section>
+      </>
+    );
+  }
 
   return (
     <>

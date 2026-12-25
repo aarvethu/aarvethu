@@ -3,16 +3,20 @@ flow_id: catalog/learning-partner-catalogue
 domain: catalog
 tier: leaf
 status: Draft
-coverage: MISSING_TEST
+coverage: PARTIAL
 mismatch: MISMATCH_FOUND
 roles: [student]
-entities: []
+entities:
+  - system.module_releases
 statuses_events: []
 source_globs:
   - client/web/src/app/learning/**
   - client/web/src/features/partners/use-catalogue.ts
   - client/web/src/lib/partner-catalogue.ts
-tests: []
+  - client/web/src/lib/campus-modules.ts
+  - client/web/src/lib/use-module-flags.ts
+tests:
+  - client/web/src/lib/campus-modules.test.ts
 adrs: []
 last_verified: null
 verify: make verify
@@ -38,6 +42,9 @@ A student opens `/learning` to browse learning programmes and submit a lead.
 3. The lead form is expected to persist a learning-enquiry lead server-side.
 
 ## Edge cases and refusals
+- Release gate: `/learning` reads `GET /api/modules` and stays OFF (renders
+  "Learning partners are not open yet.") unless the `learning_catalogue` flag
+  is enabled; missing flag/unauthenticated read fails closed.
 - Error state is exercised with `NEXT_PUBLIC_MOCK_CATALOGUE_FAIL=1`.
 - Empty results render the shared empty state.
 
@@ -47,8 +54,10 @@ A student opens `/learning` to browse learning programmes and submit a lead.
 - Today: no table or API backs this page.
 
 ## Verification
-- Tests: none on disk yet (coverage `MISSING_TEST`).
-- Verify command: `make verify`.
+- Tests: `client/web/src/lib/campus-modules.test.ts` (release-flag gate for the
+  sandboxed catalogue; coverage `PARTIAL`, sample-data mismatch stays open).
+- Verify command: `cd client/web && node --test src/lib/campus-modules.test.ts`
+  and `make verify`.
 
 ## Out of scope / not permission for
 Does not permit treating sample catalogue rows or sandbox lead submissions as

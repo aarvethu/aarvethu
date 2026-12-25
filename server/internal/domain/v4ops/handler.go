@@ -83,7 +83,7 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Put("/college/waiting-list/{courseId}", h.SetWaiting)
 	r.Get("/college/certificates", h.CollegeCertificates)
 	r.Put("/college/certificates/{applicationId}", h.SetCertificate)
-	r.Get("/student/certificates", h.StudentCertificates)
+	r.Get("/student/certificates", h.gated("certificates", h.StudentCertificates))
 	r.Route("/guide/referrals", func(r chi.Router) {
 		r.Get("/", h.ListReferrals)
 		r.Post("/", h.CreateReferral)
