@@ -96,6 +96,15 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		"126_v4_external_admission_review_trail.sql",
 		// 127 adds review_reason and replaces the guard trigger function.
 		"127_v4_external_admission_review_reason.sql",
+		// 135-140 create/rewrite owner-owned tables, policies and SECURITY
+		// DEFINER functions in the Dec 31 follow-up; --apply-pending routes
+		// them through the owner pool like 129/132.
+		"135_v4_dec31_external_admission_workflow.sql",
+		"136_v4_second_dashboard_policies.sql",
+		"137_v4_second_dashboard_gov_and_digital_id.sql",
+		"138_v4_kyc_review_update_policies.sql",
+		"139_v4_typed_notification_fanout.sql",
+		"140_v4_module_releases.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {
