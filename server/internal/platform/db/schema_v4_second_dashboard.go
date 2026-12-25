@@ -73,4 +73,40 @@ func init() {
 	for _, rel := range relations137 {
 		requiredObjectMigrations["relation "+rel] = secondDash
 	}
+
+	// 139 is function-only: it rewrites the 135 external-admission functions to
+	// fan out typed notifications and adds crm.fn_notify_external_claim. Only
+	// the new function is visible to the object guard; its presence proves 139
+	// ran, and 139 rewrites all eight functions in the same file.
+	const fanout = "139_v4_typed_notification_fanout.sql"
+	requiredFunctions = append(requiredFunctions, "crm.fn_notify_external_claim")
+	requiredObjectMigrations["function crm.fn_notify_external_claim"] = fanout
+
+	// 138 only (re)creates two RLS policies, so no relation/function/column is
+	// missing while its policies are absent. --apply-pending schedules it from
+	// this data-repair predicate (same pattern as 077).
+	dataRepairs = append(dataRepairs, DataRepair{
+		File: "138_v4_kyc_review_update_policies.sql",
+		Name: "KYC review UPDATE policies for admin/support on student + guide documents",
+		Applied: `SELECT EXISTS (
+			SELECT 1 FROM pg_policies
+			WHERE schemaname = 'student' AND tablename = 'student_kyc_documents'
+			  AND policyname = 'kyc_admin_update')
+		  AND EXISTS (
+			SELECT 1 FROM pg_policies
+			WHERE schemaname = 'crm' AND tablename = 'guide_kyc_documents'
+			  AND policyname = 'guide_kyc_admin_update')`,
+	})
+
+	// 141 replaces the existing crm.fn_guide_reveal_contact body (defined in
+	// 095), so the function-existence check cannot see it. The predicate reads
+	// the installed body for the revoke-blocking clause 141 introduced.
+	dataRepairs = append(dataRepairs, DataRepair{
+		File: "141_v4_revoke_blocks_guidance_reveal.sql",
+		Name: "guidance-request contact reveal respects a revoked consent grant",
+		Applied: `SELECT COALESCE(
+			pg_get_functiondef(to_regprocedure('crm.fn_guide_reveal_contact(uuid,text)'))
+				LIKE '%NOT g.granted OR g.revoked_at IS NOT NULL%',
+			false)`,
+	})
 }

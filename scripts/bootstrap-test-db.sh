@@ -189,6 +189,26 @@ if ! printf 'SELECT count(*) FROM platform.users;\n' |
 	fi
 fi
 
+# The snapshot carries objects only: a function-body rewrite (139, 141), a
+# policy-only migration (136, 138) or a relation the source DB has not applied
+# yet is absent from the dump. Run the real pending-migration resolver so the
+# verify database ends at the same schema the shipped migrations define.
+echo "bootstrap-test-db: applying pending migrations to $TEST_DB"
+if ! command -v go >/dev/null 2>&1; then
+	echo "bootstrap-test-db: go not found — cannot apply pending migrations (139/141/etc.)" >&2
+	exit 1
+fi
+(
+	cd "$ROOT/server"
+	# cmd/migrate calls config.Load; DB-only runs pass its length check with a
+	# generated placeholder when the caller's env has no value (never a real key).
+	JWT_SECRET="${JWT_SECRET:-$(printf '%048d' 0)}" \
+		INTEGRATION_BOOTSTRAP_OWNER_DSN="$OWNER_DSN" \
+		go run ./cmd/migrate/ --apply-pending \
+		--dsn-env=INTEGRATION_BOOTSTRAP_OWNER_DSN \
+		--confirm-host="$PG_HOST"
+)
+
 cat <<EOF
 bootstrap-test-db: ready
   INTEGRATION_DB_DSN=$APP_DSN

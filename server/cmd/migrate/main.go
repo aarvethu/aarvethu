@@ -788,7 +788,25 @@ func needsSuperuser(base string) bool {
 		base == "131_v4_external_admission_cr9_cr11.sql" ||
 		// 132 alters the owner-owned crm tables and creates an index on
 		// crm.crm_students; only the table owner may run those statements.
-		base == "132_guide_crm_followups.sql"
+		base == "132_guide_crm_followups.sql" ||
+		// 135 creates FORCE-RLS tables with FKs to owner-owned platform.users
+		// and reassigns the new SECURITY DEFINER functions to neondb_owner
+		// (same reason as 129).
+		base == "135_v4_dec31_external_admission_workflow.sql" ||
+		// 136 (re)creates a policy and FORCE flag on the owner-created
+		// engagement.academic_grievances table; only its owner may do so.
+		base == "136_v4_second_dashboard_policies.sql" ||
+		// 137 creates and seeds tables in the owner-owned engagement schema.
+		base == "137_v4_second_dashboard_gov_and_digital_id.sql" ||
+		// 138 (re)creates UPDATE policies on the owner-created KYC document
+		// tables (091/098); only their owner may DROP/CREATE a policy.
+		base == "138_v4_kyc_review_update_policies.sql" ||
+		// 139 replaces the owner-owned SECURITY DEFINER functions 135 created
+		// and reassigns crm.fn_notify_external_claim to neondb_owner.
+		base == "139_v4_typed_notification_fanout.sql" ||
+		// 140 creates a FORCE-RLS table with a FK in the owner-owned system
+		// schema, writes and reassigns it to neondb_owner (same reason as 137).
+		base == "140_v4_module_releases.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

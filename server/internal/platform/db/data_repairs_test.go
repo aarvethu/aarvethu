@@ -106,3 +106,36 @@ func TestDataRepairRemediationHintIsExecutable(t *testing.T) {
 		t.Errorf("DataRepairRemediationHint(nil) = %q, want empty", got)
 	}
 }
+
+// TestFunctionOnlyMigrationsRegistered pins that 139's new function and the
+// body/policy-only migrations 138/141 are scheduled by --apply-pending; before
+// these registrations they were invisible to the schema guard and fresh test
+// databases silently missed them.
+func TestFunctionOnlyMigrationsRegistered(t *testing.T) {
+	if got := requiredObjectMigrations["function crm.fn_notify_external_claim"]; got != "139_v4_typed_notification_fanout.sql" {
+		t.Errorf("requiredObjectMigrations[crm.fn_notify_external_claim] = %q, want 139", got)
+	}
+	foundFn := false
+	for _, fn := range requiredFunctions {
+		if fn == "crm.fn_notify_external_claim" {
+			foundFn = true
+		}
+	}
+	if !foundFn {
+		t.Errorf("requiredFunctions missing crm.fn_notify_external_claim")
+	}
+	for _, file := range []string{
+		"138_v4_kyc_review_update_policies.sql",
+		"141_v4_revoke_blocks_guidance_reveal.sql",
+	} {
+		found := false
+		for _, repair := range dataRepairs {
+			if repair.File == file && strings.TrimSpace(repair.Applied) != "" {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("dataRepairs missing Applied predicate for %s", file)
+		}
+	}
+}
