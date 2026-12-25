@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/aarvethu/server/internal/platform/notify"
 )
 
 // Repository handles all SQL for the score engine.
@@ -130,14 +132,8 @@ func (r *Repository) InsertAudit(ctx context.Context, tx pgx.Tx, email, role, ac
 }
 
 // InsertNotification notifies a user (college warning / admin alert).
-func (r *Repository) InsertNotification(ctx context.Context, tx pgx.Tx, userEmail, text string) error {
-	if userEmail == "" {
-		return nil
-	}
-	_, err := tx.Exec(ctx,
-		`INSERT INTO engagement.notifications (user_email, text) VALUES ($1, $2)`,
-		userEmail, text)
-	return err
+func (r *Repository) InsertNotification(ctx context.Context, tx pgx.Tx, userEmail string, code notify.EventCode, text string) error {
+	return notify.Insert(ctx, tx, userEmail, code, text)
 }
 
 // AdminEmails returns admin/support email addresses for platform alerts.

@@ -455,7 +455,7 @@ func TestWriteWorkflowErrorMapsSQLStates(t *testing.T) {
 	}
 }
 
-func TestReviewExternalAdmissionSendsTypedNotifications(t *testing.T) {
+func TestReviewExternalAdmissionWritesAuditOnly(t *testing.T) {
 	row := stubRow{values: []string{"guide@example.com", "student@example.com", "Example College", "B.Tech CSE"}}
 	cases := []struct {
 		name      string
@@ -472,19 +472,11 @@ func TestReviewExternalAdmissionSendsTypedNotifications(t *testing.T) {
 			if err := repo.ReviewExternalAdmission(context.Background(), tx, testUserID, tc.verified, "", "admin@example.com", "admin"); err != nil {
 				t.Fatal(err)
 			}
-			// audit + guide + student + linked college partner
-			if len(tx.execArgs) != 4 {
-				t.Fatalf("expected 4 writes (audit, guide, student, college), got %d", len(tx.execArgs))
-			}
-			for i, email := range []string{"guide@example.com", "student@example.com"} {
-				args := tx.execArgs[i+1]
-				if args[0] != email || args[2] != tc.eventCode {
-					t.Fatalf("notification %d = (%v, %v), want (%s, %s)", i, args[0], args[2], email, tc.eventCode)
-				}
-			}
-			collegeArgs := tx.execArgs[3]
-			if collegeArgs[0] != testUserID || collegeArgs[2] != tc.eventCode {
-				t.Fatalf("college partner notification = (%v, %v), want (%s, %s)", collegeArgs[0], collegeArgs[2], testUserID, tc.eventCode)
+			// crm.fn_review_external_admission owns the typed fan-out to guide,
+			// student, linked college partner, support and Super Admin; Go must
+			// only record the audit trail, never a duplicate notification.
+			if len(tx.execArgs) != 1 {
+				t.Fatalf("expected 1 write (audit), got %d", len(tx.execArgs))
 			}
 		})
 	}

@@ -57,6 +57,7 @@ import (
 	"github.com/aarvethu/server/internal/domain/trustscore"
 	"github.com/aarvethu/server/internal/integration/payment"
 	phttp "github.com/aarvethu/server/internal/platform/http"
+	"github.com/aarvethu/server/internal/platform/notify"
 	"github.com/aarvethu/server/internal/platform/realtime"
 )
 
@@ -368,7 +369,7 @@ func (s *PaymentService) Pay(ctx context.Context, tx pgx.Tx, studentEmail string
 	}
 
 	// Notification (reference pattern for status changes).
-	if err := s.repo.InsertNotification(ctx, tx, studentEmail,
+	if err := s.repo.InsertNotification(ctx, tx, studentEmail, notify.EventAdmissionsApplicationConfirmed,
 		fmt.Sprintf("Admission confirmed — admission number %s.", admissionNumber)); err != nil {
 		return nil, err
 	}

@@ -6,6 +6,22 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-25 — Slice 2: typed event_code notifications and 5-role external-admission fan-out
+
+**Request.** Resolve `MISMATCH_FOUND` in `docs/flows/engagement/notifications-and-chats.md` and `docs/flows/external-admissions/activation-and-refund.md`, and the student-KYC notification gap in `docs/flows/student/kyc-and-digital-id.md`.
+
+**Files.** `server/internal/platform/notify/notify.go`, `server/internal/admin/repository.go`, `server/internal/domain/guide/repository.go`, `server/internal/domain/admissions/{repository,payment_service,status_service,lifecycle_service}.go`, `server/internal/domain/trustscore/{repository,service}.go`, `server/internal/domain/v4ops/{repository,handler_test}.go`, `server/migrations/139_v4_typed_notification_fanout.sql`, `client/web/src/features/engagement/hooks.ts`, `server/internal/integration/v4ops/notifications_fanout_test.go`, `docs/flows/{engagement/notifications-and-chats,external-admissions/activation-and-refund,student/kyc-and-digital-id}.md`, `docs/flows/{INDEX.md,TRACEABILITY.md}`, `CHANGELOG.md`.
+
+**What.** Added one `platform/notify.Insert` helper that always writes `event_code`, with constants for every active code; routed the five legacy writers through it. Student KYC verify/reject now locks the row `FOR UPDATE` and emits `student.kyc_verified`/`student.kyc_rejected` only on a real state change. Migration 139 adds `crm.fn_notify_external_claim` (payer/guide, student, linked college partner, active support and admin, deduped per email) and rewrites submit/needs_proof/proof_uploaded/support_verified/review/dispute/resolve/sweep; it also fixes `crm.fn_external_release_locked` forward (referenced nonexistent `credit_lots.updated_at`, which broke refunds). Removed Go duplicate notification writes in `v4ops` submit/review. Expanded the web `NotificationEventCode` union.
+
+**Why.** Typed notifications were only written by four external-claim paths; most writers left `event_code` NULL and external transitions reached only a subset of roles or duplicated rows.
+
+**Preserved.** Existing SQL 134/135/138 untouched; exact guide approval/rejection texts asserted by the e2e suite; no notification-free legacy row loses its recipient; no change to permissions, RLS, credits or rate limits.
+
+**Review note.** `TestReviewExternalAdmissionSendsTypedNotifications` in `server/internal/domain/v4ops/handler_test.go` previously asserted the duplicate Go notification writes; it now asserts the audit-only write because the task explicitly moves the fan-out to SQL.
+
+**Unverified / open.** E2E suite (`external_admission_e2e_test.go`) not rerun; migration 139 is uncommitted and not applied to the real `server/.env` database (manual apply required). Verified on 2026-12-25 against throwaway `aarvethu_slice2_verify`: `go build`, `go vet`, Go unit tests, web `tsc --noEmit`, and `go test -tags=integration ./internal/integration/v4ops` all passed.
+
 ## 2026-12-25 — Fix student KYC verify mismatch
 
 **Request.** Fix the `MISMATCH_FOUND` in `docs/flows/student/kyc-and-digital-id.md` where Support/Admin student KYC verification failed with "document not found".

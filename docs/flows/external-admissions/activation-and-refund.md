@@ -4,7 +4,7 @@ domain: external-admissions
 tier: spine
 status: Active
 coverage: PARTIAL
-mismatch: MISMATCH_FOUND
+mismatch: none
 roles: [guide, college, student, support, admin]
 entities:
   - crm.external_admission_memberships
@@ -15,8 +15,11 @@ entities:
   - system.audit_log
 statuses_events:
   - external_claim.submitted
+  - external_claim.needs_proof
   - external_claim.support_verified
   - external_claim.proof_uploaded
+  - external_claim.consent_reminder
+  - external_claim.needs_proof_reminder
   - external_claim.approved
   - external_claim.rejected
   - external_claim.auto_rejected
@@ -26,6 +29,8 @@ statuses_events:
   - external_claim.link_confirmed
 source_globs:
   - server/migrations/135_v4_dec31_external_admission_workflow.sql
+  - server/migrations/139_v4_typed_notification_fanout.sql
+  - server/internal/platform/notify/notify.go
   - server/migrations/134_v4_launch_audit_membership_notifications.sql
   - server/internal/domain/v4ops/dec31.go
   - server/internal/domain/v4ops/repository.go
@@ -43,6 +48,7 @@ tests:
   - server/internal/domain/v4ops/seconddash_test.go
   - server/internal/domain/v4ops/pagination_test.go
   - server/internal/domain/admissions/integrity_test.go
+  - server/internal/integration/v4ops/notifications_fanout_test.go
 adrs:
   - docs/decisions/ADR-0003-dec31-external-admission-and-guide-terms.md
 last_verified: null
@@ -141,6 +147,10 @@ this spec never authorises another mock money path.
   - `server/internal/domain/v4ops/seconddash_test.go`
   - `server/internal/domain/v4ops/pagination_test.go`
   - `server/internal/domain/admissions/integrity_test.go`
+  - `server/internal/integration/v4ops/notifications_fanout_test.go` (tag `integration`)
+- **Verify command (notifications fan-out):**
+  `cd server && go test -tags=integration -count=1 ./internal/integration/v4ops -run TestExternalAdmissionFiveRoleFanout`
+  (DB-backed; passed 2026-12-25 on throwaway `aarvethu_slice2_verify` with 139 applied).
 - **Verify command:** `cd server && go test ./internal/domain/v4ops`
   (runnable unit set; the e2e file above needs throwaway Postgres + Valkey:
   `cd server && go test -tags=e2e ./internal/e2e -run TestExternalAdmission`).
@@ -150,22 +160,24 @@ this spec never authorises another mock money path.
 
 ## Mismatches and open gaps
 
-**MISMATCH_FOUND — five-role typed notifications are incomplete.**
-ADR-0003 rule 10 (`docs/decisions/ADR-0003-dec31-external-admission-and-guide-terms.md:19`)
-requires `event_code`-typed notifications to Guide, College Partner, Student,
-Support Admin and Super Admin for submit, reminders, `needs_proof`,
-`support_verified`, dispute, approve and reject. Today:
-- `submitted` notifies only the student and support users
-  (`server/migrations/135_v4_dec31_external_admission_workflow.sql:568-578`).
-- `proof_uploaded` notifies only support
-  (`server/migrations/135_v4_dec31_external_admission_workflow.sql:637-640`).
-- `support_verified` notifies only Super Admins
-  (`server/migrations/135_v4_dec31_external_admission_workflow.sql:693-697`).
-- The web event-code union types only four external-claim codes
-  (`client/web/src/features/engagement/hooks.ts:10-14`), with a `| string` fallback.
+No open `MISMATCH_FOUND`. Migration
+`139_v4_typed_notification_fanout.sql` (135 untouched) adds
+`crm.fn_notify_external_claim` and rewrites submit, `needs_proof`, proof
+upload, `support_verified`, dispute, dispute resolution, review
+(approve/reject) and the Day 3/6 reminders + Day 7 auto-reject sweep so every
+transition inserts one typed `event_code` row per existing recipient —
+Guide/College payer, Student, linked College Partner, Support Admin and Super
+Admin — deduplicated per email. The same migration fixes forward
+`crm.fn_external_release_locked`, which referenced a nonexistent
+`crm.credit_lots.updated_at` column and broke reject/refund. Go duplicate
+writes in `v4ops` were removed, and the web union in
+`client/web/src/features/engagement/hooks.ts` lists every active code. Covered
+by `server/internal/integration/v4ops/notifications_fanout_test.go`.
 
-Fix in a forward migration (never edit 135), extend the web union, and add a
-test asserting recipient roles per transition.
+Remaining gap: the e2e suite (`external_admission_e2e_test.go`) was not rerun
+for this change; only the DB-backed integration test ran. The sweep and
+dispute transitions are covered by the same helper but not individually
+asserted in that test yet.
 
 ## Out of scope / not permission for
 
