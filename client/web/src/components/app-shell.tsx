@@ -34,6 +34,8 @@ import { SiteFooter } from '@/components/site-footer';
 import { MobileNav } from '@/components/mobile-nav';
 import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { UIContext } from '@/lib/ui-context';
+import { isCareerHubEnabled } from '@/lib/campus-modules';
+import { useModuleFlags } from '@/lib/use-module-flags';
 import { I } from '@/components/ui/icons';
 import { FullScreenLoader } from '@/components/ui/full-screen-loader';
 import { STUDENT_SHELL, ROLE_SHELLS } from '@/components/nav-config';
@@ -76,6 +78,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const { data: moduleFlags } = useModuleFlags(!!user);
+  const careerHubEnabled = isCareerHubEnabled(moduleFlags);
 
   // Pending partner-intake count for the admin sidebar badge. Disabled for
   // every non-admin session, so public pages never call the admin queue.
@@ -222,7 +226,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           { label: 'Applications', path: '/applications', icon: <I.File size={18} />, onClick: () => router.push('/applications') },
           { label: 'Compare', path: '/compare', icon: <I.Columns size={18} />, onClick: () => router.push('/compare') },
           { label: 'Learning', path: '/learning', icon: <I.BookOpen size={18} />, onClick: () => router.push('/learning') },
-          { label: 'Careers', path: '/careers', icon: <I.Briefcase size={18} />, onClick: () => router.push('/careers') },
+          ...(careerHubEnabled
+            ? [{ label: 'Careers', path: '/careers', icon: <I.Briefcase size={18} />, onClick: () => router.push('/careers') }]
+            : []),
           { label: 'Membership', path: '/membership', icon: <I.BadgeCheck size={18} />, onClick: () => router.push('/membership') },
           { label: 'Verify a certificate', path: '/verify', icon: <I.ShieldCheck size={18} />, onClick: () => router.push('/verify') },
           { label: 'Profile', path: '/profile?tab=personal', icon: <I.Users size={18} />, onClick: () => router.push('/profile?tab=personal') },
@@ -231,7 +237,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           { label: 'Home', path: '/', icon: <I.Home size={18} />, onClick: () => router.push('/') },
           { label: 'About', path: '/about', icon: <I.Info size={18} />, onClick: () => router.push('/about') },
           { label: 'Learning', path: '/learning', icon: <I.BookOpen size={18} />, onClick: () => router.push('/learning') },
-          { label: 'Careers', path: '/careers', icon: <I.Briefcase size={18} />, onClick: () => router.push('/careers') },
+          ...(careerHubEnabled
+            ? [{ label: 'Careers', path: '/careers', icon: <I.Briefcase size={18} />, onClick: () => router.push('/careers') }]
+            : []),
           { label: 'Membership', path: '/membership', icon: <I.BadgeCheck size={18} />, onClick: () => router.push('/membership') },
           { label: 'Verify a certificate', path: '/verify', icon: <I.ShieldCheck size={18} />, onClick: () => router.push('/verify') },
           { label: 'Terms', path: '/terms', icon: <I.File size={18} />, onClick: () => router.push('/terms') },

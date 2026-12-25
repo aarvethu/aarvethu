@@ -21,10 +21,16 @@ import Image from 'next/image';
 import { C, PAGE_CONTAINER, FOOTER_BG, FOOTER_HAIRLINE, FOOTER_CHIP, FOOTER_HEADING } from '@/lib/tokens';
 import { I } from '@/components/ui/icons';
 import { COMPANY_LEGAL_NAME } from '@/lib/company';
+import { isCareerHubEnabled } from '@/lib/campus-modules';
+import { useModuleFlags } from '@/lib/use-module-flags';
+import { useAuth } from '@/lib/auth-context';
 import logoUrl from '@/assets/logo.webp';
 
 export function SiteFooter() {
   const router = useRouter();
+  const { user } = useAuth();
+  const { data: moduleFlags } = useModuleFlags(!!user);
+  const careerHubEnabled = isCareerHubEnabled(moduleFlags);
 
   const socials = [
     { icon: <I.Linkedin size={18} />, label: 'LinkedIn', href: 'https://www.linkedin.com/company/aarvethu' },
@@ -41,7 +47,7 @@ export function SiteFooter() {
         { label: 'About', onClick: () => router.push('/about') },
         { label: 'Colleges', onClick: () => router.push('/') },
         { label: 'Learning', onClick: () => router.push('/learning') },
-        { label: 'Careers', onClick: () => router.push('/careers') },
+        ...(careerHubEnabled ? [{ label: 'Careers', onClick: () => router.push('/careers') }] : []),
         { label: 'Membership', onClick: () => router.push('/membership') },
         { label: 'Verify a certificate', onClick: () => router.push('/verify') },
         { label: 'How it works', onClick: () => router.push('/how-it-works') },

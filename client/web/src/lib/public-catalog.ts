@@ -55,6 +55,19 @@ export async function getPublicCollegeSitemap(): Promise<CollegeSitemapEntry[]> 
   return payload?.colleges ?? [];
 }
 
+// Module release flags are signed-in-only today, so this read fails closed
+// (false) when the sitemap runs without a session and /careers stays omitted.
+export const getPublicCareerHubEnabled = cache(async (): Promise<boolean> => {
+  try {
+    const response = await fetch(`${apiOrigin}/modules`, { next: { revalidate: 60 } });
+    if (!response.ok) return false;
+    const payload = (await response.json()) as { modules?: { key: string; enabled: boolean }[] };
+    return payload.modules?.some((m) => m.key === 'career_hub' && m.enabled) === true;
+  } catch {
+    return false;
+  }
+});
+
 // ── Landing-page payloads (ISR, revalidate 60) ──────────────────────────────
 // The landing page renders these server-side and hands each payload to its
 // client hook as initialData, so N visitors cost at most one upstream read per
