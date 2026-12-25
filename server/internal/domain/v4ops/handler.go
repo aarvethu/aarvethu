@@ -119,7 +119,7 @@ func (h *Handler) KYCQueue(w http.ResponseWriter, r *http.Request) {
 	phttp.JSON(w, http.StatusOK, map[string]interface{}{"documents": rows})
 }
 
-// VerifyKYC handles POST /support/queues/kyc/{id}/verify {verified, notes}.
+// VerifyKYC handles POST /support/queues/kyc/{id}/verify {kind, verified, notes}.
 func (h *Handler) VerifyKYC(w http.ResponseWriter, r *http.Request) {
 	if !h.require(w, r, "admin", "support") {
 		return
@@ -130,6 +130,7 @@ func (h *Handler) VerifyKYC(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
+		Kind     string `json:"kind"`
 		Verified bool   `json:"verified"`
 		Notes    string `json:"notes"`
 	}
@@ -137,8 +138,24 @@ func (h *Handler) VerifyKYC(w http.ResponseWriter, r *http.Request) {
 		phttp.Error(w, http.StatusBadRequest, "invalid body")
 		return
 	}
-	if err := h.repo.VerifyGuideKYC(r.Context(), pmw.GetTx(r.Context()), id,
-		pmw.GetUserID(r.Context()), in.Verified, in.Notes); err != nil {
+	ctx := r.Context()
+	tx := pmw.GetTx(ctx)
+	reviewerID := pmw.GetUserID(ctx)
+	var err error
+	switch in.Kind {
+	case "student":
+		err = h.repo.VerifyStudentKYC(ctx, tx, id, reviewerID, in.Verified)
+	case "guide":
+		err = h.repo.VerifyGuideKYC(ctx, tx, id, reviewerID, in.Verified, in.Notes)
+	default:
+		phttp.Error(w, http.StatusBadRequest, "kind must be student or guide")
+		return
+	}
+	if errors.Is(err, ErrKYCDocumentNotFound) {
+		phttp.Error(w, http.StatusNotFound, "document not found")
+		return
+	}
+	if err != nil {
 		phttp.WriteError(w, err)
 		return
 	}

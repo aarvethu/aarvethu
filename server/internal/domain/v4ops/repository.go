@@ -163,7 +163,31 @@ func (r *Repository) VerifyGuideKYC(ctx context.Context, tx pgx.Tx, id, reviewer
 		return err
 	}
 	if tag.RowsAffected() == 0 {
-		return errors.New("document not found")
+		return ErrKYCDocumentNotFound
+	}
+	return nil
+}
+
+// ErrKYCDocumentNotFound is returned when a KYC verify/reject target does not
+// exist for the selected kind.
+var ErrKYCDocumentNotFound = errors.New("document not found")
+
+// VerifyStudentKYC updates the student's current KYC document verification
+// state. Student KYC rows have no review_notes column, so notes are accepted
+// only by the guide path.
+func (r *Repository) VerifyStudentKYC(ctx context.Context, tx pgx.Tx, id, reviewerID string, verified bool) error {
+	tag, err := tx.Exec(ctx, `
+		UPDATE student.student_kyc_documents
+		   SET is_verified = $2,
+		       verified_at = CASE WHEN $2 THEN now() ELSE NULL END,
+		       verified_by = $3,
+		       updated_at = now()
+		 WHERE id = $1`, id, verified, reviewerID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrKYCDocumentNotFound
 	}
 	return nil
 }

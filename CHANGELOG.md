@@ -6,6 +6,18 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-25 — Fix student KYC verify mismatch
+
+**Request.** Fix the `MISMATCH_FOUND` in `docs/flows/student/kyc-and-digital-id.md` where Support/Admin student KYC verification failed with "document not found".
+
+**Files.** `server/internal/domain/v4ops/{handler.go,repository.go}`, `server/migrations/138_v4_kyc_review_update_policies.sql`, `client/web/src/features/support/ops-queues.tsx`, `server/internal/integration/harness/harness.go`, `server/internal/integration/v4ops/kyc_verify_test.go`, `docs/flows/student/kyc-and-digital-id.md`, `docs/flows/{INDEX.md,TRACEABILITY.md}`, `CHANGELOG.md`.
+
+**What.** `VerifyKYC` now requires `kind` (`student`/`guide`), routes student rows to `VerifyStudentKYC` updating `student.student_kyc_documents` (`is_verified`, `verified_at`, `verified_by`, `updated_at`), returns 404 for missing/cross-kind ids and 400 for invalid kind; migration 138 adds admin/support UPDATE RLS policies for both KYC tables; support web queue sends `kind`; added DB-backed integration test covering happy path, concurrent double-submit, retry/reject, guide preservation and refused/stale requests. Flow spec mismatch cleared; notification gap noted.
+
+**Why.** Student KYC documents appeared in the queue but could never be verified because the handler only updated guide KYC rows.
+
+**Preserved.** Guide KYC behaviour (`crm.guide_kyc_documents`, `review_notes`, timestamps), Support/Super Admin role gate, RLS, CSRF and rate limits; no mock seams.
+
 ## 2026-12-23 — Enterprise spec-driven flow documentation system
 
 **Request.** Set up a universal, zero-assumption spec-driven flow system with thin per-flow specs, registries, a zero-dependency validator and OpenCode playbooks (leaves all changes unstaged; no commits).

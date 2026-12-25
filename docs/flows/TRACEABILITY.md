@@ -30,6 +30,6 @@ marked `(DB-backed)`.
 | `mobile/student-app` | `client/mobile/__tests__/auth-form.test.ts`, `client/mobile/__tests__/kyc.test.ts` | PARTIAL | `cd client/mobile && npx jest` |
 | `partners/partner-registration-and-landing-assets` | `server/internal/domain/partnerreq/service_test.go`, `server/internal/domain/partners/service_test.go` | PARTIAL | `make verify` |
 | `platform/growth-engine-and-profile-form-builder` | `server/internal/domain/configschema/validate_test.go`, `server/internal/domain/catalog/college_portal_required_test.go` | PARTIAL | `make verify` |
-| `student/kyc-and-digital-id` | `server/internal/domain/student/kyc_service_test.go` | PARTIAL | `make verify` |
+| `student/kyc-and-digital-id` | `server/internal/domain/student/kyc_service_test.go`, `server/internal/integration/v4ops/kyc_verify_test.go` | PARTIAL | `cd server && go test ./internal/domain/student ./internal/domain/v4ops && go test -tags=integration -count=1 ./internal/integration/v4ops -run TestVerifyKYCStudentAndGuide` (DB-backed) |
 | `support/support-console` | none | MISSING_TEST | `make verify` |
 | `trustscore/aarvethu-score` | none | MISSING_TEST | `make verify` |
