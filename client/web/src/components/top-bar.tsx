@@ -123,7 +123,7 @@ export function TopBar({
              <button
                onClick={() => router.push(homeMap[session.role] || '/')}
                className="text-sm font-semibold px-4 py-2 rounded-full"
-               style={{ background: T.action, color: '#fff' }}
+               style={{ background: T.action, color: T.ink }}
              >
                Dashboard
              </button>
@@ -131,7 +131,7 @@ export function TopBar({
              <button
                onClick={onLogin}
                className="text-sm font-semibold px-4 py-2 rounded-full"
-               style={{ background: T.action, color: '#fff' }}
+               style={{ background: T.action, color: T.ink }}
              >
                Log in
              </button>
