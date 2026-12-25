@@ -18,6 +18,19 @@ func TestLegalCRMStageTransitions(t *testing.T) {
 	}
 }
 
+func TestManualWonConversionRequiresVerifiedAdmission(t *testing.T) {
+	if checkConversionTransition("won", true) != nil {
+		t.Fatal("verified conversion should allow won")
+	}
+	err := checkConversionTransition("won", false)
+	if err == nil {
+		t.Fatal("manual won without a verified admission must be refused")
+	}
+	if checkConversionTransition("lost", false) != nil {
+		t.Fatal("lost should not require a verified admission")
+	}
+}
+
 func TestGuideInputValidationBounds(t *testing.T) {
 	experience := 81
 	if validateProfilePatch(GuideProfilePatch{ExperienceYears: &experience}) == nil {

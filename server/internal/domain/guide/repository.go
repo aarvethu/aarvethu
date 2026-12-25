@@ -473,6 +473,28 @@ func (r *Repository) CRMStudent(ctx context.Context, tx pgx.Tx, guideID, id stri
 	}
 	return &c, notes, rows.Err()
 }
+// HasVerifiedConversion reports whether the CRM student is backed by a
+// confirmed assigned application or an approved (verified) external admission.
+func (r *Repository) HasVerifiedConversion(ctx context.Context, tx pgx.Tx, guideID, id string) (bool, error) {
+	var ok bool
+	err := tx.QueryRow(ctx, `SELECT
+		EXISTS (
+			SELECT 1 FROM crm.crm_students cs
+			JOIN admissions.applications a ON a.id = cs.active_application_id
+			WHERE cs.id = $1 AND cs.guide_id = $2 AND a.status::text = 'confirmed'
+		) OR EXISTS (
+			SELECT 1 FROM crm.crm_students cs
+			JOIN platform.users u ON u.id = cs.student_id
+			JOIN crm.guide_external_admissions gea ON gea.guide_id = cs.guide_id
+			WHERE cs.id = $1 AND cs.guide_id = $2
+			  AND gea.status = 'verified' AND gea.student_mobile = u.mobile
+		)`, id, guideID).Scan(&ok)
+	if err != nil {
+		return false, err
+	}
+	return ok, nil
+}
+
 func (r *Repository) SetStage(ctx context.Context, tx pgx.Tx, guideID, id, stage, email, followUpAt, followUpReason string) (*CRMStudent, error) {
 	var old string
 	if err := tx.QueryRow(ctx, `SELECT stage::text FROM crm.crm_students WHERE id=$1 AND guide_id=$2 FOR UPDATE`, id, guideID).Scan(&old); err != nil {
