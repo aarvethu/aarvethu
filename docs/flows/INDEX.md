@@ -309,8 +309,8 @@ tests live in `TRACEABILITY.md`. Every file on disk is listed here.
 | `student/dashboard/request-explore-help.feature` | STU-EXPLORE-HELP | student | @missing-ui | Request course assistance |
 | `student/dashboard/view-student-home.feature` | STU-DASH-VIEW | student | @ui-verified | View the student dashboard |
 | `student/government-connect/view-schemes.feature` | STU-GOVCONNECT-VIEW | student | @ui-verified | View government schemes and services |
-| `student/grievance/escalate.feature` | STU-GRV-ESCALATE | student | @missing-ui | Request grievance escalation |
-| `student/grievance/reopen.feature` | STU-GRV-REOPEN | student | @missing-ui | Request follow-up |
+| `student/grievance/escalate.feature` | STU-GRV-ESCALATE | student | @ui-verified | Request grievance escalation |
+| `student/grievance/reopen.feature` | STU-GRV-REOPEN | student | @ui-verified | Request follow-up |
 | `student/grievance/submit-grievance.feature` | STU-GRIEVANCE-SUBMIT | student | @ui-verified | Submit an academic grievance |
 | `student/grievance/view-grievance.feature` | STU-GRIEVANCE-VIEW | student | @ui-verified | View a grievance and its attachment |
 | `student/guidelines/view-guidelines.feature` | STU-GUIDELINES-VIEW | student | @ui-verified | Read student guidelines |
@@ -324,19 +324,19 @@ tests live in `TRACEABILITY.md`. Every file on disk is listed here.
 | `student/learning/request-details.feature` | STU-LEARN-ENQUIRY | student | @missing-ui | Request course details |
 | `student/my-campus/track-external-admission.feature` | STU-EXTERNAL-TRACK | student | @ui-verified | Track an external admission or certificate return |
 | `student/my-campus/view-benefits.feature` | STU-HUB-BENEFITS | student | @missing-ui | View eligible current benefits |
-| `student/my-campus/view-certificates.feature` | STU-HUB-CERTS | student | @missing-ui | View earned certificates |
+| `student/my-campus/view-certificates.feature` | STU-HUB-CERTS | student | @ui-verified | View earned certificates |
 | `student/nila/ask-question.feature` | STU-NILA-ASK | student | @ui-verified | Ask NILA a question |
 | `student/nila/choose-language.feature` | STU-NILA-LANG | student | @ui-verified | Choose NILA response language |
-| `student/nila/request-human.feature` | STU-NILA-HUMAN | student | @missing-ui | Send an unanswered question for review |
+| `student/nila/request-human.feature` | STU-NILA-HUMAN | student | @ui-verified | Send an unanswered question for review |
 | `student/passport/edit-from-passport.feature` | STU-PASSPORT-EDIT | student | @ui-verified | Edit profile from the passport |
 | `student/passport/fix-missing-item.feature` | STU-PASSPORT-FIX | student | @ui-verified | Fix a missing passport item |
 | `student/passport/open-application-timeline.feature` | STU-PASSPORT-TRACKER | student | @ui-verified | Open an application timeline from the passport |
 | `student/passport/print-passport.feature` | STU-PASSPORT-PRINT | student | @ui-verified | Print the passport |
 | `student/passport/view-passport.feature` | STU-PASSPORT-VIEW | student | @ui-verified | View the admission passport |
 | `student/profile/discard-profile-edits.feature` | STU-PROFILE-CANCEL | student | @ui-verified | Discard unsaved profile edits |
-| `student/profile/grant-lead-consent.feature` | STU-CONSENT-GRANT | student | @missing-ui | Authorise specific assistance |
+| `student/profile/grant-lead-consent.feature` | STU-CONSENT-GRANT | student | @ui-verified | Authorise specific assistance |
 | `student/profile/open-support-link.feature` | STU-PROFILE-SUPPORT | student | @ui-verified | Open support from the profile |
-| `student/profile/revoke-lead-consent.feature` | STU-CONSENT-REVOKE | student | @missing-ui | Revoke future sharing |
+| `student/profile/revoke-lead-consent.feature` | STU-CONSENT-REVOKE | student | @ui-verified | Revoke future sharing |
 | `student/profile/save-profile.feature` | STU-PROFILE-SAVE | student | @ui-verified | Save profile changes |
 | `student/profile/view-profile.feature` | STU-PROFILE-VIEW | student | @ui-verified | View profile sections |
 | `student/student-id/view-student-id.feature` | STU-ID-VIEW | student | @ui-verified | View the digital student ID |
@@ -352,7 +352,7 @@ tests live in `TRACEABILITY.md`. Every file on disk is listed here.
 | `support/external-admissions/review-claim.feature` | SUP-EXTERNAL-REVIEW | support | @ui-verified | Review an external admission |
 | `support/external-disputes/view-disputes.feature` | SUP-EXTDISPUTE-VIEW | support | @ui-verified | View external admission disputes |
 | `support/grievances/resolve-grievance.feature` | SUP-GRIEVANCE-RESOLVE | support | @ui-verified | Resolve an academic grievance |
-| `support/grievances/triage-sensitive.feature` | SUP-GRV-TRIAGE | support | @missing-ui | Triage a sensitive report |
+| `support/grievances/triage-sensitive.feature` | SUP-GRV-TRIAGE | support | @ui-verified | Triage a sensitive report |
 | `support/guides/approve-verification.feature` | SUP-GUIDE-APPROVE | support | @ui-verified | Approve a guide verification |
 | `support/guides/create-guide.feature` | SUP-GUIDE-CREATE | support | @ui-verified | Create a guide account |
 | `support/guides/delete-guide.feature` | SUP-GUIDE-DELETE | support | @ui-verified | Delete a guide |
