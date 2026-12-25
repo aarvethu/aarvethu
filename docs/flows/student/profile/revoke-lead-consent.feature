@@ -1,4 +1,4 @@
-@flow:STU-CONSENT-REVOKE @role:student @missing-ui
+@flow:STU-CONSENT-REVOKE @role:student @ui-verified
 Feature: Revoke future sharing
   Background:
     Given I am signed in with the authorised student role and open Profile → consent centre

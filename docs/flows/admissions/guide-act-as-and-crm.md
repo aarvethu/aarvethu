@@ -51,7 +51,7 @@ A guide creates/tracks an application on behalf of a consented student.
 
 ## Actors and permissions
 Guide acts only for its own acquired/consented students; student consent is
-required and server-checked. Student retains ownership of the application.
+required and server-checked; the student retains ownership.
 Guide routes (`/api/guide/*` in `guide/handler.go`): CRM
 (`/crm`, `/crm/{id}/stage`, `/crm/{id}/follow-up`, `/crm/{id}/notes`,
 `/crm/{id}/timeline`, `/crm/{id}/profile`, `/crm/{id}/notify-payment`,
@@ -75,18 +75,26 @@ application through the admissions service, advances `forms → submitted`,
 records the stage log, and publishes guide-CRM and student notification events.
 
 ## Edge cases and refusals
-Missing consent/grant (`active student access grant required`), wrong stage,
-crm row absent, wrong role, or cross-guide access is refused; no silent
-ownership transfer.
+Missing consent/grant (`active student access grant required`), wrong stage, absent
+crm row, wrong role or cross-guide access is refused; no silent ownership transfer.
 
 ## Data and side effects
 `admissions.applications`, `crm.leads`, `crm.crm_students`,
 `crm.crm_stage_log`, guide CRM rows, notifications, audit.
 
 ## Verification
-- Tests on disk: `server/internal/domain/guide/service_test.go`.
-- Verify command: `make verify`.
-- Not verified: deep trace and run pending (`last_verified: null`).
+- Tests on disk: `server/internal/domain/guide/service_test.go`,
+  `server/internal/integration/v4ops/student_consent_test.go`.
+- Consent routes (`student/consent_handler.go`): `GET /api/student/consents`,
+  `POST .../grant`, `POST .../revoke`; state is `crm.access_grants` with same-tx
+  `system.audit_log` (`student.consent.grant` / `student.consent.revoke`).
+- Verify command: `make verify`; deep trace/run pending (`last_verified: null`).
+
+## Open gaps
+- Revoke does not stop `call` reveal for `guidance_request_id` leads (095 still
+  treats them as consented after `access_grants` revoke).
+- College permission consent has no table or gate; only guide grants exist.
+- `access_grants` stores no scope metadata; duration is the fixed 7-day window.
 
 ## Out of scope / not permission for
 Does not permit acting without recorded consent or bypassing ownership/RLS.
