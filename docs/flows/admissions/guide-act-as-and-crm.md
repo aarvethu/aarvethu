@@ -91,10 +91,9 @@ crm row, wrong role or cross-guide access is refused; no silent ownership transf
 - Verify command: `make verify`; deep trace/run pending (`last_verified: null`).
 
 ## Open gaps
-- Revoke does not stop `call` reveal for `guidance_request_id` leads (095 still
-  treats them as consented after `access_grants` revoke).
 - College permission consent has no table or gate; only guide grants exist.
 - `access_grants` stores no scope metadata; duration is the fixed 7-day window.
+- `crm.fn_guide_reveal_contact` checks explicit revocation (`granted = false` or `revoked_at IS NOT NULL`) only and does not read `access_grants.expires_at`, so the 7-day consent window is not enforced at reveal time.
 
 ## Out of scope / not permission for
 Does not permit acting without recorded consent or bypassing ownership/RLS.

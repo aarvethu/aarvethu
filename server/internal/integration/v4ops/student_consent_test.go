@@ -447,3 +447,161 @@ func TestStudentLeadConsent(t *testing.T) {
 		t.Fatalf("final active=%v but audit deltas grant=%d revoke=%d are inconsistent", finalActive, gDelta, rDelta)
 	}
 }
+
+// TestGuidanceRequestRevokeBlocksContactReveal pins migration 141: a guidance
+// request does not create an access_grants row, so its lead is revealable
+// before any revoke; once the student revokes profile access the same lead is
+// refused, re-granting restores it, and unrelated guide/student pairs stay
+// denied.
+func TestGuidanceRequestRevokeBlocksContactReveal(t *testing.T) {
+	s := harness.Start(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	suffix := harness.Unique(t)
+	studentMobile := "9" + suffix[len(suffix)-9:]
+	insertUser := func(role, tag string) (id, email string) {
+		email = fmt.Sprintf("gr-%s-%s@example.test", tag, suffix)
+		var sid, cid any
+		if role == "student" {
+			sid = "ARV-STU-GR-" + tag + "-" + suffix
+		}
+		err := s.Pool.QueryRow(ctx, `
+			INSERT INTO platform.users (email, password_hash, role, name, mobile, student_id, college_id)
+			VALUES ($1, 'x', $2::user_role, $3, NULLIF($4, ''), NULLIF($5, ''), NULLIF($6, '')::uuid)
+			RETURNING id::text`, email, role, "GR "+tag, "", sid, cid).Scan(&id)
+		if err != nil {
+			t.Fatalf("insert %s user %s: %v", role, tag, err)
+		}
+		return id, email
+	}
+	studentA, studentAEmail := insertUser("student", "a")
+	studentB, studentBEmail := insertUser("student", "b")
+	guideID, guideEmail := insertUser("guide", "g")
+	guide2ID, guide2Email := insertUser("guide", "g2")
+	for _, g := range []struct{ id, tag string }{{guideID, "g"}, {guide2ID, "g2"}} {
+		if _, err := s.Pool.Exec(ctx, `
+			INSERT INTO crm.guide_profiles (user_id, display_name) VALUES ($1, $2)`,
+			g.id, "GR Guide "+g.tag+" "+suffix); err != nil {
+			t.Fatalf("insert guide profile %s: %v", g.tag, err)
+		}
+	}
+	defer func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cleanupCancel()
+		_, _ = s.Pool.Exec(cleanupCtx, `DELETE FROM platform.users WHERE id IN ($1,$2,$3,$4)`,
+			studentA, studentB, guideID, guide2ID)
+	}()
+
+	var grID string
+	if err := s.Pool.QueryRow(ctx, `
+		INSERT INTO crm.guidance_requests (student_id, student_name, student_email, student_mobile, guide_id, fee_credits)
+		VALUES ($1, 'GR Student A', $2, $3, $4, 0)
+		RETURNING id::text`, studentA, studentAEmail, studentMobile, guideID).Scan(&grID); err != nil {
+		t.Fatalf("insert guidance request: %v", err)
+	}
+	var leadID string
+	if err := s.Pool.QueryRow(ctx, `
+		INSERT INTO crm.leads (student_id, student_email, student_name, source, price_credits, guidance_request_id)
+		VALUES ($1, $2, 'GR Student A', 'guidance_request', 0, $3)
+		RETURNING id::text`, studentA, studentAEmail, grID).Scan(&leadID); err != nil {
+		t.Fatalf("insert guidance lead: %v", err)
+	}
+	if _, err := s.Pool.Exec(ctx, `
+		INSERT INTO crm.lead_acquisitions (lead_id, guide_id, price_credits) VALUES ($1, $2, 0)`,
+		leadID, guideID); err != nil {
+		t.Fatalf("insert guidance lead acquisition: %v", err)
+	}
+	// Student A also has no grant row yet, matching a fresh guidance request.
+	var grantsBefore int
+	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM crm.access_grants WHERE student_id = $1 AND guide_id = $2`,
+		studentA, guideID).Scan(&grantsBefore); err != nil {
+		t.Fatalf("count grants before: %v", err)
+	}
+	if grantsBefore != 0 {
+		t.Fatalf("precondition: grants before = %d, want 0 (guidance request creates no grant)", grantsBefore)
+	}
+
+	tokA := mintVerifiedStudentToken(t, studentA, studentAEmail)
+	tokB := mintVerifiedStudentToken(t, studentB, studentBEmail)
+	guideTok := mintToken(t, guideID, guideEmail, "guide", time.Now().Add(time.Hour))
+	guide2Tok := mintToken(t, guide2ID, guide2Email, "guide", time.Now().Add(time.Hour))
+	grantPath := "/api/student/consents/grant"
+	revokePath := "/api/student/consents/revoke"
+	contactPath := "/api/guide/leads/" + leadID + "/contact"
+	grantBody := []byte(`{"guide_id":"` + guideID + `"}`)
+	revokeBody := []byte(`{"guide_id":"` + guideID + `"}`)
+	contactBody := []byte(`{"kind":"call"}`)
+	contactUnlocks := func() int {
+		return s.Count(t, `SELECT count(*) FROM crm.contact_unlocks WHERE lead_id = $1`, leadID)
+	}
+	revealContact := func(tok string) *harness.Response {
+		return call(t, s, http.MethodPost, contactPath, tok, contactBody)
+	}
+
+	// 1. Before any revoke, the guidance-request lead is revealable even with no
+	// access_grants row (guidance requests never create one).
+	res := revealContact(guideTok)
+	if res.Status != http.StatusOK || !strings.Contains(string(res.Body), studentMobile) {
+		t.Fatalf("guidance lead before revoke status=%d body=%s, want 200 with mobile", res.Status, res.Body)
+	}
+	if n := contactUnlocks(); n != 1 {
+		t.Fatalf("contact unlocks before revoke = %d, want 1", n)
+	}
+
+	// Active grant still permits reveal.
+	if res := call(t, s, http.MethodPost, grantPath, tokA, grantBody); res.Status != http.StatusOK {
+		t.Fatalf("grant status = %d body=%s", res.Status, res.Body)
+	}
+	if res := revealContact(guideTok); res.Status != http.StatusOK || !strings.Contains(string(res.Body), studentMobile) {
+		t.Fatalf("guidance lead with active grant status=%d body=%s, want 200 with mobile", res.Status, res.Body)
+	}
+
+	// 2. Revoking profile access immediately blocks the same guidance lead.
+	if res := call(t, s, http.MethodPost, revokePath, tokA, revokeBody); res.Status != http.StatusOK {
+		t.Fatalf("revoke status = %d body=%s", res.Status, res.Body)
+	}
+	unlocksAfterRevoke := contactUnlocks()
+	if res := revealContact(guideTok); res.Status == http.StatusOK || strings.Contains(string(res.Body), studentMobile) {
+		t.Fatalf("guidance lead after revoke status=%d body=%s, want refusal without mobile", res.Status, res.Body)
+	}
+	if n := contactUnlocks(); n != unlocksAfterRevoke {
+		t.Fatalf("contact unlocks after revoked reveal = %d, want %d", n, unlocksAfterRevoke)
+	}
+
+	// 3. Re-granting restores reveal cleanly.
+	if res := call(t, s, http.MethodPost, grantPath, tokA, grantBody); res.Status != http.StatusOK {
+		t.Fatalf("re-grant status = %d body=%s", res.Status, res.Body)
+	}
+	if res := revealContact(guideTok); res.Status != http.StatusOK || !strings.Contains(string(res.Body), studentMobile) {
+		t.Fatalf("guidance lead after re-grant status=%d body=%s, want 200 with mobile", res.Status, res.Body)
+	}
+	if n := contactUnlocks(); n != unlocksAfterRevoke+1 {
+		t.Fatalf("contact unlocks after re-grant = %d, want %d", n, unlocksAfterRevoke+1)
+	}
+
+	// 4. Cross-tenant: an unrelated guide cannot reveal this lead, and an
+	// unrelated student's non-guidance lead with no grant stays refused.
+	if res := revealContact(guide2Tok); res.Status == http.StatusOK || strings.Contains(string(res.Body), studentMobile) {
+		t.Fatalf("unrelated guide reveal status=%d body=%s, want refusal", res.Status, res.Body)
+	}
+	var leadB string
+	if err := s.Pool.QueryRow(ctx, `
+		INSERT INTO crm.leads (student_id, student_email, student_name, source, price_credits)
+		VALUES ($1, $2, 'GR Student B', 'profile_view', 10)
+		RETURNING id::text`, studentB, studentBEmail).Scan(&leadB); err != nil {
+		t.Fatalf("insert student B lead: %v", err)
+	}
+	if _, err := s.Pool.Exec(ctx, `
+		INSERT INTO crm.lead_acquisitions (lead_id, guide_id, price_credits) VALUES ($1, $2, 10)`,
+		leadB, guideID); err != nil {
+		t.Fatalf("insert student B lead acquisition: %v", err)
+	}
+	if res := call(t, s, http.MethodPost, "/api/guide/leads/"+leadB+"/contact", guideTok, contactBody); res.Status == http.StatusOK {
+		t.Fatalf("ungranted unrelated lead reveal status=%d body=%s, want refusal", res.Status, res.Body)
+	}
+	// Student B cannot revoke or grant on Student A's consent.
+	if res := call(t, s, http.MethodPost, revokePath, tokB, revokeBody); res.Status != http.StatusNotFound {
+		t.Fatalf("student B revoke status = %d, want 404", res.Status)
+	}
+}
