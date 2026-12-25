@@ -20,6 +20,15 @@ var legalStages = map[string]map[string]bool{
 	"locked": {"won": true, "lost": true}, "won": {}, "lost": {},
 }
 
+// checkConversionTransition blocks marking a student won unless a confirmed
+// application or approved external admission backs the conversion.
+func checkConversionTransition(stage string, verified bool) error {
+	if stage == "won" && !verified {
+		return phttp.NewBadRequest("conversion requires a verified admission")
+	}
+	return nil
+}
+
 func (s *Service) CRM(ctx context.Context, tx pgx.Tx, guideID string) ([]CRMStudent, error) {
 	return s.repo.ListCRM(ctx, tx, guideID)
 }
@@ -72,6 +81,15 @@ func (s *Service) MoveStage(ctx context.Context, tx pgx.Tx, guideID, email, id, 
 	}
 	if !legalStages[current.Stage][stage] {
 		return nil, phttp.NewBadRequest("illegal CRM stage transition")
+	}
+	if stage == "won" {
+		verified, err := s.repo.HasVerifiedConversion(ctx, tx, guideID, id)
+		if err != nil {
+			return nil, err
+		}
+		if err := checkConversionTransition(stage, verified); err != nil {
+			return nil, err
+		}
 	}
 	reason, err = normalizeFollowUpReason(reason)
 	if err != nil {
