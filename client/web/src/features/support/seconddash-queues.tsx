@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { StudentCard } from '@/components/ui/student-card';
 import { EmptyState, Btn, TInput } from '@/components/ui';
 import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { C, T } from '@/lib/tokens';
 import { api } from '@/lib/api-client';
 import {
@@ -113,6 +114,49 @@ function GrievanceTriageControls({ id }: { id: string }) {
   );
 }
 
+function GrievanceEscalationReview() {
+  const qc = useQueryClient();
+  const esc = useQuery({ queryKey: ['admin-grievance-escalations'], queryFn: () => api<{ escalations: any[] }>('/admin/grievance-escalations') });
+  const [error, setError] = useState('');
+  const review = async (id: string, decision: 'upheld' | 'declined') => {
+    setError('');
+    try {
+      await api(`/admin/grievance-escalations/${id}/review`, {
+        method: 'POST',
+        body: JSON.stringify({ decision, owner: '', due_at: '', note: '', external_authority: '', external_delivery_claimed: false }),
+      });
+      await qc.invalidateQueries({ queryKey: ['admin-grievance-escalations'] });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not review the escalation.');
+    }
+  };
+  const rows = esc.data?.escalations ?? [];
+  if (rows.length === 0) return null;
+  return (
+    <div className="space-y-2">
+      <h2 className="text-sm font-bold uppercase tracking-wide" style={{ color: C.faint }}>Escalation reviews</h2>
+      {error && <p className="text-sm text-[#991B1B]">{error}</p>}
+      {rows.map((e) => (
+        <div key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">{e.destination} · {e.status}</p>
+            <p className="truncate text-xs text-slate-600">{e.note || 'No note'} · due {e.due_at || 'unset'}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <StatusBadge status={e.status} />
+            {e.status !== 'reviewed' && (
+              <>
+                <Btn size="sm" className="min-h-[40px] sm:min-h-[32px]" onClick={() => review(e.id, 'upheld')}>Uphold</Btn>
+                <Btn size="sm" variant="outline" className="min-h-[40px] sm:min-h-[32px]" onClick={() => review(e.id, 'declined')}>Decline</Btn>
+              </>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function GrievanceQueuePanel() {
   const qc = useQueryClient();
   const [statusFilter, setStatusFilter] = useState('');
@@ -178,6 +222,7 @@ export function GrievanceQueuePanel() {
         </button>
       </div>
       {error && <p className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      <GrievanceEscalationReview />
       {isLoading ? (
         <StudentSkeleton className="h-28 rounded-[32px]" />
       ) : rows.length === 0 ? (
@@ -242,6 +287,10 @@ export function NilaReviewPanel() {
   const [newQ, setNewQ] = useState('');
   const [newA, setNewA] = useState('');
   const [newCat, setNewCat] = useState('');
+  const [view, setView] = useState<'human' | 'kb'>('human');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 20;
 
   const queue = useQuery({
     queryKey: ['support-nila-unanswered'],
@@ -301,13 +350,39 @@ export function NilaReviewPanel() {
     onError: (e: Error) => setError(e.message || 'Could not save the knowledge entry.'),
   });
 
-  const pending = queue.data?.items ?? [];
-  const entries = kb.data?.items ?? [];
+  const q = search.trim().toLowerCase();
+  const pending = (queue.data?.items ?? []).filter((p) => !q || p.question.toLowerCase().includes(q));
+  const entries = (kb.data?.items ?? []).filter((e) => !q || e.question.toLowerCase().includes(q) || e.answer.toLowerCase().includes(q));
+  const human = humanQueue.data?.items ?? [];
+  const pageItems = <T,>(items: T[], p: number) => items.slice((p - 1) * PAGE_SIZE, p * PAGE_SIZE);
+  const pagedEntries = pageItems(entries, page);
+  const pagedPending = pageItems(pending, page);
+  const pagedHuman = pageItems(human, page);
+  const totalRows = view === 'human' ? human.length + pending.length : entries.length;
+  const pages = Math.max(1, Math.ceil(totalRows / PAGE_SIZE));
 
   return (
     <div className="space-y-4">
       {error && <p className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div className="flex gap-2">
+          {([['human', 'Human Requests'], ['kb', 'KB Entries']] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => { setView(key); setPage(1); }}
+              className={`min-h-[40px] rounded-xl px-3 text-sm font-semibold ${view === key ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <TInput value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search questions" aria-label="Search NILA questions" className="sm:max-w-xs" />
+      </div>
+
+      {view === 'human' && (
+      <>
       <h2 className="text-sm font-bold uppercase tracking-wide" style={{ color: C.faint }}>
         Human review requests (student consented)
       </h2>
@@ -319,11 +394,11 @@ export function NilaReviewPanel() {
           description="Redacted questions students asked to send to Support appear here."
         />
       ) : (
-        (humanQueue.data?.items ?? []).map((h) => (
+        pagedHuman.map((h) => (
           <StudentCard key={h.id} className="space-y-1">
             <p className="text-sm font-semibold" style={{ color: T.trust }}>{h.question}</p>
-            <p className="text-[11px]" style={{ color: C.faint }}>
-              {h.reference} · {h.status === 'pending' ? 'Waiting for review' : 'In review'} · {h.created_at}
+            <p className="flex flex-wrap items-center gap-2 text-[11px]" style={{ color: C.faint }}>
+              {h.reference} · <StatusBadge status={h.status} /> · {h.created_at}
             </p>
           </StudentCard>
         ))
@@ -337,7 +412,7 @@ export function NilaReviewPanel() {
       ) : pending.length === 0 ? (
         <EmptyState title="No pending NILA questions" description="Unmatched student questions appear here." />
       ) : (
-        pending.map((p) => {
+        pagedPending.map((p) => {
           const draft = drafts[p.id] ?? { answer: '', category: '' };
           return (
             <StudentCard key={p.id} className="space-y-2">
@@ -375,7 +450,11 @@ export function NilaReviewPanel() {
           );
         })
       )}
+      </>
+      )}
 
+      {view === 'kb' && (
+      <>
       <h2 className="text-sm font-bold uppercase tracking-wide" style={{ color: C.faint }}>
         Add knowledge entry
       </h2>
@@ -413,7 +492,7 @@ export function NilaReviewPanel() {
       ) : entries.length === 0 ? (
         <EmptyState title="Knowledge base is empty" description="Import the CSV or add an entry above." />
       ) : (
-        entries.map((e) => (
+        pagedEntries.map((e) => (
           <details key={e.id} className="rounded-2xl bg-lumina-muted/40 p-3">
             <summary className="cursor-pointer text-sm font-semibold" style={{ color: T.trust }}>
               {e.question}
@@ -421,6 +500,16 @@ export function NilaReviewPanel() {
             <p className="mt-2 whitespace-pre-line text-sm" style={{ color: C.body }}>{e.answer}</p>
           </details>
         ))
+      )}
+      </>
+      )}
+
+      {pages > 1 && (
+        <div className="flex items-center justify-between gap-2">
+          <Btn size="sm" variant="ghost" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Previous</Btn>
+          <span className="text-sm tabular-nums text-slate-600">Page {page} of {pages}</span>
+          <Btn size="sm" variant="ghost" disabled={page >= pages} onClick={() => setPage((p) => Math.min(pages, p + 1))}>Next</Btn>
+        </div>
       )}
     </div>
   );
