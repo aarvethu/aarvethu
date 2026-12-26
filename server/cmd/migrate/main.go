@@ -820,7 +820,10 @@ func needsSuperuser(base string) bool {
 		// 144 alters owner-owned FORCE-RLS tables (partner_requests,
 		// guide_profiles, colleges, grievance_escalations, guidance_requests)
 		// and creates FORCE-RLS tables; only their owner may do so.
-		base == "144_v4_wave1_ops_actions.sql"
+		base == "144_v4_wave1_ops_actions.sql" ||
+		// 145 creates FORCE-RLS tables in the owner-owned system schema with
+		// SECURITY DEFINER functions reassigned to neondb_owner.
+		base == "145_v4_wave2_partner_onboarding.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters
