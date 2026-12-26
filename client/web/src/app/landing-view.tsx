@@ -323,7 +323,7 @@ export default function LandingView({
                 />
                 <button
                   onClick={goSearch}
-                  className="h-12 shrink-0 rounded-full px-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-white bg-ed-orange hover:bg-ed-orange-deep transition w-full md:w-auto"
+                  className="h-12 shrink-0 rounded-full px-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-[#0F1B3D] bg-ed-orange hover:bg-ed-orange-deep transition w-full md:w-auto"
                 >
                   Search
                   <I.ArrowR size={15} />
@@ -332,7 +332,7 @@ export default function LandingView({
             </div>
 
             <div className="mt-5 flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-medium text-ed-soft">Trending:</span>
+              <span className="font-medium text-ed-ink">Trending:</span>
               {TRENDING.map((chip) => (
                 <button
                   key={chip}
@@ -389,7 +389,7 @@ export default function LandingView({
             </div>
             <button
               onClick={() => router.push('/partner/founding100')}
-              className="shrink-0 h-12 rounded-full px-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition hover:opacity-90"
+              className="shrink-0 h-12 rounded-full px-6 flex items-center justify-center gap-1.5 text-sm font-semibold text-[#0F1B3D] transition hover:opacity-90"
               style={{ background: T.action }}
             >
               Partner With Us
@@ -678,7 +678,7 @@ export default function LandingView({
             <div className="flex justify-center p-6 sm:px-10 sm:py-8">
               <button
                 onClick={() => router.push('/search')}
-                className="h-12 shrink-0 rounded-full px-8 flex items-center justify-center gap-2 text-sm font-semibold text-white shadow-lg transition hover:opacity-90"
+                className="h-12 shrink-0 rounded-full px-8 flex items-center justify-center gap-2 text-sm font-semibold text-[#0F1B3D] shadow-lg transition hover:opacity-90"
                 style={{ background: T.action }}
               >
                 Explore Colleges

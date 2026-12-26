@@ -136,7 +136,7 @@ export const LegalDocPage: React.FC<{ docKey: LegalDocType }> = ({ docKey }) => 
             <p className="mt-3 max-w-2xl text-base leading-relaxed text-ed-body">{meta.lead}</p>
             {data && (
               <div className="mt-6 flex flex-wrap gap-2 text-xs font-semibold">
-                <span className="rounded-full bg-ed-mint px-3 py-1.5 text-ed-mint-ink">● Current version</span>
+                <span className="rounded-full bg-[#D3F1E3] px-3 py-1.5 text-[#064E3B]">● Current version</span>
                 <span className="rounded-full border border-ed-line bg-ed-paper px-3 py-1.5 text-ed-body">Version {data.version}</span>
                 <span className="rounded-full border border-ed-line bg-ed-paper px-3 py-1.5 text-ed-body">Effective {data.effective_date}</span>
               </div>

@@ -6,6 +6,18 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-26 — Legal footer AA contrast
+
+**Request.** Fix low-contrast legal footer and version pill found by the Wave 1C verification probe.
+
+**Files.** `client/web/src/components/site-footer.tsx`, `client/web/src/components/legal-doc-page.tsx`, `client/web/src/app/landing-view.tsx`, `client/web/src/components/landing-college-tabs.tsx`.
+
+**What.** Footer legal lines `#5C6579` → `#E2E8F0` (light text on the near-black `#0A0A0A` footer); the "Current version" pill uses `#064E3B` on `#D3F1E3`; landing Search / Partner With Us / Explore Colleges text and active category tab use `#0F1B3D` on orange; hero "Trending:" label uses `text-ed-ink`.
+
+**Preserved.** Layout, copy and links unchanged.
+
+---
+
 ## 2026-12-26 — Wave 1 closeout: open screens and audit fixes
 
 **Request.** Close the remaining Wave 1 screens and audit gaps before the clone-DB and 6-viewport verification probe.
