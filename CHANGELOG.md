@@ -6,6 +6,34 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-26 — Wave 2 partner onboarding schema (migration 145)
+
+**Request.** Wave 2.1: schema for PUB-REQ-ACTIVATE, PUB-REQ-CORRECT and the four PUB-APPLY-* flows.
+
+**Files.** `server/migrations/145_v4_wave2_partner_onboarding.sql`, `server/internal/platform/db/schema_v4_wave2.go`, `server/cmd/migrate/main.go`, `server/cmd/migrate/main_test.go`.
+
+**What.** Adds `system.partner_applications`, `system.partner_application_revisions`, `system.partner_invite_redemptions` (FORCE RLS, admin-only direct access) plus SECURITY DEFINER functions `fn_submit_partner_application`, `fn_resubmit_partner_application` (one current correction token, new revision, replay → `used`) and `fn_redeem_partner_invite` (one redemption per request; wrong role/replay/expired safe).
+
+**Why.** Partner onboarding needs versioned applications, correction resubmission and one-time activation behind unauthenticated routes.
+
+**Preserved.** All existing partner-request tables, policies and routes unchanged; migration is additive.
+
+---
+
+## 2026-12-26 — Wave 1C live probe touch-target fixes
+
+**Request.** Run the 1C.4 live 5-role probe at 390px and 1280px and fix real failures.
+
+**Files.** `client/web/src/components/role-shell.tsx`, `client/web/src/features/student/search.tsx`, `client/web/src/features/admin/partners-panel.tsx`, `client/web/src/features/admin/audit-log-panel.tsx`.
+
+**What.** Sidebar close button is 40px on mobile (`sm:h-8 sm:w-8` desktop); `/colleges` search input gets `min-h-[40px] sm:min-h-[32px]`; admin partner website links and partner reorder arrow buttons get a 40px mobile hit area; audit-log filters drop `size="sm"` so selects are 40px tall.
+
+**Why.** Mobile touch targets below 40px found by the live geometry probe. Re-verified live at 390 and 1280: `inpH=40`, close button 40×40, partner links 40px, audit-log selects 44px, reorder buttons and partner links 0 sub-40px, 0 horizontal overflow.
+
+**Preserved.** No copy, routes, payloads, validation or policy changed.
+
+---
+
 ## 2026-12-26 — Wave 1C contrast, overflow and topY gaps
 
 **Request.** Close the remaining Wave 1C findings: orange/shared control contrast, 10 editorial low-contrast routes, decorative inner overflow, desktop legal topY 232–318px and touch heuristics.

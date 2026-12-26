@@ -174,7 +174,7 @@ export function StudentSearch() {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && goSearch()}
               placeholder="Search by college name, course or location…"
-              className="flex-1 outline-none text-sm py-2 bg-transparent min-w-0"
+              className="flex-1 outline-none text-sm py-2 bg-transparent min-w-0 min-h-[40px] sm:min-h-[32px]"
               style={{ color: T.ink }}
             />
           </div>

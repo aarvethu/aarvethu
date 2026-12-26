@@ -227,7 +227,7 @@ export function RoleShell({
           )}
           <button
             onClick={() => (isMobile ? setMobileNavOpen(false) : setCollapsed(!collapsed))}
-            className={`aur-interactive flex items-center justify-center rounded-lg h-8 w-8 border ${sidebarCollapsed ? 'mx-auto' : ''}`}
+            className={`aur-interactive flex items-center justify-center rounded-lg h-10 w-10 sm:h-8 sm:w-8 border ${sidebarCollapsed ? 'mx-auto' : ''}`}
             aria-label={isMobile ? 'Close sidebar' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={isMobile ? mobileNavOpen : !collapsed}
             style={{ background: 'hsl(var(--lumina-card) / 0.95)', color: 'hsl(var(--lumina-foreground))', borderColor: 'hsl(var(--lumina-border))' }}
