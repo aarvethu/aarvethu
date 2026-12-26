@@ -6,6 +6,20 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-26 — Wave 1 Commit E: Admin analytics/incidents and Support queue badges
+
+**Request.** Finish Admin analytics range pills + trend chart, incidents QA-noise toggle, and Support queue StatusBadge/KYC drawer gaps.
+
+**Files.** `client/web/src/features/admin/admin-area.tsx`, `client/web/src/features/admin/incidents-panel.tsx`, `client/web/src/features/support/batch3-queues.tsx`, `client/web/src/features/support/guides-panel.tsx`, `client/web/src/features/support/ops-queues.tsx`, `client/web/src/features/support/seconddash-queues.tsx`.
+
+**What.** Analytics tab adds 7d/30d/90d/All pills computed from real application timestamps and a `MiniBarChart` trend; incidents gains a "Hide QA noise" toggle and `StatusBadge` severity/source/status; Support guides, dispute, grievance and queue badges move to shared `StatusBadge`; KYC queue adds a slide-over document details drawer backed by the existing verify/reject action; guides header row uses the shared justify-between layout.
+
+**Why.** Closes the remaining Admin 36-tab and Support queue standardization items in Wave 1.
+
+**Preserved.** Existing API calls, permissions, statuses and copy; no DB or schema change.
+
+---
+
 ## 2026-12-26 — Wave 1 Commit D: partner request corrections, resend invite, admin overview queues
 
 **Request.** Wire ADM-REQ-CORRECT and ADM-REQ-RESEND and finish the Admin overview queue layout.

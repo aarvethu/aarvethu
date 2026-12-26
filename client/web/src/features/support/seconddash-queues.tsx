@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { StudentCard } from '@/components/ui/student-card';
 import { EmptyState, Btn, TInput } from '@/components/ui';
-import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
+import { StudentSkeleton } from '@/components/ui/student-feedback';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { C, T } from '@/lib/tokens';
 import { api } from '@/lib/api-client';
@@ -232,9 +232,7 @@ export function GrievanceQueuePanel() {
           <StudentCard key={g.id} className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold" style={{ color: T.trust }}>{g.subject}</p>
-              <StudentBadge variant={g.status === 'resolved' || g.status === 'closed' ? 'success' : 'warning'}>
-                {g.status}
-              </StudentBadge>
+              <StatusBadge status={g.status} />
             </div>
             <p className="text-xs" style={{ color: C.faint }}>
               {g.student_email} · {g.created_at} · {g.has_attachment ? 'has attachment' : 'no attachment'}

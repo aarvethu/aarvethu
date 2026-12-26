@@ -6,7 +6,6 @@ import { useState } from 'react';
 import { StudentCard } from '@/components/ui/student-card';
 import { EmptyState } from '@/components/ui';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
-import { StudentBadge } from '@/components/ui/student-feedback';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Btn, TInput } from '@/components/ui';
 import { T, C } from '@/lib/tokens';
@@ -19,6 +18,7 @@ const cardClass = 'space-y-3';
 export function KycQueuePanel() {
   const qc = useQueryClient();
   const [busy, setBusy] = useState('');
+  const [openDoc, setOpenDoc] = useState<any | null>(null);
   const { data, isLoading } = useQuery({
     queryKey: ['support-kyc-queue'],
     queryFn: () => api<{ documents: any[] }>('/support/queues/kyc'),
@@ -56,11 +56,33 @@ export function KycQueuePanel() {
               </p>
             </div>
             <div className="flex gap-2">
+              <Btn size="sm" onClick={() => setOpenDoc(d)}>Review</Btn>
               <Btn size="sm" disabled={busy === d.id} onClick={() => act(d.id, d.kind, true)}>Verify</Btn>
               <Btn size="sm" tone="danger" disabled={busy === d.id} onClick={() => act(d.id, d.kind, false)}>Reject</Btn>
             </div>
           </div>
         ))
+      )}
+      {openDoc && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/30" role="dialog" aria-modal="true" aria-label="KYC document details">
+          <div className="h-full w-full max-w-md overflow-y-auto bg-white p-4 shadow-xl">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <p className="text-sm font-bold" style={{ color: T.trust }}>Document details</p>
+              <Btn size="sm" onClick={() => setOpenDoc(null)}>Close</Btn>
+            </div>
+            <dl className="space-y-3 text-sm">
+              <div><dt className="text-xs" style={{ color: C.faint }}>Owner</dt><dd className="font-medium break-all">{openDoc.owner_email}</dd></div>
+              <div><dt className="text-xs" style={{ color: C.faint }}>Side</dt><dd className="capitalize">{openDoc.kind}</dd></div>
+              <div><dt className="text-xs" style={{ color: C.faint }}>Document type</dt><dd className="capitalize">{String(openDoc.document_type).replace(/_/g, ' ')}</dd></div>
+              <div><dt className="text-xs" style={{ color: C.faint }}>Submitted</dt><dd>{openDoc.created_at}</dd></div>
+              <div><dt className="text-xs" style={{ color: C.faint }}>Status</dt><dd><StatusBadge status={openDoc.status ?? 'pending'} /></dd></div>
+            </dl>
+            <div className="mt-5 flex gap-2">
+              <Btn size="sm" disabled={busy === openDoc.id} onClick={async () => { await act(openDoc.id, openDoc.kind, true); setOpenDoc(null); }}>Verify</Btn>
+              <Btn size="sm" tone="danger" disabled={busy === openDoc.id} onClick={async () => { await act(openDoc.id, openDoc.kind, false); setOpenDoc(null); }}>Reject</Btn>
+            </div>
+          </div>
+        </div>
       )}
     </StudentCard>
   );

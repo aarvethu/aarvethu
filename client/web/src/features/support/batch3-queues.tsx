@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { StudentCard } from '@/components/ui/student-card';
 import { EmptyState, Btn, TInput } from '@/components/ui';
-import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
+import { StudentSkeleton } from '@/components/ui/student-feedback';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { T, C } from '@/lib/tokens';
 import { api } from '@/lib/api-client';
 
@@ -74,7 +75,7 @@ export function DisputeQueuePanel() {
           <div key={d.id} className="space-y-2 rounded-2xl border p-3" style={{ borderColor: C.border }}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold" style={{ color: T.trust }}>{d.email} · ₹{d.amount}</p>
-              <StudentBadge variant="info">{d.status}</StudentBadge>
+              <StatusBadge status={d.status} />
             </div>
             <p className="text-[11px]" style={{ color: C.faint }}>{d.reference} · {d.reason}</p>
             <div className="flex gap-2">
@@ -255,7 +256,7 @@ export function ExternalDisputeQueuePanel({ mode = 'admin' }: { mode?: 'support'
                 <p className="text-sm font-semibold" style={{ color: T.trust }}>{d.college_name} · {d.course_label}</p>
                 <p className="text-[11px]" style={{ color: C.faint }}>{d.student_mobile} · disputed: {d.dispute_reason || 'no reason supplied'}</p>
               </div>
-              <StudentBadge variant="warning">{d.status?.replace(/_/g, ' ')}</StudentBadge>
+              <StatusBadge status={d.status} />
             </div>
             {mode === 'admin' ? (
               <>
