@@ -237,13 +237,13 @@ export default function AboutPage() {
               {items.map((item, i) => (
                 <li
                   key={item.title}
-                  className="grid grid-cols-[36px_1fr] gap-4 border-t border-ed-line py-5 sm:grid-cols-[36px_0.7fr_1.3fr]"
+                  className="grid grid-cols-[36px_1fr] gap-x-4 gap-y-2 border-t border-ed-line py-5 sm:grid-cols-[36px_0.7fr_1.3fr] sm:gap-4"
                 >
-                  <span className="pt-1 text-xs font-semibold text-ed-soft">
+                  <span className="pt-1 text-xs font-semibold text-ed-muted">
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   <h3 className="font-display text-lg font-semibold">{item.title}</h3>
-                  <p className="text-sm leading-relaxed text-ed-body">{item.description}</p>
+                  <p className="col-start-2 text-sm leading-relaxed text-ed-body sm:col-start-auto">{item.description}</p>
                 </li>
               ))}
             </ol>
@@ -254,7 +254,7 @@ export default function AboutPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
               {HOW_FEATURES.map((item, i) => (
                 <div key={item.title} className="flex items-center gap-3">
-                  <span className="text-xs text-ed-soft">0{i + 1}</span>
+                  <span className="text-xs text-ed-muted">0{i + 1}</span>
                   <span className="font-display text-lg font-semibold">{item.title}</span>
                   {i < 5 && <I.ArrowR size={14} className="text-ed-soft" />}
                 </div>

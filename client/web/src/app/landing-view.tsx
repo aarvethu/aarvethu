@@ -299,7 +299,7 @@ export default function LandingView({
                     onChange={(e) => setQ(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && goSearch()}
                     placeholder="Search colleges, courses, cities…"
-                    className="flex-1 outline-none text-sm py-2 bg-transparent min-w-0 text-ed-ink placeholder:text-ed-soft"
+                    className="flex-1 outline-none text-sm py-2 min-h-11 bg-transparent min-w-0 text-ed-ink placeholder:text-ed-muted"
                   />
                 </div>
                 <div className="hidden md:block w-px h-6 bg-ed-line" />
@@ -346,8 +346,8 @@ export default function LandingView({
           </div>
 
           {/* Right visual — admin-uploaded hero when present, else the bundled illustration */}
-          <div className="ed-rise ed-rise-2 relative">
-            <div className="absolute -inset-3 rotate-2 rounded-[2.5rem] bg-ed-butter opacity-80" />
+          <div className="ed-rise ed-rise-2 relative p-3">
+            <div className="absolute inset-3 rotate-2 rounded-[2.5rem] bg-ed-butter opacity-80" />
             <div className="relative overflow-hidden rounded-[2.25rem] border border-ed-line bg-ed-cream">
               <img src={heroUrl} alt="A student walking to campus with verified college cards floating around her" width={1280} height={1152} className="w-full h-full object-cover aspect-[10/9]" fetchPriority="high" />
             </div>
@@ -491,15 +491,15 @@ export default function LandingView({
                 {/* Floating scroll arrows — white circular chips pinned to the
                     rail's vertical middle. Both render whenever there is more than
                     one card; each is disabled + dimmed only when the rail cannot
-                    scroll that way (§6.1as addendum). -left-2/-right-2 parks each
-                    40px chip half in the card's 20px gutter so it clears the first
-                    card; the rgba border keeps it visible against white. */}
+                    scroll that way (§6.1as addendum). left-2/right-2 keeps each
+                    40px chip inside the rail so it never overflows its wrapper;
+                    the rgba border keeps it visible against white. */}
                 {colleges.length > 1 && (
                   <>
                     <button
                       onClick={() => railNav.canPrev && scroll(railRef, -1)}
                       disabled={!railNav.canPrev}
-                      className={`absolute -left-2 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full hidden md:flex items-center justify-center shadow-md transition ${
+                      className={`absolute left-2 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full hidden md:flex items-center justify-center shadow-md transition ${
                         railNav.canPrev ? 'hover:shadow-lg' : 'opacity-40 cursor-default'
                       }`}
                       style={{ background: '#fff', border: '1px solid rgba(0,0,0,0.12)' }}
@@ -511,7 +511,7 @@ export default function LandingView({
                     <button
                       onClick={() => railNav.canNext && scroll(railRef, 1)}
                       disabled={!railNav.canNext}
-                      className={`absolute -right-2 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full hidden md:flex items-center justify-center shadow-md transition ${
+                      className={`absolute right-2 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full hidden md:flex items-center justify-center shadow-md transition ${
                         railNav.canNext ? 'hover:shadow-lg' : 'opacity-40 cursor-default'
                       }`}
                       style={{ background: '#fff', border: '1px solid rgba(0,0,0,0.12)' }}

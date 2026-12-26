@@ -130,7 +130,7 @@ export const LegalDocPage: React.FC<{ docKey: LegalDocType }> = ({ docKey }) => 
     <EdPage>
       <header className="relative overflow-hidden pt-3 pb-8 md:pt-5 md:pb-10">
         <div className="ed-grain pointer-events-none absolute inset-0 opacity-60" />
-        <EdContainer className="relative grid items-center gap-10 lg:grid-cols-[1.4fr_1fr]">
+        <EdContainer className="relative grid items-start gap-10 lg:grid-cols-[1.4fr_1fr]">
           <div className="ed-rise">
             <h1 className="font-display text-3xl font-extrabold leading-[1.05] tracking-tight md:text-4xl">{meta.title}</h1>
             <p className="mt-3 max-w-2xl text-base leading-relaxed text-ed-body">{meta.lead}</p>

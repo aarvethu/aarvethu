@@ -35,8 +35,10 @@ const config: Config = {
           'blue-deep': '#0A2A6B',
           orange: '#FF6600',
           'orange-deep': '#E05500',
+          // Accessible orange text/icon colour on cream, peach and white (5.1:1 on peach).
+          'orange-ink': '#A63E00',
           mint: '#D3F1E3',
-          'mint-ink': '#0F7A52',
+          'mint-ink': '#0A5C3D',
           butter: '#FFEDB0',
           peach: '#FFE2CF',
           sky: '#DDE8FF',

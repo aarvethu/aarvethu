@@ -56,7 +56,7 @@ function ContactRow({
         {icon}
       </span>
       <span className="min-w-0">
-        <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-ed-soft">
+        <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-ed-muted">
           {label}
         </span>
         <span className="mt-0.5 block text-base font-semibold break-words text-ed-ink">
@@ -116,7 +116,7 @@ export default function ContactPage() {
         tone="mint"
         actions={
           <>
-            <a href={supportMailto} className="inline-flex h-12 items-center gap-2 rounded-full bg-ed-orange px-6 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgba(255,102,0,0.7)] transition-colors hover:bg-ed-orange-deep">
+            <a href={supportMailto} className="inline-flex h-12 items-center gap-2 rounded-full bg-ed-orange px-6 text-sm font-semibold text-ed-ink shadow-[0_10px_24px_-12px_rgba(255,102,0,0.7)] transition-colors hover:bg-ed-orange/90">
               <I.Mail size={16} /> Email support
             </a>
             <a href={`tel:${supportPhone}`} className="inline-flex h-12 items-center gap-2 rounded-full border border-ed-line bg-ed-paper px-6 text-sm font-semibold text-ed-ink transition-colors hover:border-ed-ink">

@@ -90,7 +90,7 @@ export function TopBar({
          {/* ===== Stable public right side — identical before and after login ===== */}
          <div className="flex items-center gap-3">
            <button
-             className={`md:hidden ${iconCls}`}
+             className={`md:hidden inline-flex min-h-11 min-w-11 items-center justify-center ${iconCls}`}
              onClick={onOpenMobileNav}
              aria-label="Open menu"
            >
@@ -122,7 +122,7 @@ export function TopBar({
            {session ? (
              <button
                onClick={() => router.push(homeMap[session.role] || '/')}
-               className="text-sm font-semibold px-4 py-2 rounded-full"
+               className="inline-flex min-h-11 items-center justify-center text-sm font-semibold px-5 rounded-full"
                style={{ background: T.action, color: T.ink }}
              >
                Dashboard
@@ -130,7 +130,7 @@ export function TopBar({
            ) : (
              <button
                onClick={onLogin}
-               className="text-sm font-semibold px-4 py-2 rounded-full"
+               className="inline-flex min-h-11 items-center justify-center text-sm font-semibold px-5 rounded-full"
                style={{ background: T.action, color: T.ink }}
              >
                Log in

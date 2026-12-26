@@ -35,7 +35,7 @@ const MONOGRAMS = [
   'bg-ed-sky text-ed-blue-deep',
   'bg-ed-mint text-ed-mint-ink',
   'bg-ed-butter text-ed-ink',
-  'bg-ed-peach text-ed-orange-deep',
+  'bg-ed-peach text-ed-orange-ink',
 ];
 
 export default function CareersPage() {

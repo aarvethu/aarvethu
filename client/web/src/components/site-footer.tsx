@@ -96,7 +96,7 @@ export function SiteFooter() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={s.label}
-                  className="w-9 h-9 rounded-full flex items-center justify-center transition hover:opacity-80"
+                  className="w-11 h-11 rounded-full flex items-center justify-center transition hover:opacity-80"
                   style={{ background: FOOTER_CHIP, color: FOOTER_HEADING }}
                 >
                   {s.icon}
@@ -115,7 +115,7 @@ export function SiteFooter() {
                   <button
                     key={l.label}
                     onClick={l.onClick}
-                    className="text-sm text-left transition-colors hover:!text-white"
+                    className="inline-flex min-h-11 items-center text-left text-sm transition-colors hover:!text-white"
                     style={{ color: C.footerdark }}
                   >
                     {l.label}

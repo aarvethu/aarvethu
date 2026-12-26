@@ -158,7 +158,7 @@ export function GuidesPublic() {
           <div className="mb-12 border-t border-ed-line">
             {QUESTIONS.map((item) => (
               <details key={item.q} className="group border-b border-ed-line py-5">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-semibold">
                   {item.q}
                   <I.Plus size={18} className="shrink-0 text-ed-blue group-open:rotate-45" />
                 </summary>

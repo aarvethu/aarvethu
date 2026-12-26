@@ -137,7 +137,7 @@ src={foundingArt.src}
                   <span className={`flex h-14 w-14 items-center justify-center rounded-lg ${tone}`}>
                     <Icon size={36} />
                   </span>
-                  <span className="font-display text-3xl font-semibold text-ed-body/50">
+                  <span className="font-display text-3xl font-semibold text-ed-muted">
                     {number}
                   </span>
                 </div>

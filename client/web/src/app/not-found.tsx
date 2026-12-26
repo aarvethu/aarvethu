@@ -22,7 +22,7 @@ export default function NotFound() {
             <Btn onClick={() => router.push('/')}>Back to home</Btn>
             <button
               onClick={() => router.push('/about')}
-              className="text-sm font-semibold text-lumina-primary hover:opacity-80"
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-ed-blue hover:underline"
             >
               About AARVETHU →
             </button>

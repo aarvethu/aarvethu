@@ -167,7 +167,7 @@ export const CollegePhotoCard: React.FC<{
             {college.ownership}
           </span>
           {college.naac && (
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: `${T.growth}1f`, color: T.growth }}>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: `${T.growth}1f`, color: T.growthInk }}>
               NAAC {college.naac}
             </span>
           )}

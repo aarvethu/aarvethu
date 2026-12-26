@@ -99,8 +99,8 @@ export default function MembershipPage() {
             </EdButton>
           </div>
 
-          <div className="relative mx-auto w-full max-w-md">
-            <div className="absolute -right-3 -top-3 h-24 w-24 rounded-full bg-ed-peach" aria-hidden />
+          <div className="relative mx-auto w-full max-w-md p-3">
+            <div className="absolute right-0 top-0 h-24 w-24 rounded-full bg-ed-peach" aria-hidden />
             <div className="relative rounded-2xl bg-ed-ink p-6 text-ed-paper shadow-lg">
               <div className="flex items-start justify-between">
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ed-paper/60">
