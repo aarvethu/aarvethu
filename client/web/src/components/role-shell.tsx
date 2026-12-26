@@ -339,7 +339,7 @@ export function RoleShell({
               viewport size so it never overlays a page heading and does not
               scroll away; --role-header-h exposes its height to sticky content. */}
           <div
-            className="sticky top-0 z-20 flex items-center gap-3 px-4 pt-3 pb-2"
+            className="sticky top-0 z-20 flex min-h-[52px] items-center gap-3 px-3 py-2 sm:px-4 lg:px-5 xl:px-6"
             style={{
               // Opaque so page content never shows through behind the Menu and
               // notification controls; safe-area top keeps it clear of notches.
@@ -347,7 +347,7 @@ export function RoleShell({
               background: th.backdrop,
               backdropFilter: 'blur(6px)',
               WebkitBackdropFilter: 'blur(6px)',
-              paddingTop: `calc(0.75rem + ${SAFE_TOP})`,
+              paddingTop: `calc(0.5rem + ${SAFE_TOP})`,
             }}
           >
             <button

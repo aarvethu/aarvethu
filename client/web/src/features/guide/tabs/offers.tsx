@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Btn } from "@/components/ui";
+import { Btn, SearchSelect } from "@/components/ui";
 import { EmptyState } from "@/components/ui";
 import { I } from "@/components/ui/icons";
 import {
@@ -135,25 +135,19 @@ export function OffersTab() {
         </StudentCardHeader>
         <StudentCardContent>
           <div className="grid gap-4 md:grid-cols-2">
-            <label className="text-sm font-medium">
-              College
-              <select
-                className="mt-1 w-full rounded-xl border border-lumina-border bg-white p-3"
+            <div className="text-sm font-medium">
+              <span>College</span>
+              <SearchSelect
                 value={collegeID}
-                onChange={(e) => {
-                  setCollegeID(e.target.value);
+                placeholder="Select a college"
+                options={(colleges?.colleges || []).map((c) => ({ value: c.id, label: `${c.name} — ${c.city}` }))}
+                onChange={(v) => {
+                  setCollegeID(v);
                   setCourseID("");
                   setCourseLabel("");
                 }}
-              >
-                <option value="">Select a college</option>
-                {(colleges?.colleges || []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} — {c.city}
-                  </option>
-                ))}
-              </select>
-            </label>
+              />
+            </div>
 
             <label className="text-sm font-medium">
               Course

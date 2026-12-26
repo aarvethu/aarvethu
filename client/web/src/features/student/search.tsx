@@ -16,7 +16,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { T, C } from '@/lib/tokens';
 import { I } from '@/components/ui/icons';
-import { TSelect, Btn, EmptyState } from '@/components/ui';
+import { TSelect, Btn, EmptyState, SearchSelect } from '@/components/ui';
 import { FilterSheet } from '@/components/filter-sheet';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { useColleges } from '@/hooks/use-colleges';
@@ -179,25 +179,13 @@ export function StudentSearch() {
             />
           </div>
           <div className="hidden md:block w-px h-6 bg-black/10" />
-          <div className="relative flex-1">
-            <div className="flex items-center gap-2 px-3 py-2 text-sm pointer-events-none select-none whitespace-nowrap">
-              <I.MapPin size={15} className="shrink-0" color={C.muted} />
-              <span className="truncate" style={{ color: T.ink }}>
-                {states.includes(state) ? state : 'All states'}
-              </span>
-              <I.ChevronDown size={14} className="shrink-0" color={C.muted} />
-            </div>
-            <select
-              value={state}
-              onChange={(e) => goLoc(e.target.value)}
-              aria-label="Filter by state"
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer bg-transparent"
-            >
-              <option value="">All states</option>
-              {states.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-            </select>
+          <div className="flex-1">
+            <SearchSelect
+              value={states.includes(state) ? state : ''}
+              onChange={goLoc}
+              placeholder="All states"
+              options={[{ value: '', label: 'All states' }, ...states.map((s) => ({ value: s, label: s }))]}
+            />
           </div>
           <button
             onClick={goSearch}

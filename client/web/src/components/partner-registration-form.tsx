@@ -141,21 +141,16 @@ export function PartnerRegistrationForm({
         <SectionHeader title="Institution details" />
         <div className="grid md:grid-cols-2 gap-3">
           <Field label="Institution type">
-            <TSelect
+            <SearchSelect
               value={form.institutionType}
               disabled={categories.length === 0}
-              onChange={(e) => set('institutionType')(e.target.value)}
-            >
-              <option value="">{categories.length === 0 ? 'Loading…' : 'Select type'}</option>
-              {categories.map((c) => {
+              placeholder={categories.length === 0 ? 'Loading…' : 'Select type'}
+              options={categories.map((c) => {
                 const id = c.id ?? c.slug ?? c.category;
-                return (
-                  <option key={id} value={id}>
-                    {c.category}
-                  </option>
-                );
+                return { value: id, label: c.category };
               })}
-            </TSelect>
+              onChange={(v) => set('institutionType')(v)}
+            />
           </Field>
           <Field label="Ownership">
             <TSelect value={form.ownership} onChange={(e) => set('ownership')(e.target.value)}>

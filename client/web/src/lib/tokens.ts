@@ -10,7 +10,7 @@
  //   surface #FFFFFF — cards
  //   ink    #0F172A  — primary text
  //   body   #475569  — secondary text
- //   muted  #94A3B8  — tertiary text
+ //   muted  #5C6579  — tertiary text
  //   border #E2E8F0  — borders
  //
  // Old names are kept as deprecated aliases pointing at the new values so the
@@ -25,7 +25,7 @@
    surface: '#FFFFFF',
    ink: '#0F172A',
    body: '#475569',
-   muted: '#94A3B8',
+   muted: '#5C6579',
    border: '#E2E8F0',
  
    // Deprecated aliases → new values (keep during migration)
@@ -93,14 +93,14 @@ export const ACTION_GROUP = 'aur-action-group';
  export const C = {
    // Slate text scale
    body: '#475569',
-   muted: '#94A3B8',
+   muted: '#5C6579',
    border: '#E2E8F0',
    bubble: '#F1F5F9',
    scrollbar: '#CBD5E1',
   // Absolute / status colors
   danger: '#E11D48',
   success: '#10B981',
-  faint: '#94A3B8',
+  faint: '#5C6579',
   footerdark: '#CBD5E1',
   navdark: '#CBD5E1',
 } as const;

@@ -13,7 +13,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { StudentCard } from '@/components/ui/student-card';
-import { Btn, Field, Modal, TInput, TSelect } from '@/components/ui';
+import { Btn, Field, Modal, TInput, SearchSelect } from '@/components/ui';
 import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/ui/student-feedback';
 import { T, C } from '@/lib/tokens';
 import { api, apiErrorMessage } from '@/lib/api-client';
@@ -292,15 +292,12 @@ export function PartnerContractsPanel() {
           Edit a contract
         </h3>
         <Field label="College partner" required>
-          <TSelect
+          <SearchSelect
             value={draft.collegeId}
-            onChange={(event) => set('collegeId', event.target.value)}
-          >
-            <option value="">Choose a college…</option>
-            {collegeOptions.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </TSelect>
+            placeholder="Choose a college…"
+            options={collegeOptions.map((c) => ({ value: c.id, label: c.name }))}
+            onChange={(v) => set('collegeId', v)}
+          />
         </Field>
         <Field label="Contract reference">
           <TInput
