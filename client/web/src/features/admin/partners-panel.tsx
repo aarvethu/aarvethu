@@ -120,7 +120,7 @@ export function PartnersPanel() {
                         href={p.website_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 truncate text-[11px] text-lumina-muted-foreground hover:underline"
+                        className="inline-flex min-h-[40px] sm:min-h-0 items-center gap-1 truncate text-[11px] text-lumina-muted-foreground hover:underline"
                       >
                         {p.website_url} <I.ExternalLink size={11} />
                       </a>
@@ -132,8 +132,8 @@ export function PartnersPanel() {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Btn variant="ghost" className="!min-h-0 !px-2 !py-1" disabled={index === 0 || reorder.isPending} onClick={() => move(kind, index, -1)}>↑</Btn>
-                      <Btn variant="ghost" className="!min-h-0 !px-2 !py-1" disabled={index === list.length - 1 || reorder.isPending} onClick={() => move(kind, index, 1)}>↓</Btn>
+                      <Btn variant="ghost" className="!min-h-[40px] !min-w-[40px] sm:!min-h-0 sm:!min-w-0 !px-2 !py-1" disabled={index === 0 || reorder.isPending} onClick={() => move(kind, index, -1)}>↑</Btn>
+                      <Btn variant="ghost" className="!min-h-[40px] !min-w-[40px] sm:!min-h-0 sm:!min-w-0 !px-2 !py-1" disabled={index === list.length - 1 || reorder.isPending} onClick={() => move(kind, index, 1)}>↓</Btn>
                       <InfoButton entry={ADMIN_HELP['partners.row.reorder']} />
                       <Btn variant="outline" tone="trust" className="!text-xs !py-1.5" onClick={() => setUploadTarget(p)}>Replace logo</Btn>
                       <InfoButton entry={ADMIN_HELP['partners.row.logo']} />

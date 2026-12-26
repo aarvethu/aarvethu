@@ -25,11 +25,11 @@ export function AuditLogPanel() {
         <span className="text-xs" style={{ color: C.faint }}>{data?.total ?? 0} rows</span>
       </div>
       <div className="mb-3 grid gap-2 sm:grid-cols-3">
-        <TInput size="sm" type="search" placeholder="Search action, resource, email" value={q} onChange={(e) => setQ(e.target.value)} />
-        <TSelect size="sm" value={role} onChange={(e) => setRole(e.target.value)} aria-label="Filter by role">
+        <TInput type="search" placeholder="Search action, resource, email" value={q} onChange={(e) => setQ(e.target.value)} />
+        <TSelect value={role} onChange={(e) => setRole(e.target.value)} aria-label="Filter by role">
           {ROLES.map((r) => <option key={r} value={r}>{r || 'All roles'}</option>)}
         </TSelect>
-        <TSelect size="sm" value={result} onChange={(e) => setResult(e.target.value)} aria-label="Filter by result">
+        <TSelect value={result} onChange={(e) => setResult(e.target.value)} aria-label="Filter by result">
           {RESULTS.map((r) => <option key={r} value={r}>{r || 'All results'}</option>)}
         </TSelect>
       </div>
