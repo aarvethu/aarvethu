@@ -1,4 +1,4 @@
-@flow:ADM-REQ-RESEND @role:admin @missing-ui
+@flow:ADM-REQ-RESEND @role:admin @ui-verified
 Feature: Resend an invitation
   As a Super Admin I want to resend an invitation with a clear outcome.
 

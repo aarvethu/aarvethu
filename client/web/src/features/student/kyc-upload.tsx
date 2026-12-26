@@ -249,7 +249,7 @@ export function KycUploadDialog({
 
 // ─── DigiLocker sandbox ─────────────────────────────────────────────────────
 // DigiLocker is mocked (user-directed 2026-12-02). The dialog simulates the
-// provider handoff, draws a watermarked sandbox document in the browser and
+// provider handoff, draws a watermarked sample document in the browser and
 // uploads that PNG through the real KYC endpoint, so the normal college review
 // path still applies. No DigiLocker account is contacted.
 

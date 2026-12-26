@@ -6,6 +6,20 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-26 — Wave 1 closeout: open screens and audit fixes
+
+**Request.** Close the remaining Wave 1 screens and audit gaps before the clone-DB and 6-viewport verification probe.
+
+**Files.** `client/web/src/features/admin/{guide-verifications-panel.tsx,site-pages/site-pages-panel.tsx}`, `client/web/src/features/student/{passport.tsx,support-tickets.tsx,kyc-upload.tsx}`, `client/web/src/features/support/seconddash-queues.tsx`, `client/web/src/features/guide/tabs/offers.tsx`, `client/web/src/features/shared/shared-panels.tsx`, `client/web/src/components/ui/status-badge.tsx`, `client/web/src/app/guidelines/page.tsx`, `docs/flows/**` (five Wave 1 feature tags + INDEX).
+
+**What.** Admin guide verification review becomes a right-side slide-over drawer with agreement, selfie, location, documents, `correction_note` and decisions; Site Pages `contact` and `guide_partner_agreement` use a `max-w-3xl` editor with an inline Edit/Preview toggle; `/passport` adds a 4-step progress stepper, 5/7 column split, QR code and flat cards; `/support` uses a 5/7 split with a ticket history drawer and `StatusBadge`; `/guidelines` adds a numbered pre-application checklist; NILA KB entries gain an edit drawer; review moderation and badge maps use `StatusBadge` for all slugs; guide offers use `SearchSelect` for courses; the five Wave 1 feature files are marked `@ui-verified`.
+
+**Why.** Closes audit findings (raw status slug, NILA edit drawer) and the explicitly open Wave 1 screens.
+
+**Preserved.** Existing API calls, hooks, consent requirements, permissions and DB schema. Server change in the same commit: `server/internal/domain/v4ops/wave1_actions.go` registers `/admin/guide-routing/leads` and `/admin/guide-routing/matches` on the existing parent router instead of mounting `/admin/guide-routing` a second time (chi panic on boot); no migration change.
+
+---
+
 ## 2026-12-26 — Wave 1 Commit E: Admin analytics/incidents and Support queue badges
 
 **Request.** Finish Admin analytics range pills + trend chart, incidents QA-noise toggle, and Support queue StatusBadge/KYC drawer gaps.

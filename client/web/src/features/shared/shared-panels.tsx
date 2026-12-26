@@ -10,7 +10,6 @@ import { useSupportTickets, useCloseTicket, SupportTicket } from '@/features/sup
 import { Card, Btn, InfoButton } from '@/components/ui';
 import { ADMIN_HELP } from '@/features/admin/help-content';
 import { C } from '@/lib/tokens';
-import { StudentBadge } from '@/components/ui/student-feedback';
 import { StatusBadge } from '@/components/ui/status-badge';
  
  // ─── Questions tab: support tickets (reference L1381 TicketsPanel) ───────────
@@ -96,9 +95,7 @@ import { StatusBadge } from '@/components/ui/status-badge';
          <Card key={r.id} className="p-4">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <p className="font-semibold text-sm min-w-0">{r.college}</p>
-              <StudentBadge variant={r.status === 'approved' ? 'success' : r.status === 'hidden' ? 'info' : 'danger'}>
-                {r.status}
-              </StudentBadge>
+              <StatusBadge status={r.status} />
             </div>
            <p className="text-xs mt-1">{r.text}</p>
            <div className="flex items-center gap-2 mt-2">

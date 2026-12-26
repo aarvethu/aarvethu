@@ -73,8 +73,8 @@ tests live in `TRACEABILITY.md`. Every file on disk is listed here.
 | `admin/colleges/publish-college.feature` | ADM-COLLEGE-PUBLISH | admin | @ui-verified | Publish or unpublish a college profile |
 | `admin/colleges/reject-partner-request.feature` | ADM-PARTNER-REQ-REJECT | admin | @ui-verified | Reject a college request |
 | `admin/colleges/request-correction.feature` | ADM-COLLEGE-CORRECTION | admin | @ui-verified | Request a correction from a college |
-| `admin/colleges/request-partner-correction.feature` | ADM-REQ-CORRECT | admin | @missing-ui | Request partner corrections |
-| `admin/colleges/resend-partner-invite.feature` | ADM-REQ-RESEND | admin | @missing-ui | Resend an invitation |
+| `admin/colleges/request-partner-correction.feature` | ADM-REQ-CORRECT | admin | @ui-verified | Request partner corrections |
+| `admin/colleges/resend-partner-invite.feature` | ADM-REQ-RESEND | admin | @ui-verified | Resend an invitation |
 | `admin/colleges/reset-college-password.feature` | ADM-COLLEGE-RESET-PW | admin | @ui-verified | Reset a college account password |
 | `admin/colleges/restore-college.feature` | ADM-COLLEGE-RESTORE | admin | @ui-verified | Restore a suspended college |
 | `admin/colleges/search-colleges.feature` | ADM-COLLEGE-VIEW | admin | @ui-verified | Search and view colleges |
@@ -86,12 +86,12 @@ tests live in `TRACEABILITY.md`. Every file on disk is listed here.
 | `admin/external-admissions/reject-claim.feature` | ADM-EXTERNAL-REJECT | admin | @ui-verified | Reject an external admission |
 | `admin/external-admissions/run-sweep.feature` | ADM-EXTERNAL-SWEEP | admin | @ui-verified | Automatic external admission sweep |
 | `admin/external-disputes/resolve-dispute.feature` | ADM-EXTDISPUTE-RESOLVE | admin | @ui-verified | Decide an external admission dispute |
-| `admin/grievances/escalate.feature` | ADM-GRV-ESCALATE | admin | @missing-ui | Review escalation |
+| `admin/grievances/escalate.feature` | ADM-GRV-ESCALATE | admin | @ui-verified | Review escalation |
 | `admin/growth/save-growth-levels.feature` | ADM-GROWTH-LEVELS | admin | @ui-verified | Save growth level definitions |
 | `admin/growth/save-growth-metrics.feature` | ADM-GROWTH-METRICS | admin | @ui-verified | Save growth metric definitions |
 | `admin/guide-routing/add-rule.feature` | ADM-GUIDE-ROUTING-ADD | admin | @ui-verified | Add a guide routing rule |
 | `admin/guide-routing/deactivate-rule.feature` | ADM-GUIDE-ROUTING-OFF | admin | @ui-verified | Deactivate a guide routing rule |
-| `admin/guide-routing/match-consented-lead.feature` | ADM-LEAD-MATCH | admin | @missing-ui | Match a consented lead |
+| `admin/guide-routing/match-consented-lead.feature` | ADM-LEAD-MATCH | admin | @ui-verified | Match a consented lead |
 | `admin/guide-verification/approve-guide.feature` | ADM-GUIDEVERIFY-APPROVE | admin | @ui-verified | Approve a guide verification |
 | `admin/guide-verification/reject-guide.feature` | ADM-GUIDEVERIFY-REJECT | admin | @ui-verified | Reject a guide verification |
 | `admin/guide-verification/request-correction.feature` | ADM-GUIDEVERIFY-CORRECTION | admin | @ui-verified | Request a correction from a guide |
@@ -306,7 +306,7 @@ tests live in `TRACEABILITY.md`. Every file on disk is listed here.
 | `student/dashboard/continue-draft-application.feature` | STU-DASH-CONTINUE-DRAFT | student | @ui-verified | Continue an unfinished application |
 | `student/dashboard/open-college-search.feature` | STU-DASH-EXPLORE | student | @ui-verified | Open college search from the dashboard |
 | `student/dashboard/open-my-campus.feature` | STU-DASH-MY-CAMPUS | student | @ui-verified | Open the My Campus card |
-| `student/dashboard/request-explore-help.feature` | STU-EXPLORE-HELP | student | @missing-ui | Request course assistance |
+| `student/dashboard/request-explore-help.feature` | STU-EXPLORE-HELP | student | @ui-verified | Request course assistance |
 | `student/dashboard/view-student-home.feature` | STU-DASH-VIEW | student | @ui-verified | View the student dashboard |
 | `student/government-connect/view-schemes.feature` | STU-GOVCONNECT-VIEW | student | @ui-verified | View government schemes and services |
 | `student/grievance/escalate.feature` | STU-GRV-ESCALATE | student | @ui-verified | Request grievance escalation |

@@ -1,4 +1,4 @@
-@flow:STU-EXPLORE-HELP @role:student @missing-ui
+@flow:STU-EXPLORE-HELP @role:student @ui-verified
 Feature: Request course assistance
   Background:
     Given I am signed in with the authorised student role and open Explore → Request guidance

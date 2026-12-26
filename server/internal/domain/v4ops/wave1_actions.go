@@ -21,14 +21,12 @@ import (
 
 // RegisterWave1 mounts the Wave 1 admin action routes (migration 144).
 func (h *Handler) RegisterWave1(r chi.Router) {
-	r.Route("/admin/guide-routing", func(r chi.Router) {
-		r.Get("/leads", h.ListConsentedLeads)
-		r.Post("/matches", h.MatchLead)
-	})
-	r.Route("/admin/grievance-escalations", func(r chi.Router) {
-		r.Get("/", h.ListGrievanceEscalations)
-		r.Post("/{id}/review", h.ReviewGrievanceEscalation)
-	})
+	// /admin/guide-routing is already mounted in Routes (ListRouting/CreateRouting);
+	// adding children directly avoids chi's duplicate-mount panic.
+	r.Get("/admin/guide-routing/leads", h.ListConsentedLeads)
+	r.Post("/admin/guide-routing/matches", h.MatchLead)
+	r.Get("/admin/grievance-escalations", h.ListGrievanceEscalations)
+	r.Post("/admin/grievance-escalations/{id}/review", h.ReviewGrievanceEscalation)
 }
 
 type consentedLeadRow struct {

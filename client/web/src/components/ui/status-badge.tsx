@@ -29,8 +29,9 @@ const TONE_BY_STATUS: Record<string, Tone> = {
   // negative
   rejected: 'danger', declined: 'danger', failed: 'danger', banned: 'danger',
   suspended: 'danger', reversed: 'danger', fraud: 'danger', disabled: 'danger',
+  reported: 'danger',
   // neutral
-  archived: 'neutral', withdrawn: 'neutral', cancelled: 'neutral', inactive: 'neutral',
+  hidden: 'neutral', archived: 'neutral', withdrawn: 'neutral', cancelled: 'neutral', inactive: 'neutral',
   closed: 'neutral', superseded: 'neutral', ignored: 'neutral', unmatched: 'neutral',
 };
 
