@@ -283,13 +283,25 @@ export function PartnerRegistrationForm({
         masked from institutions until consent.
       </p>
 
-      <label className="flex items-start gap-2 text-xs" style={{ color: C.body }}>
-        <input
-          type="checkbox"
-          checked={consent}
-          onChange={(e) => setConsent(e.target.checked)}
-          className="mt-0.5 h-5 w-5 shrink-0"
-        />
+      <label className="flex min-h-[44px] cursor-pointer items-start gap-1 py-1 text-xs" style={{ color: C.body }}>
+        <span className="relative -ml-3 flex h-11 w-11 shrink-0 items-center justify-center">
+          <input
+            type="checkbox"
+            checked={consent}
+            onChange={(e) => setConsent(e.target.checked)}
+            className="peer absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none flex h-5 w-5 items-center justify-center rounded border text-[11px] font-bold leading-none text-white"
+            style={{
+              borderColor: consent ? T.action : C.border,
+              backgroundColor: consent ? T.action : 'transparent',
+            }}
+          >
+            {consent ? '✓' : ''}
+          </span>
+        </span>
         <span>
           I agree to AARVETHU&apos;s{' '}
           <span
