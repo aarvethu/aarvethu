@@ -33,6 +33,7 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.7.4",
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
