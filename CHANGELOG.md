@@ -6,6 +6,18 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-26 — Wave 1 Commit 4: legal layout, support triage, guide/college dashboards
+
+**Request.** Compact legal pages with sticky TOC and mobile jump selector, Support Triage Hub overview, Guide dashboard layout, College overview default tab, Admin header row, landing touch targets, external-admission stepper.
+
+**Files.** `client/web/src/components/legal-doc-page.tsx`, `client/web/src/app/landing-view.tsx`, `client/web/src/features/support/support-area.tsx`, `client/web/src/features/guide/tabs/{dashboard.tsx,connect.tsx}`, `client/web/src/features/college/college-area.tsx`, `client/web/src/features/admin/admin-area.tsx`.
+
+**What / why.** Legal pages use `lg:grid-cols-12` (3 TOC / 9 article `max-w-[72ch]`), compact header and a mobile jump `<select>`; Support adds a default `overview` tab with live queue counts and tiles; Guide dashboard gets verification banner, 4 KPIs and 8/4 columns; College defaults to `overview`; Admin header uses the shared justify-between row; landing trending chips are 40px.
+
+**Preserved.** All existing tab routes, API calls and data contracts.
+
+---
+
 ## 2026-12-26 — Wave 1 Commit 3: trash visuals, mock copy, InfoButton clutter, statuses
 
 **Request.** Remove demo/sandbox/mock copy and DemoTag renders, gate /verify, replace raw statuses with `StatusBadge`, strip InfoButton clutter, replace donut rings, trim long static UI text, and drive /membership from live pricing.

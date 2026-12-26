@@ -337,7 +337,7 @@ export default function LandingView({
                 <button
                   key={chip}
                   onClick={() => router.push(`/search?query=${encodeURIComponent(chip)}`)}
-                  className="rounded-full border border-ed-line bg-ed-paper px-3 py-1 text-xs sm:text-sm text-ed-ink transition hover:border-ed-ink"
+                  className="inline-flex min-h-[40px] items-center rounded-full border border-ed-line bg-ed-paper px-3 text-xs sm:text-sm text-ed-ink transition hover:border-ed-ink"
                 >
                   {chip}
                 </button>

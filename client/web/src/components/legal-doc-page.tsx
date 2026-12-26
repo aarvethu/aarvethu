@@ -128,12 +128,12 @@ export const LegalDocPage: React.FC<{ docKey: LegalDocType }> = ({ docKey }) => 
 
   return (
     <EdPage>
-      <header className="relative overflow-hidden pt-4 pb-12 md:pt-8 md:pb-16">
+      <header className="relative overflow-hidden pt-3 pb-8 md:pt-5 md:pb-10">
         <div className="ed-grain pointer-events-none absolute inset-0 opacity-60" />
         <EdContainer className="relative grid items-center gap-10 lg:grid-cols-[1.4fr_1fr]">
           <div className="ed-rise">
-            <h1 className="font-display text-4xl font-extrabold leading-[1.05] tracking-tight md:text-5xl">{meta.title}</h1>
-            <p className="mt-5 max-w-2xl text-base leading-relaxed text-ed-body md:text-lg">{meta.lead}</p>
+            <h1 className="font-display text-3xl font-extrabold leading-[1.05] tracking-tight md:text-4xl">{meta.title}</h1>
+            <p className="mt-3 max-w-2xl text-base leading-relaxed text-ed-body">{meta.lead}</p>
             {data && (
               <div className="mt-6 flex flex-wrap gap-2 text-xs font-semibold">
                 <span className="rounded-full bg-ed-mint px-3 py-1.5 text-ed-mint-ink">● Current version</span>
@@ -150,10 +150,23 @@ export const LegalDocPage: React.FC<{ docKey: LegalDocType }> = ({ docKey }) => 
         </EdContainer>
       </header>
 
-      <section className="bg-ed-sand/60 py-12 md:py-16">
-        <EdContainer className="grid gap-8 lg:grid-cols-[280px_1fr] lg:gap-12">
-          <aside className="lg:sticky lg:top-28 lg:self-start">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-ed-soft">Documents</p>
+      <section className="bg-ed-sand/60 py-8 md:py-12">
+        <EdContainer className="grid gap-6 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:hidden">
+            <label className="sr-only" htmlFor="legal-jump">Jump to document</label>
+            <select
+              id="legal-jump"
+              value={docKey}
+              onChange={(e) => router.push(LEGAL_DOC_ROUTES[e.target.value as LegalDocType])}
+              className="min-h-[44px] w-full rounded-xl border border-ed-line bg-ed-paper px-3 text-sm font-medium text-ed-ink"
+            >
+              {allDocs.map((t) => (
+                <option key={t} value={t}>{DOC_META[t].title}</option>
+              ))}
+            </select>
+          </div>
+          <aside className="hidden lg:block lg:col-span-3 lg:sticky lg:top-28 lg:self-start">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-ed-body">Documents</p>
             <nav className="mt-4 flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:gap-1 lg:overflow-visible">
               {allDocs.map((t) => {
                 const active = t === docKey;
@@ -180,7 +193,7 @@ export const LegalDocPage: React.FC<{ docKey: LegalDocType }> = ({ docKey }) => 
             </div>
           </aside>
 
-          <div className="min-w-0">
+          <div className="min-w-0 lg:col-span-9 max-w-[72ch]">
             {error ? (
               <div className="ed-card p-6">
                 <EmptyState
@@ -211,7 +224,7 @@ export const LegalDocPage: React.FC<{ docKey: LegalDocType }> = ({ docKey }) => 
             <div className="mt-8 grid gap-4 md:grid-cols-2">
               {related.slice(0, 2).map((t) => (
                 <button key={t} onClick={() => router.push(LEGAL_DOC_ROUTES[t])} className="ed-card ed-lift p-6 text-left">
-                  <span className="text-xs font-bold uppercase tracking-[0.14em] text-ed-soft">Related</span>
+                  <span className="text-xs font-bold uppercase tracking-[0.14em] text-ed-body">Related</span>
                   <p className="mt-2 font-display text-lg font-bold">{DOC_META[t].title}</p>
                   <p className="mt-1 text-sm leading-relaxed text-ed-body">{DOC_META[t].lead}</p>
                 </button>

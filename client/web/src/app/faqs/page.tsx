@@ -149,6 +149,7 @@ const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 export default function FaqsPage() {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [openKey, setOpenKey] = useState<string | null>(null);
   const q = query.trim().toLowerCase();
   const groups = useMemo(
     () =>
@@ -191,7 +192,7 @@ export default function FaqsPage() {
         <EdSection>
           <div className="grid gap-10 lg:grid-cols-[260px_1fr] lg:gap-16">
             <aside className="lg:sticky lg:top-28 lg:self-start">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-ed-soft">Topics</p>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-ed-body">Topics</p>
               <nav className="mt-4 flex flex-wrap gap-2 lg:flex-col lg:gap-1">
                 {GROUPS.map((g) => (
                   <a
@@ -220,21 +221,24 @@ export default function FaqsPage() {
                   <h2 className="font-display text-2xl font-bold">{group.title}</h2>
                   <div className="mt-5 border-t border-ed-line">
                     {group.items.map((item, i) => (
-                      <details
-                        key={item.q}
-                        className={`group ${i ? "border-t border-ed-line" : ""}`}
-                        open={!!q && i === 0}
-                      >
-                        <summary className="flex cursor-pointer list-none items-center justify-between gap-6 px-1 py-5 transition-colors hover:bg-ed-cream [&::-webkit-details-marker]:hidden">
+                      <div key={item.q} className={i ? "border-t border-ed-line" : ""}>
+                        <button
+                          type="button"
+                          aria-expanded={openKey === item.q}
+                          onClick={() => setOpenKey(openKey === item.q ? null : item.q)}
+                          className="flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-6 px-1 py-5 text-left transition-colors hover:bg-ed-cream"
+                        >
                           <span className="font-semibold text-ed-ink">{item.q}</span>
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ed-sky text-ed-blue transition-transform duration-200 group-open:rotate-45 group-open:bg-ed-orange group-open:text-ed-paper">
+                          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-transform duration-200 ${openKey === item.q ? "rotate-45 bg-ed-orange text-ed-paper" : "bg-ed-sky text-ed-blue"}`}>
                             <I.Plus size={16} />
                           </span>
-                        </summary>
-                        <p className="max-w-3xl px-1 pb-6 text-sm leading-relaxed text-ed-body">
-                          {item.a}
-                        </p>
-                      </details>
+                        </button>
+                        {openKey === item.q && (
+                          <p className="max-w-3xl px-1 pb-6 text-sm leading-relaxed text-ed-body">
+                            {item.a}
+                          </p>
+                        )}
+                      </div>
                     ))}
                   </div>
                 </section>

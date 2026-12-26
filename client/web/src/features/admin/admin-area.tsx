@@ -130,15 +130,17 @@ export function AdminArea() {
  
    return (
       <LuminaPageShell>
-       <div className="mb-2 flex items-center gap-2">
-         <h1 className="type-h1" style={{ color: T.trust }}>
-           AARVETHU Super Admin
-         </h1>
-         <InfoButton entry={ADMIN_HELP['admin.page']} variant="modal" />
+       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+         <div className="flex items-center gap-2">
+           <h1 className="type-h1" style={{ color: T.trust }}>
+             AARVETHU Super Admin
+           </h1>
+           <InfoButton entry={ADMIN_HELP['admin.page']} variant="modal" />
+         </div>
+         <p className="text-sm" style={{ color: C.body }}>
+           Full platform oversight — {gate.user?.name}
+         </p>
        </div>
-       <p className="text-sm mb-4" style={{ color: C.body }}>
-         Full platform oversight — {gate.user?.name}
-       </p>
 
        {/* Flow guide */}
         <FlowGuide scene="admin" className="mb-4" />
