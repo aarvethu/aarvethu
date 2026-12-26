@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { T, C } from '@/lib/tokens';
-import { Btn, Modal, TInput, TSelect, DemoTag } from '@/components/ui';
+import { Btn, Modal, TInput, TSelect } from '@/components/ui';
 import { usePay } from '@/features/admissions/hooks';
 import { useToast } from '@/lib/toast-context';
 import { fmtMoney } from '@/lib/admissions-constants';
@@ -61,7 +61,7 @@ export const PaymentModal: React.FC<{
           if (result.status === 'failed' || outcome === 'failure') {
             notify('Payment failed. You can retry.');
           } else {
-            notify('Payment successful (Demo/Sandbox). Receipt ready to download.');
+            notify('Payment successful. Receipt ready to download.');
           }
           onClose();
           onSuccess?.();
@@ -81,9 +81,8 @@ export const PaymentModal: React.FC<{
       title={isAdmission ? 'Review Offer & Pay Admission Fee' : 'Pay Now'}
       wide={isAdmission}
     >
-      <DemoTag />
       <p className="text-xs font-semibold mt-2" style={{ color: C.danger }}>
-        Payment Sandbox — No Real Money
+        Payment reference is recorded against your application.
       </p>
       {isAdmission && meta && (
         <div className="rounded-xl p-3 my-3 text-xs space-y-1" style={{ background: T.sand }}>
@@ -116,8 +115,8 @@ export const PaymentModal: React.FC<{
         <span className="text-xs" style={{ color: C.faint }}>
           {' '}
           {isAdmission
-            ? '(sandbox — no real money)'
-            : '(the college\'s listed fee — AARVETHU\'s charge is deducted from it; sandbox — no real money)'}
+            ? '(application fee)'
+            : '(the college\'s listed fee — AARVETHU\'s charge is deducted from it)'}
         </span>
       </p>
       <div className="flex gap-2 mb-3">

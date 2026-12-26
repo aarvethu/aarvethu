@@ -266,7 +266,7 @@ async function sandboxDigiDocument(type: string): Promise<File> {
   canvas.width = 1200;
   canvas.height = 760;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Could not prepare the sandbox document.');
+  if (!ctx) throw new Error('Could not prepare the document.');
 
   // Fixed brand values: this raster is a generated artefact, not page styling.
   ctx.fillStyle = '#FBF8F1';
