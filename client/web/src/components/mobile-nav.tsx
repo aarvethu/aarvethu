@@ -4,8 +4,7 @@
  import { useEffect } from 'react';
  import { T, C } from '@/lib/tokens';
  import { I } from '@/components/ui/icons';
- import { DemoTag } from '@/components/ui';
- 
+  
  export type MobileNavLink = {
    label: string;
    path: string;

@@ -6,6 +6,16 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-26 — Wave 1 Commit A: close Commit 1–3 gaps, footer contrast, register links
+
+**Request.** Remove remaining DemoTag/sandbox/MOCK_TXN copy, fix footer AA contrast, and stop register consent links overlapping.
+
+**Files.** `client/web/src/components/{payment-modal.tsx,mobile-nav.tsx,site-footer.tsx}`, `client/web/src/app/register/page.tsx`, `client/web/src/features/admin/help-content.ts`, `client/web/src/features/student/kyc-upload.tsx`.
+
+**What / why.** Removed the last DemoTag render and sandbox/demo payment wording, footer copyright uses `#5C6579`, register consent links stack as separate flex items with 24px minimum height.
+
+---
+
 ## 2026-12-26 — Wave 1 Commit 4: legal layout, support triage, guide/college dashboards
 
 **Request.** Compact legal pages with sticky TOC and mobile jump selector, Support Triage Hub overview, Guide dashboard layout, College overview default tab, Admin header row, landing touch targets, external-admission stepper.

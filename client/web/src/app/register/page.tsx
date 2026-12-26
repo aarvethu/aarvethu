@@ -161,19 +161,18 @@ export default function RegisterPage() {
                 onChange={(e) => setConsent(e.target.checked)}
               />
               <span className="min-w-0 leading-relaxed">
-                I agree to the{' '}
-                <Link href="/terms" className="font-medium text-ed-blue underline-offset-2 hover:underline">
-                  Terms &amp; Conditions
-                </Link>
-                ,{' '}
-                <Link href="/privacy" className="font-medium text-ed-blue underline-offset-2 hover:underline">
-                  Privacy Notice
-                </Link>{' '}
-                and{' '}
-                <Link href="/refund-policy" className="font-medium text-ed-blue underline-offset-2 hover:underline">
-                  Refund Policy
-                </Link>
-                .
+                <span className="block">I agree to the</span>
+                <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Link href="/terms" className="inline-flex min-h-[24px] items-center font-medium text-ed-blue underline-offset-2 hover:underline">
+                    Terms &amp; Conditions
+                  </Link>
+                  <Link href="/privacy" className="inline-flex min-h-[24px] items-center font-medium text-ed-blue underline-offset-2 hover:underline">
+                    Privacy Notice
+                  </Link>
+                  <Link href="/refund-policy" className="inline-flex min-h-[24px] items-center font-medium text-ed-blue underline-offset-2 hover:underline">
+                    Refund Policy
+                  </Link>
+                </span>
               </span>
             </label>
 

@@ -74,7 +74,7 @@ export const ADMIN_HELP: Record<string, HelpEntry> = {
     title: 'Revenue',
     what: 'Application-fee and admission-fee totals in the platform’s internal sandbox ledger, including ₹0 mock-gateway flows.',
     impacts: [
-      { portal: 'Student', page: '/applications', effect: 'Each payment produces a receipt (MOCK_TXN) in the student’s application view.' },
+      { portal: 'Student', page: '/applications', effect: 'Each payment produces a receipt in the student’s application view.' },
       { portal: 'College', page: '/college/dashboard?tab=billing', effect: 'Application-fee earnings and admission fees credited 100% to the college appear in Billing.' },
     ],
     note: 'Sandbox ledger — the payment gateway is mocked and no real money moves.',
@@ -154,7 +154,7 @@ export const ADMIN_HELP: Record<string, HelpEntry> = {
   },
   'admin.payments': {
     title: 'Payments',
-    what: 'Transactions produced by the internal mock gateway. Every row carries a MOCK_TXN id and no real money is collected.',
+    what: 'Transactions recorded against applications, with an itemised fee receipt.',
     impacts: [
       { portal: 'Student', page: '/applications', effect: 'Each payment appears as a receipt in the student’s application view.' },
       { portal: 'College', page: '/college/dashboard?tab=billing', effect: 'Credited amounts appear in the college Billing earnings and ledger.' },
