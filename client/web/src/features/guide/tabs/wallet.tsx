@@ -12,12 +12,19 @@ import {
   StudentInlineError,
   StudentSkeleton,
 } from "@/components/ui/student-feedback";
-import { useTopUp, useWallet } from "../hooks";
+import { useWallet } from "../hooks";
 import { AnimatedNumber } from "@/components/ui/animated-number";
+import { useRazorpayTopUp } from "@/lib/payments/razorpay";
+import { MockCheckoutDialog } from "@/components/payments/mock-checkout-dialog";
 
 export function WalletTab() {
   const wallet = useWallet();
-  const topup = useTopUp();
+  const topup = useRazorpayTopUp({
+    purpose: "guide_wallet_topup",
+    merchantName: "AARVETHU Guide Wallet",
+    invalidateKeys: [["guide-wallet"]],
+  });
+  const busy = topup.phase === "creating" || topup.phase === "checkout" || topup.phase === "verifying";
   const [credits, setCredits] = useState("2000");
   if (wallet.isLoading)
     return <StudentSkeleton className="h-72 rounded-[32px]" />;
@@ -40,8 +47,13 @@ export function WalletTab() {
         <StudentCardContent>
           {(wallet.error || topup.error) && (
             <StudentInlineError className="mb-4">
-              {(wallet.error || topup.error)?.message}
+              {wallet.error?.message || topup.error}
             </StudentInlineError>
+          )}
+          {topup.phase === "paid" && (
+            <p className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+              Payment confirmed. {topup.view?.credited_credits ?? 0} credits added to your wallet.
+            </p>
           )}
           <div className="space-y-3">
             {wallet.data?.txns.map((t) => (
@@ -131,14 +143,24 @@ export function WalletTab() {
           <Btn
             full
             tone="action"
-            className="mt-4"
-            disabled={topup.isPending || Number(credits) < 2000 || Number(credits) > 10000}
-            onClick={() => topup.mutate(Number(credits))}
+            className="mt-4 min-h-[40px]"
+            disabled={busy || Number(credits) < 2000 || Number(credits) > 10000}
+            onClick={() => topup.start(Number(credits))}
           >
-            {topup.isPending ? "Processing…" : "Add credits"}
+            {busy ? "Processing…" : "Add credits"}
           </Btn>
+          {topup.phase === "failed" && (
+            <Btn full className="mt-2 min-h-[40px]" disabled={busy} onClick={() => topup.start(Number(credits))}>
+              Retry payment
+            </Btn>
+          )}
         </StudentCardContent>
       </StudentCard>
+      <MockCheckoutDialog
+        order={topup.phase === "checkout" ? topup.pendingOrder : null}
+        busy={topup.phase === "verifying"}
+        onResult={(outcome) => topup.simulate(outcome)}
+      />
     </div>
   );
 }

@@ -14,6 +14,7 @@ package payments
 import (
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"strconv"
 
@@ -38,8 +39,10 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/verify", h.Verify)
 		r.Get("/orders", h.ListOrders)
 		r.Get("/orders/{id}", h.GetOrder)
+		r.Post("/orders/{id}/mock-pay", h.MockPay)
 	})
 	r.Post("/admin/payments/{id}/refund", h.AdminRefund)
+	r.Get("/admin/payments/webhooks", h.AdminWebhooks)
 	r.Post("/webhooks/razorpay", h.Webhook)
 }
 
@@ -175,6 +178,71 @@ func (h *Handler) AdminRefund(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.svc.AdminRefund(r.Context(), tx, actor, chi.URLParam(r, "id"), in)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, out)
+}
+
+func (h *Handler) AdminWebhooks(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	actor := actorFrom(r)
+	if !phttp.RequireRole(w, actor.UserID, actor.Role, "admin", "support") {
+		return
+	}
+	limit := 50
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n <= 0 || n > 200 {
+			phttp.Error(w, http.StatusBadRequest, "limit must be between 1 and 200")
+			return
+		}
+		limit = n
+	}
+	events, err := h.svc.ListWebhookEvents(r.Context(), tx, actor, limit)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]any{"events": events})
+}
+
+// MockPay is the dev/QA checkout simulator. It only exists when the server
+// runs RAZORPAY_MODE=mock and the caller is on loopback; every other case 404s.
+func (h *Handler) MockPay(w http.ResponseWriter, r *http.Request) {
+	if h.svc.Config().Mode != ModeMock {
+		phttp.Error(w, http.StatusNotFound, "not found")
+		return
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
+		phttp.Error(w, http.StatusNotFound, "not found")
+		return
+	}
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	actor := actorFrom(r)
+	if actor.UserID == "" {
+		phttp.Error(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	var in MockPayInput
+	if err := phttp.Decode(r, &in); err != nil {
+		phttp.Error(w, http.StatusBadRequest, phttp.DecodeErrorMessage(err))
+		return
+	}
+	out, err := h.svc.MockPay(r.Context(), tx, actor, chi.URLParam(r, "id"), in)
 	if err != nil {
 		phttp.WriteError(w, err)
 		return
