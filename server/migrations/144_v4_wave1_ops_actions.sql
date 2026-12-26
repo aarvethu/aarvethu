@@ -113,6 +113,51 @@ ALTER TABLE engagement.grievance_escalations
     ADD COLUMN IF NOT EXISTS external_authority       TEXT,
     ADD COLUMN IF NOT EXISTS external_delivery_claimed BOOLEAN NOT NULL DEFAULT false;
 
+-- ═══ 6. Grievance student transitions (ADM-GRV-ESCALATE gap fix) ═══
+-- 136's student UPDATE policy blocked the student-driven escalate
+-- (open -> escalated) and reopen (resolved -> under_review) status writes,
+-- while 142's replacement broke attach-while-open and silently no-oped edits
+-- on resolved rows. Restore the strict own/active-row policy for ordinary
+-- edits and move the two status transitions into a server-owned SECURITY
+-- DEFINER function that validates ownership and the source status itself.
+DROP POLICY IF EXISTS academic_grievances_student_update ON engagement.academic_grievances;
+CREATE POLICY academic_grievances_student_update ON engagement.academic_grievances
+    FOR UPDATE
+    USING (
+        student_user_id = NULLIF(current_setting('app.current_user_id', true), '')::uuid
+        AND current_setting('app.current_user_role', true) = 'student'
+        AND status IN ('open', 'under_review', 'escalated')
+    )
+    WITH CHECK (
+        student_user_id = NULLIF(current_setting('app.current_user_id', true), '')::uuid
+        AND status IN ('open', 'under_review', 'escalated')
+    );
+
+CREATE OR REPLACE FUNCTION engagement.fn_student_transition_grievance(
+    p_grievance      UUID,
+    p_student        UUID,
+    p_from           TEXT[],
+    p_to             TEXT,
+    p_clear_resolved BOOLEAN DEFAULT false
+) RETURNS INT
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = engagement, pg_temp AS $$
+DECLARE
+    changed INT;
+BEGIN
+    UPDATE academic_grievances
+       SET status = p_to,
+           resolved_at = CASE WHEN p_clear_resolved THEN NULL ELSE resolved_at END,
+           updated_at = now()
+     WHERE id = p_grievance
+       AND student_user_id = p_student
+       AND status = ANY(p_from);
+    GET DIAGNOSTICS changed = ROW_COUNT;
+    RETURN changed;
+END;
+$$;
+REVOKE ALL ON FUNCTION engagement.fn_student_transition_grievance(UUID, UUID, TEXT[], TEXT, BOOLEAN) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION engagement.fn_student_transition_grievance(UUID, UUID, TEXT[], TEXT, BOOLEAN) TO aarvethu_app;
+
 -- ═══ 5. Student explore consent (STU-EXPLORE-HELP) ═══
 ALTER TABLE crm.guidance_requests
     ADD COLUMN IF NOT EXISTS consent_recipient   BOOLEAN NOT NULL DEFAULT false,
