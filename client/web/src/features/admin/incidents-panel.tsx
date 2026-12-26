@@ -6,17 +6,20 @@
 import { useState } from 'react';
 import { Card, EmptyState, InfoButton, TInput, TSelect } from '@/components/ui';
 import { I } from '@/components/ui/icons';
-import { StudentBadge, StudentSkeleton, StudentBadgeVariant } from '@/components/ui/student-feedback';
+import { StudentSkeleton } from '@/components/ui/student-feedback';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { PastelStatTile } from '@/components/ui/student-stats';
 import { ADMIN_HELP } from './help-content';
 import { useAdminIncidentMetrics, useAdminIncidents, IncidentFilter } from './hooks';
 import { IncidentTrendChart } from './incident-trend-chart';
 import { IncidentDetailDialog } from './incident-detail-dialog';
 
-function severityVariant(sev: string): StudentBadgeVariant {
-  if (sev === 'critical' || sev === 'error') return 'danger';
-  if (sev === 'warn') return 'warning';
-  return 'info';
+const QA_NOISE = /qa|test|mock|playwright|e2e|localhost/i;
+
+function severityStatus(sev: string): string {
+  if (sev === 'critical' || sev === 'error') return 'failed';
+  if (sev === 'warn') return 'pending';
+  return 'open';
 }
 
 const SEVERITIES = ['', 'critical', 'error', 'warn', 'info', 'debug'];
@@ -28,19 +31,33 @@ export function IncidentsPanel() {
   const [source, setSource] = useState('');
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
+  const [hideQa, setHideQa] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
 
   const filter: IncidentFilter = { severity, source, status, q, limit: 100 };
   const { data, isLoading } = useAdminIncidents(filter);
   const { data: metricsData } = useAdminIncidentMetrics(24);
   const metrics = metricsData?.metrics;
-  const rows = data?.incidents ?? [];
+  const allRows = data?.incidents ?? [];
+  const rows = hideQa
+    ? allRows.filter((inc) => !QA_NOISE.test(`${inc.error_message ?? ''} ${inc.http_path ?? ''} ${inc.service ?? ''} ${inc.error_type ?? ''}`))
+    : allRows;
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-1">
-        <p className="text-sm font-bold">Incidents</p>
-        <InfoButton entry={ADMIN_HELP['admin.incidents']} />
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div className="flex items-center gap-1">
+          <p className="text-sm font-bold">Incidents</p>
+          <InfoButton entry={ADMIN_HELP['admin.incidents']} />
+        </div>
+        <button
+          type="button"
+          onClick={() => setHideQa((v) => !v)}
+          aria-pressed={hideQa}
+          className="min-h-[40px] rounded-xl border border-slate-200 px-3 text-sm font-medium text-slate-700 sm:min-h-[32px]"
+        >
+          {hideQa ? 'Showing non-QA only' : 'Hide QA noise'}
+        </button>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -111,11 +128,9 @@ export function IncidentsPanel() {
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <StudentBadge variant={severityVariant(inc.severity)}>{inc.severity}</StudentBadge>
-                    <StudentBadge variant="info">{inc.source}</StudentBadge>
-                    <StudentBadge variant={inc.status === 'resolved' ? 'success' : inc.status === 'ignored' ? 'info' : 'warning'}>
-                      {inc.status}
-                    </StudentBadge>
+                    <StatusBadge status={severityStatus(inc.severity)} label={inc.severity} />
+                    <StatusBadge status="info" label={inc.source} />
+                    <StatusBadge status={inc.status} />
                   </div>
                 </div>
               </Card>

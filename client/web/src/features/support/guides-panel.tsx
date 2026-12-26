@@ -5,7 +5,7 @@
 'use client';
 import { useState } from 'react';
 import { Card, Btn, Modal, TInput, Field } from '@/components/ui';
-import { StudentBadge } from '@/components/ui/student-feedback';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { T, C } from '@/lib/tokens';
 import { useGuides, useCreateGuide, useUpdateGuide, useDeleteGuide } from './hooks';
 
@@ -53,9 +53,8 @@ export function GuidesPanel() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <p className="text-sm font-bold">Guides</p>
-        <div className="flex-1" />
         <Btn onClick={() => { setError(''); setShowCreate(true); }}>New guide</Btn>
       </div>
 
@@ -70,8 +69,8 @@ export function GuidesPanel() {
               <div>
                 <p className="font-semibold text-sm flex items-center gap-2">
                   {g.name}
-                  {g.verified && <StudentBadge variant="success">Verified</StudentBadge>}
-                  {g.suspended && <StudentBadge variant="danger">Suspended</StudentBadge>}
+                  {g.verified && <StatusBadge status="verified" />}
+                  {g.suspended && <StatusBadge status="suspended" />}
                 </p>
                 <p className="text-xs" style={{ color: C.body }}>
                   {g.email}

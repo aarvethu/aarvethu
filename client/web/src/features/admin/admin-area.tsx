@@ -51,6 +51,50 @@ import { StatusBadge } from '@/components/ui/status-badge';
  import { STATUS_LABEL, COLLEGE_STATUS_LABEL, fmtMoney } from '@/lib/admissions-constants';
  import { LuminaPageShell } from '@/components/ui/student-page-shell';
  import { PastelStatTile } from '@/components/ui/student-stats';
+import { MiniBarChart, type BarDatum } from '@/components/ui/data-viz';
+
+const ANALYTICS_RANGES = ['7d', '30d', '90d', 'all'] as const;
+type AnalyticsRange = (typeof ANALYTICS_RANGES)[number];
+
+function buildTrend(apps: Array<{ created_at?: string }>, range: AnalyticsRange): BarDatum[] {
+  const now = Date.now();
+  const day = 86400000;
+  const buckets: BarDatum[] = [];
+  const countIn = (start: number, end: number) =>
+    apps.filter((a) => {
+      const t = a.created_at ? new Date(a.created_at).getTime() : NaN;
+      return Number.isFinite(t) && t >= start && t < end;
+    }).length;
+  if (range === '7d' || range === '30d') {
+    const n = range === '7d' ? 7 : 30;
+    for (let i = n - 1; i >= 0; i--) {
+      const end = now - i * day;
+      const start = end - day;
+      const d = new Date(end);
+      buckets.push({ label: `${d.getDate()}/${d.getMonth() + 1}`, value: countIn(start, end) });
+    }
+  } else if (range === '90d') {
+    for (let i = 12; i >= 0; i--) {
+      const end = now - i * 7 * day;
+      const start = end - 7 * day;
+      const d = new Date(end);
+      buckets.push({ label: `W${13 - i}`, value: countIn(start, end), hint: `Week ending ${d.toLocaleDateString()}` });
+    }
+  } else {
+    const byMonth = new Map<string, number>();
+    for (const a of apps) {
+      if (!a.created_at) continue;
+      const d = new Date(a.created_at);
+      if (Number.isNaN(d.getTime())) continue;
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      byMonth.set(key, (byMonth.get(key) ?? 0) + 1);
+    }
+    [...byMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-12).forEach(([k, v]) => {
+      buckets.push({ label: k, value: v });
+    });
+  }
+  return buckets;
+}
  
  // 'courses' is the Course Catalog console (migration 086) — the platform-owned
   // degree + branch + shortform vocabulary colleges pick from. It sits next to
@@ -94,6 +138,7 @@ export function AdminArea() {
    const [showBank, setShowBank] = useState(false);
    const [correctionTarget, setCorrectionTarget] = useState<{ id: string; name: string } | null>(null);
    const [correctionNote, setCorrectionNote] = useState('');
+   const [analyticsRange, setAnalyticsRange] = useState<AnalyticsRange>('30d');
  
    // Data
    const { data: overview } = useAdminOverview(queryEnabled);
@@ -401,24 +446,46 @@ export function AdminArea() {
        {tab === 'audit-log' && <AuditLogPanel />}
        {tab === 'analytics' && (
          <div className="space-y-3">
-           <div className="flex items-center gap-1">
-             <p className="text-sm font-bold">Analytics</p>
-             <InfoButton entry={ADMIN_HELP['admin.analytics']} />
+           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+             <div className="flex items-center gap-1">
+               <p className="text-sm font-bold">Analytics</p>
+               <InfoButton entry={ADMIN_HELP['admin.analytics']} />
+             </div>
+             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Trend range">
+               {ANALYTICS_RANGES.map((r) => (
+                 <button
+                   key={r}
+                   type="button"
+                   aria-pressed={analyticsRange === r}
+                   onClick={() => setAnalyticsRange(r)}
+                   className={`min-h-[40px] rounded-xl px-3 text-sm font-medium sm:min-h-[32px] ${analyticsRange === r ? 'bg-[#0F1B3D] text-white' : 'border border-slate-200 text-slate-700'}`}
+                 >
+                   {r === 'all' ? 'All' : r}
+                 </button>
+               ))}
+             </div>
            </div>
-           <div className="grid md:grid-cols-3 gap-3">
+           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
              <Card className="p-4">
                <p className="text-xs" style={{ color: C.body }}>Verification rate</p>
-               <p className="text-xl font-bold mt-1">{verificationRate}%</p>
+               <p className="text-xl font-bold mt-1 tabular-nums">{verificationRate}%</p>
              </Card>
              <Card className="p-4">
                <p className="text-xs" style={{ color: C.body }}>Review reports</p>
-               <p className="text-xl font-bold mt-1">{reportCount}</p>
+               <p className="text-xl font-bold mt-1 tabular-nums">{reportCount}</p>
              </Card>
              <Card className="p-4">
                <p className="text-xs" style={{ color: C.body }}>Open support tickets</p>
-               <p className="text-xl font-bold mt-1">{openTickets}</p>
+               <p className="text-xl font-bold mt-1 tabular-nums">{openTickets}</p>
              </Card>
            </div>
+           <Card className="p-4">
+             <p className="mb-3 text-sm font-bold">Applications trend ({analyticsRange === 'all' ? 'All' : analyticsRange})</p>
+             <MiniBarChart
+               data={buildTrend(recent?.applications ?? [], analyticsRange)}
+               ariaLabel={`Applications trend for ${analyticsRange}`}
+             />
+           </Card>
          </div>
        )}
  
