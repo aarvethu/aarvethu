@@ -8,6 +8,7 @@
 // 401/403, later 401s fail fast without another refresh until a session is
 // re-established — a burst of dead-session 401s produces at most one refresh.
 import { markApiAvailable, markApiUnavailable, markAuthFailure } from '@/lib/api-connectivity';
+import { hasSessionCookie } from '@/lib/session-cookie';
 import { newRequestId } from '@/lib/incident';
 import type { GatewayErrorCode, GatewayErrorEnvelope } from '@shared/contracts/gateway-contracts';
 
@@ -335,6 +336,9 @@ function refreshOnce(): Promise<boolean> {
 // college/portal, upload) yields at most one refresh.
 async function recoverFrom401(path: string): Promise<boolean> {
   if (path === '/auth/refresh' || refreshDefinitivelyFailed) return false;
+  // No readable session cookie means there is no session to refresh; skip the
+  // refresh call instead of firing an anonymous /auth/refresh 401.
+  if (!hasSessionCookie()) return false;
   return refreshOnce();
 }
 

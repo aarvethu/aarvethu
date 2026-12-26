@@ -21,6 +21,7 @@ import {
 import { useCareerOpportunities } from '@/features/partners/use-catalogue';
 import { isCareerHubEnabled } from '@/lib/campus-modules';
 import { useModuleFlags } from '@/lib/use-module-flags';
+import { useAuth } from '@/lib/auth-context';
 import {
   CAREER_COMPANIES,
   companyById,
@@ -39,7 +40,8 @@ const MONOGRAMS = [
 
 export default function CareersPage() {
   const router = useRouter();
-  const { data: moduleFlags } = useModuleFlags();
+  const { user } = useAuth();
+  const { data: moduleFlags } = useModuleFlags(Boolean(user));
   const { data, loading, error, retry } = useCareerOpportunities();
   const [query, setQuery] = useState('');
   const [type, setType] = useState('All');

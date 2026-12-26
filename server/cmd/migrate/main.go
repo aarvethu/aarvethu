@@ -816,7 +816,11 @@ func needsSuperuser(base string) bool {
 		base == "141_v4_revoke_blocks_guidance_reveal.sql" ||
 		// 143 replaces the same owner-owned SECURITY DEFINER function
 		// crm.fn_guide_reveal_contact to enforce consent expiry.
-		base == "143_v4_enforce_consent_expiry.sql"
+		base == "143_v4_enforce_consent_expiry.sql" ||
+		// 144 alters owner-owned FORCE-RLS tables (partner_requests,
+		// guide_profiles, colleges, grievance_escalations, guidance_requests)
+		// and creates FORCE-RLS tables; only their owner may do so.
+		base == "144_v4_wave1_ops_actions.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

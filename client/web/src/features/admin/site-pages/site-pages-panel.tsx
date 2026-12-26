@@ -31,6 +31,7 @@ const PAGE_LABELS: Record<string, string> = {
   refund_policy: 'Refund Policy',
   fee_schedule: 'Fee & Charges',
   service_levels: 'Service Levels',
+  guide_partner_agreement: 'Guide Partner Agreement',
 };
 const PAGE_ROUTES: Record<string, string> = {
   contact: '/contact',
@@ -39,6 +40,7 @@ const PAGE_ROUTES: Record<string, string> = {
   refund_policy: '/refund-policy',
   fee_schedule: '/fees',
   service_levels: '/support-sla',
+  guide_partner_agreement: '/guide-agreement',
 };
 const PAGE_HELP: Record<string, string> = {
   contact: 'site.contact',
@@ -47,6 +49,7 @@ const PAGE_HELP: Record<string, string> = {
   refund_policy: 'site.refund',
   fee_schedule: 'site.fees',
   service_levels: 'site.sla',
+  guide_partner_agreement: 'site.guide-agreement',
 };
 
 /** Convert the legacy `## Heading` plain-text body into canvas HTML. */

@@ -76,6 +76,19 @@ func (h *Handler) GetSitePage(w http.ResponseWriter, r *http.Request) {
 	doc, err := h.legal.GetCurrentTermsDoc(r.Context(), tx, key)
 	if err != nil {
 		if errors.Is(err, system.ErrNotFound) {
+			// The contact legal document was retired in migration 085; the
+			// console still opens ?tab=site-contact, so answer with a safe
+			// empty draft instead of a 404.
+			if key == "contact" {
+				phttp.JSON(w, http.StatusOK, map[string]interface{}{
+					"page":         nil,
+					"title":        system.SitePageTitles[key],
+					"route":        system.SitePageRoutes[key],
+					"content_html": "",
+					"draft":        true,
+				})
+				return
+			}
 			phttp.Error(w, http.StatusNotFound, "this page has not been published yet")
 			return
 		}

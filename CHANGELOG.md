@@ -6,6 +6,18 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-26 — Wave 1: runtime 500/crash fixes, env leaks and backend actions
+
+**Request.** Wave 1 Commit 1: fix guide-verification scan 500, site-pages contact 404/help crash, queue durations, unauth fetch/WS/gateway cleanup, `/colleges` route; add migration 144 with the five Wave 1 flow actions.
+
+**Files.** `server/internal/domain/guide/{kyc_repository,dto,service,repository}.go`, `server/internal/integration/v4ops/kyc_verify_test.go`, `server/internal/admin/sitepages.go`, `server/migrations/144_v4_wave1_ops_actions.sql`, `server/internal/platform/db/schema_v4_wave1.go`, `server/cmd/migrate/main.go`, `server/cmd/migrate/main_test.go`, `server/internal/domain/partnerreq/{model,repository,service,handler}.go`, `server/internal/domain/v4ops/wave1_actions.go`, `server/internal/router/router.go`, `client/web/src/lib/{realtime,api-client,durations}.ts`, `client/web/src/components/ui/info-button.tsx`, `client/web/src/features/admin/{help-content.ts,site-pages/site-pages-panel.tsx}`, `client/web/src/features/student/government-connect.tsx`, `client/web/src/features/support/ops-queues.tsx`, `client/web/src/app/{colleges/page.tsx,careers/page.tsx,learning/page.tsx}`, `CHANGELOG.md`.
+
+**What.** Added `&v.CorrectionNote` to the 21-column scan (plus DB-backed regression test); `site-pages/contact` returns an empty draft instead of 404 and `InfoButton`/`PAGE_HELP` cover `guide_partner_agreement`; queue ages format as `171d`/`3d 4h`/`14h` with a stale (>30d) filter; WS ignores a mismatched remote host and stops reconnecting on auth close codes; 401 recovery skips refresh without a session cookie; public careers/learning/government-connect fetches gated on `Boolean(user)`; `/colleges` redirects to `/search`; migration 144 adds correction/invite/lead-match/escalation-review/consent schema with the matching admin/student endpoints.
+
+**Preserved.** No change to RLS/role gates unless listed (new tables admin-only); closed partner requests refuse correction; unmatched or non-consented leads refuse matching.
+
+**Unverified / open.** Not applied to `aarvethu_wave1_verify` or probed in a browser; integration suite not run; Commits 2–4 pending.
+
 ## 2026-12-25 — Slice 2: typed event_code notifications and 5-role external-admission fan-out
 
 **Request.** Resolve `MISMATCH_FOUND` in `docs/flows/engagement/notifications-and-chats.md` and `docs/flows/external-admissions/activation-and-refund.md`, and the student-KYC notification gap in `docs/flows/student/kyc-and-digital-id.md`.

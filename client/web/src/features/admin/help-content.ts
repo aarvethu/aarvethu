@@ -839,7 +839,7 @@ export const ADMIN_HELP: Record<string, HelpEntry> = {
       { portal: 'Public', page: '/fees', effect: 'The public schedule renders the new version.' },
       { portal: 'Student', page: 'payment step', effect: 'The payment screen links to this page for the fee breakdown.' },
     ],
-    note: 'In this build every payment runs through the sandbox gateway; no real money moves.',
+    note: 'A published fee schedule is never edited in place; publish a new version.',
   },
   'site.sla': {
     title: 'Service Levels',
@@ -847,6 +847,15 @@ export const ADMIN_HELP: Record<string, HelpEntry> = {
     impacts: [
       { portal: 'Public', page: '/support-sla', effect: 'The public page renders the new version.' },
     ],
+  },
+  'site.guide-agreement': {
+    title: 'Guide Partner Agreement',
+    what: 'The agreement every guide accepts before external admissions. Publishing writes a new version; existing acceptances keep the version they accepted.',
+    impacts: [
+      { portal: 'Public', page: '/guide-agreement', effect: 'The public page renders the new version.' },
+      { portal: 'Guide', page: 'external-admissions', effect: 'Guides must accept the new version before their next external-admission claim.' },
+    ],
+    note: 'Versioning is append-only: a published version is never edited in place.',
   },
   'site.company-profile': {
     title: 'Company profile',

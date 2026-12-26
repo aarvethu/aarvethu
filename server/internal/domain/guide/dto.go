@@ -29,6 +29,9 @@ type GuidanceRequestInput struct {
 	// tier, ₹2,000). Empty broadcasts the request to every eligible guide
 	// (Standard tier, ₹500).
 	GuideID string `json:"guide_id,omitempty"`
+	// Consent confirms the student agrees their free request is shared with
+	// the named recipient (STU-EXPLORE-HELP). Required to create a request.
+	Consent bool `json:"consent"`
 }
 type DecisionInput struct {
 	GuideNote string `json:"guide_note"`

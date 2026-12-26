@@ -10,6 +10,7 @@ import { StudentBadge } from '@/components/ui/student-feedback';
 import { Btn, TInput } from '@/components/ui';
 import { T, C } from '@/lib/tokens';
 import { api } from '@/lib/api-client';
+import { formatAgeHours, STALE_AGE_HOURS } from '@/lib/durations';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 const cardClass = 'space-y-3';
@@ -65,26 +66,44 @@ export function KycQueuePanel() {
 }
 
 export function SlaQueuePanel() {
+  const [staleOnly, setStaleOnly] = useState(false);
   const { data, isLoading } = useQuery({
     queryKey: ['support-sla-queue'],
     queryFn: () => api<{ applications: any[] }>('/support/queues/sla'),
   });
-  const rows = data?.applications ?? [];
+  const all = data?.applications ?? [];
+  const rows = staleOnly ? all.filter((a) => Number(a.age_hours) > STALE_AGE_HOURS) : all;
 
   if (isLoading) return <StudentSkeleton />;
   return (
     <StudentCard className={cardClass}>
-      <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>
-        SLA escalations
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>
+          SLA escalations
+        </h2>
+        <button
+          type="button"
+          onClick={() => setStaleOnly((v) => !v)}
+          aria-pressed={staleOnly}
+          className="min-h-[40px] rounded-xl border px-3 text-sm font-medium sm:min-h-[32px]"
+          style={{ borderColor: C.border, color: T.trust }}
+        >
+          {staleOnly ? 'Showing stale (>30d)' : 'Stale only (>30d)'}
+        </button>
+      </div>
       {rows.length === 0 ? (
-        <EmptyState title="No breaches" description="Applications older than 24h without a college decision appear here." />
+        <EmptyState
+          title={staleOnly ? 'No stale breaches' : 'No breaches'}
+          description="Applications older than 24h without a college decision appear here."
+        />
       ) : (
         rows.map((a) => (
           <div key={a.application_id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3" style={{ borderColor: C.border }}>
             <div>
               <p className="text-sm font-semibold" style={{ color: T.trust }}>{a.app_number} · {a.college_name}</p>
-              <p className="text-[11px]" style={{ color: C.faint }}>{a.age_hours}h open · {a.status}</p>
+              <p className="text-[11px]" style={{ color: C.faint }}>
+                {formatAgeHours(Number(a.age_hours) || 0)} open · {String(a.status).toLowerCase()}
+              </p>
             </div>
             <StudentBadge variant={a.bucket === 'overdue' ? 'danger' : 'warning'}>
               {a.bucket === 'overdue' ? 'Overdue (48h+)' : 'Due (24h+)'}

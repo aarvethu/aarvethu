@@ -37,16 +37,17 @@ func (k Kind) Valid() bool {
 type Status string
 
 const (
-	StatusPending   Status = "pending"
-	StatusContacted Status = "contacted"
-	StatusApproved  Status = "approved"
-	StatusRejected  Status = "rejected"
+	StatusPending             Status = "pending"
+	StatusContacted           Status = "contacted"
+	StatusApproved            Status = "approved"
+	StatusRejected            Status = "rejected"
+	StatusCorrectionRequested Status = "correction_requested"
 )
 
 // Valid reports whether s is a known triage status.
 func (s Status) Valid() bool {
 	switch s {
-	case StatusPending, StatusContacted, StatusApproved, StatusRejected:
+	case StatusPending, StatusContacted, StatusApproved, StatusRejected, StatusCorrectionRequested:
 		return true
 	}
 	return false
@@ -54,17 +55,36 @@ func (s Status) Valid() bool {
 
 // PartnerRequest is one inbound request row.
 type PartnerRequest struct {
-	ID        string `json:"id"`
-	Kind      string `json:"kind"`
-	Name      string `json:"name"`
-	Email     string `json:"email"`
-	Phone     string `json:"phone,omitempty"`
-	Org       string `json:"org,omitempty"`
-	Website   string `json:"website,omitempty"`
-	Message   string `json:"message,omitempty"`
-	Status    string `json:"status"`
-	CreatedAt string `json:"created_at"`
-	UpdatedAt string `json:"updated_at"`
+	ID                    string `json:"id"`
+	Kind                  string `json:"kind"`
+	Name                  string `json:"name"`
+	Email                 string `json:"email"`
+	Phone                 string `json:"phone,omitempty"`
+	Org                   string `json:"org,omitempty"`
+	Website               string `json:"website,omitempty"`
+	Message               string `json:"message,omitempty"`
+	Status                string `json:"status"`
+	CorrectionNote        string `json:"correction_note,omitempty"`
+	CorrectionRequestedAt string `json:"correction_requested_at,omitempty"`
+	CorrectionExpiresAt   string `json:"correction_expires_at,omitempty"`
+	CreatedAt             string `json:"created_at"`
+	UpdatedAt             string `json:"updated_at"`
+}
+
+// CorrectionInput is the POST /api/admin/partner-requests/{id}/request-correction body.
+type CorrectionInput struct {
+	Note string `json:"note"`
+}
+
+// PartnerInvite is one invitation issued for an approved partner-request slot.
+type PartnerInvite struct {
+	ID               string `json:"id"`
+	RequestID        string `json:"request_id"`
+	Email            string `json:"email"`
+	Status           string `json:"status"`
+	ExpiresAt        string `json:"expires_at"`
+	DeliveryAttempts int    `json:"delivery_attempts"`
+	Delivery         string `json:"delivery"`
 }
 
 // CreateInput is the public POST /api/partner-requests body. Trap is the hidden

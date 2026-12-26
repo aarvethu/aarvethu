@@ -298,6 +298,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		v4opsHandler := v4ops.NewHandler(v4ops.NewRepository())
 		v4opsHandler.Routes(r)
 		v4opsHandler.RegisterBatch3(r)
+		v4opsHandler.RegisterWave1(r)
 
 		// Dec 31 external-admission workflow (ADR-0003): proof upload to
 		// private R2, two-step review, pre-link consent, G01–G13 register.

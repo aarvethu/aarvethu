@@ -128,3 +128,71 @@ func (s *Service) Decide(ctx context.Context, tx pgx.Tx, actorEmail, id string, 
 	}
 	return updated, nil
 }
+
+// RequestCorrection records a correction note on an open request and appends
+// the audit trail. Closed (approved/rejected) requests are refused.
+func (s *Service) RequestCorrection(ctx context.Context, tx pgx.Tx, actorEmail, id string, in CorrectionInput) (*PartnerRequest, error) {
+	if !phttp.ValidUUID(id) {
+		return nil, phttp.NewBadRequest("invalid request id")
+	}
+	note := strings.TrimSpace(in.Note)
+	if note == "" {
+		return nil, phttp.NewBadRequest("correction note is required")
+	}
+	if utf8.RuneCountInString(note) > maxMessageLen {
+		return nil, phttp.NewBadRequest("correction note is too long")
+	}
+	updated, err := s.repo.RequestCorrection(ctx, tx, id, note)
+	if err != nil {
+		switch err {
+		case ErrNotFound:
+			return nil, phttp.NewNotFound("partner request not found")
+		case ErrClosed:
+			return nil, phttp.NewConflict("request is closed and cannot be sent for correction")
+		default:
+			return nil, err
+		}
+	}
+	if err := s.repo.InsertAuditLog(ctx, tx, actorEmail, "admin", "Partner correction requested", "partner_request:"+id); err != nil {
+		return nil, err
+	}
+	return updated, nil
+}
+
+// ResendInvite issues a fresh invitation for an approved slot and appends the
+// audit trail. Returns the invite (email masked) and the one-time raw token.
+func (s *Service) ResendInvite(ctx context.Context, tx pgx.Tx, actorEmail, id string) (*PartnerInvite, string, error) {
+	if !phttp.ValidUUID(id) {
+		return nil, "", phttp.NewBadRequest("invalid request id")
+	}
+	inv, token, err := s.repo.ResendInvite(ctx, tx, id, actorEmail)
+	if err != nil {
+		switch err {
+		case ErrNotFound:
+			return nil, "", phttp.NewNotFound("partner request not found")
+		case ErrNotApproved:
+			return nil, "", phttp.NewConflict("only an approved request can receive an invitation")
+		case ErrAlreadyRedeemed:
+			return nil, "", phttp.NewConflict("this invitation is already redeemed")
+		default:
+			return nil, "", err
+		}
+	}
+	if err := s.repo.InsertAuditLog(ctx, tx, actorEmail, "admin", "Partner invitation resent", "partner_request:"+id); err != nil {
+		return nil, "", err
+	}
+	inv.Email = maskEmail(inv.Email)
+	return inv, token, nil
+}
+
+func maskEmail(email string) string {
+	at := strings.IndexByte(email, '@')
+	if at <= 0 {
+		return "***"
+	}
+	name := email[:at]
+	if len(name) <= 1 {
+		return "***" + email[at:]
+	}
+	return string(name[0]) + "***" + email[at:]
+}
