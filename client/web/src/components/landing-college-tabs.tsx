@@ -53,7 +53,7 @@ export function LandingCollegeTabs({
             aria-selected={on}
             onClick={() => onChange(t.value)}
             className="h-10 shrink-0 rounded-t-xl px-5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aarvethu-trust"
-            style={on ? { background: T.action, color: '#fff' } : { background: C.bubble, color: T.ink }}
+            style={on ? { background: T.action, color: '#0F1B3D' } : { background: C.bubble, color: T.ink }}
           >
             {t.label}
           </button>

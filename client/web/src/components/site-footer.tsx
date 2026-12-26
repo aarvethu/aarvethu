@@ -126,10 +126,10 @@ export function SiteFooter() {
           </div>
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mt-10 pt-6" style={{ borderTop: `1px solid ${FOOTER_HAIRLINE}` }}>
-          <p className="text-xs" style={{ color: '#5C6579' }}>
+          <p className="text-xs" style={{ color: '#E2E8F0' }}>
             © {new Date().getFullYear()} AARVETHU. All rights reserved.
           </p>
-          <p className="text-xs" style={{ color: '#5C6579' }}>
+          <p className="text-xs" style={{ color: '#E2E8F0' }}>
             Product of {COMPANY_LEGAL_NAME}
           </p>
         </div>
