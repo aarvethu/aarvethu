@@ -35,6 +35,7 @@ test.describe('Admin payment gateway console', () => {
       orderId: 'order_e2e_1',
       amount: 10000,
       status: 'processed',
+      amountRefunded: 10000,
     });
     expect(payload.event).toBe('refund.processed');
     expect((payload.payload.payment.entity as { captured: boolean }).captured).toBe(true);
