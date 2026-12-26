@@ -11,6 +11,71 @@ import { T, C } from '@/lib/tokens';
 import { api, apiErrorMessage } from '@/lib/api-client';
 import { useAdminColleges } from './hooks';
 
+function ConsentedLeadsPanel() {
+  const qc = useQueryClient();
+  const leads = useQuery({ queryKey: ['admin-routing-leads'], queryFn: () => api<{ leads: any[] }>('/admin/guide-routing/leads') });
+  const { data: collegesData } = useAdminColleges();
+  const [kind, setKind] = useState<'guide' | 'college'>('college');
+  const [recipientId, setRecipientId] = useState('');
+  const [msg, setMsg] = useState('');
+  const match = async (requestId: string, exclusive: boolean) => {
+    setMsg('');
+    try {
+      await api('/admin/guide-routing/matches', {
+        method: 'POST',
+        body: JSON.stringify({ request_id: requestId, recipient_kind: kind, recipient_id: recipientId, exclusive }),
+      });
+      setRecipientId('');
+      await qc.invalidateQueries({ queryKey: ['admin-routing-leads'] });
+    } catch (e) {
+      setMsg(apiErrorMessage(e, 'Could not match the lead.'));
+    }
+  };
+  const rows = leads.data?.leads ?? [];
+  return (
+    <StudentCard className="space-y-3">
+      <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>Consented leads</h2>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <SearchSelect
+          value={kind}
+          placeholder="Recipient kind"
+          options={[{ value: 'college', label: 'College' }, { value: 'guide', label: 'Guide' }]}
+          onChange={(v) => { setKind(v as 'guide' | 'college'); setRecipientId(''); }}
+        />
+        {kind === 'college' ? (
+          <SearchSelect
+            value={recipientId}
+            placeholder="Select college"
+            options={(collegesData?.colleges ?? []).map((c: any) => ({ value: c.id, label: c.name }))}
+            onChange={setRecipientId}
+          />
+        ) : (
+          <TInput placeholder="Guide user id" value={recipientId} onChange={(e) => setRecipientId(e.target.value)} />
+        )}
+      </div>
+      {msg && <p className="text-sm" style={{ color: C.danger }}>{msg}</p>}
+      {rows.length === 0 ? (
+        <EmptyState title="No consented leads" description="Leads with recorded consent appear here." />
+      ) : rows.map((l) => (
+        <div key={l.request_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{l.student_name} · {l.college_name || 'Any college'}</p>
+            <p className="text-xs text-slate-600">{l.status} · {l.created_at}</p>
+          </div>
+          {l.matched ? (
+            <span className="text-xs font-semibold text-[#0A5C3D]">Matched</span>
+          ) : (
+            <div className="flex gap-2">
+              <Btn size="sm" className="min-h-[40px] sm:min-h-[32px]" disabled={!recipientId} onClick={() => match(l.request_id, false)}>Match</Btn>
+              <Btn size="sm" variant="outline" className="min-h-[40px] sm:min-h-[32px]" disabled={!recipientId} onClick={() => match(l.request_id, true)}>Exclusive</Btn>
+            </div>
+          )}
+        </div>
+      ))}
+    </StudentCard>
+  );
+}
+
 export function GuideRoutingPanel() {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({
@@ -48,6 +113,8 @@ export function GuideRoutingPanel() {
 
   if (isLoading) return <StudentSkeleton />;
   return (
+    <div className="space-y-4">
+    <ConsentedLeadsPanel />
     <StudentCard className="space-y-3">
       <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>Routing Rules</h2>
       <div className="flex flex-wrap gap-2">
@@ -80,5 +147,6 @@ export function GuideRoutingPanel() {
         ))
       )}
     </StudentCard>
+    </div>
   );
 }

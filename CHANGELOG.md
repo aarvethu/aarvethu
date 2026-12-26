@@ -6,6 +6,18 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-26 — Wave 1 Commit C: Support NILA pagination, grievance escalations, admin lead matching
+
+**Request.** Paginate NILA queues with tabs/search, expose grievance escalation review, and wire consented lead matching in Admin guide routing.
+
+**Files.** `client/web/src/features/support/seconddash-queues.tsx`, `client/web/src/features/admin/guide-routing-panel.tsx`.
+
+**What / why.** Support NILA split into Human Requests / KB Entries with search and 20-row pagination; grievance queue renders escalation review actions (`upheld`/`declined`); Admin guide-routing shows consented leads with Match/Exclusive actions and a collapsible `SearchSelect` recipient picker.
+
+**Preserved.** Existing API contracts and admin/support role gates.
+
+---
+
 ## 2026-12-26 — Wave 1 Commit B: STU-EXPLORE-HELP consent form and College growth layout
 
 **Request.** Wire student "Request course assistance" with consent (STU-EXPLORE-HELP) and remove the College growth table's fixed `min-w-[880px]`.
