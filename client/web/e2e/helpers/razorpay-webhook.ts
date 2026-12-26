@@ -204,6 +204,7 @@ export function refundPayload(
     currency?: string;
     status: string;
     captured?: boolean;
+    amountRefunded?: number;
   },
 ): RazorpayWebhookPayload {
   const now = Math.floor(Date.now() / 1000);
@@ -233,7 +234,7 @@ export function refundPayload(
           status: 'captured',
           captured: input.captured ?? true,
           method: 'upi',
-          amount_refunded: event === 'refund.processed' ? input.amount : 0,
+          amount_refunded: input.amountRefunded ?? 0,
         },
       },
     },

@@ -42,6 +42,7 @@ test('payload builders produce canonical entities', () => {
     orderId: 'order_1',
     amount: 50000,
     status: 'processed',
+    amountRefunded: 50000,
   });
   assert.equal(refund.event, 'refund.processed');
   assert.equal((refund.payload.refund.entity as { status: string }).status, 'processed');
