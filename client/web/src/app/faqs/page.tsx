@@ -88,7 +88,7 @@ const GROUPS: FaqGroup[] = [
       },
       {
         q: "A college asked me to correct something. What now?",
-        a: "Correct it and resubmit — the application returns to under review. An application that is left unactioned for 30 days is treated as withdrawn, so it is worth responding even if you have changed your mind.",
+        a: "Correct it and resubmit — the application returns to review. An application left unactioned for 30 days is treated as withdrawn.",
       },
       {
         q: "What documents can I upload?",
@@ -101,7 +101,7 @@ const GROUPS: FaqGroup[] = [
     items: [
       {
         q: "Do I pay real money on this site?",
-        a: "No. This build uses a sandbox gateway: no money transfers or bank/card charges. Itemised receipts show the fee breakdown.",
+        a: "No. Payments are processed through the payment gateway. Itemised receipts show the fee breakdown.",
       },
       {
         q: "Who gets the admission fee?",

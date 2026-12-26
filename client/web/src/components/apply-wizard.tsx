@@ -8,7 +8,7 @@
  import { useEffect, useState } from 'react';
  import { useRouter, useSearchParams } from 'next/navigation';
  import { T, C } from '@/lib/tokens';
-  import { Btn, Field, TInput, DemoTag } from '@/components/ui';
+  import { Btn, Field, TInput } from '@/components/ui';
  import { I } from '@/components/ui/icons';
  import { useAuth } from '@/lib/auth-context';
  import { useToast } from '@/lib/toast-context';
@@ -544,7 +544,6 @@
          {/* Step 3 — Application fee */}
          {step === 3 && (
            <div>
-             <DemoTag />
              <p className="mt-2 text-xs font-semibold text-red-700">
                Payment Sandbox — No Real Money
              </p>

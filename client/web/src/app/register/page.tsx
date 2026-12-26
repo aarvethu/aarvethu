@@ -2,9 +2,8 @@
 //
 // Mobile OTP is no longer mandatory for a fresh student. The student enters name
 // + the email they will sign in with + a 10-digit Indian mobile + consent; the
-// mobile is format-validated only and registration proceeds directly. The
-// Send/Verify code controls are retained inert for layout parity (user-directed
-// 2026-10-29) — they no longer dispatch an SMS or gate submission. Registration
+// mobile is format-validated only and registration proceeds directly. Email OTP
+// verification happens at sign-in. Registration
 // still mints NO session: the account is created through the single mutation path
 // (register() → POST /auth/register) and the student continues with Google using
 // the same email. The Go server's mobile 428 gate is intentionally kept, so an
@@ -51,9 +50,6 @@ export default function RegisterPage() {
   const [emailTouched, setEmailTouched] = useState(false);
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
-  const [otp, setOtp] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [verifiedToken, setVerifiedToken] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -77,32 +73,6 @@ export default function RegisterPage() {
       </div>
     );
   }
-
-  const resetPhone = () => {
-    setOtpSent(false);
-    setOtp('');
-    setVerifiedToken(null);
-    setError('');
-  };
-
-  // Inert step: validates the mobile shape only. No SMS is sent and nothing
-  // gates submission (user-directed 2026-10-29).
-  const sendOtp = () => {
-    setError('');
-    if (!MOBILE_RE.test(mobile)) return setError('Enter a valid 10-digit Indian mobile number.');
-    setOtpSent(true);
-    setVerifiedToken(null);
-  };
-
-  // Inert step: acknowledges the entered code locally and collapses the step.
-  // No token is requested or verified — the server no longer requires one.
-  const confirmOtp = () => {
-    setError('');
-    if (!otp) return setError('Enter the code sent to your mobile.');
-    setVerifiedToken(otp);
-    setOtpSent(false);
-    setOtp('');
-  };
 
   const submit = async () => {
     setError('');
@@ -173,60 +143,15 @@ export default function RegisterPage() {
             <Field label="Mobile number">
               <TInput
                 value={mobile}
-                onChange={(e) => {
-                  const next = e.target.value.replace(/\D/g, '').slice(0, 10);
-                  if (next !== mobile) resetPhone();
-                  setMobile(next);
-                }}
+                onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
                 placeholder="10-digit mobile"
                 inputMode="numeric"
                 autoComplete="tel-national"
-                disabled={Boolean(verifiedToken)}
               />
             </Field>
-
-            {verifiedToken ? (
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
-                <p>Mobile number added. You can create your account now.</p>
-                <button
-                  onClick={() => { resetPhone(); setMobile(''); }}
-                  className="mt-1 font-semibold underline underline-offset-2"
-                >
-                  Change number
-                </button>
-              </div>
-            ) : otpSent ? (
-              <>
-                <Field label="Verification code">
-                  <TInput
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                    placeholder="Enter the code"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                  />
-                </Field>
-                <Btn full className="min-h-[44px]" onClick={confirmOtp} disabled={busy}>
-                  Verify mobile
-                </Btn>
-                <button
-                  onClick={resetPhone}
-                  className="text-sm font-medium block mx-auto"
-                  style={{ color: T.trust }}
-                >
-                  Change number or resend
-                </button>
-              </>
-            ) : (
-              <Btn
-                full
-                className="min-h-[44px]"
-                onClick={sendOtp}
-                disabled={busy}
-              >
-                Send verification code
-              </Btn>
-            )}
+            <p className="text-xs" style={{ color: C.faint }}>
+              You will verify your email with a one-time code at sign-in (Email OTP).
+            </p>
 
             <label className="flex items-start gap-2 text-sm cursor-pointer" style={{ color: C.body }}>
               <input

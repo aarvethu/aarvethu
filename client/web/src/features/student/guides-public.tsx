@@ -1,7 +1,6 @@
 'use client';
 // Public guidance presentation; the existing dialog and signed-in dispatch own behavior.
 import { useState } from "react";
-import { DemoTag } from "@/components/ui";
 import { I } from "@/components/ui/icons";
 import {
   EdPage,
@@ -129,7 +128,6 @@ export function GuidesPublic() {
                 still apply.
               </p>
               <div className="mt-5">
-                <DemoTag />
               </div>
             </div>
             <EdDefinitions

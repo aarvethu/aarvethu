@@ -11,8 +11,8 @@ import {
   StudentCardHeader,
   StudentCardTitle,
 } from "@/components/ui/student-card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import {
-  StudentBadge,
   StudentInlineError,
   StudentSkeleton,
 } from "@/components/ui/student-feedback";
@@ -71,17 +71,7 @@ export function VerificationTab() {
           <StudentCardHeader>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <StudentCardTitle>Verification status</StudentCardTitle>
-              <StudentBadge
-                variant={
-                  o.verification_status === "approved"
-                    ? "success"
-                    : o.verification_status === "rejected"
-                      ? "warning"
-                      : "info"
-                }
-              >
-                {o.verification_status.replaceAll("_", " ")}
-              </StudentBadge>
+              <StatusBadge status={o.verification_status} />
             </div>
           </StudentCardHeader>
           <StudentCardContent className="space-y-3">
@@ -165,7 +155,7 @@ export function VerificationTab() {
             </p>
 
             <div className="space-y-2">
-              {o.documents.length === 0 && (
+              {!o.has_current_kyc && o.documents.length === 0 && (
                 <p className="text-sm text-lumina-muted-foreground">
                   No documents uploaded yet.
                 </p>
@@ -196,11 +186,10 @@ export function VerificationTab() {
                         View
                       </a>
                     )}
-                    <StudentBadge
-                      variant={d.is_verified ? "success" : "warning"}
-                    >
-                      {d.is_verified ? "verified" : "not verified"}
-                    </StudentBadge>
+                    <StatusBadge
+                      status={d.is_verified ? "verified" : "pending"}
+                      label={d.is_verified ? "Verified" : "Not verified"}
+                    />
                   </div>
                 </div>
               ))}

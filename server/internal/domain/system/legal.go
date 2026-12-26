@@ -6,6 +6,7 @@ package system
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -68,7 +69,48 @@ func (h *Handler) Routes(r chi.Router) {
 		// the /legal prefix so it stays in the public rate-limit class and the
 		// public cache path (AGENTS.md §3.9).
 		r.Get("/company-profile", h.GetCompanyProfile)
+		// Public partner commercial rates (from the admin pricing master).
+		r.Get("/pricing", h.GetPublicPricing)
 	})
+}
+
+// GetPublicPricing handles GET /legal/pricing — the public, non-sensitive
+// commercial rates from system.app_config 'pricing_master'.
+func (h *Handler) GetPublicPricing(w http.ResponseWriter, r *http.Request) {
+	tx := h.getTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	out := map[string]any{
+		"cancellation_refund_pct":    60,
+		"credit_validity_days":       365,
+		"min_credit_purchase":        2000,
+		"application_service_charge": 250,
+		"confirmed_admission_charge": 750,
+		"guide_free_leads_per_month": 10,
+		"settlement_days":            map[string]int{"application": 5, "admission": 3},
+		"ad_click_prices": map[string]int{
+			"sponsored_search": 25, "course_promotion": 40, "regional_promotion": 50,
+			"homepage_featured": 75, "premium_homepage_banner": 100,
+		},
+		"lead_credit_tiers": map[string]int{
+			"standard": 500, "high_intent": 1000, "exclusive": 1500, "priority_exclusive": 2000,
+		},
+	}
+	var raw []byte
+	if err := tx.QueryRow(r.Context(), `SELECT value FROM system.app_config WHERE key = $1`, "pricing_master").Scan(&raw); err == nil && len(raw) > 0 {
+		stored := map[string]any{}
+		if json.Unmarshal(raw, &stored) == nil {
+			for k := range out {
+				if v, ok := stored[k]; ok {
+					out[k] = v
+				}
+			}
+		}
+	}
+	phttp.PublicCache(w)
+	phttp.JSON(w, http.StatusOK, map[string]any{"pricing": out})
 }
 
 // GetTermsDoc handles GET /legal/terms?type=<doc_type>.

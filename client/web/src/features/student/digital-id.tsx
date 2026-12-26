@@ -8,6 +8,7 @@ import { StudentBadge } from '@/components/ui/student-feedback';
 import { T, C } from '@/lib/tokens';
 import { api } from '@/lib/api-client';
 import { I } from '@/components/ui/icons';
+import { QrCode } from '@/components/ui/qr-code';
 
 interface DigitalStudentID {
   student_name: string;
@@ -67,13 +68,17 @@ export function DigitalStudentIdCard() {
             <p className="text-sm font-semibold" style={{ color: T.ink }}>{data.academic_year || '—'}</p>
           </div>
         </div>
-        <div className="rounded-2xl border border-dashed p-4 space-y-1" style={{ borderColor: C.border }}>
-          <div className="flex items-center gap-2">
-            <I.BadgeCheck size={16} color={T.trust} />
-            <p className="text-sm font-semibold" style={{ color: T.ink }}>Verification</p>
+        <div className="flex flex-wrap items-center gap-4 rounded-xl p-4" style={{ background: '#F8FAFC' }}>
+          <QrCode value={data.qr_payload || data.verify_token || ''} size={112} label="Student ID verification QR code" />
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2">
+              <I.BadgeCheck size={16} color={T.trust} />
+              <p className="text-sm font-semibold" style={{ color: T.ink }}>Verification</p>
+            </div>
+            <p className="text-[11px]" style={{ color: C.body }}>
+              {data.verify_token ? 'Scan to verify this student ID.' : 'Not assigned yet'}
+            </p>
           </div>
-          <p className="text-[11px] break-all" style={{ color: C.body }}>Token: <span className="font-mono">{data.verify_token}</span></p>
-          <p className="text-[11px] break-all" style={{ color: C.faint }}>QR payload: <span className="font-mono">{data.qr_payload}</span></p>
         </div>
       </StudentCard>
     </LuminaPageShell>

@@ -81,7 +81,7 @@ export default function CollegeProfilePage({
                   ? error.message
                   : "Please try again."
             }
-            icon={<I.Info size={28} />}
+            icon={<I.Info size={16} />}
             action={
               <Btn tone="trust" onClick={() => router.push("/search")}>
                 Back to search

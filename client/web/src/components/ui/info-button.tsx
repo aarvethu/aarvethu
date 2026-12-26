@@ -11,6 +11,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { I } from './icons';
 import { Modal } from './index';
 
+const KEPT_POPOVER_TITLES = new Set(['Live preview', 'Application funnel', 'Profile Form Builder']);
+
 export type HelpImpact = { portal: string; page: string; effect: string };
 export type HelpEntry = { title: string; what: string; impacts: HelpImpact[]; note?: string };
 
@@ -77,6 +79,9 @@ export function InfoButton({
   }, [open]);
 
   if (!entry) return null;
+  // InfoButton clutter reduction (Wave 1): page-level modal explainers stay;
+  // inline popovers render only for genuinely non-obvious policy/formula help.
+  if (variant !== 'modal' && !KEPT_POPOVER_TITLES.has(entry.title)) return null;
 
   const ariaLabel = label ?? `About ${entry.title}`;
   const triggerClass =

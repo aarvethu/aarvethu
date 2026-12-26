@@ -11,6 +11,7 @@ import { Card, Btn, InfoButton } from '@/components/ui';
 import { ADMIN_HELP } from '@/features/admin/help-content';
 import { C } from '@/lib/tokens';
 import { StudentBadge } from '@/components/ui/student-feedback';
+import { StatusBadge } from '@/components/ui/status-badge';
  
  // ─── Questions tab: support tickets (reference L1381 TicketsPanel) ───────────
  export function TicketsPanel() {
@@ -44,7 +45,7 @@ import { StudentBadge } from '@/components/ui/student-feedback';
               <p className="font-semibold text-sm min-w-0">
                 {t.subject} ({t.category})
               </p>
-              <StudentBadge variant={t.status === 'open' ? 'warning' : 'success'}>{t.status}</StudentBadge>
+              <StatusBadge status={t.status} />
             </div>
            <p className="text-xs mt-1" style={{ color: C.body }}>
              {t.message}

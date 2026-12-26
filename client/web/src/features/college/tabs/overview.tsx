@@ -166,7 +166,7 @@ function QuickActions({ c }: { c: CollegeDetail }) {
   function downloadProspectus() {
     downloadPDF(
       `${c.name.replace(/\s+/g, '_')}_Prospectus.pdf`,
-      `${c.name} — Prospectus (Demo/Sandbox)`,
+      `${c.name} — Prospectus`,
       [
         `Institution type: ${c.institution_type || '—'}`,
         `Ownership: ${c.ownership || '—'}`,
@@ -176,7 +176,7 @@ function QuickActions({ c }: { c: CollegeDetail }) {
         'Courses:',
         ...(c.courses || []).map((co) => `  • ${co.name} — ${fmtMoney(co.fees.tuition)}/yr`),
         '',
-        'This prospectus is generated from AARVETHU sandbox data for demonstration purposes.',
+        'Generated from your published college profile.',
       ],
     );
   }
@@ -185,7 +185,7 @@ function QuickActions({ c }: { c: CollegeDetail }) {
     {
       icon: 'File',
       label: 'Download Prospectus',
-      hint: 'Demo/sandbox summary compiled from listed college data.',
+      hint: 'Summary compiled from your listed college data.',
       onClick: downloadProspectus,
     },
     c.website

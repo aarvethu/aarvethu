@@ -563,7 +563,7 @@ export function SponsorTab() {
           icon={<I.Wallet size={18} />}
           value={summary.balance}
           label="AARVETHU Credits"
-          hint="Shared sandbox wallet"
+          hint="Shared wallet"
         />
         <PrimaryStatTile
           icon={<I.Rocket size={18} />}
@@ -651,7 +651,7 @@ export function SponsorTab() {
         <StudentCardHeader>
           <p className="text-sm font-medium">Add sponsorship credits</p>
           <p className="mt-1 text-sm text-lumina-muted-foreground">
-            Sandbox top-up via the internal mock gateway (MOCK_TXN). No money is charged.
+            Top-up credits through the payment gateway.
           </p>
         </StudentCardHeader>
         <StudentCardContent>

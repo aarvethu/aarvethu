@@ -6,6 +6,18 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-26 — Wave 1 Commit 3: trash visuals, mock copy, InfoButton clutter, statuses
+
+**Request.** Remove demo/sandbox/mock copy and DemoTag renders, gate /verify, replace raw statuses with `StatusBadge`, strip InfoButton clutter, replace donut rings, trim long static UI text, and drive /membership from live pricing.
+
+**Files.** `client/web/src/app/{register,verify,membership,faqs,about,how-it-works}/page.tsx`, `app/partner/founding100/page.tsx`, `app/colleges/[id]/college-profile-client.tsx`, `components/{apply-wizard.tsx,payment-modal.tsx,legal-doc-page.tsx,ui/info-button.tsx}`, `features/{admin/guide-verifications-panel.tsx,admin/course-catalog-panel.tsx,shared/shared-panels.tsx,guide/tabs/verification.tsx,support/ops-queues.tsx,student/{profile.tsx,dashboard.tsx,guides-public.tsx,kyc-upload.tsx,digital-id.tsx},college/tabs/{overview.tsx,sponsor.tsx,billing.tsx},guide/tabs/wallet.tsx,partners/use-catalogue.ts}`, `server/internal/domain/system/legal.go`.
+
+**What / why.** Removed inert SMS OTP controls on /register (Email OTP note), gated /verify behind `learning_hub`, added public `GET /api/legal/pricing` and wired /membership to it, replaced status text with `StatusBadge`, kept only modal + 3 high-value InfoButton popovers, replaced student profile/dashboard donut rings with `HorizontalProgressBar`, trimmed >15-word static copy.
+
+**Preserved.** No route/policy changes to consent, credits or permissions.
+
+---
+
 ## 2026-12-26 — Wave 1 Commit 2: shell padding, AA contrast, touch targets, shared UI
 
 **Request.** Single-layer padding budget, AA contrast with a shared `StatusBadge`, 40px mobile touch targets, shared chart/QR helpers, and `SearchSelect` replacing large native selects.

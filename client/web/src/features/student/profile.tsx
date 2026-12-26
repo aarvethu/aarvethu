@@ -20,6 +20,7 @@ import { useQuery } from '@tanstack/react-query';
 import { T, C, HERO_BG } from '@/lib/tokens';
 import { Btn, Field, TInput, TSelect, SearchSelect } from '@/components/ui';
 import { I } from '@/components/ui/icons';
+import { HorizontalProgressBar } from '@/components/ui/data-viz';
 import { StudentBadge, studentStatusVariant } from '@/components/ui/student-feedback';
 import { useAuth } from '@/lib/auth-context';
 import { useToast } from '@/lib/toast-context';
@@ -79,27 +80,9 @@ function fmtDateTime(iso?: string): string {
 }
 
 function CompletionRing({ pct }: { pct: number }) {
-  const r = 30;
-  const c = 2 * Math.PI * r;
-  const filled = (pct / 100) * c;
   return (
-    <div className="relative h-20 w-20 shrink-0">
-      <svg viewBox="0 0 72 72" className="h-full w-full -rotate-90">
-        <circle cx="36" cy="36" r={r} fill="none" stroke={C.bubble} strokeWidth="7" />
-        <circle
-          cx="36"
-          cy="36"
-          r={r}
-          fill="none"
-          stroke={T.growth}
-          strokeWidth="7"
-          strokeLinecap="round"
-          strokeDasharray={`${filled} ${c}`}
-        />
-      </svg>
-      <div className="absolute inset-0 flex items-center justify-center">
-        <span className="text-lg font-medium" style={{ color: T.growth }}>{pct}%</span>
-      </div>
+    <div className="w-full max-w-[220px]">
+      <HorizontalProgressBar value={pct} label="Profile complete" tone="#0A5C3D" />
     </div>
   );
 }

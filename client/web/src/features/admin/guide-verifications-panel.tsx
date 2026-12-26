@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Btn } from "@/components/ui";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { api, apiErrorMessage } from "@/lib/api-client";
 import {
   StudentCard,
@@ -159,9 +160,7 @@ export function GuideVerificationsPanel({ enabled }: { enabled: boolean }) {
                 {!g.has_current_kyc && (
                   <StudentBadge variant="warning">no KYC</StudentBadge>
                 )}
-                <StudentBadge variant={statusTone(g.verification_status)}>
-                  {g.verification_status.replaceAll("_", " ")}
-                </StudentBadge>
+                <StatusBadge status={g.verification_status} />
                 <StudentBadge
                   variant={
                     g.verdicts.consolidated === "approved"
