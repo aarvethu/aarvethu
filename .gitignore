@@ -36,3 +36,11 @@ skills-lock.json
 
 # ---- Locally built binaries (never commit; CI builds from source) ----
 /server/importcolleges
+
+# ---- E2E video artefacts (local recordings, never committed) ----
+e2e/videos/**/*.webm
+e2e/videos/**/*.mp4
+e2e/videos/Broken Clips Only/*
+!e2e/videos/Broken Clips Only/.gitkeep
+e2e/test-results/
+e2e/.video-tmp/
