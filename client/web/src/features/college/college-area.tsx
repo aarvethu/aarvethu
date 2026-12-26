@@ -9,7 +9,7 @@
 //
 // College-role only. Each tab lives in features/college/tabs/*.tsx — this file
 // is the thin orchestrator: status banner + tab switch driven by ?tab=.
-// Analytics is the user-directed default (2026-09-20; reference was overview).
+// Overview is the default landing tab (Wave 1); analytics stays one tab away.
 'use client';
 import { useState } from 'react';
 import { T, C } from '@/lib/tokens';
@@ -53,7 +53,7 @@ export function CollegeArea() {
     hasSessionCookie() && (gate.user?.role === 'college' || gate.checking),
   );
   const submit = useSubmitVerification();
-  const { active: tab } = useTabParam(TABS, 'analytics');
+  const { active: tab } = useTabParam(TABS, 'overview');
   const [submitting, setSubmitting] = useState(false);
 
   if (!gate.ready && !gate.checking) return gate.gateNode;

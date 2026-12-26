@@ -362,11 +362,18 @@ export function ExternalAdmissionsTab({ role = 'guide' }: { role?: 'guide' | 'co
         <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>
           {role === 'college' ? 'External activations' : 'External admissions'}
         </h2>
-        <p className="text-sm" style={{ color: C.body }}>
-          Off-platform admission activation: 500 credits held from your wallet until verified. Every external
-          activation costs 500 credits once — never charged to the student.
+        <p className="text-sm max-w-[72ch]" style={{ color: C.body }}>
+          Off-platform admission activation: 500 credits held from your wallet until verified. Never charged to the student.
         </p>
       </div>
+
+      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-5" aria-label="External admission review steps">
+        {['Claim', 'Declaration', 'Proof', 'Support Check', 'Admin Approval'].map((step, i) => (
+          <li key={step} className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] font-semibold text-slate-700">
+            <span className="mr-1 tabular-nums text-slate-500">{i + 1}</span>{step}
+          </li>
+        ))}
+      </ol>
 
       <LegalAcceptanceGate acceptId="G09" onAccepted={setG09Accepted} />
 
