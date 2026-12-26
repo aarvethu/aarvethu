@@ -6,6 +6,20 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-26 — Wave 2 partner onboarding UI
+
+**Request.** Wave 2.3: web UI for PUB-APPLY-GUIDE/COLLEGE/LEARNING/CAREER, PUB-REQ-CORRECT and PUB-REQ-ACTIVATE.
+
+**Files.** `client/web/src/lib/partner-onboarding.ts`, `client/web/src/hooks/use-partner-applications.ts`, `client/web/src/components/partner-application-form.tsx`, `client/web/src/app/partner/apply/page.tsx`, `client/web/src/app/partner/correct/page.tsx`, `client/web/src/app/partner/activate/page.tsx`, `client/web/src/app/partner/page.tsx`.
+
+**What.** One 4-track conditional application form with verbatim v1 declarations and EmailOtpField proof (`verify:partner-request`); public apply, correction-resubmit and invitation-activation pages; `/partner` hub gets a "Full partner application" CTA. Correction/activation links with malformed tokens reveal nothing and point back to `/partner`.
+
+**Why.** The migration-145 flows had no screens.
+
+**Preserved.** Existing `/partner` college/guide registration and lightweight capture tabs are unchanged.
+
+---
+
 ## 2026-12-26 — Wave 2 partner onboarding endpoints
 
 **Request.** Wave 2.2: backend handlers/services/repositories/tests for PUB-REQ-CORRECT, PUB-REQ-ACTIVATE, PUB-APPLY-LEARNING, PUB-APPLY-CAREER, PUB-APPLY-COLLEGE, PUB-APPLY-GUIDE on top of migration 145.

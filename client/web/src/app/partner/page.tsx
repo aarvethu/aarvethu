@@ -140,6 +140,9 @@ function PartnerHubBody() {
             <EdButton onClick={() => goToTrack("college")}>
               Register your college <I.ArrowR size={16} />
             </EdButton>
+            <EdButton variant="ghost" onClick={() => router.push("/partner/apply")}>
+              Full partner application <I.ArrowR size={16} />
+            </EdButton>
             <EdButton variant="ghost" onClick={() => router.push("/partner/founding100")}>
               Founding 100+ <I.ArrowR size={16} />
             </EdButton>
