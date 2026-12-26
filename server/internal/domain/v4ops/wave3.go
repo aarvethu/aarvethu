@@ -18,9 +18,9 @@
 //	POST /college/compliance-submissions          upload institutional evidence
 //	GET  /college/compliance-submissions          own submission history
 //	POST /student/college-lead-requests           consent-backed college enquiry
-//	GET  /guide/leads                             acquired leads with replies
-//	POST /guide/leads/{id}/reply                  reply + record contact
-//	POST /guide/leads/{id}/conversion             record conversion
+//	GET  /guide/lead-ops                          acquired leads with replies
+//	POST /guide/lead-ops/{id}/reply               reply + record contact
+//	POST /guide/lead-ops/{id}/conversion          record conversion
 package v4ops
 
 import (
@@ -86,9 +86,9 @@ func (h *Handler) RegisterWave3(r chi.Router) {
 	r.Get("/college/compliance-submissions", h.Wave3ListComplianceSubmissions)
 	r.Post("/college/compliance-submissions", h.Wave3SubmitCompliance)
 	r.Post("/student/college-lead-requests", h.Wave3StudentCreateLeadRequest)
-	r.Get("/guide/leads", h.Wave3ListGuideLeads)
-	r.Post("/guide/leads/{id}/reply", h.Wave3GuideReplyLead)
-	r.Post("/guide/leads/{id}/conversion", h.Wave3GuideConvertLead)
+	r.Get("/guide/lead-ops", h.Wave3ListGuideLeads)
+	r.Post("/guide/lead-ops/{id}/reply", h.Wave3GuideReplyLead)
+	r.Post("/guide/lead-ops/{id}/conversion", h.Wave3GuideConvertLead)
 }
 
 func wave3ReasonStatus(reason string) (int, string) {

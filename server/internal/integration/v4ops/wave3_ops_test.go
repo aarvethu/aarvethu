@@ -246,7 +246,7 @@ func TestWave3OpsFlows(t *testing.T) {
 		VALUES ($1::uuid, $2::uuid, 0) RETURNING id::text`, leadID, guideID)
 	exec(`INSERT INTO crm.access_grants (student_id, guide_id, granted, granted_at, expires_at)
 		VALUES ($1::uuid, $2::uuid, true, now(), now() + interval '30 days')`, studentID, guideID)
-	res = call(t, s, "POST", "/api/guide/leads/"+leadID+"/reply", guideTok,
+	res = call(t, s, "POST", "/api/guide/lead-ops/"+leadID+"/reply", guideTok,
 		[]byte(`{"message":"I can call you at 6pm today."}`))
 	if res.Status != 200 {
 		t.Fatalf("guide reply want 200, got %d %s", res.Status, res.Body)
@@ -262,30 +262,30 @@ func TestWave3OpsFlows(t *testing.T) {
 		t.Fatalf("sla events=%d notifications=%d, want 1/1", slaEvents, notifs)
 	}
 	// Guide list returns the acquired lead while consent is active.
-	res = call(t, s, "GET", "/api/guide/leads", guideTok, nil)
+	res = call(t, s, "GET", "/api/guide/lead-ops", guideTok, nil)
 	if res.Status != 200 || !containsHidden(res.Body, leadID) {
 		t.Fatalf("guide leads list want 200 containing lead: %d %s", res.Status, res.Body)
 	}
 	// Revoke consent: the next reply must be refused.
 	exec(`UPDATE crm.access_grants SET granted = false, revoked_at = now()
 		WHERE student_id = $1::uuid AND guide_id = $2::uuid`, studentID, guideID)
-	res = call(t, s, "POST", "/api/guide/leads/"+leadID+"/reply", guideTok,
+	res = call(t, s, "POST", "/api/guide/lead-ops/"+leadID+"/reply", guideTok,
 		[]byte(`{"message":"Following up"}`))
 	if res.Status != 403 {
 		t.Fatalf("reply after consent revoked want 403, got %d %s", res.Status, res.Body)
 	}
 	// Unverified admission claim is refused.
-	res = call(t, s, "POST", "/api/guide/leads/"+leadID+"/conversion", guideTok,
+	res = call(t, s, "POST", "/api/guide/lead-ops/"+leadID+"/conversion", guideTok,
 		[]byte(`{"outcome":"admission_confirmed","reference":"bogus-ref-123","notes":"manual"}`))
 	if res.Status != 400 {
 		t.Fatalf("unverified conversion want 400, got %d %s", res.Status, res.Body)
 	}
-	res = call(t, s, "POST", "/api/guide/leads/"+leadID+"/conversion", guideTok,
+	res = call(t, s, "POST", "/api/guide/lead-ops/"+leadID+"/conversion", guideTok,
 		[]byte(`{"outcome":"not_converted","reference":"","notes":"student chose elsewhere"}`))
 	if res.Status != 200 {
 		t.Fatalf("not_converted want 200, got %d %s", res.Status, res.Body)
 	}
-	res = call(t, s, "POST", "/api/guide/leads/"+leadID+"/conversion", guideTok,
+	res = call(t, s, "POST", "/api/guide/lead-ops/"+leadID+"/conversion", guideTok,
 		[]byte(`{"outcome":"not_converted","reference":"","notes":"again"}`))
 	if res.Status != 409 {
 		t.Fatalf("repeat conversion want 409, got %d %s", res.Status, res.Body)
