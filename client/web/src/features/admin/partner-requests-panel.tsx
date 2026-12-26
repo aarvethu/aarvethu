@@ -9,15 +9,18 @@
 'use client';
 
 import { useState } from 'react';
-import { Btn, EmptyState, Modal, TSelect, InfoButton } from '@/components/ui';
+import { Btn, EmptyState, Modal, TSelect, InfoButton, TInput } from '@/components/ui';
 import { I } from '@/components/ui/icons';
-import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
+import { StudentSkeleton } from '@/components/ui/student-feedback';
 import { StudentCard } from '@/components/ui/student-card';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { useToast } from '@/lib/toast-context';
 import { ADMIN_HELP } from './help-content';
 import {
   useAdminPartnerRequests,
   useDecidePartnerRequest,
+  useRequestPartnerCorrection,
+  useResendPartnerInvite,
   type AdminPartnerRequest,
   type PartnerRequestStatus,
 } from './hooks';
@@ -34,22 +37,46 @@ const STATUS_LABEL: Record<PartnerRequestStatus, string> = {
   contacted: 'Contacted',
   approved: 'Approved',
   rejected: 'Rejected',
+  correction_requested: 'Correction requested',
 };
 
-function statusVariant(status: PartnerRequestStatus) {
-  if (status === 'approved') return 'success' as const;
-  if (status === 'rejected') return 'danger' as const;
-  if (status === 'contacted') return 'info' as const;
-  return 'warning' as const;
-}
+const OPEN_STATUSES: PartnerRequestStatus[] = ['pending', 'contacted'];
 
 export function PartnerRequestsPanel() {
   const [kind, setKind] = useState('');
   const [status, setStatus] = useState('');
   const [detail, setDetail] = useState<AdminPartnerRequest | null>(null);
+  const [correctionFor, setCorrectionFor] = useState<AdminPartnerRequest | null>(null);
+  const [correctionNote, setCorrectionNote] = useState('');
   const { data, isLoading, error, refetch } = useAdminPartnerRequests({ kind, status });
   const decide = useDecidePartnerRequest();
+  const correct = useRequestPartnerCorrection();
+  const resend = useResendPartnerInvite();
   const { notify } = useToast();
+
+  function resendFor(req: AdminPartnerRequest) {
+    resend.mutate(req.id, {
+      onSuccess: (res) => notify(`New invitation queued for ${res.invite.email} (attempt ${res.invite.delivery_attempts}); previous link expired.`),
+      onError: (e) => notify(e instanceof Error ? e.message : 'Could not resend the invitation.'),
+    });
+  }
+
+  function submitCorrection() {
+    if (!correctionFor) return;
+    const note = correctionNote.trim();
+    if (!note) return notify('Enter what the partner should correct.');
+    correct.mutate(
+      { id: correctionFor.id, note },
+      {
+        onSuccess: () => {
+          notify('Correction requested. Applicant gets a private correction link.');
+          setCorrectionFor(null);
+          setCorrectionNote('');
+        },
+        onError: (e) => notify(e instanceof Error ? e.message : 'Could not request a correction.'),
+      },
+    );
+  }
 
   const requests = data?.requests ?? [];
 
@@ -105,6 +132,7 @@ export function PartnerRequestsPanel() {
             <option value="contacted">Contacted</option>
             <option value="approved">Approved</option>
             <option value="rejected">Rejected</option>
+            <option value="correction_requested">Correction requested</option>
           </TSelect>
           <InfoButton entry={ADMIN_HELP['requests.filters']} />
         </div>
@@ -128,8 +156,8 @@ export function PartnerRequestsPanel() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-sm font-semibold text-lumina-foreground">{req.name}</p>
-                    <StudentBadge variant="info">{KIND_LABEL[req.kind] ?? req.kind}</StudentBadge>
-                    <StudentBadge variant={statusVariant(req.status)}>{STATUS_LABEL[req.status]}</StudentBadge>
+                    <StatusBadge status="info" label={KIND_LABEL[req.kind] ?? req.kind} />
+                    <StatusBadge status={req.status} label={STATUS_LABEL[req.status]} />
                   </div>
                   <p className="mt-1 text-xs text-lumina-muted-foreground">
                     {req.email}
@@ -154,6 +182,16 @@ export function PartnerRequestsPanel() {
                       Reject
                     </Btn>
                   )}
+                  {OPEN_STATUSES.includes(req.status) && (
+                    <Btn variant="outline" className="min-h-[40px] sm:min-h-[32px] !text-xs" onClick={() => { setCorrectionFor(req); setCorrectionNote(''); }}>
+                      Request correction
+                    </Btn>
+                  )}
+                  {req.status === 'approved' && (
+                    <Btn variant="outline" className="min-h-[40px] sm:min-h-[32px] !text-xs" disabled={resend.isPending} onClick={() => resendFor(req)}>
+                      Resend invite
+                    </Btn>
+                  )}
                 </div>
               </div>
             </StudentCard>
@@ -165,8 +203,8 @@ export function PartnerRequestsPanel() {
         {detail && (
           <div className="space-y-4 text-sm">
             <div className="flex flex-wrap items-center gap-2">
-              <StudentBadge variant="info">{KIND_LABEL[detail.kind] ?? detail.kind}</StudentBadge>
-              <StudentBadge variant={statusVariant(detail.status)}>{STATUS_LABEL[detail.status]}</StudentBadge>
+              <StatusBadge status="info" label={KIND_LABEL[detail.kind] ?? detail.kind} />
+              <StatusBadge status={detail.status} label={STATUS_LABEL[detail.status]} />
             </div>
             <div className="grid gap-2 text-xs md:grid-cols-2">
               <p><b>Name: </b>{detail.name}</p>
@@ -191,9 +229,40 @@ export function PartnerRequestsPanel() {
               <Btn variant="outline" tone="danger" disabled={decide.isPending || detail.status === 'rejected'} onClick={() => setStatusFor(detail, 'rejected')}>
                 Reject
               </Btn>
+              {OPEN_STATUSES.includes(detail.status) && (
+                <Btn variant="outline" className="min-h-[40px] sm:min-h-[32px]" onClick={() => { setCorrectionFor(detail); setCorrectionNote(''); }}>
+                  Request correction
+                </Btn>
+              )}
+              {detail.status === 'approved' && (
+                <Btn variant="outline" className="min-h-[40px] sm:min-h-[32px]" disabled={resend.isPending} onClick={() => resendFor(detail)}>
+                  Resend invite
+                </Btn>
+              )}
             </div>
           </div>
         )}
+      </Modal>
+
+      <Modal open={!!correctionFor} onClose={() => setCorrectionFor(null)} title="Request partner corrections">
+        <div className="space-y-3 text-sm">
+          <p className="text-xs" style={{ color: '#5C6579' }}>
+            The applicant receives a private correction link. Access stays closed until they resubmit.
+          </p>
+          <textarea
+            value={correctionNote}
+            onChange={(e) => setCorrectionNote(e.target.value)}
+            maxLength={1000}
+            placeholder="Fields to correct (required)"
+            className="w-full min-h-[96px] rounded-xl border border-slate-200 p-3 text-sm"
+          />
+          <div className="flex justify-end gap-2">
+            <Btn variant="outline" onClick={() => setCorrectionFor(null)}>Cancel</Btn>
+            <Btn disabled={correct.isPending} onClick={submitCorrection}>
+              {correct.isPending ? 'Sending…' : 'Request correction'}
+            </Btn>
+          </div>
+        </div>
       </Modal>
     </div>
   );
