@@ -823,7 +823,10 @@ func needsSuperuser(base string) bool {
 		base == "144_v4_wave1_ops_actions.sql" ||
 		// 145 creates FORCE-RLS tables in the owner-owned system schema with
 		// SECURITY DEFINER functions reassigned to neondb_owner.
-		base == "145_v4_wave2_partner_onboarding.sql"
+		base == "145_v4_wave2_partner_onboarding.sql" ||
+		// 146 creates FORCE-RLS tables in the owner-owned system/catalog/crm
+		// schemas with SECURITY DEFINER functions; only their owner may do so.
+		base == "146_v4_wave3_partner_kyc_and_ops.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

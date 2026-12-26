@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"path/filepath"
 	"strings"
 	"time"
@@ -54,22 +55,43 @@ func (s *Service) UploadGuideKYC(ctx context.Context, tx pgx.Tx, guideID, docume
 
 	ext := strings.ToLower(filepath.Ext(filename))
 	ct, ok := allowedGuideKYCExt[ext]
+	quarantineReason := ""
 	if !ok {
-		return nil, phttp.NewBadRequest("only PDF, JPG, PNG or WEBP documents are allowed")
-	}
-	if contentType != "" && contentType != ct {
-		return nil, phttp.NewBadRequest("document content type does not match its extension")
+		quarantineReason = "unsupported file type"
+	} else if contentType != "" && contentType != ct {
+		quarantineReason = "document content type does not match its extension"
 	}
 
 	data, err := io.ReadAll(io.LimitReader(body, MaxGuideKYCSize+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(data) == 0 {
-		return nil, phttp.NewBadRequest("the uploaded document is empty")
+	if quarantineReason == "" {
+		if len(data) == 0 {
+			quarantineReason = "the uploaded document is empty"
+		} else if int64(len(data)) > MaxGuideKYCSize {
+			quarantineReason = "document exceeds 10MB limit"
+		} else if sniffed := http.DetectContentType(data); sniffed != ct {
+			quarantineReason = "document content does not match its extension"
+		}
 	}
-	if int64(len(data)) > MaxGuideKYCSize {
-		return nil, phttp.NewBadRequest("document must be 10MB or smaller")
+	if quarantineReason != "" {
+		if len(data) > MaxGuideKYCSize {
+			data = data[:MaxGuideKYCSize]
+		}
+		if ct == "" {
+			ct = http.DetectContentType(data)
+		}
+		qKey := fmt.Sprintf("guide-kyc-quarantine/%s/%d-%s%s", guideID, time.Now().UTC().UnixMilli(), documentType, ext)
+		if err := s.kyc.Put(ctx, qKey, bytes.NewReader(data), ct); err != nil {
+			return nil, err
+		}
+		doc, err := s.repo.QuarantineGuideKYC(ctx, tx, guideID, documentType, qKey, filename, ct, int64(len(data)), quarantineReason)
+		if err != nil {
+			_ = s.kyc.Delete(ctx, qKey)
+			return nil, err
+		}
+		return doc, nil
 	}
 
 	key := fmt.Sprintf("guide-kyc/%s/%d-%s%s", guideID, time.Now().UTC().UnixMilli(), documentType, ext)

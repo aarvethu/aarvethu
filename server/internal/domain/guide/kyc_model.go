@@ -82,10 +82,12 @@ type GuideKYCDocument struct {
 	ContentType  string `json:"content_type"`
 	FileSize     int64  `json:"file_size"`
 	IsCurrent    bool   `json:"is_current"`
-	IsVerified   bool   `json:"is_verified"`
-	ReviewNotes  string `json:"review_notes"`
-	CreatedAt    string `json:"created_at"`
-	URL          string `json:"url,omitempty"`
+	IsVerified       bool   `json:"is_verified"`
+	Quarantine       bool   `json:"quarantine"`
+	QuarantineReason string `json:"quarantine_reason,omitempty"`
+	ReviewNotes      string `json:"review_notes"`
+	CreatedAt        string `json:"created_at"`
+	URL              string `json:"url,omitempty"`
 
 	objectKey string
 }

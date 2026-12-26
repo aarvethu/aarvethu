@@ -87,7 +87,8 @@ func (r *Repository) ListGuideKYCDocuments(ctx context.Context, tx pgx.Tx, guide
 	rows, err := tx.Query(ctx, `
 		SELECT id::text, document_type, file_name, content_type, file_size,
 		       is_current, is_verified, review_notes,
-		       to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SSOF'), object_key
+		       to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SSOF'), object_key,
+		       quarantine, quarantine_reason
 		  FROM crm.guide_kyc_documents
 		 WHERE guide_id = $1
 		 ORDER BY created_at DESC`, guideID)
@@ -100,7 +101,7 @@ func (r *Repository) ListGuideKYCDocuments(ctx context.Context, tx pgx.Tx, guide
 		var d GuideKYCDocument
 		if err := rows.Scan(&d.ID, &d.DocumentType, &d.FileName, &d.ContentType,
 			&d.FileSize, &d.IsCurrent, &d.IsVerified, &d.ReviewNotes,
-			&d.CreatedAt, &d.objectKey); err != nil {
+			&d.CreatedAt, &d.objectKey, &d.Quarantine, &d.QuarantineReason); err != nil {
 			return nil, err
 		}
 		out = append(out, d)
@@ -129,6 +130,29 @@ func (r *Repository) ReplaceCurrentGuideKYC(ctx context.Context, tx pgx.Tx, guid
 		guideID, documentType, objectKey, fileName, contentType, fileSize).
 		Scan(&d.ID, &d.DocumentType, &d.FileName, &d.ContentType, &d.FileSize,
 			&d.IsCurrent, &d.IsVerified, &d.ReviewNotes, &d.CreatedAt, &d.objectKey)
+	if err != nil {
+		return nil, err
+	}
+	return &d, nil
+}
+
+// QuarantineGuideKYC records an unsafe/unsupported upload without superseding
+// the current document or attaching any verified badge.
+func (r *Repository) QuarantineGuideKYC(ctx context.Context, tx pgx.Tx, guideID, documentType, objectKey, fileName, contentType string, fileSize int64, reason string) (*GuideKYCDocument, error) {
+	var d GuideKYCDocument
+	err := tx.QueryRow(ctx, `
+		INSERT INTO crm.guide_kyc_documents
+			(guide_id, document_type, object_key, file_name, content_type, file_size,
+			 is_current, is_verified, quarantine, quarantine_reason)
+		VALUES ($1, $2, $3, $4, $5, $6, false, false, true, $7)
+		RETURNING id::text, document_type, file_name, content_type, file_size,
+		          is_current, is_verified, review_notes,
+		          to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SSOF'), object_key,
+		          quarantine, quarantine_reason`,
+		guideID, documentType, objectKey, fileName, contentType, fileSize, reason).
+		Scan(&d.ID, &d.DocumentType, &d.FileName, &d.ContentType, &d.FileSize,
+			&d.IsCurrent, &d.IsVerified, &d.ReviewNotes, &d.CreatedAt, &d.objectKey,
+			&d.Quarantine, &d.QuarantineReason)
 	if err != nil {
 		return nil, err
 	}
