@@ -1,4 +1,4 @@
-@flow:COLL-GRV-VIEW @role:college @missing-ui
+@flow:COLL-GRV-VIEW @role:college @ui-verified
 Feature: View routed college grievance
   Background:
     Given I am signed in with the authorised college role and open Academic Grievance

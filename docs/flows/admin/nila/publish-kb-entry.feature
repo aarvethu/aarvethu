@@ -1,4 +1,4 @@
-@flow:ADM-NILA-KB-PUBLISH @role:admin @missing-ui
+@flow:ADM-NILA-KB-PUBLISH @role:admin @ui-verified
 Feature: Publish a reviewed NILA answer
   Background:
     Given I am signed in with the authorised admin role and open NILA knowledge base
