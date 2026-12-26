@@ -129,7 +129,7 @@ export function StudentGuidesTab({ collegeID }: { collegeID: string }) {
                   {o.guide_id ? (
                     <a
                       href={`/guides?collegeId=${encodeURIComponent(collegeID)}&guideId=${encodeURIComponent(o.guide_id)}`}
-                      className="inline-flex items-center gap-1 rounded-xl bg-[#FF6600] px-4 py-2 text-xs font-semibold text-white"
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#FF6600] px-4 py-2 text-xs font-semibold text-ed-ink"
                     >
                       Choose this guide
                     </a>
@@ -150,7 +150,7 @@ export function StudentGuidesTab({ collegeID }: { collegeID: string }) {
       </div>
       <a
         href="/guides"
-        className="inline-flex items-center gap-2 rounded-xl bg-[#FF6600] px-5 py-3 text-sm font-semibold text-white"
+        className="inline-flex items-center gap-2 rounded-xl bg-[#FF6600] px-5 py-3 text-sm font-semibold text-ed-ink"
       >
         Get Free Guidance
       </a>

@@ -91,7 +91,7 @@ export function PublicCollegeProfile({
                 ["Tuition", money(course.fees?.tuition)],
               ].map(([label, value]) => (
                 <div key={label}>
-                  <dt className="text-xs text-ed-soft">{label}</dt>
+                  <dt className="text-xs text-ed-muted">{label}</dt>
                   <dd className="mt-1 text-sm font-semibold">{value}</dd>
                 </div>
               ))}
@@ -125,7 +125,7 @@ export function PublicCollegeProfile({
                 AARVETHU Information Listing
               </span>
             ) : null}
-            {college.sponsored && <span className="text-ed-orange-deep">Sponsored</span>}
+            {college.sponsored && <span className="text-ed-orange-ink">Sponsored</span>}
             <span className="text-ed-body">
               {[college.city, college.state].filter(Boolean).join(", ")}
             </span>
@@ -184,7 +184,7 @@ export function PublicCollegeProfile({
             </div>
           ) : (
             <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-ed-line py-5">
-              <p className="text-sm text-ed-soft">Campus photographs have not been published.</p>
+              <p className="text-sm text-ed-muted">Campus photographs have not been published.</p>
               <CampusTourButton college={college} onOpen={() => onTab(CAMPUS_TOUR_TAB)} />
             </div>
           )}

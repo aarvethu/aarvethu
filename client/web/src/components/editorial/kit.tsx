@@ -9,10 +9,10 @@ export type Tone = "blue" | "orange" | "mint" | "butter" | "peach" | "sky" | "in
 
 export const TONE_TILE: Record<Tone, string> = {
   blue: "bg-ed-blue text-white",
-  orange: "bg-ed-orange text-white",
+  orange: "bg-ed-orange text-ed-ink",
   mint: "bg-ed-mint text-ed-mint-ink",
   butter: "bg-ed-butter text-ed-ink",
-  peach: "bg-ed-peach text-ed-orange-deep",
+  peach: "bg-ed-peach text-ed-orange-ink",
   sky: "bg-ed-sky text-ed-blue",
   ink: "bg-ed-ink text-white",
 };
@@ -68,7 +68,7 @@ export function EdButton({
   label?: string;
 }) {
   const styles = {
-    primary: "bg-ed-orange text-ed-paper hover:bg-ed-orange-deep ed-button-shadow",
+    primary: "bg-ed-orange text-ed-ink hover:bg-ed-orange/90 ed-button-shadow",
     secondary: "bg-ed-paper text-ed-ink border border-ed-line hover:border-ed-ink",
     ghost: "text-ed-blue hover:text-ed-blue-deep",
     light: "bg-ed-paper text-ed-ink hover:bg-ed-butter",
@@ -230,9 +230,9 @@ export function EdHero({
           {actions && <div className="mt-8 flex flex-wrap items-center gap-3">{actions}</div>}
           {meta && <div className="mt-6 flex flex-wrap items-center gap-2">{meta}</div>}
         </div>
-        <div className="ed-rise ed-rise-2 relative">
+        <div className="ed-rise ed-rise-2 relative p-3">
           <div
-            className={`absolute -inset-3 rotate-2 rounded-[2.25rem] ${TONE_TILE[tone]} opacity-70`}
+            className={`absolute inset-3 rotate-2 rounded-[2.25rem] ${TONE_TILE[tone]} opacity-70`}
           />
           <div className="relative overflow-hidden rounded-[2rem] border border-ed-line bg-ed-cream">
             <img

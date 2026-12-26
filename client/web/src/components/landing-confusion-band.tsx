@@ -41,7 +41,7 @@ export function LandingConfusionBand() {
         <div>
           <h2 id="confusion-title" className="text-3xl font-extrabold leading-tight tracking-tight text-lumina-foreground sm:text-4xl">
             Choosing the right college can{' '}
-            <span style={{ color: T.action }}>be confusing</span>
+            <span style={{ color: T.actionInk }}>be confusing</span>
           </h2>
           <p className="mt-4 text-sm leading-relaxed text-lumina-muted-foreground sm:text-base">
             Different exams, countless options, unclear cutoffs, and so many questions. Don&apos;t

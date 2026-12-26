@@ -20,7 +20,9 @@
    // New roles
    trust: '#0052CC',
    action: '#FF6600',
+   actionInk: '#A63E00',
    growth: '#10B981',
+   growthInk: '#047857',
    bg: '#FBF8F1',
    surface: '#FFFFFF',
    ink: '#0F172A',

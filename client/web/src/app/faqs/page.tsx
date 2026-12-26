@@ -175,7 +175,7 @@ export default function FaqsPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search accounts, fees, verification…"
               aria-label="Search FAQs"
-              className="min-w-0 flex-1 bg-transparent text-sm text-ed-ink outline-none placeholder:text-ed-soft"
+              className="min-h-11 min-w-0 flex-1 bg-transparent text-sm text-ed-ink outline-none placeholder:text-ed-muted"
             />
             {query && (
               <EdButton
@@ -198,10 +198,10 @@ export default function FaqsPage() {
                   <a
                     key={g.title}
                     href={`#${slug(g.title)}`}
-                    className="rounded-full border border-ed-line bg-ed-paper px-4 py-2 text-sm font-medium text-ed-body transition-colors hover:border-ed-ink hover:text-ed-ink lg:rounded-xl lg:border-transparent lg:bg-transparent lg:px-3"
+                    className="inline-flex min-h-11 items-center rounded-full border border-ed-line bg-ed-paper px-4 py-2 text-sm font-medium text-ed-body transition-colors hover:border-ed-ink hover:text-ed-ink lg:rounded-xl lg:border-transparent lg:bg-transparent lg:px-3"
                   >
                     {g.title}
-                    <span className="ml-2 text-ed-soft">{g.items.length}</span>
+                    <span className="ml-2 text-ed-muted">{g.items.length}</span>
                   </a>
                 ))}
               </nav>

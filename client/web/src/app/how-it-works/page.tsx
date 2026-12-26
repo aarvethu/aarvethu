@@ -145,9 +145,9 @@ export default function HowItWorksPage() {
               <a
                 key={s.step}
                 href={`#stage-${s.step}`}
-                className="inline-flex items-center gap-2 text-sm font-semibold text-ed-blue hover:underline"
+                className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ed-blue hover:underline"
               >
-                <span className="text-xs text-ed-soft">0{s.step}</span>
+                <span className="text-xs text-ed-muted">0{s.step}</span>
                 {s.title}
                 <I.ArrowR size={13} />
               </a>
@@ -188,7 +188,7 @@ export default function HowItWorksPage() {
               </div>
               <dl>
                 <div className="border-b border-ed-line pb-4">
-                  <dt className="text-xs font-semibold uppercase text-ed-soft">Your next step</dt>
+                  <dt className="text-xs font-semibold uppercase text-ed-muted">Your next step</dt>
                   <dd className="mt-2 text-sm text-ed-ink">
                     {
                       [
@@ -203,7 +203,7 @@ export default function HowItWorksPage() {
                   </dd>
                 </div>
                 <div className="pt-4">
-                  <dt className="text-xs font-semibold uppercase text-ed-soft">On AARVETHU</dt>
+                  <dt className="text-xs font-semibold uppercase text-ed-muted">On AARVETHU</dt>
                   <dd className="mt-2 text-sm leading-relaxed text-ed-body">{responses[i]}</dd>
                 </div>
               </dl>

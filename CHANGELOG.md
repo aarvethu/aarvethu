@@ -6,6 +6,20 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-26 — Wave 1C contrast, overflow and topY gaps
+
+**Request.** Close the remaining Wave 1C findings: orange/shared control contrast, 10 editorial low-contrast routes, decorative inner overflow, desktop legal topY 232–318px and touch heuristics.
+
+**Files.** `client/web/tailwind.config.ts`, `client/web/src/lib/tokens.ts`, `client/web/src/components/{editorial/kit.tsx,college-photo-card.tsx,landing-confusion-band.tsx,legal-doc-page.tsx,top-bar.tsx,site-footer.tsx,mobile-nav.tsx,partner-registration-form.tsx}`, `client/web/src/components/college-profile/{public-profile.tsx,student-guides-tab.tsx}`, `client/web/src/app/{about,careers,contact,faqs,membership,not-found}/page.tsx`, `client/web/src/app/{landing-view.tsx,how-it-works/page.tsx,partner/founding100/page.tsx}`, `client/web/src/features/student/guides-public.tsx`.
+
+**What.** Added `orange-ink` (`#A63E00`) and `T.actionInk`; darkened `mint-ink` to `#0A5C3D`; orange buttons use dark ink; NAAC/growth pills use `T.growthInk` (`#047857`); soft labels use `text-ed-muted`; legal grid starts at the top; hero tiles use padded `inset-3`; membership circle and carousel arrows stay inside wrappers; header/footer/search/FAQ/guide touch targets enlarged (44px); mobile drawer traps and restores focus; partner consent checkbox stops shrinking; `/about` step rows keep number + title on one row and place the description under the title at `<sm` instead of into the 36px column; other asymmetric editorial splits (legal TOC/content, FAQ sidebar, definition rows, 3-column step rows) remain intentional.
+
+**Why.** Zero serious/critical axe contrast items on the 12 probed routes, no unclipped inner overflow, desktop legal H1 at 132px, and keyboard/touch controls usable.
+
+**Preserved.** Copy, routes, API payloads, validation and policy unchanged.
+
+---
+
 ## 2026-12-26 — Legal footer AA contrast
 
 **Request.** Fix low-contrast legal footer and version pill found by the Wave 1C verification probe.
