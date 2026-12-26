@@ -826,7 +826,10 @@ func needsSuperuser(base string) bool {
 		base == "145_v4_wave2_partner_onboarding.sql" ||
 		// 146 creates FORCE-RLS tables in the owner-owned system/catalog/crm
 		// schemas with SECURITY DEFINER functions; only their owner may do so.
-		base == "146_v4_wave3_partner_kyc_and_ops.sql"
+		base == "146_v4_wave3_partner_kyc_and_ops.sql" ||
+		// 147 creates FORCE-RLS tables in the owner-owned engagement schema
+		// with SECURITY DEFINER functions; only their owner may do so.
+		base == "147_v4_wave4_college_grievances_and_nila_kb_versions.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters

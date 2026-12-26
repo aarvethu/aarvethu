@@ -1,4 +1,4 @@
-@flow:COLL-GRV-REPLY @role:college @missing-ui
+@flow:COLL-GRV-REPLY @role:college @ui-verified
 Feature: Reply to assigned grievance
   Background:
     Given I am signed in with the authorised college role and open Academic Grievance → ticket
