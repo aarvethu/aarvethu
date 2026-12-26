@@ -6,8 +6,8 @@ Bug IDs link to `docs/MASTER_AUDIT.md` (or `VIDEO_AUDIT.md`).
 
 | Chapter | Clip | Plain-English Summary | Depends On | Produces | Size/Duration | Status | Geometry | Bug ID |
 |---|---|---|---|---|---|---|---|---|
-| 01 | 01 - Signing In and Reading the Admin Overview | Super Admin signs in and reads overview counters and funnel | Baseline admin account | Login audit rows | | [ ] | | |
-| 01 | 02 - Creating Staff Accounts and Blocking Sign Ins | Create staff account, copy credentials, suspend/restore, inspect login attempts | 01-01 | Staff user row, audit, login attempts | | [ ] | | |
+| 01 | 01 - Signing In and Reading the Admin Overview | Super Admin signs in and reads overview counters and funnel | Baseline admin account | Login audit rows | 4.0 MB / 48.1s (Demo Director, 1280x720) | [x] | FAIL: contrast 4 desktop vp + 360/390 overflow/padding heuristic (clean 6-vp pass, PNGs in Broken Clips Only/) | VID-001 (open), VID-002..004 |
+| 01 | 02 - Creating Staff Accounts and Blocking Sign Ins | Create staff account (no credentials are copyable — OTP-only UI, see VID-006), suspend/restore, inspect login attempts | 01-01 | Staff user row, audit, login attempts | 7.0 MB / 76.6s (Demo Director, 1280x720) | [x] | FAIL: contrast 360/390 badge + padding heuristic at 360 (clean 6-vp, PNGs in Broken Clips Only/) | VID-005 (open), VID-006 (spec/UI mismatch) |
 | 01 | 03 - Turning Modules On and Setting Platform Rules | Toggle module releases, edit trust rules and pricing, view payment gateway | 01-01 | module_releases, trust_rules, pricing rows | | [ ] | | |
 | 01 | 04 - Editing Public Pages and Landing Content | Edit and publish site pages, hero image, partner tiles | 01-01 | site_pages, landing_assets, landing_partners | | [ ] | | |
 | 01 | 05 - Publishing Partner Contracts and Routing Rules | Edit/publish contract terms and guide-routing districts | 01-01 | Contract version, routing config | | [ ] | | |

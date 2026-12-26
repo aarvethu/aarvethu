@@ -1,8 +1,13 @@
+/// <reference path="../types/playwright-test.d.ts" />
 import { Page } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
 
 export const MIN_VIDEO_BYTES = 20 * 1024;
+
+// Recording-only pacing overlay for story clips lives in
+// `e2e/helpers/demoDirector.ts`; import it inside the clip's recording
+// context only, never in the clean geometryAudit pass.
 
 export interface RecordedClip {
   file: string;

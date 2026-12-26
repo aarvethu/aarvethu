@@ -1,3 +1,4 @@
+/// <reference path="../types/playwright-test.d.ts" />
 import { Page } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
