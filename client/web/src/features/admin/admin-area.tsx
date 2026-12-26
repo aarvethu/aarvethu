@@ -46,6 +46,7 @@ import { Card, Btn, Modal, TInput, InfoButton } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { ADMIN_HELP } from './help-content';
  import { StudentBadge, studentStatusVariant } from '@/components/ui/student-feedback';
+import { StatusBadge } from '@/components/ui/status-badge';
   import { T, C } from '@/lib/tokens';
  import { STATUS_LABEL, COLLEGE_STATUS_LABEL, fmtMoney } from '@/lib/admissions-constants';
  import { LuminaPageShell } from '@/components/ui/student-page-shell';
@@ -172,6 +173,33 @@ export function AdminArea() {
               <PastelStatTile tone="orange" label="Revenue" value={fmtMoney(overview?.revenue ?? 0)} icon={<I.IndianRupee size={18} />} info={<InfoButton entry={ADMIN_HELP['overview.revenue']} />} />
             </div>
  
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 items-stretch">
+              {([
+                ['Partner requests', 'colleges&sub=requests'],
+                ['Guide routing', 'colleges&sub=guide-routing'],
+                ['Guide verification', 'guideverification'],
+                ['External approvals', 'external-approvals'],
+                ['External disputes', 'external-disputes'],
+                ['Grievances', 'grievances'],
+                ['NILA unanswered', 'nila-unanswered'],
+                ['Incidents', 'incidents'],
+                ['Audit log', 'audit-log'],
+              ] as const).map(([label, target]) => {
+                const [tabKey, subKey] = target.split('&sub=');
+                return (
+                  <button
+                    key={target}
+                    type="button"
+                    onClick={() => router.push(`?tab=${tabKey}${subKey ? `&sub=${subKey}` : ''}`, { scroll: false })}
+                    className="min-h-[64px] rounded-2xl border border-slate-200 bg-white p-3 text-left transition hover:border-slate-300"
+                  >
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600">Queue</p>
+                    <p className="mt-1 text-sm font-semibold text-slate-900">{label}</p>
+                  </button>
+                );
+              })}
+            </div>
+
             <Card className="p-4">
               <div className="mb-3 flex items-center gap-1">
                 <p className="text-sm font-bold">Application funnel</p>
@@ -187,8 +215,8 @@ export function AdminArea() {
              </div>
            </Card>
  
-           <div className="grid md:grid-cols-2 gap-3">
-              <Card className="p-4">
+           <div className="grid gap-3 lg:grid-cols-12">
+              <Card className="p-4 lg:col-span-7">
                 <div className="mb-2 flex items-center gap-1">
                   <p className="text-sm font-bold">Data quality — colleges with missing sections</p>
                   <InfoButton entry={ADMIN_HELP['admin.data-quality']} />
@@ -203,15 +231,15 @@ export function AdminArea() {
                   ))
                 )}
               </Card>
-              <Card className="p-4">
+              <Card className="p-4 lg:col-span-5">
                 <div className="mb-2 flex items-center gap-1">
                   <p className="text-sm font-bold">Recent applications</p>
                   <InfoButton entry={ADMIN_HELP['admin.recent-apps']} />
                 </div>
                {(recent?.applications || []).map((a) => (
-                 <p key={a.id} className="text-xs py-1 flex items-center justify-between">
-                   <span>{a.student} → {a.college}</span>
-                   <StudentBadge variant={studentStatusVariant(a.status)}>{STATUS_LABEL[a.status]}</StudentBadge>
+                 <p key={a.id} className="text-xs py-1 flex items-center justify-between gap-2">
+                   <span className="truncate">{a.student} → {a.college}</span>
+                   <StatusBadge status={a.status} label={STATUS_LABEL[a.status]} />
                  </p>
                ))}
              </Card>

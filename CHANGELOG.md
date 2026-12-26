@@ -6,6 +6,18 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-26 — Wave 1 Commit D: partner request corrections, resend invite, admin overview queues
+
+**Request.** Wire ADM-REQ-CORRECT and ADM-REQ-RESEND and finish the Admin overview queue layout.
+
+**Files.** `client/web/src/features/admin/{hooks.ts,partner-requests-panel.tsx,admin-area.tsx}`.
+
+**What / why.** Partner Requests shows Request correction (note modal) for open requests and Resend invite for approved requests using the existing server endpoints; status union adds `correction_requested`; statuses use `StatusBadge`; Admin overview adds 9 clickable queue tiles and a 7/5 column split.
+
+**Preserved.** Server routes, RLS, audit trail unchanged.
+
+---
+
 ## 2026-12-26 — Wave 1 Commit C: Support NILA pagination, grievance escalations, admin lead matching
 
 **Request.** Paginate NILA queues with tabs/search, expose grievance escalation review, and wire consented lead matching in Admin guide routing.

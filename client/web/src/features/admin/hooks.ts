@@ -455,7 +455,7 @@ export function useReorderPartners() {
 // ─── Partner requests (system.partner_requests, migration 080) ──────────────
 
 export type PartnerRequestKind = 'guide' | 'college' | 'learning' | 'career';
-export type PartnerRequestStatus = 'pending' | 'contacted' | 'approved' | 'rejected';
+export type PartnerRequestStatus = 'pending' | 'contacted' | 'approved' | 'rejected' | 'correction_requested';
 
 export interface AdminPartnerRequest {
   id: string;
@@ -494,6 +494,30 @@ export function useDecidePartnerRequest() {
         method: 'PATCH',
         body: JSON.stringify({ status }),
       }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-partner-requests'] }),
+  });
+}
+
+export function useRequestPartnerCorrection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, note }: { id: string; note: string }) =>
+      api<{ request: AdminPartnerRequest; message: string }>(
+        `/admin/partner-requests/${id}/request-correction`,
+        { method: 'POST', body: JSON.stringify({ note }) },
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-partner-requests'] }),
+  });
+}
+
+export function useResendPartnerInvite() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ invite: { email: string; delivery_attempts: number; expires_at: string }; message: string }>(
+        `/admin/partner-requests/${id}/resend-invite`,
+        { method: 'POST', body: JSON.stringify({}) },
+      ),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-partner-requests'] }),
   });
 }
