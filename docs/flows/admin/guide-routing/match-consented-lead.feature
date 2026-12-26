@@ -1,4 +1,4 @@
-@flow:ADM-LEAD-MATCH @role:admin @missing-ui
+@flow:ADM-LEAD-MATCH @role:admin @ui-verified
 Feature: Match a consented lead
   Background:
     Given I am signed in with the authorised admin role and open Lead routing rules

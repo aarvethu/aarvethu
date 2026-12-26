@@ -11,6 +11,7 @@ import { Btn } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentCard } from '@/components/ui/student-card';
 import { StudentPageShell } from '@/components/ui/student-page-shell';
+import { QrCode } from '@/components/ui/qr-code';
 import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback';
 import { useRoleGate } from '@/components/need-login';
 import { useAuth } from '@/lib/auth-context';
@@ -213,6 +214,16 @@ export function AdmissionPassport() {
   const mobileOk = !!user.mobile_verified_at;
   const docOk = !!current?.is_verified;
 
+  const steps = [
+    { label: 'Account verified', done: emailOk && mobileOk },
+    { label: 'ID document verified', done: docOk },
+    { label: 'Applications submitted', done: applications.length > 0 },
+    { label: 'Admission confirmed', done: !!confirmed },
+  ];
+  const currentStep = steps.findIndex((s) => !s.done);
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const passportUrl = `${origin}/passport?student=${encodeURIComponent(user.student_id || '')}`;
+
   return (
     <StudentPageShell>
       <div className="space-y-4">
@@ -247,120 +258,160 @@ export function AdmissionPassport() {
                   · {confirmed.college_name}
                 </p>
               )}
+              <div className="mt-3 flex flex-wrap gap-2 print:hidden">
+                <Btn variant="outline" onClick={() => window.print()}>
+                  <I.Download size={15} className="mr-2 inline" />
+                  Print passport
+                </Btn>
+                <Btn tone="trust" onClick={() => router.push('/applications')}>
+                  Applications
+                </Btn>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2 print:hidden">
-              <Btn variant="outline" onClick={() => window.print()}>
-                <I.Download size={15} className="mr-2 inline" />
-                Print passport
-              </Btn>
-              <Btn tone="trust" onClick={() => router.push('/applications')}>
-                Applications
-              </Btn>
+            <div className="flex shrink-0 flex-col items-center gap-1">
+              <QrCode value={passportUrl} size={104} label="Admission Passport QR code" />
+              <span className="text-[10px] text-lumina-muted-foreground">Scan to open passport</span>
             </div>
           </div>
         </StudentCard>
-
-        <div className="grid gap-4 lg:grid-cols-2">
-          <StudentCard className="p-6">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-2xl font-semibold text-lumina-foreground">Identity</h2>
-              <Btn variant="ghost" onClick={() => router.push('/profile?tab=personal')}>
-                Edit
-              </Btn>
-            </div>
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              <Field label="Email">{value(user.email)}</Field>
-              <Field label="Mobile">{value(user.mobile)}</Field>
-              <Field label="Date of birth">{value(personal?.dob)}</Field>
-              <Field label="State">{value(personal?.state)}</Field>
-              <Field label="12th marks">{value(academic?.twelfth)}</Field>
-              <Field label="Entrance exam">{value(academic?.entrance_exam)}</Field>
-            </div>
-          </StudentCard>
-
-          <StudentCard className="p-6">
-            <h2 className="text-2xl font-semibold text-lumina-foreground">Verification</h2>
-            <div className="mt-4 space-y-2">
-              <StatusLine
-                label="Email"
-                ok={emailOk}
-                detail={emailOk ? `Verified ${shortDate(user.email_verified_at)}` : 'Sign in with Google to verify'}
-                href={emailOk ? undefined : '/login'}
-                onGo={router.push}
-              />
-              <StatusLine
-                label="Mobile"
-                ok={mobileOk}
-                detail={mobileOk ? `Verified ${shortDate(user.mobile_verified_at)}` : 'Firebase SMS verification pending'}
-                href={mobileOk ? undefined : '/verify-mobile'}
-                onGo={router.push}
-              />
-              <StatusLine
-                label="Identity document"
-                ok={docOk}
-                detail={
-                  current
-                    ? `${current.file_name} · uploaded ${shortDate(current.created_at)}`
-                    : 'No document uploaded'
-                }
-                href={docOk ? undefined : '/profile?tab=kyc'}
-                onGo={router.push}
-              />
-            </div>
-          </StudentCard>
-        </div>
-
-        <DigiLockerNotice />
-        <KycDocumentsCard />
 
         <StudentCard className="p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-2xl font-semibold text-lumina-foreground">Applications</h2>
-            <Btn variant="ghost" onClick={() => router.push('/applications')}>
-              Open tracker
-            </Btn>
-          </div>
-          {apps.isLoading ? (
-            <p className="mt-4 text-sm text-lumina-muted-foreground">Loading…</p>
-          ) : applications.length === 0 ? (
-            <p className="mt-4 rounded-2xl bg-lumina-muted/60 p-4 text-sm text-lumina-muted-foreground">
-              No applications yet.
-            </p>
-          ) : (
-            <div className="mt-4 divide-y divide-lumina-border">
-              {applications.map((a) => (
-                <div key={a.id} className="py-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-lumina-foreground">
-                        {a.college_name}
-                      </p>
-                      <p className="mt-0.5 truncate text-[11px] text-lumina-muted-foreground">
-                        {a.course_name} · {a.app_number}
-                        {a.admission_number ? ` · Admission ${a.admission_number}` : ''}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Btn
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setOpenTimelineId((cur) => (cur === a.id ? null : a.id))}
-                      >
-                        {openTimelineId === a.id ? 'Hide timeline' : 'Timeline'}
-                      </Btn>
-                      <StudentBadge variant={a.status === 'confirmed' ? 'success' : 'info'}>
-                        {STATUS_LABEL[a.status] || a.status}
-                      </StudentBadge>
-                    </div>
-                  </div>
-                  {openTimelineId === a.id && <ApplicationTimeline id={a.id} />}
-                </div>
-              ))}
-            </div>
-          )}
+          <h2 className="text-sm font-bold uppercase tracking-wide text-lumina-muted-foreground">Progress</h2>
+          <ol className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {steps.map((step, idx) => {
+              const isCurrent = !step.done && idx === currentStep;
+              return (
+                <li
+                  key={step.label}
+                  className={`flex items-center gap-2 rounded-2xl p-3 ${
+                    step.done
+                      ? 'bg-[#D3F1E3] text-[#0A5C3D]'
+                      : isCurrent
+                        ? 'bg-[#FFE2CF] text-[#9A3412]'
+                        : 'bg-lumina-muted/60 text-lumina-muted-foreground'
+                  }`}
+                >
+                  <span
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                    style={{
+                      background: step.done ? '#0A5C3D' : isCurrent ? '#FF6600' : 'var(--lumina-muted)',
+                      color: step.done || isCurrent ? '#fff' : 'var(--lumina-muted-foreground)',
+                    }}
+                  >
+                    {step.done ? '✓' : idx + 1}
+                  </span>
+                  <span className="text-xs font-semibold leading-tight">{step.label}</span>
+                </li>
+              );
+            })}
+          </ol>
         </StudentCard>
 
-        <CertificatesCard ready={ready} name={user.name} studentCode={user.student_id} />
+        <div className="grid gap-4 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-5">
+            <StudentCard className="p-6">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-2xl font-semibold text-lumina-foreground">Identity</h2>
+                <Btn variant="ghost" onClick={() => router.push('/profile?tab=personal')}>
+                  Edit
+                </Btn>
+              </div>
+              <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                <Field label="Email">{value(user.email)}</Field>
+                <Field label="Mobile">{value(user.mobile)}</Field>
+                <Field label="Date of birth">{value(personal?.dob)}</Field>
+                <Field label="State">{value(personal?.state)}</Field>
+                <Field label="12th marks">{value(academic?.twelfth)}</Field>
+                <Field label="Entrance exam">{value(academic?.entrance_exam)}</Field>
+              </div>
+            </StudentCard>
+
+            <StudentCard className="p-6">
+              <h2 className="text-2xl font-semibold text-lumina-foreground">Verification</h2>
+              <div className="mt-4 space-y-2">
+                <StatusLine
+                  label="Email"
+                  ok={emailOk}
+                  detail={emailOk ? `Verified ${shortDate(user.email_verified_at)}` : 'Sign in with Google to verify'}
+                  href={emailOk ? undefined : '/login'}
+                  onGo={router.push}
+                />
+                <StatusLine
+                  label="Mobile"
+                  ok={mobileOk}
+                  detail={mobileOk ? `Verified ${shortDate(user.mobile_verified_at)}` : 'Firebase SMS verification pending'}
+                  href={mobileOk ? undefined : '/verify-mobile'}
+                  onGo={router.push}
+                />
+                <StatusLine
+                  label="Identity document"
+                  ok={docOk}
+                  detail={
+                    current
+                      ? `${current.file_name} · uploaded ${shortDate(current.created_at)}`
+                      : 'No document uploaded'
+                  }
+                  href={docOk ? undefined : '/profile?tab=kyc'}
+                  onGo={router.push}
+                />
+              </div>
+            </StudentCard>
+          </div>
+
+          <div className="space-y-4 lg:col-span-7">
+            <DigiLockerNotice />
+            <KycDocumentsCard />
+
+            <StudentCard className="p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-2xl font-semibold text-lumina-foreground">Applications</h2>
+                <Btn variant="ghost" onClick={() => router.push('/applications')}>
+                  Open tracker
+                </Btn>
+              </div>
+              {apps.isLoading ? (
+                <p className="mt-4 text-sm text-lumina-muted-foreground">Loading…</p>
+              ) : applications.length === 0 ? (
+                <p className="mt-4 rounded-2xl bg-lumina-muted/60 p-4 text-sm text-lumina-muted-foreground">
+                  No applications yet.
+                </p>
+              ) : (
+                <div className="mt-4 divide-y divide-lumina-border">
+                  {applications.map((a) => (
+                    <div key={a.id} className="py-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-lumina-foreground">
+                            {a.college_name}
+                          </p>
+                          <p className="mt-0.5 truncate text-[11px] text-lumina-muted-foreground">
+                            {a.course_name} · {a.app_number}
+                            {a.admission_number ? ` · Admission ${a.admission_number}` : ''}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Btn
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setOpenTimelineId((cur) => (cur === a.id ? null : a.id))}
+                          >
+                            {openTimelineId === a.id ? 'Hide timeline' : 'Timeline'}
+                          </Btn>
+                          <StudentBadge variant={a.status === 'confirmed' ? 'success' : 'info'}>
+                            {STATUS_LABEL[a.status] || a.status}
+                          </StudentBadge>
+                        </div>
+                      </div>
+                      {openTimelineId === a.id && <ApplicationTimeline id={a.id} />}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </StudentCard>
+
+            <CertificatesCard ready={ready} name={user.name} studentCode={user.student_id} />
+          </div>
+        </div>
       </div>
     </StudentPageShell>
   );

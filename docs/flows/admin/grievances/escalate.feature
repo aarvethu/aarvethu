@@ -1,4 +1,4 @@
-@flow:ADM-GRV-ESCALATE @role:admin @missing-ui
+@flow:ADM-GRV-ESCALATE @role:admin @ui-verified
 Feature: Review escalation
   Background:
     Given I am signed in with the authorised admin role and open Grievance oversight

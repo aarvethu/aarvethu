@@ -1,4 +1,4 @@
-@flow:ADM-REQ-CORRECT @role:admin @missing-ui
+@flow:ADM-REQ-CORRECT @role:admin @ui-verified
 Feature: Request partner corrections
   As a Super Admin I want to request partner corrections with a clear outcome.
 

@@ -81,6 +81,8 @@ export function SitePagesPanel({ docKey }: { docKey: string }) {
   const label = PAGE_LABELS[docKey] ?? docKey;
   const route = PAGE_ROUTES[docKey] ?? '/';
   const draftKey = `site-page-draft:${docKey}`;
+  const isSplit = docKey === 'contact' || docKey === 'guide_partner_agreement';
+  const [inlinePreview, setInlinePreview] = useState(false);
 
   const { data, isLoading, error } = useSitePage(docKey);
   const { data: historyData } = useSiteHistory(docKey);
@@ -188,18 +190,45 @@ export function SitePagesPanel({ docKey }: { docKey: string }) {
 
       {docKey === 'contact' && <CompanyProfileCard />}
 
-      <StudentCard className="p-4 md:p-5">
+      <StudentCard className={isSplit ? 'max-w-3xl p-4 md:p-5' : 'p-4 md:p-5'}>
         <div className="mb-3 flex items-center justify-between gap-2">
           <p className="text-sm font-bold text-lumina-foreground">Page content</p>
-          <button
-            type="button"
-            onClick={() => setPreviewOpen(true)}
-            className="text-xs font-semibold text-lumina-primary hover:underline"
-          >
-            Preview
-          </button>
+          {isSplit ? (
+            <div className="inline-flex rounded-xl border border-lumina-border p-1" role="group" aria-label="Editor mode">
+              <button
+                type="button"
+                aria-pressed={!inlinePreview}
+                onClick={() => setInlinePreview(false)}
+                className={`min-h-[40px] rounded-lg px-3 text-xs font-semibold ${!inlinePreview ? 'bg-lumina-primary text-white' : 'text-lumina-foreground'}`}
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                aria-pressed={inlinePreview}
+                onClick={() => setInlinePreview(true)}
+                className={`min-h-[40px] rounded-lg px-3 text-xs font-semibold ${inlinePreview ? 'bg-lumina-primary text-white' : 'text-lumina-foreground'}`}
+              >
+                Preview
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setPreviewOpen(true)}
+              className="text-xs font-semibold text-lumina-primary underline underline-offset-2"
+            >
+              Preview
+            </button>
+          )}
         </div>
-        <WordCanvas value={content} onChange={setContent} />
+        {isSplit && inlinePreview ? (
+          <div className="rounded-2xl border border-lumina-border p-4">
+            <RichText content={content} />
+          </div>
+        ) : (
+          <WordCanvas value={content} onChange={setContent} />
+        )}
       </StudentCard>
 
       <StudentCard className="p-6">

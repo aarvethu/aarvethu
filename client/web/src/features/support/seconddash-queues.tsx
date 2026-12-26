@@ -285,6 +285,10 @@ export function NilaReviewPanel() {
   const [newQ, setNewQ] = useState('');
   const [newA, setNewA] = useState('');
   const [newCat, setNewCat] = useState('');
+  const [editing, setEditing] = useState<KBEntry | null>(null);
+  const [editQ, setEditQ] = useState('');
+  const [editA, setEditA] = useState('');
+  const [editCat, setEditCat] = useState('');
   const [view, setView] = useState<'human' | 'kb'>('human');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -333,16 +337,17 @@ export function NilaReviewPanel() {
   });
 
   const upsert = useMutation({
-    mutationFn: () =>
+    mutationFn: (payload: { question: string; answer: string; category: string }) =>
       api('/admin/nila/kb', {
         method: 'POST',
-        body: JSON.stringify({ question: newQ.trim(), answer: newA.trim(), category: newCat.trim() }),
+        body: JSON.stringify(payload),
       }),
     onSuccess: () => {
       setError('');
       setNewQ('');
       setNewA('');
       setNewCat('');
+      setEditing(null);
       void qc.invalidateQueries({ queryKey: ['support-nila-kb'] });
     },
     onError: (e: Error) => setError(e.message || 'Could not save the knowledge entry.'),
@@ -476,7 +481,7 @@ export function NilaReviewPanel() {
         <Btn
           size="sm"
           disabled={upsert.isPending || newQ.trim().length < 3 || newA.trim().length < 5}
-          onClick={() => upsert.mutate()}
+          onClick={() => upsert.mutate({ question: newQ.trim(), answer: newA.trim(), category: newCat.trim() })}
         >
           Save entry
         </Btn>
@@ -492,14 +497,74 @@ export function NilaReviewPanel() {
       ) : (
         pagedEntries.map((e) => (
           <details key={e.id} className="rounded-2xl bg-lumina-muted/40 p-3">
-            <summary className="cursor-pointer text-sm font-semibold" style={{ color: T.trust }}>
-              {e.question}
+            <summary className="flex min-h-[40px] cursor-pointer items-center justify-between gap-2 text-sm font-semibold" style={{ color: T.trust }}>
+              <span className="min-w-0 flex-1">{e.question}</span>
+              <span
+                role="button"
+                tabIndex={0}
+                className="shrink-0 rounded-xl px-3 py-2 text-xs font-semibold text-[#0052CC] underline"
+                onClick={(ev) => {
+                  ev.preventDefault();
+                  setError('');
+                  setEditing(e);
+                  setEditQ(e.question);
+                  setEditA(e.answer);
+                  setEditCat(e.category ?? '');
+                }}
+                onKeyDown={(ev) => {
+                  if (ev.key !== 'Enter' && ev.key !== ' ') return;
+                  ev.preventDefault();
+                  setError('');
+                  setEditing(e);
+                  setEditQ(e.question);
+                  setEditA(e.answer);
+                  setEditCat(e.category ?? '');
+                }}
+              >
+                Edit
+              </span>
             </summary>
             <p className="mt-2 whitespace-pre-line text-sm" style={{ color: C.body }}>{e.answer}</p>
           </details>
         ))
       )}
       </>
+      )}
+
+      {editing && (
+        <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Edit knowledge entry">
+          <button
+            type="button"
+            aria-label="Close edit drawer"
+            className="absolute inset-0 bg-black/40"
+            onClick={() => setEditing(null)}
+          />
+          <div className="relative flex h-full w-full max-w-lg flex-col gap-3 overflow-y-auto bg-white p-5 shadow-2xl">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold" style={{ color: T.trust }}>Edit knowledge entry</h2>
+              <Btn size="sm" variant="ghost" onClick={() => setEditing(null)}>Close</Btn>
+            </div>
+            <TInput value={editQ} onChange={(e) => setEditQ(e.target.value)} placeholder="Question" aria-label="Edit KB question" />
+            <textarea
+              value={editA}
+              onChange={(e) => setEditA(e.target.value)}
+              placeholder="Answer"
+              rows={6}
+              maxLength={4000}
+              className="w-full rounded-xl border bg-white p-3 text-sm outline-none"
+              style={{ borderColor: C.border, color: T.trust }}
+              aria-label="Edit KB answer"
+            />
+            <TInput value={editCat} onChange={(e) => setEditCat(e.target.value)} placeholder="Category (optional)" aria-label="Edit KB category" />
+            <Btn
+              size="sm"
+              disabled={upsert.isPending || editQ.trim().length < 3 || editA.trim().length < 5}
+              onClick={() => upsert.mutate({ question: editQ.trim(), answer: editA.trim(), category: editCat.trim() })}
+            >
+              Save changes
+            </Btn>
+          </div>
+        </div>
       )}
 
       {pages > 1 && (

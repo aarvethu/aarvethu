@@ -68,6 +68,30 @@ function GuidelinesBody() {
          How the AARVETHU application process works and where the rules come from.
        </p>
  
+        {/* Numbered checklist */}
+        <Card className="p-5 mb-4">
+          <SectionHeader title="Before you apply" subtitle="Work through these steps in order; each one is free unless a college's published fee says otherwise" />
+          <ol className="mt-3 space-y-2">
+            {[
+              'Verify your email and mobile number so colleges can contact you.',
+              'Complete your profile and upload your KYC document in the vault.',
+              'Shortlist the colleges and courses you want to apply to.',
+              'Submit each application online and pay only the listed application fee.',
+              'Track every status in Applications and respond to any correction request.',
+            ].map((step, idx) => (
+              <li key={step} className="flex items-start gap-3 rounded-2xl bg-lumina-muted/40 p-3">
+                <span
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                  style={{ background: T.trust, color: '#fff' }}
+                >
+                  {idx + 1}
+                </span>
+                <span className="text-sm" style={{ color: C.body }}>{step}</span>
+              </li>
+            ))}
+          </ol>
+        </Card>
+
         {/* Application lifecycle */}
         <Card className="p-5 mb-4">
           <SectionHeader title="Application lifecycle" subtitle="Every application moves through these real statuses" />
@@ -118,7 +142,7 @@ function GuidelinesBody() {
              <button
                key={docKey}
                onClick={() => router.push(LEGAL_DOC_ROUTES[docKey])}
-               className="rounded-xl px-4 py-2.5 text-sm font-medium flex items-center justify-center gap-2"
+               className="min-h-[40px] rounded-xl px-4 py-2.5 text-sm font-medium flex items-center justify-center gap-2"
                style={{ background: `${T.trust}12`, color: T.trust }}
              >
                <I.File size={15} />

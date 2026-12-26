@@ -149,27 +149,23 @@ export function OffersTab() {
               />
             </div>
 
-            <label className="text-sm font-medium">
-              Course
-              <select
-                className="mt-1 w-full rounded-xl border border-lumina-border bg-white p-3"
-                value={courseID}
-                onChange={(e) => {
-                  setCourseID(e.target.value);
-                  const found = courseOptions.find((o) => o.value === e.target.value);
-                  setCourseLabel(found?.name || "");
-                  if (found?.admissionFee) setOfficialFee(String(found.admissionFee));
-                }}
-                disabled={!collegeID}
-              >
-                <option value="">Select a course</option>
-                {courseOptions.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="text-sm font-medium">
+              <span className="block">Course</span>
+              <div className="mt-1">
+                <SearchSelect
+                  value={courseID}
+                  placeholder={collegeID ? 'Select a course' : 'Select a college first'}
+                  disabled={!collegeID}
+                  options={courseOptions.map((o) => ({ value: o.value, label: o.label }))}
+                  onChange={(value) => {
+                    setCourseID(value);
+                    const found = courseOptions.find((o) => o.value === value);
+                    setCourseLabel(found?.name || "");
+                    if (found?.admissionFee) setOfficialFee(String(found.admissionFee));
+                  }}
+                />
+              </div>
+            </div>
 
             <label className="text-sm font-medium">
               Official admission fee (₹)
