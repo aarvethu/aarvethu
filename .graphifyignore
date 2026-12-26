@@ -41,6 +41,9 @@ graphify-out/
 # Reference-only TanStack prototype (build a separate graph to inspect it)
 client/updatedwebui/
 
+# Lovable reference (local only)
+vite-ref/
+
 # Binary/media assets never useful to a code-only graph
 **/*.pdf
 **/*.png
