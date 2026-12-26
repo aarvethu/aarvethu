@@ -62,8 +62,8 @@ export function WalletTab() {
                 className="flex items-center justify-between gap-3 rounded-2xl bg-lumina-secondary p-4"
               >
                 <div>
-                  <p className="font-semibold">
-                    {t.note || t.kind.replaceAll("_", " ")}
+                  <p className="font-semibold text-lumina-foreground">
+                    {t.kind === "topup" ? "Wallet top-up" : t.note || t.kind.replaceAll("_", " ")}
                   </p>
                   <p className="text-[11px] text-lumina-muted-foreground">
                     {new Date(t.created_at).toLocaleString()}
@@ -100,7 +100,9 @@ export function WalletTab() {
                         : "No expiry"}
                     </p>
                   </div>
-                  <StudentBadge variant="info">{lot.source.replaceAll("_", " ")}</StudentBadge>
+                  <StudentBadge variant="success">
+                    {lot.source === "topup" ? "Top-up" : lot.source.replaceAll("_", " ")}
+                  </StudentBadge>
                 </div>
               ))}
             </div>
