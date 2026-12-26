@@ -6,7 +6,12 @@
 // has only the support console's endpoints) — so no ticket form is built here;
 // this page points students to the legal docs for the authoritative rules.
 'use client';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { api } from '@/lib/api-client';
+import { useColleges } from '@/hooks/use-colleges';
+import { SearchSelect, Btn } from '@/components/ui';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { T, C } from '@/lib/tokens';
 import { Card, SectionHeader } from '@/components/ui';
 import { I } from '@/components/ui/icons';
@@ -145,10 +150,83 @@ function GuidelinesBody() {
              .
            </p>
          </Card>
+         <ExploreHelpCard />
      </StudentPageShell>
    );
  }
  
+function ExploreHelpCard() {
+  const { data } = useColleges({ limit: 100 });
+  const colleges = (data?.colleges ?? []).map((c: any) => ({ value: c.id, label: c.name }));
+  const [collegeId, setCollegeId] = useState('');
+  const [note, setNote] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    setError('');
+    if (!collegeId) return setError('Select a college first.');
+    if (!consent) return setError('Tick consent to share your request with the college.');
+    setBusy(true);
+    try {
+      const res = await api<{ id?: string; status?: string }>('/student/guide-requests', {
+        method: 'POST',
+        body: JSON.stringify({ college_id: collegeId, student_note: note, consent: true }),
+      });
+      setStatus(res.status ?? 'open');
+      setNote('');
+      setConsent(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not send your request.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="p-3.5 sm:p-4 mb-4">
+      <SectionHeader title="Request course assistance" subtitle="Free, consent-based help for a college you are exploring" />
+      {status ? (
+        <div className="flex items-center gap-2 text-sm">
+          <StatusBadge status={status} label="Request sent" />
+          <span style={{ color: C.body }}>Your request is in the qualified queue.</span>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <SearchSelect
+            id="explore-help-college"
+            value={collegeId}
+            onChange={setCollegeId}
+            options={colleges}
+            placeholder="Select a college"
+          />
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="What course help do you need? (optional)"
+            className="w-full min-h-[72px] rounded-xl border border-slate-200 p-3 text-sm"
+          />
+          <label className="flex items-start gap-2 text-sm" style={{ color: C.body }}>
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0"
+            />
+            <span>I consent to share this request with the selected college.</span>
+          </label>
+          {error && <p className="text-sm text-[#991B1B]">{error}</p>}
+          <Btn className="min-h-[40px]" onClick={submit} disabled={busy}>
+            {busy ? 'Sending…' : 'Request course assistance'}
+          </Btn>
+        </div>
+      )}
+    </Card>
+  );
+}
+
  export default function GuidelinesPage() {
    return (
      <RoleGate role="student">

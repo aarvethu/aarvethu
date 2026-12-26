@@ -218,8 +218,8 @@ export function GrowthTab({ growth }: { growth?: GrowthSummary }) {
         <StudentCardContent>
           <div className="aur-scroll-x aur-scroll-fade">
             <div
-              className="grid min-w-[880px]"
-              style={{ gridTemplateColumns: `240px 120px repeat(${tiers.length}, minmax(130px, 1fr))` }}
+              className="grid min-w-0"
+              style={{ gridTemplateColumns: `minmax(140px, 1.4fr) minmax(90px, 1fr) repeat(${tiers.length}, minmax(0, 1fr))` }}
             >
               {/* Header row */}
               <div className="px-4 py-3 text-xs font-medium text-lumina-muted-foreground">
