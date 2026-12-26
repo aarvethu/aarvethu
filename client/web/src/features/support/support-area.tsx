@@ -17,8 +17,9 @@ import { CollegeManagement } from './college-management';
 import { GuidesPanel } from './guides-panel';
 import { SponsorCampaignsPanel } from '@/features/shared/sponsor-campaigns-panel';
 import { FlowGuide } from '@/components/flow-guide';
+import { PartnerKycReviewPanel } from './partner-kyc-review-panel';
 
-const TABS = ['overview', 'colleges', 'guides', 'sponsor-campaigns', 'questions', 'reviews', 'kyc', 'sla', 'refunds', 'creatives', 'disputes', 'external', 'external-disputes', 'grievances', 'nila'] as const;
+const TABS = ['overview', 'colleges', 'guides', 'sponsor-campaigns', 'questions', 'reviews', 'kyc', 'partner-kyc', 'sla', 'refunds', 'creatives', 'disputes', 'external', 'external-disputes', 'grievances', 'nila'] as const;
 
 const QUEUE_TILES: { tab: string; title: string; countKey?: string; href?: string }[] = [
   { tab: 'sla', title: 'SLA overdue', countKey: 'sla' },
@@ -107,6 +108,7 @@ export function SupportArea() {
       {tab === 'questions' && <TicketsPanel />}
       {tab === 'reviews' && <ReviewModerationPanel />}
       {tab === 'kyc' && <KycQueuePanel />}
+      {tab === 'partner-kyc' && <PartnerKycReviewPanel />}
       {tab === 'sla' && <SlaQueuePanel />}
       {tab === 'refunds' && <RefundQueuePanel />}
       {tab === 'creatives' && <CreativeQueuePanel />}

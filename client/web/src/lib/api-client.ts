@@ -453,13 +453,12 @@ type UploadResult<T> = {
 
 function sendUploadOnce<T>(
   path: string,
-  file: File,
+  form: FormData,
+  totalSize: number,
   onProgress?: (progress: UploadProgress) => void,
 ): Promise<UploadResult<T>> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    const form = new FormData();
-    form.append('file', file);
 
     xhr.open('POST', `${API_BASE}${path}`);
     xhr.withCredentials = true;
@@ -469,7 +468,7 @@ function sendUploadOnce<T>(
     if (csrf) xhr.setRequestHeader('X-CSRF-Token', csrf);
 
     xhr.upload.onprogress = (event) => {
-      const total = event.lengthComputable ? event.total : file.size;
+      const total = event.lengthComputable ? event.total : totalSize;
       const percent = total > 0 ? Math.min(99, Math.round((event.loaded / total) * 100)) : 0;
       onProgress?.({ loaded: Math.min(event.loaded, total), total, percent });
     };
@@ -505,12 +504,13 @@ function sendUploadOnce<T>(
 // (or the retry 401s again) the session is dead and markAuthFailure() fires,
 // matching api(). The latch inside recoverFrom401 keeps a dead session from
 // producing a refresh storm.
-export async function apiUpload<T>(
+async function uploadWithRefresh<T>(
   path: string,
-  file: File,
+  form: FormData,
+  totalSize: number,
   onProgress?: (progress: UploadProgress) => void,
 ): Promise<T> {
-  let result = await sendUploadOnce<T>(path, file, onProgress);
+  let result = await sendUploadOnce<T>(path, form, totalSize, onProgress);
 
   if (result.status === 401 && !AUTH_SELF_401.has(path)) {
     const refreshed = await recoverFrom401(path);
@@ -518,7 +518,7 @@ export async function apiUpload<T>(
       markAuthFailure();
       throw new ApiError(401, { error: 'Unauthorized' });
     }
-    result = await sendUploadOnce<T>(path, file, onProgress);
+    result = await sendUploadOnce<T>(path, form, totalSize, onProgress);
   }
 
   if (result.status < 200 || result.status >= 300) {
@@ -542,6 +542,31 @@ export async function apiUpload<T>(
     throw new ApiError(result.status, body, result.incidentId, result.requestId);
   }
 
-  onProgress?.({ loaded: file.size, total: file.size, percent: 100 });
+  onProgress?.({ loaded: totalSize, total: totalSize, percent: 100 });
   return result.parsed as T;
+}
+
+export async function apiUpload<T>(
+  path: string,
+  file: File,
+  onProgress?: (progress: UploadProgress) => void,
+): Promise<T> {
+  const form = new FormData();
+  form.append('file', file);
+  return uploadWithRefresh<T>(path, form, file.size, onProgress);
+}
+
+// apiUploadForm() posts a multipart form with extra text fields alongside the
+// file (server handlers require e.g. document_type, item_code or agreement
+// version in the same request).
+export async function apiUploadForm<T>(
+  path: string,
+  fields: Record<string, string>,
+  file: File,
+  onProgress?: (progress: UploadProgress) => void,
+): Promise<T> {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(fields)) form.append(key, value);
+  form.append('file', file);
+  return uploadWithRefresh<T>(path, form, file.size, onProgress);
 }

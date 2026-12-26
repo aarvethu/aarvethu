@@ -235,8 +235,8 @@ func (h *Handler) Wave3ListPartnerKYC(w http.ResponseWriter, r *http.Request) {
 	status := strings.TrimSpace(r.URL.Query().Get("status"))
 	rows, err := tx.Query(r.Context(), `
 		SELECT k.id::text, k.partner_kind, k.partner_email::text, k.status,
-		       COALESCE(k.application_id::text, ''), k.correction_note,
-		       k.support_recommendation, k.support_note, k.decision_note,
+		       COALESCE(k.application_id::text, ''), COALESCE(k.correction_note, ''),
+		       COALESCE(k.support_recommendation, ''), COALESCE(k.support_note, ''), COALESCE(k.decision_note, ''),
 		       to_char(k.created_at, 'YYYY-MM-DD HH24:MI'),
 		       to_char(k.updated_at, 'YYYY-MM-DD HH24:MI'),
 		       (SELECT count(*) FROM system.partner_kyc_evidence e
@@ -281,7 +281,8 @@ func (h *Handler) Wave3GetPartnerKYC(w http.ResponseWriter, r *http.Request) {
 	var kind, email, st, appID, corr, rec, snote, dnote, created, updated string
 	err := tx.QueryRow(r.Context(), `
 		SELECT partner_kind, partner_email::text, status, COALESCE(application_id::text, ''),
-		       correction_note, support_recommendation, support_note, decision_note,
+		       COALESCE(correction_note, ''), COALESCE(support_recommendation, ''),
+		       COALESCE(support_note, ''), COALESCE(decision_note, ''),
 		       to_char(created_at, 'YYYY-MM-DD HH24:MI'), to_char(updated_at, 'YYYY-MM-DD HH24:MI')
 		  FROM system.partner_kyc_cases WHERE id = $1`, id).
 		Scan(&kind, &email, &st, &appID, &corr, &rec, &snote, &dnote, &created, &updated)

@@ -37,13 +37,14 @@ import { GrowthTab } from './tabs/growth';
 import { SponsorTab } from './tabs/sponsor';
 import { BillingTab } from './tabs/billing';
 import { ComplianceTab, RefundCentreTab, WaitingListTab, CertificateReturnsTab } from './compliance-panel';
+import { CollegeLeadsTab, ComplianceEvidenceSection } from './wave3-college-panels';
 import { GuideOffersTab } from './tabs/guide-offers';
 import { GuideRequestsTab } from './tabs/guide-requests';
 import { ExternalAdmissionsTab } from '@/features/guide/tabs/connect';
 import { I } from '@/components/ui/icons';
 
 const TABS = [
-  'overview', 'profile', 'applications', 'admissions', 'seats', 'reviews', 'questions', 'guide-offers', 'guide-requests', 'external-admissions', 'analytics', 'growth', 'sponsor', 'billing', 'compliance', 'refund-centre', 'waiting-list', 'certificate-returns',
+  'overview', 'profile', 'applications', 'admissions', 'seats', 'reviews', 'questions', 'guide-offers', 'guide-requests', 'external-admissions', 'analytics', 'growth', 'sponsor', 'billing', 'compliance', 'refund-centre', 'waiting-list', 'certificate-returns', 'lead-requests',
 ] as const;
 
 export function CollegeArea() {
@@ -188,7 +189,13 @@ export function CollegeArea() {
       {tab === 'growth' && <GrowthTab growth={data.growth} />}
       {tab === 'sponsor' && <SponsorTab />}
       {tab === 'billing' && <BillingTab />}
-      {tab === 'compliance' && <ComplianceTab />}
+      {tab === 'compliance' && (
+        <div className="space-y-4">
+          <ComplianceTab />
+          <ComplianceEvidenceSection />
+        </div>
+      )}
+      {tab === 'lead-requests' && <CollegeLeadsTab />}
       {tab === 'refund-centre' && <RefundCentreTab />}
       {tab === 'waiting-list' && <WaitingListTab />}
       {tab === 'certificate-returns' && <CertificateReturnsTab />}
