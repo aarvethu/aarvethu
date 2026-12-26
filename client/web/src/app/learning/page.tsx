@@ -21,6 +21,7 @@ import {
 import { useLearningProgrammes } from '@/features/partners/use-catalogue';
 import { isLearningCatalogueEnabled } from '@/lib/campus-modules';
 import { useModuleFlags } from '@/lib/use-module-flags';
+import { useAuth } from '@/lib/auth-context';
 import type { LearningProgramme } from '@/lib/partner-catalogue';
 
 const CATEGORIES = ['All', 'Technology', 'Test prep', 'Design', 'Language', 'Business', 'Vocational'];
@@ -28,7 +29,8 @@ const MODES = ['All modes', 'Online', 'Classroom', 'Hybrid'];
 
 export default function LearningPage() {
   const router = useRouter();
-  const { data: moduleFlags } = useModuleFlags();
+  const { user } = useAuth();
+  const { data: moduleFlags } = useModuleFlags(Boolean(user));
   const { data, loading, error, retry } = useLearningProgrammes();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');

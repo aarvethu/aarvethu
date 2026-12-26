@@ -42,6 +42,8 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Route("/admin/partner-requests", func(r chi.Router) {
 		r.Get("/", h.AdminList)
 		r.Patch("/{id}", h.Decide)
+		r.Post("/{id}/request-correction", h.RequestCorrection)
+		r.Post("/{id}/resend-invite", h.ResendInvite)
 	})
 }
 
@@ -110,6 +112,39 @@ func (h *Handler) Decide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	phttp.JSON(w, http.StatusOK, map[string]interface{}{"request": updated, "message": "Partner request updated."})
+}
+
+// RequestCorrection handles POST /api/admin/partner-requests/{id}/request-correction.
+func (h *Handler) RequestCorrection(w http.ResponseWriter, r *http.Request) {
+	email, ok := h.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in CorrectionInput
+	if err := phttp.Decode(r, &in); err != nil {
+		phttp.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	updated, err := h.svc.RequestCorrection(r.Context(), pmw.GetTx(r.Context()), email, chi.URLParam(r, "id"), in)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"request": updated, "message": "Correction requested."})
+}
+
+// ResendInvite handles POST /api/admin/partner-requests/{id}/resend-invite.
+func (h *Handler) ResendInvite(w http.ResponseWriter, r *http.Request) {
+	email, ok := h.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	inv, _, err := h.svc.ResendInvite(r.Context(), pmw.GetTx(r.Context()), email, chi.URLParam(r, "id"))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]interface{}{"invite": inv, "message": "Invitation queued for resend."})
 }
 
 // requireAdmin verifies the caller holds the admin role (support is not

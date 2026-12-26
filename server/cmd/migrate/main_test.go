@@ -112,6 +112,8 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		"141_v4_revoke_blocks_guidance_reveal.sql",
 		// 143 replaces the same owner-owned function to enforce consent expiry.
 		"143_v4_enforce_consent_expiry.sql",
+		// 144 alters owner-owned FORCE-RLS tables and creates FORCE-RLS ones.
+		"144_v4_wave1_ops_actions.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {

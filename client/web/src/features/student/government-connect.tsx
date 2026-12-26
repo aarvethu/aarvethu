@@ -7,6 +7,7 @@ import { StudentCard } from '@/components/ui/student-card';
 import { EmptyState } from '@/components/ui';
 import { T, C } from '@/lib/tokens';
 import { api } from '@/lib/api-client';
+import { useAuth } from '@/lib/auth-context';
 import { I } from '@/components/ui/icons';
 
 interface GovernmentLink {
@@ -17,9 +18,11 @@ interface GovernmentLink {
 }
 
 export function GovernmentConnect() {
+  const { user } = useAuth();
   const { data, isLoading, error } = useQuery({
     queryKey: ['student-government-connect'],
     queryFn: () => api<{ links: GovernmentLink[] }>('/student/government-connect'),
+    enabled: Boolean(user),
   });
   const links = data?.links ?? [];
 

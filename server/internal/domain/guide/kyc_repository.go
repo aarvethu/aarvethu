@@ -345,6 +345,7 @@ func (r *Repository) ListGuideVerifications(ctx context.Context, tx pgx.Tx) ([]G
 		var v GuideVerificationRow
 		if err := rows.Scan(&v.GuideID, &v.Name, &v.Email, &v.Headline,
 			&v.VerificationStatus, &v.StatusChangedAt, &v.VerificationReason,
+			&v.CorrectionNote,
 			&v.Verified, &v.GuideCode, &v.AgreementVersion, &v.AgreementAccepted,
 			&v.HasCurrentKYC, &v.HomeBased, &v.ManualReview,
 			&v.HasOfficeLocation, &v.OfficeLatitude, &v.OfficeLongitude,

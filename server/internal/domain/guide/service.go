@@ -162,6 +162,9 @@ func (s *Service) RequestGuidanceForStudent(ctx context.Context, tx pgx.Tx, stud
 	if err := validateGuidanceInput(in); err != nil {
 		return nil, err
 	}
+	if !in.Consent {
+		return nil, phttp.NewBadRequest("consent is required to share your request with a recipient")
+	}
 	selectedGuide := strings.TrimSpace(in.GuideID)
 	if selectedGuide != "" {
 		approved, err := s.repo.GuideIsApproved(ctx, tx, selectedGuide)

@@ -304,3 +304,46 @@ func TestVerifyKYCStudentAndGuide(t *testing.T) {
 		t.Fatalf("refused requests mutated guide row: %d", n)
 	}
 }
+
+// TestAdminGuideVerificationsListScansCorrectionNote pins the 21-column scan of
+// GET /api/admin/guide-verifications: the correction_note column must map to
+// GuideVerificationRow.CorrectionNote instead of returning a 500 scan error.
+func TestAdminGuideVerificationsListScansCorrectionNote(t *testing.T) {
+	s := harness.Start(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	suffix := harness.Unique(t)
+	var adminID, guideID string
+	adminEmail := fmt.Sprintf("kyc-admin-%s@example.test", suffix)
+	guideEmail := fmt.Sprintf("kyc-guide-list-%s@example.test", suffix)
+	if err := s.Pool.QueryRow(ctx, `
+		INSERT INTO platform.users (email, password_hash, role, name)
+		VALUES ($1, 'x', 'admin', 'KYC Admin') RETURNING id::text`, adminEmail).Scan(&adminID); err != nil {
+		t.Fatalf("insert admin: %v", err)
+	}
+	if err := s.Pool.QueryRow(ctx, `
+		INSERT INTO platform.users (email, password_hash, role, name)
+		VALUES ($1, 'x', 'guide', 'KYC Guide') RETURNING id::text`, guideEmail).Scan(&guideID); err != nil {
+		t.Fatalf("insert guide: %v", err)
+	}
+	defer func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cleanupCancel()
+		_, _ = s.Pool.Exec(cleanupCtx, `DELETE FROM crm.guide_profiles WHERE user_id = $1`, guideID)
+		_, _ = s.Pool.Exec(cleanupCtx, `DELETE FROM platform.users WHERE id IN ($1,$2)`, adminID, guideID)
+	}()
+	if _, err := s.Pool.Exec(ctx, `
+		INSERT INTO crm.guide_profiles (user_id, display_name, verification_status, correction_note)
+		VALUES ($1, 'KYC Guide', 'correction_requested', 'upload clearer degree')`, guideID); err != nil {
+		t.Fatalf("insert guide profile: %v", err)
+	}
+	adminTok := mintToken(t, adminID, adminEmail, "admin", time.Now().Add(time.Hour))
+	resp := call(t, s, http.MethodGet, "/api/admin/guide-verifications", adminTok, nil)
+	if resp.Status != http.StatusOK {
+		t.Fatalf("guide-verifications status = %d body=%s", resp.Status, resp.Body)
+	}
+	if !bytes.Contains(resp.Body, []byte(`"correction_note":"upload clearer degree"`)) {
+		t.Fatalf("guide-verifications missing correction note: %s", resp.Body)
+	}
+}

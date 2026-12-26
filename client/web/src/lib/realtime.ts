@@ -54,7 +54,22 @@ function setHealthy(v: boolean) {
 
 function wsUrl(): string {
   const explicit = process.env.NEXT_PUBLIC_WS_URL;
-  if (explicit) return explicit;
+  if (explicit) {
+    // Only honour an explicit WS host when it matches the page's own host (or
+    // a local dev host). A stale remote host (e.g. a Render URL left in .env)
+    // would otherwise spam 403 reconnect loops against the local API.
+    try {
+      const host = new URL(explicit).hostname;
+      const sameHost =
+        typeof window === 'undefined' ||
+        host === window.location.hostname ||
+        host === 'localhost' ||
+        host === '127.0.0.1';
+      if (sameHost) return explicit;
+    } catch {
+      return explicit;
+    }
+  }
   if (API_BASE.startsWith('http')) {
     const proto = API_BASE.startsWith('https') ? 'wss' : 'ws';
     return `${API_BASE.replace(/^https?/, proto)}/ws`;
@@ -189,11 +204,17 @@ class Realtime {
       this.dispatch(ev.data);
     };
 
-    ws.onclose = () => {
+    ws.onclose = (ev) => {
       if (this.socket !== ws) return;
       setHealthy(false);
       this.stopHeartbeat();
       this.socket = null;
+      // Auth/policy rejections (expired ticket, forbidden origin) must not
+      // spin a reconnect loop; wait for a later login or REST recovery.
+      if (ev.code === 4401 || ev.code === 4403 || ev.code === 1008) {
+        this.authBlocked = true;
+        return;
+      }
       if (!this.disposed) this.scheduleReconnect();
     };
 
