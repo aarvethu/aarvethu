@@ -834,7 +834,11 @@ func needsSuperuser(base string) bool {
 		// SECURITY DEFINER functions; only their owner may do so.
 		base == "148_v4_wave5_sla_engine.sql" ||
 		base == "149_v4_wave6_career_hub.sql" ||
-		base == "150_v4_wave7_learning_hub_and_benefits.sql"
+		base == "150_v4_wave7_learning_hub_and_benefits.sql" ||
+		// 151 creates FORCE-RLS tables in the owner-owned payments schema with
+		// SECURITY DEFINER functions reassigned to neondb_owner, and adds a
+		// unique index on the owner-owned crm.wallet_txns table.
+		base == "151_razorpay_gateway.sql"
 }
 
 // resolveFiles expands the migration/seed globs and applies the same filters
