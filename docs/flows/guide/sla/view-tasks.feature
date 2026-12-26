@@ -1,4 +1,4 @@
-@flow:GUIDE-SLA-VIEW @role:guide @missing-ui
+@flow:GUIDE-SLA-VIEW @role:guide @ui-verified
 Feature: View counselling deadlines
   Background:
     Given I am signed in with the authorised guide role and open SLA and tasks

@@ -1,4 +1,4 @@
-@flow:STU-SLA-STATUS @role:student @missing-ui
+@flow:STU-SLA-STATUS @role:student @ui-verified
 Feature: View application progress
   Background:
     Given I am signed in with the authorised student role and open My applications

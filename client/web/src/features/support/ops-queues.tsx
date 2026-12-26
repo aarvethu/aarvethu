@@ -9,7 +9,7 @@ import { StudentSkeleton } from '@/components/ui/student-feedback';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Btn, TInput } from '@/components/ui';
 import { T, C } from '@/lib/tokens';
-import { api } from '@/lib/api-client';
+import { api, apiErrorMessage } from '@/lib/api-client';
 import { formatAgeHours, STALE_AGE_HOURS } from '@/lib/durations';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -89,49 +89,109 @@ export function KycQueuePanel() {
 }
 
 export function SlaQueuePanel() {
-  const [staleOnly, setStaleOnly] = useState(false);
+  const qc = useQueryClient();
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [finding, setFinding] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
   const { data, isLoading } = useQuery({
-    queryKey: ['support-sla-queue'],
-    queryFn: () => api<{ applications: any[] }>('/support/queues/sla'),
+    queryKey: ['support-sla-breaches'],
+    queryFn: () => api<{ breaches: any[] }>('/support/sla/breaches'),
   });
-  const all = data?.applications ?? [];
-  const rows = staleOnly ? all.filter((a) => Number(a.age_hours) > STALE_AGE_HOURS) : all;
+  const rows = (data?.breaches ?? []).filter((b) => ['open', 'verified', 'finding_submitted'].includes(b.status));
+
+  const act = async (id: string, path: string, body: Record<string, string>, done: string) => {
+    setBusy(id + path);
+    setError('');
+    setMessage('');
+    try {
+      await api(`/support/sla/breaches/${id}/${path}`, { method: 'POST', body: JSON.stringify(body) });
+      setMessage(done);
+      await qc.invalidateQueries({ queryKey: ['support-sla-breaches'] });
+    } catch (e) {
+      setError(apiErrorMessage(e, 'The decision could not be saved'));
+    } finally {
+      setBusy('');
+    }
+  };
 
   if (isLoading) return <StudentSkeleton />;
   return (
     <StudentCard className={cardClass}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>
-          SLA escalations
-        </h2>
-        <button
-          type="button"
-          onClick={() => setStaleOnly((v) => !v)}
-          aria-pressed={staleOnly}
-          className="min-h-[40px] rounded-xl border px-3 text-sm font-medium sm:min-h-[32px]"
-          style={{ borderColor: C.border, color: T.trust }}
-        >
-          {staleOnly ? 'Showing stale (>30d)' : 'Stale only (>30d)'}
-        </button>
-      </div>
+      <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>
+        SLA Queue
+      </h2>
+      <p className="text-sm" style={{ color: C.body }}>
+        Verify the deadline and evidence; only an admin remedy decision records compensation.
+      </p>
+      {message && <p className="rounded-xl bg-[#D3F1E3] px-3 py-2 text-sm text-[#0A5C3D]">{message}</p>}
+      {error && <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {rows.length === 0 ? (
         <EmptyState
-          title={staleOnly ? 'No stale breaches' : 'No breaches'}
+          title="No breaches"
           description="Applications older than 24h without a college decision appear here."
         />
       ) : (
-        rows.map((a) => (
-          <div key={a.application_id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3" style={{ borderColor: C.border }}>
-            <div>
-              <p className="text-sm font-semibold" style={{ color: T.trust }}>{a.app_number} · {a.college_name}</p>
-              <p className="text-[11px]" style={{ color: C.faint }}>
-                {formatAgeHours(Number(a.age_hours) || 0)} open
+        rows.map((b) => (
+          <div key={b.id} className="space-y-2 rounded-xl bg-slate-50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold" style={{ color: T.trust }}>
+                {b.task_type} · due {b.due_at || '—'}
               </p>
+              <StatusBadge status={b.status} />
             </div>
-            <div className="flex items-center gap-2">
-              <StatusBadge status={a.status} />
-              <StatusBadge status={a.bucket} label={a.bucket === 'overdue' ? 'Overdue (48h+)' : 'Due (24h+)'} />
-            </div>
+            {b.claim_note && <p className="text-sm" style={{ color: C.body }}>{b.claim_note}</p>}
+            {b.support_note && <p className="text-xs" style={{ color: C.faint }}>Note: {b.support_note}</p>}
+            {b.finding && <p className="text-xs" style={{ color: C.faint }}>Finding: {b.finding}</p>}
+            {b.status === 'open' && (
+              <>
+                <TInput
+                  value={notes[b.id] ?? ''}
+                  onChange={(e: any) => setNotes((n) => ({ ...n, [b.id]: e.target.value }))}
+                  placeholder="Verification or rejection reason"
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Btn
+                    size="sm"
+                    disabled={busy !== ''}
+                    onClick={() =>
+                      act(b.id, 'verify', { note: notes[b.id] ?? '' }, 'Claim marked as a verified breach.')
+                    }
+                  >
+                    Verify
+                  </Btn>
+                  <Btn
+                    size="sm"
+                    variant="outline"
+                    disabled={busy !== ''}
+                    onClick={() =>
+                      act(b.id, 'reject', { reason: notes[b.id] ?? '' }, 'Claim rejected with no compensation.')
+                    }
+                  >
+                    Reject
+                  </Btn>
+                </div>
+              </>
+            )}
+            {b.status === 'verified' && (
+              <>
+                <TInput
+                  value={finding[b.id] ?? ''}
+                  onChange={(e: any) => setFinding((f) => ({ ...f, [b.id]: e.target.value }))}
+                  placeholder="Reasoned finding for Super Admin"
+                />
+                <Btn
+                  size="sm"
+                  disabled={busy !== ''}
+                  onClick={() =>
+                    act(b.id, 'finding', { finding: finding[b.id] ?? '', evidence_note: '' }, 'Finding sent to Super Admin.')
+                  }
+                >
+                  Send finding
+                </Btn>
+              </>
+            )}
           </div>
         ))
       )}

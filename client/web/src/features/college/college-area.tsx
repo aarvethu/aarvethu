@@ -39,6 +39,7 @@ import { BillingTab } from './tabs/billing';
 import { ComplianceTab, RefundCentreTab, WaitingListTab, CertificateReturnsTab } from './compliance-panel';
 import { CollegeLeadsTab, ComplianceEvidenceSection } from './wave3-college-panels';
 import { CollegeGrievancesTab } from './wave4-college-grievances';
+import { CollegeSlaTab } from './wave5-sla-tab';
 import { GuideOffersTab } from './tabs/guide-offers';
 import { GuideRequestsTab } from './tabs/guide-requests';
 import { ExternalAdmissionsTab } from '@/features/guide/tabs/connect';
@@ -198,6 +199,7 @@ export function CollegeArea() {
       )}
       {tab === 'lead-requests' && <CollegeLeadsTab />}
       {tab === 'grievances' && <CollegeGrievancesTab />}
+      {tab === 'sla' && <CollegeSlaTab />}
       {tab === 'refund-centre' && <RefundCentreTab />}
       {tab === 'waiting-list' && <WaitingListTab />}
       {tab === 'certificate-returns' && <CertificateReturnsTab />}

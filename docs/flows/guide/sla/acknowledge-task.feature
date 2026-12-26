@@ -1,4 +1,4 @@
-@flow:GUIDE-SLA-ACK @role:guide @missing-ui
+@flow:GUIDE-SLA-ACK @role:guide @ui-verified
 Feature: Acknowledge assigned assistance
   Background:
     Given I am signed in with the authorised guide role and open SLA and tasks

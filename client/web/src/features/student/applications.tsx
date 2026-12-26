@@ -16,6 +16,7 @@ import { useRouter } from 'next/navigation';
 import { StudentApplicationCard } from '@/features/student/application-card';
 import { StudentPageShell } from '@/components/ui/student-page-shell';
 import { StudentCard } from '@/components/ui/student-card';
+import { StudentSlaStrip } from '@/features/student/wave5-sla-status';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
 import { SlidingTabStrip } from '@/components/ui/sliding-tabs';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -115,6 +116,8 @@ export function ApplicationsTracker() {
         </h1>
         <p className="mt-1.5 text-sm text-lumina-muted-foreground">All your applications in one place.</p>
       </div>
+
+      <StudentSlaStrip enabled={gate.ready} />
 
       {switchNotice && !noticeDismissed && (
         <StudentCard className="border border-green-200 bg-green-50 p-5">

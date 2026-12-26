@@ -1,4 +1,4 @@
-@flow:ADM-SLA-REMEDY @role:admin @missing-ui
+@flow:ADM-SLA-REMEDY @role:admin @ui-verified
 Feature: Decide approved SLA remedy
   Background:
     Given I am signed in with the authorised admin role and open SLA appeals
