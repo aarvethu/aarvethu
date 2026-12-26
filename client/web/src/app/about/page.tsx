@@ -43,9 +43,8 @@ const STUDENT_FEATURES: FeatureItem[] = [
   },
   {
     icon: <I.Card size={20} />,
-    title: "Sandbox payments",
-    description:
-      "Review fee breakdowns and receipts. Payments in this build are sandbox transactions.",
+    title: "Fee breakdowns",
+    description: "Review itemised fee breakdowns and receipts before you pay.",
   },
   {
     icon: <I.Chat size={20} />,

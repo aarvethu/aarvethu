@@ -18,6 +18,7 @@ import { useRouter } from 'next/navigation';
 import { T, C } from '@/lib/tokens';
 import { Btn, Card, EmptyState } from '@/components/ui';
 import { I } from '@/components/ui/icons';
+import { HorizontalProgressBar } from '@/components/ui/data-viz';
 import { StudentPageShell } from '@/components/ui/student-page-shell';
 import { FlowGuide } from '@/components/flow-guide';
 import { StudentCard } from '@/components/ui/student-card';
@@ -204,22 +205,9 @@ function RecommendedGrid({ colleges }: { colleges: CollegeCard[] }) {
 // ─── Your Journey (derived progress ring + checklist) ────────────────────────
 
 function JourneyRing({ pct }: { pct: number }) {
-  const r = 26;
-  const circ = 2 * Math.PI * r;
   return (
-    <div className="relative w-20 h-20">
-      <svg viewBox="0 0 64 64" className="w-20 h-20 -rotate-90">
-        <circle cx="32" cy="32" r={r} fill="none" stroke={C.bubble} strokeWidth="7" />
-        <circle
-          cx="32" cy="32" r={r} fill="none"
-          stroke={T.trust} strokeWidth="7" strokeLinecap="round"
-          strokeDasharray={circ}
-          strokeDashoffset={circ * (1 - pct / 100)}
-        />
-      </svg>
-      <div className="absolute inset-0 flex items-center justify-center">
-        <span className="text-sm font-medium" style={{ color: T.trust }}>{pct}%</span>
-      </div>
+    <div className="w-full">
+      <HorizontalProgressBar value={pct} label="Profile complete" tone="#0F1B3D" />
     </div>
   );
 }

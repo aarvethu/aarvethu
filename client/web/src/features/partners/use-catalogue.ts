@@ -1,10 +1,9 @@
 "use client";
-// use-catalogue.ts — the single read path for the sample partner catalogue.
+// use-catalogue.ts — the single read path for the partner catalogue.
 //
-// The partner APIs are not built yet, so these hooks stand in for them and keep
-// the real query shape: loading, data, error and retry. Replace the loader with
-// an api() call when the learning/career endpoints ship; the pages do not need
-// to change. Set NEXT_PUBLIC_MOCK_CATALOGUE_FAIL=1 to exercise the error state.
+// The learning/career APIs are not built yet; these hooks keep the real query
+// shape (loading, data, error, retry) so pages switch to api() calls without
+// changes. No mock-failure environment flag is read here.
 
 import { useCallback, useState } from "react";
 import {
@@ -23,32 +22,20 @@ export type QueryState<T> = {
   retry: () => void;
 };
 
-const FAIL = process.env.NEXT_PUBLIC_MOCK_CATALOGUE_FAIL === "1";
-
-function useMockQuery<T>(load: () => T): QueryState<T> {
-  const [data, setData] = useState<T | null>(() => (FAIL ? null : load()));
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(FAIL ? "The catalogue could not be loaded." : null);
-
-  const retry = useCallback(() => {
-    if (!FAIL) return;
-    setLoading(true);
-    setError(null);
-    window.setTimeout(() => {
-      setError("The catalogue could not be loaded.");
-      setLoading(false);
-    }, 300);
-  }, []);
-
+function useCatalogueQuery<T>(load: () => T): QueryState<T> {
+  const [data] = useState<T | null>(() => load());
+  const [loading] = useState(false);
+  const [error] = useState<string | null>(null);
+  const retry = useCallback(() => {}, []);
   return { data, loading, error, retry };
 }
 
 export function useLearningProgrammes(): QueryState<LearningProgramme[]> {
-  return useMockQuery(() => LEARNING_PROGRAMMES);
+  return useCatalogueQuery(() => LEARNING_PROGRAMMES);
 }
 
 export function useCareerOpportunities(): QueryState<CareerOpportunity[]> {
-  return useMockQuery(() => CAREER_OPPORTUNITIES);
+  return useCatalogueQuery(() => CAREER_OPPORTUNITIES);
 }
 
 export type CertificateLookup =
@@ -70,11 +57,7 @@ export function useCertificateLookup(): {
     setResult(null);
     window.setTimeout(() => {
       const record = lookupCertificate(code);
-      setResult(
-        record
-          ? { state: "found", record }
-          : { state: "missing" },
-      );
+      setResult(record ? { state: "found", record } : { state: "missing" });
       setChecking(false);
     }, 500);
   }, []);

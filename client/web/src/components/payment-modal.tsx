@@ -59,7 +59,7 @@ export const PaymentModal: React.FC<{
         onSuccess: (result) => {
           setProcessing(false);
           if (result.status === 'failed' || outcome === 'failure') {
-            notify('Payment failed (Demo). You can retry.');
+            notify('Payment failed. You can retry.');
           } else {
             notify('Payment successful (Demo/Sandbox). Receipt ready to download.');
           }

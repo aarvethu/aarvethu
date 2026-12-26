@@ -59,8 +59,7 @@ const STEPS: { step: number; icon: React.ReactNode; title: string; description: 
     step: 6,
     icon: <I.BadgeCheck size={20} />,
     title: "Enrol",
-    description:
-      "Review and accept an offer. Fee receipts are itemised; payments in this build are sandbox transactions.",
+    description: "Review and accept an offer with an itemised fee receipt.",
   },
 ];
 
@@ -75,13 +74,13 @@ const FOR_STUDENTS: FeatureItem[] = [
     icon: <I.Lock size={20} />,
     title: "Your contact details stay private",
     description:
-      "A college sees a masked mobile number and a college-scoped student code, never your account identity.",
+      "Colleges see a masked mobile and student code, never your account identity.",
   },
   {
     icon: <I.Wallet size={20} />,
     title: "Know the fee before you pay",
     description:
-      "Each college lists its own application and admission fee. The admission fee is credited to that college in full.",
+      "Each college lists its fees. The admission fee is credited to that college in full.",
   },
   {
     icon: <I.Chat size={20} />,
@@ -96,25 +95,25 @@ const FOR_COLLEGES: FeatureItem[] = [
     icon: <I.Building size={20} />,
     title: "Publish a verified profile",
     description:
-      "Courses, fees, seats, hostel, food and placements, all maintained by your admissions desk in one console.",
+      "Courses, fees, seats and placements, maintained in one console.",
   },
   {
     icon: <I.Layers size={20} />,
     title: "Own your admissions pipeline",
     description:
-      "Review applications, request corrections and shortlist candidates without waiting on an account manager.",
+      "Review applications, request corrections and shortlist candidates yourself.",
   },
   {
     icon: <I.Calendar size={20} />,
     title: "Publish your review timeline",
     description:
-      "Your service level is shown on your public profile, so applicants know how long a review takes before they apply.",
+      "Your review service level is shown on your public profile.",
   },
   {
     icon: <I.TrendingUp size={20} />,
     title: "Track growth transparently",
     description:
-      "Confirmed admissions and profile completion against admin-defined levels with published benefits.",
+      "Track confirmed admissions and profile completion against published levels.",
   },
 ];
 

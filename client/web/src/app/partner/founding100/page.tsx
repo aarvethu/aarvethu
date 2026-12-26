@@ -151,7 +151,7 @@ src={foundingArt.src}
         <section className="border-y border-ed-line bg-ed-butter/40 py-8">
           <EdContainer className="flex flex-col gap-4 md:flex-row md:items-start md:gap-8">
             <div className="flex shrink-0 items-center gap-3 text-ed-ink">
-              <I.Info size={24} />
+              <I.Info size={16} />
               <h2 className="font-display text-lg font-bold">A note on founding status</h2>
             </div>
             <p className="max-w-3xl text-sm leading-relaxed text-ed-body">

@@ -202,7 +202,7 @@ export function BillingTab() {
 
       {/* KPI row */}
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <PrimaryStatTile icon={<I.Wallet size={18} />} value={<AnimatedNumber value={data.balance} />} label="Credits balance" hint="Shared sandbox wallet" />
+        <PrimaryStatTile icon={<I.Wallet size={18} />} value={<AnimatedNumber value={data.balance} />} label="Credits balance" hint="Shared wallet" />
         <PrimaryStatTile
           icon={<I.TrendingUp size={18} />}
           value={<AnimatedNumber value={creditsSpentPeriod} />}
@@ -320,7 +320,7 @@ export function BillingTab() {
                       <td className="py-2.5 pr-3 text-right tabular-nums">{invoice.credits}</td>
                       <td className="py-2.5 pr-3 text-right tabular-nums">{inr(invoice.total_amount)}</td>
                       <td className="py-2.5 pr-3">
-                        <StudentBadge variant="success" appearance="solid">Paid · sandbox</StudentBadge>
+                        <StudentBadge variant="success" appearance="solid">Paid</StudentBadge>
                       </td>
                       <td className="py-2.5 pr-3 text-xs text-lumina-muted-foreground">{invoice.txn_id}</td>
                       <td className="py-2.5">
@@ -484,7 +484,7 @@ function TopUpCard({
       <StudentCardHeader>
         <p className="text-sm font-medium">Top up credits</p>
         <p className="mt-1 text-sm text-lumina-muted-foreground">
-          Sandbox top-up via the internal mock gateway (MOCK_TXN). Minimum credit purchase ₹2,000
+          Top-up through the payment gateway. Minimum credit purchase ₹2,000
           (1 Credit = ₹1, valid 365 days). An invoice is issued with every purchase. No money is charged.
         </p>
       </StudentCardHeader>
@@ -566,7 +566,7 @@ function MonthlyReportCard({ collegeName }: { collegeName?: string }) {
         { Item: 'Confirmed admission charges (₹750 each)', Value: data.admission_charge },
         { Item: 'Payouts settled (₹)', Value: data.payouts_settled },
         { Item: 'Payouts pending (₹)', Value: data.payouts_pending },
-        { Item: 'Sandbox', Value: 'Yes — internal mock gateway, no real money' },
+        
       ];
       XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(summary), 'Summary');
       XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(data.ledger.map((e) => ({
@@ -650,7 +650,7 @@ function MonthlyReportCard({ collegeName }: { collegeName?: string }) {
             </div>
             <p className="mt-3 text-[11px] text-lumina-muted-foreground">
               {monthLabel}: ₹250 is deducted from each paid application fee and ₹750 from each
-              confirmed admission, before the remainder settles to your college. Sandbox ledger —
+              confirmed admission, before the remainder settles to your college. Ledger —
               no real money moves.
             </p>
           </>

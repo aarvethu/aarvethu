@@ -11,11 +11,16 @@ import { EdButton, EdContainer, EdHeading } from '@/components/editorial/kit';
 import { I } from '@/components/ui/icons';
 import { useCertificateLookup } from '@/features/partners/use-catalogue';
 import { isCertificateCode } from '@/lib/partner-catalogue';
-
-const SAMPLES = ['ARV-CERT-2026-000118', 'ARV-CERT-2026-000311', 'ARV-CERT-2026-000077'];
+import { CAMPUS_MODULES, isCampusModuleEnabled } from '@/lib/campus-modules';
+import { useModuleFlags } from '@/lib/use-module-flags';
+import { useAuth } from '@/lib/auth-context';
 
 export default function VerifyPage() {
   const router = useRouter();
+  const { user } = useAuth();
+  const { data: moduleFlags } = useModuleFlags(Boolean(user));
+  const learningModule = CAMPUS_MODULES.find((m) => m.key === 'learning_hub');
+  const verifyEnabled = !!learningModule && isCampusModuleEnabled(learningModule, moduleFlags);
   const { result, checking, check, reset } = useCertificateLookup();
   const [code, setCode] = useState('');
   const [formatError, setFormatError] = useState('');
@@ -38,6 +43,29 @@ export default function VerifyPage() {
     setFormatError('');
     check(value);
   };
+
+  if (!verifyEnabled) {
+    return (
+      <>
+        <EdHeading
+          label="Certificate check"
+          title="Certificate verification is not open yet."
+          lead="Certificate verification arrives with the learning hub."
+        >
+          <EdButton variant="secondary" onClick={() => router.push('/contact')}>
+            Contact support
+          </EdButton>
+        </EdHeading>
+        <section className="py-10 md:py-14">
+          <EdContainer>
+            <p className="text-sm text-ed-body">
+              Check back soon. Until then, contact the issuing partner for certificate confirmations.
+            </p>
+          </EdContainer>
+        </section>
+      </>
+    );
+  }
 
   return (
     <>
@@ -179,23 +207,7 @@ export default function VerifyPage() {
             )}
           </div>
 
-          <div className="mt-8 rounded-2xl border border-ed-line bg-ed-cream p-5">
-            <p className="text-xs font-semibold uppercase tracking-wide text-ed-muted">
-              Sandbox records
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {SAMPLES.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => sample(value)}
-                  className="inline-flex h-11 items-center rounded-full border border-ed-line bg-ed-paper px-4 font-mono text-xs text-ed-body transition-colors hover:border-ed-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ed-blue"
-                >
-                  {value}
-                </button>
-              ))}
-            </div>
-          </div>
+
         </EdContainer>
       </section>
     </>

@@ -259,7 +259,7 @@ export function CourseCatalogPanel({ enabled = true }: { enabled?: boolean }) {
         <EmptyState
           title={errorView.title}
           description={errorView.description}
-          icon={<I.Info size={28} />}
+          icon={<I.Info size={16} />}
           action={
             errorView.canRetry ? (
               <Btn tone="trust" variant="outline" onClick={() => refetch()} disabled={isFetching}>

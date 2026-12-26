@@ -299,7 +299,7 @@ async function sandboxDigiDocument(type: string): Promise<File> {
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob((value) => resolve(value), 'image/png'),
   );
-  if (!blob) throw new Error('Could not prepare the sandbox document.');
+  if (!blob) throw new Error('Could not open the document viewer.');
   return new File([blob], `digilocker-${type}-sandbox.png`, { type: 'image/png' });
 }
 

@@ -4,35 +4,57 @@
 // Public explanation page; activation itself happens on the authenticated
 // dashboard once an admission is verified. No payment is collected here.
 
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { EdButton, EdContainer, EdHeading } from '@/components/editorial/kit';
 import { I } from '@/components/ui/icons';
+import { api } from '@/lib/api-client';
 
-const GUIDE_PLANS = [
-  { plan: 'Guide membership', price: '₹999 / month', detail: 'Monthly' },
-  { plan: 'Guide CRM', price: '₹2,499 / quarter', detail: 'Optional team plan' },
-];
+type PublicPricing = {
+  guide_free_leads_per_month: number;
+  credit_validity_days: number;
+  cancellation_refund_pct: number;
+  min_credit_purchase: number;
+  application_service_charge: number;
+  confirmed_admission_charge: number;
+  ad_click_prices: Record<string, number>;
+  lead_credit_tiers: Record<string, number>;
+};
 
-const AD_RATES = [
-  ['College profile', '₹300 / day'],
-  ['Regional college placement', '₹500 / day'],
-  ['Homepage premium', '₹500 / day'],
-  ['Guide profile', '₹200 / day'],
-  ['Learning course', '₹200 / day'],
-  ['Learning partner', '₹300 / day'],
-  ['Career opportunity', '₹200 / day'],
-  ['Career company', '₹300 / day'],
-];
+const AD_LABELS: Record<string, string> = {
+  sponsored_search: 'Sponsored search',
+  course_promotion: 'Course promotion',
+  regional_promotion: 'Regional promotion',
+  homepage_featured: 'Homepage featured',
+  premium_homepage_banner: 'Premium homepage banner',
+};
 
-const LEAD_RATES = [
-  ['College', '₹150', '₹250', '₹300'],
-  ['Guide', '₹100', '₹100', '₹100'],
-  ['Learning partner', '₹150', '₹250', '₹300'],
-  ['Career partner', '₹150', '₹250', '₹300'],
-];
+const TIER_LABELS: Record<string, string> = {
+  standard: 'Standard',
+  high_intent: 'High intent',
+  exclusive: 'Exclusive',
+  priority_exclusive: 'Priority exclusive',
+};
 
 export default function MembershipPage() {
   const router = useRouter();
+  const pricingQuery = useQuery({
+    queryKey: ['public-pricing'],
+    queryFn: () => api<{ pricing: PublicPricing }>('/legal/pricing'),
+  });
+  const pricing = pricingQuery.data?.pricing;
+  const guidePlans = pricing
+    ? [
+        { plan: 'Free leads each month', price: `${pricing.guide_free_leads_per_month} leads`, detail: 'Included for guides' },
+        { plan: 'Credit validity', price: `${pricing.credit_validity_days} days`, detail: `Refund ${pricing.cancellation_refund_pct}% on cancellation` },
+      ]
+    : [];
+  const adRates = pricing
+    ? Object.entries(pricing.ad_click_prices).map(([k, v]) => [AD_LABELS[k] ?? k, `₹${v} / click`] as [string, string])
+    : [];
+  const leadRates = pricing
+    ? Object.entries(pricing.lead_credit_tiers).map(([k, v]) => [TIER_LABELS[k] ?? k, `₹${v}`] as [string, string])
+    : [];
 
   return (
     <>
@@ -137,7 +159,7 @@ export default function MembershipPage() {
             <div className="rounded-2xl border border-ed-line bg-ed-paper p-5">
               <h3 className="text-sm font-semibold uppercase tracking-wide text-ed-muted">Guides</h3>
               <ul className="mt-3 divide-y divide-ed-line">
-                {GUIDE_PLANS.map((row) => (
+                {guidePlans.map((row) => (
                   <li key={row.plan} className="flex items-center justify-between gap-3 py-3">
                     <span>
                       <span className="block text-sm font-semibold text-ed-ink">{row.plan}</span>
@@ -154,7 +176,7 @@ export default function MembershipPage() {
                 Placement and advertising
               </h3>
               <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {AD_RATES.map(([label, rate]) => (
+                {adRates.map(([label, rate]) => (
                   <li key={label} className="flex items-center justify-between gap-2 text-sm">
                     <span className="text-ed-body">{label}</span>
                     <span className="font-semibold tabular-nums text-ed-ink">{rate}</span>
@@ -171,19 +193,15 @@ export default function MembershipPage() {
               </caption>
               <thead className="bg-ed-cream text-xs uppercase tracking-wide text-ed-muted">
                 <tr>
-                  <th scope="col" className="px-3 py-3 font-semibold sm:px-5">Partner</th>
-                  <th scope="col" className="px-3 py-3 text-right font-semibold sm:px-5">Standard</th>
-                  <th scope="col" className="px-3 py-3 text-right font-semibold sm:px-5">Priority</th>
-                  <th scope="col" className="px-3 py-3 text-right font-semibold sm:px-5">Premium</th>
+                  <th scope="col" className="px-3 py-3 font-semibold sm:px-5">Tier</th>
+                  <th scope="col" className="px-3 py-3 text-right font-semibold sm:px-5">Credits</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ed-line">
-                {LEAD_RATES.map(([partner, standard, priority, premium]) => (
-                  <tr key={partner}>
-                    <th scope="row" className="px-3 py-3 font-medium text-ed-ink sm:px-5">{partner}</th>
-                    <td className="px-3 py-3 text-right tabular-nums text-ed-body sm:px-5">{standard}</td>
-                    <td className="px-3 py-3 text-right tabular-nums text-ed-body sm:px-5">{priority}</td>
-                    <td className="px-3 py-3 text-right tabular-nums text-ed-body sm:px-5">{premium}</td>
+                {leadRates.map(([tier, price]) => (
+                  <tr key={tier}>
+                    <th scope="row" className="px-3 py-3 font-medium text-ed-ink sm:px-5">{tier}</th>
+                    <td className="px-3 py-3 text-right tabular-nums text-ed-body sm:px-5">{price}</td>
                   </tr>
                 ))}
               </tbody>

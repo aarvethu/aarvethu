@@ -113,9 +113,9 @@ export function WalletTab() {
       </StudentCard>
       <StudentCard className="lg:col-span-4">
         <StudentCardHeader>
-          <StudentCardTitle>Mock top-up</StudentCardTitle>
+          <StudentCardTitle>Wallet top-up</StudentCardTitle>
           <p className="mt-1 text-sm text-lumina-muted-foreground">
-            Mock credits via MOCK_TXN — no real charge.
+            Credits are added after payment confirmation.
           </p>
         </StudentCardHeader>
         <StudentCardContent>

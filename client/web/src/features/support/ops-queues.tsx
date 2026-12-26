@@ -7,6 +7,7 @@ import { StudentCard } from '@/components/ui/student-card';
 import { EmptyState } from '@/components/ui';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
 import { StudentBadge } from '@/components/ui/student-feedback';
+import { StatusBadge } from '@/components/ui/status-badge';
 import { Btn, TInput } from '@/components/ui';
 import { T, C } from '@/lib/tokens';
 import { api } from '@/lib/api-client';
@@ -102,12 +103,13 @@ export function SlaQueuePanel() {
             <div>
               <p className="text-sm font-semibold" style={{ color: T.trust }}>{a.app_number} · {a.college_name}</p>
               <p className="text-[11px]" style={{ color: C.faint }}>
-                {formatAgeHours(Number(a.age_hours) || 0)} open · {String(a.status).toLowerCase()}
+                {formatAgeHours(Number(a.age_hours) || 0)} open
               </p>
             </div>
-            <StudentBadge variant={a.bucket === 'overdue' ? 'danger' : 'warning'}>
-              {a.bucket === 'overdue' ? 'Overdue (48h+)' : 'Due (24h+)'}
-            </StudentBadge>
+            <div className="flex items-center gap-2">
+              <StatusBadge status={a.status} />
+              <StatusBadge status={a.bucket} label={a.bucket === 'overdue' ? 'Overdue (48h+)' : 'Due (24h+)'} />
+            </div>
           </div>
         ))
       )}
@@ -148,7 +150,7 @@ export function RefundQueuePanel() {
           <div key={r.id} className="space-y-2 rounded-2xl border p-3" style={{ borderColor: C.border }}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold" style={{ color: T.trust }}>{r.app_number} · ₹{r.amount}</p>
-              <StudentBadge variant="info">{r.status}</StudentBadge>
+              <StatusBadge status={r.status} />
             </div>
             <p className="text-[11px]" style={{ color: C.faint }}>{r.reason}</p>
             <div className="flex gap-2">
