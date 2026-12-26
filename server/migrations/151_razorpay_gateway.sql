@@ -409,7 +409,7 @@ BEGIN
      WHERE user_id = v_order.owner_user_id;
 
     INSERT INTO crm.wallet_txns(user_id, kind, amount, balance_after, ref_type, ref_id, note)
-    VALUES (v_order.owner_user_id, v_kind::crm_wallet_kind, v_credits, v_balance, 'gateway_order', p_order_id,
+    VALUES (v_order.owner_user_id, v_kind::public.crm_wallet_kind, v_credits, v_balance, 'gateway_order', p_order_id,
             CASE WHEN v_kind = 'topup' THEN 'Razorpay wallet top-up ' ELSE 'Razorpay sponsorship credits top-up ' END || v_order.receipt)
     RETURNING id INTO v_txn;
 
@@ -790,6 +790,72 @@ END $$;
 ALTER FUNCTION payments.fn_finish_webhook_event(UUID, TEXT, TEXT) OWNER TO neondb_owner;
 REVOKE ALL ON FUNCTION payments.fn_finish_webhook_event(UUID, TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION payments.fn_finish_webhook_event(UUID, TEXT, TEXT) TO aarvethu_app;
+
+-- ═══ 12b. Webhook-side helpers (no actor context: webhook requests run
+-- unauthenticated, so RLS-limited SELECTs would return nothing; these SECURITY
+-- DEFINER functions resolve and transition orders by provider identity) ═══
+CREATE OR REPLACE FUNCTION payments.fn_resolve_order_id(
+    p_provider_order_id TEXT, p_order_ref UUID, p_provider_payment_id TEXT)
+RETURNS UUID
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = payments, pg_temp
+AS $$
+DECLARE
+    v_id UUID;
+BEGIN
+    IF p_order_ref IS NOT NULL THEN
+        SELECT id INTO v_id FROM payments.gateway_orders WHERE id = p_order_ref;
+        RETURN v_id;
+    END IF;
+    IF COALESCE(p_provider_order_id, '') <> '' THEN
+        SELECT id INTO v_id FROM payments.gateway_orders
+         WHERE provider_order_id = p_provider_order_id;
+        IF v_id IS NOT NULL THEN
+            RETURN v_id;
+        END IF;
+    END IF;
+    IF COALESCE(p_provider_payment_id, '') <> '' THEN
+        SELECT id INTO v_id FROM payments.gateway_orders
+         WHERE provider_payment_id = p_provider_payment_id;
+    END IF;
+    RETURN v_id;
+END $$;
+
+ALTER FUNCTION payments.fn_resolve_order_id(TEXT, UUID, TEXT) OWNER TO neondb_owner;
+REVOKE ALL ON FUNCTION payments.fn_resolve_order_id(TEXT, UUID, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION payments.fn_resolve_order_id(TEXT, UUID, TEXT) TO aarvethu_app;
+
+CREATE OR REPLACE FUNCTION payments.fn_mark_payment_authorized(
+    p_order_id UUID, p_provider_payment_id TEXT)
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = payments, pg_temp
+AS $$
+DECLARE
+    v_order payments.gateway_orders%ROWTYPE;
+BEGIN
+    SELECT * INTO v_order FROM payments.gateway_orders WHERE id = p_order_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN 'order_not_found';
+    END IF;
+    IF v_order.credited_at IS NOT NULL
+       OR v_order.status IN ('captured', 'partially_refunded', 'refunded', 'disputed') THEN
+        RETURN 'already_captured';
+    END IF;
+    UPDATE payments.gateway_orders
+       SET status = 'attempted',
+           provider_payment_id = COALESCE(provider_payment_id, NULLIF(p_provider_payment_id, '')),
+           updated_at = now()
+     WHERE id = p_order_id;
+    RETURN 'authorized';
+END $$;
+
+ALTER FUNCTION payments.fn_mark_payment_authorized(UUID, TEXT) OWNER TO neondb_owner;
+REVOKE ALL ON FUNCTION payments.fn_mark_payment_authorized(UUID, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION payments.fn_mark_payment_authorized(UUID, TEXT) TO aarvethu_app;
 
 -- ═══ 13. Grants ═══
 GRANT USAGE ON SCHEMA payments TO aarvethu_app;
