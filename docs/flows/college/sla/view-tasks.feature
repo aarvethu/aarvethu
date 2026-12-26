@@ -1,4 +1,4 @@
-@flow:COLL-SLA-VIEW @role:college @missing-ui
+@flow:COLL-SLA-VIEW @role:college @ui-verified
 Feature: View decision and confirmation clocks
   Background:
     Given I am signed in with the authorised college role and open Application SLA

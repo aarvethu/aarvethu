@@ -1,4 +1,4 @@
-@flow:ADM-SLA-CONFIG @role:admin @missing-ui
+@flow:ADM-SLA-CONFIG @role:admin @ui-verified
 Feature: Activate service-level policy
   Background:
     Given I am signed in with the authorised admin role and open SLA settings

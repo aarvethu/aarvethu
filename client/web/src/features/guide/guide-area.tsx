@@ -21,6 +21,7 @@ const TABS = [
   "referrals",
   "invoices",
   "external-admissions",
+  "sla",
 ] as const;
 
 import { DashboardTab } from "./tabs/dashboard";
@@ -33,6 +34,7 @@ import { AssistTab } from "./tabs/assist";
 import { VerificationTab } from "./tabs/verification";
 import { GuideLeadOpsSection, ReplaceEvidenceCard } from "./wave3-guide-ops";
 import { ProfileTab } from "./tabs/profile";
+import { GuideSlaTasksPanel } from "./wave5-sla-tasks";
 import { ReferralsTab, InvoicesTab, ExternalAdmissionsTab } from "./tabs/connect";
 
 export function GuideArea() {
@@ -54,6 +56,7 @@ export function GuideArea() {
     referrals: <ReferralsTab />,
     invoices: <InvoicesTab />,
     "external-admissions": <ExternalAdmissionsTab />,
+    sla: <GuideSlaTasksPanel />,
   }[tab];
 
   return (

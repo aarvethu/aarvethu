@@ -88,6 +88,7 @@ export const GUIDE_SHELL: RoleShellConfig = {
     { id: 'referrals', label: 'Student Connect', icon: I.Link },
     { id: 'invoices', label: 'Payable Invoices', icon: I.Wallet },
     { id: 'external-admissions', label: 'External Admissions', icon: I.Bookmark },
+    { id: 'sla', label: 'SLA Tasks', icon: I.Shield },
   ],
 };
 
@@ -171,8 +172,10 @@ export const ADMIN_SHELL: RoleShellConfig = {
     { id: 'questions', label: 'Questions', icon: I.Chat, group: 'Engagement' },
     { id: 'external-approvals', label: 'External Approvals', icon: I.Bookmark, group: 'Engagement' },
     { id: 'external-disputes', label: 'External Disputes', icon: I.Alert, group: 'Engagement' },
-    { id: 'nila-unanswered', label: 'NILA Unanswered Queries', icon: I.Lightbulb, group: 'Engagement' },
-    { id: 'nila', label: 'NILA Knowledge Base', icon: I.Lightbulb, group: 'Engagement' },
+    { id: 'nila-unanswered', label: 'NILA Queries', icon: I.Lightbulb, group: 'Engagement' },
+    { id: 'nila', label: 'NILA KB', icon: I.Lightbulb, group: 'Engagement' },
+    { id: 'sla', label: 'SLA Settings', icon: I.Shield, group: 'Engagement' },
+    { id: 'sla-appeals', label: 'SLA Appeals', icon: I.Scale, group: 'Engagement' },
 
     { id: 'incidents', label: 'Incidents', icon: I.Alert, group: 'Safety' },
     { id: 'audit-log', label: 'Audit Log', icon: I.Clipboard, group: 'Safety' },
@@ -218,6 +221,7 @@ export const SUPPORT_SHELL: RoleShellConfig = {
     { id: 'external-disputes', label: 'External Disputes', icon: I.Alert },
     { id: 'grievances', label: 'Academic Grievances', icon: I.Scale },
     { id: 'nila', label: 'NILA Review', icon: I.Lightbulb },
+    { id: 'sla', label: 'Application SLA', icon: I.Shield },
   ],
 };
 

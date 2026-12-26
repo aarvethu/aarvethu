@@ -25,6 +25,7 @@ import { PricingPanel } from './pricing-panel';
 import { PartnerContractsPanel } from './partner-contracts-panel';
 import { PartnerKycDecisionPanel, PartnerPublicationsPanel } from './wave3-partner-panels';
 import { NilaKbPanel } from './wave4-nila-kb-panel';
+import { AdminSlaConfigPanel, AdminSlaAppealsPanel } from './wave5-sla-panel';
 import { GuideRoutingPanel } from './guide-routing-panel';
 import { GrowthPanel } from './growth-panel';
 import { ProfileSchemaPanel } from './profile-schema-panel';
@@ -367,6 +368,8 @@ export function AdminArea() {
         {tab === 'external-disputes' && <ExternalDisputeQueuePanel />}
         {tab === 'nila-unanswered' && <NilaReviewPanel />}
         {tab === 'nila' && <NilaKbPanel />}
+        {tab === 'sla' && <AdminSlaConfigPanel />}
+        {tab === 'sla-appeals' && <AdminSlaAppealsPanel />}
         {tab === 'releases' && <ModuleReleasesPanel />}
 
         {tab === 'payments' && (

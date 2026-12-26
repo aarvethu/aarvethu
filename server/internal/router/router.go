@@ -308,6 +308,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		v4opsHandler.RegisterModuleReleases(r)
 		v4opsHandler.RegisterWave3(r)
 		v4opsHandler.RegisterWave4(r)
+		v4opsHandler.RegisterWave5(r)
 		go v4ops.RunExternalSweep(context.Background(), pool, r2Svc, 15*time.Minute)
 	})
 
