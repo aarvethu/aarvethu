@@ -6,6 +6,20 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-26 — Wave 3 backend: partner KYC, publication moderation, compliance + leads, guide ops
+
+**Request.** Wave 3.1–3.2: migration 146 and endpoints for ADM-PARTNER-KYC-DECIDE, ADM-PARTNER-PUBLISH, SUP-PARTNER-KYC-REVIEW, COLL-KYC-SUBMIT, COLL-LEAD-ACQUIRE, GUIDE-KYC-REPLACE, GUIDE-LEAD-REPLY, GUIDE-CRM-CONVERT.
+
+**Files.** `server/migrations/146_v4_wave3_partner_kyc_and_ops.sql`, `server/internal/platform/db/schema_v4_wave3.go`, `server/cmd/migrate/main.go`, `server/cmd/migrate/main_test.go`, `server/internal/domain/v4ops/wave3.go`, `server/internal/domain/guide/kyc_model.go`, `server/internal/domain/guide/kyc_repository.go`, `server/internal/domain/guide/kyc_service.go`, `server/internal/platform/middleware/csrf.go`, `server/internal/router/router.go`, `server/internal/integration/v4ops/wave3_ops_test.go`.
+
+**What.** 146 adds partner KYC cases/evidence, publication versions, college compliance submissions, college lead requests/acquisitions, guide lead replies/conversions, lead stage + SLA events, and server-owned transition functions. Endpoints: partner KYC review/decision (support recommends, admin decides), publication approval gated on approved non-suspended KYC, public partner evidence/publication submission, college compliance upload (unsafe files quarantined, gates unchanged), college lead list/acquire (own college only, charge recorded once), student enquiry creation, guide lead list/reply/conversion (consent-revoked refused; conversion needs a verified reference). Guide KYC upload quarantines unsafe files instead of superseding.
+
+**Why.** Closes the 8 `@missing-ui` Wave 3 flows at the API/DB layer.
+
+**Preserved.** All business state stays server-owned in SECURITY DEFINER functions; role checks and RLS remain enforced; RLS policy added so guides read acquired leads only with active consent.
+
+**Roadmap blocker.** Wave 3.3 UI not started; endpoints require migrations 118/119 on the target DB for college lead pricing.
+
 ## 2026-12-26 — Wave 2 partner onboarding UI
 
 **Request.** Wave 2.3: web UI for PUB-APPLY-GUIDE/COLLEGE/LEARNING/CAREER, PUB-REQ-CORRECT and PUB-REQ-ACTIVATE.

@@ -99,6 +99,8 @@ func IsIdentitySelfAuthPath(path string) bool {
 		"/api/partner-applications",
 		"/api/partner-applications/resubmit",
 		"/api/partner-invites/redeem",
+		"/api/partner-kyc/evidence",
+		"/api/partner-publications",
 		"/api/incidents":
 		return true
 	}
