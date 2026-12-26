@@ -6,6 +6,18 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-26 — Wave 1 Commit B: STU-EXPLORE-HELP consent form and College growth layout
+
+**Request.** Wire student "Request course assistance" with consent (STU-EXPLORE-HELP) and remove the College growth table's fixed `min-w-[880px]`.
+
+**Files.** `client/web/src/app/guidelines/page.tsx`, `client/web/src/features/college/tabs/growth.tsx`.
+
+**What / why.** `/guidelines` now posts consent-marked guidance requests to `/student/guide-requests` with a college picker and status confirmation; growth matrix columns shrink responsively instead of forcing horizontal scroll.
+
+**Preserved.** Role/permission checks on `/student/guide-requests` unchanged.
+
+---
+
 ## 2026-12-26 — Wave 1 Commit A: close Commit 1–3 gaps, footer contrast, register links
 
 **Request.** Remove remaining DemoTag/sandbox/MOCK_TXN copy, fix footer AA contrast, and stop register consent links overlapping.
