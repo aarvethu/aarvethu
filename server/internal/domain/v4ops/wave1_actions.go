@@ -163,10 +163,9 @@ func (h *Handler) MatchLead(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	case "college":
-		var slug string
 		err = tx.QueryRow(ctx, `
-			SELECT COALESCE(slug, ''), lead_capacity FROM catalog.colleges WHERE id = $1::uuid`, in.RecipientID).
-			Scan(&slug, &capacity)
+			SELECT lead_capacity FROM catalog.colleges WHERE id = $1::uuid`, in.RecipientID).
+			Scan(&capacity)
 		if errors.Is(err, pgx.ErrNoRows) {
 			phttp.Fail(w, http.StatusConflict, phttp.CodeConflict, "recipient college not found")
 			return
@@ -199,7 +198,7 @@ func (h *Handler) MatchLead(w http.ResponseWriter, r *http.Request) {
 		INSERT INTO crm.lead_matches (guidance_request_id, recipient_kind, recipient_id, preview, exclusive, matched_by, matched_at)
 		VALUES ($1::uuid, $2, $3::uuid, $4::jsonb, $5, $6, now())
 		RETURNING id::text, to_char(matched_at, 'YYYY-MM-DD HH24:MI')`,
-		in.RequestID, in.RecipientKind, in.RecipientID, rawPreview, in.Exclusive, pmw.GetEmail(ctx)).
+		in.RequestID, in.RecipientKind, in.RecipientID, string(rawPreview), in.Exclusive, pmw.GetEmail(ctx)).
 		Scan(&matchID, &matchedAt)
 	if err != nil {
 		var pgErr *pgconn.PgError
