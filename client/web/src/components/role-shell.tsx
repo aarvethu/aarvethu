@@ -300,16 +300,16 @@ export function RoleShell({
         {/* Sidebar footer: name/role + logout pinned bottom */}
         <div className="border-t p-3" style={{ borderColor: navHairline }}>
           {!sidebarCollapsed && (
-            <p className="text-xs font-medium mb-2 px-1 truncate" style={{ color: navText }}>
+            <p className="text-xs font-medium mb-2 px-1 leading-snug break-words" style={{ color: navText }}>
               {user?.name || roleLabel} · {roleLabel}
             </p>
           )}
           <button
             onClick={() => { setMobileNavOpen(false); onLogout(); }}
             className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-semibold hover:opacity-80 ${sidebarCollapsed ? 'justify-center' : ''}`}
-            style={{ color: C.danger }}
+            style={{ color: C.dangerText }}
           >
-            <I.LogOut size={19} color={C.danger} />
+            <I.LogOut size={19} color={C.dangerText} />
             {!sidebarCollapsed && <span>Logout</span>}
           </button>
         </div>
