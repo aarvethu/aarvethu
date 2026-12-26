@@ -1,4 +1,4 @@
-@flow:LEARN-REFUND-RECORD @role:learning @missing-ui
+@flow:LEARN-REFUND-RECORD @role:learning @ui-verified
 Feature: Record course refund
   Background:
     Given I am signed in with the authorised learning role and open Refunds

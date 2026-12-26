@@ -23,13 +23,15 @@ const TONE_BY_STATUS: Record<string, Tone> = {
   // waiting / pending
   pending: 'pending', awaiting: 'pending', under_review: 'pending', acknowledged: 'pending',
   correction_requested: 'pending', review: 'pending', queued: 'pending', due: 'pending',
+  pending_moderation: 'pending', pending_review: 'pending',
   // needs action / overdue
   action_required: 'action', overdue: 'action', urgent: 'action', escalated: 'action',
   expired: 'action', stale: 'action', breach: 'action', correction: 'action',
   // negative
   rejected: 'danger', declined: 'danger', failed: 'danger', banned: 'danger',
   suspended: 'danger', reversed: 'danger', fraud: 'danger', disabled: 'danger',
-  reported: 'danger',
+  reported: 'danger', revoked: 'danger',
+  refunded: 'neutral',
   // neutral
   hidden: 'neutral', archived: 'neutral', withdrawn: 'neutral', cancelled: 'neutral', inactive: 'neutral',
   closed: 'neutral', superseded: 'neutral', ignored: 'neutral', unmatched: 'neutral',

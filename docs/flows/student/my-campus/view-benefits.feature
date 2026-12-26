@@ -1,4 +1,4 @@
-@flow:STU-HUB-BENEFITS @role:student @missing-ui
+@flow:STU-HUB-BENEFITS @role:student @ui-verified
 Feature: View eligible current benefits
   Background:
     Given I am signed in with the authorised student role and open My Campus → Benefits

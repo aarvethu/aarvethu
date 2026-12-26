@@ -1,4 +1,4 @@
-@flow:STU-LEARN-BROWSE @role:student @missing-ui
+@flow:STU-LEARN-BROWSE @role:student @ui-verified
 Feature: Explore approved courses
   Background:
     Given I am signed in with the authorised student role and open Learning Hub

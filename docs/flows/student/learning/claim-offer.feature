@@ -1,4 +1,4 @@
-@flow:STU-LEARN-CLAIM @role:student @missing-ui
+@flow:STU-LEARN-CLAIM @role:student @ui-verified
 Feature: Claim eligible learning offer
   Background:
     Given I am signed in with the authorised student role and open Learning Hub → Course offer
