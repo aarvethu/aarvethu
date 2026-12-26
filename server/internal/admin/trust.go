@@ -327,7 +327,7 @@ func (h *Handler) ListPayouts(w http.ResponseWriter, r *http.Request) {
 
 // ApprovePayout handles POST /admin/payouts/{id}/approve.
 func (h *Handler) ApprovePayout(w http.ResponseWriter, r *http.Request) {
-	email, ok := h.requireAdmin(w, r)
+	email, ok := h.requireSuperAdmin(w, r)
 	if !ok {
 		return
 	}
@@ -347,7 +347,7 @@ func (h *Handler) ApprovePayout(w http.ResponseWriter, r *http.Request) {
 
 // SettlePayout handles POST /admin/payouts/{id}/settle.
 func (h *Handler) SettlePayout(w http.ResponseWriter, r *http.Request) {
-	email, ok := h.requireAdmin(w, r)
+	email, ok := h.requireSuperAdmin(w, r)
 	if !ok {
 		return
 	}
