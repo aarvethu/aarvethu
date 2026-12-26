@@ -39,11 +39,20 @@ func NewHandler(svc *Service, otpEmailSecret string) *Handler {
 // Routes registers the partner-request routes (mounted under /api).
 func (h *Handler) Routes(r chi.Router) {
 	r.Post("/partner-requests", h.Capture)
+	r.Post("/partner-applications", h.Apply)
+	r.Post("/partner-applications/resubmit", h.Resubmit)
+	r.Post("/partner-invites/redeem", h.Redeem)
 	r.Route("/admin/partner-requests", func(r chi.Router) {
 		r.Get("/", h.AdminList)
 		r.Patch("/{id}", h.Decide)
 		r.Post("/{id}/request-correction", h.RequestCorrection)
 		r.Post("/{id}/resend-invite", h.ResendInvite)
+	})
+	r.Route("/admin/partner-applications", func(r chi.Router) {
+		r.Get("/", h.AdminListApplications)
+		r.Get("/{id}", h.AdminGetApplication)
+		r.Patch("/{id}", h.AdminDecideApplication)
+		r.Post("/{id}/request-correction", h.AdminRequestApplicationCorrection)
 	})
 }
 

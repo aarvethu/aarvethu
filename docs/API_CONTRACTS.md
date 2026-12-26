@@ -29,7 +29,7 @@ paths in the route families below are in each handler's `Routes` function.
 | `/api/auth/*` (identity + mint bridges) | `identity.Handler.Routes` | 171 |
 | `/api/legal/*` | `system.Handler.Routes` | 176 |
 | `/api/partners`, `/api/landing/hero`, `/api/admin/partners*` | `partners.Handler.Routes` | 185 |
-| `/api/partner-requests`, `/api/admin/partner-requests*` | `partnerreq.Handler.Routes` | 193 |
+| `/api/partner-requests`, `/api/partner-applications*`, `/api/partner-invites/redeem`, `/api/admin/partner-requests*`, `/api/admin/partner-applications*` | `partnerreq.Handler.Routes` | 193 |
 | `/api/student/*` | `student.Handler.Routes` | 199 |
 | `/api/guide/*` | `guide.Handler.Routes` | 228 |
 | admissions routes (applications, payments, lifecycle) | `admissions.Handler.Routes` | 240 |
@@ -37,6 +37,20 @@ paths in the route families below are in each handler's `Routes` function.
 | `/api/admin/*` (incl. `/admin/colleges/{id}` family) | `admin.Handler.Routes` | 287, 334 |
 | `/api/support/*` | `support.Handler.Routes` | 294 |
 | V4 ops queues / compliance / refunds | `v4ops.Handler.Routes` + `RegisterBatch3` | 299-300 |
+
+### Partner onboarding (partnerreq, migration 145, Wave 2)
+
+All bodies are JSON; unknown fields are rejected at the boundary (`400`). Error envelope is the standard `{"error","code","message"}`. Public mutations require a signed `emailVerificationToken` (purpose `verify:partner-request`) and are CSRF-exempt like `/api/partner-requests` (strict/IP rate limited). Flows: PUB-REQ-ACTIVATE, PUB-REQ-CORRECT, PUB-APPLY-LEARNING, PUB-APPLY-CAREER, PUB-APPLY-COLLEGE, PUB-APPLY-GUIDE.
+
+| Endpoint | Role | Notes |
+|---|---|---|
+| `POST /api/partner-applications` | public | Body `{kind, name, email, phone, org?, website?, payload, declaration_version, declaration_text, declaration_accepted, emailVerificationToken}`; `kind` ∈ `guide|college|learning|career`; declaration text must match canonical v1 text for the version. 201 `{application: {application_id, request_id, revision: 1, ...}, message}`. 400 invalid body/declaration/email proof; 409 from DB function when application cannot be created. |
+| `POST /api/partner-applications/resubmit` | public | Body `{application_id, token, email, payload, declaration_version, declaration_text, declaration_accepted, emailVerificationToken}`. 200 `{application: {..., revision: n}, message}`; 403 wrong email or bad proof; 409 expired/used/replaced token or closed application (concurrent double-submit: exactly one 200, other 409). |
+| `POST /api/partner-invites/redeem` | public | Body `{token, email, role, emailVerificationToken}`. 200 `{activation: {request_id, role, email}, message}`; 403 role/email mismatch; 409 used/expired/superseded invite (concurrent redeem: one 200, other 409). |
+| `GET /api/admin/partner-applications` | admin | Filters `?kind=` and `?status=`; 200 `{applications, count}`. Non-admin 403. |
+| `GET /api/admin/partner-applications/{id}` | admin | 200 `{application, revisions}`; 404 unknown id. |
+| `POST /api/admin/partner-applications/{id}/request-correction` | admin | Body `{note}`; 200 `{correction: {correction_token, expires_at, ...}, message}` (7-day token, one current token); 409 when already approved/rejected; 404 unknown. |
+| `PATCH /api/admin/partner-applications/{id}` | admin | Body `{status: "approved"|"rejected"}`; 200 `{message}`; 409 deciding an already-decided application (concurrent double-decide: one 200, other 409). |
 
 ### External-admission workflow (v4ops, migrations 128/129, decisions A-2)
 

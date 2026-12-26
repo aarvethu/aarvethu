@@ -6,6 +6,20 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-26 — Wave 2 partner onboarding endpoints
+
+**Request.** Wave 2.2: backend handlers/services/repositories/tests for PUB-REQ-CORRECT, PUB-REQ-ACTIVATE, PUB-APPLY-LEARNING, PUB-APPLY-CAREER, PUB-APPLY-COLLEGE, PUB-APPLY-GUIDE on top of migration 145.
+
+**Files.** `server/internal/domain/partnerreq/applications.go`, `server/internal/domain/partnerreq/handler.go`, `server/internal/platform/middleware/csrf.go`, `server/internal/integration/v4ops/partner_onboarding_test.go`, `docs/API_CONTRACTS.md`.
+
+**What.** Adds the six public/admin partner-onboarding routes: versioned application submit with per-track conditional validation and verbatim v1 declarations, correction resubmit with email binding and replay/expiry conflicts, one-time invite redemption, and admin list/detail/request-correction/decide. New public mutation paths are added to the CSRF exemption list alongside `/api/partner-requests`; rate limiting stays on the strict class. A real-DB integration suite pins happy paths, validation, role denial, concurrent double-submit, replay and expiry.
+
+**Why.** Wave 2 flows need a real backend behind the migration-145 functions and admin moderation surface.
+
+**Preserved.** Existing 080 partner-request routes, the response envelope and all Wave 1 behaviour are unchanged; schema unchanged (145 already applied).
+
+---
+
 ## 2026-12-26 — Wave 2 partner onboarding schema (migration 145)
 
 **Request.** Wave 2.1: schema for PUB-REQ-ACTIVATE, PUB-REQ-CORRECT and the four PUB-APPLY-* flows.

@@ -96,6 +96,9 @@ func IsIdentitySelfAuthPath(path string) bool {
 		"/api/auth/logout",
 		"/api/landing/guide-request",
 		"/api/partner-requests",
+		"/api/partner-applications",
+		"/api/partner-applications/resubmit",
+		"/api/partner-invites/redeem",
 		"/api/incidents":
 		return true
 	}
