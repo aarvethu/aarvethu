@@ -1,4 +1,4 @@
-@flow:CAREER-KYC-SUBMIT @role:career @missing-ui
+@flow:CAREER-KYC-SUBMIT @role:career @ui-verified
 Feature: Submit employer evidence
   Background:
     Given I am signed in with the authorised career role and open Verification

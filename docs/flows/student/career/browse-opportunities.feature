@@ -1,4 +1,4 @@
-@flow:STU-CAREER-BROWSE @role:student @missing-ui
+@flow:STU-CAREER-BROWSE @role:student @ui-verified
 Feature: Explore published opportunities
   Background:
     Given I am signed in with the authorised student role and open Career Hub

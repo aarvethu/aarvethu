@@ -1,4 +1,4 @@
-@flow:CAREER-OFFER-SEND @role:career @missing-ui
+@flow:CAREER-OFFER-SEND @role:career @ui-verified
 Feature: Send an employment or internship offer
   Background:
     Given I am signed in with the authorised career role and open Offers

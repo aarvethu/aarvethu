@@ -1,4 +1,4 @@
-@flow:STU-CAREER-OFFER @role:student @missing-ui
+@flow:STU-CAREER-OFFER @role:student @ui-verified
 Feature: Respond to a career offer
   Background:
     Given I am signed in with the authorised student role and open Career requests

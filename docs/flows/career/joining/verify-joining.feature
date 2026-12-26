@@ -1,4 +1,4 @@
-@flow:CAREER-JOIN-VERIFY @role:career @missing-ui
+@flow:CAREER-JOIN-VERIFY @role:career @ui-verified
 Feature: Verify candidate joining
   Background:
     Given I am signed in with the authorised career role and open Joining

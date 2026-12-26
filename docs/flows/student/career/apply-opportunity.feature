@@ -1,4 +1,4 @@
-@flow:STU-CAREER-APPLY @role:student @missing-ui
+@flow:STU-CAREER-APPLY @role:student @ui-verified
 Feature: Apply to an employer
   Background:
     Given I am signed in with the authorised student role and open Career Hub → Opportunity
