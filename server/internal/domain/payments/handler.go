@@ -43,6 +43,7 @@ func (h *Handler) Routes(r chi.Router) {
 	})
 	r.Post("/admin/payments/{id}/refund", h.AdminRefund)
 	r.Get("/admin/payments/webhooks", h.AdminWebhooks)
+	r.Get("/admin/payments/disputes", h.AdminDisputes)
 	r.Post("/webhooks/razorpay", h.Webhook)
 }
 
@@ -212,10 +213,40 @@ func (h *Handler) AdminWebhooks(w http.ResponseWriter, r *http.Request) {
 	phttp.JSON(w, http.StatusOK, map[string]any{"events": events})
 }
 
+// AdminDisputes lists gateway disputes newest-first for admin and support.
+func (h *Handler) AdminDisputes(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	actor := actorFrom(r)
+	if !phttp.RequireRole(w, actor.UserID, actor.Role, "admin", "support") {
+		return
+	}
+	limit := 50
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n <= 0 || n > 200 {
+			phttp.Error(w, http.StatusBadRequest, "limit must be between 1 and 200")
+			return
+		}
+		limit = n
+	}
+	disputes, err := h.svc.ListDisputes(r.Context(), tx, actor, limit)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]any{"disputes": disputes})
+}
+
 // MockPay is the dev/QA checkout simulator. It only exists when the server
-// runs RAZORPAY_MODE=mock and the caller is on loopback; every other case 404s.
+// runs RAZORPAY_MODE=mock outside production AND the real TCP peer
+// (r.RemoteAddr, never X-Forwarded-For) is loopback; every other case 404s.
 func (h *Handler) MockPay(w http.ResponseWriter, r *http.Request) {
-	if h.svc.Config().Mode != ModeMock {
+	cfg := h.svc.Config()
+	if cfg.Mode != ModeMock || cfg.AppEnv == "production" {
 		phttp.Error(w, http.StatusNotFound, "not found")
 		return
 	}

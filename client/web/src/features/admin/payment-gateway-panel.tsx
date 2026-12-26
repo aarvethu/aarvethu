@@ -34,10 +34,14 @@ type RefundRow = {
 
 type DisputeRow = {
   id: string;
+  order_id: string;
   provider_dispute_id: string;
+  provider_payment_id?: string;
+  amount_paise: number;
   amount_rupees: number;
   status: string;
   reason_code?: string;
+  created_at: string;
 };
 
 type OrderDetail = OrderRow & { refunds?: RefundRow[]; disputes?: DisputeRow[] };
@@ -82,6 +86,10 @@ export function PaymentGatewayPanel() {
     queryKey: ["admin-payment-webhooks"],
     queryFn: () => api<{ events: WebhookEvent[] }>("/admin/payments/webhooks?limit=50"),
   });
+  const disputes = useQuery({
+    queryKey: ["admin-payment-disputes"],
+    queryFn: () => api<{ disputes: DisputeRow[] }>("/admin/payments/disputes?limit=50"),
+  });
   const detail = useQuery({
     queryKey: ["admin-payment-order", selectedId],
     queryFn: () => api<OrderDetail>(`/payments/orders/${selectedId}`),
@@ -113,6 +121,7 @@ export function PaymentGatewayPanel() {
 
   return (
     <div className="space-y-6">
+      <p className="text-sm font-bold uppercase tracking-wide">Payment Gateway</p>
       <div>
         <p className="mb-2 text-sm font-bold">Gateway Orders</p>
         {orders.isLoading ? (
@@ -232,6 +241,34 @@ export function PaymentGatewayPanel() {
           ) : null}
         </div>
       )}
+
+      <div>
+        <p className="mb-2 text-sm font-bold">Disputes</p>
+        {disputes.isLoading ? (
+          <StudentSkeleton className="h-24 w-full" />
+        ) : disputes.error ? (
+          <StudentInlineError>{apiErrorMessage(disputes.error, "Could not load disputes.")}</StudentInlineError>
+        ) : (disputes.data?.disputes || []).length === 0 ? (
+          <p className="text-sm text-lumina-muted-foreground">No gateway disputes raised.</p>
+        ) : (
+          <div className="space-y-2">
+            {(disputes.data?.disputes || []).map((d) => (
+              <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-lumina-border p-3 text-xs">
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{d.provider_dispute_id}</span>
+                  <span className="block truncate text-lumina-muted-foreground">
+                    order {d.order_id} · {d.reason_code || "dispute"} · {new Date(d.created_at).toLocaleString("en-IN")}
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className="font-semibold text-lumina-foreground">{fmt(d.amount_paise)}</span>
+                  <StudentBadge variant={statusVariant(d.status)}>{d.status.replace(/_/g, " ")}</StudentBadge>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       <div>
         <p className="mb-2 text-sm font-bold">Webhook Events</p>

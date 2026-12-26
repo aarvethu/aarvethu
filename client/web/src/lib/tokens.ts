@@ -101,6 +101,8 @@ export const ACTION_GROUP = 'aur-action-group';
    scrollbar: '#CBD5E1',
   // Absolute / status colors
   danger: '#E11D48',
+  // Text-safe danger on the navy sidebar (#0B1F4B): 5.95:1 (danger is 3.41:1).
+  dangerText: '#FB7185',
   success: '#10B981',
   faint: '#5C6579',
   footerdark: '#CBD5E1',

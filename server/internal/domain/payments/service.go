@@ -496,6 +496,41 @@ func (s *Service) listRefunds(ctx context.Context, tx pgx.Tx, orderID string) ([
 	return out, rows.Err()
 }
 
+// ListDisputes returns gateway disputes newest-first for staff consoles.
+func (s *Service) ListDisputes(ctx context.Context, tx pgx.Tx, actor Actor, limit int) ([]DisputeView, error) {
+	if tx == nil {
+		return nil, errors.New("payments: no transaction")
+	}
+	if !actor.isStaff() {
+		return nil, apiErr(http.StatusForbidden, "PAYMENT_FORBIDDEN", "staff role required")
+	}
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > 200 {
+		limit = 200
+	}
+	rows, err := tx.Query(ctx, `SELECT id::text, order_id::text, provider_dispute_id,
+		COALESCE(provider_payment_id,''), amount_paise, status, COALESCE(reason_code,''),
+		created_at, updated_at
+		FROM payments.gateway_disputes ORDER BY created_at DESC LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []DisputeView{}
+	for rows.Next() {
+		var d DisputeView
+		if err := rows.Scan(&d.ID, &d.OrderID, &d.ProviderDispute, &d.ProviderPayment,
+			&d.AmountPaise, &d.Status, &d.ReasonCode, &d.CreatedAt, &d.UpdatedAt); err != nil {
+			return nil, err
+		}
+		d.AmountRupees = d.AmountPaise / 100
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
 func (s *Service) listDisputes(ctx context.Context, tx pgx.Tx, orderID string) ([]DisputeView, error) {
 	rows, err := tx.Query(ctx, `SELECT id::text, order_id::text, provider_dispute_id,
 		COALESCE(provider_payment_id,''), amount_paise, status, COALESCE(reason_code,''),

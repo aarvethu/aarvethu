@@ -54,7 +54,7 @@ func (c Config) PublicConfig() PublicConfig {
 // production; in production an unset mode is rejected so a missing env var can
 // never silently activate the local mock gateway.
 func LoadConfigFromEnv() (Config, error) {
-	appEnv := strings.TrimSpace(os.Getenv("ENV"))
+	appEnv := resolvedAppEnv()
 	mode := strings.ToLower(strings.TrimSpace(os.Getenv("RAZORPAY_MODE")))
 	if mode == "" {
 		if appEnv == "production" {
@@ -104,6 +104,21 @@ func LoadConfigFromEnv() (Config, error) {
 	return cfg, nil
 }
 
+// resolvedAppEnv resolves the deployment environment from ENV and APP_ENV.
+// Either one naming production wins, so mock mode can never slip through when
+// only APP_ENV is set on the host.
+func resolvedAppEnv() string {
+	env := strings.ToLower(strings.TrimSpace(os.Getenv("ENV")))
+	appEnv := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
+	if env == "production" || appEnv == "production" {
+		return "production"
+	}
+	if env != "" {
+		return env
+	}
+	return appEnv
+}
+
 // Validate enforces the boot guards:
 //   - production refuses mock mode
 //   - live refuses rzp_test_ keys, non-Razorpay base URLs and http URLs
@@ -117,7 +132,7 @@ func (c Config) Validate() error {
 	switch c.Mode {
 	case ModeMock:
 		if c.AppEnv == "production" {
-			return fmt.Errorf("RAZORPAY_MODE=mock is refused when ENV=production")
+			return fmt.Errorf("RAZORPAY_MODE=mock is refused when ENV/APP_ENV=production")
 		}
 		if c.KeyID == "" || c.KeySecret == "" || c.WebhookSecret == "" {
 			return fmt.Errorf("mock mode requires RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET")

@@ -793,6 +793,29 @@ func TestDisputeLifecycle(t *testing.T) {
 	if len(disputes) != 1 {
 		t.Fatalf("want 1 dispute in admin view, got %d", len(disputes))
 	}
+	// Dedicated staff disputes list exposes the row; non-staff roles are refused.
+	list := mustCall(t, f.s, "GET", "/api/admin/payments/disputes?limit=200", f.adminTok, nil, nil)
+	if list.Status != 200 {
+		t.Fatalf("admin disputes list want 200, got %d %s", list.Status, list.Body)
+	}
+	found := false
+	for _, raw := range jsonMap(t, list.Body)["disputes"].([]any) {
+		row := raw.(map[string]any)
+		if row["provider_dispute_id"] == disputeID && row["status"] == "won" && row["order_id"] == orderID {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("dispute %s missing from admin disputes list: %s", disputeID, list.Body)
+	}
+	if r := mustCall(t, f.s, "GET", "/api/admin/payments/disputes", f.supportTok, nil, nil); r.Status != 200 {
+		t.Fatalf("support disputes list want 200, got %d %s", r.Status, r.Body)
+	}
+	for name, tok := range map[string]string{"guide": f.guideTok, "college": f.collTok} {
+		if r := mustCall(t, f.s, "GET", "/api/admin/payments/disputes", tok, nil, nil); r.Status != 403 && r.Status != 401 {
+			t.Fatalf("%s disputes list want 403/401, got %d %s", name, r.Status, r.Body)
+		}
+	}
 }
 
 func TestRBACAndValidation(t *testing.T) {
