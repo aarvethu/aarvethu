@@ -535,12 +535,25 @@ func (h *Handler) AcceptOffer(w http.ResponseWriter, r *http.Request) {
  
  // requireAdmin resolves the transaction and verifies admin/support role.
  func (h *Handler) requireAdmin(w http.ResponseWriter, r *http.Request) bool {
+ 	if !phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), "admin", "support") {
+ 		return false
+ 	}
  	tx := pmw.GetTx(r.Context())
  	if tx == nil {
  		phttp.Error(w, http.StatusInternalServerError, "no transaction")
  		return false
  	}
- 	if !phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), "admin", "support") {
+ 	return true
+ }
+
+ // requireAdminOnly enforces the Super Admin role (support is refused).
+ func (h *Handler) requireAdminOnly(w http.ResponseWriter, r *http.Request) bool {
+ 	if !phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), "admin") {
+ 		return false
+ 	}
+ 	tx := pmw.GetTx(r.Context())
+ 	if tx == nil {
+ 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
  		return false
  	}
  	return true
@@ -568,7 +581,7 @@ func (h *Handler) AcceptOffer(w http.ResponseWriter, r *http.Request) {
  // (reference L1385–1395: only while requested; decided_by/at set; student
  // notified with the exact template).
  func (h *Handler) DecideRefund(w http.ResponseWriter, r *http.Request) {
- 	if !h.requireAdmin(w, r) {
+ 	if !h.requireAdminOnly(w, r) {
  		return
  	}
  	tx := pmw.GetTx(r.Context())

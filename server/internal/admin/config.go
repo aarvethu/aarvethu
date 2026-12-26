@@ -31,15 +31,15 @@ import (
 
 // requireSuperAdmin rejects support-role callers (config writes are admin-only).
 func (h *Handler) requireSuperAdmin(w http.ResponseWriter, r *http.Request) (string, bool) {
-	email, ok := h.requireAdmin(w, r)
-	if !ok {
+	if !phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), "admin") {
 		return "", false
 	}
-	if pmw.GetRole(r.Context()) != "admin" {
-		phttp.Error(w, http.StatusForbidden, "super admin role required")
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
 		return "", false
 	}
-	return email, true
+	return pmw.GetEmail(r.Context()), true
 }
 
 // GetGrowthLevels handles GET /admin/growth-levels.

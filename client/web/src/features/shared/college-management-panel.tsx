@@ -157,12 +157,12 @@ export function CollegeManagementPanel({
         onViewDetails={onViewDetails}
         onEdit={openCollege}
         onResetPassword={(college) => reset.mutate(college.id, { onSuccess: (value) => showCredentials({ ...value, email: value.email || `College login for ${college.name}` }) })}
-        onDelete={(college) => setDeleteTarget(college)}
-        onVerify={(college) => verify.mutate(college.id)}
+        onDelete={support ? undefined : (college) => setDeleteTarget(college)}
+        onVerify={support ? undefined : (college) => verify.mutate(college.id)}
         onPublish={support ? undefined : (college, published) => publish.mutate({ id: college.id, published })}
-        onCorrect={(college) => setNoteModal({ kind: 'correct', college })}
-        onSuspend={(college) => setNoteModal({ kind: 'suspend', college })}
-        onRestore={(college) => suspend.mutate({ id: college.id, reason: '' })}
+        onCorrect={support ? undefined : (college) => setNoteModal({ kind: 'correct', college })}
+        onSuspend={support ? undefined : (college) => setNoteModal({ kind: 'suspend', college })}
+        onRestore={support ? undefined : (college) => suspend.mutate({ id: college.id, reason: '' })}
       />
 
       <CollegeCreateFlow
@@ -179,7 +179,7 @@ export function CollegeManagementPanel({
         onClose={() => setCredentialsOpen(false)}
       />
 
-      <DeleteCollegeModal
+      {!support && <DeleteCollegeModal
         target={deleteTarget}
         pending={remove.isPending}
         onClose={() => setDeleteTarget(null)}
@@ -187,7 +187,7 @@ export function CollegeManagementPanel({
           if (!deleteTarget) return;
           remove.mutate({ id: deleteTarget.id, reason }, { onSuccess: () => setDeleteTarget(null) });
         }}
-      />
+      />}
 
       <NoteModal
         open={noteModal !== null}

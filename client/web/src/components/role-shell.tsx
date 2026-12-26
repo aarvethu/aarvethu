@@ -307,9 +307,9 @@ export function RoleShell({
           <button
             onClick={() => { setMobileNavOpen(false); onLogout(); }}
             className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-semibold hover:opacity-80 ${sidebarCollapsed ? 'justify-center' : ''}`}
-            style={{ color: C.dangerText }}
+            style={{ color: darkSidebar && !isMobile ? C.dangerText : C.dangerInk }}
           >
-            <I.LogOut size={19} color={C.dangerText} />
+            <I.LogOut size={19} color={darkSidebar && !isMobile ? C.dangerText : C.dangerInk} />
             {!sidebarCollapsed && <span>Logout</span>}
           </button>
         </div>

@@ -227,7 +227,7 @@ func (h *Handler) ResetCollegePassword(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) DeleteCollege(w http.ResponseWriter, r *http.Request) {
-	email, ok := h.requireAdmin(w, r)
+	email, ok := h.requireSuperAdmin(w, r)
 	if !ok {
 		return
 	}
@@ -252,16 +252,15 @@ func (h *Handler) DeleteCollege(w http.ResponseWriter, r *http.Request) {
 
 // requireAdmin verifies the caller is admin or support and returns their email.
 func (h *Handler) requireAdmin(w http.ResponseWriter, r *http.Request) (string, bool) {
+	if !phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), "admin", "support") {
+		return "", false
+	}
 	tx := pmw.GetTx(r.Context())
 	if tx == nil {
 		phttp.Error(w, http.StatusInternalServerError, "no transaction")
 		return "", false
 	}
-	email := pmw.GetEmail(r.Context())
-	if !phttp.RequireRole(w, pmw.GetUserID(r.Context()), pmw.GetRole(r.Context()), "admin", "support") {
-		return "", false
-	}
-	return email, true
+	return pmw.GetEmail(r.Context()), true
 }
 
 func (h *Handler) Overview(w http.ResponseWriter, r *http.Request) {
@@ -345,7 +344,7 @@ func (h *Handler) Colleges(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) VerifyCollege(w http.ResponseWriter, r *http.Request) {
-	email, ok := h.requireAdmin(w, r)
+	email, ok := h.requireSuperAdmin(w, r)
 	if !ok {
 		return
 	}
@@ -363,7 +362,7 @@ func (h *Handler) VerifyCollege(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) PublishCollege(w http.ResponseWriter, r *http.Request) {
-	email, ok := h.requireAdmin(w, r)
+	email, ok := h.requireSuperAdmin(w, r)
 	if !ok {
 		return
 	}
@@ -388,7 +387,7 @@ func (h *Handler) PublishCollege(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) CorrectCollege(w http.ResponseWriter, r *http.Request) {
-	email, ok := h.requireAdmin(w, r)
+	email, ok := h.requireSuperAdmin(w, r)
 	if !ok {
 		return
 	}
@@ -413,7 +412,7 @@ func (h *Handler) CorrectCollege(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) SuspendCollege(w http.ResponseWriter, r *http.Request) {
-	email, ok := h.requireAdmin(w, r)
+	email, ok := h.requireSuperAdmin(w, r)
 	if !ok {
 		return
 	}
@@ -448,7 +447,7 @@ func (h *Handler) Students(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) SuspendStudent(w http.ResponseWriter, r *http.Request) {
-	email, ok := h.requireAdmin(w, r)
+	email, ok := h.requireSuperAdmin(w, r)
 	if !ok {
 		return
 	}
