@@ -1,5 +1,5 @@
- package middleware
- 
+package middleware
+
 import (
 	"context"
 	"crypto/rand"
@@ -9,7 +9,7 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 )
- 
+
 // CSRF implements the double-submit token pattern (server-architecture.md §5.1,
 // auth endpoints). Applies to POST, PATCH, PUT, DELETE. GET/HEAD/OPTIONS pass
 // through.
@@ -45,18 +45,18 @@ func CSRF(client valkey.Client) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if isMutationMethod(r.Method) && !isCSRFExempt(r.URL.Path) && BearerToken(r) == "" {
- 				cookieValue := readCSRFCookie(r)
- 				headerValue := r.Header.Get("X-CSRF-Token")
- 				if cookieValue == "" || headerValue == "" || cookieValue != headerValue {
- 					http.Error(w, "csrf token mismatch", http.StatusForbidden)
- 					return
- 				}
- 			}
- 			next.ServeHTTP(w, r)
- 		})
- 	}
- }
- 
+				cookieValue := readCSRFCookie(r)
+				headerValue := r.Header.Get("X-CSRF-Token")
+				if cookieValue == "" || headerValue == "" || cookieValue != headerValue {
+					http.Error(w, "csrf token mismatch", http.StatusForbidden)
+					return
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
 // IsIdentitySelfAuthPath reports whether the request targets a pre-session or
 // session-recovery route that self-authenticates (by body or its own cookie)
 // and therefore must not be gated by an outer credential-bearing middleware.
@@ -101,6 +101,8 @@ func IsIdentitySelfAuthPath(path string) bool {
 		"/api/partner-invites/redeem",
 		"/api/partner-kyc/evidence",
 		"/api/partner-publications",
+		"/api/payments/config",
+		"/api/webhooks/razorpay",
 		"/api/incidents":
 		return true
 	}
@@ -110,45 +112,45 @@ func IsIdentitySelfAuthPath(path string) bool {
 func isCSRFExempt(path string) bool {
 	return IsIdentitySelfAuthPath(path)
 }
- 
- func isMutationMethod(method string) bool {
- 	return method == http.MethodPost || method == http.MethodPatch || method == http.MethodPut || method == http.MethodDelete
- }
- 
- func readCSRFCookie(r *http.Request) string {
- 	cookie, err := r.Cookie("aarvethu_csrf")
- 	if err != nil {
- 		return ""
- 	}
- 	return cookie.Value
- }
- 
+
+func isMutationMethod(method string) bool {
+	return method == http.MethodPost || method == http.MethodPatch || method == http.MethodPut || method == http.MethodDelete
+}
+
+func readCSRFCookie(r *http.Request) string {
+	cookie, err := r.Cookie("aarvethu_csrf")
+	if err != nil {
+		return ""
+	}
+	return cookie.Value
+}
+
 // IssueCSRFToken generates a random 32-byte CSRF token and sets it as a
 // non-HttpOnly cookie. Called by the identity service on login/register/otp-verify
 // (session bootstrap) and on refresh (session recovery / rotation). ttl is the
 // session lifetime the cookie must track — the CSRF heuristic must expire with
 // the refresh cookie, not on a hardcoded window (user-directed 2026-10-13).
- func IssueCSRFToken(w http.ResponseWriter, isProduction bool, ttl time.Duration) {
- 	b := make([]byte, 32)
- 	_, _ = rand.Read(b)
- 	token := base64.StdEncoding.EncodeToString(b)
+func IssueCSRFToken(w http.ResponseWriter, isProduction bool, ttl time.Duration) {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b)
+	token := base64.StdEncoding.EncodeToString(b)
 
- 	http.SetCookie(w, &http.Cookie{
- 		Name:     "aarvethu_csrf",
- 		Value:    token,
- 		Path:     "/",
- 		MaxAge:   int(ttl.Seconds()),
- 		HttpOnly: false,       // JS must read this to set the X-CSRF-Token header
- 		Secure:   isProduction,
- 		SameSite: http.SameSiteLaxMode,
- 	})
- }
- 
- // contextKey is unexported to avoid collisions.
- type contextKey string
- 
- func (c contextKey) String() string { return string(c) }
- 
+	http.SetCookie(w, &http.Cookie{
+		Name:     "aarvethu_csrf",
+		Value:    token,
+		Path:     "/",
+		MaxAge:   int(ttl.Seconds()),
+		HttpOnly: false, // JS must read this to set the X-CSRF-Token header
+		Secure:   isProduction,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+// contextKey is unexported to avoid collisions.
+type contextKey string
+
+func (c contextKey) String() string { return string(c) }
+
 // CtxKey is the key for context values set by middleware.
 var CtxKey = struct {
 	UserID         contextKey
@@ -163,31 +165,31 @@ var CtxKey = struct {
 	CollegeID:      contextKey("college_id"),
 	MobileVerified: contextKey("mobile_verified"),
 }
- 
- // GetUserID retrieves the authenticated user ID from context.
- func GetUserID(ctx context.Context) string {
- 	if v, ok := ctx.Value(CtxKey.UserID).(string); ok {
- 		return v
- 	}
- 	return ""
- }
- 
- // GetRole retrieves the authenticated role from context.
- func GetRole(ctx context.Context) string {
- 	if v, ok := ctx.Value(CtxKey.Role).(string); ok {
- 		return v
- 	}
- 	return ""
- }
- 
- // GetCollegeID retrieves the college ID from context (empty for non-college users).
- func GetCollegeID(ctx context.Context) string {
- 	if v, ok := ctx.Value(CtxKey.CollegeID).(string); ok {
- 		return v
- 	}
- 	return ""
- }
- 
+
+// GetUserID retrieves the authenticated user ID from context.
+func GetUserID(ctx context.Context) string {
+	if v, ok := ctx.Value(CtxKey.UserID).(string); ok {
+		return v
+	}
+	return ""
+}
+
+// GetRole retrieves the authenticated role from context.
+func GetRole(ctx context.Context) string {
+	if v, ok := ctx.Value(CtxKey.Role).(string); ok {
+		return v
+	}
+	return ""
+}
+
+// GetCollegeID retrieves the college ID from context (empty for non-college users).
+func GetCollegeID(ctx context.Context) string {
+	if v, ok := ctx.Value(CtxKey.CollegeID).(string); ok {
+		return v
+	}
+	return ""
+}
+
 // GetEmail retrieves the authenticated email from context.
 func GetEmail(ctx context.Context) string {
 	if v, ok := ctx.Value(CtxKey.UserEmail).(string); ok {

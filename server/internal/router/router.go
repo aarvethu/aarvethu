@@ -23,6 +23,7 @@ import (
 	"github.com/aarvethu/server/internal/domain/incidents"
 	"github.com/aarvethu/server/internal/domain/partnerreq"
 	"github.com/aarvethu/server/internal/domain/partners"
+	"github.com/aarvethu/server/internal/domain/payments"
 	"github.com/aarvethu/server/internal/domain/sponsor"
 	"github.com/aarvethu/server/internal/domain/student"
 	"github.com/aarvethu/server/internal/domain/system"
@@ -215,6 +216,17 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		sponsorSvc := sponsor.NewService(sponsorRepo, creditsSvc, paymentGW, billingSvc)
 		sponsorHandler := sponsor.NewHandler(sponsorSvc)
 		sponsorHandler.Routes(r)
+
+		payCfg, err := payments.LoadConfigFromEnv()
+		if err != nil {
+			panic("payments configuration invalid: " + err.Error())
+		}
+		rzClient, err := payments.NewClient(payCfg)
+		if err != nil {
+			panic("payments client init failed: " + err.Error())
+		}
+		paymentsHandler := payments.NewHandler(payments.NewService(rzClient, payCfg))
+		paymentsHandler.Routes(r)
 		// Growth tier paid-skip uses the same internal mock gateway + shared
 		// credits wallet (wired here because portalSvc is built earlier).
 		portalSvc.SetGrowthBilling(paymentGW, creditsSvc)

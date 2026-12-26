@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/aarvethu/server/internal/domain/payments"
 	"github.com/aarvethu/server/internal/platform/config"
 	"github.com/aarvethu/server/internal/platform/db"
 	"github.com/aarvethu/server/internal/platform/observability"
@@ -32,6 +33,13 @@ func main() {
 	cfg, err := config.Load()
 	if err != nil {
 		slog.Error("config load failed", "error", err)
+		os.Exit(1)
+	}
+	if cfg.Env != "" {
+		_ = os.Setenv("ENV", cfg.Env)
+	}
+	if _, err := payments.LoadConfigFromEnv(); err != nil {
+		slog.Error("payments configuration invalid", "error", err)
 		os.Exit(1)
 	}
 	// One JSON log stream for the whole process: service/env/release on every
