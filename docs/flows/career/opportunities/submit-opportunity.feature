@@ -1,4 +1,4 @@
-@flow:CAREER-OPP-SUBMIT @role:career @missing-ui
+@flow:CAREER-OPP-SUBMIT @role:career @ui-verified
 Feature: Submit an opportunity
   Background:
     Given I am signed in with the authorised career role and open Opportunities

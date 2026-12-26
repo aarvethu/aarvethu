@@ -26,6 +26,7 @@ import { PartnerContractsPanel } from './partner-contracts-panel';
 import { PartnerKycDecisionPanel, PartnerPublicationsPanel } from './wave3-partner-panels';
 import { NilaKbPanel } from './wave4-nila-kb-panel';
 import { AdminSlaConfigPanel, AdminSlaAppealsPanel } from './wave5-sla-panel';
+import { AdminCareerModerationPanel } from './wave6-career-panel';
 import { GuideRoutingPanel } from './guide-routing-panel';
 import { GrowthPanel } from './growth-panel';
 import { ProfileSchemaPanel } from './profile-schema-panel';
@@ -103,7 +104,7 @@ function buildTrend(apps: Array<{ created_at?: string }>, range: AnalyticsRange)
   // degree + branch + shortform vocabulary colleges pick from. It sits next to
   // 'categories' in the sidebar for the same reason: both are definition tables
   // the platform owns and a college may only choose from.
-  const TABS = ['overview', 'students', 'colleges', 'catalog', 'applications', 'payments', 'trust', 'pricing', 'contracts', 'growth', 'sponsor-campaigns', 'schema', 'categories', 'courses', 'guideverification', 'guide-routing', 'reviews', 'questions', 'partners', 'partner-kyc', 'partner-publications', 'requests', 'analytics', 'incidents', 'audit-log', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla', 'site-guide-agreement', 'external-approvals', 'external-disputes', 'nila-unanswered', 'nila', 'releases'] as const;
+  const TABS = ['overview', 'students', 'colleges', 'catalog', 'applications', 'payments', 'trust', 'pricing', 'contracts', 'growth', 'sponsor-campaigns', 'schema', 'categories', 'courses', 'guideverification', 'guide-routing', 'reviews', 'questions', 'partners', 'partner-kyc', 'partner-publications', 'requests', 'analytics', 'incidents', 'audit-log', 'users', 'loginattempts', 'site-contact', 'site-terms', 'site-privacy', 'site-refund', 'site-fees', 'site-sla', 'site-guide-agreement', 'external-approvals', 'external-disputes', 'nila-unanswered', 'nila', 'sla', 'sla-appeals', 'career', 'releases'] as const;
   // Legacy flat ?tab= ids → hub { tab, sub } destinations (College Hub and
   // Catalog & Schema). Kept in TABS so deep links resolve before redirect.
   const LEGACY_TAB_REDIRECT: Record<string, { tab: string; sub: string }> = {
@@ -370,6 +371,7 @@ export function AdminArea() {
         {tab === 'nila' && <NilaKbPanel />}
         {tab === 'sla' && <AdminSlaConfigPanel />}
         {tab === 'sla-appeals' && <AdminSlaAppealsPanel />}
+        {tab === 'career' && <AdminCareerModerationPanel />}
         {tab === 'releases' && <ModuleReleasesPanel />}
 
         {tab === 'payments' && (

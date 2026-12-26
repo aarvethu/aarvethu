@@ -1,4 +1,4 @@
-@flow:CAREER-APP-SHORTLIST @role:career @missing-ui
+@flow:CAREER-APP-SHORTLIST @role:career @ui-verified
 Feature: Shortlist an applicant
   Background:
     Given I am signed in with the authorised career role and open Applicants

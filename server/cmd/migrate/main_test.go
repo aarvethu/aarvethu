@@ -122,6 +122,7 @@ func TestNeedsSuperuserRouting(t *testing.T) {
 		"147_v4_wave4_college_grievances_and_nila_kb_versions.sql",
 		// 148 creates owner-owned FORCE-RLS tables and definer functions.
 		"148_v4_wave5_sla_engine.sql",
+		"149_v4_wave6_career_hub.sql",
 	}
 	for _, file := range owner {
 		if !needsSuperuser(file) {

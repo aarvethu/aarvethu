@@ -1,4 +1,4 @@
-@flow:CAREER-INTERVIEW-SCHEDULE @role:career @missing-ui
+@flow:CAREER-INTERVIEW-SCHEDULE @role:career @ui-verified
 Feature: Schedule an interview
   Background:
     Given I am signed in with the authorised career role and open Interviews
