@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -896,4 +897,185 @@ func (s *Service) applyCapture(ctx context.Context, tx pgx.Tx, resolve orderReso
 		*errMsg = "unexpected outcome " + outcome
 		return nil
 	}
+}
+
+// MockPayInput drives the dev/QA checkout simulator. Only available when
+// RAZORPAY_MODE=mock against a loopback mock gateway; refused otherwise.
+type MockPayInput struct {
+	Outcome string `json:"outcome"` // success (default) | failure | dismiss
+}
+
+type MockPayResult struct {
+	Outcome           string `json:"outcome"`
+	RazorpayOrderID   string `json:"razorpay_order_id,omitempty"`
+	RazorpayPaymentID string `json:"razorpay_payment_id,omitempty"`
+	RazorpaySignature string `json:"razorpay_signature,omitempty"`
+	Message           string `json:"message,omitempty"`
+}
+
+func (s *Service) mockEndpoint(path string) (string, bool) {
+	if s.cfg.Mode != ModeMock {
+		return "", false
+	}
+	base := strings.TrimRight(s.cfg.BaseURL, "/")
+	base = strings.TrimSuffix(base, "/v1")
+	if !strings.HasPrefix(base, "http://127.0.0.1:") && !strings.HasPrefix(base, "http://localhost:") {
+		return "", false
+	}
+	return base + path, true
+}
+
+func postMockJSON(url string, payload any, out any) error {
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Post(url, "application/json", strings.NewReader(string(raw)))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("mock helper %s returned %d", url, resp.StatusCode)
+	}
+	return json.Unmarshal(body, out)
+}
+
+// MockPay simulates a Razorpay Checkout result in mock mode: it asks rzpmock
+// to create the payment and feeds the canonical signed webhook through the
+// same ProcessWebhook path real webhooks use. The frontend then calls the real
+// /api/payments/verify with the returned checkout signature.
+func (s *Service) MockPay(ctx context.Context, tx pgx.Tx, actor Actor, orderID string, in MockPayInput) (*MockPayResult, error) {
+	if _, ok := s.mockEndpoint("/_mock/health"); !ok {
+		return nil, apiErr(http.StatusNotFound, CodeOrderNotFound, "not found")
+	}
+	order, err := s.loadOrder(ctx, tx, actor, orderID)
+	if err != nil {
+		return nil, err
+	}
+	if order.RazorpayOrderID == "" {
+		return nil, apiErr(http.StatusConflict, CodeRefundNotAllowed, "order has no gateway order id")
+	}
+	switch in.Outcome {
+	case "", "success", "failure", "dismiss":
+	default:
+		return nil, phttp.NewBadRequest("outcome must be success, failure or dismiss")
+	}
+	if in.Outcome == "dismiss" {
+		return &MockPayResult{Outcome: "dismissed", Message: "Payment cancelled"}, nil
+	}
+	if in.Outcome == "failure" {
+		url, _ := s.mockEndpoint("/_mock/mark-failed")
+		var resp struct {
+			Payment struct {
+				ID     string `json:"id"`
+				Amount int64  `json:"amount"`
+			} `json:"payment"`
+		}
+		if err := postMockJSON(url, map[string]any{"order_id": order.RazorpayOrderID, "reason": "payment_failed", "code": "BAD_REQUEST_ERROR"}, &resp); err != nil {
+			return nil, apiErr(http.StatusBadGateway, CodeGatewayError, "mock gateway unavailable")
+		}
+		env, _ := json.Marshal(map[string]any{
+			"entity": "event", "event": "payment.failed",
+			"payload": map[string]any{"payment": map[string]any{"entity": map[string]any{
+				"id": resp.Payment.ID, "order_id": order.RazorpayOrderID, "amount": order.AmountPaise,
+				"currency": order.Currency, "status": "failed",
+				"error_code": "BAD_REQUEST_ERROR", "error_reason": "payment_failed", "error_source": "gateway",
+			}}},
+		})
+		sig := ComputeWebhookSignature(env, s.cfg.WebhookSecret)
+		res := s.ProcessWebhook(ctx, tx, env, sig, "mock_fail_"+order.ID+"_"+resp.Payment.ID)
+		if res.Status != http.StatusOK {
+			return nil, apiErr(http.StatusBadGateway, CodeGatewayError, "mock webhook failed")
+		}
+		return &MockPayResult{Outcome: "failed", Message: "Payment failed at the bank. You can retry."}, nil
+	}
+	url, _ := s.mockEndpoint("/_mock/mark-paid")
+	var resp struct {
+		Payment struct {
+			ID     string `json:"id"`
+			Amount int64  `json:"amount"`
+			Status string `json:"status"`
+		} `json:"payment"`
+	}
+	if err := postMockJSON(url, map[string]any{"order_id": order.RazorpayOrderID, "method": "upi"}, &resp); err != nil {
+		return nil, apiErr(http.StatusBadGateway, CodeGatewayError, "mock gateway unavailable")
+	}
+	if resp.Payment.ID == "" || resp.Payment.Amount != order.AmountPaise {
+		return nil, apiErr(http.StatusBadGateway, CodeGatewayError, "mock gateway returned an unexpected payment")
+	}
+	env, _ := json.Marshal(map[string]any{
+		"entity": "event", "event": "payment.captured",
+		"payload": map[string]any{"payment": map[string]any{"entity": map[string]any{
+			"id": resp.Payment.ID, "order_id": order.RazorpayOrderID, "amount": resp.Payment.Amount,
+			"currency": order.Currency, "status": "captured", "captured": true,
+		}}},
+	})
+	sig := ComputeWebhookSignature(env, s.cfg.WebhookSecret)
+	res := s.ProcessWebhook(ctx, tx, env, sig, "mock_cap_"+order.ID+"_"+resp.Payment.ID)
+	if res.Status != http.StatusOK {
+		return nil, apiErr(http.StatusBadGateway, CodeGatewayError, "mock webhook failed")
+	}
+	return &MockPayResult{
+		Outcome:           "success",
+		RazorpayOrderID:   order.RazorpayOrderID,
+		RazorpayPaymentID: resp.Payment.ID,
+		RazorpaySignature: ComputeCheckoutSignature(order.RazorpayOrderID, resp.Payment.ID, s.cfg.KeySecret),
+	}, nil
+}
+
+// WebhookEventView is the admin-safe view of a raw webhook inbox row (payload
+// is summarised, never echoed wholesale with PII).
+type WebhookEventView struct {
+	ID            string     `json:"id"`
+	EventID       string     `json:"event_id"`
+	EventType     string     `json:"event_type"`
+	OrderRef      string     `json:"provider_order_id,omitempty"`
+	PaymentRef    string     `json:"provider_payment_id,omitempty"`
+	SignatureOK   bool       `json:"signature_valid"`
+	ProcessStatus string     `json:"process_status"`
+	Attempts      int        `json:"attempts"`
+	LastError     string     `json:"last_error,omitempty"`
+	ReceivedAt    time.Time  `json:"received_at"`
+	ProcessedAt   *time.Time `json:"processed_at,omitempty"`
+}
+
+// ListWebhookEvents returns the newest raw webhook events (staff only; RLS
+// grants staff SELECT on payments.gateway_webhook_events).
+func (s *Service) ListWebhookEvents(ctx context.Context, tx pgx.Tx, actor Actor, limit int) ([]WebhookEventView, error) {
+	if tx == nil {
+		return nil, errors.New("payments: no transaction")
+	}
+	if !actor.isStaff() {
+		return nil, phttp.NewForbidden("staff role required")
+	}
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > 200 {
+		limit = 200
+	}
+	rows, err := tx.Query(ctx, `SELECT id::text, event_id, event_type,
+		COALESCE(provider_order_id,''), COALESCE(provider_payment_id,''),
+		signature_valid, process_status, attempts, COALESCE(last_error,''), received_at, processed_at
+		FROM payments.gateway_webhook_events ORDER BY received_at DESC LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []WebhookEventView{}
+	for rows.Next() {
+		var e WebhookEventView
+		if err := rows.Scan(&e.ID, &e.EventID, &e.EventType, &e.OrderRef, &e.PaymentRef,
+			&e.SignatureOK, &e.ProcessStatus, &e.Attempts, &e.LastError, &e.ReceivedAt, &e.ProcessedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
 }

@@ -35,6 +35,7 @@ import { CategoriesPanel } from './categories-panel';
 import { CourseCatalogPanel } from './course-catalog-panel';
  import { GuideVerificationsPanel } from './guide-verifications-panel';
  import { IncidentsPanel } from './incidents-panel';
+ import { PaymentGatewayPanel } from './payment-gateway-panel';
  import { AuditLogPanel } from './audit-log-panel';
  import { SentQuestionsPanel } from './sent-questions-panel';
  import { UsersPanel } from './users-panel';
@@ -378,6 +379,7 @@ export function AdminArea() {
 
         {tab === 'payments' && (
           <div className="space-y-5">
+            <PaymentGatewayPanel />
             <div className="flex items-center gap-1">
               <p className="text-sm font-bold">Payments</p>
               <InfoButton entry={ADMIN_HELP['admin.payments']} />

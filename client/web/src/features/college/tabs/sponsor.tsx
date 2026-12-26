@@ -22,9 +22,10 @@ import {
   StudentSkeleton,
 } from '@/components/ui/student-feedback';
 import { PrimaryStatTile } from '@/components/ui/student-stats';
+import { useRazorpayTopUp } from '@/lib/payments/razorpay';
+import { MockCheckoutDialog } from '@/components/payments/mock-checkout-dialog';
 import {
   useSponsorSummary,
-  useSponsorTopUp,
   useSponsorCampaigns,
   useCreateSponsorCampaign,
   useSponsorCampaignAction,
@@ -499,7 +500,12 @@ function CampaignRow({
 
 export function SponsorTab() {
   const { data, isLoading, error } = useSponsorSummary();
-  const topup = useSponsorTopUp();
+  const topup = useRazorpayTopUp({
+    purpose: 'college_sponsor_topup',
+    merchantName: 'AARVETHU College Console',
+    invalidateKeys: [['college-sponsor'], ['college-portal'], ['college-billing']],
+  });
+  const topupBusy = topup.phase === 'creating' || topup.phase === 'checkout' || topup.phase === 'verifying';
   const billing = useBillingSummary();
   const campaigns = useSponsorCampaigns();
   const campaignAction = useSponsorCampaignAction();
@@ -657,8 +663,13 @@ export function SponsorTab() {
         <StudentCardContent>
           {topup.error && (
             <StudentInlineError className="mb-4">
-              {topup.error instanceof Error ? topup.error.message : 'Top-up failed.'}
+              {topup.error}
             </StudentInlineError>
+          )}
+          {topup.phase === 'paid' && (
+            <p className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+              Payment confirmed. {topup.view?.credited_credits ?? 0} sponsorship credits added.
+            </p>
           )}
           <div className="flex flex-wrap items-end gap-3">
             <Field label="Credits" hint={`Minimum credit purchase: ${minTopUp} credits (₹${minTopUp})`}>
@@ -672,20 +683,25 @@ export function SponsorTab() {
             </Field>
             <Btn
               tone="action"
-              disabled={topup.isPending || Number(credits) < minTopUp || Number(credits) > maxTopUp}
-              onClick={() =>
-                topup.mutate(Number(credits), {
-                  onSuccess: (res) => notify(
-                    `Sponsorship credits added. Balance: ${res.balance}.${res.invoice_number ? ` Invoice ${res.invoice_number} issued.` : ''}`,
-                  ),
-                })
-              }
+              className="min-h-[40px]"
+              disabled={topupBusy || Number(credits) < minTopUp || Number(credits) > maxTopUp}
+              onClick={() => topup.start(Number(credits))}
             >
-              {topup.isPending ? 'Processing…' : 'Top Up Credits'}
+              {topupBusy ? 'Processing…' : 'Top Up Credits'}
             </Btn>
+            {topup.phase === 'failed' && (
+              <Btn className="min-h-[40px]" disabled={topupBusy} onClick={() => topup.start(Number(credits))}>
+                Retry payment
+              </Btn>
+            )}
           </div>
         </StudentCardContent>
       </StudentCard>
+      <MockCheckoutDialog
+        order={topup.phase === 'checkout' ? topup.pendingOrder : null}
+        busy={topup.phase === 'verifying'}
+        onResult={(outcome) => topup.simulate(outcome)}
+      />
 
       {/* 14-day mix */}
       <StudentCard>

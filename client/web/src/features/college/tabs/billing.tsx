@@ -18,7 +18,9 @@ import {
 import { StudentBadge, StudentInlineError, StudentSkeleton } from '@/components/ui/student-feedback';
 import { PrimaryStatTile } from '@/components/ui/student-stats';
 import { AnimatedNumber } from '@/components/ui/animated-number';
-import { useBillingSummary, useBillingMonthly, useSponsorTopUp, type BillingInvoice, type BillingLedgerEntry } from '@/features/college/hooks';
+import { useBillingSummary, useBillingMonthly, type BillingInvoice, type BillingLedgerEntry } from '@/features/college/hooks';
+import { useRazorpayTopUp } from '@/lib/payments/razorpay';
+import { MockCheckoutDialog } from '@/components/payments/mock-checkout-dialog';
 import { fmtDateShort } from '@/lib/admissions-constants';
 import { InvoiceDialog } from './invoice-dialog';
 
@@ -67,7 +69,12 @@ function within(iso: string, start: number | null): boolean {
 export function BillingTab() {
   const { notify } = useToast();
   const { data, isLoading, error, refetch } = useBillingSummary();
-  const topup = useSponsorTopUp();
+  const topup = useRazorpayTopUp({
+    purpose: 'college_sponsor_topup',
+    merchantName: 'AARVETHU College Console',
+    invalidateKeys: [['college-sponsor'], ['college-portal'], ['college-billing']],
+  });
+  const topupBusy = topup.phase === 'creating' || topup.phase === 'checkout' || topup.phase === 'verifying';
   const [period, setPeriod] = useState<Period>('all');
   const [ledgerFilter, setLedgerFilter] = useState<LedgerFilter>('all');
   const [invoiceOpen, setInvoiceOpen] = useState<BillingInvoice | null>(null);
@@ -224,9 +231,18 @@ export function BillingTab() {
       </div>
 
       {/* Top up */}
-      <TopUpCard balance={data.balance} pending={topup.isPending} onTopUp={(credits) => topup.mutate(credits, {
-        onSuccess: (res) => notify(`Sponsorship credits added. Balance: ${res.balance}.${res.invoice_number ? ` Invoice ${res.invoice_number} issued.` : ''}`),
-      })} topupError={topup.error} />
+      <TopUpCard
+        balance={data.balance}
+        pending={topupBusy}
+        onTopUp={(credits) => topup.start(credits)}
+        topupError={topup.error}
+        paidMessage={topup.phase === 'paid' ? `Payment confirmed. ${topup.view?.credited_credits ?? 0} sponsorship credits added.` : null}
+      />
+      <MockCheckoutDialog
+        order={topup.phase === 'checkout' ? topup.pendingOrder : null}
+        busy={topup.phase === 'verifying'}
+        onResult={(outcome) => topup.simulate(outcome)}
+      />
 
       {/* Monthly consolidated statement (AY 2027–28) */}
       <MonthlyReportCard collegeName={data.college_name} />
@@ -471,11 +487,13 @@ function TopUpCard({
   balance,
   pending,
   topupError,
+  paidMessage,
   onTopUp,
 }: {
   balance: number;
   pending: boolean;
   topupError: unknown;
+  paidMessage: string | null;
   onTopUp: (credits: number) => void;
 }) {
   const [credits, setCredits] = useState('2000');
@@ -485,14 +503,19 @@ function TopUpCard({
         <p className="text-sm font-medium">Top up credits</p>
         <p className="mt-1 text-sm text-lumina-muted-foreground">
           Top-up through the payment gateway. Minimum credit purchase ₹2,000
-          (1 Credit = ₹1, valid 365 days). An invoice is issued with every purchase. No money is charged.
+          (1 Credit = ₹1, valid 365 days). An invoice is issued with every purchase.
         </p>
       </StudentCardHeader>
       <StudentCardContent>
         {topupError ? (
           <StudentInlineError className="mb-4">
-            {topupError instanceof Error ? topupError.message : 'Top-up failed.'}
+            {topupError instanceof Error ? topupError.message : String(topupError)}
           </StudentInlineError>
+        ) : null}
+        {paidMessage ? (
+          <p className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+            {paidMessage}
+          </p>
         ) : null}
         <div className="flex flex-wrap items-end gap-3">
           <div>
@@ -507,7 +530,7 @@ function TopUpCard({
               className="aur-input w-32 rounded-xl px-3 py-2.5 text-sm outline-none"
             />
           </div>
-          <Btn tone="action" disabled={pending || Number(credits) < 2000 || Number(credits) > 10000} onClick={() => onTopUp(Number(credits))}>
+          <Btn tone="action" className="min-h-[40px]" disabled={pending || Number(credits) < 2000 || Number(credits) > 10000} onClick={() => onTopUp(Number(credits))}>
             {pending ? 'Processing...' : 'Top Up Credits'}
           </Btn>
           <span className="pb-2.5 text-xs text-lumina-muted-foreground">Balance: {balance} credits</span>
