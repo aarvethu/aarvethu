@@ -6,14 +6,16 @@
 // deployment whose OTP variables are set for Production alone therefore fails
 // every login with the client's masked "Something went wrong on our side", which
 // names nothing and looks identical to a mail-server fault. This banner reads
-// /api/diag/otp (which answers 404 in production, so the live site is
-// unaffected) and prints the exact variables that deployment lacks.
+// /api/diag/otp — only on preview/development deployments, because the route
+// answers 404 in production — and prints the exact variables that deployment
+// lacks.
 //
 // It never sees a value: the route reports names only.
 
 'use client';
 import { useEffect, useState } from 'react';
 import { C } from '@/lib/tokens';
+import { shouldProbeDeploymentNotice } from '@/lib/deployment-notice-gate';
 
 type DeploymentReport = {
   vercel_env: string | null;
@@ -26,9 +28,12 @@ export function DeploymentNotice() {
   const [report, setReport] = useState<DeploymentReport | null>(null);
 
   useEffect(() => {
+    // The route only exists outside production; skip the request there so a
+    // production build never fires a guaranteed 404 on every login load.
+    if (!shouldProbeDeploymentNotice(process.env.NODE_ENV, process.env.NEXT_PUBLIC_VERCEL_ENV)) return;
     let cancelled = false;
-    // A signed-out public page must not care if this fails: a 404 (production),
-    // a network error or an old build simply renders nothing.
+    // A signed-out public page must not care if this fails: a network error or
+    // an old build simply renders nothing.
     fetch('/api/diag/otp', { cache: 'no-store' })
       .then((res) => (res.ok ? (res.json() as Promise<DeploymentReport>) : null))
       .then((data) => {
