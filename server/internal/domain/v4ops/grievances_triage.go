@@ -228,8 +228,7 @@ func (h *Handler) ReopenGrievance(w http.ResponseWriter, r *http.Request) {
 	var status string
 	err := tx.QueryRow(r.Context(), `
 		SELECT status FROM engagement.academic_grievances
-		 WHERE id = $1 AND student_user_id = $2
-		   FOR UPDATE`, id, uid).Scan(&status)
+		 WHERE id = $1 AND student_user_id = $2`, id, uid).Scan(&status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		phttp.Fail(w, http.StatusNotFound, phttp.CodeNotFound, "grievance not found")
 		return
@@ -242,17 +241,24 @@ func (h *Handler) ReopenGrievance(w http.ResponseWriter, r *http.Request) {
 		phttp.Fail(w, http.StatusConflict, phttp.CodeConflict, "grievance can be reopened only after it is resolved or closed")
 		return
 	}
+	// The student UPDATE policy hides resolved rows, so the resolved ->
+	// under_review transition runs through the server-owned definer function.
+	var transitioned int
+	if err := tx.QueryRow(r.Context(), `
+		SELECT engagement.fn_student_transition_grievance($1::uuid, $2::uuid,
+		              ARRAY['resolved','closed'], 'under_review', true)`,
+		id, uid).Scan(&transitioned); err != nil {
+		writeWorkflowError(w, err)
+		return
+	}
+	if transitioned != 1 {
+		phttp.Fail(w, http.StatusConflict, phttp.CodeConflict, "grievance can be reopened only after it is resolved or closed")
+		return
+	}
 	var reopenID string
 	if err := tx.QueryRow(r.Context(), `
 		INSERT INTO engagement.grievance_reopen_requests (grievance_id, student_user_id, reason)
 		VALUES ($1, $2, $3) RETURNING id`, id, uid, reason).Scan(&reopenID); err != nil {
-		writeWorkflowError(w, err)
-		return
-	}
-	if _, err := tx.Exec(r.Context(), `
-		UPDATE engagement.academic_grievances
-		   SET status = 'under_review', resolved_at = NULL, updated_at = now()
-		 WHERE id = $1`, id); err != nil {
 		writeWorkflowError(w, err)
 		return
 	}
