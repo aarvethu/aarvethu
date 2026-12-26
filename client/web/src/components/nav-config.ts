@@ -176,6 +176,7 @@ export const ADMIN_SHELL: RoleShellConfig = {
     { id: 'nila', label: 'NILA KB', icon: I.Lightbulb, group: 'Engagement' },
     { id: 'sla', label: 'SLA Settings', icon: I.Shield, group: 'Engagement' },
     { id: 'sla-appeals', label: 'SLA Appeals', icon: I.Scale, group: 'Engagement' },
+    { id: 'learning', label: 'Learning Hub', icon: I.BookOpen, group: 'Engagement' },
     { id: 'career', label: 'Career Hub', icon: I.Award, group: 'Engagement' },
 
     { id: 'incidents', label: 'Incidents', icon: I.Alert, group: 'Safety' },

@@ -168,3 +168,14 @@ export function isLearningCatalogueEnabled(flags?: ModuleFlagMap): boolean {
 export function isCareerHubEnabled(flags?: ModuleFlagMap): boolean {
   return flags?.[CAREER_HUB_MODULE_KEY] === true;
 }
+
+export const LEARNING_HUB_MODULE_KEY = 'learning_hub';
+export const STUDENT_BENEFITS_MODULE_KEY = 'student_benefits';
+
+export function isLearningHubEnabled(flags?: ModuleFlagMap): boolean {
+  return flags?.[LEARNING_HUB_MODULE_KEY] === true;
+}
+
+export function isStudentBenefitsEnabled(flags?: ModuleFlagMap): boolean {
+  return flags?.[STUDENT_BENEFITS_MODULE_KEY] === true;
+}

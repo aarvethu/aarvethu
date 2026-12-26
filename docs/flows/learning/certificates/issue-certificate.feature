@@ -1,4 +1,4 @@
-@flow:LEARN-CERT-ISSUE @role:learning @missing-ui
+@flow:LEARN-CERT-ISSUE @role:learning @ui-verified
 Feature: Issue eligible course certificate
   Background:
     Given I am signed in with the authorised learning role and open Completion

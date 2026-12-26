@@ -1,4 +1,4 @@
-@flow:LEARN-KYC-SUBMIT @role:learning @missing-ui
+@flow:LEARN-KYC-SUBMIT @role:learning @ui-verified
 Feature: Submit learning provider evidence
   Background:
     Given I am signed in with the authorised learning role and open Verification

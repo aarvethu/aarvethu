@@ -1,4 +1,4 @@
-@flow:STU-LEARN-ENQUIRY @role:student @missing-ui
+@flow:STU-LEARN-ENQUIRY @role:student @ui-verified
 Feature: Request course details
   Background:
     Given I am signed in with the authorised student role and open Learning Hub → Course details

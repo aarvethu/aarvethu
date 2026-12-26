@@ -1,4 +1,4 @@
-@flow:LEARN-COURSE-SUBMIT @role:learning @missing-ui
+@flow:LEARN-COURSE-SUBMIT @role:learning @ui-verified
 Feature: Submit course for publication
   Background:
     Given I am signed in with the authorised learning role and open Courses

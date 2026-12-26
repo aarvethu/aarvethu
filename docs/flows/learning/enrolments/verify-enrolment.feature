@@ -1,4 +1,4 @@
-@flow:LEARN-ENROL-VERIFY @role:learning @missing-ui
+@flow:LEARN-ENROL-VERIFY @role:learning @ui-verified
 Feature: Verify course enrolment
   Background:
     Given I am signed in with the authorised learning role and open Enrolments
