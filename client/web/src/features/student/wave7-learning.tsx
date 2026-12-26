@@ -290,10 +290,7 @@ export function StudentLearningHub() {
                 {en.access_info && <p className="text-sm text-[#475569]">{en.access_info}</p>}
                 {en.certificate_ref && (
                   <p className="text-sm text-[#0F1B3D]">
-                    Certificate: <span className="font-mono text-xs">{en.certificate_ref}</span> ·{' '}
-                    <Link href="/verify" className="font-semibold text-[#0052CC]">
-                      Verify
-                    </Link>
+                    Certificate: <span className="font-mono text-xs">{en.certificate_ref}</span>
                   </p>
                 )}
                 {en.offers.length > 0 && (
