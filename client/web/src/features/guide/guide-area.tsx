@@ -31,6 +31,7 @@ import { WalletTab } from "./tabs/wallet";
 import { CRMTab } from "./tabs/crm";
 import { AssistTab } from "./tabs/assist";
 import { VerificationTab } from "./tabs/verification";
+import { GuideLeadOpsSection, ReplaceEvidenceCard } from "./wave3-guide-ops";
 import { ProfileTab } from "./tabs/profile";
 import { ReferralsTab, InvoicesTab, ExternalAdmissionsTab } from "./tabs/connect";
 
@@ -42,13 +43,13 @@ export function GuideArea() {
 
   const content = {
     dashboard: <DashboardTab />,
-    leads: <LeadsTab />,
+    leads: (<><LeadsTab /><GuideLeadOpsSection /></>),
     offers: <OffersTab />,
     "my-colleges": <MyCollegesTab />,
     wallet: <WalletTab />,
     crm: <CRMTab />,
     assist: <AssistTab />,
-    verification: <VerificationTab />,
+    verification: (<><VerificationTab /><ReplaceEvidenceCard /></>),
     profile: <ProfileTab />,
     referrals: <ReferralsTab />,
     invoices: <InvoicesTab />,
