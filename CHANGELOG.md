@@ -6,6 +6,16 @@ changed, **why**, and the **behavior deliberately preserved** — plus any
 
 ---
 
+## 2026-12-26 — Wave 1 Commit 2: shell padding, AA contrast, touch targets, shared UI
+
+**Request.** Single-layer padding budget, AA contrast with a shared `StatusBadge`, 40px mobile touch targets, shared chart/QR helpers, and `SearchSelect` replacing large native selects.
+
+**Files.** `client/web/src/components/role-shell.tsx`, `components/ui/{student-page-shell.tsx,student-card.tsx,index.tsx,status-badge.tsx,data-viz.tsx,qr-code.tsx}`, `components/notification-bell.tsx`, `components/partner-registration-form.tsx`, `lib/{tokens.ts,qr.ts}`, `features/{support/guides-panel.tsx,student/search.tsx,guide/tabs/offers.tsx,guide/tabs/my-colleges.tsx,admin/guide-routing-panel.tsx,admin/partner-contracts-panel.tsx}`, `styles/globals.css`.
+
+**What.** Shell and page-shell padding now stay under 26px per side on 360px; `Card`/`StudentCard` use `p-3.5 sm:p-4 lg:p-5` with border-in-border removed; muted text is `#5C6579`; solid action buttons use `#0F1B3D` text on `#FF6600`; new `StatusBadge` (locked AA pairs), `HorizontalProgressBar`, `MiniBarChart`, zero-dependency QR encoder/renderer; `Btn sm` and mobile controls are 40px tall; bell hides zero and caps `99+`; support guide count badge removed; `SearchSelect` handles Escape/Enter/ArrowDown and replaces the large native `<select>`s (state, college pickers, contract college, partner institution type).
+
+**Preserved.** Existing payloads, validation and hooks unchanged.
+
 ## 2026-12-26 — Wave 1: runtime 500/crash fixes, env leaks and backend actions
 
 **Request.** Wave 1 Commit 1: fix guide-verification scan 500, site-pages contact 404/help crash, queue durations, unauth fetch/WS/gateway cleanup, `/colleges` route; add migration 144 with the five Wave 1 flow actions.

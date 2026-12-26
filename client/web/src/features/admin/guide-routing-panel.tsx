@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { StudentCard } from '@/components/ui/student-card';
-import { EmptyState, Btn, TInput, TSelect } from '@/components/ui';
+import { EmptyState, Btn, TInput, SearchSelect } from '@/components/ui';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
 import { T, C } from '@/lib/tokens';
 import { api, apiErrorMessage } from '@/lib/api-client';
@@ -52,10 +52,14 @@ export function GuideRoutingPanel() {
       <h2 className="text-2xl font-semibold" style={{ color: T.trust }}>Routing Rules</h2>
       <div className="flex flex-wrap gap-2">
         <TInput size="sm" className="!w-auto flex-1" placeholder="Guide email" value={guideEmail} onChange={(e) => setGuideEmail(e.target.value)} />
-        <TSelect size="sm" className="!w-auto flex-1" aria-label="College" value={collegeId} onChange={(e) => { setCollegeId(e.target.value); if (e.target.value) setState(''); }}>
-          <option value="">Any college</option>
-          {colleges.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </TSelect>
+        <div className="min-w-0 flex-1">
+          <SearchSelect
+            value={collegeId}
+            placeholder="Any college"
+            options={[{ value: '', label: 'Any college' }, ...colleges.map((c) => ({ value: c.id, label: c.name }))]}
+            onChange={(v) => { setCollegeId(v); if (v) setState(''); }}
+          />
+        </div>
         <TInput size="sm" className="!w-auto flex-1" placeholder="State" value={state} disabled={!!collegeId} onChange={(e) => setState(e.target.value)} />
         <Btn size="sm" onClick={add}>Add rule</Btn>
       </div>

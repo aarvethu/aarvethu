@@ -46,9 +46,11 @@ const [open, setOpen] = useState(false);
            style={{ background: T.surface, borderColor: T.border, color: T.ink }}
          >
            <I.Bell size={16} color={accent || T.trust} />
-           <span className="text-xs font-medium" style={{ color: T.body }}>
-             {unread > 0 ? unread : '0'}
-           </span>
+           {unread > 0 && (
+             <span className="text-xs font-medium" style={{ color: T.body }}>
+               {unread > 99 ? '99+' : unread}
+             </span>
+           )}
          </button>
           {open && (
             <div

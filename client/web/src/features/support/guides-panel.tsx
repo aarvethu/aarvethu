@@ -55,7 +55,6 @@ export function GuidesPanel() {
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <p className="text-sm font-bold">Guides</p>
-        <StudentBadge variant="info">{guides.length}</StudentBadge>
         <div className="flex-1" />
         <Btn onClick={() => { setError(''); setShowCreate(true); }}>New guide</Btn>
       </div>

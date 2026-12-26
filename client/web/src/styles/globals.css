@@ -710,3 +710,17 @@ body {
     opacity: 0 !important;
   }
 }
+
+/* Mobile touch targets: every console/public control is at least 40px tall
+   below 640px (44px preferred for primary actions). */
+@media (max-width: 639px) {
+  .student-page-shell button,
+  .student-page-canvas button,
+  main button,
+  main a[role='button'] {
+    min-height: 40px;
+  }
+  button[aria-label] {
+    min-width: 40px;
+  }
+}

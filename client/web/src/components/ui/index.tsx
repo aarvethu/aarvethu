@@ -185,7 +185,7 @@ const toneMap: Record<Tone, string> = {
 };
 
 const SIZE_CLASS: Record<Size, string> = {
-  sm: 'text-xs px-3 py-1.5 min-h-[32px]',
+  sm: 'text-xs px-3 py-1.5 min-h-[40px] sm:min-h-[32px]',
   md: 'text-sm px-4 py-2 min-h-[44px]',
   lg: 'text-base px-5 py-2.5 min-h-[48px]',
 };
@@ -210,7 +210,7 @@ export const Btn: React.FC<{
   const bg = toneMap[tone] || '#fff';
   const style: React.CSSProperties =
     variant === 'solid'
-      ? { background: bg, color: '#fff' }
+      ? { background: bg, color: bg === T.action ? '#0F1B3D' : '#fff' }
       : variant === 'outline'
         ? { background: 'transparent', color: bg, border: `1px solid ${bg}` }
         : { background: C.bubble, color: T.charcoal };
@@ -397,7 +397,11 @@ export const TSelect: React.FC<Omit<React.SelectHTMLAttributes<HTMLSelectElement
           type="button"
           disabled={disabled}
           onClick={() => setOpen(!open)}
-          className="aur-input w-full rounded-xl px-3 py-2.5 text-sm text-left flex items-center justify-between gap-2 disabled:opacity-50 min-h-[44px]"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') { setOpen(false); setQ(''); }
+            if (e.key === 'ArrowDown' && !open) { setOpen(true); }
+          }}
+          className="aur-input w-full rounded-xl px-3 py-2.5 text-sm text-left flex items-center justify-between gap-2 disabled:opacity-50 min-h-[44px] sm:min-h-[40px]"
           style={{
             color: selected ? T.charcoal : C.faint,
           }}
@@ -419,7 +423,20 @@ export const TSelect: React.FC<Omit<React.SelectHTMLAttributes<HTMLSelectElement
                borderBottomRightRadius: 'calc(var(--aur-r-md) - var(--aur-s-2))',
              }}
            >
-             <TInput autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" />
+             <TInput
+             autoFocus
+             value={q}
+             onChange={(e) => setQ(e.target.value)}
+             placeholder="Search…"
+             onKeyDown={(e) => {
+               if (e.key === 'Escape') { setOpen(false); setQ(''); }
+               if (e.key === 'Enter' && filtered.length === 1) {
+                 onChange(filtered[0].value);
+                 setOpen(false);
+                 setQ('');
+               }
+             }}
+           />
            </div>
            {options.length === 0 ? (
              <p className="text-xs px-3 py-3 text-lumina-muted-foreground">
@@ -439,7 +456,7 @@ export const TSelect: React.FC<Omit<React.SelectHTMLAttributes<HTMLSelectElement
                    setOpen(false);
                    setQ('');
                  }}
-                 className="aur-interactive w-full text-left px-3 py-2 text-sm hover:bg-lumina-primary/10"
+                 className="aur-interactive w-full text-left px-3 py-2 text-sm hover:bg-lumina-primary/10 min-h-[40px]"
                   style={{
                     color: 'hsl(var(--lumina-foreground))',
                     background: o.value === value ? 'hsl(var(--lumina-primary) / 0.12)' : 'transparent',
@@ -720,9 +737,9 @@ export const EmptyState: React.FC<{
   icon?: React.ReactNode;
   action?: React.ReactNode;
 }> = ({ title, description, icon, action }) => (
-  <Card className="p-10 text-center">
+  <Card className="px-4 py-6 text-center sm:p-8">
     {icon && (
-      <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+      <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
         {icon}
       </div>
     )}
@@ -780,7 +797,7 @@ export const StatCard: React.FC<{
   hint?: string;
   info?: React.ReactNode;
 }> = ({ label, value, icon, accent, hint, info }) => (
-  <Card className="p-4" spotlight>
+  <Card className="p-3.5 sm:p-4" spotlight>
     <div className="flex items-start justify-between">
       <div>
         <div className="flex items-center gap-1">
