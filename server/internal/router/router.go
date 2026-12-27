@@ -134,6 +134,8 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		_ = json.NewEncoder(w).Encode(probe)
 	})
 
+	var stopSweeps context.CancelFunc
+
 	// API route group — each domain registers under /api/<domain>.
 	r.Route("/api", func(r chi.Router) {
 		// Realtime WebSocket channel — GET /api/ws (upgrade, ticket auth) and
@@ -237,6 +239,7 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		// or log in by mobile (identity never imports crm — narrow Claimer).
 		identitySvc.SetClaimer(guideSvc)
 		guideHandler := guide.NewHandler(guideSvc, cfg.OTPEmailSecret)
+		guideHandler.SetProofStore(r2Svc)
 		guideHandler.Routes(r)
 
 		// Admissions domain — applications, drafts, timeline, the M2 status
@@ -323,12 +326,18 @@ func New(cfg *config.Config, pool *pgxpool.Pool, vclient valkey.Client) (http.Ha
 		v4opsHandler.RegisterWave5(r)
 		v4opsHandler.RegisterWave6(r)
 		v4opsHandler.RegisterWave7(r)
-		go v4ops.RunExternalSweep(context.Background(), pool, r2Svc, 15*time.Minute)
+		sweepCtx, sweepCancel := context.WithCancel(context.Background())
+		go v4ops.RunExternalSweep(sweepCtx, pool, r2Svc, 15*time.Minute)
+		go v4ops.RunSLASweep(sweepCtx, pool, 15*time.Minute)
+		stopSweeps = sweepCancel
 	})
 
-	// Graceful shutdown: drain the incident writer before the realtime hub so
-	// in-flight entries are persisted, then close WS connections.
+	// Graceful shutdown: stop background sweeps, then drain the incident writer
+	// before the realtime hub so in-flight entries are persisted, then close WS.
 	return r, func() {
+		if stopSweeps != nil {
+			stopSweeps()
+		}
 		recorder.Close()
 		hub.Close()
 	}

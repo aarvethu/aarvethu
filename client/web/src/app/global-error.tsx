@@ -1,72 +1,46 @@
-// app/global-error.tsx — root error boundary (client-web-architecture §6.1ag).
-// Replaces the root layout when it crashes, so it must render its own
-// <html>/<body> and must not rely on any provider (ToastProvider, QueryProvider).
-'use client';
-import { useEffect } from 'react';
-import { reportIncident } from '@/lib/incident';
+"use client";
+/* eslint-disable @next/next/no-html-link-for-pages */
 
-export default function GlobalError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
-  useEffect(() => {
-    reportIncident({
-      message: error.message || 'Unhandled root error',
-      stack: error.stack,
-      errorType: 'react_global_boundary',
-      severity: 'critical',
-      component: 'app/global-error',
-      build: error.digest,
-    });
-  }, [error]);
-
+export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  console.error(error);
   return (
     <html lang="en">
-      <body style={{ fontFamily: 'system-ui, sans-serif', background: '#FBF8F1', margin: 0 }}>
-        <div
-          style={{
-            minHeight: '60vh',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '1rem',
-          }}
-        >
-          <div
-            style={{
-              maxWidth: '28rem',
-              width: '100%',
-              background: '#fff',
-              borderRadius: 24,
-              padding: '2rem',
-              textAlign: 'center',
-              boxShadow: '0 4px 24px rgba(3,32,63,0.08)',
-            }}
-          >
-            <p style={{ fontWeight: 700, fontSize: 18, color: '#062B52', margin: 0 }}>
-              Something went wrong
+      <body style={{ margin: 0, fontFamily: "system-ui, sans-serif", background: "#FBF8F1", color: "#1f1a12" }}>
+        <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div style={{ maxWidth: 420, textAlign: "center" }}>
+            <h1 style={{ fontSize: 20, fontWeight: 600 }}>This page didn't load</h1>
+            <p style={{ marginTop: 8, fontSize: 14, color: "#6b6257" }}>
+              Something went wrong on our end. You can try refreshing or head back home.
             </p>
-            <p style={{ fontSize: 14, color: '#475569', marginTop: 6 }}>
-              We logged it automatically. Please reload the page.
-            </p>
-            <button
-              onClick={reset}
-              style={{
-                marginTop: 20,
-                background: '#0052CC',
-                color: '#fff',
-                border: 'none',
-                borderRadius: 12,
-                padding: '10px 18px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              Reload
-            </button>
+            <div style={{ marginTop: 20, display: "flex", gap: 8, justifyContent: "center" }}>
+              <button
+                onClick={() => reset()}
+                style={{
+                  padding: "8px 16px",
+                  borderRadius: 8,
+                  border: 0,
+                  background: "#1f1a12",
+                  color: "#fff",
+                  fontSize: 14,
+                  cursor: "pointer",
+                }}
+              >
+                Try again
+              </button>
+              <a
+                href="/"
+                style={{
+                  padding: "8px 16px",
+                  borderRadius: 8,
+                  border: "1px solid #d8cfc0",
+                  color: "#1f1a12",
+                  fontSize: 14,
+                  textDecoration: "none",
+                }}
+              >
+                Go home
+              </a>
+            </div>
           </div>
         </div>
       </body>

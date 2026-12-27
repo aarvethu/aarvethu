@@ -6,11 +6,11 @@
 // former copies (login/page.tsx, need-login.tsx) from drifting.
 
 export const roleHome: Record<string, string> = {
-  student: '/dashboard',
-  guide: '/guide/dashboard',
-  college: '/college/dashboard',
-  admin: '/admin/dashboard',
-  support: '/support/dashboard',
+  student: '/student/home',
+  guide: '/guide/home',
+  college: '/college',
+  admin: '/admin/overview',
+  support: '/support/inbox',
 };
 
 // User-facing names, matching nav-config.ts roleLabel.

@@ -18,6 +18,8 @@ type Handler struct {
 	// by the anonymous "Ask a Guide" capture (user-directed 2026-10-13). Shared
 	// with the session-mint bridge (OTP_EMAIL_SECRET); empty disables the check.
 	otpEmailSecret string
+	// proofs stores guide-college mapping proof files (R2); set by router.
+	proofs proofStore
 }
 
 func NewHandler(s *Service, otpEmailSecret string) *Handler {
@@ -88,6 +90,14 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Post("/guide/college-mappings", h.CreateGuideMapping)
 	r.Get("/college/guide-mappings", h.GetCollegeGuideMappings)
 	r.Post("/college/guide-mappings/{id}/verdict", h.CollegeGuideMappingVerdict)
+	// Multi-stage mapping workflow + unlisted-college requests (migration 152).
+	r.Post("/guide/college-mappings/requests", h.CreateMappingRequest)
+	r.Post("/guide/college-mappings/{id}/proof", h.UploadMappingProof)
+	r.Post("/guide/college-mappings/{id}/reply", h.ReplyMapping)
+	r.Post("/support/guide-mappings/{id}/review", h.SupportReviewMapping)
+	r.Post("/admin/guide-mappings/{id}/decide", h.AdminDecideMapping)
+	r.Post("/guide/unlisted-college-requests", h.CreateUnlistedRequest)
+	r.Get("/guide/unlisted-college-requests", h.ListUnlistedRequests)
 	r.Get("/guide-offers", h.PublicGuideOffers)
 }
 

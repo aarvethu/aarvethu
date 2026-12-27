@@ -16,6 +16,7 @@ import React, {
    useState,
 } from 'react';
 import { api, RateLimitError, MOBILE_REQUIRED_EVENT } from '@/lib/api-client';
+import { dataSource } from '@/services/config';
 import { deviceHashHeaders } from '@/lib/device-hash';
 import { hasSessionCookie } from '@/lib/session-cookie';
 import {
@@ -125,10 +126,26 @@ import {
     verifyStudentMobile: (mobile: string, otp: string) => Promise<AuthUser>;
     register: (input: RegisterInput) => Promise<AuthUser>;
     checkEmailRegistered: (email: string, role?: AuthRole) => Promise<boolean>;
+    // Local-mode demo sign-in (only shown when NEXT_PUBLIC_DATA_SOURCE=local).
+    loginDemo: (role: AuthRole) => Promise<AuthUser>;
     logout: () => Promise<void>;
     refresh: () => Promise<AuthUser | null>;
   }
  
+const DEMO_ROLE_KEY = 'aarvethu_demo_role';
+
+function makeDemoUser(role: AuthRole): AuthUser {
+  return {
+    id: `demo-${role}`,
+    email: `demo.${role}@aarvethu.local`,
+    mobile: '',
+    role,
+    name: `Demo ${role.charAt(0).toUpperCase()}${role.slice(1)}`,
+    suspended: false,
+    created_at: new Date(0).toISOString(),
+  };
+}
+
  const AuthContext = createContext<AuthContextValue | null>(null);
  
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -161,6 +178,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    useEffect(() => {
      let cancelled = false;
      let retryTimer: ReturnType<typeof setTimeout> | undefined;
+     if (dataSource === 'local') {
+       const stored = window.localStorage.getItem(DEMO_ROLE_KEY);
+       if (stored) setUser(makeDemoUser(stored as AuthRole));
+       setLoading(false);
+       return;
+     }
      if (!hasSessionCookie()) {
        setLoading(false);
        return;
@@ -310,11 +333,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return res.registered;
     }, []);
  
+    const loginDemo = useCallback(async (role: AuthRole) => {
+      const demo = makeDemoUser(role);
+      window.localStorage.setItem(DEMO_ROLE_KEY, role);
+      setUser(demo);
+      return demo;
+    }, []);
+
     const logout = useCallback(async () => {
       // setUser(null) always runs — even if the logout request 403/401s or the
       // network fails — so a failed logout never leaves ghost session UI.
       try {
-        await api<void>('/auth/logout', { method: 'POST' });
+        if (dataSource === 'local') {
+          window.localStorage.removeItem(DEMO_ROLE_KEY);
+        } else {
+          await api<void>('/auth/logout', { method: 'POST' });
+        }
       } finally {
         // GIS hygiene (user-directed 2026-10-13): drop any Google auto-select
         // state so a later One Tap/auto sign-in cannot resurrect a signed-out
@@ -338,7 +372,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    }, []);
  
    return (
-      <AuthContext.Provider value={{ user, loading, connection, requestEmailOtp, loginWithEmailOtp, loginWithGoogle, requestStudentMobile, verifyStudentMobile, register, checkEmailRegistered, logout, refresh }}>
+      <AuthContext.Provider value={{ user, loading, connection, requestEmailOtp, loginWithEmailOtp, loginWithGoogle, requestStudentMobile, verifyStudentMobile, register, checkEmailRegistered, loginDemo, logout, refresh }}>
        {children}
      </AuthContext.Provider>
    );

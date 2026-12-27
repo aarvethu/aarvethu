@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, apiErrorMessage } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
-import { Btn, Card, EmptyState, TInput } from '@/components/ui';
+import { Btn, Card, EmptyState, TInput, TSelect } from '@/components/ui';
 import { StatusBadge } from '@/components/ui/status-badge';
 
 type Profile = {
@@ -399,11 +399,11 @@ export function LearningPortal() {
               </label>
               <label className="space-y-1 text-sm">
                 <span className="font-semibold text-[#0F1B3D]">Mode</span>
-                <select className={FIELD_CLS} value={mode} onChange={(e) => setMode(e.target.value)}>
+                <TSelect className={FIELD_CLS} value={mode} onChange={(e) => setMode(e.target.value)}>
                   <option value="online">Online</option>
                   <option value="classroom">Classroom</option>
                   <option value="hybrid">Hybrid</option>
-                </select>
+                </TSelect>
               </label>
               <label className="space-y-1 text-sm">
                 <span className="font-semibold text-[#0F1B3D]">Eligibility</span>
@@ -499,14 +499,14 @@ export function LearningPortal() {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="space-y-1 text-sm sm:col-span-2">
                 <span className="font-semibold text-[#0F1B3D]">Course</span>
-                <select className={FIELD_CLS} value={offerCourse} onChange={(e) => setOfferCourse(e.target.value)}>
+                <TSelect className={FIELD_CLS} value={offerCourse} onChange={(e) => setOfferCourse(e.target.value)}>
                   <option value="">Select a published course</option>
                   {publishedCourses.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.programme} · {c.batch} (v{c.version})
                     </option>
                   ))}
-                </select>
+                </TSelect>
               </label>
               <label className="space-y-1 text-sm sm:col-span-2">
                 <span className="font-semibold text-[#0F1B3D]">Student eligibility</span>
@@ -615,7 +615,7 @@ export function LearningPortal() {
                     <div className="flex flex-wrap items-end gap-2">
                       <label className="space-y-1 text-sm">
                         <span className="font-semibold text-[#0F1B3D]">Kind</span>
-                        <select
+                        <TSelect
                           className={FIELD_CLS}
                           value={verifyId === en.id ? verifyKind : 'free'}
                           onChange={(e) => {
@@ -625,7 +625,7 @@ export function LearningPortal() {
                         >
                           <option value="free">Free enrolment</option>
                           <option value="paid">Paid enrolment</option>
-                        </select>
+                        </TSelect>
                       </label>
                       {(verifyId === en.id ? verifyKind : 'free') === 'paid' && (
                         <label className="space-y-1 text-sm">

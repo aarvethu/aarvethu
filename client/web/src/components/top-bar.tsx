@@ -24,6 +24,7 @@
   import { T } from '@/lib/tokens';
   import { I } from '@/components/ui/icons';
   import logoUrl from '@/assets/logo.webp';
+  import { roleHome } from '@/lib/roles';
 
 // Forward-declared session shape — matches the reference user object.
 // Filled in P3 when the auth hook lands.
@@ -44,13 +45,7 @@ export function TopBar({
 } = {}) {
    const router = useRouter();
 
-   const homeMap: Record<string, string> = {
-     student: '/dashboard',
-     guide: '/guide/dashboard',
-     college: '/college/dashboard',
-     admin: '/admin/dashboard',
-     support: '/support/dashboard',
-   };
+   const homeMap = roleHome;
 
    const goHome = () => {
      if (session) router.push(homeMap[session.role] || '/');
@@ -100,7 +95,7 @@ export function TopBar({
                links to /search, /compare, /cutoff-predictor and /guidelines
                dead-ended on RoleGate's "Please log in"; Colleges now points to
                the public home catalogue (user-directed, §6.1ar). */}
-           <button onClick={() => router.push('/')} className={`hidden lg:block ${linkCls}`}>
+           <button onClick={() => router.push('/colleges')} className={`hidden lg:block ${linkCls}`}>
              Colleges
            </button>
            <button onClick={() => router.push('/about')} className={`hidden lg:block ${linkCls}`}>
@@ -125,16 +120,24 @@ export function TopBar({
                className="inline-flex min-h-11 items-center justify-center text-sm font-semibold px-5 rounded-full"
                style={{ background: T.action, color: T.ink }}
              >
-               Dashboard
+               {session.role === 'student' ? 'My dashboard' : 'My workspace'}
              </button>
            ) : (
-             <button
-               onClick={onLogin}
-               className="inline-flex min-h-11 items-center justify-center text-sm font-semibold px-5 rounded-full"
-               style={{ background: T.action, color: T.ink }}
-             >
-               Log in
-             </button>
+             <>
+               <button
+                 onClick={() => router.push('/register')}
+                 className={`hidden sm:block ${linkCls}`}
+               >
+                 Register free
+               </button>
+               <button
+                 onClick={onLogin}
+                 className="inline-flex min-h-11 items-center justify-center text-sm font-semibold px-5 rounded-full"
+                 style={{ background: T.action, color: T.ink }}
+               >
+                 Sign in
+               </button>
+             </>
            )}
          </div>
        </div>
