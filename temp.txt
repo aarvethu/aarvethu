@@ -1,0 +1,720 @@
+Production Readiness & Micro-Action Audit —  client/web/  +  server/ 
+
+Read-only audit. No files changed. No migrations applied. No browser or authenticated flows run. I ran one read-only  go run ./cmd/migrate --verify  against the DB configured in  server/.env .
+
+Hard counts (measured in this session)
+
+┌─────────────────────┬────────────────────────────┬─────────────────────────────────┐
+│ Metric              │ Count                      │ Evidence                        │
+├─────────────────────┼────────────────────────────┼─────────────────────────────────┤
+│ page.tsx routes     │ 39 (32 (site), 7           │ find src/app -name page.tsx     │
+│ scanned             │ (portals))                 │                                 │
+│ In-scope routes     │ 38                         │ app/(portals)/college/[[...rest │
+│ (excluding /college │                            │ ]]/page.tsx excluded            │
+│ coming-soon)        │                            │                                 │
+│ Portal              │ 83 (student 17, guide 11,  │ portal-student.tsx:12,          │
+│ tabs/sections       │ admin 35, support 20)      │ portal-guide.tsx:12,            │
+│                     │                            │ portal-admin.tsx:24,            │
+│                     │                            │ portal-support.tsx:19           │
+│ Active source files │ 183 (screens 23, features  │ script pass                     │
+│ scanned             │ 15, components 101, site   │                                 │
+│                     │ tsx 35, portal tsx 9)      │                                 │
+│ Handler attributes  │ 792 = onClick 458,         │ script pass; +4 in dead         │
+│ scanned             │ onSubmit 7, onChange 327   │ screens/otp.tsx                 │
+│ tx() call sites     │ 121                        │ script pass                     │
+│ Distinct tx()       │ 103                        │ script pass                     │
+│ action literals     │                            │                                 │
+│ Direct action       │ 12                         │ services/index.ts:43-80         │
+│ exports             │                            │                                 │
+│ (services/index.ts) │                            │                                 │
+│ Dead files (0       │ 1 (screens/otp.tsx)        │ verified; guide-colleges.tsx,   │
+│ importers)          │                            │ ops/* are imported              │
+│ NEXT_PUBLIC_DATA_SO │ absent → defaults to       │ services/config.ts:3            │
+│ URCE in             │ "local"                    │                                 │
+│ client/web/.env     │                            │                                 │
+└─────────────────────┴────────────────────────────┴─────────────────────────────────┘
+
+Wiring classification (exact)
+
+┌─────────────────────┬────────────┬──────────────┬─────────────┬────────────────────┐
+│ Mode                │ LIVE HTTP  │ DUAL /       │ MOCKED      │ NO-OP / BROKEN     │
+│                     │            │ FALLBACK     │ LOCAL       │                    │
+├─────────────────────┼────────────┼──────────────┼─────────────┼────────────────────┤
+│ Committed config (N │ 32 site    │ 0            │ 115/115     │ 0 (but every       │
+│ EXT_PUBLIC_DATA_SOU │ routes     │              │ action      │ portal write hits  │
+│ RCE unset → local)  │            │              │ families +  │ the seed, not the  │
+│                     │            │              │ 5 portal    │ DB)                │
+│                     │            │              │ routes      │                    │
+│ With NEXT_PUBLIC_DA │ 35/115     │ 0 per-action │ 0           │ 80/115 action      │
+│ TA_SOURCE=http      │ action     │ (mode is     │             │ families; 55/83    │
+│                     │ families;  │ global, not  │             │ admin+support      │
+│                     │ 32 site    │ per-call)    │             │ sections get empty │
+│                     │ routes     │              │             │ DB                 │
+└─────────────────────┴────────────┴──────────────┴─────────────┴────────────────────┘
+
+-  tx()  dispatch supports 35 actions and returns  NOT_SUPPORTED  for 68 ( services/http/http-store.ts:196-512 , default at  :510-512 ).
+- Direct exports in live mode: 11 throw  NOT_SUPPORTED  via  pending() ,  runClaimSweep  is a silent no-op 0 ( services/index.ts:19,43-81 ).
+-  assembleDb  returns an empty DB for every role except student and guide ( services/http/http-store.ts:88 ) — admin, support (55 sections) get no data even though  role-slices.ts:55-79  fetches some slices.
+- Default fail-open:  services/config.ts:3  turns any unset/typo value into full mock mode ( local ). Production  .env  has  NEXT_PUBLIC_APP_ENV=production  and no  NEXT_PUBLIC_DATA_SOURCE .
+
+────────────────────────────────────────────────────────────────────────────────
+
+Top 15 P0 Prod Blockers
+
+┌─────┬──────────────────────────────────────────────┬────────────────────────────────┐
+│ #   │ Blocker                                      │ Evidence                       │
+├─────┼──────────────────────────────────────────────┼────────────────────────────────┤
+│ 1   │ ProtoBar is mounted unconditionally on every │ app/(portals)/providers.tsx:4, │
+│     │ portal route: role switcher, Busy/Day-1      │ 18; definition                 │
+│     │ dataset switcher, Reviewer controls, module  │ kit/shell.tsx:29-49            │
+│     │ flags                                        │                                │
+│ 2   │ Web defaults to mock mode in production:     │ services/config.ts:3; .env has │
+│     │ missing env var silently selects local seed  │ no NEXT_PUBLIC_DATA_SOURCE;    │
+│     │ store (no fail-closed)                       │ services/index.ts:17           │
+│ 3   │ Demo sign-in + demo role buttons ship in the │ app/(site)/login/page.tsx:175- │
+│     │ login bundle (render whenever mode is local) │ 186,447-469;                   │
+│     │                                              │ kit/shell.tsx:158;             │
+│     │                                              │ screens/coming-soon.tsx:7-43;  │
+│     │                                              │ screens/apply.tsx:63           │
+│ 4   │ 68 of 103 portal actions return              │ services/http/http-store.ts:51 │
+│     │ NOT_SUPPORTED in HTTP mode (all              │ 0-512; action list in §3       │
+│     │ admin/support mutations, apply submit,       │                                │
+│     │ claims, refunds, tickets, reviews, NILA KB,  │                                │
+│     │ site pages, fees, trust, module toggle)      │                                │
+│ 5   │ Admin and Support portals render an empty DB │ services/http/http-store.ts:88 │
+│     │ in HTTP mode (assembleDb returns blank for   │ ; services/http/role-slices.ts │
+│     │ non-student/non-guide; fetched slices        │ :55-79                         │
+│     │ ignored)                                     │                                │
+│ 6   │ Student application flow is broken in HTTP   │ screens/apply.tsx:17,117; serv │
+│     │ mode: application.submit /                   │ ices/http/http-store.ts:63-88, │
+│     │ application.draft.save unsupported; /apply   │ 512                            │
+│     │ reads db.colleges which is empty → "College  │                                │
+│     │ not found"                                   │                                │
+│ 7   │ Payments never reach Razorpay: checkout is a │ kit/checkout.tsx:18-22,30;     │
+│     │ local setTimeout simulation with "Reviewer   │ services/index.ts:47-51        │
+│     │ options" radio; createOrder/payAttempt throw │                                │
+│     │ NOT_SUPPORTED in HTTP                        │                                │
+│ 8   │ Refunds have no live path from student,      │ services/index.ts:57-68        │
+│     │ support or admin (requestRefund,             │                                │
+│     │ recommendRefund, decideRefund,               │                                │
+│     │ gatewayRefund, manualRefund all pending())   │                                │
+│ 9   │ Guide college request breaks at              │ services/http/http-store.ts:34 │
+│     │ Support/Admin step: guide submit is wired,   │ 5-380 (only mapping.request/re │
+│     │ but                                          │ ply/unrequest); actions in     │
+│     │ mapping.recommend/needs_info/approve/reject  │ ops/mappings.tsx;              │
+│     │ are not                                      │ services/index.ts:512          │
+│ 10  │ External admission claim write/review not    │ screens/student2.tsx:24;       │
+│     │ wired:                                       │ screens/ops/claims.tsx:37-42;  │
+│     │ claim.submit/review/approve/reject/dispute   │ server/internal/router/router. │
+│     │ all unsupported; only server sweep ticker    │ go:330                         │
+│     │ exists                                       │                                │
+│ 11  │ /prototype-map route live and linked from    │ app/(portals)/prototype-map/pa │
+│     │ public footer                                │ ge.tsx:67;                     │
+│     │                                              │ screens/public.tsx:27          │
+│ 12  │ Fake seed data ships in the client bundle    │ services/index.ts:6-8;         │
+│     │ (346-line seed with fictional                │ data/seed/index.ts:1-346;      │
+│     │ colleges/people/emails/phones imported       │ services/http/http-store.ts:11 │
+│     │ statically by both adapters)                 │                                │
+│ 13  │ NEXT_PUBLIC_OTP_MOCK_ENABLED=true in .env,   │ .env; lib/otp-mock.ts:8-9; app │
+│     │ and client defaults to true when unset       │ /(site)/verify-mobile/page.tsx │
+│     │ (sandbox text shows dev code)                │ :126;                          │
+│     │                                              │ lib/otp/dev-mode.ts:15-17      │
+│ 14  │ Portal notification bell reads the local     │ kit/shell.tsx:106-116,120;     │
+│     │ store only; server engagement.notifications  │ server writes only internal/do │
+│     │ is not read by portal shell                  │ main/v4ops/repository.go:766   │
+│     │ (showBell={false} + local Bells)             │                                │
+│ 15  │ DB schema is behind the server binary: 106   │ go run ./cmd/migrate --verify  │
+│     │ required objects missing (pending files      │ output, target_host=aws-1-ap-s │
+│     │ 139,140,142,144–151 named)                   │ outh-1.pooler.supabase.com     │
+└─────┴──────────────────────────────────────────────┴────────────────────────────────┘
+
+────────────────────────────────────────────────────────────────────────────────
+
+1. Real wiring vs mocked/local
+
+┌────────────────────────────┬─────────────────────────────┬─────────────────────────┐
+│ Surface                    │ Classification              │ Evidence                │
+├────────────────────────────┼─────────────────────────────┼─────────────────────────┤
+│ /colleges, /colleges/[id], │ LIVE HTTP (api-client /     │ features/student/search │
+│ /compare,                  │ server public-catalog)      │ .tsx:41,                │
+│ /cutoff-predictor,         │                             │ compare.tsx:46,         │
+│ /guides, /nila,            │                             │ nila.tsx:14,            │
+│ /academic-grievance,       │                             │ hooks/use-colleges.ts,  │
+│ /careers, /partner/*,      │                             │ lib/public-catalog.ts:2 │
+│ /verify, /register,        │                             │ 4,62, app/(site)/page.t │
+│ /login, /                  │                             │ sx:1-35                 │
+│ Editorial pages /about,    │ LIVE/static (no mock        │ imports scan            │
+│ /contact, /how-it-works,   │ import; legal via component │                         │
+│ /faqs, legal pages         │ s/legal-doc-page.tsx:205)   │                         │
+│ /student/* (17 tabs)       │ MOCKED LOCAL in committed   │ screens/portal-student. │
+│                            │ config; PARTIAL with http   │ tsx, services/http/http │
+│                            │ flag (only profile/guidance │ -store.ts:63-88         │
+│                            │ /grievances/claims/tickets  │                         │
+│                            │ slices; colleges/orders/ref │                         │
+│                            │ unds/KB/benefits empty)     │                         │
+│ /guide/* (11 tabs)         │ MOCKED LOCAL default;       │ services/http/http-stor │
+│                            │ PARTIAL HTTP (profile/leads │ e.ts:89-110, services/h │
+│                            │ /crm/offers/mappings/unlist │ ttp/guide-slices.ts     │
+│                            │ ed/txns; colleges + course  │                         │
+│                            │ catalogue empty)            │                         │
+│ /admin/* (35 sections)     │ MOCKED LOCAL default;       │ services/http/http-stor │
+│                            │ BROKEN/EMPTY HTTP (blank    │ e.ts:88, screens/portal │
+│                            │ DB, 0 wired mutations)      │ -admin.tsx:24-58        │
+│ /support/* (20 sections)   │ MOCKED LOCAL default;       │ services/http/http-stor │
+│                            │ BROKEN/EMPTY HTTP           │ e.ts:88, screens/portal │
+│                            │                             │ -support.tsx:19-40      │
+│ /apply/[slug]              │ MOCKED LOCAL default;       │ screens/apply.tsx:17,63 │
+│                            │ BROKEN HTTP ("College not   │ ,117; services/http/htt │
+│                            │ found" + unsupported        │ p-store.ts:67-70        │
+│                            │ submit)                     │                         │
+│ /college/*                 │ ComingSoon (out of scope,   │ app/(portals)/college/[ │
+│                            │ kept)                       │ [...rest]]/page.tsx:1-5 │
+│ /prototype-map             │ STUB/DEV                    │ app/(portals)/prototype │
+│                            │                             │ -map/page.tsx           │
+│ Dead                       │ screens/otp.tsx (0          │ screens/otp.tsx:8-19    │
+│                            │ importers, fake OTP         │                         │
+│                            │ generator: "Reviewer        │                         │
+│                            │ mailbox… No email is sent   │                         │
+│                            │ in this prototype")         │                         │
+│ Imported (contrary to      │ screens/guide-colleges.tsx  │ verified importers      │
+│ brief)                     │ ← screens/guide.tsx:18;     │                         │
+│                            │ screens/ops/* ←             │                         │
+│                            │ portal-admin.tsx:10-18,     │                         │
+│                            │ portal-support.tsx:8-16;    │                         │
+│                            │ screens/support.tsx ←       │                         │
+│                            │ portal-support.tsx:5        │                         │
+└────────────────────────────┴─────────────────────────────┴─────────────────────────┘
+
+Mode-selection defects
+- No fail-closed check in  next.config.mjs  or  config.ts .
+-  services/index.ts  statically imports both adapters → local store/seed always bundled ( services/index.ts:6-8 ).
+-  next.config.mjs:16-19  rewrite uses  NEXT_PUBLIC_API_URL  (present =  https://aarvethu.onrender.com/api ).
+
+────────────────────────────────────────────────────────────────────────────────
+
+2. Prototype chrome & dev leaks
+
+┌───────────────────────────────┬────────────────────────────────────┬───────────────┐
+│ Artifact                      │ Location                           │ State         │
+├───────────────────────────────┼────────────────────────────────────┼───────────────┤
+│ ProtoBar (role switcher,      │ kit/shell.tsx:31-49, mounted       │ Present on    │
+│ dataset switcher, Reviewer    │ app/(portals)/providers.tsx:4,18   │ all portals   │
+│ controls, module switches,    │                                    │               │
+│ parity tags switch)           │                                    │               │
+│ Dataset switcher busy/day1,   │ kit/shell.tsx:41; local store      │ Present       │
+│ Reset                         │ services/local/store.ts:15         │               │
+│                               │ (aarvethu-prototype-v4             │               │
+│                               │ localStorage)                      │               │
+│ Role switcher                 │ kit/shell.tsx:35-38                │ Present       │
+│                               │                                    │ (disabled     │
+│                               │                                    │ only in HTTP  │
+│                               │                                    │ mode)         │
+│ /prototype-map + footer link  │ app/(portals)/prototype-map/page.t │ Present       │
+│                               │ sx:67; screens/public.tsx:27       │               │
+│ Demo sign-in buttons + "Demo  │ app/(site)/login/page.tsx:447-469; │ Present when  │
+│ only" copy                    │ lib/auth-context.tsx:135-143,336-3 │ local         │
+│                               │ 40                                 │               │
+│ "Continue as demo"            │ kit/shell.tsx:158;                 │ Present       │
+│                               │ screens/coming-soon.tsx:9-32;      │               │
+│                               │ screens/apply.tsx:63               │               │
+│ Reviewer controls in Ops      │ kit/checkout.tsx:30;               │ Present       │
+│ screens                       │ screens/ops/money.tsx:43;          │               │
+│                               │ screens/student2.tsx:31,46;        │               │
+│                               │ screens/otp.tsx:18                 │               │
+│ Fake seed                     │ data/seed/index.ts:82,109,117,128, │ Bundled       │
+│ emails/phones/colleges in     │ 157,173-177; data/accounts.ts:4-11 │               │
+│ bundle                        │                                    │               │
+│ Module flags                  │ not found                          │ absent        │
+│ window.__ARV_SEED__           │                                    │               │
+│ MOCK_TXN                      │ only server mock gateway marker in │ server-side   │
+│                               │ ternal/integration/payment/service │ only          │
+│                               │ .go:82; tests e2e/external_admissi │               │
+│                               │ on_e2e_test.go:461-469             │               │
+│ OTP_MOCK_ENABLED server guard │ server/internal/platform/config/co │ OK            │
+│                               │ nfig.go:351 forces off in          │               │
+│                               │ production                         │               │
+│ QA_TEST_ACCOUNTS_ENABLED QA   │ .env (present);                    │ Present in    │
+│ allowlist                     │ lib/otp/qa-accounts.ts:10-19; prod │ client bundle │
+│                               │ warns config.go:443-444            │ (5 emails +   │
+│                               │                                    │ OTP 123456)   │
+│ cmd/seeddev guard             │ refuses ENV=production and         │ server/cmd/se │
+│                               │ non-local host without flags       │ eddev/main.go │
+│                               │                                    │ :67-109       │
+│ cmd/rzpmock guard             │ binds 127.0.0.1 only               │ server/cmd/rz │
+│                               │                                    │ pmock/main.go │
+│                               │                                    │ :699-704      │
+│ Local-disk R2 fallback        │ catalog/college_portal_service.go: │ gated         │
+│                               │ 1208-1232 requires R2 in prod      │               │
+│                               │ (config.go:453-455)                │               │
+│ "Sandbox" user copy           │ app/(site)/verify-mobile/page.tsx: │ Present       │
+│                               │ 126; app/(site)/fees/page.tsx:7    │ (client OTP   │
+│                               │                                    │ mock on)      │
+└───────────────────────────────┴────────────────────────────────────┴───────────────┘
+
+────────────────────────────────────────────────────────────────────────────────
+
+3. Micro-action inventory (by route/tab)
+
+Legend: LIVE = wired to Go+DB in HTTP mode; MOCK = local tx/seed only; BROKEN = action has no HTTP handler ( NOT_SUPPORTED /pending) or reads empty DB in HTTP; NO-OP = no backend effect.
+
+┌──────────────┬──────────────────────────┬─────┬───────────────────┬────────────────┐
+│ Route / tab  │ Main micro-actions       │ Def │ HTTP mode         │ File:line      │
+│              │                          │ aul │                   │                │
+│              │                          │ t c │                   │                │
+│              │                          │ onf │                   │                │
+│              │                          │ ig  │                   │                │
+├──────────────┼──────────────────────────┼─────┼───────────────────┼────────────────┤
+│ /student/hom │ guidance request, links  │ MOC │ LIVE (guidance.re │ student1.tsx:1 │
+│ e            │                          │ K   │ quest)            │ 5-31           │
+│ /student/app │ pay, accept offer,       │ MOC │ BROKEN            │ student1.tsx:3 │
+│ lications    │ withdraw, cancel,        │ K   │ (application.*,   │ 3-70           │
+│              │ receipt print,           │     │ requestRefund, st │                │
+│              │ correction upload,       │     │ udent.kyc.upload  │                │
+│              │ resubmit                 │     │ only)             │                │
+│ /student/ref │ read tracker             │ MOC │ BROKEN            │ student1.tsx:7 │
+│ unds         │                          │ K   │ (db.refunds       │ 1-80           │
+│              │                          │     │ empty)            │                │
+│ /student/gui │ request access switch,   │ MOC │ LIVE              │ student1.tsx:8 │
+│ dance        │ switch guide, cancel,    │ K   │ (guide.access.*,  │ 1-98           │
+│              │ review, verdict          │     │ guidance.switch/c │                │
+│              │                          │     │ ancel, guide.revi │                │
+│              │                          │     │ ew/verdict)       │                │
+│ /student/pro │ profile save, consents   │ MOC │ LIVE (student.pro │ student1.tsx:1 │
+│ file         │ switches, discard        │ K   │ file.save,        │ 01-115         │
+│              │                          │     │ consent.*)        │                │
+│ /student/kyc │ doc upload, DigiLocker   │ MOC │ LIVE upload (stud │ student1.tsx:1 │
+│              │ dialog, replace          │ K   │ ent.kyc.upload,   │ 16-127         │
+│              │                          │     │ multipart)        │                │
+│ /student/pas │ print buttons only       │ MOC │ print only (no    │ student1.tsx:1 │
+│ sport,       │                          │ K   │ data source)      │ 28-150         │
+│ /student-id  │                          │     │                   │                │
+│ /student/my- │ external claim           │ MOC │ BROKEN            │ student2.tsx:2 │
+│ campus       │ submit/dispute, benefits │ K   │ (claim.submit,    │ 4-50           │
+│              │ claim, certificates      │     │ claim.dispute,    │                │
+│              │                          │     │ benefit.claim)    │                │
+│ /student/gri │ file grievance,          │ MOC │ LIVE (grievance.s │ student2.tsx:5 │
+│ evances      │ escalate, reopen,        │ K   │ ubmit/escalate/re │ 1-68           │
+│              │ evidence upload          │     │ open)             │                │
+│ /student/sup │ create ticket, SLA claim │ MOC │ BROKEN            │ student2.tsx:6 │
+│ port         │                          │ K   │ (ticket.create,   │ 9-78           │
+│              │                          │     │ sla.claim)        │                │
+│ /student/nil │ ask (local KB array),    │ MOC │ BROKEN            │ student2.tsx:7 │
+│ a            │ human handoff, language  │ K   │ (nila.handoff; KB │ 9-92           │
+│              │ switch                   │     │ is seed array,    │                │
+│              │                          │     │ not server KB)    │                │
+│ /student/dat │ static lists             │ sta │ static            │ student2.tsx:9 │
+│ es,          │                          │ tic │                   │ 3-95           │
+│ /schemes,    │                          │     │                   │                │
+│ /guidelines  │                          │     │                   │                │
+│ /student/car │ hub apply/enrol/claims   │ MOC │ BROKEN (hub.*)    │ student2.tsx:9 │
+│ eer, /studen │                          │ K ( │                   │ 8-108          │
+│ t/learning   │                          │ fla │                   │                │
+│              │                          │ g-g │                   │                │
+│              │                          │ ate │                   │                │
+│              │                          │ d)  │                   │                │
+│ /guide/home, │ reads, referral          │ MOC │ PARTIAL (reads;   │ guide.tsx:27-3 │
+│ /tasks,      │ create/copy, SLA ack     │ K   │ sla.task.ack, gui │ 9,111-167      │
+│ /wallet,     │                          │     │ de.referral.creat │                │
+│ /earnings,   │                          │     │ e BROKEN)         │                │
+│ /profile     │                          │     │                   │                │
+│ /guide/verif │ agreement checkbox, doc  │ MOC │ LIVE (agreement/k │ guide.tsx:40-5 │
+│ ication      │ upload/replace,          │ K   │ yc/location/submi │ 5 (wired in ht │
+│              │ location,                │     │ t/resubmit)       │ tp-store.ts:20 │
+│              │ submit/resubmit          │     │                   │ 7-248)         │
+│ /guide/leads │ acquire lead (credits),  │ MOC │ BROKEN            │ guide.tsx:56-7 │
+│              │ share contact,           │ K   │ acquireLead       │ 5; services/in │
+│              │ search/filter/sort       │     │ pending; lead.sha │ dex.ts:43-45   │
+│              │                          │     │ re_contact LIVE   │                │
+│ /guide/crm   │ stage, follow-up, bulk   │ MOC │ LIVE (crm.,       │ guide.tsx:76-1 │
+│              │ follow-up, note,         │ K   │ actas.)           │ 10; http-store │
+│              │ complete, act-as         │     │                   │ .ts:250-340    │
+│ /guide/offer │ send offer, proof        │ MOC │ offer.withdraw    │ guide.tsx:139- │
+│ s            │ upload, withdraw         │ K   │ LIVE; send/proof  │ 150            │
+│              │                          │     │ BROKEN            │                │
+│ /guide/colle │ picker, 3-pending lock,  │ MOC │ mapping.request/r │ guide-colleges │
+│ ges          │ cooldown/dup guards,     │ K   │ eply,             │ .tsx:185-278;  │
+│              │ proof ≤5MB, note,        │     │ unlisted.request  │ mapping-action │
+│              │ pledge, unlisted         │     │ LIVE              │ s.ts:1-101     │
+│              │ request, reply           │     │                   │                │
+│ /guide/exter │ ClaimForm                │ MOC │ BROKEN            │ guide.tsx:155- │
+│ nal          │                          │ K   │ (claim.submit)    │ 161            │
+│ /admin/overv │ KPI, queues, charts +    │ MOC │ BROKEN (empty DB) │ admin1.tsx:38- │
+│ iew,         │ range/series toggles,    │ K   │                   │ 66; kit/charts │
+│ /analytics   │ CSV                      │     │                   │ .tsx:20-105    │
+│ /admin/appli │ table, bulk expire,      │ MOC │ BROKEN (applicati │ admin1.tsx:67- │
+│ cations      │ drawer                   │ K   │ on.expire.bulk)   │ 76             │
+│ /admin/relea │ module switches (default │ MOC │ BROKEN            │ admin1.tsx:99- │
+│ ses          │ OFF)                     │ K   │ (module.toggle)   │ 106; server mi │
+│              │                          │     │                   │ grations/140:1 │
+│              │                          │     │                   │ 2              │
+│ /admin/users │ create/edit/suspend/dele │ MOC │ BROKEN (staff.*)  │ admin1.tsx:107 │
+│              │ te staff                 │ K   │                   │ -116           │
+│ /admin/login │ tables/CSV               │ MOC │ BROKEN (empty DB) │ admin1.tsx:117 │
+│ -attempts,   │                          │ K   │                   │ -122;          │
+│ /audit-log,  │                          │     │                   │ ops/desk2.tsx  │
+│ /incidents   │                          │     │                   │                │
+│ /admin/compa │ save company profile     │ MOC │ BROKEN            │ admin1.tsx:123 │
+│ ny           │                          │ K   │ (company.save)    │ -131           │
+│ /admin/partn │ review/recommend/decide, │ MOC │ BROKEN (kyc.*,    │ ops/partners.t │
+│ er-requests, │ KYC verify/reject,       │ K   │ contract.* etc.)  │ sx             │
+│ /partner-kyc │ publish                  │     │                   │                │
+│ ,            │                          │     │                   │                │
+│ /publication │                          │     │                   │                │
+│ /admin/colle │ add/edit/verify/publish/ │ MOC │ BROKEN            │ ops/colleges.t │
+│ ges, /suppor │ suspend/restore/classify │ K   │ (college.*)       │ sx:117-135     │
+│ t/colleges   │ /delete/bank/bulk        │     │                   │                │
+│ /admin/mappi │ recommend/needs-info/app │ MOC │ BROKEN (mapping.* │ ops/mappings.t │
+│ ng-requests, │ rove/reject + cooldown   │ K   │ except            │ sx:15-72       │
+│ /support/map │                          │     │ request/reply)    │                │
+│ ping-request │                          │     │                   │                │
+│ s            │                          │     │                   │                │
+│ /admin/guide │ recommend/approve/correc │ MOC │ BROKEN (guide.app │ ops/guides.tsx │
+│ -verificatio │ tion/reject/bulk, guide  │ K   │ rove/reject/corre │ :14-62         │
+│ n, /support/ │ CRUD                     │     │ ction/create/edit │                │
+│ guide-verifi │                          │     │ /delete)          │                │
+│ cation, /sup │                          │     │                   │                │
+│ port/guides  │                          │     │                   │                │
+│ /admin/payme │ approve/reject refund,   │ MOC │ BROKEN (all       │ ops/money.tsx: │
+│ nts,         │ retry, webhook replay,   │ K   │ pending() +       │ 12-109         │
+│ /payouts, /s │ manual refund, payout    │     │ payout.*,         │                │
+│ upport/refun │ approve/settle, dispute  │     │ refund.retry, dis │                │
+│ ds, /support │ recommend                │     │ pute.recommend)   │                │
+│ /disputes    │                          │     │                   │                │
+│ /admin/exter │ sweep button, step-1     │ MOC │ BROKEN (claim.*); │ ops/claims.tsx │
+│ nal-admissio │ recommend,               │ K   │ server sweep      │ :17-47         │
+│ ns, /support │ approve/reject, dispute  │     │ exists            │                │
+│ /external-ad │ uphold/dismiss, claim    │     │                   │                │
+│ missions     │ clock                    │     │                   │                │
+│ /admin/ticke │ resolve tickets, macros, │ MOC │ BROKEN (ticket.*, │ ops/desk.tsx:1 │
+│ ts, /sla,    │ SLA policy/remedy,       │ K   │ sla.*,            │ 4-126          │
+│ /grievances, │ grievance triage, review │     │ grievance.* ops,  │                │
+│ /reviews,    │ moderation, handoff      │     │ review.*,         │                │
+│ /handoffs,   │ reply/close              │     │ handoff.*)        │                │
+│ /support/*   │                          │     │                   │                │
+│ /admin/site- │ KB save/publish/reject,  │ MOC │ BROKEN            │ ops/desk2.tsx  │
+│ pages,       │ page                     │ K   │ (nila.kb.*,       │                │
+│ /nila,       │ draft/publish/discard,   │     │ sitepage.*,       │                │
+│ /sponsor,    │ campaign review,         │     │ campaign.*,       │                │
+│ /students,   │ suspend/restore student  │     │ student.*)        │                │
+│ /handoffs    │                          │     │                   │                │
+│ /admin/catal │ categories, course defs, │ MOC │ BROKEN            │ admin2.tsx:1-1 │
+│ og, /growth, │ schema fields, growth    │ K   │ (category.*,      │ 23             │
+│ /pricing,    │ levels/metrics           │     │ course.*,         │                │
+│ /trust,      │ (sum=100), pricing, fees │     │ schema.*,         │                │
+│ /contracts,  │ publish, trust weights   │     │ growth.*,         │                │
+│ /partners    │ (=100), contracts,       │     │ pricing.save,     │                │
+│              │ landing partners/hero,   │     │ fees.publish,     │                │
+│              │ hub approve              │     │ trust.save,       │                │
+│              │                          │     │ contract.*,       │                │
+│              │                          │     │ landing.*, hub.*) │                │
+│ /apply/[slug │ course radio,            │ MOC │ BROKEN (applicati │ apply.tsx:63-1 │
+│ ] (5 steps)  │ eligibility, details,    │ K   │ on.draft.save, ap │ 17,155-245     │
+│              │ draft save, doc upload,  │     │ plication.submit, │                │
+│              │ submit+pay               │     │ checkout)         │                │
+│ /login       │ student Google,          │ LIV │ LIVE (demo shown  │ login/page.tsx │
+│              │ email/OTP, partner tabs, │ E + │ only if local)    │ :102-220,430-4 │
+│              │ institutional email      │ dem │                   │ 69             │
+│              │ inline, dev/QA code,     │ o b │                   │                │
+│              │ demo buttons             │ loc │                   │                │
+│              │                          │ k   │                   │                │
+│ /register, / │ forms, OTP field, mobile │ LIV │ LIVE (server e2e) │ hooks/use-inli │
+│ verify-mobil │ OTP, partner application │ E   │                   │ ne-email-otp.t │
+│ e, /partner* │ /invite/correct          │     │                   │ s, app/api/aut │
+│              │                          │     │                   │ h/*, server/in │
+│              │                          │     │                   │ ternal/domain/ │
+│              │                          │     │                   │ identity/handl │
+│              │                          │     │                   │ er.go:403-420  │
+│ Public searc │ search Enter/click (not  │ LIV │ LIVE              │ features/stude │
+│ h/compare/cu │ debounced), filters,     │ E   │                   │ nt/search.tsx: │
+│ toff/guides/ │ sort, pagination         │     │                   │ 55-200; compar │
+│ NILA         │ (relevance, page state), │     │                   │ e.tsx:557; cut │
+│              │ compare tray, cutoff     │     │                   │ off-predictor/ │
+│              │ check                    │     │                   │ page.tsx:45-80 │
+│              │                          │     │                   │ ;              │
+│              │                          │     │                   │ nila.tsx:49-60 │
+└──────────────┴──────────────────────────┴─────┴───────────────────┴────────────────┘
+
+UX / control hygiene flags
+
+┌───────────────┬───────────────────────────────────────────────┬────────────────────┐
+│ Item          │ Result                                        │ Evidence           │
+├───────────────┼───────────────────────────────────────────────┼────────────────────┤
+│ Native        │ 0 found (shadcn Select/TSelect/SearchSelect   │ grep               │
+│ <select>      │ only)                                         │                    │
+│ Table search  │ 250 ms, client-side only (no server           │ kit/table.tsx:38-4 │
+│ debounce      │ pagination)                                   │ 1                  │
+│ Public search │ none; explicit Search button / Enter          │ features/student/s │
+│ debounce      │                                               │ earch.tsx:195-198  │
+│ Server-side   │ no; useColleges returns up to 100 and tables  │ features/student/s │
+│ pagination    │ slice locally                                 │ earch.tsx:56,74; k │
+│               │                                               │ it/table.tsx:41,60 │
+│ / focuses     │ only when keyboard prop set                   │ kit/table.tsx:45-5 │
+│ table search  │                                               │ 3                  │
+│ Cmd+K         │ Admin/Support header button opens section     │ kit/shell.tsx:96-1 │
+│               │ chooser                                       │ 46                 │
+│ File pickers  │ accept + size check client (PDF/JPG/PNG, 5    │ kit/ui.tsx:141-148 │
+│               │ MB); server magic-byte + 5 MB for proofs      │                    │
+│               │ (dec31.go:430-448), 10 MB KYC                 │                    │
+│               │ (router.go:114-121)                           │                    │
+│ CSV export    │ 36 table call sites                           │ grep               │
+│ Print /       │ window.print()                                │ student1.tsx:70,12 │
+│ receipt /     │                                               │ 8,145              │
+│ passport      │                                               │                    │
+│ Clipboard     │ copy link (public profile), copy referral     │ college-profile-cl │
+│               │                                               │ ient.tsx:137,175;  │
+│               │                                               │ guide.tsx:166      │
+│ Error codes   │ portal toasts show Code <CODE>; public        │ http-store.ts:502- │
+│               │ api-client shows incident ref on 5xx; generic │ 507; lib/api-clien │
+│               │ fallback only where code absent               │ t.ts:127-160       │
+│ Double-submit │ absent in portal actions (async tx() not      │ kit/checkout.tsx:2 │
+│ protection    │ awaited by buttons; Checkout pay button not   │ 0-22; screens      │
+│               │ disabled during busy phase from click)        │ onClick            │
+│ ROLE_MISMATCH │ handled in login; login redirects wrong role  │ login/page.tsx:117 │
+│ redirect w/   │ from user.role                                │ -123               │
+│ actualRole    │                                               │                    │
+│ Suspended     │ login/refresh blocked; portal displays Locked │ guide.tsx:22-26; i │
+│ screen        │ for guides; no mid-session block              │ dentity/service.go │
+│               │                                               │ :418               │
+│ Layout flags  │ inputs use bg-background/aur-*; not visually  │ not viewed         │
+│               │ verified (no browser run)                     │                    │
+└───────────────┴───────────────────────────────────────────────┴────────────────────┘
+
+────────────────────────────────────────────────────────────────────────────────
+
+4. Cross-role handoff matrix
+
+┌─────────────────────┬─────────┬────────────────────────────────────────────────────┐
+│ Flow                │ Status  │ Exact break point / evidence                       │
+├─────────────────────┼─────────┼────────────────────────────────────────────────────┤
+│ 1. Auth Student     │ READY   │ app/api/auth/google/mint/route.ts:77;              │
+│ Google, email OTP,  │ (server │ app/api/auth/email/otp/{request,verify}/route.ts;  │
+│ partner OTP,        │ + web   │ server/internal/domain/identity/handler.go:403-420 │
+│ free-mail block,    │ login), │ ; logout handler.go:170-188, service.go:443;       │
+│ ROLE_MISMATCH,      │ PARTIAL │ suspended check only at login/refresh              │
+│ logout revokes      │ for sus │ service.go:418, not per request                    │
+│ refresh, suspended  │ pended  │ (middleware/auth.go:18-90). In committed default   │
+│ login               │ mid-ses │ config the web login uses MOCKED demo roles.       │
+│                     │ sion    │                                                    │
+│ 2. College          │ PARTIAL │ Server routes exist                                │
+│ lifecycle SSOT      │         │ (/admin/colleges/{id}/{verify,publish,suspend},    │
+│ Admin create/edit/v │         │ router.go:367-369); admin portal writes are BROKEN │
+│ erify/publish/suspe │         │ (empty DB + unsupported actions,                   │
+│ nd → public         │         │ http-store.ts:88,512); public read side is LIVE    │
+│ /colleges, search,  │         │ (features/student/search.tsx,                      │
+│ compare, apply,     │         │ lib/public-catalog.ts).                            │
+│ guide picker        │         │                                                    │
+│ 3. Student          │ MISSING │ screens/apply.tsx:17,117; kit/checkout.tsx:18-22;  │
+│ application +       │ (portal │ server payment routes +                            │
+│ Razorpay £15        │ ) /     │ migrations/151_razorpay_gateway.sql; RAZORPAY_MODE │
+│                     │ server  │ absent from server/.env so dev boot would pick     │
+│                     │ endpoin │ mock (production payments/config.go:61,135 fails   │
+│                     │ ts      │ closed).                                           │
+│                     │ exist   │                                                    │
+│ 4. Refunds Support  │ MISSING │ services/index.ts:57-68 pending();                 │
+│ recommends, Super   │         │ ops/money.tsx:39-43; server                        │
+│ Admin decides (60%, │         │ /refunds/{id}/recommend, PATCH /admin/refunds/{id} │
+│ null admission %,   │         │ present. 30-day floor and 60% rules only in local  │
+│ 30-day floor)       │         │ domain/rules.ts.                                   │
+│ 5. Guide college    │ PARTIAL │ Guide stage wired (http-store.ts:345-385;          │
+│ request multi-stage │         │ guide-colleges.tsx:185-278); Support/Admin         │
+│ picker + 3-pending  │         │ mapping.* review not wired                         │
+│ + cooldown + dup +  │         │ (ops/mappings.tsx:50-71); server                   │
+│ proof + adaptive    │         │ /admin/guide-mappings/{id}/decide, /support/...    │
+│ note + pledge +     │         │ routes exist; guards duplicated client-side        │
+│ reply + unlisted    │         │ mapping-actions.ts:49-100.                         │
+│ 6. External         │ PARTIAL │ Server sweep/timer                                 │
+│ admission claim     │         │ internal/domain/v4ops/dec31.go:351-400,452-470,    │
+│ 500-credit reserve, │         │ router.go:330-332; portal submit/review BROKEN     │
+│ proof, unchecked    │         │ (student2.tsx:24, ops/claims.tsx:37-42); sponsor   │
+│ declaration, Day    │         │ click tables store student_id for dedup            │
+│ 3/6/7 sweep,        │         │ (migrations/057:23, 117:59,65), not a public       │
+│ support verify,     │         │ ledger.                                            │
+│ dispute, admin      │         │                                                    │
+│ resolve, ledger     │         │                                                    │
+│ 7. Care & Knowledge │ MIXED   │ Grievance student submit live;                     │
+│ tickets,            │         │ tickets/reviews/questions/NILA KB/site             │
+│ grievances,         │         │ pages/fees/trust/module toggle BROKEN in HTTP;     │
+│ reviews, questions, │         │ portal NILA uses seed KB (student2.tsx:79-92) vs   │
+│ NILA KB, site pages │         │ public NILA live API                               │
+│ / fee schedule v2,  │         │ (features/student/nila.tsx:14-60); server trust    │
+│ trust =100, module  │         │ sum=100 checked internal/admin/trust.go:276-277;   │
+│ flags default OFF   │         │ module releases default false migrations/140:12;   │
+│                     │         │ server routes /site-pages/publish,                 │
+│                     │         │ /admin/module-releases/{key} exist.                │
+│ 8. Audit &          │ PARTIAL │ Server audit append-only wall                      │
+│ notifications 1     │         │ migrations/096:66-68; audit writes in 12 domain    │
+│ append-only audit   │         │ files; server notifications written                │
+│ row per mutation +  │         │ v4ops/repository.go:766 and /api/notifications     │
+│ matching role badge │         │ registered (engagement/handler.go:36); portal bell │
+│                     │         │ uses local store (kit/shell.tsx:106-116) and       │
+│                     │         │ showBell={false} (:120); local-mode mutations      │
+│                     │         │ write local audit only.                            │
+└─────────────────────┴─────────┴────────────────────────────────────────────────────┘
+
+────────────────────────────────────────────────────────────────────────────────
+
+5. Production infra, security & launch gaps
+
+┌────────┬─────────┬─────────────────────────────────────────────────────────────────┐
+│ Area   │ Result  │ Evidence                                                        │
+├────────┼─────────┼─────────────────────────────────────────────────────────────────┤
+│ Auth c │ PASS    │ identity/service.go:489-506 (HttpOnly, Secure: isProduction,    │
+│ ookies │         │ SameSite=Lax); CSRF cookie readable by design csrf.go:139-145   │
+│ HttpOn │         │                                                                 │
+│ ly/Sec │         │                                                                 │
+│ ure/Sa │         │                                                                 │
+│ meSite │         │                                                                 │
+│ CORS   │ PASS    │ middleware/cors.go:16-38; default CORS_ORIGINS in config.go     │
+│ strict │         │ (dev localhost). Not verified for prod value.                   │
+│ allowl │         │                                                                 │
+│ ist,   │         │                                                                 │
+│ no *   │         │                                                                 │
+│ CSRF d │ PASS    │ middleware/csrf.go:51,121-145; client sends X-CSRF-Token        │
+│ ouble- │         │ lib/api-client.ts:176-183                                       │
+│ submit │         │                                                                 │
+│ enforc │         │                                                                 │
+│ ed     │         │                                                                 │
+│ Securi │ PASS on │ middleware/security_headers.go:8-18; missing on Next.js app (no │
+│ ty hea │ API     │ headers config for CSP/HSTS/XFO in next.config.mjs)             │
+│ ders C │ only    │                                                                 │
+│ SP/HST │         │                                                                 │
+│ S/XFO  │         │                                                                 │
+│ robots │ PARTIAL │ next.config.mjs:45-61 covers /api, /admin, /college, /support,  │
+│ noinde │         │ /apply, /login, /compare…; missing /student/:path*,             │
+│ x on p │         │ /guide/:path*, /prototype-map. public/robots.txt allows all.    │
+│ ortals │         │ Page-level robots:{index:false} on                              │
+│        │         │ student/guide/admin/support/apply/prototype-map; missing on     │
+│        │         │ /college (page.tsx has no metadata).                            │
+│ Pendin │ FAIL    │ migrate --verify: 106 missing objects; names pending            │
+│ g migr │         │ 139,140,142,144–151 (hint list).                                │
+│ ations │         │                                                                 │
+│ distri │ UNKNOWN │ migrations/154 keeps unmatched rows NULL, adds indexes :79-82;  │
+│ cts/ci │         │ did not count unmatched rows.                                   │
+│ ties b │         │                                                                 │
+│ ackfil │         │                                                                 │
+│ l      │         │                                                                 │
+│ fee_sc │ UNKNOWN │ fee_schedule only referenced in 081/082/152; no v2 row verified │
+│ hedule │ /ABSENT │ in DB.                                                          │
+│ v2 pub │         │                                                                 │
+│ lished │         │                                                                 │
+│ gatewa │ PASS    │ migrations/151:25,210-212                                       │
+│ y_orde │         │                                                                 │
+│ rs amo │         │                                                                 │
+│ unt_pa │         │                                                                 │
+│ ise %  │         │                                                                 │
+│ 100 =  │         │                                                                 │
+│ 0      │         │                                                                 │
+│ gatewa │ PARTIAL │ constraint allows >= 0 (migrations/151:90)                      │
+│ y_refu │         │                                                                 │
+│ nds >  │         │                                                                 │
+│ 0      │         │                                                                 │
+│ RLS co │ Manual  │ server/cmd/rls_test/main.go:1-30; tables FORCE RLS in           │
+│ verage │ gate    │ migrations (e.g. 151:155-158)                                   │
+│        │ exists; │                                                                 │
+│        │ not run │                                                                 │
+│ Sweeps │ PASS    │ router.go:330-346 starts RunExternalSweep + RunSLASweep,        │
+│ + grac │ (code)  │ cancels in returned shutdown; sponsor sweep                     │
+│ eful s │         │ catalog.fn_sponsor_campaign_sweep db/schema.go:282              │
+│ hutdow │         │                                                                 │
+│ n      │         │                                                                 │
+│ Search │ PASS (p │ migrations/010_indexes.sql, 065, 154:79-82; not                 │
+│ /filte │ artial) │ EXPLAIN-verified                                                │
+│ r inde │         │                                                                 │
+│ xes    │         │                                                                 │
+│ Rate l │ PASS    │ middleware/ratelimit.go; public/strict/internal classes         │
+│ imitin │         │                                                                 │
+│ g      │         │                                                                 │
+│ Reques │ PASS    │ middleware/request_id.go, logger.go; client sends X-Request-ID  │
+│ t ID + │         │ api-client.ts:182                                               │
+│ struct │         │                                                                 │
+│ ured   │         │                                                                 │
+│ logs   │         │                                                                 │
+│ /healt │ PASS;   │ router.go:124-135; no /ready route found                        │
+│ hz     │ /ready  │                                                                 │
+│        │ MISSING │                                                                 │
+│ error. │ PRESENT │ app/error.tsx, app/global-error.tsx (standalone),               │
+│ tsx /  │         │ app/not-found.tsx; error pages show no incident reference       │
+│ global │         │                                                                 │
+│ -error │         │                                                                 │
+│ .tsx / │         │                                                                 │
+│ not-fo │         │                                                                 │
+│ und.ts │         │                                                                 │
+│ x      │         │                                                                 │
+│ robots │ robots  │ public/robots.txt; no sitemap.ts(x)                             │
+│ .txt / │ only;   │                                                                 │
+│ sitema │ no      │                                                                 │
+│ p.xml  │ sitemap │                                                                 │
+│        │ route/f │                                                                 │
+│        │ ile     │                                                                 │
+│        │ (API /c │                                                                 │
+│        │ olleges │                                                                 │
+│        │ /sitema │                                                                 │
+│        │ p       │                                                                 │
+│        │ exists) │                                                                 │
+│ Public │ FAIL    │ 27/32 (site) page routes have no own metadata/generateMetadata  │
+│ OG/can │         │ (inherit site defaults): list includes /about, /colleges        │
+│ onical │         │ disabled? no; see script output. Only / and a few leaves define │
+│ metada │         │ canonical/OG.                                                   │
+│ ta     │         │                                                                 │
+│ Server │ PARTIAL │ BANK_ENCRYPTION_KEY, R2 required in prod config.go:450-455;     │
+│ prod f │         │ Razorpay requiredness commented out config.go:456-458 (but      │
+│ ail-cl │         │ payments/config.go:61,135 refuses missing/mock when             │
+│ osed   │         │ ENV/APP_ENV=production). server/.env sets ENV (value not        │
+│        │         │ printed; verify shows env: development) and points to Supabase  │
+│        │         │ pooler.                                                         │
+│ Requir │ —       │ Postgres DB_DSN/DB_MAINT_DSN; JWT_SECRET; CORS_ORIGINS; R2_ACCO │
+│ ed     │         │ UNT_ID/R2_ACCESS_KEY/R2_SECRET_KEY/R2_BUCKET/R2_ENDPOINT;       │
+│ prod   │         │ BANK_ENCRYPTION_KEY; VALKEY_*;                                  │
+│ env    │         │ RAZORPAY_MODE/KEY_ID/KEY_SECRET/WEBHOOK_SECRET (+ _PREVIOUS for │
+│ vars c │         │ rotation); SMTP_*; OTP_EMAIL_SECRET;                            │
+│ heckli │         │ OTP_STORE_BACKEND/OTP_VALKEY_URL/OTP_VALKEY_TOKEN;              │
+│ st     │         │ NEXT_PUBLIC_API_URL; NEXT_PUBLIC_SITE_URL;                      │
+│        │         │ NEXT_PUBLIC_GOOGLE_CLIENT_ID(S); Firebase                       │
+│        │         │ NEXT_PUBLIC_FIREBASE_*; API_INTERNAL_URL;                       │
+│        │         │ NEXT_PUBLIC_DATA_SOURCE=http (currently missing); set           │
+│        │         │ NEXT_PUBLIC_OTP_MOCK_ENABLED=false,                             │
+│        │         │ QA_TEST_ACCOUNTS_ENABLED=false after QA.                        │
+│ Error  │ GAP     │ role-slices.ts:55-79 .catch(() => empty);                       │
+│ swallo │         │ v4ops/wave6.go:382,441,509,572,822 _, _ = tx.Exec(...)          │
+│ wing   │         │ notification inserts ignore errors                              │
+│ Mobile │ OK      │ No client/<demo> touched; E2E_VIDEO_SCRATCHPAD.md untouched     │
+│ / demo │         │                                                                 │
+│ exclus │         │                                                                 │
+│ ion    │         │                                                                 │
+└────────┴─────────┴─────────────────────────────────────────────────────────────────┘
+
+────────────────────────────────────────────────────────────────────────────────
+
+P1 — Missing / broken micro-actions (exact list)
+
+1.  application.submit ,  application.draft.save ,  application.*  transitions in HTTP ( http-store.ts:510-512 ).
+2. Checkout:  createOrder ,  payAttempt , real Razorpay modal, webhook/verify; replace simulated "Reviewer options" ( kit/checkout.tsx:20-32 ;  services/index.ts:47-51 ).
+3. Refund chain:  requestRefund ,  recommendRefund ,  decideRefund ,  gatewayRefund ,  manualRefund ,  refund.retry .
+4. Lead acquire ( acquireLead ) and sponsor click ( sponsorClick ),  grantOnce .
+5. All admin/support mutations (68 unsupported  tx  actions listed in §3), including  college.* ,  mapping.*  ops,  guide.*  ops,  ticket.* ,  sla.* ,  grievance.*  ops,  review.* ,  handoff.* ,  claim.* ,  payout.* ,  dispute.recommend ,  nila.kb.* ,  sitepage.* ,  fees.publish ,  pricing.save ,  trust.save ,  contract.* ,  growth.* ,  category.* ,  course.* ,  schema.* ,  trust ,  staff.* ,  module.toggle ,  company.save ,  landing.* ,  hub.* ,  campaign.* ,  student.suspend/restore ,  question.raise ,  category.* .
+6. Server data slices loaded but never mapped into  assembleDb  for admin/support ( role-slices.ts  vs  http-store.ts:88 ); support:queues and admin:* not consumed.
+7. Portal NILA: replace seed  db.kb  with  /student/nila/ask  +  /student/nila/unanswered  (public page already live).
+8. Portal notifications: use  /api/notifications  +  useReadAll  instead of local  db.notifications ; portal shell passes  showBell={false}  ( kit/shell.tsx:120 ).
+9. PublicShell logout button uses local  tx("logout")  +  setRole("guest")  ( screens/public.tsx:52 ); in HTTP mode it does nothing — must call  useAuth().logout() .
+10. Suspended account blocked only at login/refresh; add per-request suspended check in auth middleware or short access TTL decision ( identity/service.go:418 ;  middleware/auth.go ).
+11. College Partner route metadata/noindex ( app/(portals)/college/[[...rest]]/page.tsx  no metadata) — only header noindex exists.
+12. Add  /ready  endpoint (only  /healthz ).
+13. Real  /sitemap.xml  route.
+14. Search debounce/server pagination for  /colleges  (currently fetches 100 then client-filters/slices;  features/student/search.tsx:56,74 ).
+15. Double-submit guards on all portal buttons and checkout pay button.
+
+P2 — Polish / infra
+
+1. Remove  ProtoBar , Reviewer controls, dataset switcher,  /prototype-map  + footer link, demo sign-in/demo role buttons,  screens/otp.tsx ,  screens/coming-soon.tsx  demo actions.
+2. Fail closed when  NEXT_PUBLIC_DATA_SOURCE  is unset in production (build-time guard) and lazy/dynamic-load the local adapter so  data/seed  + QA account list never ship in the bundle.
+3. Fix  unit  of  robots /X-Robots-Tag gaps ( /student ,  /guide ,  /prototype-map ).
+4.  gateway_refunds amount_paise >= 1  check (currently  >= 0 ,  migrations/151:90 ).
+5. Seed  NEXT_PUBLIC_OTP_MOCK_ENABLED=false , remove default  true  in  lib/otp-mock.ts:8-9 , quarantine QA allowlist from client bundle.
+6. Add CSP/HSTS/XFO headers for Next.js responses (only Go middleware has them).
+7. Per-leaf  metadata /OG/canonical on 27  (site)  routes.
+8. Error boundaries should surface  X-Request-Id  / incident reference.
+9. Replace  .catch(() => empty)  in  role-slices.ts  and ignored  Exec  error returns in  wave6.go  with logged errors.
+10. Verify unmatched rows from  154_v4_districts_cities_backfill.sql  (NULL kept) and count them.
+11. Confirm  fee_schedule  published version vs client  currentFees  (no v2 row found in migrations).
+12. Apply the 11+ pending migrations (139–151 etc.) before any deploy (pending  --verify  failed with 106 objects missing).
+13. UI visual pass (desktop 1440×900 and mobile 390×844) was not done — layout/contrast/inputs not visually verified.

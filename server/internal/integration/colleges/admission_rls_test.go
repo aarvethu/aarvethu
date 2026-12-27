@@ -4,6 +4,7 @@ package colleges_test
 
 import (
 	"context"
+	"strings"
 	"os"
 	"testing"
 	"time"
@@ -102,4 +103,44 @@ func TestAdmissionPublicReadFollowsIsPublished(t *testing.T) {
 	if unpubVisible != 0 {
 		t.Errorf("unpublished verified_partner admission visible rows = %d, want 0", unpubVisible)
 	}
+}
+
+// TestReferenceCatalogEndpoints pins the Slice-0 public reference reads:
+// GET /api/reference/districts and /api/reference/cities return the canonical
+// districts/cities seeded by migration 154, and /api/reference/listing-types
+// returns the college_listing_type enum values read from the live DB.
+func TestReferenceCatalogEndpoints(t *testing.T) {
+	s := harness.Start(t)
+
+	districts := s.Do(t, "GET", "/api/reference/districts", nil)
+	if districts.Status != 200 {
+		t.Fatalf("GET /api/reference/districts want 200, got %d %s", districts.Status, districts.Body)
+	}
+	if !strings.Contains(string(districts.Body), `"items":[{`) || !strings.Contains(string(districts.Body), `"state":"Karnataka"`) {
+		t.Fatalf("districts body missing canonical seed rows: %s", trunc(t, string(districts.Body), 300))
+	}
+
+	cities := s.Do(t, "GET", "/api/reference/cities?district=Bengaluru%20Urban", nil)
+	if cities.Status != 200 {
+		t.Fatalf("GET /api/reference/cities want 200, got %d %s", cities.Status, cities.Body)
+	}
+	if !strings.Contains(string(cities.Body), `"district":"Bengaluru Urban"`) {
+		t.Fatalf("cities body missing Bengaluru Urban rows: %s", trunc(t, string(cities.Body), 300))
+	}
+
+	listing := s.Do(t, "GET", "/api/reference/listing-types", nil)
+	if listing.Status != 200 {
+		t.Fatalf("GET /api/reference/listing-types want 200, got %d %s", listing.Status, listing.Body)
+	}
+	if !strings.Contains(string(listing.Body), "verified_partner") || !strings.Contains(string(listing.Body), "information_listing") {
+		t.Fatalf("listing-types body missing enum values: %s", listing.Body)
+	}
+}
+
+func trunc(t *testing.T, s string, n int) string {
+	t.Helper()
+	if len(s) <= n {
+		return s
+	}
+	return s[:n]
 }

@@ -1,0 +1,13 @@
+{
+  "generated_at": "2026-12-27T00:00:00Z",
+  "script": "scripts/audit/capture-audit-screenshots.mjs",
+  "run_status": "NOT_RUN (no shell / no Playwright / no dev server in this session)",
+  "base_url": "http://localhost:3000 (planned)",
+  "env": {"NEXT_PUBLIC_CONTENT_AUDIT": "true"},
+  "viewports": [{"name": "desktop", "width": 1440, "height": 900}, {"name": "mobile", "width": 390, "height": 844}],
+  "routes": {
+    "LIVE_HTTP_CAPTURE": ["/", "/colleges", "/compare", "/nila", "/fees", "/about", "/how-it-works", "/faqs", "/login", "/verify-mobile"],
+    "LOCAL_SEED_CAPTURE": ["/student/home", "/student/applications", "/student/dates", "/student/schemes", "/student/guidelines", "/student/nila", "/student/passport", "/guide/colleges", "/support/mapping-requests", "/admin/site-pages", "/admin/nila", "/admin/pricing", "/admin/trust", "/admin/colleges", "/admin/releases"]
+  },
+  "captures": []
+}

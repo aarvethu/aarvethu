@@ -59,9 +59,6 @@ const STUDENT_ROUTES = [
   '/cutoff-predictor',
   '/guidelines',
   '/guides',
-  '/learning',
-  '/careers',
-  '/membership',
   '/verify',
 ];
 

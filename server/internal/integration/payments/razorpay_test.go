@@ -956,3 +956,47 @@ func TestGatewayErrorMapping(t *testing.T) {
 }
 
 var _ = net.Dial
+
+func TestAdminReplayWebhookIdempotent(t *testing.T) {
+	f := setup(t)
+	order := f.createOrder(t, f.guideTok, "guide_wallet_topup", 2100)
+	orderID := order["order_id"].(string)
+	rzpOrderID := order["razorpay_order_id"].(string)
+	paymentID, amount := mockMarkPaid(t, rzpOrderID)
+	payload := map[string]any{"payment": map[string]any{"entity": map[string]any{
+		"id": paymentID, "order_id": rzpOrderID, "amount": amount, "currency": "INR"}}}
+	raw, _ := json.Marshal(payload)
+	var eventRowID string
+	if err := f.s.Pool.QueryRow(f.ctx, `
+		INSERT INTO payments.gateway_webhook_events (event_id, event_type, provider_order_id, provider_payment_id, payload, process_status, last_error, attempts)
+		VALUES ($1, 'payment.captured', $2, $3, $4::jsonb, 'failed', 'simulated', 0)
+		RETURNING id::text`, "evt-replay-"+orderID, rzpOrderID, paymentID, string(raw)).Scan(&eventRowID); err != nil {
+		t.Fatal(err)
+	}
+	// Support cannot replay.
+	if r := mustCall(t, f.s, "POST", "/api/admin/payments/webhooks/"+eventRowID+"/replay", f.supportTok, nil, nil); r.Status != 403 {
+		t.Fatalf("support replay want 403, got %d %s", r.Status, r.Body)
+	}
+	// Admin replay credits exactly once.
+	if r := mustCall(t, f.s, "POST", "/api/admin/payments/webhooks/"+eventRowID+"/replay", f.adminTok, nil, nil); r.Status != 200 {
+		t.Fatalf("admin replay want 200, got %d %s", r.Status, r.Body)
+	}
+	if got := f.balance(t, f.guideID); got != 2100 {
+		t.Fatalf("balance after replay want 2100, got %d", got)
+	}
+	// Second replay is idempotent: no double credit.
+	if r := mustCall(t, f.s, "POST", "/api/admin/payments/webhooks/"+eventRowID+"/replay", f.adminTok, nil, nil); r.Status != 200 {
+		t.Fatalf("second replay want 200, got %d %s", r.Status, r.Body)
+	}
+	if got := f.balance(t, f.guideID); got != 2100 {
+		t.Fatalf("balance after second replay want 2100, got %d", got)
+	}
+	var audited int
+	if err := f.s.Pool.QueryRow(f.ctx, `SELECT count(*) FROM system.audit_log WHERE action = 'payment.webhook_replay' AND resource = $1`, "gateway_webhook_event:"+eventRowID).Scan(&audited); err != nil {
+		t.Fatal(err)
+	}
+	if audited != 2 {
+		t.Fatalf("audit rows want 2, got %d", audited)
+	}
+}
+>>>>>>> 47998fdd8b6b3394d9906a90d6aaba230053f22d

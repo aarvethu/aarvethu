@@ -517,4 +517,104 @@ func (h *Handler) ListUnlistedRequests(w http.ResponseWriter, r *http.Request) {
 	phttp.JSON(w, http.StatusOK, map[string]any{"requests": items})
 }
 
+// SupportReviewUnlisted handles POST /support/unlisted-college-requests/{id}/review.
+func (h *Handler) SupportReviewUnlisted(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	_, _, email, actorRole, ok := identity(w, r, "support")
+	if !ok {
+		if _, _, email, actorRole, ok = identity(w, r, "admin"); !ok {
+			return
+		}
+	}
+	id := chi.URLParam(r, "id")
+	var in reviewInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	next := map[string]string{
+		"recommend_approve": "recommended_approve",
+		"needs_info":        "needs_info",
+		"recommend_reject":  "recommended_reject",
+	}[in.Recommendation]
+	if next == "" {
+		phttp.WriteError(w, phttp.Coded(http.StatusBadRequest, phttp.CodeMappingInvalid, "recommendation must be recommend_approve, needs_info or recommend_reject"))
+		return
+	}
+	if in.Recommendation != "recommend_approve" && len([]rune(strings.TrimSpace(in.Note))) < 10 {
+		phttp.WriteError(w, phttp.Coded(http.StatusBadRequest, phttp.CodeNoteRequired, "a note is required"))
+		return
+	}
+	tag, err := tx.Exec(r.Context(), `
+		UPDATE crm.unlisted_college_requests
+		SET status = $2, support_note = $3, support_recommendation = $4
+		WHERE id = $1 AND status IN ('pending_support','needs_info')`, id, next, in.Note, in.Recommendation)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		phttp.WriteError(w, phttp.Coded(http.StatusConflict, phttp.CodeInvalidTrans, "request is not awaiting support review"))
+		return
+	}
+	if err := auditTx(r.Context(), tx, email, actorRole, "unlisted_college.review", "unlisted_college_request:"+id, map[string]any{"recommendation": in.Recommendation}); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]any{"id": id, "status": next})
+}
+
+// AdminDecideUnlisted handles POST /admin/unlisted-college-requests/{id}/decide.
+func (h *Handler) AdminDecideUnlisted(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	_, adminID, email, _, ok := identity(w, r, "admin")
+	if !ok {
+		return
+	}
+	id := chi.URLParam(r, "id")
+	var in decisionInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	var next string
+	switch in.Decision {
+	case "approve":
+		next = "approved"
+	case "reject":
+		if len([]rune(strings.TrimSpace(in.Reason))) < 3 {
+			phttp.WriteError(w, phttp.Coded(http.StatusBadRequest, phttp.CodeNoteRequired, "a reason is required"))
+			return
+		}
+		next = "rejected"
+	default:
+		phttp.WriteError(w, phttp.Coded(http.StatusBadRequest, phttp.CodeMappingInvalid, "decision must be approve or reject"))
+		return
+	}
+	tag, err := tx.Exec(r.Context(), `
+		UPDATE crm.unlisted_college_requests
+		SET status = $2, admin_reason = $3, decided_by = $4, decided_at = now()
+		WHERE id = $1 AND status IN ('recommended_approve','recommended_reject','pending_support')`,
+		id, next, strings.TrimSpace(in.Reason), adminID)
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		phttp.WriteError(w, phttp.Coded(http.StatusConflict, phttp.CodeInvalidTrans, "request is not awaiting admin decision"))
+		return
+	}
+	if err := auditTx(r.Context(), tx, email, "admin", "unlisted_college.decide", "unlisted_college_request:"+id, map[string]any{"decision": in.Decision}); err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, http.StatusOK, map[string]any{"id": id, "status": next})
+}
+
 func ctx(r *http.Request) context.Context { return r.Context() }

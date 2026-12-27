@@ -189,3 +189,24 @@ Read this file before UI work. For post-login portals the visual and feature ref
 4. **Forensic trace before fix.** A bug fix starts with the read-only four-layer trace in `.opencode/skill/forensic-audit/SKILL.md` — client state/`localStorage` draft (`file:line`) → route middleware + `phttp.Decode` → repository SQL/`ON CONFLICT` → migration constraints — and cited `file:line` are written down before production code changes.
 5. **Proof of execution, in the same turn.** `make verify` is the local gate (§7); `make contracts-check` and `make verify-integration` are DB-backed companions; e2e is Go (`model-e2e.yml`) — Google sign-in, SMS OTP and paid gateways are never automated with real accounts/secrets and stay "not verified". Checks that could not run are reported **not run**, never green, and never "passed in CI" without a real run link.
 6. **Scope of "zero mocks".** This governs test seams. Documented V4 dev-only surfaces (`MOCK_TXN`, `OTP_DEV_CODE`/`OTP_MOCK_ENABLED`, per §0.0) stay until the V4 cutover lands and are never licence to mock a repository, migration or media upload in a test. `seed/seed.sql` stays dev-only.
+
+
+## Mock-to-Prod Harness Rules
+- **Ledgers are the backlog, approval is the gate.** Work only from `audit-out/content-ledger.json`,
+  `audit-out/wiring-ledger.json`, `audit-out/infra-ledger.json`; a content row needs `human_approved: true`.
+  Run `node scripts/audit/validate-ledgers.mjs` after every ledger edit (zero duplicate IDs; never fake VERIFIED).
+- **4-bucket rule:** `STATIC_UI` stays in code; `GLOBAL_RULE` → `platform_configs`; `EDITORIAL_BLOCK` →
+  `site_pages`/`content_blocks` (Support drafts, Super Admin publishes); `STRUCTURED_COLLECTION` → normalized tables.
+  Follow `docs/CONTENT_REGISTRY_BLUEPRINT.md`; never dump relational entities into JSONB blobs.
+- **Zero fail-open mock fallback:** when `NEXT_PUBLIC_DATA_SOURCE=http`, screens read HTTP only — no `services/local`
+  or `data/seed` fallbacks. Server owns money, consent, permissions, SLA; RLS/role gates are never weakened.
+- **Generator ≠ Evaluator:** the agent that implements a slice only sets `status: "IMPLEMENTED"`. Only the
+  `content-verifier` subagent (`.opencode/agents/content-verifier.md`, read-only on app/server code) may flip
+  `verified_by_evaluator: true` / `status: "VERIFIED"` after `.opencode/skills/verify-content-slice/SKILL.md` passes.
+- **Binary exit gates:** `go vet` + `go test -race`, `tsc --noEmit` + `next build`, `validate-ledgers.mjs`, route smoke
+  (`curl` not 5xx). A skipped, unrun or failing gate is never green — report it as NOT_RUN/failed with the command.
+- **Dev overlay is zero-impact in prod:** `NEXT_PUBLIC_CONTENT_AUDIT=true` + non-production only; production build
+  must render no overlay DOM. `auditAttr()` marks live API (`table.field` green), DB-seeded-no-UI (orange),
+  local-seed (red dashed); untagged prose is flagged amber by the overlay.
+- **Playbooks:** `.opencode/skills/add-editable-content/SKILL.md` (implementation recipe),
+  `.opencode/commands/run-slice.md` (one row per fresh-context run: `/run-slice wave-2` or `/run-slice content:C-GR-001`).

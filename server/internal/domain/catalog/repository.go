@@ -30,6 +30,7 @@ type CollegeCard struct {
 	Name            string `json:"name"`
 	ShortName       string `json:"short_name"`
 	City            string `json:"city"`
+	District        string `json:"district,omitempty"`
 	State           string `json:"state"`
 	Ownership       string `json:"ownership"`
 	InstitutionType string `json:"institution_type"`
@@ -121,6 +122,7 @@ type SearchFacets struct {
 	Degree      []SearchFacetCount `json:"degree"`
 	Branch      []SearchFacetCount `json:"branch"`
 	States      []SearchFacetCount `json:"states"`
+	Districts   []SearchFacetCount `json:"districts"`
 }
 
 // SearchFilters holds the query parameters for college search.
@@ -128,6 +130,7 @@ type SearchFacets struct {
 type SearchFilters struct {
 	Query     string
 	State     string
+	District  string
 	Ownership string
 	Type      string
 	Category  string
@@ -174,9 +177,9 @@ func BuildSearchWhere(f SearchFilters) (string, []interface{}) {
 	args := []interface{}{}
 	argIdx := 1
 
-	// Text search across name, city, state.
+	// Text search across name, city, district, state.
 	if f.Query != "" {
-		query += fmt.Sprintf(" AND (name ILIKE $%d OR city ILIKE $%d OR state ILIKE $%d)", argIdx, argIdx, argIdx)
+		query += fmt.Sprintf(" AND (name ILIKE $%d OR city ILIKE $%d OR coalesce(district, '') ILIKE $%d OR state ILIKE $%d)", argIdx, argIdx, argIdx, argIdx)
 		args = append(args, "%"+f.Query+"%")
 		argIdx++
 	}
@@ -184,6 +187,11 @@ func BuildSearchWhere(f SearchFilters) (string, []interface{}) {
 		query += fmt.Sprintf(" AND state = $%d", argIdx)
 		args = append(args, f.State)
 		argIdx++
+	}
+	if f.District != "" {
+		query += fmt.Sprintf(" AND (district = $%d OR ((district IS NULL OR district = '') AND city = $%d))", argIdx, argIdx+1)
+		args = append(args, f.District, f.District)
+		argIdx += 2
 	}
 	if f.Ownership != "" {
 		query += fmt.Sprintf(" AND ownership = $%d", argIdx)
@@ -315,7 +323,7 @@ func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilt
 	// min_tuition is a denormalized column maintained by trigger (db-schema.md §12.4).
 	// naac is joined from catalog.college_legal (optional 1:1, DISTINCT-safe via
 	// LEFT JOIN on the PK) — the home page shows a real NAAC grade pill per card.
-	query := `SELECT c.id, coalesce(c.seo_slug, ''), c.name, coalesce(c.short_name, ''), c.city, c.state,
+	query := `SELECT c.id, coalesce(c.seo_slug, ''), c.name, coalesce(c.short_name, ''), c.city, coalesce(c.district, ''), c.state,
 	                c.ownership, c.institution_type, c.listing_type::text, c.is_published,
 	                c.rating, c.reviews_count,
 	                c.score, c.sponsored, c.min_tuition, coalesce(l.naac, ''),
@@ -336,7 +344,7 @@ func (r *Repository) SearchColleges(ctx context.Context, tx pgx.Tx, f SearchFilt
 	var cards []CollegeCard
 	for rows.Next() {
 		var c CollegeCard
-		if err := rows.Scan(&c.ID, &c.SEOSlug, &c.Name, &c.ShortName, &c.City, &c.State,
+		if err := rows.Scan(&c.ID, &c.SEOSlug, &c.Name, &c.ShortName, &c.City, &c.District, &c.State,
 			&c.Ownership, &c.InstitutionType, &c.ListingType, &c.IsPublished,
 			&c.Rating, &c.ReviewsCount,
 			&c.Score, &c.Sponsored, &c.MinTuition, &c.Naac, &c.ImageURL, &c.LogoURL, &c.UpdatedAt); err != nil {
@@ -544,7 +552,7 @@ func (r *Repository) ListSearchBranches(ctx context.Context, tx pgx.Tx, degree s
 	return out, rows.Err()
 }
 
-func (r *Repository) ListSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFacets, error) {
+func (r *Repository) ListSearchFacets(ctx context.Context, tx pgx.Tx, state string) (SearchFacets, error) {
 	var f SearchFacets
 	for _, group := range []struct {
 		key string
@@ -595,6 +603,37 @@ func (r *Repository) ListSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFac
 			return f, err
 		}
 		f.States = append(f.States, c)
+	}
+	if err := rows.Err(); err != nil {
+		return f, err
+	}
+	rows.Close()
+
+	// Districts are a plain GROUP BY too, scoped to the selected state when one
+	// is passed (the sidebar's cascading district dropdown). Rows with an empty
+	// district fall back to their city, matching the search filter's behavior,
+	// so a filter and its count badge can never disagree.
+	dq := `
+		SELECT COALESCE(NULLIF(district, ''), city) AS district, COUNT(*)
+		FROM catalog.colleges
+		WHERE deleted_at IS NULL AND is_published AND city <> ''`
+	dargs := []interface{}{}
+	if state != "" {
+		dq += " AND state = $1"
+		dargs = append(dargs, state)
+	}
+	dq += " GROUP BY 1 ORDER BY COUNT(*) DESC, district ASC"
+	rows, err = tx.Query(ctx, dq, dargs...)
+	if err != nil {
+		return f, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c SearchFacetCount
+		if err := rows.Scan(&c.Value, &c.Count); err != nil {
+			return f, err
+		}
+		f.Districts = append(f.Districts, c)
 	}
 	if err := rows.Err(); err != nil {
 		return f, err

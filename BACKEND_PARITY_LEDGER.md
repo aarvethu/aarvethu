@@ -40,11 +40,28 @@ Source of the list: `client/web/src/services/local/actions.ts`, `local/mapping-a
 
 - [x] `152_v4_guide_mapping_multistage.sql` — mapping columns + status expansion, `crm.guide_mapping_courses`,
       `crm.unlisted_college_requests`, `catalog.districts`/`catalog.cities`, RLS policies, fee_schedule v2.
-- [ ] 153 — districts/cities backfill from existing free-text rows (kept out of 152: data, needs review).
+- [x] `153_v4_unlisted_rls_hardening.sql` — guide may only INSERT/SELECT own unlisted requests (no status UPDATE); support/admin full access.
+- [x] `154_v4_districts_cities_backfill.sql` — seeds `system.reference_districts` (767) + `reference_cities` (767) from the directory, alias normalisation via `system.fn_canonical_place`, nullable `district_id`/`city_id` FK backfill on `catalog.colleges` and `student.student_personal`. Applied twice on `aarvethu_verify`: 71,360 colleges linked, second run zero changes. 97 unmatched rows left NULL (city `Bengaluru`, district blank, Karnataka). Snapshot columns untouched.
+
+## Backend gaps (Step 4)
+
+- [x] Coded error constants in `platform/http/errors.go` incl. `MAPPING_*`, `DUPLICATE_ACTIVE`, `COURSE_MISMATCH`, `COOLDOWN_ACTIVE`, `DECLARATION_REQUIRED`, `UNLISTED_REQUIRED`, `WEIGHTS_SUM`, `REFUND_EXPIRED`, `PROOF_TOO_LARGE`, `PROOF_BAD_TYPE`, `NOTE_REQUIRED`, `INVALID_TRANSITION`, `ALREADY_DONE`, `CONSENT_REQUIRED`.
+- [x] Support/Admin review for unlisted-college requests — `POST /support/unlisted-college-requests/{id}/review`, `POST /admin/unlisted-college-requests/{id}/decide` (audit rows in same tx).
+- [x] `replayWebhook` — `POST /admin/payments/webhooks/{id}/replay` (admin only, idempotent derived event id, audit row). Called by `screens/ops/money.tsx`.
+- [x] `155_v4_mapping_table_grants.sql` — GRANT DML on `crm.unlisted_college_requests`, `crm.guide_mapping_courses`, `crm.guide_college_mappings` to `aarvethu_app` (152 enabled RLS but never granted access).
+- [x] Integration test `TestUnlistedCollegeRequestReviewFlow` (v4ops) — coded UNLISTED_REQUIRED, 201 create, support can't final-decide, guide can't review, needs_info note rule, reject reason rule, 409 INVALID_TRANSITION, 3 audit rows. Passes on `aarvethu_verify`.
+- [x] Integration test `TestAdminReplayWebhookIdempotent` (razorpay_test.go) — support 403, single credit, idempotent second replay, 2 audit rows. Passes against `aarvethu_verify`.
 
 ## Portal binding (Step 5)
 
-- [ ] `services/http/*` adapters + `services/index.ts` switch (role-scoped slices).
-- [ ] Playwright E2E against live Go+Postgres+rzpmock.
+- [x] `services/http/guide-mapping.ts` adapter for the multi-stage mapping/unlisted workflow.
+- [x] `services/http/client.ts` now delegates to `lib/api-client.ts` `api()` (no second fetch wrapper).
+- [x] Slice 0 Go catalog: `GET /reference/districts`, `/reference/cities[?state&district]`, `/reference/listing-types` (enum read from DB) in `catalog/reference.go`; GRANT SELECT in 154 fixed `reference_cities` 42501; integration test `TestReferenceCatalogEndpoints` passes.
+- [~] Slice 0 bridge: `services/http/session.ts` maps `GET /api/auth/me` → portal `Session` (guest on 401/403); `services/http/client.ts` converts gateway `ApiError` → coded services `ApiError` with stable codes; `services/http/errors.ts` adds `codeOf`/`isCode`/`messageOf`. `services/http/catalog.ts` (districts/cities/listing-types/course-definitions/college search) and `services/http/slice-store.ts` (role-prefixed loaders, session-driven sync, targeted invalidation) added. Portal slice loaders + `services/index.ts` dataSource switch are open.
+- [x] Slice 0 complete: fixed doubled `/api` prefix in `services/http/session.ts` and `catalog.ts` (`api()` already prefixes `/api`).
+- [x] Slice 1 `portal-guide` binding: `services/http/guide-slices.ts` (loaders `guide:profile|wallet|leads|crm|offers|mappings|unlisted`, DTO→view-model mappers, no fake rows), `services/http/http-store.ts` (session-driven DB assembly from slices; `tx()` translates guide profile/agreement/KYC upload/location/verification, lead contact, CRM stage/follow-up/note/complete, act-as, mapping request/reply, unlisted request, offer withdraw to real endpoints; unsupported actions refuse with `NOT_SUPPORTED`), `services/index.ts` `dataSource` switch (local vs http; unbound helpers refuse honestly; `runClaimSweep` no-ops in HTTP mode). Route fix: mapping/offers/unlisted are mounted on `/api` directly (`/guide/offers`, `/guide/college-mappings`, `/guide/unlisted-college-requests`), not `/guide/guide/...`.
+- [x] Live Playwright check for Slice 0+1 (built-in browser, web 3001 with `NEXT_PUBLIC_DATA_SOURCE=http` + local API 8080 on `aarvethu_verify` + mock Razorpay): guide QA login → `/guide/home`, real `Dev Guide` + 5000 credits from `/guide/wallet`, zero 404/page errors; `/api/reference/{districts,cities,listing-types}` and `/api/course-definitions` return 200. Note: QA roles were seeded via `cmd/seeddev --dsn=…aarvethu_verify` (had to insert 2 `catalog.course_definitions` rows first; seed script's courses insert fails without them).
+- [ ] Slices 2–4 (`portal-student`, `portal-support`, `portal-admin`) bindings — screens read a synchronous `DB` via `useDb()`; each needs HTTP-backed role-scoped slices and tx translations. Source-side partial list: `student.tsx`, `support.tsx`, `admin1.tsx`, `admin2.tsx` still read the local view model.
+- [ ] Guide actions still refusing in HTTP mode (`NOT_SUPPORTED`): `offer.send`/`offer.proof` (view model lacks required fee fields), `lead.reply`, `lead.close`, `sla.task.ack`, `guide.referral.create` (no endpoint); checkout/refund/payout/claim helpers in `services/index.ts` refuse until their slices land.
 
 Legend: `[ ]` not started · `[~]` in progress · `[x]` done and verified.

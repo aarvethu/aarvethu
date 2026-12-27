@@ -8,14 +8,11 @@
 // landing "Popular" rail and the student dashboard "Recommended" grid.
 
 export const CAMPUS_POOL = [
-  // Local first entry guarantees a renderable fallback when an external
-  // representative image is unavailable or blocked by an optimizer/CDN.
   '/images/hero-campus.webp',
-  'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=600&q=80',
-  'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=600&q=80',
-  'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=600&q=80',
-  'https://images.unsplash.com/photo-1564981797816-1043664bf78d?auto=format&fit=crop&w=600&q=80',
-  'https://images.unsplash.com/photo-1607237138185-eedd9c632b0b?auto=format&fit=crop&w=600&q=80',
+  '/images/campus/main-block.webp',
+  '/images/campus/library.webp',
+  '/images/campus/laboratory.webp',
+  '/images/campus/hostel.webp',
 ];
 
 // Deterministic pick: FNV-1a hash of the college id → stable pool index.
@@ -34,5 +31,9 @@ export function campusPhoto(id: string): string {
 // slot renders through this so an upload propagates everywhere at once.
 // 4:3 crop is applied by the caller via object-cover (§6.1k standard size).
 export function collegeImage(id: string, imageUrl?: string): string {
-  return imageUrl && imageUrl.trim() !== '' ? imageUrl : campusPhoto(id);
+  const url = imageUrl?.trim() ?? '';
+  // Ignore legacy/broken asset paths (e.g. Lovable `/__l5e/` placeholders) so
+  // every card always resolves to a real renderable cover image.
+  const valid = url !== '' && !url.startsWith('/__l5e/') && (url.startsWith('/') || url.startsWith('https://'));
+  return valid ? url : campusPhoto(id);
 }

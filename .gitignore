@@ -49,3 +49,6 @@ e2e/videos/Broken Clips Only/*
 e2e/test-results/
 e2e/.video-tmp/
 e2e/node_modules/
+
+# ---- Audit screenshots (heavy PNGs; ledgers + scripts stay committable) ----
+audit-out/screenshots/

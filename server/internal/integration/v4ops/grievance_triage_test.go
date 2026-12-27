@@ -333,3 +333,80 @@ func TestNilaHumanHandoff(t *testing.T) {
 		t.Fatalf("student human queue status = %d", r.Status)
 	}
 }
+
+func TestUnlistedCollegeRequestReviewFlow(t *testing.T) {
+	s := harness.Start(t)
+	ctx := context.Background()
+	suffix := harness.Unique(t)
+	insert := func(email, role string) string {
+		var id string
+		if err := s.Pool.QueryRow(ctx, `
+			INSERT INTO platform.users (email, password_hash, role, name)
+			VALUES ($1, 'x', $2::user_role, $3) RETURNING id::text`, email, role, role+" "+suffix).Scan(&id); err != nil {
+			t.Fatalf("insert %s: %v", role, err)
+		}
+		return id
+	}
+	guideID := insert("ul-guide-"+suffix+"@example.test", "guide")
+	supportID := insert("ul-support-"+suffix+"@example.test", "support")
+	adminID := insert("ul-admin-"+suffix+"@example.test", "admin")
+	t.Cleanup(func() {
+		cctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_, _ = s.Pool.Exec(cctx, `DELETE FROM crm.unlisted_college_requests WHERE guide_id = $1`, guideID)
+		_, _ = s.Pool.Exec(cctx, `DELETE FROM platform.users WHERE id IN ($1,$2,$3)`, guideID, supportID, adminID)
+	})
+	guideTok := mintToken(t, guideID, "ul-guide-"+suffix+"@example.test", "guide", time.Now().Add(time.Hour))
+	supportTok := mintToken(t, supportID, "ul-support-"+suffix+"@example.test", "support", time.Now().Add(time.Hour))
+	adminTok := mintToken(t, adminID, "ul-admin-"+suffix+"@example.test", "admin", time.Now().Add(time.Hour))
+
+	// Missing fields -> coded UNLISTED_REQUIRED.
+	bad := call(t, s, http.MethodPost, "/api/guide/unlisted-college-requests", guideTok, jsonBody(t, map[string]any{"college_name": "X"}))
+	if bad.Status != http.StatusBadRequest || !bytes.Contains(bad.Body, []byte(`"code":"UNLISTED_REQUIRED"`)) {
+		t.Fatalf("bad unlisted request want 400 UNLISTED_REQUIRED, got %d %s", bad.Status, bad.Body)
+	}
+	// Guide creates -> pending_support.
+	cr := call(t, s, http.MethodPost, "/api/guide/unlisted-college-requests", guideTok, jsonBody(t, map[string]any{
+		"college_name": "Test Institute " + suffix, "city_district": "Coimbatore", "course_stream": "Engineering",
+	}))
+	if cr.Status != http.StatusCreated {
+		t.Fatalf("create unlisted want 201, got %d %s", cr.Status, cr.Body)
+	}
+	var created struct{ ID string `json:"id"` }
+	if err := json.Unmarshal(cr.Body, &created); err != nil || created.ID == "" {
+		t.Fatalf("parse create body: %v %s", err, cr.Body)
+	}
+
+	// Support cannot final-decide; guide cannot review.
+	if r := call(t, s, http.MethodPost, "/api/admin/unlisted-college-requests/"+created.ID+"/decide", supportTok, jsonBody(t, map[string]any{"decision": "approve"})); r.Status != http.StatusForbidden {
+		t.Fatalf("support final decide want 403, got %d %s", r.Status, r.Body)
+	}
+	if r := call(t, s, http.MethodPost, "/api/support/unlisted-college-requests/"+created.ID+"/review", guideTok, jsonBody(t, map[string]any{"recommendation": "recommend_approve"})); r.Status != http.StatusForbidden {
+		t.Fatalf("guide review want 403, got %d %s", r.Status, r.Body)
+	}
+	// needs_info requires a note.
+	if r := call(t, s, http.MethodPost, "/api/support/unlisted-college-requests/"+created.ID+"/review", supportTok, jsonBody(t, map[string]any{"recommendation": "needs_info", "note": "short"})); r.Status != http.StatusBadRequest {
+		t.Fatalf("needs_info short note want 400, got %d %s", r.Status, r.Body)
+	}
+	// Support recommends approve -> recommended_approve.
+	if r := call(t, s, http.MethodPost, "/api/support/unlisted-college-requests/"+created.ID+"/review", supportTok, jsonBody(t, map[string]any{"recommendation": "recommend_approve", "note": "Verified on the website"})); r.Status != http.StatusOK {
+		t.Fatalf("support review want 200, got %d %s", r.Status, r.Body)
+	}
+	// Admin reject without reason -> 400 NOTE_REQUIRED; with reason -> rejected; repeat -> 409 INVALID_TRANSITION.
+	if r := call(t, s, http.MethodPost, "/api/admin/unlisted-college-requests/"+created.ID+"/decide", adminTok, jsonBody(t, map[string]any{"decision": "reject"})); r.Status != http.StatusBadRequest {
+		t.Fatalf("reject without reason want 400, got %d %s", r.Status, r.Body)
+	}
+	if r := call(t, s, http.MethodPost, "/api/admin/unlisted-college-requests/"+created.ID+"/decide", adminTok, jsonBody(t, map[string]any{"decision": "reject", "reason": "not accredited"})); r.Status != http.StatusOK {
+		t.Fatalf("admin reject want 200, got %d %s", r.Status, r.Body)
+	}
+	if r := call(t, s, http.MethodPost, "/api/admin/unlisted-college-requests/"+created.ID+"/decide", adminTok, jsonBody(t, map[string]any{"decision": "approve"})); r.Status != http.StatusConflict || !bytes.Contains(r.Body, []byte(`"code":"INVALID_TRANSITION"`)) {
+		t.Fatalf("repeat decide want 409 INVALID_TRANSITION, got %d %s", r.Status, r.Body)
+	}
+	var rows int
+	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM system.audit_log WHERE resource = $1`, "unlisted_college_request:"+created.ID).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 3 {
+		t.Fatalf("audit rows want 3 (request, review, decide), got %d", rows)
+	}
+}

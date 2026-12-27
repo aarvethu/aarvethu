@@ -12,6 +12,7 @@ import { StudentBadge, StudentSkeleton } from '@/components/ui/student-feedback'
 import { useRoleGate } from '@/components/need-login';
 import { C, T } from '@/lib/tokens';
 import { api } from '@/lib/api-client';
+import { auditAttr } from '@/lib/content-audit';
 import { nilaHumanReferenceLabel } from '@/lib/grievance-flow';
 
 type KBMatch = { id: number; question: string; answer: string; category?: string };
@@ -184,6 +185,7 @@ export function NilaAssistant() {
 
       {result && (
         <StudentCard className="mt-4 space-y-3">
+          <div {...auditAttr('nila.kb.answer', 'table.field')} className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold" style={{ color: T.trust }}>{result.question}</p>
             {result.emergency ? (
@@ -231,6 +233,7 @@ export function NilaAssistant() {
               ))}
             </div>
           )}
+          </div>
         </StudentCard>
       )}
 

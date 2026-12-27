@@ -1,23 +1,27 @@
 "use client";
-// HTTP adapter transport. Mirrors the REST contract in the migration plan §8.
-// Failures surface as ApiError with the server's stable code.
+// HTTP adapter transport. Delegates to the shared api-client (cookies, CSRF,
+// X-Request-ID, retries) and converts its ApiError into the services ApiError
+// carrying the server's stable code.
+import { api, ApiError as GatewayApiError } from "@/lib/api-client";
 import { ApiError } from "@/services/errors";
 
-const BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
+function toServicesError(e: unknown): ApiError {
+  if (e instanceof ApiError) return e;
+  if (e instanceof GatewayApiError) {
+    const body = e.body as { code?: string; error?: string; message?: string } | undefined;
+    const code = body?.code ?? `HTTP_${e.status}`;
+    const message = body?.error ?? body?.message ?? e.message;
+    return new ApiError(code, message, e.status);
+  }
+  return new ApiError("NETWORK", e instanceof Error ? e.message : String(e), 0);
+}
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    credentials: "include",
-    ...init,
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-  });
-  const body = res.status === 204 ? null : await res.json().catch(() => null);
-  if (!res.ok) {
-    const code = (body && (body.code as string)) || `HTTP_${res.status}`;
-    const message = (body && (body.error || body.message)) || res.statusText;
-    throw new ApiError(code, message, res.status);
+  try {
+    return await api<T>(path, init);
+  } catch (e) {
+    throw toServicesError(e);
   }
-  return body as T;
 }
 
 export const http = {

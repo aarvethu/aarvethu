@@ -37,6 +37,7 @@ export interface GatewayCollegeCard {
   name: string;
   short_name: string;
   city: string;
+  district?: string;
   state: string;
   ownership: string;
   institution_type: string;

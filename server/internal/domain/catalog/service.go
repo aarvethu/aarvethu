@@ -262,8 +262,8 @@ func (s *Service) cacheSet(ctx context.Context, key string, value any) {
 // GetSearchFacetsForDegree scopes the department (branch) facet to one degree
 // and the degree facet to one discipline (migration 109). Empty values leave a
 // group unscoped, so a plain /colleges/facets call still fills every group.
-func (s *Service) GetSearchFacetsForDegree(ctx context.Context, tx pgx.Tx, discipline, degree string) (SearchFacets, error) {
-	f, err := s.GetSearchFacets(ctx, tx)
+func (s *Service) GetSearchFacetsForDegree(ctx context.Context, tx pgx.Tx, discipline, degree, state string) (SearchFacets, error) {
+	f, err := s.GetSearchFacets(ctx, tx, state)
 	if err != nil {
 		return f, err
 	}
@@ -287,8 +287,8 @@ func (s *Service) GetSearchFacetsForDegree(ctx context.Context, tx pgx.Tx, disci
 	return f, nil
 }
 
-func (s *Service) GetSearchFacets(ctx context.Context, tx pgx.Tx) (SearchFacets, error) {
-	facets, err := s.repo.ListSearchFacets(ctx, tx)
+func (s *Service) GetSearchFacets(ctx context.Context, tx pgx.Tx, state string) (SearchFacets, error) {
+	facets, err := s.repo.ListSearchFacets(ctx, tx, state)
 	if err != nil {
 		return facets, err
 	}

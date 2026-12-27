@@ -1,0 +1,82 @@
+{
+  "generated_at": "2026-12-27T00:00:00Z",
+  "method": "source-inspection + explicit NOT_RUN markers (no shell / no psql / no DB connection from this session)",
+  "commands_not_run": [
+    "cd server && go run ./cmd/migrate --verify",
+    "psql SELECT checks (districts unmatched, fee_schedules, module_releases, trust weights, pg_get_constraintdef, colleges group-by)",
+    "inspection of .env files (no .env files present in checkout)"
+  ],
+  "migrations": {
+    "repo_max_prefix": 152,
+    "expected_in_baseline_absent_at_head": ["153", "154_v4_districts_cities_backfill.sql"],
+    "verify_command_result": "NOT_RUN",
+    "missing_object_count": null,
+    "pending_migration_numbers_hint_from_baseline": ["139", "140", "142", "144", "145", "146", "147", "148", "149", "150", "151"]
+  },
+  "seed_checks_from_source": {
+    "module_releases": {
+      "status": "SOURCE_CONFIRMED_DB_UNVERIFIED",
+      "seed_rows": {"enabled_true": ["my_admission", "my_campus", "digital_student_id", "certificates", "nila_ai", "academic_grievance", "government_connect", "support_tickets", "notifications", "profile_settings"], "enabled_false": ["learning_hub", "career_hub", "student_benefits", "learning_catalogue"]},
+      "source": "server/migrations/140_v4_module_releases.sql:35-49"
+    },
+    "fee_schedule": {
+      "status": "BLOCKED_UNVERIFIED_DB",
+      "code_truth": {"platform_fee_paise": 1500, "refund_pct": 60, "expiry_days": 30, "app_fee_max_paise": 75000, "admission_fee_max_paise": 1000000},
+      "source": "client/web/src/domain/rules.ts:4-6; client/web/src/data/seed/index.ts:167-170",
+      "db_v2_row": "NOT_CHECKED (SELECT system.fee_schedules not run)"
+    },
+    "gateway_refunds_constraint": {
+      "status": "SOURCE_CONFIRMED",
+      "definition": "CHECK (amount_paise >= 0)",
+      "file": "server/migrations/151_razorpay_gateway.sql:90",
+      "fix": ">= 1 (Wave 1 forward migration)"
+    },
+    "gateway_orders_amount_multiple_of_100": {
+      "status": "SOURCE_CONFIRMED?",
+      "note": "Baseline claimed CHECK (amount % 100 = 0) on payments.gateway_orders; not re-verified by SELECT in this session.",
+      "verification_command": "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='payments.gateway_orders'::regclass"
+    },
+    "districts_cities_backfill": {
+      "status": "BLOCKED_PENDING_MIGRATION",
+      "unmatched_null_counts": "NOT_RUN",
+      "top10_unmatched_strings": "NOT_RUN",
+      "note": "154_v4_districts_cities_backfill.sql is not present in server/migrations at HEAD; cannot run the SELECTs."
+    },
+    "trust_weight_sum": {
+      "status": "CODE_TRUTH_ONLY",
+      "values": {"verification": 40, "completion": 25, "reviews": 20, "responsiveness": 15, "sum": 100},
+      "source": "client/web/src/data/seed/index.ts:147; rules.ts:24 weightsValid()",
+      "db_row": "NOT_CHECKED"
+    },
+    "colleges_group_by": {
+      "status": "NOT_RUN",
+      "note": "SSOT college directory lives in Postgres (113 seed); group-by state/district/listing_type/status was not queried."
+    }
+  },
+  "env_checklist": {
+    "method": "no .env files exist in this checkout (project file listing has no .env / .env.local); secret values never printed",
+    "variables": {
+      "NEXT_PUBLIC_DATA_SOURCE": "MISSING (code defaults to local — services/config.ts:3)",
+      "NEXT_PUBLIC_OTP_MOCK_ENABLED": "MISSING (code defaults to true — lib/otp-mock.ts:9-10)",
+      "QA_TEST_ACCOUNTS_ENABLED": "MISSING",
+      "NEXT_PUBLIC_QA_TEST_ACCOUNTS_ENABLED": "MISSING",
+      "RAZORPAY_MODE": "MISSING (dev defaults to mock — payments/config.go:56-64; production requires test/live)",
+      "CORS_ORIGINS": "MISSING",
+      "BANK_ENCRYPTION_KEY": "MISSING",
+      "R2_ACCOUNT_ID": "MISSING",
+      "R2_ACCESS_KEY": "MISSING",
+      "R2_SECRET_KEY": "MISSING",
+      "R2_BUCKET": "MISSING",
+      "R2_ENDPOINT": "MISSING",
+      "SMTP_*": "MISSING",
+      "OTP_STORE_BACKEND": "MISSING",
+      "VALKEY_ADDR": "MISSING",
+      "VALKEY_PASSWORD": "MISSING",
+      "VALKEY_TLS": "MISSING",
+      "API_INTERNAL_URL": "MISSING",
+      "NEXT_PUBLIC_API_URL": "MISSING",
+      "NEXT_PUBLIC_GOOGLE_CLIENT_ID / AARVETHU_GOOGLE_*": "MISSING",
+      "NEXT_PUBLIC_FIREBASE_* / FIREBASE_*": "MISSING"
+    }
+  }
+}
