@@ -98,6 +98,8 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Post("/admin/guide-mappings/{id}/decide", h.AdminDecideMapping)
 	r.Post("/guide/unlisted-college-requests", h.CreateUnlistedRequest)
 	r.Get("/guide/unlisted-college-requests", h.ListUnlistedRequests)
+	r.Post("/support/unlisted-college-requests/{id}/review", h.SupportReviewUnlisted)
+	r.Post("/admin/unlisted-college-requests/{id}/decide", h.AdminDecideUnlisted)
 	r.Get("/guide-offers", h.PublicGuideOffers)
 }
 

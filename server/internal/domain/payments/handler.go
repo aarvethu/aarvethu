@@ -43,6 +43,7 @@ func (h *Handler) Routes(r chi.Router) {
 	})
 	r.Post("/admin/payments/{id}/refund", h.AdminRefund)
 	r.Get("/admin/payments/webhooks", h.AdminWebhooks)
+	r.Post("/admin/payments/webhooks/{id}/replay", h.AdminReplayWebhook)
 	r.Get("/admin/payments/disputes", h.AdminDisputes)
 	r.Post("/webhooks/razorpay", h.Webhook)
 }
@@ -211,6 +212,25 @@ func (h *Handler) AdminWebhooks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	phttp.JSON(w, http.StatusOK, map[string]any{"events": events})
+}
+
+// AdminReplayWebhook re-processes one stored webhook inbox row (admin only).
+func (h *Handler) AdminReplayWebhook(w http.ResponseWriter, r *http.Request) {
+	tx := pmw.GetTx(r.Context())
+	if tx == nil {
+		phttp.Error(w, http.StatusInternalServerError, "no transaction")
+		return
+	}
+	actor := actorFrom(r)
+	if !phttp.RequireRole(w, actor.UserID, actor.Role, "admin") {
+		return
+	}
+	res, err := h.svc.ReplayWebhook(r.Context(), tx, actor, chi.URLParam(r, "id"))
+	if err != nil {
+		phttp.WriteError(w, err)
+		return
+	}
+	phttp.JSON(w, res.Status, res.Body)
 }
 
 // AdminDisputes lists gateway disputes newest-first for admin and support.

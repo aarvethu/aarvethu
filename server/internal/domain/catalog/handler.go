@@ -49,6 +49,9 @@ func (h *Handler) Routes(r chi.Router) {
 	// the college console add-course form, the apply wizard, the student
 	// preference cascade and the search filters.
 	r.Get("/course-definitions", h.GetCourseDefinitions)
+	r.Get("/reference/districts", h.GetReferenceDistricts)
+	r.Get("/reference/cities", h.GetReferenceCities)
+	r.Get("/reference/listing-types", h.GetReferenceListingTypes)
 }
 
 // GetCourseDefinitions handles GET /course-definitions — the active taxonomy

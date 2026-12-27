@@ -1082,6 +1082,41 @@ type WebhookEventView struct {
 
 // ListWebhookEvents returns the newest raw webhook events (staff only; RLS
 // grants staff SELECT on payments.gateway_webhook_events).
+// ReplayWebhook re-processes a stored inbox event. Idempotent: the replay uses a
+// derived event id so the original row stays the dedup record, while the order
+// /refund state transitions remain guarded and never double-apply.
+func (s *Service) ReplayWebhook(ctx context.Context, tx pgx.Tx, actor Actor, id string) (WebhookResult, error) {
+	if tx == nil {
+		return WebhookResult{}, errors.New("payments: no transaction")
+	}
+	if actor.Role != "admin" {
+		return WebhookResult{}, phttp.NewForbidden("admin role required")
+	}
+	var eventID, eventType, payload string
+	var attempts int
+	err := tx.QueryRow(ctx, `
+		SELECT event_id, event_type, payload::text, attempts
+		FROM payments.gateway_webhook_events WHERE id = $1`, id).Scan(&eventID, &eventType, &payload, &attempts)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return WebhookResult{}, phttp.NewNotFound("webhook event not found")
+		}
+		return WebhookResult{}, err
+	}
+	envelope := fmt.Sprintf(`{"event":%q,"payload":%s}`, eventType, payload)
+	raw := []byte(envelope)
+	sig := ComputeWebhookSignature(raw, s.cfg.WebhookSecret)
+	replayID := fmt.Sprintf("replay:%s:%d", id, attempts+1)
+	res := s.ProcessWebhook(ctx, tx, raw, sig, replayID)
+	if _, aerr := tx.Exec(ctx, `
+		INSERT INTO system.audit_log (user_email, role, action, resource, result, metadata)
+		VALUES (NULL, 'admin'::user_role, 'payment.webhook_replay', $1, 'success', $2::jsonb)`,
+		"gateway_webhook_event:"+id, fmt.Sprintf(`{"event_id":%q,"replay_id":%q,"status":%d}`, eventID, replayID, res.Status)); aerr != nil {
+		return WebhookResult{}, aerr
+	}
+	return res, nil
+}
+
 func (s *Service) ListWebhookEvents(ctx context.Context, tx pgx.Tx, actor Actor, limit int) ([]WebhookEventView, error) {
 	if tx == nil {
 		return nil, errors.New("payments: no transaction")
