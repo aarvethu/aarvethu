@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Meridian Institute of Technology">
+  <rect width="200" height="200" rx="28" fill="#0B2A4A"/>
+  <circle cx="100" cy="100" r="66" fill="none" stroke="#F7F9FC" stroke-width="4" opacity="0.25"/>
+  <text x="100" y="118" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="58" font-weight="700" fill="#F7F9FC">MIT</text>
+</svg>

@@ -1,0 +1,31 @@
+/* marquee.css — infinite auto-scroll keyframes + classes for ImageMarquee.
+   The loop is seamless because the rail is the item set duplicated `copies`
+   times, and the animation translates by exactly one set width (--marquee-shift,
+   set inline as a negative percentage of the rail's own width = -100/copies%).
+   At the reset point the content is pixel-identical to the start (the repeated
+   copies line up), so there is no visible jump or stutter. */
+@keyframes marqueeLeftToRight {
+  0% {
+    transform: translateX(var(--marquee-shift, -33.3333%));
+  }
+  100% {
+    transform: translateX(0%);
+  }
+}
+
+@keyframes marqueeRightToLeft {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(var(--marquee-shift, -33.3333%));
+  }
+}
+
+.animate-marquee-ltr {
+  animation: marqueeLeftToRight 30s linear infinite;
+}
+
+.animate-marquee-rtl {
+  animation: marqueeRightToLeft 30s linear infinite;
+}

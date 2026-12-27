@@ -1,0 +1,203 @@
+// /register — public student account creation (user-directed 2026-10-29).
+//
+// Mobile OTP is no longer mandatory for a fresh student. The student enters name
+// + the email they will sign in with + a 10-digit Indian mobile + consent; the
+// mobile is format-validated only and registration proceeds directly. Email OTP
+// verification happens at sign-in. Registration
+// still mints NO session: the account is created through the single mutation path
+// (register() → POST /auth/register) and the student continues with Google using
+// the same email. The Go server's mobile 428 gate is intentionally kept, so an
+// unverified student completes verification later through the reactive
+// /verify-mobile flow.
+'use client';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import Image from 'next/image';
+import Link from 'next/link';
+import { T, C } from '@/lib/tokens';
+import { Btn, Field, TInput } from '@/components/ui';
+import { useAuth } from '@/lib/auth-context';
+import { ApiTransportError, RateLimitError } from '@/lib/api-client';
+import { emailError, isEmailShape } from '@/lib/email';
+import { roleHome } from '@/lib/roles';
+import logoUrl from '@/assets/logo.webp';
+import loginImageUrl from '@/assets/login-illustration.jpg';
+import { StudentCard } from '@/components/ui/student-card';
+import { StudentInlineError } from '@/components/ui/student-feedback';
+import { InlineLoader } from '@/components/ui/full-screen-loader';
+
+const MOBILE_RE = /^[6-9]\d{9}$/;
+
+function requestError(error: unknown, fallback: string): string {
+  if (error instanceof ApiTransportError) {
+    return error.kind === 'timeout'
+      ? 'The service took too long to respond. Please try again.'
+      : 'The service is unavailable. Check your connection and try again.';
+  }
+  if (error instanceof RateLimitError) {
+    const seconds = Math.ceil((error.retryAfterMs || 0) / 1000);
+    return seconds > 0 ? `Too many requests — please wait ~${seconds}s and try again.` : 'Too many requests.';
+  }
+  const msg = (error as { body?: { error?: string } })?.body?.error;
+  return msg || fallback;
+}
+
+export default function RegisterPage() {
+  const router = useRouter();
+  const { user, loading, register } = useAuth();
+
+  const [email, setEmail] = useState('');
+  const [emailTouched, setEmailTouched] = useState(false);
+  const [name, setName] = useState('');
+  const [mobile, setMobile] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const emailShapeError = emailTouched ? emailError(email) : '';
+
+  if (loading) return <InlineLoader />;
+  if (user) {
+    return (
+      <div className="student-page-canvas min-h-screen flex items-center justify-center px-4 py-12">
+        <StudentCard className="lumina-page-shell w-full max-w-md p-6 text-center sm:p-8">
+          <h1 className="type-h1 text-lumina-foreground">You&apos;re signed in</h1>
+          <p className="mt-3 text-sm leading-relaxed text-lumina-muted-foreground">
+            You are already signed in as{' '}
+            <span className="font-medium text-lumina-foreground">{user.email}</span>.
+          </p>
+          <Btn full className="mt-5 min-h-[44px]" onClick={() => router.replace(roleHome[user.role] || '/')}>
+            Go to my console
+          </Btn>
+        </StudentCard>
+      </div>
+    );
+  }
+
+  const submit = async () => {
+    setError('');
+    if (!isEmailShape(email)) return setError('Enter a valid email address.');
+    if (!name.trim()) return setError('Enter your name.');
+    if (!MOBILE_RE.test(mobile)) return setError('Enter a valid 10-digit Indian mobile number.');
+    if (!consent) return setError('Please accept the terms to continue.');
+    setBusy(true);
+    try {
+      await register({
+        role: 'student',
+        email,
+        mobile,
+        name: name.trim(),
+        consent,
+      });
+      // No session is minted by registration — continue with Google using the
+      // same email. `registered=1` asks the login page for a success notice.
+      router.replace(`/login?email=${encodeURIComponent(email)}&tab=student&registered=1`);
+    } catch (e) {
+      setError(requestError(e, 'Registration failed'));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="student-page-canvas min-h-screen flex relative">
+      <div className="absolute top-5 left-5 z-10">
+        <Image src={logoUrl} alt="AARVETHU" width={160} height={44} className="h-11 w-auto object-contain" />
+      </div>
+
+      <div className="flex-1 flex items-center justify-center px-4 py-12">
+        <StudentCard className="lumina-page-shell w-full max-w-md p-6 sm:p-8">
+          <h1 className="type-h1 text-center text-lumina-foreground">Create your student account</h1>
+          <p className="type-body text-center mt-1 mb-6 text-lumina-muted-foreground">
+            Enter your details to create your account. You&apos;ll sign in with Google
+            using the same email afterwards.
+          </p>
+
+          {error && <StudentInlineError className="mb-3 text-center text-xs">{error}</StudentInlineError>}
+
+          <div className="space-y-4">
+            <Field label="Full name">
+              <TInput
+                value={name}
+                onChange={(e) => { setName(e.target.value); setError(''); }}
+                placeholder="Your name"
+                autoComplete="name"
+              />
+            </Field>
+
+            <Field label="Email (your Google account)">
+              <TInput
+                value={email}
+                onChange={(e) => { setEmail(e.target.value); setError(''); }}
+                onBlur={() => setEmailTouched(true)}
+                placeholder="you@gmail.com"
+                type="email"
+                autoComplete="email"
+              />
+            </Field>
+            {emailShapeError && (
+              <p className="rounded-2xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
+                {emailShapeError}
+              </p>
+            )}
+
+            <Field label="Mobile number">
+              <TInput
+                value={mobile}
+                onChange={(e) => setMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                placeholder="10-digit mobile"
+                inputMode="numeric"
+                autoComplete="tel-national"
+              />
+            </Field>
+            <p className="text-xs" style={{ color: C.faint }}>
+              You will verify your email with a one-time code at sign-in (Email OTP).
+            </p>
+
+            <label className="flex items-start gap-2 text-sm cursor-pointer" style={{ color: C.body }}>
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+              />
+              <span className="min-w-0 leading-relaxed">
+                <span className="block">I agree to the</span>
+                <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Link href="/terms" className="inline-flex min-h-[24px] items-center font-medium text-ed-blue underline-offset-2 hover:underline">
+                    Terms &amp; Conditions
+                  </Link>
+                  <Link href="/privacy" className="inline-flex min-h-[24px] items-center font-medium text-ed-blue underline-offset-2 hover:underline">
+                    Privacy Notice
+                  </Link>
+                  <Link href="/refund-policy" className="inline-flex min-h-[24px] items-center font-medium text-ed-blue underline-offset-2 hover:underline">
+                    Refund Policy
+                  </Link>
+                </span>
+              </span>
+            </label>
+
+            <Btn
+              full
+              className="min-h-[44px]"
+              onClick={submit}
+              disabled={busy || !consent}
+            >
+              {busy ? 'Creating account...' : 'Create account'}
+            </Btn>
+          </div>
+
+          <p className="text-center text-sm pt-6" style={{ color: C.body }}>
+            Already have an account?{' '}
+            <Link href="/login" className="font-medium" style={{ color: T.trust }}>
+              Sign in
+            </Link>
+          </p>
+        </StudentCard>
+      </div>
+
+      <div className="relative hidden md:block w-[44%]">
+        <Image src={loginImageUrl} alt="AARVETHU" fill priority sizes="44vw" className="object-cover" />
+      </div>
+    </div>
+  );
+}
