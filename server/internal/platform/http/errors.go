@@ -125,3 +125,28 @@ func WriteError(w http.ResponseWriter, err error) {
 	slog.Error("internal error", "error", err.Error(), "request_id", reqID)
 	Error(w, http.StatusInternalServerError, "internal server error")
 }
+
+// Domain error codes shared with the portal screens. Each value is a stable
+// discriminator carried in the {error, code, message} envelope.
+const (
+	CodeMappingLimit    Code = "MAPPING_LIMIT_REACHED"
+	CodeDuplicateActive Code = "DUPLICATE_ACTIVE"
+	CodeCourseMismatch  Code = "COURSE_MISMATCH"
+	CodeCooldownActive  Code = "COOLDOWN_ACTIVE"
+	CodeDeclarationReq  Code = "DECLARATION_REQUIRED"
+	CodeUnlistedReq     Code = "UNLISTED_REQUIRED"
+	CodeMappingInvalid  Code = "MAPPING_INVALID"
+	CodeWeightsSum      Code = "WEIGHTS_SUM"
+	CodeRefundExpired   Code = "REFUND_EXPIRED"
+	CodeProofTooLarge   Code = "PROOF_TOO_LARGE"
+	CodeProofBadType    Code = "PROOF_BAD_TYPE"
+	CodeNoteRequired    Code = "NOTE_REQUIRED"
+	CodeInvalidTrans    Code = "INVALID_TRANSITION"
+	CodeAlreadyDone     Code = "ALREADY_DONE"
+	CodeConsentReq      Code = "CONSENT_REQUIRED"
+)
+
+// Coded returns an *APIError carrying a stable code in the response envelope.
+func Coded(status int, code Code, msg string) *APIError {
+	return &APIError{Status: status, Code: string(code), Message: msg}
+}

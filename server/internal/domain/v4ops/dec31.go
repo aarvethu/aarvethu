@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"strings"
@@ -426,10 +427,10 @@ func writeDec31Error(w http.ResponseWriter, err error) {
 
 func validateProofBytes(b []byte) (string, string, error) {
 	if len(b) == 0 {
-		return "", "", errors.New("proof file is empty")
+		return "", "", phttp.Coded(http.StatusBadRequest, phttp.CodeProofBadType, "proof file is empty")
 	}
 	if len(b) > MaxProofBytes {
-		return "", "", errors.New("proof must be at most 5 MB")
+		return "", "", phttp.Coded(http.StatusRequestEntityTooLarge, phttp.CodeProofTooLarge, "proof must be at most 5 MB")
 	}
 	mime := http.DetectContentType(b)
 	switch mime {
@@ -440,7 +441,35 @@ func validateProofBytes(b []byte) (string, string, error) {
 	case "image/png":
 		return mime, "png", nil
 	default:
-		return "", "", errors.New("proof must be PDF, JPG or PNG")
+		return "", "", phttp.Coded(http.StatusBadRequest, phttp.CodeProofBadType, "proof must be PDF, JPG or PNG")
+	}
+}
+
+// ValidateProofBytes reuses the external-admission proof sniffing (magic bytes,
+// PDF/JPG/PNG, 5 MB cap) for other R2-backed proof uploads.
+func ValidateProofBytes(b []byte) (string, string, error) { return validateProofBytes(b) }
+
+// RunSLASweep calls system.fn_sla_scan_overdue every interval until ctx ends.
+func RunSLASweep(ctx context.Context, pool *pgxpool.Pool, interval time.Duration) {
+	t := time.NewTicker(interval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			func() {
+				defer func() {
+					if rec := recover(); rec != nil {
+						slog.Error("v4ops: sla sweep panic", "panic", rec)
+					}
+				}()
+				var scanned int
+				if err := pool.QueryRow(ctx, `SELECT system.fn_sla_scan_overdue()`).Scan(&scanned); err != nil {
+					slog.Warn("v4ops: sla sweep failed", "error", err)
+				}
+			}()
+		}
 	}
 }
 

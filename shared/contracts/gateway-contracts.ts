@@ -399,6 +399,9 @@ export interface GatewayPartnerRequest {
   website?: string;
   message?: string;
   status: string;
+  correction_note?: string;
+  correction_requested_at?: string;
+  correction_expires_at?: string;
   created_at: string;
   updated_at: string;
 }

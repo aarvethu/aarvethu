@@ -16,7 +16,7 @@
 // wiring are the other half of that change.
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { EmptyState, Btn } from '@/components/ui';
+import { EmptyState, Btn, TSelect } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentSkeleton } from '@/components/ui/student-feedback';
 import { useLegalDoc, type LegalDocType } from '@/hooks/use-legal-doc';
@@ -154,7 +154,7 @@ export const LegalDocPage: React.FC<{ docKey: LegalDocType }> = ({ docKey }) => 
         <EdContainer className="grid gap-6 lg:grid-cols-12 lg:gap-10">
           <div className="lg:hidden">
             <label className="sr-only" htmlFor="legal-jump">Jump to document</label>
-            <select
+            <TSelect
               id="legal-jump"
               value={docKey}
               onChange={(e) => router.push(LEGAL_DOC_ROUTES[e.target.value as LegalDocType])}
@@ -163,7 +163,7 @@ export const LegalDocPage: React.FC<{ docKey: LegalDocType }> = ({ docKey }) => 
               {allDocs.map((t) => (
                 <option key={t} value={t}>{DOC_META[t].title}</option>
               ))}
-            </select>
+            </TSelect>
           </div>
           <aside className="hidden lg:block lg:col-span-3 lg:sticky lg:top-28 lg:self-start">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-ed-body">Documents</p>

@@ -26,7 +26,7 @@
 //   present the mobile content <main> is padded by BOTTOM_NAV + SAFE_BOTTOM so
 //   the last row clears the bar; desktop padding is untouched.
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
@@ -59,6 +59,7 @@ export function RoleShell({
   navBadges,
   subDefaults,
   headerSearch,
+  showBell = true,
   children,
 }: {
   theme: ShellTheme;
@@ -87,6 +88,9 @@ export function RoleShell({
   headerMode?: 'band' | 'floating';
   // Optional search control rendered inside the sticky band (student search box).
   headerSearch?: React.ReactNode;
+  // Set false when the caller supplies its own notifications control via
+  // headerExtra (the ported portal screens use the local-dataset bell).
+  showBell?: boolean;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -132,12 +136,20 @@ export function RoleShell({
     return () => mq.removeEventListener('change', update);
   }, []);
 
-  // Persist collapse state (HiCore does the same via localStorage).
+  // Persist collapse state (HiCore does the same via localStorage). Only a real
+  // user toggle writes: persisting the default on mount would clobber the saved
+  // preference before the read effect applies it (StrictMode double-mount).
+  const collapseDirty = useRef(false);
+  const toggleCollapsed = () => {
+    collapseDirty.current = true;
+    setCollapsed((c) => !c);
+  };
   useEffect(() => {
     const stored = window.localStorage.getItem(storageKey);
     if (stored !== null) setCollapsed(stored === '1');
   }, [storageKey]);
   useEffect(() => {
+    if (!collapseDirty.current) return;
     window.localStorage.setItem(storageKey, collapsed ? '1' : '0');
   }, [collapsed, storageKey]);
 
@@ -193,8 +205,8 @@ export function RoleShell({
       <motion.aside
         id="role-navigation-drawer"
         aria-label={`${roleLabel} navigation`}
-        inert={isMobile && !mobileNavOpen ? ('' as unknown as boolean) : undefined}
-        className={`flex fixed inset-y-0 left-0 flex-col transition-[width] duration-300 ease-in-out overflow-hidden z-50 md:z-30 ${mounted ? '' : 'hidden md:flex'} ${isMobile && !mobileNavOpen ? 'pointer-events-none' : ''}`}
+        {...(isMobile && !mobileNavOpen ? { inert: true } : {})}
+        className={`flex fixed inset-y-0 left-0 flex-col transition-[width] duration-300 ease-in-out overflow-hidden z-50 md:z-30 ${mounted ? '' : 'hidden md:flex'} ${isMobile && !mobileNavOpen ? 'hidden md:flex' : ''}`}
         initial={false}
         animate={{ x: isMobile && !mobileNavOpen ? '-100%' : 0 }}
         transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 32 }}
@@ -226,7 +238,7 @@ export function RoleShell({
             </button>
           )}
           <button
-            onClick={() => (isMobile ? setMobileNavOpen(false) : setCollapsed(!collapsed))}
+            onClick={() => (isMobile ? setMobileNavOpen(false) : toggleCollapsed())}
             className={`aur-interactive flex items-center justify-center rounded-lg h-10 w-10 sm:h-8 sm:w-8 border ${sidebarCollapsed ? 'mx-auto' : ''}`}
             aria-label={isMobile ? 'Close sidebar' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={isMobile ? mobileNavOpen : !collapsed}
@@ -307,9 +319,9 @@ export function RoleShell({
           <button
             onClick={() => { setMobileNavOpen(false); onLogout(); }}
             className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-semibold hover:opacity-80 ${sidebarCollapsed ? 'justify-center' : ''}`}
-            style={{ color: darkSidebar && !isMobile ? C.dangerText : C.dangerInk }}
+            style={{ color: darkSidebar ? C.dangerText : C.dangerInk }}
           >
-            <I.LogOut size={19} color={darkSidebar && !isMobile ? C.dangerText : C.dangerInk} />
+            <I.LogOut size={19} color={darkSidebar ? C.dangerText : C.dangerInk} />
             {!sidebarCollapsed && <span>Logout</span>}
           </button>
         </div>
@@ -329,7 +341,13 @@ export function RoleShell({
         className={`md:rounded-2xl md:border md:shadow-sm md:fixed md:inset-y-0 overflow-y-auto ${isMobile ? 'h-[100dvh] rounded-none border-0' : 'min-h-full md:min-h-0'}`}
         style={
           isMobile
-            ? { paddingBottom: bottomNav ? `calc(${BOTTOM_NAV} + ${SAFE_BOTTOM})` : SAFE_BOTTOM, background: th.backdrop }
+            ? {
+                // Keep the scroll viewport above the fixed tab bar so content
+                // never sits hidden behind it.
+                height: bottomNav ? `calc(100dvh - ${BOTTOM_NAV} - ${SAFE_BOTTOM})` : '100dvh',
+                paddingBottom: SAFE_BOTTOM,
+                background: th.backdrop,
+              }
             : { left: sidebarWidth, right: 12, top: 12, bottom: 12, borderColor: T.border, background: th.backdrop }
         }
       >
@@ -366,7 +384,7 @@ export function RoleShell({
             )}
             <div className="ml-auto flex items-center gap-2 shrink-0">
               {headerExtra}
-              <NotificationBell variant="pill" accent={th.primary} />
+              {showBell && <NotificationBell variant="pill" accent={th.primary} />}
             </div>
           </div>
           <div

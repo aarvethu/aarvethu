@@ -7,7 +7,7 @@ import { api, apiErrorMessage } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { useModuleFlags } from '@/lib/use-module-flags';
 import { isCareerHubEnabled } from '@/lib/campus-modules';
-import { Btn, Card, EmptyState, TInput } from '@/components/ui';
+import { Btn, Card, EmptyState, TInput, TSelect } from '@/components/ui';
 import { StatusBadge } from '@/components/ui/status-badge';
 
 type Opportunity = {
@@ -184,22 +184,22 @@ export function StudentCareerHub() {
           </label>
           <label className="space-y-1 text-sm">
             <span className="font-semibold text-[#0F1B3D]">Type</span>
-            <select className={SELECT_CLS} value={kind} onChange={(e) => setKind(e.target.value)}>
+            <TSelect className={SELECT_CLS} value={kind} onChange={(e) => setKind(e.target.value)}>
               <option value="">All types</option>
               <option value="internship">Internship</option>
               <option value="job">Job</option>
               <option value="part_time">Part-time</option>
               <option value="volunteer">Volunteer</option>
-            </select>
+            </TSelect>
           </label>
           <label className="space-y-1 text-sm">
             <span className="font-semibold text-[#0F1B3D]">Mode</span>
-            <select className={SELECT_CLS} value={mode} onChange={(e) => setMode(e.target.value)}>
+            <TSelect className={SELECT_CLS} value={mode} onChange={(e) => setMode(e.target.value)}>
               <option value="">All modes</option>
               <option value="onsite">Onsite</option>
               <option value="remote">Remote</option>
               <option value="hybrid">Hybrid</option>
-            </select>
+            </TSelect>
           </label>
           <label className="space-y-1 text-sm">
             <span className="font-semibold text-[#0F1B3D]">Skill</span>

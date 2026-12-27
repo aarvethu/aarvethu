@@ -1,35 +1,34 @@
-// app/error.tsx — route-level error boundary (client-web-architecture §6.1ag).
-// Reports the failure then renders the shared FriendlyError panel instead of
-// Next's dev overlay / a blank page.
-'use client';
-import { useEffect } from 'react';
-import { FriendlyError } from '@/components/ui/friendly-error';
-import { reportIncident } from '@/lib/incident';
+"use client";
+import { useEffect } from "react";
+import Link from "next/link";
 
-export default function RouteError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string; incidentId?: string; requestId?: string };
-  reset: () => void;
-}) {
+export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
-    reportIncident({
-      message: error.message || 'Unhandled route error',
-      stack: error.stack,
-      errorType: 'react_route_boundary',
-      severity: 'error',
-      component: 'app/error',
-      build: error.digest,
-    });
+    console.error(error);
   }, [error]);
 
   return (
-    <FriendlyError
-      title="This page hit a problem"
-      description="We logged it automatically. You can try again, or contact support with the reference below."
-      reference={error.incidentId}
-      onRetry={reset}
-    />
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="max-w-md text-center">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">This page didn't load</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Something went wrong on our end. You can try refreshing or head back home.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          <button
+            onClick={() => reset()}
+            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Try again
+          </button>
+          <Link
+            href="/"
+            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+          >
+            Go home
+          </Link>
+        </div>
+      </div>
+    </div>
   );
 }

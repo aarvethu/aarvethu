@@ -5,7 +5,7 @@
 // and shows the support resolution trail.
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Btn, TInput } from '@/components/ui';
+import { Btn, TInput, TSelect } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { StudentCard } from '@/components/ui/student-card';
 import { StudentPageShell } from '@/components/ui/student-page-shell';
@@ -118,7 +118,7 @@ function GrievanceEscalateAndReopen({ id, status }: { id: string; status: string
       {canEscalate(status) && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <TSelect
               value={destination}
               onChange={(e) => {
                 setDestination(e.target.value as EscalationDestination);
@@ -132,7 +132,7 @@ function GrievanceEscalateAndReopen({ id, status }: { id: string; status: string
               {ESCALATION_DESTINATIONS.map((d) => (
                 <option key={d} value={d}>{ESCALATION_LABELS[d]}</option>
               ))}
-            </select>
+            </TSelect>
             <Btn
               size="sm"
               variant="ghost"

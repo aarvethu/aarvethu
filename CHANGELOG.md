@@ -4,6 +4,130 @@ Newest first. Each entry records the **request**, the **files** touched, **what*
 changed, **why**, and the **behavior deliberately preserved** — plus any
 **roadmap blocker** the change leaves behind.
 
+## 2026-12-27 — Guide chooser popup: fix portaled theme + broken controls
+
+**Request.** Resolve the half-broken UI components inside the Choose College popup on `/guide/colleges`.
+
+**Files.** `src/components/ui/portal-surface.tsx`, `src/components/ui/{dialog,sheet,drawer,popover,select,dropdown-menu,context-menu,menubar,alert-dialog}.tsx`, `src/kit/shell.tsx`, `src/styles.css`, `src/screens/guide-colleges.tsx`.
+
+**What & why.** Portaled Radix overlays now carry the role's `data-surface` (not just `data-portal-surface`), so the popup and its dropdowns resolve the guide theme (green `--primary`) while keeping a white canvas (`[data-portal-surface] { --background: #FFFFFF }`). In the chooser: removed the dead disabled "Filters" chip, made "Nearest district" sort actually rank the guide's district first, replaced prototype `Tag` labels (hidden or "EXISTING PARITY" jargon) with real `Pill` badges, made the "Hide colleges I already asked about" label toggle its checkbox, and aligned the search placeholder with the fields searched.
+
+**Preserved.** Public pages are untouched (provider only wraps portal shells), local store guardrails and validation are unchanged.
+
+## 2026-12-27 — Guide college requests v2 (chooser modal + fit form + two-stage review)
+
+**Request.** Replace the 2-step flat dropdown + blank "Why?" on `/guide/colleges` with a categorized filterable chooser modal (unlisted-college escape hatch), a structured Fit & Readiness form, status tabs with guardrails, and matching Support/Super Admin review screens end-to-end.
+
+**Files.** `src/domain/types.ts` (Mapping extended backward-compatibly; UnlistedCollegeRequest; status union `pending_support|needs_info|recommended_approve|recommended_reject|approved|rejected`), `src/domain/rules.ts` (`mapping.recommend` Support, `mapping.decide` Admin), `src/domain/labels.ts` (plain-English statuses + coded errors), `src/services/local/mapping-actions.ts` (new; guardrails in tx()), `src/screens/guide-colleges.tsx` (new page), `src/screens/guide.tsx` (re-export), `src/screens/ops/mappings.tsx` (new review queue), `src/screens/portal-support.tsx` / `src/screens/portal-admin.tsx` (queue wiring), `src/data/seed/index.ts` (deterministic demo statuses), `src/styles/site-globals.css` (combobox white fill in portal scope).
+
+**What & why.** Guides now pick up to 3 pending colleges via a filtered modal, submit structured fit details (connection, per-college courses, languages, optional proof, capacity, adaptive note, pledge), and track each request through Support first-review → Admin final decision with cooldowns. Guardrails (max-3 pending, duplicate, cooldown, course membership, proof MIME/size, pledge) run inside `tx()`, not just UI. Every transition writes an append-only audit row.
+
+**Preserved.** `#FBF8F1` canvas, sidebar colours/style, public pages untouched, `E2E_VIDEO_SCRATCHPAD.md` untouched, old mapping rows render (legacy `open`/plain rows show fallbacks), no invented slot counts (demand derived from real seat data).
+
+**Verification.** `tsc --noEmit` exit 0; eslint exit 0; `next build` exit 0; vitest 18/18; Playwright E2E at 1440×900 + 390×844: full workflow passed, 0 native selects, portal controls `rgb(255,255,255)`, no horizontal overflow, no page errors.
+
+**Roadmap blocker.** None new; proof files stay local to the prototype store (Case B), real upload endpoint belongs to the Go backend cutover.
+
+---
+
+## 2026-12-27 — Solid white controls on every post-login page
+
+**Request.** Make all inputs, search bars, dropdowns, chips, secondary buttons and portaled overlays on every non-public (post-login) page solid `#FFFFFF` with a crisp warm border so nothing blends into the `#FBF8F1` canvas; public pages and the canvas itself untouched.
+
+**Files.** `client/web/src/styles/site-globals.css` (portal-scoped control tokens + rules), `client/web/src/kit/shell.tsx` (`PortalSurfaceProvider` around the portal shell), `client/web/src/components/ui/portal-surface.tsx` (new scope context/attr), overlay primitives stamped `data-portal-surface`: `components/ui/{dialog,sheet,popover,select,dropdown-menu,alert-dialog,drawer,menubar,context-menu}.tsx`, `CHANGELOG.md`.
+
+**What.** New tokens under both `[data-surface] main` (in-page portal content) and `[data-portal-surface]` (Radix overlays portaled to `<body>`): `--control-bg: #FFFFFF`, `--control-border: #DDD7CA`, `--control-hover-border: #BEB6A6`, `--control-disabled-bg: #F4F2ED`. Every input/textarea (non-toggle types), combobox/select trigger, secondary/ghost/outline/filter/pagination button, unchecked checkbox/radio, unchecked switch and slider thumb resolves solid white; hover darkens the border; focus keeps white with a crisp blue ring; disabled/read-only use `#F4F2ED` (never transparent); `-webkit-autofill` keeps white via inset box-shadow. Overlay components receive the scope marker through a React context, so dropdowns/dialogs/sheets opened inside a portal stay white even though they render outside the wrapper.
+
+**Why.** Controls previously inherited the cream page background and visually merged with it.
+
+**Preserved.** Public/before-login pages carry neither attribute, so their controls are untouched; the `#FBF8F1` canvas, sidebar surface and nav styling, solid primary/destructive/semantic buttons and status badges keep their colors; checked checkboxes/radios/active chips keep their accent fill; all payloads, validation and consent logic unchanged.
+
+---
+
+
+
+**Request.** Upgrade all analytics charts (shadcn chart + recharts anatomy: controls, headline + delta, formatted axes, series toggles, breakdown + CSV), give every table page a consistent toolbar (debounced search with clear, reset chip, page size), and dumbify sidebar labels, page titles and empty states across roles. No naked placeholders or jargon.
+
+**Files.** `client/web/src/kit/charts.tsx`, `client/web/src/kit/table.tsx`, `client/web/src/screens/admin1.tsx`, `client/web/src/screens/admin2.tsx`, `client/web/src/screens/portal-admin.tsx`, `client/web/src/screens/portal-support.tsx`, `client/web/src/screens/portal-guide.tsx`, `client/web/src/screens/portal-student.tsx`, `client/web/src/screens/support.tsx`, `client/web/src/screens/guide.tsx`, `client/web/src/screens/student2.tsx`, `client/web/src/screens/ops/desk.tsx`, `client/web/src/screens/ops/desk2.tsx`, `client/web/src/screens/ops/claims.tsx`, `client/web/src/screens/ops/partners.tsx`, `CHANGELOG.md`.
+
+**What.** `ChartBlock` rebuilt on the shadcn `ChartContainer`/`ChartTooltip`: every chart sits in a white card with title, one-line subtitle, right-aligned date-range switcher and Export CSV, a headline total with % change vs the previous period, clickable legend pills to isolate series, view presets (e.g. Money in / Refunds only / Net per week), formatted ₹/count axes with dashed horizontal grid only, rounded bar tops, monotone lines with gradient fills, rich tooltips with share %, and an expandable numbers table. All five admin charts wired, "Money in and out" now has a Net series so refunds stay readable. `DataTable` gained a debounced search box with a clear × (250 ms debounce synced to the URL), a "Reset filters n" chip, and a rows-per-page selector (10/25/50). Sidebar labels renamed to plain English in all four role navs; page titles/subtitles, queue names, empty-state hints and snake_case action tags rewritten.
+
+**Why.** Charts had no controls or context, tables had no page-size control or reset affordance, and internal jargon (Control plane, SLA, NILA, CRM, snake_case tags) leaked into the UI.
+
+**Preserved.** All routes, filter `f=st:…` URL contracts, keyboard shortcuts, bulk actions and export data unchanged; icons and badge counts kept; public/pre-login pages untouched.
+
+---
+
+## 2026-12-27 — Searchable modern dropdowns and styled form controls across the web app
+
+**Request.** Use modern UI libraries across the platform (analytics and all pages); every dropdown must open with a search bar as its first option; every native-looking input, dropdown and form field must be made to look good; record these rules in the instruction files.
+
+**Files.** `client/web/src/components/ui/select.tsx`, `client/web/src/components/ui/index.tsx`, `client/web/src/styles/site-globals.css`, `client/web/src/features/learning/learning-portal.tsx`, `client/web/src/features/career/career-portal.tsx`, `client/web/src/features/student/wave6-career.tsx`, `client/web/src/features/student/grievances.tsx`, `client/web/src/components/legal-doc-page.tsx`, `AGENTS.md`, `CHANGELOG.md`.
+
+**What.** Rebuilt the shared portal `Select` on Radix Popover + `cmdk` `Command` so every portal dropdown opens with a "Search…" input as its first control, filters by label/keywords, keeps keyboard navigation and the checkmark. Upgraded `SelectMenu` (the public `SearchSelect`/landing filter family) with the same sticky search field as the first element and keyboard handling from the input, and rewired `TSelect` to render it (keeping the `<option>` children and `onChange` event API). Replaced every remaining native `<select>` in the learning portal, career portal, wave6 career, student grievances and legal document page with `TSelect`. Added hover/disabled states to `.aur-input` and base styling for unclassed native inputs/textareas/selects (white surface, 1px border, 12px radius, 44px min-height, focus ring, reduced-motion fallback).
+
+**Why.** Raw native selects and unstyled defaults looked out of place next to the shadcn/recharts portal UI, and long option lists were hard to use without search.
+
+**Preserved.** All option values, form payloads, validation and `onChange` event contracts are unchanged; class-based shadcn/Lumina controls are untouched by the base element rules.
+
+**Follow-up.** Hex field/disabled tokens (`styles.css`) keep select triggers and disabled buttons at readable contrast; the portal mobile scroll viewport now ends above the fixed bottom tab bar (`role-shell.tsx`) and the closed drawer is display-hidden; the 404 mark (`--nf-mark`) was darkened to 4.66:1 on the warm paper background.
+
+---
+
+## 2026-12-27 — Portal course fields follow the Super Admin course catalogue
+
+**Request.** Ensure student, student guide and college portal courses come from the Super Admin–controlled data source instead of free text.
+
+**Files.** `client/web/src/screens/common.tsx`, `client/web/src/screens/student1.tsx`, `client/web/src/screens/student2.tsx`, `client/web/src/screens/guide.tsx`, `client/web/src/screens/admin2.tsx`, `CHANGELOG.md`.
+
+**What.** Added shared `CourseSelect` (single) and `CourseMulti` (multi) pickers that read active rows from `db.courseDefs`, the course catalogue edited in the Super Admin console. Replaced free-text course inputs: student profile "Preferred courses" (multi-select checklist), external admission claim "Course" (select, shared by student and guide portals), and guide "Update preferred course" (select). Guide "apply on behalf" and "send offer" course lists now hide courses whose definition is retired. Editing a course name or level in the Super Admin catalogue now updates every college's matching course row (linked by `defId`), matching the drawer's existing promise.
+
+**Why.** Course vocabulary must be one Super Admin–owned list so every portal shows the same active courses and edits propagate everywhere.
+
+**Preserved.** Student preferences still save as course-name arrays; claim and offer payload shapes are unchanged; the college partner portal is still the `ComingSoon` placeholder (no course form exists there yet).
+
+---
+
+## 2026-12-27 — Same sidebar width across roles + collapse preference persists
+
+**Request.** Keep the left sidebar the same width across roles in desktop view, because it feels different in different roles.
+
+**Files.** `client/web/src/kit/shell.tsx`, `client/web/src/components/role-shell.tsx`, `client/web/src/styles/site-globals.css`, `CHANGELOG.md`.
+
+**What.** All portal roles now share one collapse storage key (`aarvethu-sidebar-collapsed`, 224px expanded / 72px collapsed) instead of one per role, the sidebar nav reserves a stable scrollbar gutter (`scrollbar-gutter: stable`) so roles with longer nav lists no longer render narrower, and `RoleShell` only writes the collapse preference on a real user toggle — previously the mount-time write clobbered the stored value (permanent under React StrictMode double-mount) — and the sidebar Logout button now uses `C.dangerText` on the dark navy drawer at mobile widths too (was `C.dangerInk` at 2.55:1, now 5.8:1).
+
+**Why.** Per-role storage let one role stay collapsed while another expanded, and the scrollbar shifted the nav width between roles.
+
+**Preserved.** Sidebar layout, themes, nav content and collapse button behaviour are unchanged; collapsing in one role is now reflected in every role.
+
+---
+
+## 2026-12-27 — Redesign the 404 and restore the old RoleShell chrome in the ported portals
+
+**Request.** "Why does the 404 page look like old UI style? Redesign it. And I want the complete old Next.js codebase leftsidebar UI and styles and layout and working of scroll to be in this newer Next.js codebase right now."
+
+**Files.** `client/web/src/app/not-found.tsx`, `client/web/src/components/role-shell.tsx`, `client/web/src/kit/shell.tsx`, `client/web/src/styles/site-globals.css`, `CHANGELOG.md`.
+
+**What.** The 404 was rebuilt to the approved "Calm Recovery" editorial direction: warm paper canvas (`#FBFAF7`), serif display headline ("This page took a wrong turn."), one accent (`#A8481F`), a single primary "Back to student home" CTA, an oversized decorative 404 mark with a dashed turnaround arrow, and three quiet secondary routes (how-it-works, colleges search, contact) as a hairline list. The ported portal screens (`/student/*`, `/guide/*`, `/support/*`, `/admin/*`) now render through the restored old Next.js `RoleShell` (fixed left sidebar, collapsible, floating rounded content card, `<main>` as the single scroll container, mobile drawer + backdrop + bottom tab bar) instead of the prototype shell, with a `.portal-shell-frame` wrapper that keeps the prototype bar above the shell without breaking the inner scroll. `RoleShell` gained an optional `showBell` prop so the ported portals keep their own bell, and its `inert` attribute now passes a boolean (fixes the React empty-string warning on mobile).
+
+**Why.** The 404 reused the legacy Lumina hero instead of the approved design; the portals shipped the ported prototype chrome instead of the old codebase's sidebar shell the user asked for.
+
+**Preserved.** All portal sections, section routing, prototype bar (role switcher/reviewer controls), demo sign-in gate, ⌘K jump palette, notification bell, sign-out, and the public `(site)` pages are untouched; the old shell's layout, styles and scroll behaviour are reused as-is.
+
+---
+
+## 2026-12-27 — Hide bottom "Search colleges" button on student Home
+
+**Request.** Remove the extra search-icon "Search colleges" button at the bottom of `/student/home`.
+
+**Files.** `client/web/src/screens/portal-student.tsx`, `CHANGELOG.md`.
+
+**What.** Removed the shared student-portal footer "Search colleges" button from every student section (and its now-unused `Search` icon import).
+
+**Why.** It duplicated the in-page "Search colleges" actions.
+
+**Preserved.** In-page "Search colleges" actions and shared shell/nav behaviour.
+
 ---
 
 ## 2026-12-26 — Wave 3 backend: partner KYC, publication moderation, compliance + leads, guide ops

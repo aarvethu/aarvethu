@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, apiErrorMessage } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
-import { Btn, Card, EmptyState, TInput } from '@/components/ui';
+import { Btn, Card, EmptyState, TInput, TSelect } from '@/components/ui';
 import { StatusBadge } from '@/components/ui/status-badge';
 
 type Profile = {
@@ -321,12 +321,12 @@ export function CareerPortal() {
           </label>
           <label className="space-y-1 text-sm">
             <span className="font-semibold text-[#0F1B3D]">Type</span>
-            <select className={SELECT_CLS} value={opp.kind} onChange={(e) => setOpp({ ...opp, kind: e.target.value })}>
+            <TSelect className={SELECT_CLS} value={opp.kind} onChange={(e) => setOpp({ ...opp, kind: e.target.value })}>
               <option value="internship">Internship</option>
               <option value="job">Job</option>
               <option value="part_time">Part-time</option>
               <option value="volunteer">Volunteer</option>
-            </select>
+            </TSelect>
           </label>
           <label className="space-y-1 text-sm">
             <span className="font-semibold text-[#0F1B3D]">Eligibility</span>
@@ -334,7 +334,7 @@ export function CareerPortal() {
           </label>
           <label className="space-y-1 text-sm">
             <span className="font-semibold text-[#0F1B3D]">Compensation</span>
-            <select
+            <TSelect
               className={SELECT_CLS}
               value={opp.compensation_status}
               onChange={(e) => setOpp({ ...opp, compensation_status: e.target.value })}
@@ -342,7 +342,7 @@ export function CareerPortal() {
               <option value="paid">Paid</option>
               <option value="stipend">Stipend</option>
               <option value="unpaid">Unpaid</option>
-            </select>
+            </TSelect>
           </label>
           <label className="space-y-1 text-sm">
             <span className="font-semibold text-[#0F1B3D]">Compensation detail</span>
@@ -372,11 +372,11 @@ export function CareerPortal() {
           </label>
           <label className="space-y-1 text-sm">
             <span className="font-semibold text-[#0F1B3D]">Mode</span>
-            <select className={SELECT_CLS} value={opp.mode} onChange={(e) => setOpp({ ...opp, mode: e.target.value })}>
+            <TSelect className={SELECT_CLS} value={opp.mode} onChange={(e) => setOpp({ ...opp, mode: e.target.value })}>
               <option value="onsite">Onsite</option>
               <option value="remote">Remote</option>
               <option value="hybrid">Hybrid</option>
-            </select>
+            </TSelect>
           </label>
           <label className="space-y-1 text-sm">
             <span className="font-semibold text-[#0F1B3D]">Location</span>
@@ -485,7 +485,7 @@ export function CareerPortal() {
                           </label>
                           <label className="space-y-1 text-sm">
                             <span className="font-semibold text-[#0F1B3D]">Mode</span>
-                            <select
+                            <TSelect
                               className={SELECT_CLS}
                               value={interview.mode}
                               onChange={(e) => setInterview({ ...interview, mode: e.target.value })}
@@ -493,7 +493,7 @@ export function CareerPortal() {
                               <option value="video">Video</option>
                               <option value="phone">Phone</option>
                               <option value="onsite">Onsite</option>
-                            </select>
+                            </TSelect>
                           </label>
                           <label className="space-y-1 text-sm">
                             <span className="font-semibold text-[#0F1B3D]">Venue or link</span>

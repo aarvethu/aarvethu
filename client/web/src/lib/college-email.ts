@@ -20,7 +20,7 @@
 // rule; keep this set in lockstep with client/mobile/src/lib/college-email.ts
 // and server/internal/platform/collegeemail.
 
-import { isEmailShape } from './email.ts';
+import { isEmailShape } from './email';
 
 /**
  * FREE_MAIL_DOMAINS is the exact, lower-cased host blocklist (compared after

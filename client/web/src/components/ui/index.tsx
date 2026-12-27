@@ -338,16 +338,46 @@ export const TInput: React.FC<Omit<React.InputHTMLAttributes<HTMLInputElement>, 
   />
 );
 
-// TSelect — select dropdown. Same Phase A fix as TInput.
-export const TSelect: React.FC<Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'size'> & { size?: TFieldSize }> = ({ className = '', style, size, children, ...props }) => (
-  <select
-    className={`aur-input w-full rounded-xl text-sm outline-none ${fieldSize(size)} ${className}`}
-    style={style}
-    {...props}
-  >
-    {children}
-  </select>
-);
+// TSelect — searchable dropdown. Keeps the native <select> prop API (option
+// children, value/onChange event) but renders the shared searchable SelectMenu
+// so every dropdown opens with a search field as its first control.
+export const TSelect: React.FC<Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'size'> & { size?: TFieldSize }> = ({ className = '', style, size, children, onChange, value, defaultValue, disabled, id, name, ...props }) => {
+  const options: SelectOption[] = [];
+  React.Children.forEach(children, (child) => {
+    if (!React.isValidElement(child) || child.type !== 'option') return;
+    const p = child.props as { value?: string | number; children?: React.ReactNode };
+    const label = typeof p.children === 'string' || typeof p.children === 'number'
+      ? String(p.children)
+      : Array.isArray(p.children)
+        ? p.children.filter((c) => typeof c === 'string' || typeof c === 'number').join('')
+        : p.children != null
+          ? String(p.children)
+          : '';
+    const optionValue = p.value !== undefined ? String(p.value) : label;
+    options.push({ value: optionValue, label: label || optionValue });
+  });
+  const controlled = value !== undefined;
+  const [internal, setInternal] = useState(defaultValue !== undefined ? String(defaultValue) : '');
+  const current = controlled ? String(value ?? '') : internal;
+  const handle = (v: string) => {
+    if (!controlled) setInternal(v);
+    onChange?.({ target: { value: v, name }, currentTarget: { value: v, name } } as React.ChangeEvent<HTMLSelectElement>);
+  };
+  return (
+    <div className="relative" style={style}>
+      <SelectMenu
+        id={id}
+        options={options}
+        value={current}
+        onChange={handle}
+        disabled={disabled}
+        ariaLabel={props['aria-label']}
+        triggerClassName={`aur-input flex w-full items-center justify-between gap-2 rounded-xl text-left text-sm outline-none disabled:opacity-50 ${fieldSize(size)} ${className}`}
+      />
+      {name ? <input type="hidden" name={name} value={current} /> : null}
+    </div>
+  );
+};
  
  // Unavailable — grey italic placeholder for missing data (reference line 519).
  export const Unavailable: React.FC<{ label?: string }> = ({ label = 'Information not available yet.' }) => (
@@ -499,11 +529,14 @@ export const TSelect: React.FC<Omit<React.SelectHTMLAttributes<HTMLSelectElement
    emptyText = 'No options available yet.', ariaLabel, renderTrigger,
  }) => {
    const [open, setOpen] = useState(false);
+   const [query, setQuery] = useState('');
    const [activeIndex, setActiveIndex] = useState(0);
    const rootRef = useRef<HTMLDivElement>(null);
    const panelRef = useRef<HTMLDivElement>(null);
    const selected = options.find((o) => o.value === value);
    const label = selected ? selected.label : placeholder;
+   const needle = query.trim().toLowerCase();
+   const filtered = needle ? options.filter((o) => o.label.toLowerCase().includes(needle)) : options;
 
    useEffect(() => {
      if (!open) return;
@@ -518,7 +551,7 @@ export const TSelect: React.FC<Omit<React.SelectHTMLAttributes<HTMLSelectElement
    // resetting it on the re-renders that follow (options are re-created inline by
    // most callers, so depending on them would break arrow-key navigation).
    useEffect(() => {
-     if (!open) return;
+     if (!open) { setQuery(''); return; }
      setActiveIndex(Math.max(0, options.findIndex((o) => o.value === value)));
      // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [open]);
@@ -531,11 +564,10 @@ export const TSelect: React.FC<Omit<React.SelectHTMLAttributes<HTMLSelectElement
 
    const choose = (v: string) => { onChange(v); setOpen(false); };
 
-   const onKeyDown = (e: React.KeyboardEvent) => {
+   const onPanelKeyDown = (e: React.KeyboardEvent) => {
      if (e.key === 'ArrowDown') {
        e.preventDefault();
-       if (!open) setOpen(true);
-       else setActiveIndex((i) => Math.min(options.length - 1, i + 1));
+       setActiveIndex((i) => Math.min(filtered.length - 1, i + 1));
      } else if (e.key === 'ArrowUp') {
        e.preventDefault();
        setActiveIndex((i) => Math.max(0, i - 1));
@@ -544,10 +576,33 @@ export const TSelect: React.FC<Omit<React.SelectHTMLAttributes<HTMLSelectElement
        setActiveIndex(0);
      } else if (e.key === 'End') {
        e.preventDefault();
-       setActiveIndex(options.length - 1);
+       setActiveIndex(filtered.length - 1);
+     } else if (e.key === 'Enter') {
+       e.preventDefault();
+       if (filtered[activeIndex]) choose(filtered[activeIndex].value);
+       else if (filtered.length === 1) choose(filtered[0].value);
+     } else if (e.key === 'Escape') {
+       setOpen(false);
+     }
+   };
+
+   const onKeyDown = (e: React.KeyboardEvent) => {
+     if (e.key === 'ArrowDown') {
+       e.preventDefault();
+       if (!open) setOpen(true);
+       else setActiveIndex((i) => Math.min(filtered.length - 1, i + 1));
+     } else if (e.key === 'ArrowUp') {
+       e.preventDefault();
+       setActiveIndex((i) => Math.max(0, i - 1));
+     } else if (e.key === 'Home') {
+       e.preventDefault();
+       setActiveIndex(0);
+     } else if (e.key === 'End') {
+       e.preventDefault();
+       setActiveIndex(filtered.length - 1);
      } else if (e.key === 'Enter' || e.key === ' ') {
        e.preventDefault();
-       if (open && options[activeIndex]) choose(options[activeIndex].value);
+       if (open && filtered[activeIndex]) choose(filtered[activeIndex].value);
        else setOpen(true);
      } else if (e.key === 'Escape') {
        setOpen(false);
@@ -582,36 +637,52 @@ export const TSelect: React.FC<Omit<React.SelectHTMLAttributes<HTMLSelectElement
        </button>
        {open && (
          <div
-           ref={panelRef}
-           role="listbox"
-           aria-label={ariaLabel}
-           className={`absolute left-0 right-0 top-full z-50 mt-1 max-h-72 overflow-y-auto rounded-2xl bg-lumina-card p-1 shadow-xl ring-1 ring-lumina-border ${panelClassName}`}
+           className={`absolute left-0 right-0 top-full z-50 mt-1 rounded-2xl bg-lumina-card p-1 shadow-xl ring-1 ring-lumina-border ${panelClassName}`}
+           onKeyDown={onPanelKeyDown}
          >
-           {options.length === 0 ? (
-             <p className="px-3 py-2 text-xs text-lumina-muted-foreground">{emptyText}</p>
-           ) : (
-             options.map((o, i) => {
-               const isSelected = o.value === value;
-               return (
-                 <button
-                   key={o.value === '' ? '__all__' : o.value}
-                   type="button"
-                   role="option"
-                   aria-selected={isSelected}
-                   onMouseEnter={() => setActiveIndex(i)}
-                   onClick={() => choose(o.value)}
-                   /* Concentric inset (Rule 4): outer 16px − 4px panel padding = 12px. */
-                   className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm rounded-xl ${
-                     i === activeIndex ? 'bg-lumina-primary/10' : ''
-                   }`}
-                   style={{ color: 'hsl(var(--lumina-foreground))' }}
-                 >
-                   <span className="truncate">{o.label}</span>
-                   {isSelected && <I.Check size={14} className="shrink-0 text-lumina-primary" />}
-                 </button>
-               );
-             })
-           )}
+           <div className="sticky top-0 z-10 p-1 pb-1.5" style={{ background: 'hsl(var(--lumina-card))' }}>
+             <div className="relative">
+               <I.Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-lumina-muted-foreground" />
+               <input
+                 autoFocus
+                 type="search"
+                 value={query}
+                 onChange={(e) => { setQuery(e.target.value); setActiveIndex(0); }}
+                 placeholder="Search…"
+                 aria-label={ariaLabel ? `Search ${ariaLabel}` : 'Search options'}
+                 className="aur-input w-full rounded-xl py-2 pl-8 pr-3 text-sm outline-none"
+               />
+             </div>
+           </div>
+           <div ref={panelRef} role="listbox" aria-label={ariaLabel} className="max-h-60 overflow-y-auto">
+             {options.length === 0 ? (
+               <p className="px-3 py-2 text-xs text-lumina-muted-foreground">{emptyText}</p>
+             ) : filtered.length === 0 ? (
+               <p className="px-3 py-2 text-xs text-lumina-muted-foreground">No matches.</p>
+             ) : (
+               filtered.map((o, i) => {
+                 const isSelected = o.value === value;
+                 return (
+                   <button
+                     key={o.value === '' ? '__all__' : o.value}
+                     type="button"
+                     role="option"
+                     aria-selected={isSelected}
+                     onMouseEnter={() => setActiveIndex(i)}
+                     onClick={() => choose(o.value)}
+                     /* Concentric inset (Rule 4): outer 16px − 4px panel padding = 12px. */
+                     className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm rounded-xl ${
+                       i === activeIndex ? 'bg-lumina-primary/10' : ''
+                     }`}
+                     style={{ color: 'hsl(var(--lumina-foreground))' }}
+                   >
+                     <span className="truncate">{o.label}</span>
+                     {isSelected && <I.Check size={14} className="shrink-0 text-lumina-primary" />}
+                   </button>
+                 );
+               })
+             )}
+           </div>
          </div>
        )}
      </div>

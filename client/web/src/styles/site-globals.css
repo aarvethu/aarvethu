@@ -1,0 +1,1210 @@
+/* site-globals.css — AARVETHU public/editorial design system restored from HEAD.
+   Loaded after Tailwind; global element rules are scoped to .site-root so the
+   portal shells keep their own neutral tokens. */
+
+/* Lumina Learning — scoped student-content tokens (student UI port,
+   docs/client-web-architecture.md §6.1q). The names are intentionally
+   prefixed: AARVETHU's public and role-shell tokens remain the source of truth
+   outside `.student-page-canvas`. HSL channels preserve Tailwind opacity
+   modifiers such as bg-lumina-primary/10. */
+:root {
+  /* Unified Lumina content surface (user-directed 2026-09-25): #FBF8F1. */
+  --lumina-background: 43 60% 96.5%;
+  --lumina-foreground: 220 9% 13%;
+  --lumina-card: 0 0% 100%;
+  --lumina-muted: 220 14% 93%;
+  --lumina-muted-foreground: 220 6% 38%;
+  --lumina-border: 220 13% 85%;
+  --lumina-primary: 160 84% 39%;
+  --lumina-secondary: 220 14% 93%;
+  --lumina-success: 142 76% 36%;
+  --lumina-warning: 47 96% 53%;
+  --lumina-info: 199 89% 48%;
+  --lumina-destructive: 0 84.2% 60.2%;
+  /* Card elevation now names the craft ladder (rule 3: ambient + contact +
+     edge highlight) instead of a single ambient blur, so every surface that
+     already reads this var — StudentCard, GradientStatCard, CollegePhotoCard,
+     the compare tray — gains the layered depth with no component change. */
+  --lumina-card-shadow: var(--aur-elev-2);
+  --lumina-radius: 0.625rem;
+
+  /* Growth tier matrix (user-directed 2026-09-27) — the four tier header
+     colors sampled from the reference matrix, plus the current-column tint.
+     Only these variables may name the tier palette (AGENTS §3.8). */
+  --growth-tier-basic: #14b8c6;
+  --growth-tier-standard: #0b3d3b;
+  --growth-tier-advanced: #6d9e12;
+  --growth-tier-premium: #ff9f0a;
+  --growth-tier-active: #eaf7fa;
+}
+
+.student-page-canvas,
+.lumina-page-canvas {
+  background: hsl(var(--lumina-background));
+  color: hsl(var(--lumina-foreground));
+}
+
+/* College canvas (user-directed 2026-09-25): the former navy monochrome pin is
+   REMOVED so college content no longer resolves to dark. Content now inherits
+   the platform Lumina green primary; the dark navy sidebar chrome stays on
+   SHELL_THEMES.navy only. The class is retained as a scope hook. */
+.college-canvas {
+  --lumina-primary: 160 84% 39%;
+  --lumina-info: 199 89% 48%;
+}
+
+/* Role content flush (user-directed 2026-10-08; generalized 2026-10-08): every
+   role shell renders its header control (band search + bell, or the floating
+   console cluster) in a fixed top zone, so the first content block starts at the
+   card edge rather than after the ~48px of LuminaPageShell top padding
+   (canvas md:py-6 + shell md:p-6). This covers BOTH floating consoles and the
+   student band; public pages (outside `.role-content-flush`) keep their padding.
+   The header zone itself still reserves its own height in the sticky row. */
+.role-content-flush .lumina-page-canvas,
+.role-content-flush .student-page-canvas {
+  padding-top: 0;
+}
+.role-content-flush .lumina-page-shell,
+.role-content-flush .student-page-shell {
+  padding-top: 0;
+}
+
+/* Student dock shell (role-has-bottom-nav): the mobile tab bar covers the
+   shell's bottom padding, so docked consoles trim to pb-6 (§3.8a box model). */
+.role-has-bottom-nav .lumina-page-shell {
+  padding-bottom: 1.5rem;
+}
+
+/* Landing "How it works" band (user-directed 2026-10-04): scoped royal-blue
+   content palette, mirroring T.trust (#0052CC = 216 100% 40%) exactly as
+   `.college-canvas` scopes its own. Applied to the section root so every
+   `bg-lumina-primary/*`, `text-lumina-primary` and inline
+   `hsl(var(--lumina-primary) …)` inside it resolves to royal blue with zero
+   hex in page code (§3.8). */
+.hiw-trust {
+  --lumina-primary: 216 100% 40%;
+}
+
+:where(.student-page-shell *, .lumina-page-shell *) {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.student-card-hover {
+  transition-property: transform, box-shadow;
+}
+.student-card-hover:hover {
+  transform: translateY(-2px);
+}
+
+/* Compress desktop-scale utility spacing inside student content on phones. */
+@media (max-width: 639.98px) {
+  :is(.student-page-shell, .lumina-page-shell) .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 1rem;
+  }
+  :is(.student-page-shell, .lumina-page-shell) .p-6 {
+    padding: 1rem;
+  }
+  :is(.student-page-shell, .lumina-page-shell) .gap-6 {
+    gap: 1rem;
+  }
+}
+
+/* Existing traced Card panels adopt Lumina only after their page opts into the
+   generalized shell. CollegePhotoCard is a deliberate 16px browse-card
+   exception and does not use `.aur-card`. */
+.lumina-page-shell .aur-card {
+  background: hsl(var(--lumina-card));
+  border: 0 !important;
+  border-radius: 2rem;
+  box-shadow: var(--lumina-card-shadow);
+  color: hsl(var(--lumina-foreground));
+}
+
+.lumina-page-shell .aur-input {
+  background: hsl(var(--lumina-card));
+  border-color: hsl(var(--lumina-border));
+  color: hsl(var(--lumina-foreground));
+}
+.lumina-page-shell .aur-input:focus {
+  border-color: hsl(var(--lumina-primary));
+  box-shadow: 0 0 0 3px hsl(var(--lumina-primary) / 0.18);
+}
+
+/* Universal college browse grid: the landing rail's 270px reference width is
+   the minimum everywhere, collapsing safely to one column on narrow phones. */
+.aur-college-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+  gap: 1rem;
+}
+
+.college-card-media {
+  aspect-ratio: 16 / 9;
+}
+@media (min-width: 640px) {
+  .college-card-media {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+/* Enterprise type scale (user-directed 2026-09-25, 8pt baseline). ONE scale
+   for page content so headings/bodies stop drifting; steps up one notch at
+   2xl for lean-back / TV-sized viewports. */
+.type-h1 {
+  font-size: 2.125rem;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.type-h2 {
+  font-size: 1.625rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.type-h3 {
+  font-size: 1.3125rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.type-body {
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  font-weight: 400;
+}
+.type-caption {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  font-weight: 500;
+}
+@media (min-width: 1536px) {
+  .type-h1 { font-size: 2.5rem; }
+  .type-h2 { font-size: 2rem; }
+  .type-h3 { font-size: 1.5rem; }
+  .type-body { font-size: 1rem; }
+}
+
+/* Mobile-responsive foundation (mobile-responsive plan §1):
+   border-box everywhere, layout children can shrink below their content
+   width, and page-level horizontal overflow is clamped unless a component
+   opts into a bounded scroller. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html,
+body {
+  overflow-x: hidden;
+}
+
+.site-root {
+  min-height: 100vh;
+  margin: 0;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  background: #FBF8F1;
+  color: #0F172A;
+  /* iOS safe-area handling — keep the page clear of notches/home indicator. */
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Shell backdrop default (Option B, user-directed 2026-09-25): every portal's
+   outer background + content surface is the ONE neutral #FBF8F1; only the
+   sidebar keeps the portal color. RoleShell paints SHELL_THEMES[theme].backdrop
+   inline (also #FBF8F1); this class only styles the pre-hydration paint. */
+.aur-shell-backdrop {
+  background: #FBF8F1;
+}
+
+/* .aur-data-card — shared white surface for portal data lists/blocks. */
+.aur-data-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 0.5rem;
+  box-shadow: 0 1px 2px 0 rgb(15 23 42 / 0.05);
+  padding-inline: 1rem;
+}
+
+/* .aur-input — shared input affordance (UI-refactor Phase A, the reported
+   search-bar bug): white surface on the #FBF8F1 page bg + trust-blue focus
+   ring. The base bg/border live HERE (not inline) so the :focus rule below
+   can override them — inline styles always beat class rules. */
+.aur-input {
+  background: #FFFFFF;
+  color: #0F172A;
+  border: 1px solid #E2E8F0;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.aur-input:focus {
+  border-color: #0052CC;
+  box-shadow: 0 0 0 3px rgba(0, 82, 204, 0.18);
+  outline: none;
+}
+.aur-input:hover:not(:disabled) {
+  border-color: #CBD5E1;
+}
+.aur-input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Native form controls that carry no utility classes (ad-hoc filters, public
+   forms) get the same white-surface affordance as .aur-input. Scoped to
+   unclassed elements so shadcn/kit controls are untouched. */
+input:not([class]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="color"]),
+select:not([class]),
+textarea:not([class]) {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 0.75rem;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #0F172A;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+input:not([class]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="color"]):focus,
+select:not([class]):focus,
+textarea:not([class]):focus {
+  border-color: #0052CC;
+  box-shadow: 0 0 0 3px rgba(0, 82, 204, 0.18);
+  outline: none;
+}
+input:not([class]):disabled,
+select:not([class]):disabled,
+textarea:not([class]):disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+textarea:not([class]) {
+  min-height: 6rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aur-input,
+  input:not([class]),
+  select:not([class]),
+  textarea:not([class]) {
+    transition: none;
+  }
+}
+
+::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 4px;
+}
+
+/* Bounded horizontal scroller — for surfaces that intentionally scroll
+   horizontally (college comparison table, tab strips, card rails). Width is
+   capped to the viewport so the scroller NEVER widens the document. */
+.aur-scroll-x {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+/* Responsive action group — a cluster of buttons that stacks vertically and
+   goes full-width on phones, back to a row from md up. */
+.aur-action-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+.aur-action-group > * {
+  width: 100%;
+}
+@media (min-width: 768px) {
+  .aur-action-group {
+    flex-direction: row;
+    align-items: center;
+  }
+  .aur-action-group > * {
+    width: auto;
+  }
+}
+
+/* Mobile/tablet responsive pass utilities (§6.1o, 2026-09-16). Each is gated
+   below lg where the mobile/tablet layout differs, and reproduces the desktop
+   value verbatim at lg+ so desktop computed CSS stays byte-identical. */
+
+/* .aur-tab-strip — one consistent horizontal tab-strip pattern (college-profile
+   tabs, applications tabs, profile section chips). Bounded scroller. The mobile
+   niceties — scroll-snap, negative-margin bleed so the active pill is never
+   clipped, a soft edge fade via mask-image, and a hidden scrollbar — apply only
+   below lg, so the desktop (≥1024px) computed layout stays byte-identical to the
+   plain `flex ... overflow-x-auto` it replaces. Callers keep their own gap (and
+   border-b) via Tailwind classes; this utility never sets one. */
+.aur-tab-strip {
+  display: flex;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+@media (max-width: 1023.98px) {
+  .aur-tab-strip {
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding: 0.25rem 0;
+    margin: 0 -0.5rem;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+    mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+  }
+  .aur-tab-strip::-webkit-scrollbar {
+    display: none;
+  }
+  .aur-tab-strip > * {
+    scroll-snap-align: start;
+  }
+}
+/* .aur-tab-strip-wrap — opt-out of the scroller: wraps tabs onto extra lines so
+   every tab stays fully visible on phones (no clipped label at the edge). */
+.aur-tab-strip.aur-tab-strip-wrap {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+@media (max-width: 1023.98px) {
+  .aur-tab-strip.aur-tab-strip-wrap {
+    scroll-snap-type: none;
+    margin: 0;
+    padding-left: 0;
+    padding-right: 0;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+}
+
+/* .aur-card-grid — replaces the search results inline `gridTemplateColumns:
+   repeat(auto-fill, minmax(240px,1fr))`. `min(240px,100%)` makes it overflow-proof
+   below 272px content width; the minmax math is identical to the inline value,
+   so desktop is unchanged. */
+.aur-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 1rem;
+}
+
+/* .aur-hero-media — college-profile hero image. 16/9 on phones (so it is never
+   taller than the viewport), 4/3 from md up (the verbatim current inline value). */
+.aur-hero-media {
+  aspect-ratio: 16 / 9;
+}
+@media (min-width: 768px) {
+  .aur-hero-media {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+/* .aur-scroll-fade — soft right-edge fade for any bounded scroller (compare
+   table affordance, bounded strips). */
+.aur-scroll-fade {
+  mask-image: linear-gradient(90deg, #000 92%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent 100%);
+}
+
+/* .aur-hide-scrollbar — clean strips on touch. */
+.aur-hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.aur-hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* .aur-bottom-nav — fixed bottom tab bar (student, <md only). Safe-area aware;
+   z-30 keeps it below Modal/drawer (z-50). */
+.aur-bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Portal screens reuse the restored RoleShell chrome under the prototype bar
+   (2.25rem). The frame owns the remaining viewport so the sidebar and content
+   card anchor inside it and <main> stays the single scroll container, exactly
+   as the old Next.js shell behaved. */
+.portal-shell-frame {
+  position: relative;
+  height: calc(100dvh - 2.25rem);
+  overflow: hidden;
+}
+.portal-shell-frame > .aur-shell-backdrop {
+  position: relative;
+  height: 100%;
+}
+.portal-shell-frame .aur-shell-backdrop > aside,
+.portal-shell-frame .aur-shell-backdrop > main {
+  position: absolute;
+}
+.portal-shell-frame .aur-shell-backdrop > main {
+  inset: 0;
+  height: auto;
+}
+.portal-shell-frame .aur-shell-backdrop > button.fixed {
+  position: absolute;
+}
+.portal-shell-frame .aur-shell-backdrop > aside nav {
+  scrollbar-gutter: stable;
+}
+
+/* .landing-hero — landing hero box (§6.1n mobile-layout fix, 2026-09-16;
+   60vh band 2026-10-04):
+   below lg the fixed aspect-ratio box was clipping the stacked mobile content
+   (a block box does NOT grow from aspect-ratio — only flex/grid items do), so
+   the hero overflowed over the pill header and the sections below. A
+   content-driven min-height lets the box grow with its stacked content on
+   phones; on tablets the image's visual proportion (55.5vw ≈ 1983/1100) is the
+   floor and it grows if needed. At lg+ the hero is a 60vh band (user request:
+   vertical height ≈ 60% of the screen) with a 440px floor so short laptops never
+   clip the stacked content. background-size: cover crops any upload (portrait
+   9:16 included) with no empty space. */
+.landing-hero {
+  min-height: 600px;
+}
+@media (min-width: 768px) {
+  .landing-hero {
+    min-height: 55.5vw;
+  }
+}
+@media (min-width: 1024px) {
+  .landing-hero {
+    height: 60vh;
+    min-height: 440px;
+  }
+}
+/* ── Editorial marketing kit (about / how-it-works / faqs / partner / legal / support / landing) ── */
+.ed-grain {
+  background-image: radial-gradient(rgba(15, 27, 61, 0.05) 1px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+.ed-card {
+  background: #ffffff;
+  border: 1px solid #e7dfcf;
+  border-radius: 1.5rem;
+  box-shadow: 0 1px 0 rgba(15, 27, 61, 0.04), 0 18px 40px -28px rgba(15, 27, 61, 0.25);
+}
+.ed-lift {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.ed-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 1px 0 rgba(15, 27, 61, 0.04), 0 26px 50px -26px rgba(15, 27, 61, 0.35);
+}
+.ed-underline {
+  background-image: linear-gradient(transparent 62%, #ffedb0 62%, #ffedb0 92%, transparent 92%);
+}
+@keyframes ed-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.ed-rise { animation: ed-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.ed-rise-2 { animation-delay: 0.12s; }
+.ed-rise-3 { animation-delay: 0.24s; }
+@keyframes ed-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.ed-float { animation: ed-float 6s ease-in-out infinite; }
+.ed-prose h1, .ed-prose h2, .ed-prose h3 { font-family: var(--font-display), "Bricolage Grotesque", Inter, sans-serif; color: #0f1b3d; letter-spacing: -0.01em; }
+.ed-prose h2 { font-size: 1.5rem; font-weight: 700; margin-top: 2.25rem; padding-top: 1.5rem; border-top: 1px solid #e7dfcf; scroll-margin-top: 7rem; }
+.ed-prose h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.ed-prose h3 { font-size: 1.125rem; font-weight: 700; margin-top: 1.5rem; scroll-margin-top: 7rem; }
+.ed-prose p, .ed-prose li { color: #4a5470; line-height: 1.75; font-size: 0.975rem; }
+.ed-prose a { color: #0052cc; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Opt-in public content compositions; never inherited by landing/legal or role shells. */
+:root {
+  --ed-cta-shadow: 0 10px 24px -12px color-mix(in srgb, #FF6600 70%, transparent);
+  --ed-content-ink: #0F1B3D;
+  --ed-content-body: #4A5470;
+  --ed-content-paper: #FFFFFF;
+  --ed-content-line: #E7DFCF;
+  --ed-content-blue: #0052CC;
+}
+.ed-button-shadow { box-shadow: var(--ed-cta-shadow); }
+.public-content h1, .public-content h2, .public-content h3 { letter-spacing: 0; }
+.public-content button:not([role="tab"]) { white-space: normal; }
+.public-profile [role="tab"] { flex-shrink: 0; white-space: nowrap; }
+.public-content .aur-input { border-color: var(--ed-content-line); color: var(--ed-content-ink); }
+.public-content .aur-input:focus { border-color: var(--ed-content-blue); }
+.public-profile .aur-card { border-radius: 8px; box-shadow: none; }
+.public-profile .lumina-page-shell { padding: 0; }
+.public-profile { --lumina-foreground: 224 61% 15%; --lumina-muted-foreground: 224 20% 36%; --lumina-border: 40 33% 86%; --lumina-info: 216 100% 40%; }
+.public-profile h2, .public-profile h3 { font-family: var(--font-display), "Bricolage Grotesque", var(--font-sans), sans-serif; letter-spacing: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .public-content *, .public-profile * { scroll-behavior: auto; animation: none; }
+}
+
+
+/* ─── Craft layer (user-directed 2026-10): the five visual rules + the motion
+   primitives, defined ONCE so every screen inherits them. Additive only: the
+   tokens above stay the source of truth for colour, and every value here
+   resolves to a var, so no page code names a hex.
+
+   Radius (rule 1, concentric): inner = outer − padding. The steps below are
+   OUTER edges only; an inner element subtracts its container's padding via
+   `innerRadius()` in lib/tokens.ts, so nesting is never eyeballed.
+   Space (rule 2, 4-point): every padding/gap in a shared primitive names a
+   `--aur-s-*` step — never a half-step (10/14/18px).
+   Depth (rule 3): ambient + contact + edge highlight, four elevations.
+   ──────────────────────────────────────────────────────────────────────── */
+:root {
+  /* Radius — outer edges (rule 1) */
+  --aur-r-outer: 32px;   /* page-level / floating content card */
+  --aur-r-panel: 16px;   /* dialog, section card, inset panel */
+  --aur-r-tile: 12px;    /* icon box, button, input, chip */
+  --aur-r-thumb: 8px;    /* list thumbnail */
+  --aur-r-skeleton: 6px; /* skeleton */
+  --aur-r-pill: 9999px;  /* badge, pill, progress */
+
+  /* Space — the 4-point ladder (rule 2) */
+  --aur-s-1: 4px;
+  --aur-s-2: 8px;
+  --aur-s-3: 12px;
+  --aur-s-4: 16px;
+  --aur-s-5: 20px;
+  --aur-s-6: 24px;
+  --aur-s-8: 32px;
+  --aur-s-10: 40px;
+  --aur-s-12: 48px;
+
+  /* Depth — ambient + contact + edge highlight (rule 3) */
+  --aur-edge: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --aur-elev-1: var(--aur-edge), 0 1px 2px rgba(15, 27, 61, 0.06),
+    0 6px 16px -12px rgba(15, 27, 61, 0.22);
+  --aur-elev-2: var(--aur-edge), 0 1px 3px rgba(15, 27, 61, 0.08),
+    0 12px 28px -16px rgba(15, 27, 61, 0.28);
+  --aur-elev-3: var(--aur-edge), 0 2px 4px rgba(15, 27, 61, 0.09),
+    0 22px 48px -22px rgba(15, 27, 61, 0.32);
+  --aur-elev-4: var(--aur-edge), 0 3px 6px rgba(15, 27, 61, 0.11),
+    0 34px 64px -26px rgba(15, 27, 61, 0.38);
+
+  /* Motion — the spring + durations every primitive shares (rules 12/13) */
+  --aur-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --aur-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --aur-dur-press: 120ms;
+  --aur-dur-fast: 180ms;
+  --aur-dur-base: 320ms;
+}
+
+.dark {
+  /* Single merged dark theme block. Rule 4 — dark surfaces step UP (~+3%) so
+     page → card → inset row read as three planes instead of collapsing into
+     one shade. */
+  --lumina-background: 220 7% 9%;
+  --lumina-foreground: 220 9% 93%;
+  --lumina-card: 220 7% 13%;
+  --lumina-muted: 220 7% 17%;
+  --lumina-muted-foreground: 220 5% 56%;
+  --lumina-secondary: 220 7% 17%;
+  --lumina-border: 220 7% 24%;
+  --lumina-primary: 160 84% 45%;
+  --lumina-card-shadow: var(--aur-elev-3);
+  --growth-tier-active: #10262c;
+  --aur-edge: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --aur-elev-1: var(--aur-edge), 0 1px 2px rgba(0, 0, 0, 0.45),
+    0 6px 16px -12px rgba(0, 0, 0, 0.5);
+  --aur-elev-2: var(--aur-edge), 0 1px 3px rgba(0, 0, 0, 0.5),
+    0 12px 28px -16px rgba(0, 0, 0, 0.55);
+  --aur-elev-3: var(--aur-edge), 0 2px 4px rgba(0, 0, 0, 0.55),
+    0 22px 48px -22px rgba(0, 0, 0, 0.6);
+  --aur-elev-4: var(--aur-edge), 0 3px 6px rgba(0, 0, 0, 0.6),
+    0 34px 64px -26px rgba(0, 0, 0, 0.66);
+}
+
+.aur-elev-1 { box-shadow: var(--aur-elev-1); }
+.aur-elev-2 { box-shadow: var(--aur-elev-2); }
+.aur-elev-3 { box-shadow: var(--aur-elev-3); }
+.aur-elev-4 { box-shadow: var(--aur-elev-4); }
+
+/* 1 · Button press — scale down on :active, spring back on release. */
+.aur-press {
+  transition: transform var(--aur-dur-base) var(--aur-spring),
+    opacity var(--aur-dur-fast) var(--aur-ease);
+}
+.aur-press:active {
+  transform: scale(0.96);
+  transition-duration: var(--aur-dur-press);
+}
+
+/* Opt-in interactive transition — controls that are not `Btn` opt in here so
+   layout containers never inherit a blanket timer. */
+.aur-interactive {
+  transition-property: transform, box-shadow, background-color, border-color, color, opacity;
+  transition-duration: var(--aur-dur-fast);
+  transition-timing-function: var(--aur-ease);
+}
+.aur-interactive:active {
+  transform: scale(0.985);
+}
+
+/* 5 · Magnetic (web) — the button leans toward the pointer. --mx/--my are
+   written by `useMagnetic()` in components/ui/index.tsx, off the React tree. */
+.aur-magnetic {
+  transition: transform var(--aur-dur-base) var(--aur-spring);
+}
+.aur-magnetic:hover {
+  transform: translate3d(var(--mx, 0px), var(--my, 0px), 0);
+}
+
+/* 6 · Mouse spotlight — a radial glow that tracks the pointer. Paint sits
+   ABOVE the card's own background and BELOW its content (pseudo-element vs
+   children), so text is never tinted. */
+.aur-spotlight {
+  position: relative;
+  isolation: isolate;
+}
+.aur-spotlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--aur-dur-base) var(--aur-ease);
+  background: radial-gradient(
+    240px circle at var(--mx, 50%) var(--my, 0%),
+    rgba(0, 82, 204, 0.12),
+    transparent 72%
+  );
+}
+.aur-spotlight > * {
+  position: relative;
+  z-index: 1;
+}
+.aur-spotlight:hover::before {
+  opacity: 1;
+}
+
+/* 2 · Tab indicator — ONE highlight that slides between equal-width items
+   (the item count sets width %, the active index sets the translate). */
+.aur-tabs-indicator {
+  position: relative;
+}
+.aur-tabs-highlight {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: var(--aur-r-tile);
+  background: rgba(0, 82, 204, 0.14);
+  border: 1px solid rgba(0, 82, 204, 0.28);
+  pointer-events: none;
+  transition: transform var(--aur-dur-base) var(--aur-spring);
+}
+
+/* 4 · Expanding card — grows from its own origin, not from nothing. */
+@keyframes aur-expand-in {
+  from { opacity: 0; transform: scale(0.96) translateY(-4px); }
+  to   { opacity: 1; transform: none; }
+}
+.aur-expand-in {
+  animation: aur-expand-in var(--aur-dur-base) var(--aur-spring) both;
+  transform-origin: var(--aur-origin, top center);
+}
+
+/* 8 · Expanding button — the label reveals on hover/focus/open. */
+.aur-reveal-label {
+  display: inline-block;
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
+  overflow: hidden;
+  vertical-align: middle;
+  white-space: nowrap;
+  transition: max-width var(--aur-dur-base) var(--aur-spring),
+    opacity var(--aur-dur-fast) var(--aur-ease),
+    margin-left var(--aur-dur-base) var(--aur-ease);
+}
+:hover > .aur-reveal-label,
+:focus-visible > .aur-reveal-label,
+[data-open='true'] > .aur-reveal-label {
+  max-width: 12rem;
+  margin-left: var(--aur-s-2);
+  opacity: 1;
+}
+
+/* 9 · Slide direction — forward comes from the right, back from the left. */
+@keyframes aur-from-right {
+  from { opacity: 0; transform: translateX(24px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes aur-from-left {
+  from { opacity: 0; transform: translateX(-24px); }
+  to   { opacity: 1; transform: none; }
+}
+.aur-slide-fwd {
+  animation: aur-from-right var(--aur-dur-base) var(--aur-ease) both;
+}
+.aur-slide-back {
+  animation: aur-from-left var(--aur-dur-base) var(--aur-ease) both;
+}
+
+/* 10/11 · Sorting — a row settles into its new slot. 13 · Undo reuses the
+   same pair (settle in, slide back on restore), so a removed row returns to
+   the slot it left. */
+@keyframes aur-settle {
+  from { opacity: 0.5; transform: translateY(-6px); }
+  to   { opacity: 1; transform: none; }
+}
+.aur-settle {
+  animation: aur-settle var(--aur-dur-base) var(--aur-spring) both;
+}
+
+/* 12 · Every craft transition above is spring-eased and re-targetable: a
+   pointer that changes direction mid-flight continues from where it is (the
+   value is a state, not a keyframe), which is what makes it read as physics
+   rather than a replay. */
+
+@media (prefers-reduced-motion: reduce) {
+  .aur-press,
+  .aur-interactive,
+  .aur-magnetic,
+  .aur-spotlight::before,
+  .aur-tabs-highlight,
+  .aur-expand-in,
+  .aur-reveal-label,
+  .aur-slide-fwd,
+  .aur-slide-back,
+  .aur-settle {
+    animation: none !important;
+    transition-duration: 1ms !important;
+  }
+  .aur-press:active,
+  .aur-interactive:active,
+  .aur-magnetic:hover {
+    transform: none;
+  }
+  .aur-spotlight::before {
+    opacity: 0 !important;
+  }
+}
+
+/* Mobile touch targets: every console/public control is at least 40px tall
+   below 640px (44px preferred for primary actions). */
+@media (max-width: 639px) {
+  .student-page-shell button,
+  .student-page-canvas button,
+  .site-root main button,
+  .site-root main a[role='button'] {
+    min-height: 40px;
+  }
+  .site-root button[aria-label] {
+    min-width: 40px;
+  }
+}
+
+/* ===== 404 — Calm Recovery (editorial, paper-led) =====
+   Scoped tokens: one accent (#A8481F), warm paper neutrals, a serif display
+   for the headline and the oversized 404 mark. Text contrast: ink 16:1,
+   muted 7:1, accent 5.5:1, white-on-accent 5.8:1. */
+.nf-page {
+  --nf-bg: #fbfaf7;
+  --nf-ink: #1f1c18;
+  --nf-muted: #5b554c;
+  --nf-line: #e4dcce;
+  --nf-accent: #a8481f;
+  --nf-accent-hover: #8e3a17;
+  --nf-on-accent: #ffffff;
+  --nf-mark: #7a7062;
+  --nf-radius: 10px;
+  --nf-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  min-height: 100dvh;
+  display: flex;
+  background: var(--nf-bg);
+  color: var(--nf-ink);
+  font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+}
+
+.nf-frame {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 40px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(28px, 5vw, 48px);
+}
+
+.nf-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.nf-brand {
+  font-family: var(--nf-serif);
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+  color: var(--nf-ink);
+  text-decoration: none;
+  border-radius: 6px;
+}
+.nf-brand:hover {
+  color: var(--nf-accent);
+}
+.nf-top-note {
+  font-size: 0.8125rem;
+  color: var(--nf-muted);
+}
+
+.nf-hero {
+  flex: 1;
+  display: grid;
+  gap: clamp(24px, 4vw, 48px);
+  align-items: center;
+}
+
+.nf-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 18px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--nf-accent);
+}
+.nf-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--nf-accent);
+}
+
+.nf-title {
+  margin: 0;
+  font-family: var(--nf-serif);
+  font-weight: 400;
+  font-size: clamp(2.5rem, 7.2vw, 5rem);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  color: var(--nf-ink);
+  text-wrap: balance;
+}
+
+.nf-body {
+  margin: 22px 0 0;
+  max-width: 46ch;
+  font-size: clamp(1rem, 1.6vw, 1.0625rem);
+  line-height: 1.65;
+  color: var(--nf-muted);
+}
+
+.nf-actions {
+  margin-top: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+
+.nf-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: var(--nf-radius);
+  background: var(--nf-accent);
+  color: var(--nf-on-accent);
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 160ms ease-out, transform 160ms ease-out;
+}
+.nf-cta svg {
+  transition: transform 160ms ease-out;
+}
+.nf-cta:hover {
+  background: var(--nf-accent-hover);
+}
+.nf-cta:hover svg {
+  transform: translateX(3px);
+}
+.nf-cta:active {
+  transform: translateY(1px);
+}
+.nf-hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--nf-muted);
+}
+
+.nf-mark {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  color: var(--nf-accent);
+  user-select: none;
+}
+.nf-digits {
+  font-family: var(--nf-serif);
+  font-size: clamp(5rem, 13vw, 10.5rem);
+  line-height: 0.85;
+  letter-spacing: -0.05em;
+  color: var(--nf-mark);
+}
+.nf-turn {
+  width: min(220px, 60%);
+  height: auto;
+  overflow: visible;
+}
+
+.nf-more {
+  border-top: 1px solid var(--nf-line);
+  padding-top: 24px;
+}
+.nf-more-title {
+  margin: 0 0 10px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--nf-muted);
+}
+.nf-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.nf-list li + li {
+  border-top: 1px solid var(--nf-line);
+}
+.nf-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 12px 4px;
+  color: var(--nf-ink);
+  text-decoration: none;
+  border-radius: 6px;
+  transition: color 160ms ease-out;
+}
+.nf-index {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--nf-muted);
+  min-width: 22px;
+}
+.nf-link-label {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(0.95rem, 1.5vw, 1.0625rem);
+  line-height: 1.4;
+}
+.nf-link-icon {
+  flex-shrink: 0;
+  color: var(--nf-muted);
+  transition: transform 160ms ease-out, color 160ms ease-out;
+}
+.nf-link:hover .nf-link-label,
+.nf-link:hover .nf-link-icon {
+  color: var(--nf-accent);
+}
+.nf-link:hover .nf-link-icon {
+  transform: translate(2px, -2px);
+}
+
+.nf-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding-top: 18px;
+  border-top: 1px solid var(--nf-line);
+  font-size: 0.75rem;
+  color: var(--nf-muted);
+}
+
+.nf-brand:focus-visible,
+.nf-cta:focus-visible,
+.nf-link:focus-visible {
+  outline: 2px solid var(--nf-accent);
+  outline-offset: 3px;
+}
+.nf-cta:focus-visible {
+  outline-color: var(--nf-ink);
+}
+
+@media (min-width: 860px) {
+  .nf-hero {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+    align-items: end;
+  }
+  .nf-mark {
+    padding-bottom: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nf-cta,
+  .nf-cta svg,
+  .nf-link,
+  .nf-link-icon {
+    transition: none;
+  }
+  .nf-cta:hover svg,
+  .nf-link:hover .nf-link-icon {
+    transform: none;
+  }
+}
+
+/* ── Portal control surfaces (post-login only) ─────────────────────────────
+   Scoped to [data-surface] main (portal shell content) and [data-portal-surface]
+   (portaled Radix overlays opened from inside a portal). Public pages carry
+   neither attribute, so their controls are untouched. Keeps every input,
+   dropdown, chip, secondary button and overlay solid white on the #FBF8F1
+   canvas; solid primary/danger buttons and semantic badges keep their color. */
+:is([data-surface] main, [data-portal-surface]) {
+  --control-bg: #FFFFFF;
+  --control-border: #DDD7CA;
+  --control-hover-border: #BEB6A6;
+  --control-focus: #0052CC;
+  --control-disabled-bg: #F4F2ED;
+  --input: #DDD7CA;
+  --background: #FFFFFF;
+}
+
+/* Portaled overlays themselves (SelectContent, PopoverContent, DialogContent,
+   SheetContent, DropdownMenuContent, AlertDialogContent, CommandDialog). */
+[data-portal-surface] {
+  background-color: var(--control-bg) !important;
+  border-color: var(--control-border);
+}
+
+/* Dropdown / combobox triggers (portal Select, SearchSelect) — solid white with
+   the crisp border, on the portal page and inside portaled overlays alike. */
+:is([data-surface] main, [data-portal-surface]) [role="combobox"]:not([data-aur-keep]) {
+  background-color: var(--control-bg, #fff) !important;
+  border-color: var(--control-border, #DDD7CA);
+}
+:is([data-surface] main, [data-portal-surface]) [role="combobox"][aria-expanded="true"]:not([data-aur-keep]) {
+  border-color: var(--control-focus, #0052CC);
+}
+
+/* Text inputs, textareas, file triggers, search fields. */
+:is([data-surface] main, [data-portal-surface]) :is(input, textarea):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="color"]) {
+  background-color: var(--control-bg) !important;
+  border: 1px solid var(--control-border);
+  color: var(--field-foreground, #0f172a);
+}
+:is([data-surface] main, [data-portal-surface]) :is(input, textarea):is(:hover):not(:disabled) {
+  border-color: var(--control-hover-border);
+}
+:is([data-surface] main, [data-portal-surface]) :is(input, textarea, select, [role="combobox"]):focus,
+:is([data-surface] main, [data-portal-surface]) :is(input, textarea, select, [role="combobox"]):focus-visible {
+  background-color: var(--control-bg) !important;
+  border-color: var(--control-focus);
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(0 82 204 / 0.18);
+}
+:is([data-surface] main, [data-portal-surface]) :is(input, textarea, select):disabled,
+:is([data-surface] main, [data-portal-surface]) :is(input, textarea, select):read-only {
+  background-color: var(--control-disabled-bg) !important;
+  border-color: var(--control-border);
+  color: #475061;
+  -webkit-text-fill-color: #475061;
+  opacity: 1;
+}
+:is([data-surface] main, [data-portal-surface]) input:-webkit-autofill,
+:is([data-surface] main, [data-portal-surface]) input:-webkit-autofill:hover,
+:is([data-surface] main, [data-portal-surface]) input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset;
+  -webkit-text-fill-color: #0f172a;
+  caret-color: #0f172a;
+}
+
+/* Combobox / select triggers, page-size selectors and steppers. */
+:is([data-surface] main, [data-portal-surface]) :is([role="combobox"], [data-slot="select-trigger"], select) {
+  background-color: var(--control-bg) !important;
+  border-color: var(--control-border);
+}
+:is([data-surface] main, [data-portal-surface]) :is([role="combobox"], [data-slot="select-trigger"], select):hover:not(:disabled) {
+  background-color: var(--control-bg) !important;
+  border-color: var(--control-hover-border);
+}
+:is([data-surface] main, [data-portal-surface]) :is([role="combobox"], [data-slot="select-trigger"], select):focus-visible {
+  background-color: var(--control-bg) !important;
+  border-color: var(--control-focus);
+  box-shadow: 0 0 0 3px rgb(0 82 204 / 0.18);
+}
+:is([data-surface] main, [data-portal-surface]) :is([role="combobox"], [data-slot="select-trigger"]):disabled {
+  background-color: var(--control-disabled-bg) !important;
+  opacity: 1;
+}
+
+/* Secondary / outline / ghost-toolbar / icon / pagination / filter / tab
+   buttons: solid white on hover and at rest. Solid primary, destructive and
+   semantic-state buttons keep their fill. */
+:is([data-surface] main, [data-portal-surface]) :is(button, [role="button"]):not([class*="bg-primary"]):not([class*="bg-destructive"]):not([class*="bg-ok"]):not([class*="bg-warn"]):not([class*="bg-bad"]):not([class*="bg-info"]):not([class*="bg-signal"]):not([class*="bg-foreground"]):not([class*="bg-charcoal"]):not([class*="bg-black"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([data-state="on"]):not([data-state="checked"]) {
+  background-color: var(--control-bg) !important;
+  border-color: var(--control-border);
+}
+:is([data-surface] main, [data-portal-surface]) :is(button, [role="button"]):not([class*="bg-primary"]):not([class*="bg-destructive"]):not([class*="bg-ok"]):not([class*="bg-warn"]):not([class*="bg-bad"]):not([class*="bg-info"]):not([class*="bg-signal"]):not([class*="bg-foreground"]):not([class*="bg-charcoal"]):not([class*="bg-black"]):not([class*="bg-success"]):not([class*="bg-danger"]):not([data-state="on"]):not([data-state="checked"]):hover:not(:disabled) {
+  border-color: var(--control-hover-border);
+}
+:is([data-surface] main, [data-portal-surface]) :is(button, [role="button"]):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(0 82 204 / 0.18);
+}
+:is([data-surface] main, [data-portal-surface]) :is(button, [role="button"]):disabled {
+  background-color: var(--control-disabled-bg) !important;
+  color: #475061;
+  opacity: 1;
+}
+/* Active/selected chips and tabs keep their accent fill. */
+:is([data-surface] main, [data-portal-surface]) :is([role="tab"][data-state="active"], [aria-selected="true"], [aria-current="page"]):not([class*="bg-primary"]) {
+  background-color: var(--control-bg) !important;
+  border-color: var(--control-hover-border);
+}
+
+/* Unchecked checkboxes, radios and switches: white fill, clear border. */
+:is([data-surface] main, [data-portal-surface]) :is(input[type="checkbox"], input[type="radio"], [role="checkbox"], [role="radio"], [data-slot="checkbox"], [data-slot="radio-group-item"]) {
+  background-color: var(--control-bg) !important;
+  border: 1px solid var(--control-hover-border);
+}
+:is([data-surface] main, [data-portal-surface]) :is([data-state="checked"], [data-state="indeterminate"]):is([role="checkbox"], [role="radio"], [data-slot="checkbox"], [data-slot="radio-group-item"], input[type="checkbox"], input[type="radio"]),
+:is([data-surface] main, [data-portal-surface]) input[type="checkbox"]:checked,
+:is([data-surface] main, [data-portal-surface]) input[type="radio"]:checked {
+  background-color: var(--primary) !important;
+  border-color: var(--primary);
+}
+:is([data-surface] main, [data-portal-surface]) :is([role="switch"]) {
+  border: 1px solid var(--control-border);
+}
+:is([data-surface] main, [data-portal-surface]) :is([role="switch"][data-state="unchecked"]) {
+  background-color: var(--control-bg) !important;
+}
+:is([data-surface] main, [data-portal-surface]) :is([role="slider"], [data-slot="slider-thumb"]) {
+  background-color: var(--control-bg) !important;
+  border: 1px solid var(--control-hover-border);
+}
+
+/* Open menus, listboxes and command palette rows stay white. */
+:is([data-surface] main, [data-portal-surface]) :is([role="listbox"], [role="menu"], [role="dialog"], [data-slot="command"], [data-slot="popover-content"], [data-slot="select-content"], [data-slot="dropdown-menu-content"]) {
+  background-color: var(--control-bg) !important;
+}
+:is([data-surface] main, [data-portal-surface]) :is([role="option"], [role="menuitem"], [cmdk-item]):hover,
+:is([data-surface] main, [data-portal-surface]) :is([role="option"], [role="menuitem"], [cmdk-item])[data-highlighted] {
+  background-color: var(--control-disabled-bg) !important;
+}
