@@ -8,6 +8,7 @@
 // Details CTA. Optional heart-save overlay (used on the dashboard) toggles via
 // useToggleSave — the single mutation path.
 'use client';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
@@ -15,7 +16,7 @@ import { T, C } from '@/lib/tokens';
 import { Btn } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import type { CollegeCard } from '@/hooks/use-colleges';
-import { collegeImage } from '@/lib/campus-photo';
+import { collegeImage, campusPhoto } from '@/lib/campus-photo';
 import { useStudentProfile, useToggleSave, useToggleCompare } from '@/features/student/hooks';
 import { useToast } from '@/lib/toast-context';
 import { fetchCollegeDetail } from '@/hooks/use-college-detail';
@@ -65,6 +66,7 @@ export const CollegePhotoCard: React.FC<{
   const { data: profileData } = useStudentProfile(hasSession);
   const saved = (profileData?.saved_colleges || []).includes(college.id);
   const inCompare = (profileData?.compare_list || []).includes(college.id);
+  const [imgSrc, setImgSrc] = useState(() => collegeImage(college.id, college.image_url));
   const badge = cardBadge(college);
   const isInfoListing = college.listing_type === 'information_listing';
   const goApply = (e?: React.MouseEvent) => {
@@ -132,12 +134,13 @@ export const CollegePhotoCard: React.FC<{
     >
       <div className="college-card-media relative">
         <Image
-          src={collegeImage(college.id, college.image_url)}
+          src={imgSrc}
           alt={college.name}
           fill
           sizes={sizes}
           className={`object-cover ${imgClassName}`}
           priority={priority}
+          onError={() => setImgSrc(campusPhoto(college.id) === imgSrc ? '/images/hero-campus.webp' : campusPhoto(college.id))}
         />
         <span
           className="absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold shadow-sm"

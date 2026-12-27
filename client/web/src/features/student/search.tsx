@@ -43,6 +43,7 @@ export function StudentSearch() {
 
   const [query, setQuery] = useState(sp.get('query') ?? '');
   const [state, setState] = useState(sp.get('state') ?? '');
+  const [district, setDistrict] = useState(sp.get('district') ?? '');
   const [ownership, setOwnership] = useState('');
   // `type` carries the taxonomy slug (?category=); the legacy institutionType
   // param was redundant with it and is no longer sent.
@@ -78,13 +79,14 @@ export function StudentSearch() {
     return [...ordered, ...extra];
   }, [allColleges]);
 
-  const { data: facets } = useSearchFacets(undefined, undefined, degree, discipline);
+  const { data: facets } = useSearchFacets(undefined, undefined, degree, discipline, state);
 
   const feeActive = minFee > 0 || maxFee < FEE_MAX;
 
   const filters = {
     query: query || undefined,
     state: state || undefined,
+    district: district || undefined,
     ownership: ownership || undefined,
     category: type || undefined,
     courseLevel: courseLevel || undefined,
@@ -115,11 +117,12 @@ export function StudentSearch() {
   }, [sort, page]);
   useEffect(() => {
     setPage(1);
-  }, [query, state, ownership, type, courseLevel, discipline, degree, branch, minFee, maxFee, hostel, openOnly, availOnly]);
+  }, [query, state, district, ownership, type, courseLevel, discipline, degree, branch, minFee, maxFee, hostel, openOnly, availOnly]);
 
   const activeCount =
     (query ? 1 : 0) +
     (state ? 1 : 0) +
+    (district ? 1 : 0) +
     (ownership ? 1 : 0) +
     (type ? 1 : 0) +
     (courseLevel ? 1 : 0) +
@@ -133,7 +136,8 @@ export function StudentSearch() {
 
   const chips: { label: string; clear: () => void }[] = [];
   if (query) chips.push({ label: `Name: ${query}`, clear: () => setQuery('') });
-  if (state) chips.push({ label: state, clear: () => setState('') });
+  if (state) chips.push({ label: state, clear: () => { setState(''); setDistrict(''); } });
+  if (district) chips.push({ label: district, clear: () => setDistrict('') });
   if (ownership) chips.push({ label: ownership, clear: () => setOwnership('') });
   if (type) chips.push({ label: type, clear: () => setType('') });
   if (courseLevel) chips.push({ label: `Course: ${COURSE_LEVELS.find((l) => l.toLowerCase() === courseLevel) ?? courseLevel}`, clear: () => setCourseLevel('') });
@@ -146,7 +150,7 @@ export function StudentSearch() {
   if (availOnly) chips.push({ label: 'Seats available', clear: () => setAvailOnly(false) });
 
   const clearAll = () => {
-    setQuery(''); setState(''); setOwnership(''); setType('');
+    setQuery(''); setState(''); setDistrict(''); setOwnership(''); setType('');
     setCourseLevel(''); setDiscipline(''); setDegree(''); setBranch('');
     setMinFee(0); setMaxFee(FEE_MAX);
     setHostel(false); setOpenOnly(false); setAvailOnly(false);
@@ -159,13 +163,32 @@ export function StudentSearch() {
   };
   const goLoc = (v: string) => {
     setState('');
+    setDistrict('');
     if (v) router.push(`/search?state=${encodeURIComponent(v)}`);
   };
+  const pickState = (v: string) => { setState(v); setDistrict(''); setCatMode(v ? 'district' : 'all'); };
+  const pickDistrict = (v: string) => { setDistrict(v === district ? '' : v); };
+
+  // Categorization strip mode: All (plain results), By state, By district.
+  const [catMode, setCatMode] = useState<'all' | 'state' | 'district'>('all');
+  const districtOptions = facets?.districts ?? [];
+  const stateOptions = facets?.states ?? [];
 
   return (
     <StudentPageShell className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight" style={{ color: T.ink }}>
+            Colleges in India
+          </h1>
+          <p className="text-sm mt-1" style={{ color: T.body }}>
+            Browse verified colleges by state, district, course and fees.
+          </p>
+        </div>
+      </div>
+
       {/* ═══ Search bar — input + location overlay + Search → ═══ */}
-      <div className="rounded-2xl bg-white p-2 shadow-sm" style={{ border: `1px solid ${C.border}` }}>
+      <div className="rounded-2xl bg-white p-2 shadow-sm shrink-0" style={{ border: `1px solid ${C.border}` }}>
         <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-0">
           <div className="flex-1 flex items-center gap-2 px-3">
             <I.Search size={18} className="shrink-0" color={C.muted} />
@@ -189,8 +212,8 @@ export function StudentSearch() {
           </div>
           <button
             onClick={goSearch}
-            className="h-11 shrink-0 rounded-full px-5 flex items-center justify-center gap-1.5 text-sm font-semibold text-white transition hover:opacity-90 w-full md:w-auto"
-            style={{ background: T.action }}
+            className="h-11 shrink-0 rounded-full px-5 flex items-center justify-center gap-1.5 text-sm font-semibold transition hover:opacity-90 w-full md:w-auto"
+            style={{ background: T.action, color: T.ink }}
           >
             Search
             <I.ArrowR size={15} />
@@ -213,7 +236,7 @@ export function StudentSearch() {
 
       {/* ═══ Removable filter chips ═══ */}
       {chips.length > 0 && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 shrink-0">
           {chips.map((chip, i) => (
             <button
               key={i}
@@ -279,12 +302,15 @@ export function StudentSearch() {
         </div>
       </div>
 
-      {/* ═══ Layout: sidebar + results ═══ */}
-      <div className="grid lg:grid-cols-[280px,1fr] gap-6 items-start">
+      {/* ═══ Split layout: sidebar + results (footer below both) ═══ */}
+      <div className="flex flex-col lg:grid lg:grid-cols-[290px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)] rounded-xl overflow-hidden" style={{ border: `1px solid ${C.border}`, background: T.surface }}>
         {/* Desktop sidebar */}
-        <div className="hidden lg:block sticky top-6">
+        <div className="hidden lg:block relative min-h-0 border-r bg-white" style={{ borderColor: C.border }}>
+        <aside className="absolute inset-0 overflow-y-auto overscroll-contain" aria-label="College filters">
           <SearchFilters
-            state={state} onState={setState}
+            state={state}
+            onState={(v) => { setState(v); setDistrict(''); }}
+            district={district} onDistrict={setDistrict}
             ownership={ownership} onOwnership={setOwnership}
             type={type} onType={setType}
             courseLevel={courseLevel} onCourseLevel={setCourseLevel}
@@ -296,10 +322,96 @@ export function StudentSearch() {
             facets={facets}
             onClear={clearAll}
           />
+        </aside>
         </div>
 
-        {/* Results */}
-        <div>
+        {/* Results pane */}
+        <section className="min-w-0 px-4 lg:px-5 xl:px-6 py-4" aria-label="College results">
+          {/* Categorization strip: All / By state / By district */}
+          <div className="mb-4 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {([
+                ['all', 'All'],
+                ['state', 'By state'],
+                ['district', 'By district'],
+              ] as const).map(([m, label]) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setCatMode(m)}
+                  aria-pressed={catMode === m}
+                  className="h-9 rounded-full px-3.5 text-sm font-semibold border transition-colors"
+                  style={{
+                    background: catMode === m ? T.action : '#fff',
+                    color: catMode === m ? T.ink : T.ink,
+                    borderColor: catMode === m ? T.action : C.border,
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {catMode === 'state' && stateOptions.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {stateOptions.map((s) => (
+                  <button
+                    key={s.value}
+                    type="button"
+                    onClick={() => pickState(s.value === state ? '' : s.value)}
+                    aria-pressed={state === s.value}
+                    className="h-8 rounded-full border px-3 text-xs font-medium"
+                    style={{
+                      borderColor: state === s.value ? T.action : C.border,
+                      background: state === s.value ? '#EEF4FF' : '#fff',
+                      color: state === s.value ? T.action : T.body,
+                    }}
+                  >
+                    {s.value} ({s.count})
+                  </button>
+                ))}
+              </div>
+            )}
+            {catMode === 'district' && (
+              <div className="space-y-2">
+                {state === '' && stateOptions.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {stateOptions.map((s) => (
+                      <button
+                        key={s.value}
+                        type="button"
+                        onClick={() => pickState(s.value)}
+                        className="h-8 rounded-full border px-3 text-xs font-medium"
+                        style={{ borderColor: C.border, background: '#fff', color: T.body }}
+                      >
+                        {s.value} ({s.count})
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {districtOptions.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {districtOptions.map((d) => (
+                      <button
+                        key={d.value}
+                        type="button"
+                        onClick={() => pickDistrict(d.value)}
+                        aria-pressed={district === d.value}
+                        className="h-8 rounded-full border px-3 text-xs font-medium"
+                        style={{
+                          borderColor: district === d.value ? T.action : C.border,
+                          background: district === d.value ? '#EEF4FF' : '#fff',
+                          color: district === d.value ? T.action : T.body,
+                        }}
+                      >
+                        {d.value} ({d.count})
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           {error ? (
             <EmptyState
               title="Unable to load colleges"
@@ -307,7 +419,7 @@ export function StudentSearch() {
               icon={<I.Alert size={22} />}
             />
           ) : isLoading ? (
-            <div className="aur-college-grid">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {[0, 1, 2, 3, 4, 5].map((i) => (
                 <StudentSkeleton key={i} className="h-[150px] w-full" />
               ))}
@@ -318,7 +430,7 @@ export function StudentSearch() {
               description="Try adjusting or clearing your filters."
             />
           ) : view === 'grid' ? (
-            <div className="aur-college-grid">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {results.map((c) => (
                 <CollegePhotoCard
                   key={c.id}
@@ -350,14 +462,15 @@ export function StudentSearch() {
               </div>
             </div>
           ) : null}
-        </div>
+        </section>
       </div>
 
       <FilterSheet
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
         query={query} onQuery={setQuery}
-        state={state} onState={setState}
+        state={state} onState={(v) => { setState(v); setDistrict(''); }}
+        districts={districtOptions} district={district} onDistrict={setDistrict}
         ownership={ownership} onOwnership={setOwnership}
         type={type} onType={setType}
         sort={sort} onSort={setSort}

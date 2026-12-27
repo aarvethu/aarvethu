@@ -3,7 +3,8 @@
 // answered here from the seeded prototype store (src/data/seed via zustand),
 // so the demo never touches a network backend.
 import { produce } from 'immer';
-import { useStore } from '@/services/local/store';
+import { actor, tx, useStore } from '@/services/local/store';
+import { matchNilaQuestion } from '@/lib/nila-matcher';
 import { seed } from '@/data/seed';
 import type { DB, Review, Guidance } from '@/domain/types';
 import * as demo from '@/lib/demo-data';
@@ -385,18 +386,55 @@ export async function mockFetch(path: string, options?: RequestInit): Promise<Re
   // ── NILA ───────────────────────────────────────────────────────────────
   if (p === '/student/nila/ask' && method === 'POST') {
     const question = String(body.question ?? '').trim();
+    const result = matchNilaQuestion(question);
+    if (result.matched) {
+      return json({
+        matched: true,
+        answer: result.answer,
+        related: [],
+        queued_for_review: false,
+        question,
+        confidence: result.confidence,
+        language: result.language,
+        source: {
+          id: result.entry.id,
+          category: result.entry.category,
+          suggested_tab: result.entry.suggestedTab,
+          reference_url: result.entry.referenceUrl,
+          route: result.entry.route,
+        },
+      });
+    }
     return json({
       matched: false,
-      answer:
-        'This is a demo assistant running on sample data. For exact dates and fees, open the college profile or ask a Student Guide.',
-      related: [],
+      answer: null,
+      related: result.suggestions.map((s) => s.question),
       queued_for_review: false,
       question,
+      confidence: result.confidence,
+      suggestions: result.suggestions.map((s) => ({ id: s.id, question: s.question, question_tamil: s.questionTamil })),
     });
   }
-  if (p === '/student/nila/unanswered' && method === 'GET') return json({ items: [] });
+  if (p === '/student/nila/unanswered' && method === 'GET') {
+    const items = getDb().unanswered.map((u) => ({ id: u.id, question: u.q, status: u.status, language: u.lang, asked_at: u.at }));
+    return json({ items });
+  }
   if (/^\/student\/nila\/unanswered\/[^/]+\/request-human$/.test(p) && method === 'POST') {
-    return json({ id: Date.now(), reference: `NILA-${Date.now().toString(36).toUpperCase()}` });
+    const me = actor();
+    const query = String(body.question ?? body.q ?? '').trim();
+    if (!query) return fail(400, 'QUESTION_REQUIRED', 'A question is required.');
+    let reference = '';
+    const ok = tx({ action: 'nila.handoff', entity: 'nila', id: me.id, silent: true }, (d) => {
+      d.unanswered.unshift({ id: `nq-${++d.seq}`, studentId: me.id, q: query, at: Date.now(), status: 'queued', lang: 'English', human: true });
+      reference = `ARV-TKT-${21000 + ++d.seq}`;
+      d.tickets.unshift({
+        id: reference, byKind: 'student', byId: me.id, byName: me.name, subject: query.slice(0, 70), body: query,
+        category: 'Guidance', status: 'open', priority: 'normal', createdAt: Date.now(),
+        slaDueAt: Date.now() + d.slaPolicy.ticketHours * 3_600_000, replies: [], source: 'nila',
+      });
+    });
+    if (!ok) return fail(409, 'HANDOFF_FAILED', 'Could not send the question to Support.');
+    return json({ id: Date.now(), reference });
   }
 
   // ── Government connect ─────────────────────────────────────────────────

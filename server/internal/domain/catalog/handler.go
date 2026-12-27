@@ -154,6 +154,7 @@ func (h *Handler) GetSearchFacets(w http.ResponseWriter, r *http.Request) {
 		r.Context(), tx,
 		strings.TrimSpace(r.URL.Query().Get("discipline")),
 		strings.TrimSpace(r.URL.Query().Get("degree")),
+		strings.TrimSpace(r.URL.Query().Get("state")),
 	)
 	if err != nil {
 		phttp.WriteError(w, err)
@@ -167,6 +168,9 @@ func (h *Handler) GetSearchFacets(w http.ResponseWriter, r *http.Request) {
 	}
 	if facets.States == nil {
 		facets.States = []SearchFacetCount{}
+	}
+	if facets.Districts == nil {
+		facets.Districts = []SearchFacetCount{}
 	}
 	phttp.PublicCache(w)
 	phttp.JSON(w, http.StatusOK, map[string]interface{}{
@@ -231,7 +235,7 @@ func (h *Handler) GetCollegeDetail(w http.ResponseWriter, r *http.Request) {
 // ensures only verified colleges are returned (trust rule §12.2).
 // Query params:
 //
-//	query, state, ownership, institutionType, category, sort,
+//	query, state, district, ownership, institutionType, category, sort,
 //	courseLevel, degree, branch, hostel, openOnly, availOnly, maxFee, minFee, limit
 //
 // courseLevel/degree/branch (migration 086) are exact matches against the
@@ -248,6 +252,7 @@ func (h *Handler) SearchColleges(w http.ResponseWriter, r *http.Request) {
 	f := SearchFilters{
 		Query:       q.Get("query"),
 		State:       q.Get("state"),
+		District:    strings.TrimSpace(q.Get("district")),
 		Ownership:   normalizeOwnership(q.Get("ownership")),
 		Type:        q.Get("institutionType"),
 		Category:    q.Get("category"),

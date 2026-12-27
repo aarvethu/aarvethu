@@ -13,8 +13,6 @@ export const CAMPUS_POOL = [
   '/images/campus/library.webp',
   '/images/campus/laboratory.webp',
   '/images/campus/hostel.webp',
-  '/images/dashboard-hero.webp',
-  '/images/college-profile-hero.webp',
 ];
 
 // Deterministic pick: FNV-1a hash of the college id → stable pool index.
@@ -33,5 +31,9 @@ export function campusPhoto(id: string): string {
 // slot renders through this so an upload propagates everywhere at once.
 // 4:3 crop is applied by the caller via object-cover (§6.1k standard size).
 export function collegeImage(id: string, imageUrl?: string): string {
-  return imageUrl && imageUrl.trim() !== '' ? imageUrl : campusPhoto(id);
+  const url = imageUrl?.trim() ?? '';
+  // Ignore legacy/broken asset paths (e.g. Lovable `/__l5e/` placeholders) so
+  // every card always resolves to a real renderable cover image.
+  const valid = url !== '' && !url.startsWith('/__l5e/') && (url.startsWith('/') || url.startsWith('https://'));
+  return valid ? url : campusPhoto(id);
 }

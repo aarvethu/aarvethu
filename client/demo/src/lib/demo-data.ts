@@ -50,6 +50,7 @@ export function collegeCard(db: DB, c: College): CollegeCard {
     name: c.name,
     short_name: shortName(c.name),
     city: c.city,
+    district: c.district ?? c.city,
     state: c.state,
     ownership: c.ownership,
     institution_type: c.category,
@@ -303,6 +304,7 @@ export function listColleges(db: DB, params: URLSearchParams) {
   const cards = visibleColleges(db).map((c) => ({ c, card: collegeCard(db, c) }));
   const query = (params.get('query') ?? '').trim().toLowerCase();
   const state = params.get('state') ?? '';
+  const district = params.get('district') ?? '';
   const ownership = params.get('ownership') ?? '';
   const institutionType = params.get('institutionType') ?? params.get('category') ?? '';
   const discipline = params.get('discipline') ?? '';
@@ -316,10 +318,11 @@ export function listColleges(db: DB, params: URLSearchParams) {
 
   const filtered = cards.filter(({ c, card }) => {
     if (query) {
-      const hay = `${c.name} ${c.city} ${c.category} ${c.state}`.toLowerCase();
+      const hay = `${c.name} ${c.city} ${c.district ?? c.city} ${c.category} ${c.state}`.toLowerCase();
       if (!hay.includes(query)) return false;
     }
     if (state && c.state !== state) return false;
+    if (district && (c.district ?? c.city) !== district) return false;
     if (ownership && c.ownership !== ownership) return false;
     if (institutionType && c.category !== institutionType) return false;
     if (discipline && c.category !== discipline) return false;
@@ -388,6 +391,7 @@ export function collegeFacets(db: DB, params?: URLSearchParams): SearchFacets {
   const colleges = visibleColleges(db);
   const discipline = params?.get('discipline') ?? '';
   const degreeFilter = params?.get('degree') ?? '';
+  const stateFilter = params?.get('state') ?? '';
   const scoped = discipline ? colleges.filter((c) => c.category === discipline) : colleges;
   const courses = scoped.flatMap((c) => c.courses);
   const levelLabel: Record<string, string> = { ug: 'UG', pg: 'PG', diploma: 'Diploma', phd: 'PhD' };
@@ -400,6 +404,11 @@ export function collegeFacets(db: DB, params?: URLSearchParams): SearchFacets {
     degree: facetCounts(degrees),
     branch: facetCounts(scopedCourses.map((x) => x.name)),
     states: facetCounts(colleges.map((c) => c.state)),
+    districts: facetCounts(
+      colleges
+        .filter((c) => !stateFilter || c.state === stateFilter)
+        .map((c) => c.district ?? c.city),
+    ),
   };
 }
 

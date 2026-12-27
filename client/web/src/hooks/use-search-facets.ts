@@ -20,6 +20,8 @@ export interface SearchFacets {
   /** Branch option counts (migration 086), scoped to the selected degree. */
   branch: SearchFacetCount[];
   states: SearchFacetCount[];
+  /** District option counts, scoped to the selected state when provided. */
+  districts: SearchFacetCount[];
 }
 
 interface FacetsResponse {
@@ -36,13 +38,15 @@ export function useSearchFacets(
   staleTime?: number,
   degree?: string,
   discipline?: string,
+  state?: string,
 ) {
   return useQuery<SearchFacets>({
-    queryKey: ['search-facets', discipline ?? '', degree ?? ''],
+    queryKey: ['search-facets', discipline ?? '', degree ?? '', state ?? ''],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (discipline) params.set('discipline', discipline);
       if (degree) params.set('degree', degree);
+      if (state) params.set('state', state);
       const qs = params.toString();
       const res = await api<FacetsResponse>(`/colleges/facets${qs ? `?${qs}` : ''}`);
       return res.facets;

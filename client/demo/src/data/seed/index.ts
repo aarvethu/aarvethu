@@ -2,6 +2,7 @@
 import type * as T from "@/domain/types";
 import { DAY, HOUR, PLATFORM_FEE, refundAmount, refundExpiry, invoiceNo } from "@/domain/rules";
 import { findAccount } from "@/data/accounts";
+import { buildNilaKb, NILA_KB_VERSION } from "@/data/nila-kb";
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -77,7 +78,7 @@ export function seed(now: number, dataset: "busy" | "day1"): T.DB {
     });
     const domain = pre.toLowerCase().replace(/ /g, "") + (kind.includes("Technology") ? "tech" : "college") + ".ac.in";
     colleges.push({
-      id: `col${i + 1}`, slug, name, city, state: "Tamil Nadu", ownership: pick(OWN), category, listingType: partner ? "verified_partner" : "information_listing",
+      id: `col${i + 1}`, slug, name, city, district: city, state: "Tamil Nadu", ownership: pick(OWN), category, listingType: partner ? "verified_partner" : "information_listing",
       status, published: status === "verified" && !(i > 40 && chance(0.2)), established: int(1951, 2012), rating: Math.round((3.2 + r() * 1.7) * 10) / 10, trust: int(48, 96),
       naac: pick(["A++", "A+", "A", "B++", "B+"]), about: `${name} in ${city} offers ${category.toLowerCase()} programmes with ${pick(["a strong placement record", "an industry-linked curriculum", "a residential campus", "active research labs"])} and ${pick(["well-equipped laboratories", "a central library open till 9 pm", "bus routes across the district", "merit scholarships for first-generation learners"])}.`,
       appFee: partner ? int(2, 15) * 5000 : 0, courses, completion: partner ? int(34, 100) : int(40, 70), growthLevel: partner ? int(1, 4) : 0, credits: partner ? (i % 9 === 4 ? 0 : int(0, 40) * 50) : 0,
@@ -144,7 +145,7 @@ export function seed(now: number, dataset: "busy" | "day1"): T.DB {
   const db: T.DB = {
     seededAt: now, dataset, colleges, students, guides, applications: [], orders: [], webhooks: [], refunds: [], disputes: [], leads: [], guidance: [], tickets: [], grievances: [], claims: [], partners: [],
     payouts: [], reviews: [], questions: [], staff: [], logins: [], audit: [], incidents: [], pages: [], fees: [], campaigns: [], sponsorLedger: [], sponsorDedup: [], notifications: [], handoffs: [], certificates: [],
-    txns: [], guideOffers: [], mappings: [], unlistedColleges: [], kb: [], kbVersion: 4, unanswered: [], hubItems: [], hubResponses: [], benefits: [], benefitClaims: [], routing: [], landingPartners: [], hero: null,
+    txns: [], guideOffers: [], mappings: [], unlistedColleges: [], kb: [], kbVersion: NILA_KB_VERSION, unanswered: [], hubItems: [], hubResponses: [], benefits: [], benefitClaims: [], routing: [], landingPartners: [], hero: null,
     schema: [], sections: [], courseDefs, categories: CATEGORIES.map((name, i) => ({ id: `cat${i + 1}`, name })),
     trust: { verification: 40, completion: 25, reviews: 20, responsiveness: 15 },
     pricing: [
@@ -178,11 +179,7 @@ export function seed(now: number, dataset: "busy" | "day1"): T.DB {
     { id: "st4", name: "Shalini Fernando", email: "shalini.f@aarvethu.in", role: "support", status: "suspended", createdAt: now - 150 * DAY },
     { id: "st5", name: "Meenakshi Sivakumar", email: "meenakshi.s@aarvethu.in", role: "admin", status: "active", lastLogin: now - 26 * HOUR, createdAt: now - 390 * DAY },
   ];
-  db.kb = [
-    ["What is the last date for TNEA registration?", "TNEA 2026 registration closes on 6 June 2026. Check Important dates for changes."], ["Is guidance on Aarvethu free?", "Yes. Students never pay for guidance and never need credits."],
-    ["How much refund will I get if I cancel?", "60% of the application fee, if you ask within 30 days of paying."], ["Why is there no Apply button for some colleges?", "Those are information listings. A guide will help you with the college's own admission process."],
-    ["விண்ணப்பக் கட்டணம் எவ்வளவு?", "ஒவ்வொரு கல்லூரிக்கும் கட்டணம் மாறும். Aarvethu தளக் கட்டணம் ₹15."],
-  ].map(([q, a], i) => ({ id: `kb${i + 1}`, q: q as string, a: a as string, lang: i === 4 ? "Tamil" : "English", status: "published" as const, v: 4, at: now - 30 * DAY, by: "Anand K." }));
+  db.kb = buildNilaKb(now);
   db.landingPartners = partners.slice(0, 6).map((c, i) => ({ id: `lp${i + 1}`, name: c.name, order: i + 1, logo: true }));
   db.benefits = [{ id: "b1", title: "20% off at Higginbothams", partner: "Higginbothams", detail: "Textbooks and stationery, in store and online.", code: "ARVSTU20" }, { id: "b2", title: "Student bus pass assistance", partner: "TNSTC help desk", detail: "Free form filling help at partner campuses.", code: "BUSPASS" }, { id: "b3", title: "Laptop EMI at 0%", partner: "Poorvika", detail: "On selected models with student ID.", code: "ARVEMI0" }];
   db.hubItems = [
@@ -314,7 +311,6 @@ export function seed(now: number, dataset: "busy" | "day1"): T.DB {
   db.audit.sort((a, b) => b.at - a.at);
   for (let i = 0; i < 6; i++) db.handoffs.push({ id: `ARV-HO-${String(40 + i)}`, fromRole: "support", fromName: pick(["Revathi S.", "Imran R."]), toRole: "admin", entity: pick(["College", "Refund", "Student"]), entityId: pick(colleges).name, ask: pick(["Verify and publish", "Decide refund", "Suspend account", "Request correction"]), note: "Checked documents and called the representative. Ready for your decision.", status: i < 4 ? "open" : "answered", createdAt: ago(4, 0.05), dueAt: now + int(-10, 30) * HOUR, replies: i < 4 ? [] : [{ at: now - 5 * HOUR, label: "Done — published this morning.", by: "Anand K." }], section: "colleges" });
   for (let i = 0; i < 12; i++) db.unanswered.push({ id: `nq${i + 1}`, studentId: i === 0 ? s0.id : pick(students).id, q: pick(["Can I change my course after paying the application fee?", "Is 7.5% reservation applicable in private colleges?", "When will second round counselling start?", "Do I need a transfer certificate at the time of applying?"]), at: ago(6, 0.02), status: pick(["queued", "queued", "answered"] as const), lang: pick(["English", "Tamil"]), human: chance(0.4) });
-  db.kb.push({ id: "kb6", q: "Can I change my course after paying the application fee?", a: "Yes, before the college starts review. Open the application and choose Edit; no extra fee is charged.", lang: "English", status: "pending", v: 5, at: now - 2 * DAY, by: "Revathi S." });
   for (let i = 0; i < 8; i++) db.routing.push({ id: `rr${i + 1}`, city: CITIES[i]!, course: pick(CATEGORIES), guideId: pick(vGuides).id, active: i !== 5, priority: i + 1 });
   db.hubResponses = [{ id: "hr1", itemId: "h1", studentId: students[5]!.id, stage: "applied", at: now - 3 * DAY }, { id: "hr2", itemId: "h1", studentId: students[9]!.id, stage: "shortlisted", at: now - 5 * DAY }, { id: "hr3", itemId: "h2", studentId: students[12]!.id, stage: "offered", at: now - 6 * DAY }, { id: "hr4", itemId: "h4", studentId: s0.id, stage: "completed", at: now - 18 * DAY }, { id: "hr5", itemId: "h5", studentId: students[20]!.id, stage: "enrolled", at: now - 4 * DAY }, { id: "hr6", itemId: "h2", studentId: students[30]!.id, stage: "interview", at: now - 2 * DAY, interviewAt: now + 2 * DAY }];
   // Wallet ledgers + invoices for demo guide and college

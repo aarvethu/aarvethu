@@ -13,7 +13,7 @@ export interface Doc { id: string; type: string; name: string; sizeKb: number; s
 
 export interface Course { id: string; defId: string; name: string; level: string; feeYr: number; seats: number; filled: number; cutoff: number; years: number; active: boolean; seatsVerifiedAt?: number }
 export interface College {
-  id: string; slug: string; name: string; city: string; state: string; ownership: string; category: string;
+  id: string; slug: string; name: string; city: string; district?: string; state: string; ownership: string; category: string;
   listingType: ListingType; status: CollegeStatus; published: boolean; deleted?: boolean; established: number;
   rating: number; trust: number; naac: string; about: string; appFee: number; courses: Course[];
   completion: number; growthLevel: number; credits: number; email: string; repName: string; repPhone: string;

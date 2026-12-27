@@ -12,6 +12,7 @@ export interface CollegeCard {
    name: string;
    short_name: string;
    city: string;
+   district?: string;
    state: string;
    ownership: string;
    institution_type: string;
@@ -53,6 +54,7 @@ export interface CollegeCard {
  export interface SearchFilters {
     query?: string;
     state?: string;
+    district?: string;
     ownership?: string;
     institutionType?: string;
     category?: string;
@@ -79,6 +81,7 @@ export interface CollegeCard {
    const params = new URLSearchParams();
    if (filters.query) params.set('query', filters.query);
    if (filters.state) params.set('state', filters.state);
+   if (filters.district) params.set('district', filters.district);
    if (filters.ownership) params.set('ownership', filters.ownership);
    if (filters.institutionType) params.set('institutionType', filters.institutionType);
    if (filters.category) params.set('category', filters.category);

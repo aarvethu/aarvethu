@@ -24,6 +24,9 @@ export const FilterSheet: React.FC<{
   onQuery: (v: string) => void;
   state: string;
   onState: (v: string) => void;
+  districts?: { value: string; count: number }[];
+  district?: string;
+  onDistrict?: (v: string) => void;
   ownership: string;
   onOwnership: (v: string) => void;
   type: string;
@@ -56,7 +59,8 @@ export const FilterSheet: React.FC<{
   onApply: () => void;
   onClear: () => void;
 }> = ({
-  open, onClose, query, onQuery, state, onState, ownership, onOwnership,
+  open, onClose, query, onQuery, state, onState,
+  districts = [], district = '', onDistrict, ownership, onOwnership,
   type, onType, sort, onSort, maxFee, onMaxFee, minFee = 0, onMinFee,
   courseLevel = '', onCourseLevel, hostel, onHostel,
   discipline = '', onDiscipline, degree = '', onDegree, branch = '', onBranch,
@@ -122,6 +126,19 @@ export const FilterSheet: React.FC<{
               ))}
             </TSelect>
           </div>
+          {districts.length > 0 && (
+            <div>
+              <label className="text-xs font-medium block mb-1" style={{ color: T.body }}>
+                District
+              </label>
+              <TSelect value={district} onChange={(e) => onDistrict?.(e.target.value)}>
+                <option value="">All districts</option>
+                {districts.map((d) => (
+                  <option key={d.value} value={d.value}>{d.value} ({d.count})</option>
+                ))}
+              </TSelect>
+            </div>
+          )}
           <div>
             <label className="text-xs font-medium block mb-1" style={{ color: T.body }}>
               Fee range (per year): {fmtMoney(minFee)} – {fmtMoney(maxFee)}

@@ -20,7 +20,6 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { T, C } from '@/lib/tokens';
-import { Card } from '@/components/ui';
 import { I } from '@/components/ui/icons';
 import { TSelect } from '@/components/ui';
 import { DualRange } from '@/components/ui/dual-range';
@@ -99,6 +98,8 @@ const FilterRow: React.FC<{
 export const SearchFilters: React.FC<{
   state: string;
   onState: (v: string) => void;
+  district: string;
+  onDistrict: (v: string) => void;
   ownership: string;
   onOwnership: (v: string) => void;
   type: string;
@@ -119,7 +120,7 @@ export const SearchFilters: React.FC<{
   facets?: SearchFacets;
   onClear: () => void;
 }> = ({
-  state, onState, ownership, onOwnership, type, onType,
+  state, onState, district, onDistrict, ownership, onOwnership, type, onType,
   courseLevel, onCourseLevel, discipline, onDiscipline, degree, onDegree, branch, onBranch,
   minFee, maxFee, onMinFee, onMaxFee,
   states, facets, onClear,
@@ -173,7 +174,7 @@ export const SearchFilters: React.FC<{
   };
 
   return (
-    <Card className="p-4 lg:p-5">
+    <div className="p-4 pb-8 bg-white rounded-xl" style={{ border: `1px solid ${C.border}` }}>
       <div className="flex items-center justify-between mb-4">
         <p className="font-bold" style={{ color: T.ink }}>Filters</p>
         <button className="text-xs font-semibold" style={{ color: T.trust }} onClick={onClear}>
@@ -186,11 +187,25 @@ export const SearchFilters: React.FC<{
         <div>
           <SectionLabel>Location</SectionLabel>
           <TSelect value={state} onChange={(e) => onState(e.target.value)} aria-label="Search city or state">
-            <option value="">All India</option>
+            <option value="">All states</option>
             {states.map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
           </TSelect>
+          <div className="mt-2">
+            <TSelect
+              value={facets?.districts?.some((d) => d.value === district) ? district : ''}
+              onChange={(e) => onDistrict(e.target.value)}
+              aria-label="Filter by district"
+            >
+              <option value="">All districts</option>
+              {facets?.districts?.map((d) => (
+                <option key={d.value} value={d.value}>
+                  {d.value} ({d.count})
+                </option>
+              ))}
+            </TSelect>
+          </div>
         </div>
 
         {/* Fee range */}
@@ -354,6 +369,6 @@ export const SearchFilters: React.FC<{
           </div>
         )}
       </div>
-    </Card>
+    </div>
   );
 };

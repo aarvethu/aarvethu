@@ -2,6 +2,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { NilaPill } from "@/components/nila-chat";
 import { Bell, FlaskConical, Search, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -134,6 +135,7 @@ export function Shell({ surface, base, section, groups, need, roleLabel, childre
       >
         {children}
       </RoleShell>
+      {surface === "student" ? <NilaPill /> : null}
       {cmdk ? <CmdK open={cmd} setOpen={setCmd} base={base} items={all} /> : null}
     </div>
     </PortalSurfaceProvider>

@@ -5,6 +5,7 @@ import { produce } from "immer";
 import { toast } from "sonner";
 import type { AuditClass, DB, Role, Session } from "@/domain/types";
 import { seed, DEMO_SEED_NOW } from "@/data/seed";
+import { buildNilaKb, NILA_KB_VERSION } from "@/data/nila-kb";
 import { can, type Perm } from "@/domain/rules";
 import { ERR } from "@/domain/labels";
 
@@ -12,7 +13,19 @@ interface State { db: DB; session: Session; notes: boolean; cid: string; guestCo
 const baseSession: Session = { role: "guest", studentId: "stu1", guideId: "g1", collegeId: "col1", staffName: "Revathi Sundaram", hubPartner: "Kovai Softworks" };
 
 export const useStore = create<State>()(
-  persist((): State => ({ db: seed(DEMO_SEED_NOW, "busy"), session: baseSession, notes: false, guestCompare: [], cid: "cid-" + Date.now().toString(36) }), { name: "aarvethu-prototype-v4" }),
+  persist((): State => ({ db: seed(DEMO_SEED_NOW, "busy"), session: baseSession, notes: false, guestCompare: [], cid: "cid-" + Date.now().toString(36) }), {
+    name: "aarvethu-prototype-v4",
+    version: 2,
+    // Existing local stores seeded before the NILA_500.xlsx KB load get the
+    // real 500-entry knowledge base without wiping any other demo state.
+    migrate: (persisted: unknown) => {
+      const p = persisted as State | undefined;
+      if (p?.db && p.db.kbVersion < NILA_KB_VERSION) {
+        return { ...p, db: { ...p.db, kb: buildNilaKb(Date.now()), kbVersion: NILA_KB_VERSION } };
+      }
+      return p as State;
+    },
+  }),
 );
 export const useDb = () => useStore((s) => s.db);
 export const useSession = () => useStore((s) => s.session);
